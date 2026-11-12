@@ -15,9 +15,9 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `activecell-change` | `active-cell-change` | Vue `@…`, Angular `(…)`, Lit `addEventListener('…')`. Grid mode only. |
 | `onActivecellChange` | `onActiveCellChange` | React and Solid. Svelte's `onactivecellchange` is unchanged. |
 | `DataTableActiveCellChangePayload` | `DataTableActiveCell` | Same fields; `isHeader` is now always present. |
-| `filter-change` | `search-change` and `column-filter-change` | Split by payload. See "`filter-change` is split" below. |
-| `onFilterChange` | `onSearchChange` and `onColumnFilterChange` | React and Solid. Svelte `onfilterchange` becomes `onsearchchange` and `oncolumnfilterchange`. |
-| `DataTableFilterChangePayload` | `DataTableSearchChangePayload` and `DataTableColumnFilterChangePayload` | |
+| `filter-change` | `search-change` and `column-search-change` | Split by payload: `search-change` is the search box (payload is the string), `column-search-change` is the column filters (payload is the array). See "`filter-change` is split" below. |
+| `onFilterChange` | `onSearchChange` and `onColumnSearchChange` | React and Solid. Svelte `onfilterchange` becomes `onsearchchange` and `oncolumnsearchchange`. |
+| `DataTableFilterChangePayload` | `DataTableSearchChangePayload` and `DataTableColumnSearchChangePayload` | |
 | `setRowsPerPage(` | `setPageSize(` | Handle method, every target. |
 | `colId` (typed wrappers and docs only) | `columnId` | Parameter name only; call sites need no change. |
 | `maxHeight="400px"` | `style="--rozie-data-table-max-height: 400px"` on a wrapper element | Not on `<DataTable>` itself; see "The `maxHeight` prop is removed" below. |
@@ -115,11 +115,11 @@ React:
 
 Per target: Vue `@active-cell-change`, React/Solid `onActiveCellChange`, Svelte `onactivecellchange`, Angular `(active-cell-change)`, Lit `active-cell-change`.
 
-### `filter-change` is split into `search-change` and `column-filter-change`
+### `filter-change` is split into `search-change` and `column-search-change`
 
-**What changed.** `filter-change` carried `{ globalFilter }` for the search box or `{ columnFilters }` for a column filter. It is replaced by two events whose payload is the value itself, not an object: `search-change` carries the search string (`DataTableSearchChangePayload` is `string`), and `column-filter-change` carries the `[{ id, value }]` filter array (`DataTableColumnFilterChangePayload` is `ColumnFiltersState`). There is no alias.
+**What changed.** `filter-change` carried `{ globalFilter }` for the search box or `{ columnFilters }` for a column filter. It is replaced by two events whose payload is the value itself, not an object: `search-change` carries the search string (`DataTableSearchChangePayload` is `string`), and `column-search-change` carries the `[{ id, value }]` filter array (`DataTableColumnSearchChangePayload` is `ColumnFiltersState`). There is no alias.
 
-**Why.** Every handler had to branch on `'globalFilter' in payload`. Two events give each handler one exact payload type. The global event is called `search-change`, not `global-filter-change`, because `global-filter-change` would collide with the `globalFilter` two-way binding channel on React, Solid, Lit and Angular. `search-change` and `column-filter-change` are the notification events; `update:globalFilter` / `onGlobalFilterChange` are binding plumbing. One pair is only one letter apart: `column-filter-change` and the `columnFilters` binding channel (`column-filters-change` on Lit, `onColumnFiltersChange` on React and Solid) differ only by the "s". Both carry the same fresh filter array, so either works.
+**Why.** Every handler had to branch on `'globalFilter' in payload`. Two events give each handler one exact payload type. The global event is called `search-change`, not `global-filter-change`, because `global-filter-change` would collide with the `globalFilter` two-way binding channel on React, Solid, Lit and Angular. `search-change` and `column-search-change` are the notification events; `update:globalFilter` / `onGlobalFilterChange` are binding plumbing. The column event follows the same rule: `columnFilters` pairs with `column-search-change`, as `globalFilter` pairs with `search-change`. The search box narrows all columns; a column filter narrows one.
 
 **Who is affected.** Anyone listening for `filter-change`. Each write fires its event once. Writing both `globalFilter` and `columnFilters` fires one of each.
 
@@ -132,16 +132,16 @@ Per target: Vue `@active-cell-change`, React/Solid `onActiveCellChange`, Svelte 
 **After:**
 
 ```vue
-<DataTable @search-change="(value) => (q = value)" @column-filter-change="(next) => (filters = next)" />
+<DataTable @search-change="(value) => (q = value)" @column-search-change="(next) => (filters = next)" />
 ```
 
 React:
 
 ```tsx
-<DataTable onSearchChange={(value) => setQ(value)} onColumnFilterChange={(next) => setFilters(next)} />
+<DataTable onSearchChange={(value) => setQ(value)} onColumnSearchChange={(next) => setFilters(next)} />
 ```
 
-Per target: Vue `@search-change` / `@column-filter-change`, React/Solid `onSearchChange` / `onColumnFilterChange`, Svelte `onsearchchange` / `oncolumnfilterchange`, Angular `(search-change)` / `(column-filter-change)`, Lit `search-change` / `column-filter-change`.
+Per target: Vue `@search-change` / `@column-search-change`, React/Solid `onSearchChange` / `onColumnSearchChange`, Svelte `onsearchchange` / `oncolumnsearchchange`, Angular `(search-change)` / `(column-search-change)`, Lit `search-change` / `column-search-change`.
 
 ### `setRowsPerPage` is renamed to `setPageSize`
 

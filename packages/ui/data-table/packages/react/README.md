@@ -260,7 +260,7 @@ export function Demo() {
       ref={tbl}
       data={rows}
       columnFilters={columnFilters}
-      onColumnFilterChange={(filters) => setColumnFilters(filters)}
+      onColumnSearchChange={(filters) => setColumnFilters(filters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={({ columnId, uniqueValues, minMax }) =>
         columnId === 'category' ? (
@@ -361,7 +361,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters}
-      onColumnFilterChange={(filters) => setColumnFilters(filters)}
+      onColumnSearchChange={(filters) => setColumnFilters(filters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={(scope) => {
         switch (scope.columnId) {
@@ -481,7 +481,7 @@ import '@rozie-ui/data-table-react/themes/shadcn.css';    // or material.css, bo
 | `selectionMode` | `String` | `"none"` |  |  | Row-selection mode: `'none'` \| `'single'` \| `'multiple'`. `'multiple'` auto-injects a leading checkbox column with a select-all header. |
 | `sorting` | `Array` | `[]` | ✓ |  | `SortingState` — `[{ id, desc }]`. Uncontrolled fallback when unbound. Two-way: writes funnel a fresh value through the `sort-change` event regardless of binding. |
 | `globalFilter` | `String` | `''` | ✓ |  | The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding. |
-| `columnFilters` | `Array` | `[]` | ✓ |  | `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`. |
+| `columnFilters` | `Array` | `[]` | ✓ |  | `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`. |
 | `pagination` | `Object` | `{…}` | ✓ |  | `{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginationRowModel()`). Two-way: funnels a fresh object through `page-change`. |
 | `manual` | `Boolean` | `false` |  |  | Server-side hook: sets `manualPagination` / `manualFiltering` / `manualSorting` so table-core trusts the consumer-supplied rows and only emits the change events (the consumer fetches each page). |
 | `rowCount` | `Number` | `null` |  |  | Total server-side row count for `manual` pagination; lets the table compute page count when it doesn't hold the full dataset. |
@@ -523,7 +523,7 @@ import '@rozie-ui/data-table-react/themes/shadcn.css';    // or material.css, bo
 | `cell-edit-commit` | Fired when an editable cell commits a NEW, validated value — once per committed cell, from the single `commitEdit` call site (a rejected/invalid commit fires nothing). Pairs with the two-way `data` write (one fresh-array replace per commit). Payload is `{ rowId, columnId, oldValue, newValue }`. `cancel`/`Escape` and a validation failure emit nothing. |
 | `expand-change` | Fired when the expanded-row set changes (an expander chevron toggle — click / Enter / Space — or a `toggleRowExpanded`/`expandAll`/`collapseAll` call). Fires exactly once per change (the echo-guarded write funnel dedups the React multi-render re-entry) and REGARDLESS of whether the two-way `expanded` model is bound. Payload is the fresh `ExpandedState` — a `{ [rowId]: true }` object, or the `true` literal after `expandAll` (passed through verbatim — never `Object.keys` it without a `=== true` guard). Named `expand-change` (not `expanded-change`): the model:true `expanded` prop owns the `onExpandedChange` callback on the React/Solid Props interface, so the event stems off a distinct name to avoid a duplicate-identifier collision (the house convention every slice follows). |
 | `search-change` | Fired when the global search string changes (the toolbar search box, or a `globalFilter` write). Payload is the fresh search string itself. Named `search-change` (not `global-filter-change`): the `globalFilter` model owns that name on Lit and `onGlobalFilterChange` on React/Solid, so the notification event stems off a distinct name. |
-| `column-filter-change` | Fired when the per-column filters change. Payload is the fresh `ColumnFiltersState` array `[{ id, value }]` itself. It differs from the `column-filters-change` / `onColumnFiltersChange` binding channel only by an "s"; both carry the same fresh array, so either works. |
+| `column-search-change` | Fired when the per-column filters change. Payload is the fresh `ColumnFiltersState` array `[{ id, value }]` itself. Named `column-search-change` (not `column-filters-change`): the `columnFilters` model owns that name on Lit and `onColumnFiltersChange` on React/Solid, so the notification event stems off a distinct name, pairing with `search-change`. |
 | `group-change` | Fired when the grouping state changes (a consumer-built `#groupBar` apply/clear, mutating the `grouping` model, or an `applyGrouping`/`clearGrouping` call). Fires exactly once per change (the echo-guarded write funnel dedups the React multi-render re-entry) and REGARDLESS of whether the two-way `grouping` model is bound. Payload is the fresh `GroupingState` — an ORDERED `string[]` of column ids (e.g. `["region","category"]` for nested groups), or `[]` when cleared. Named `group-change` (not `grouping-change`): the model:true `grouping` prop owns the `onGroupingChange` callback on the React/Solid Props interface, so the event stems off a distinct name to avoid a duplicate-identifier collision (the house convention every slice follows — sorting→sort-change, expanded→expand-change). |
 | `history-change` | Fired when undo/redo AVAILABILITY changes (one unified grid-wide undo/redo stack, not scoped per-cell or per-row) — EDGE-triggered (only when `canUndo`/`canRedo` actually flip, not on every recorded edit) so a toolbar can enable/disable its buttons without polling. Only meaningful when `undoable` is `true`. Payload is `{ canUndo, canRedo }` booleans. No `history` model prop exists, so there is no model-prop==emit-name duplicate-identifier collision. |
 | `page-change` | Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setPageSize` call). Payload is the fresh `{ pageIndex, pageSize }` object. |

@@ -44,8 +44,8 @@ export interface DataTableRowEditCommitPayload {
 }
 /** The `search-change` payload: the fresh global search string itself. */
 export type DataTableSearchChangePayload = string;
-/** The `column-filter-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
-export type DataTableColumnFilterChangePayload = ColumnFiltersState;
+/** The `column-search-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
+export type DataTableColumnSearchChangePayload = ColumnFiltersState;
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
   canUndo: boolean;
@@ -202,7 +202,7 @@ interface Props {
    */
   globalFilter?: string;
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.
    */
   columnFilters?: any[];
   /**
@@ -367,7 +367,7 @@ interface Props {
   oncelleditcommit?: (payload: DataTableCellEditCommitPayload) => void;
   onexpandchange?: (payload: ExpandedState) => void;
   onsearchchange?: (payload: DataTableSearchChangePayload) => void;
-  oncolumnfilterchange?: (payload: DataTableColumnFilterChangePayload) => void;
+  oncolumnsearchchange?: (payload: DataTableColumnSearchChangePayload) => void;
   ongroupchange?: (payload: GroupingState) => void;
   onhistorychange?: (payload: DataTableHistoryChangePayload) => void;
   onpagechange?: (payload: PaginationState) => void;
@@ -451,7 +451,7 @@ let {
   oncelleditcommit,
   onexpandchange,
   onsearchchange,
-  oncolumnfilterchange,
+  oncolumnsearchchange,
   ongroupchange,
   onhistorychange,
   onpagechange,
@@ -1416,13 +1416,13 @@ const writeGlobalFilter = (next: any) => {
 };
 // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
 // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-// in-place push) + fire `column-filter-change` (regardless of binding).
+// in-place push) + fire `column-search-change` (regardless of binding).
 const writeColumnFilters = (next: any) => {
   if (programmatic) return;
   programmatic++;
   columnFiltersDefault = next;
   columnFilters = next;
-  oncolumnfilterchange?.(next);
+  oncolumnsearchchange?.(next);
   programmatic--;
 };
 // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────

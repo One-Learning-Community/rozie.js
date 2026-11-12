@@ -17,7 +17,7 @@ Drive it imperatively with the `sortColumn(columnId, desc?)` and `clearSorting()
 
 ## Filtering — global + per-column
 
-Two filter surfaces. Each has its own notification event: `search-change` for the global search string and `column-filter-change` for the per-column filters. (`update:globalFilter` / `onGlobalFilterChange` and their `columnFilters` equivalents are the two-way binding channel, not these events.)
+Two filter surfaces. Each has its own notification event: `search-change` for the global search string and `column-search-change` for the per-column filters. (`update:globalFilter` / `onGlobalFilterChange` and their `columnFilters` equivalents are the two-way binding channel, not these events.)
 
 - **Global filter** — `r-model:globalFilter` is a single search string that narrows all columns.
 - **Per-column filter** — `r-model:columnFilters` is `[{ id, value }]`, gated by each column's `filterable` flag (only `filterable` columns show an input and accept a filter).

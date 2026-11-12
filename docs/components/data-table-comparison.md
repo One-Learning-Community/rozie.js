@@ -1,5 +1,5 @@
 ---
-surface_hash: 5b23a04c1ed2
+surface_hash: a5fdfcb0bb40
 ---
 
 # Data table comparison
@@ -39,7 +39,7 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Headless row model | ✅ | ✅ | ✅ | ✅ | ⚠️ | ❌ | ✅ (`table-core`) |
 | Sorting (multi-sort) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ shift-click |
-| Global + per-column filtering | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `search-change` / `column-filter-change` + replaceable `#toolbar` |
+| Global + per-column filtering | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `search-change` / `column-search-change` + replaceable `#toolbar` |
 | Custom per-column filter / sort rules | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ `filterFn` / `sortingFn` (built-in name or function) |
 | Pagination | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `page-change` + replaceable `#pager` |
 | Row selection | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `selectionMode` |

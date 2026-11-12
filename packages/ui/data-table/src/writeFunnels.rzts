@@ -79,13 +79,13 @@ const writeGlobalFilter = (next) => {
 
 // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
 // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-// in-place push) + fire `column-filter-change` (regardless of binding).
+// in-place push) + fire `column-search-change` (regardless of binding).
 const writeColumnFilters = (next) => {
   if (programmatic) return
   programmatic++
   $data.columnFiltersDefault = next
   $model.columnFilters = next
-  $emit('column-filter-change', next)
+  $emit('column-search-change', next)
   programmatic--
 }
 

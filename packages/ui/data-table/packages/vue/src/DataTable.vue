@@ -283,8 +283,8 @@ export interface DataTableRowEditCommitPayload {
 }
 /** The `search-change` payload: the fresh global search string itself. */
 export type DataTableSearchChangePayload = string;
-/** The `column-filter-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
-export type DataTableColumnFilterChangePayload = ColumnFiltersState;
+/** The `column-search-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
+export type DataTableColumnSearchChangePayload = ColumnFiltersState;
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
   canUndo: boolean;
@@ -651,7 +651,7 @@ const globalFilter = computed<string>({
   set: (v) => { if (__rozieBound('globalFilter')) __rozieVm.emit('update:globalFilter', v); else __rozieModel_globalFilter.value = v; },
 });
 /**
- * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
+ * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.
  */
 const __rozieModel_columnFilters = defineModel<any[]>('columnFilters', { default: () => [] });
 const columnFilters = computed<any[]>({
@@ -734,7 +734,7 @@ const emit = defineEmits<{
   'cell-edit-commit': [payload: DataTableCellEditCommitPayload];
   'expand-change': [payload: ExpandedState];
   'search-change': [payload: DataTableSearchChangePayload];
-  'column-filter-change': [payload: DataTableColumnFilterChangePayload];
+  'column-search-change': [payload: DataTableColumnSearchChangePayload];
   'group-change': [payload: GroupingState];
   'history-change': [payload: DataTableHistoryChangePayload];
   'page-change': [payload: PaginationState];
@@ -1685,13 +1685,13 @@ const writeGlobalFilter = (next: any) => {
 };
 // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
 // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-// in-place push) + fire `column-filter-change` (regardless of binding).
+// in-place push) + fire `column-search-change` (regardless of binding).
 const writeColumnFilters = (next: any) => {
   if (programmatic) return;
   programmatic++;
   columnFiltersDefault.value = next;
   columnFilters.value = next;
-  emit('column-filter-change', next);
+  emit('column-search-change', next);
   programmatic--;
 };
 // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────

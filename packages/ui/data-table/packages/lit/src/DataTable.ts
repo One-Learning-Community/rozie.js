@@ -99,8 +99,8 @@ export interface DataTableRowEditCommitPayload {
 }
 /** The `search-change` payload: the fresh global search string itself. */
 export type DataTableSearchChangePayload = string;
-/** The `column-filter-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
-export type DataTableColumnFilterChangePayload = ColumnFiltersState;
+/** The `column-search-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
+export type DataTableColumnSearchChangePayload = ColumnFiltersState;
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
   canUndo: boolean;
@@ -226,12 +226,12 @@ export type DataTableLabelsInput = { [K in keyof DataTableLabels]?: DataTableLab
 /** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */
 export type DataTableRowClass = (row: any, index: number) => string | string[] | Record<string, boolean> | undefined;
 
-export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'active-cell-change' | 'cell-edit-commit' | 'expand-change' | 'search-change' | 'column-filter-change' | 'group-change' | 'history-change' | 'page-change' | 'pin-change' | 'range-change' | 'reorder-change' | 'resize-change' | 'row-activate' | 'row-edit-commit' | 'selection-change' | 'sort-change' | 'visibility-change' | 'view-state-change' | 'visible-range-change' | 'data-change' | 'sorting-change' | 'global-filter-change' | 'column-filters-change' | 'pagination-change' | 'expanded-change' | 'grouping-change' | 'row-selection-change' | 'column-visibility-change' | 'column-sizing-change' | 'column-order-change' | 'column-pinning-change'> {
+export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'active-cell-change' | 'cell-edit-commit' | 'expand-change' | 'search-change' | 'column-search-change' | 'group-change' | 'history-change' | 'page-change' | 'pin-change' | 'range-change' | 'reorder-change' | 'resize-change' | 'row-activate' | 'row-edit-commit' | 'selection-change' | 'sort-change' | 'visibility-change' | 'view-state-change' | 'visible-range-change' | 'data-change' | 'sorting-change' | 'global-filter-change' | 'column-filters-change' | 'pagination-change' | 'expanded-change' | 'grouping-change' | 'row-selection-change' | 'column-visibility-change' | 'column-sizing-change' | 'column-order-change' | 'column-pinning-change'> {
   'active-cell-change': CustomEvent<DataTableActiveCell>;
   'cell-edit-commit': CustomEvent<DataTableCellEditCommitPayload>;
   'expand-change': CustomEvent<ExpandedState>;
   'search-change': CustomEvent<DataTableSearchChangePayload>;
-  'column-filter-change': CustomEvent<DataTableColumnFilterChangePayload>;
+  'column-search-change': CustomEvent<DataTableColumnSearchChangePayload>;
   'group-change': CustomEvent<GroupingState>;
   'history-change': CustomEvent<DataTableHistoryChangePayload>;
   'page-change': CustomEvent<PaginationState>;
@@ -905,7 +905,7 @@ export default class DataTable extends SignalWatcher(LitElement) {
   @property({ type: String, attribute: 'global-filter' }) _globalFilter_attr: string = '';
   private _globalFilterControllable = createLitControllableProperty<string>({ host: this, eventName: 'global-filter-change', defaultValue: '', initialControlledValue: undefined });
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.
    */
   @property({ type: Array, attribute: 'column-filters' }) _columnFilters_attr: any[] = [];
   private _columnFiltersControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'column-filters-change', defaultValue: [], initialControlledValue: undefined });
@@ -3220,13 +3220,13 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 
   // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
   // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-  // in-place push) + fire `column-filter-change` (regardless of binding).
+  // in-place push) + fire `column-search-change` (regardless of binding).
   writeColumnFilters = (next: any) => {
   if (this.programmatic) return;
   this.programmatic++;
   this._columnFiltersDefault.value = next;
   this._columnFiltersControllable.write(next);
-  this.dispatchEvent(new CustomEvent<DataTableColumnFilterChangePayload>("column-filter-change", {
+  this.dispatchEvent(new CustomEvent<DataTableColumnSearchChangePayload>("column-search-change", {
     detail: next,
     bubbles: false,
     composed: false

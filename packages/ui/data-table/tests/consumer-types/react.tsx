@@ -38,7 +38,7 @@ import {
   type DataTableCellEditCommitPayload,
   type DataTableRowEditCommitPayload,
   type DataTableSearchChangePayload,
-  type DataTableColumnFilterChangePayload,
+  type DataTableColumnSearchChangePayload,
   type DataTableHistoryChangePayload,
   type DataTableViewState,
   type DataTableRangeChangePayload,
@@ -69,7 +69,7 @@ const op: DataTableCellsChangedOp = 'paste';
 const rowClass: DataTableRowClass = (_row, i) => (i % 2 ? 'odd' : undefined);
 const onActive = (cell: DataTableActiveCell) => cell.isHeader;
 const onSearch = (p: DataTableSearchChangePayload): string => p;
-const onColumnFilter = (p: DataTableColumnFilterChangePayload): Array<{ id: string; value: unknown }> => p;
+const onColumnFilter = (p: DataTableColumnSearchChangePayload): Array<{ id: string; value: unknown }> => p;
 export const full = (
   <DataTable
     defaultData={rows}
@@ -77,7 +77,7 @@ export const full = (
     rowClass={rowClass}
     onActiveCellChange={onActive}
     onSearchChange={onSearch}
-    onColumnFilterChange={onColumnFilter}
+    onColumnSearchChange={onColumnFilter}
     renderCell={(ctx: DataTableCellSlotContext) => String(ctx.value)}
     renderToolbar={(ctx: DataTableToolbarSlotContext) => ctx.globalFilter}
     renderPager={(ctx: DataTablePagerSlotContext) => ctx.pageIndex}

@@ -127,8 +127,8 @@ export interface DataTableCellEditCommitPayload { rowId: string; columnId: strin
 export interface DataTableRowEditCommitPayload { rowId: string; changes: DataTableCellChange[] }
 /** The `search-change` payload: the fresh global search string itself. */
 export type DataTableSearchChangePayload = string
-/** The `column-filter-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
-export type DataTableColumnFilterChangePayload = ColumnFiltersState
+/** The `column-search-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
+export type DataTableColumnSearchChangePayload = ColumnFiltersState
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload { canUndo: boolean; canRedo: boolean }
 /** The held-view state (`holdView`): whether the view is held right now, and how many rows the held view disagrees with. */
@@ -257,14 +257,14 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
 
   // columnFilters (ColumnFiltersState = [{ id, value }]) — per-column narrowing.
   // Each <Column> may opt in via its `filterable` flag (read from the resolved
-  // ColumnDef). Whole-array-replace on write (never in-place). column-filter-change fires.
+  // ColumnDef). Whole-array-replace on write (never in-place). column-search-change fires.
   columnFilters: {
     type: Array,
     default: () => [],
     model: true,
     docs: {
       description:
-        '`ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column\'s `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.',
+        '`ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column\'s `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.',
     },
   },
 
@@ -878,7 +878,7 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
   'cell-edit-commit':     { payload: 'DataTableCellEditCommitPayload', docs: { description: 'Fired once per committed, validated cell edit (including each cell of a paste or fill).' } },
   'expand-change':        { payload: 'ExpandedState', docs: { description: 'Fired when the expanded-row set changes. The payload is the `true` expand-all literal or a `{ [rowId]: true }` object.' } },
   'search-change':        { payload: 'DataTableSearchChangePayload', docs: { description: 'Fired when the global search string changes (the toolbar search box, or a `globalFilter` write). The payload is the new search string.' } },
-  'column-filter-change': { payload: 'DataTableColumnFilterChangePayload', docs: { description: 'Fired when the per-column filters change. The payload is the new `[{ id, value }]` filter array.' } },
+  'column-search-change': { payload: 'DataTableColumnSearchChangePayload', docs: { description: 'Fired when the per-column filters change. The payload is the new `[{ id, value }]` filter array.' } },
   'group-change':         { payload: 'GroupingState', docs: { description: 'Fired when the grouping changes. The payload is the ordered array of grouped column ids.' } },
   'history-change':       { payload: 'DataTableHistoryChangePayload', docs: { description: 'Fired when undo/redo availability changes. Only meaningful when `undoable` is on.' } },
   'page-change':          { payload: 'PaginationState', docs: { description: 'Fired when the page index or page size changes.' } },

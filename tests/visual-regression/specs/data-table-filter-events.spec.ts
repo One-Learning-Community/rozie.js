@@ -7,7 +7,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
  * 1.0 surface freeze §3 — `filter-change` is split. Typing in the search box fires
- * `search-change` once and `column-filter-change` zero times; a per-column filter fires the
+ * `search-change` once and `column-search-change` zero times; a per-column filter fires the
  * reverse. DOM assertions only.
  */
 const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
@@ -19,7 +19,7 @@ function runnerFor(target: Target) {
 }
 
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-filter-events [${target}]: search-change and column-filter-change are separate`, async ({ page }) => {
+  runnerFor(target)(`data-table-filter-events [${target}]: search-change and column-search-change are separate`, async ({ page }) => {
     await page.goto(`/?example=DataTableFilterEvents&target=${target}`);
     const mount = page.getByTestId('rozie-mount');
     await expect(mount).toBeVisible();

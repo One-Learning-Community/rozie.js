@@ -30,7 +30,7 @@ const EVENTS: Array<[string, string, string, string | null]> = [
   ['active-cell-change', 'onActiveCellChange', 'onactivecellchange', 'DataTableActiveCell'],
   ['cell-edit-commit', 'onCellEditCommit', 'oncelleditcommit', 'DataTableCellEditCommitPayload'],
   ['expand-change', 'onExpandChange', 'onexpandchange', 'ExpandedState'],
-  ['column-filter-change', 'onColumnFilterChange', 'oncolumnfilterchange', 'DataTableColumnFilterChangePayload'],
+  ['column-search-change', 'onColumnSearchChange', 'oncolumnsearchchange', 'DataTableColumnSearchChangePayload'],
   ['group-change', 'onGroupChange', 'ongroupchange', 'GroupingState'],
   ['history-change', 'onHistoryChange', 'onhistorychange', 'DataTableHistoryChangePayload'],
   ['page-change', 'onPageChange', 'onpagechange', 'PaginationState'],
@@ -77,7 +77,7 @@ describe('DataTable typed events (F9)', () => {
         'DataTableRowEditCommitPayload',
         'DataTableRowActivatePayload',
         'DataTableSearchChangePayload',
-        'DataTableColumnFilterChangePayload',
+        'DataTableColumnSearchChangePayload',
         'DataTableRangeChangePayload',
       ]),
     );

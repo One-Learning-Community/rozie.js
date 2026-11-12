@@ -1164,7 +1164,7 @@ export const EXAMPLES = [
   // row-activate.index is the ABSOLUTE display-order index on page 2+ in table mode too.
   // Behavioral-only (data-table-grid-absindex.spec.ts); not in matrix.spec.ts EXAMPLES.
   'DataTableTableAbsIndex',
-  // 1.0 surface freeze §3 — search-change / column-filter-change fixture (data-table-filter-events.spec.ts).
+  // 1.0 surface freeze §3 — search-change / column-search-change fixture (data-table-filter-events.spec.ts).
   'DataTableFilterEvents',
   // 1.0 surface freeze §6 — data-rdt-* attributes (data-table-rdt-attrs.spec.ts); behavioral-only.
   'DataTableRdtAttrs',

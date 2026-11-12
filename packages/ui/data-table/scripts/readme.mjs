@@ -386,7 +386,7 @@ export function Demo() {
       ref={tbl}
       data={rows}
       columnFilters={columnFilters}
-      onColumnFilterChange={(filters) => setColumnFilters(filters)}
+      onColumnSearchChange={(filters) => setColumnFilters(filters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={({ columnId, uniqueValues, minMax }) =>
         columnId === 'category' ? (
@@ -473,7 +473,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters}
-      onColumnFilterChange={(filters) => setColumnFilters(filters)}
+      onColumnSearchChange={(filters) => setColumnFilters(filters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={(scope) => {
         switch (scope.columnId) {
@@ -1824,7 +1824,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onColumnFilterChange={(...args: unknown[]) => {
+      onColumnSearchChange={(...args: unknown[]) => {
         setColumnFilters(args[0] as { id: string; value: unknown }[]);
       }}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
@@ -1907,7 +1907,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onColumnFilterChange={(...args: unknown[]) => {
+      onColumnSearchChange={(...args: unknown[]) => {
         setColumnFilters(args[0] as { id: string; value: unknown }[]);
       }}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
@@ -2006,7 +2006,7 @@ export function Demo() {
 import type { DataTable } from '@rozie-ui/data-table-lit';
 
 // <rozie-data-table> is a custom element. Set \`data\`/\`columns\` as properties
-// and listen for the change events (\`sort-change\`, \`search-change\`, \`column-filter-change\`, …).
+// and listen for the change events (\`sort-change\`, \`search-change\`, \`column-search-change\`, …).
 const el = document.querySelector<DataTable>('rozie-data-table');
 if (el) {
   el.data = ${ROWS};
@@ -2235,7 +2235,7 @@ render(html\`
   <rozie-data-table
     .data=\${rows}
     .columnFilters=\${columnFilters}
-    @column-filter-change=\${(e: CustomEvent) => { columnFilters = e.detail; }}
+    @column-search-change=\${(e: CustomEvent) => { columnFilters = e.detail; }}
     .filter=\${({ columnId, value, setFilter, uniqueValues, minMax }) => {
       const p = { columnId, value, setFilter, uniqueValues, minMax };
       switch (columnId) {

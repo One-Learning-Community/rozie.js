@@ -84,22 +84,22 @@ React:
 <DataTable interactionMode="grid" onActiveCellChange={(c: DataTableActiveCell) => onMove(c)} />
 ```
 
-##### `filter-change` is split into `search-change` and `column-filter-change`
+##### `filter-change` is split into `search-change` and `column-search-change`
 
-The single `filter-change` event is gone. `search-change` fires when the global search string changes, and its payload is the new search string itself (type `DataTableSearchChangePayload`, which is `string`). `column-filter-change` fires when the per-column filters change, and its payload is the new `[{ id, value }]` filter array itself (type `DataTableColumnFilterChangePayload`, which is `ColumnFiltersState`). Neither payload is wrapped in an object. `DataTableFilterChangePayload` is removed. There is no alias: `filter-change` never fires.
+The single `filter-change` event is gone. `search-change` fires when the global search string changes, and its payload is the new search string itself (type `DataTableSearchChangePayload`, which is `string`). `column-search-change` fires when the per-column filters change, and its payload is the new `[{ id, value }]` filter array itself (type `DataTableColumnSearchChangePayload`, which is `ColumnFiltersState`). Neither payload is wrapped in an object. `DataTableFilterChangePayload` is removed. There is no alias: `filter-change` never fires.
 
-**Why:** the old payload had two optional keys and exactly one was ever set, so every handler had to branch on `'globalFilter' in payload`. Two events give two exact payload types. The global event is `search-change`, not `global-filter-change`, because `global-filter-change` already names the `globalFilter` two-way binding channel (`onGlobalFilterChange` on React and Solid, the `global-filter-change` event on Lit, the `globalFilterChange` output on Angular). The same convention gives `sort-change` for `sorting` and `expand-change` for `expanded`. One pair is only one letter apart: `column-filter-change` and the `columnFilters` binding channel (`column-filters-change` on Lit, `onColumnFiltersChange` on React and Solid) differ only by the "s". Both carry the same fresh filter array, so either works.
+**Why:** the old payload had two optional keys and exactly one was ever set, so every handler had to branch on `'globalFilter' in payload`. Two events give two exact payload types. The global event is `search-change`, not `global-filter-change`, because `global-filter-change` already names the `globalFilter` two-way binding channel (`onGlobalFilterChange` on React and Solid, the `global-filter-change` event on Lit, the `globalFilterChange` output on Angular). The same convention gives `sort-change` for `sorting` and `expand-change` for `expanded`. The column event follows the same rule: `columnFilters` pairs with `column-search-change`, as `globalFilter` pairs with `search-change`. The search box narrows all columns; a column filter narrows one.
 
 **Who is affected:** anyone listening for `filter-change`, and TypeScript code that imports `DataTableFilterChangePayload`. Each write fires its event once; writing both `globalFilter` and `columnFilters` fires one of each.
 
 | Target | Before | After (search) | After (column filters) |
 | --- | --- | --- | --- |
-| Vue | `@filter-change` | `@search-change` | `@column-filter-change` |
-| React | `onFilterChange` | `onSearchChange` | `onColumnFilterChange` |
-| Solid | `onFilterChange` | `onSearchChange` | `onColumnFilterChange` |
-| Svelte | `onfilterchange` | `onsearchchange` | `oncolumnfilterchange` |
-| Angular | `(filter-change)` | `(search-change)` | `(column-filter-change)` |
-| Lit | `filter-change` | `search-change` | `column-filter-change` |
+| Vue | `@filter-change` | `@search-change` | `@column-search-change` |
+| React | `onFilterChange` | `onSearchChange` | `onColumnSearchChange` |
+| Solid | `onFilterChange` | `onSearchChange` | `onColumnSearchChange` |
+| Svelte | `onfilterchange` | `onsearchchange` | `oncolumnsearchchange` |
+| Angular | `(filter-change)` | `(search-change)` | `(column-search-change)` |
+| Lit | `filter-change` | `search-change` | `column-search-change` |
 
 Before (Vue template):
 
@@ -110,7 +110,7 @@ Before (Vue template):
 After:
 
 ```vue
-<DataTable @search-change="(value) => (q = value)" @column-filter-change="(next) => (filters = next)" />
+<DataTable @search-change="(value) => (q = value)" @column-search-change="(next) => (filters = next)" />
 ```
 
 React:
@@ -119,7 +119,7 @@ React:
 // before
 <DataTable onFilterChange={(p) => ('globalFilter' in p ? setQ(p.globalFilter) : setFilters(p.columnFilters))} />
 // after
-<DataTable onSearchChange={(value) => setQ(value)} onColumnFilterChange={(next) => setFilters(next)} />
+<DataTable onSearchChange={(value) => setQ(value)} onColumnSearchChange={(next) => setFilters(next)} />
 ```
 
 ##### `setRowsPerPage` is renamed to `setPageSize`
@@ -463,7 +463,7 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
 
 - Every leaf's package root now exports the table's public types, so you can name every type that appears in a prop, event, slot or handle signature without reaching into internal files:
   - **Slot contexts** (all six targets): `DataTableToolbarSlotContext`, `DataTableGroupBarSlotContext`, `DataTableSelectAllSlotContext`, `DataTablePlaceholderSlotContext`, `DataTableSelectCellSlotContext`, `DataTableDetailSlotContext`, `DataTablePagerSlotContext`, `DataTableColHeaderSlotContext`, `DataTableFilterSlotContext`, `DataTableCellSlotContext`, `DataTableEditorSlotContext`. Each is the exact shape the slot (React render prop, Solid `…Slot` prop, Svelte snippet, Vue scoped slot) is called with.
-  - **Payloads and values** (all six targets): `DataTableActiveCell`, `DataTableCellPosition`, `DataTableRange`, `DataTableGroupableColumn`, `DataTableCellChange`, `DataTableCellEditCommitPayload`, `DataTableRowEditCommitPayload`, `DataTableSearchChangePayload`, `DataTableColumnFilterChangePayload`, `DataTableHistoryChangePayload`, `DataTableViewState`, `DataTableRangeChangePayload`, `DataTableRowActivatePayload`, `DataTableVisibleRangeChangePayload`, `DataTableCellsChangedOp`, `DataTableLabels`, `DataTableLabelsInput`, `DataTableRowClass`.
+  - **Payloads and values** (all six targets): `DataTableActiveCell`, `DataTableCellPosition`, `DataTableRange`, `DataTableGroupableColumn`, `DataTableCellChange`, `DataTableCellEditCommitPayload`, `DataTableRowEditCommitPayload`, `DataTableSearchChangePayload`, `DataTableColumnSearchChangePayload`, `DataTableHistoryChangePayload`, `DataTableViewState`, `DataTableRangeChangePayload`, `DataTableRowActivatePayload`, `DataTableVisibleRangeChangePayload`, `DataTableCellsChangedOp`, `DataTableLabels`, `DataTableLabelsInput`, `DataTableRowClass`.
   - **Drop-in label types** (all six targets, newly reachable from the root): `GroupBarLabels`, `FilterSelectLabels`, `FilterNumberRangeLabels`.
   - **Props types** (React, Vue, Svelte, Solid): `DataTableProps`, `ColumnProps`, `EditorTextProps`, `EditorNumberProps`, `EditorSelectProps`, `EditorCheckboxProps`, `EditorDateProps`, `FilterTextProps`, `FilterNumberRangeProps`, `FilterSelectProps`, `GroupBarProps`, `DetailPanelProps`. Each is derived from the component itself, so it always matches what the component accepts. Angular (class inputs) and Lit (element properties) have no props type to export.
   - Unchanged: `DataTableHandle` (React, Vue, Solid) and `RozieDataTableEventMap` (Lit).

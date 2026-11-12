@@ -98,8 +98,8 @@ export interface DataTableRowEditCommitPayload {
 }
 /** The `search-change` payload: the fresh global search string itself. */
 export type DataTableSearchChangePayload = string;
-/** The `column-filter-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
-export type DataTableColumnFilterChangePayload = ColumnFiltersState;
+/** The `column-search-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
+export type DataTableColumnSearchChangePayload = ColumnFiltersState;
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
   canUndo: boolean;
@@ -284,7 +284,7 @@ interface DataTableProps {
   defaultGlobalFilter?: string;
   onGlobalFilterChange?: (globalFilter: string) => void;
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.
    */
   columnFilters?: any[];
   defaultColumnFilters?: any[];
@@ -443,7 +443,7 @@ interface DataTableProps {
   onCellEditCommit?: (payload: DataTableCellEditCommitPayload) => void;
   onExpandChange?: (payload: ExpandedState) => void;
   onSearchChange?: (payload: DataTableSearchChangePayload) => void;
-  onColumnFilterChange?: (payload: DataTableColumnFilterChangePayload) => void;
+  onColumnSearchChange?: (payload: DataTableColumnSearchChangePayload) => void;
   onGroupChange?: (payload: GroupingState) => void;
   onHistoryChange?: (payload: DataTableHistoryChangePayload) => void;
   onPageChange?: (payload: PaginationState) => void;
@@ -710,8 +710,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   _onActiveCellChangeRef.current = props.onActiveCellChange;
   const _onCellEditCommitRef = useRef(props.onCellEditCommit);
   _onCellEditCommitRef.current = props.onCellEditCommit;
-  const _onColumnFilterChangeRef = useRef(props.onColumnFilterChange);
-  _onColumnFilterChangeRef.current = props.onColumnFilterChange;
+  const _onColumnSearchChangeRef = useRef(props.onColumnSearchChange);
+  _onColumnSearchChangeRef.current = props.onColumnSearchChange;
   const _onExpandChangeRef = useRef(props.onExpandChange);
   _onExpandChangeRef.current = props.onExpandChange;
   const _onGroupChangeRef = useRef(props.onGroupChange);
@@ -1643,13 +1643,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
 
   // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
   // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-  // in-place push) + fire `column-filter-change` (regardless of binding).
+  // in-place push) + fire `column-search-change` (regardless of binding).
   function writeColumnFilters(next: any) {
     if (programmatic.current) return;
     programmatic.current++;
     setColumnFiltersDefault(next);
     setColumnFilters(next);
-    _onColumnFilterChangeRef.current && _onColumnFilterChangeRef.current(next);
+    _onColumnSearchChangeRef.current && _onColumnSearchChangeRef.current(next);
     programmatic.current--;
   }
 

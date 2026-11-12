@@ -98,8 +98,8 @@ export interface DataTableRowEditCommitPayload {
 }
 /** The `search-change` payload: the fresh global search string itself. */
 export type DataTableSearchChangePayload = string;
-/** The `column-filter-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
-export type DataTableColumnFilterChangePayload = ColumnFiltersState;
+/** The `column-search-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
+export type DataTableColumnSearchChangePayload = ColumnFiltersState;
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
   canUndo: boolean;
@@ -1499,7 +1499,7 @@ export class DataTable {
   globalFilterChange = output<string>();
   globalFilter = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_globalFilter, this.globalFilterChange, '', { signal, computed, untracked });
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.
    */
   readonly __rozieModelIn_columnFilters = input<any[] | undefined>(undefined, { alias: 'columnFilters' });
   columnFiltersChange = output<any[]>();
@@ -1714,7 +1714,7 @@ export class DataTable {
   cellEditCommit = output<DataTableCellEditCommitPayload>({ alias: 'cell-edit-commit' });
   expandChange = output<ExpandedState>({ alias: 'expand-change' });
   searchChange = output<DataTableSearchChangePayload>({ alias: 'search-change' });
-  columnFilterChange = output<DataTableColumnFilterChangePayload>({ alias: 'column-filter-change' });
+  columnSearchChange = output<DataTableColumnSearchChangePayload>({ alias: 'column-search-change' });
   groupChange = output<GroupingState>({ alias: 'group-change' });
   historyChange = output<DataTableHistoryChangePayload>({ alias: 'history-change' });
   pageChange = output<PaginationState>({ alias: 'page-change' });
@@ -3230,13 +3230,13 @@ export class DataTable {
   };
   // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
   // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-  // in-place push) + fire `column-filter-change` (regardless of binding).
+  // in-place push) + fire `column-search-change` (regardless of binding).
   writeColumnFilters = (next: any) => {
     if (this.programmatic) return;
     this.programmatic++;
     this.columnFiltersDefault.set(next);
     this.columnFilters.set(next);
-    this.columnFilterChange.emit(next);
+    this.columnSearchChange.emit(next);
     this.programmatic--;
   };
   // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────

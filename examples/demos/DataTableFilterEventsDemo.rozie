@@ -2,7 +2,7 @@
   DataTableFilterEventsDemo.rozie — 1.0 surface freeze §3 fixture.
 
   The global search box fires `search-change` (the search string) and a per-column filter
-  fires `column-filter-change` (the filter array); neither fires the other. Counters and the
+  fires `column-search-change` (the filter array); neither fires the other. Counters and the
   last payloads are read back by data-table-filter-events.spec.ts. Static data, no clock.
 -->
 
@@ -34,7 +34,7 @@ const onSearchChange = (payload) => {
   $data.searchCount = $data.searchCount + 1
   $data.lastSearch = JSON.stringify(payload)
 }
-const onColumnFilterChange = (payload) => {
+const onColumnSearchChange = (payload) => {
   $data.columnCount = $data.columnCount + 1
   $data.lastColumn = JSON.stringify(payload)
 }
@@ -48,7 +48,7 @@ const onColumnFilterChange = (payload) => {
     <span data-testid="last-search">{{ $data.lastSearch }}</span>
     <span data-testid="last-column">{{ $data.lastColumn }}</span>
   </div>
-  <DataTable :data="$data.rows" @search-change="onSearchChange" @column-filter-change="onColumnFilterChange">
+  <DataTable :data="$data.rows" @search-change="onSearchChange" @column-search-change="onColumnSearchChange">
     <Column field="name" header="Name" :filterable="true" />
     <Column field="city" header="City" />
   </DataTable>
