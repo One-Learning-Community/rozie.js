@@ -1317,11 +1317,11 @@ export class DataTable {
    */
   expandable = input<boolean>(false);
   /**
-   * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; uncontrolled fallback (`$data.expandedDefault`) when unbound — the default is `null` so the uncontrolled fallback AND the grouping auto-expand default are reachable (a non-null default would short-circuit them). When grouping is active and `expanded` is untouched, group subtrees auto-expand.
+   * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.
    */
-  readonly __rozieModelIn_expanded = input<(Record<string, any> | boolean) | null | undefined>(undefined, { alias: 'expanded' });
-  expandedChange = output<(Record<string, any> | boolean) | null>();
-  expanded = rozieModel<(Record<string, any> | boolean) | null, import('@angular/core').ModelSignal<(Record<string, any> | boolean) | null>>(this.__rozieModelIn_expanded, this.expandedChange, null, { signal, computed, untracked });
+  readonly __rozieModelIn_expanded = input<Record<string, any> | boolean | undefined>(undefined, { alias: 'expanded' });
+  expandedChange = output<Record<string, any> | boolean>();
+  expanded = rozieModel<Record<string, any> | boolean, import('@angular/core').ModelSignal<Record<string, any> | boolean>>(this.__rozieModelIn_expanded, this.expandedChange, (() => ({}))(), { signal, computed, untracked });
   /**
    * Row identity `(originalRow, index, parentRow?) => string | number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`"0"`, `"1"`, … and `"0.1"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string.
    */
@@ -1335,11 +1335,11 @@ export class DataTable {
    */
   groupable = input<boolean>(false);
   /**
-   * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; uncontrolled fallback (`$data.groupingDefault`, default `[]`) when unbound — the default is `null` (mirroring `expanded`) so the uncontrolled fallback is reachable and the grouping auto-expand default can activate when a consumer applies grouping without binding the two-way `grouping` model (a non-null `[]` default would short-circuit it). All reads are null-guarded, so table-core still receives an array.
+   * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.
    */
-  readonly __rozieModelIn_grouping = input<(any[]) | null | undefined>(undefined, { alias: 'grouping' });
-  groupingChange = output<(any[]) | null>();
-  grouping = rozieModel<(any[]) | null, import('@angular/core').ModelSignal<(any[]) | null>>(this.__rozieModelIn_grouping, this.groupingChange, null, { signal, computed, untracked });
+  readonly __rozieModelIn_grouping = input<any[] | undefined>(undefined, { alias: 'grouping' });
+  groupingChange = output<any[]>();
+  grouping = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_grouping, this.groupingChange, (() => [])(), { signal, computed, untracked });
   /**
    * `RowSelectionState` — `{ [rowId]: true }`. Checkbox-only toggle (the row body does not select). Driven by the `selectionMode` chrome. Two-way: fires `selection-change` regardless of binding.
    */
@@ -2338,6 +2338,10 @@ export class DataTable {
   // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
   // the expanded auto-default below tracks the live grouping state on every target.
   groupingActiveDefault = () => ((this.grouping() != null ? this.grouping() : this.groupingDefault()) || []).length > 0;
+  // expandedIsEmpty(v): the default / untouched ExpandedState — an object with no keys (never the
+  // `true` expand-all literal). With the `{}` prop default this is how "the consumer has not expanded
+  // anything" reads; paired with !expandedTouched it gates the grouping auto-expand default.
+  expandedIsEmpty = (v: any) => v !== true && typeof v === 'object' && Object.keys(v).length === 0;
   // effectiveColumnPinning(): the auto-injected select/expander chrome columns are a STRUCTURAL
   // left-pinned rail — they ALWAYS lead the pinned-left group so the checkbox/chevron stay the
   // leftmost body cells in EVERY case (fresh, pinned, AND grouped). Two forces would otherwise
@@ -2479,7 +2483,7 @@ export class DataTable {
     // expandedTouched and the user's expanded state wins thereafter. Non-grouping path is
     // unchanged → byte-identical-off (the table + the expandable-rows feature both keep
     // $data.expandedDefault).
-    expanded: this.expanded() != null ? this.expanded() : this.groupingActiveDefault() && !this.expandedTouched ? true : this.expandedDefault(),
+    expanded: this.expanded() != null ? this.groupingActiveDefault() && !this.expandedTouched && this.expandedIsEmpty(this.expanded()) ? true : this.expanded() : this.groupingActiveDefault() && !this.expandedTouched ? true : this.expandedDefault(),
     // grouping (phase 50 reqs 4-7): GroupingState = ordered string[] of column ids. Falls back
     // to $data.groupingDefault when r-model:grouping is unbound. table-core's getGroupedRowModel
     // is inert when this is empty (byte-identical-off, req-10).

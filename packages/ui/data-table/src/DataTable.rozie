@@ -311,20 +311,17 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
   // onExpandedChange funnels a FRESH value → expanded-change (regardless of binding).
   // Uncontrolled fallback $data.expandedDefault. The 11th two-way slice — Angular CVA stays
   // disabled (already disabled at ≥2 models, ROZ125 warns, never errors); no CVA regression.
-  // Default NULL (not `{}`): the `$props.expanded != null ? … : <uncontrolled>` idiom in
-  // currentState() needs an UNBOUND expanded to read as null so the uncontrolled fallback
-  // ($data.expandedDefault) AND the grouping auto-expand default (req-4) are reachable. A
-  // non-null `{}` default would make $props.expanded always non-null → the first ternary
-  // branch always wins → the auto-expand (and uncontrolled expand) path is dead code (the
-  // post-mount grouping subtrees stayed collapsed). Bound consumers are unaffected (the bound
-  // value is non-null). Uncontrolled expand now correctly funnels through $data.expandedDefault.
+  // Default `{}` (an empty ExpandedState). The grouping auto-expand default (req-4) treats an
+  // EMPTY `expanded` with grouping active and no toggle yet (!expandedTouched) as "untouched" —
+  // see currentState() in stateAssembly.rzts. A consumer passing an explicit `null` is still
+  // tolerated (reads fall back to $data.expandedDefault).
   expanded: {
     type: [Object, Boolean],
-    default: null,
+    default: () => ({}),
     model: true,
     docs: {
       description:
-        '`ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; uncontrolled fallback (`$data.expandedDefault`) when unbound — the default is `null` so the uncontrolled fallback AND the grouping auto-expand default are reachable (a non-null default would short-circuit them). When grouping is active and `expanded` is untouched, group subtrees auto-expand.',
+        '`ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.',
     },
   },
 
@@ -375,24 +372,16 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
   // 50-02 hit with expanded/expanded-change → expand-change. The house convention stems the
   // event off a DISTINCT name: sorting→sort-change, rowSelection→selection-change,
   // grouping→group-change).
-  // Default NULL (not `[]`), mirroring the `expanded` slice (WR-04, 50 review): the
-  // `$props.grouping != null ? … : $data.groupingDefault` idiom in currentState() /
-  // groupingActiveDefault() needs an UNBOUND grouping to read as null so the uncontrolled
-  // fallback ($data.groupingDefault, default []) is reachable and the grouping auto-expand
-  // default (req-4) can activate when a consumer applies grouping WITHOUT binding
-  // the two-way `grouping` model. A non-null `[]` default would make $props.grouping always non-null →
-  // the first ternary branch always wins → the uncontrolled fallback is dead code. Bound
-  // consumers are unaffected (the bound value is a non-null array); all reads go through the
-  // null-guarded currentState().grouping / groupingActiveDefault() (`|| []`), so table-core
-  // still receives an array. The 12th two-way slice — Angular CVA stays disabled (already
-  // disabled at ≥2 models, ROZ125 warns, never errors); no CVA regression.
+  // Default `[]` (ungrouped). Reads stay null-tolerant (`|| []`) so a consumer passing an explicit
+  // `null` still reaches table-core as an array. The 12th two-way slice — Angular CVA stays
+  // disabled (already disabled at ≥2 models, ROZ125 warns, never errors); no CVA regression.
   grouping: {
     type: Array,
-    default: null,
+    default: () => [],
     model: true,
     docs: {
       description:
-        '`GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `[\'region\',\'category\']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; uncontrolled fallback (`$data.groupingDefault`, default `[]`) when unbound — the default is `null` (mirroring `expanded`) so the uncontrolled fallback is reachable and the grouping auto-expand default can activate when a consumer applies grouping without binding the two-way `grouping` model (a non-null `[]` default would short-circuit it). All reads are null-guarded, so table-core still receives an array.',
+        '`GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `[\'region\',\'category\']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.',
     },
   },
 

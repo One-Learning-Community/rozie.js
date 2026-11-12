@@ -539,18 +539,18 @@ const pagination = computed<Record<string, any>>({
   set: (v) => { if (__rozieBound('pagination')) __rozieVm.emit('update:pagination', v); else __rozieModel_pagination.value = v; },
 });
 /**
- * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; uncontrolled fallback (`$data.expandedDefault`) when unbound — the default is `null` so the uncontrolled fallback AND the grouping auto-expand default are reachable (a non-null default would short-circuit them). When grouping is active and `expanded` is untouched, group subtrees auto-expand.
+ * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.
  */
-const __rozieModel_expanded = defineModel<Record<string, any> | boolean | null>('expanded', { default: null });
-const expanded = computed<Record<string, any> | boolean | null>({
+const __rozieModel_expanded = defineModel<Record<string, any> | boolean>('expanded', { default: () => ({}) });
+const expanded = computed<Record<string, any> | boolean>({
   get: () => __rozieModel_expanded.value,
   set: (v) => { if (__rozieBound('expanded')) __rozieVm.emit('update:expanded', v); else __rozieModel_expanded.value = v; },
 });
 /**
- * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; uncontrolled fallback (`$data.groupingDefault`, default `[]`) when unbound — the default is `null` (mirroring `expanded`) so the uncontrolled fallback is reachable and the grouping auto-expand default can activate when a consumer applies grouping without binding the two-way `grouping` model (a non-null `[]` default would short-circuit it). All reads are null-guarded, so table-core still receives an array.
+ * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.
  */
-const __rozieModel_grouping = defineModel<any[] | null>('grouping', { default: null });
-const grouping = computed<any[] | null>({
+const __rozieModel_grouping = defineModel<any[]>('grouping', { default: () => [] });
+const grouping = computed<any[]>({
   get: () => __rozieModel_grouping.value,
   set: (v) => { if (__rozieBound('grouping')) __rozieVm.emit('update:grouping', v); else __rozieModel_grouping.value = v; },
 });
@@ -910,6 +910,10 @@ let expandedTouched = false;
 // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
 // the expanded auto-default below tracks the live grouping state on every target.
 const groupingActiveDefault = () => ((grouping.value != null ? grouping.value : groupingDefault.value) || []).length > 0;
+// expandedIsEmpty(v): the default / untouched ExpandedState — an object with no keys (never the
+// `true` expand-all literal). With the `{}` prop default this is how "the consumer has not expanded
+// anything" reads; paired with !expandedTouched it gates the grouping auto-expand default.
+const expandedIsEmpty = (v: any) => v !== true && typeof v === 'object' && Object.keys(v).length === 0;
 // effectiveColumnPinning(): the auto-injected select/expander chrome columns are a STRUCTURAL
 // left-pinned rail — they ALWAYS lead the pinned-left group so the checkbox/chevron stay the
 // leftmost body cells in EVERY case (fresh, pinned, AND grouped). Two forces would otherwise
@@ -1050,7 +1054,7 @@ const currentState = (): any => ({
   // expandedTouched and the user's expanded state wins thereafter. Non-grouping path is
   // unchanged → byte-identical-off (the table + the expandable-rows feature both keep
   // $data.expandedDefault).
-  expanded: expanded.value != null ? expanded.value : groupingActiveDefault() && !expandedTouched ? true : expandedDefault.value,
+  expanded: expanded.value != null ? groupingActiveDefault() && !expandedTouched && expandedIsEmpty(expanded.value) ? true : expanded.value : groupingActiveDefault() && !expandedTouched ? true : expandedDefault.value,
   // grouping (phase 50 reqs 4-7): GroupingState = ordered string[] of column ids. Falls back
   // to $data.groupingDefault when r-model:grouping is unbound. table-core's getGroupedRowModel
   // is inert when this is empty (byte-identical-off, req-10).

@@ -23,6 +23,7 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `maxHeight="400px"` | `style="--rozie-data-table-max-height: 400px"` on a wrapper element | Not on `<DataTable>` itself; see "The `maxHeight` prop is removed" below. |
 | `<Column :expandable="true">` / `expandable: true` in a `columns` entry | (delete it) | Per-column only; the table-level `expandable` prop stays. |
 | `:groupable="false"` on a `<Column>` | `:disableGrouping="true"` | Per-column only; the table-level `groupable` prop stays. In a `columns` entry: `groupable: false` becomes `disableGrouping: true`. |
+| `ref(null)` / `useState(null)` for a bound `expanded` or `grouping`, and `=== null` checks on them | `ref({})` / `ref([])`, and compare to the empty value | `expanded` defaults to `{}` and `grouping` to `[]`; the callback types lose `\| null`. See "`expanded` and `grouping` default to empty values" below. |
 
 ## Behavior changes
 
@@ -246,6 +247,25 @@ Angular: `<div style="--rozie-data-table-max-height: 400px"><rozie-data-table [d
 ```
 
 React: `groupable={false}` becomes `disableGrouping`. In a `columns` array: `{ field: 'amount', groupable: false }` becomes `{ field: 'amount', disableGrouping: true }`. Lit's attribute is `disablegrouping`.
+
+### `expanded` and `grouping` default to empty values
+
+**What changed.** `expanded` now defaults to `{}` and `grouping` to `[]`, instead of `null`. The types (React, Solid, Svelte, Angular) and the `onExpandedChange` / `onGroupingChange` callback parameters no longer include `null`. An explicit `null` is still accepted and treated as the default.
+
+**Why.** Every other state slice defaults to an empty value of its own type. `null` made these two the exception and forced a null check on every read.
+
+**Who is affected.** Anyone who initialised a bound `expanded` / `grouping` with `null`, compared either to `null`, or handled a `null` argument in `onExpandedChange` / `onGroupingChange` / the `expand-change` and `group-change` events.
+
+```vue
+<!-- before -->
+const expanded = ref(null)
+const grouping = ref(null)
+<!-- after -->
+const expanded = ref({})
+const grouping = ref([])
+```
+
+Grouping still auto-expands its subtrees until the first toggle. An empty, untouched `expanded` counts as untouched, so a bound `expanded` of `{}` with grouping active auto-expands the groups until the user toggles one (before, a bound `{}` meant all collapsed). Call `collapseAll()` after mount to start collapsed.
 
 ### Unknown column options warn in development
 

@@ -191,6 +191,32 @@ describe('DataTable vocabulary renames (1.0 surface freeze)', () => {
   });
 });
 
+describe('DataTable default shapes (1.0 surface freeze)', () => {
+  it('react/solid: expanded and grouping props and callbacks are not nullable', () => {
+    for (const target of ['react', 'solid'] as const) {
+      const code = emit(target);
+      expect(code, `${target} expanded prop`).not.toMatch(/\bexpanded\?: [^;\n]*\| null;/);
+      expect(code, `${target} onExpandedChange`).not.toMatch(/onExpandedChange\?: \([^)]*\| null\)/);
+      expect(code, `${target} grouping prop`).not.toMatch(/\bgrouping\?: [^;\n]*\| null;/);
+      expect(code, `${target} onGroupingChange`).not.toMatch(/onGroupingChange\?: \([^)]*\| null\)/);
+    }
+  });
+  const DEFAULTS: Record<Target, RegExp[]> = {
+    react: [/defaultValue: props\.defaultExpanded \?\? \(\(\) => \(\{\}\)\)\(\)/, /defaultValue: props\.defaultGrouping \?\? \(\(\) => \[\]\)\(\)/],
+    vue: [/'expanded', \{ default: \(\) => \(\{\}\) \}/, /'grouping', \{ default: \(\) => \[\] \}/],
+    svelte: [/expanded = \$bindable\(\(\(\) => \(\{\}\)\)\(\)\)/, /grouping = \$bindable\(\(\(\) => \[\]\)\(\)\)/],
+    angular: [/this\.expandedChange, \(\(\) => \(\{\}\)\)\(\)/, /this\.groupingChange, \(\(\) => \[\]\)\(\)/],
+    solid: [/'expanded', \(\(\) => \(\{\}\)\)\(\)\)/, /'grouping', \(\(\) => \[\]\)\(\)\)/],
+    lit: [/eventName: 'expanded-change', defaultValue: \{\}/, /eventName: 'grouping-change', defaultValue: \[\]/],
+  };
+  for (const target of Object.keys(DEFAULTS) as Target[]) {
+    it(`${target}: expanded defaults to {} and grouping to []`, () => {
+      const code = emit(target);
+      for (const r of DEFAULTS[target]) expect(code).toMatch(r);
+    });
+  }
+});
+
 describe('DataTable typed slot params (F9)', () => {
   it('react: slot contexts carry real param types', () => {
     const code = emit('react');

@@ -643,11 +643,11 @@ interface DataTableProps {
    */
   expandable?: boolean;
   /**
-   * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; uncontrolled fallback (`$data.expandedDefault`) when unbound — the default is `null` so the uncontrolled fallback AND the grouping auto-expand default are reachable (a non-null default would short-circuit them). When grouping is active and `expanded` is untouched, group subtrees auto-expand.
+   * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.
    */
-  expanded?: (Record<string, any> | boolean) | null;
-  defaultExpanded?: (Record<string, any> | boolean) | null;
-  onExpandedChange?: (expanded: (Record<string, any> | boolean) | null) => void;
+  expanded?: Record<string, any> | boolean;
+  defaultExpanded?: Record<string, any> | boolean;
+  onExpandedChange?: (expanded: Record<string, any> | boolean) => void;
   /**
    * Row identity `(originalRow, index, parentRow?) => string | number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`"0"`, `"1"`, … and `"0.1"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string.
    */
@@ -661,11 +661,11 @@ interface DataTableProps {
    */
   groupable?: boolean;
   /**
-   * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; uncontrolled fallback (`$data.groupingDefault`, default `[]`) when unbound — the default is `null` (mirroring `expanded`) so the uncontrolled fallback is reachable and the grouping auto-expand default can activate when a consumer applies grouping without binding the two-way `grouping` model (a non-null `[]` default would short-circuit it). All reads are null-guarded, so table-core still receives an array.
+   * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.
    */
-  grouping?: (any[]) | null;
-  defaultGrouping?: (any[]) | null;
-  onGroupingChange?: (grouping: (any[]) | null) => void;
+  grouping?: any[];
+  defaultGrouping?: any[];
+  onGroupingChange?: (grouping: any[]) => void;
   /**
    * `RowSelectionState` — `{ [rowId]: true }`. Checkbox-only toggle (the row body does not select). Driven by the `selectionMode` chrome. Two-way: fires `selection-change` regardless of binding.
    */
@@ -828,8 +828,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     pageIndex: 0,
     pageSize: 10
   }))());
-  const [expanded, setExpanded] = createControllableSignal<Record<string, any> | boolean | null>(_props as unknown as Record<string, unknown>, 'expanded', null);
-  const [grouping, setGrouping] = createControllableSignal<any[] | null>(_props as unknown as Record<string, unknown>, 'grouping', null);
+  const [expanded, setExpanded] = createControllableSignal<Record<string, any> | boolean>(_props as unknown as Record<string, unknown>, 'expanded', (() => ({}))());
+  const [grouping, setGrouping] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'grouping', (() => [])());
   const [rowSelection, setRowSelection] = createControllableSignal<Record<string, any>>(_props as unknown as Record<string, unknown>, 'rowSelection', (() => ({}))());
   const [columnVisibility, setColumnVisibility] = createControllableSignal<Record<string, any>>(_props as unknown as Record<string, unknown>, 'columnVisibility', (() => ({}))());
   const [columnSizing, setColumnSizing] = createControllableSignal<Record<string, any>>(_props as unknown as Record<string, unknown>, 'columnSizing', (() => ({}))());
@@ -1612,6 +1612,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     return ((grouping() != null ? grouping() : groupingDefault()) || []).length > 0;
   }
 
+  // expandedIsEmpty(v): the default / untouched ExpandedState — an object with no keys (never the
+  // `true` expand-all literal). With the `{}` prop default this is how "the consumer has not expanded
+  // anything" reads; paired with !expandedTouched it gates the grouping auto-expand default.
+  function expandedIsEmpty(v: any) {
+    return v !== true && typeof v === 'object' && Object.keys(v).length === 0;
+  }
+
   // effectiveColumnPinning(): the auto-injected select/expander chrome columns are a STRUCTURAL
   // left-pinned rail — they ALWAYS lead the pinned-left group so the checkbox/chevron stay the
   // leftmost body cells in EVERY case (fresh, pinned, AND grouped). Two forces would otherwise
@@ -1755,7 +1762,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // expandedTouched and the user's expanded state wins thereafter. Non-grouping path is
       // unchanged → byte-identical-off (the table + the expandable-rows feature both keep
       // $data.expandedDefault).
-      expanded: expanded() != null ? expanded() : groupingActiveDefault() && !expandedTouched ? true : expandedDefault(),
+      expanded: expanded() != null ? groupingActiveDefault() && !expandedTouched && expandedIsEmpty(expanded()) ? true : expanded() : groupingActiveDefault() && !expandedTouched ? true : expandedDefault(),
       // grouping (phase 50 reqs 4-7): GroupingState = ordered string[] of column ids. Falls back
       // to $data.groupingDefault when r-model:grouping is unbound. table-core's getGroupedRowModel
       // is inert when this is empty (byte-identical-off, req-10).

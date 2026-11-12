@@ -243,6 +243,40 @@ React:
 
 In a `columns` array: `{ field: 'amount', groupable: false }` becomes `{ field: 'amount', disableGrouping: true }`. Per-target prop names for `<Column>`: Vue `:disableGrouping` or `:disable-grouping`, Svelte/Solid/Angular/React `disableGrouping`, Lit `disablegrouping`.
 
+### `expanded` defaults to `{}` and `grouping` to `[]`
+
+The two-way `expanded` and `grouping` props used to default to `null`; they now default to an empty value: `expanded` to `{}` (nothing expanded) and `grouping` to `[]` (ungrouped). The React/Solid/Svelte/Angular types lose `| null`, and so do the `onExpandedChange` / `onGroupingChange` callback parameters. Passing an explicit `null` is still tolerated and reads as the default.
+
+**Why:** every other state slice (`rowSelection`, `columnVisibility`, `sorting`, ...) defaults to an empty value of its own type, so these two were the odd ones out, and `null` forced a null check in every consumer.
+
+**Who is affected:** code that compared `expanded` or `grouping` to `null` (or tested `== null` on the value of a bound model), and TypeScript code that handled the `null` branch. Compare to the empty value instead.
+
+Grouping still auto-expands its subtrees until you toggle a group: an `expanded` that is empty (`{}`) and untouched counts as untouched. One consequence: binding `expanded` to `{}` while grouping is active now auto-expands the groups until the first toggle; before, a bound `{}` meant everything collapsed. To start with all groups collapsed, toggle them after mount (`collapseAll()`).
+
+Before:
+
+```vue
+<DataTable v-model:expanded="expanded" v-model:grouping="grouping" />
+<script setup>
+const expanded = ref(null)
+const grouping = ref(null)
+const isGrouped = computed(() => grouping.value !== null && grouping.value.length > 0)
+</script>
+```
+
+After:
+
+```vue
+<DataTable v-model:expanded="expanded" v-model:grouping="grouping" />
+<script setup>
+const expanded = ref({})
+const grouping = ref([])
+const isGrouped = computed(() => grouping.value.length > 0)
+</script>
+```
+
+React: `const [grouping, setGrouping] = useState<string[]>([])` and `<DataTable grouping={grouping} onGroupingChange={setGrouping} />`; the callback now receives `string[]`, not `string[] | null`.
+
 ## Added
 
 - The `editor` column option accepts `'date'`: a built-in native `<input type="date">` that commits an ISO `YYYY-MM-DD` string. Before, `editor="date"` warned and fell back to a text input, and the date input was only reachable through `editor="custom"` plus the `EditorDate` drop-in (which still works).

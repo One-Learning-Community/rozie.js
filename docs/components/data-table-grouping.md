@@ -12,7 +12,7 @@ Grouping is driven by the two-way `grouping` slice — an ordered `string[]` of 
 
 **Aggregation.** Each column's group-header value comes from its `aggregationFn` Column prop — a built-in name (`'sum'` \| `'min'` \| `'max'` \| `'extent'` \| `'mean'` \| `'median'` \| `'unique'` \| `'uniqueCount'` \| `'count'`) or a custom `(columnId, leafRows, childRows) => any` (defensively wrapped — a throw cannot crash the table). Null → no aggregation (placeholder cell).
 
-**Collapsible group headers.** Group-header rows ride the expand model, so they collapse/expand like any other expandable row. When grouping is active and `expanded` is untouched, group subtrees **auto-expand** (the `expanded` default of `null` keeps that path reachable).
+**Collapsible group headers.** Group-header rows ride the expand model, so they collapse/expand like any other expandable row. When grouping is active and `expanded` is untouched, group subtrees **auto-expand** (`expanded` defaults to `{}`; an empty, untouched `expanded` counts as untouched).
 
 **Per-column opt-out.** Every column is offered by default; opt one out with `:disableGrouping="true"` (config entries: `disableGrouping: true`) so the headless `#groupBar` does not offer it as a grouping target. The flag gates only the group-bar surface — grouping itself is driven by the `grouping` model. `groupableColumns` offers every groupable **leaf** column in declaration order, including leaves nested under a multi-level group header; a group header itself is never offered, since it carries no accessor and cannot be a grouping key.
 

@@ -4,6 +4,12 @@
 const groupingActiveDefault = () =>
   ((($props.grouping != null ? $props.grouping : $data.groupingDefault) || []).length > 0)
 
+// expandedIsEmpty(v): the default / untouched ExpandedState — an object with no keys (never the
+// `true` expand-all literal). With the `{}` prop default this is how "the consumer has not expanded
+// anything" reads; paired with !expandedTouched it gates the grouping auto-expand default.
+const expandedIsEmpty = (v) =>
+  v !== true && typeof v === 'object' && Object.keys(v).length === 0
+
 // effectiveColumnPinning(): the auto-injected select/expander chrome columns are a STRUCTURAL
 // left-pinned rail — they ALWAYS lead the pinned-left group so the checkbox/chevron stay the
 // leftmost body cells in EVERY case (fresh, pinned, AND grouped). Two forces would otherwise
@@ -141,7 +147,7 @@ const currentState = (): any => ({
   // unchanged → byte-identical-off (the table + the expandable-rows feature both keep
   // $data.expandedDefault).
   expanded: $props.expanded != null
-    ? $props.expanded
+    ? (groupingActiveDefault() && !expandedTouched && expandedIsEmpty($props.expanded) ? true : $props.expanded)
     : (groupingActiveDefault() && !expandedTouched ? true : $data.expandedDefault),
   // grouping (phase 50 reqs 4-7): GroupingState = ordered string[] of column ids. Falls back
   // to $data.groupingDefault when r-model:grouping is unbound. table-core's getGroupedRowModel
