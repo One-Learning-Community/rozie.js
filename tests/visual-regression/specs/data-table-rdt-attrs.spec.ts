@@ -40,10 +40,9 @@ for (const target of TARGETS) {
 
     // A sort announces through the sort/filter live region.
     await page.getByTestId('call-sort-score').click();
-    await expect(mount.locator('[data-rdt-sortfilter-announce]')).toBeAttached({ timeout: 10_000 });
+    await expect(mount.locator('[data-rdt-sortfilter-announce]')).toHaveText('Sorted by Score, descending', { timeout: 10_000 });
 
-    // The attributes are valueless-present and the old test ids are gone from the table's DOM.
-    expect(await mount.locator('[data-rdt-paste-announce][data-testid], [data-rdt-range-announce][data-testid], [data-rdt-sortfilter-announce][data-testid], [data-rdt-fill-handle][data-testid]').count()).toBe(0);
+    // The old test ids are gone from the table's DOM.
     expect(await root.locator('[data-testid]').count()).toBe(0);
     expect(await root.getAttribute('data-testid')).toBeNull();
   });

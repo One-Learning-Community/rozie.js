@@ -1,0 +1,66 @@
+<!--
+  DataTableGroupCollapsedDemo.rozie — 1.0 surface freeze §8 fixture.
+
+  Grouped table with `expanded` bound. `full` mode binds `{}` (empty: auto-expands the groups);
+  `collapsed` mode binds `{ none: true }` (non-empty, matches no row: groups stay collapsed).
+  Static data.
+-->
+
+<rozie name="DataTableGroupCollapsedDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+  Column: '../../packages/ui/data-table/src/Column.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [
+    { id: 1, region: 'North', name: 'Alpha' },
+    { id: 2, region: 'North', name: 'Beta' },
+    { id: 3, region: 'South', name: 'Gamma' },
+  ],
+  groupingA: [],
+  expandedA: {},
+  groupingB: [],
+  expandedB: { none: true },
+}
+</data>
+
+<script>
+// Grouping is applied AFTER mount (a post-mount write): an initially bound grouping renders no
+// group rows on React/Solid/Lit (the DataTableGroupTreegrid / VirtualGroup pattern).
+$onMount(() => {
+  const applyGrouping = () => {
+    $data.groupingA = ['region']
+    $data.groupingB = ['region']
+  }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyGrouping)
+  else applyGrouping()
+})
+</script>
+
+<template>
+<div class="dt-group-collapsed-demo">
+  <div data-testid="empty-bound">
+    <DataTable :data="$data.rows" r-model:grouping="$data.groupingA" r-model:expanded="$data.expandedA">
+      <Column field="region" header="Region" />
+      <Column field="name" header="Name" />
+    </DataTable>
+  </div>
+  <div data-testid="collapsed-bound">
+    <DataTable :data="$data.rows" r-model:grouping="$data.groupingB" r-model:expanded="$data.expandedB">
+      <Column field="region" header="Region" />
+      <Column field="name" header="Name" />
+    </DataTable>
+  </div>
+</div>
+</template>
+
+<style>
+.dt-group-collapsed-demo { font-family: system-ui, sans-serif; padding: 1rem; width: 460px; }
+</style>
+
+</rozie>

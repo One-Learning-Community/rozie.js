@@ -251,7 +251,7 @@ The two-way `expanded` and `grouping` props used to default to `null`; they now 
 
 **Who is affected:** code that compared `expanded` or `grouping` to `null` (or tested `== null` on the value of a bound model), and TypeScript code that handled the `null` branch. Compare to the empty value instead.
 
-Grouping still auto-expands its subtrees until you toggle a group: an `expanded` that is empty (`{}`) and untouched counts as untouched. One consequence: binding `expanded` to `{}` while grouping is active now auto-expands the groups until the first toggle; before, a bound `{}` meant everything collapsed. To start with all groups collapsed, toggle them after mount (`collapseAll()`).
+Grouping still auto-expands its subtrees until you toggle a group: an `expanded` that is empty (`{}`) and untouched counts as untouched. One consequence: binding `expanded` to `{}` while grouping is active now auto-expands the groups until the first toggle; before, a bound `{}` meant everything collapsed. To start with all groups collapsed, bind `expanded` to a non-empty object that matches no row, for example `{ none: true }`: only an empty `expanded` triggers the auto-expand.
 
 Before:
 

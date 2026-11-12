@@ -75,10 +75,10 @@ async function activeCellCoords(
 }
 
 /** Read a readout testid's trimmed text (shadow-pierced), '' when absent. */
-async function readoutText(page: Page, testid: string): Promise<string> {
-  return page.evaluate((id) => {
+async function readoutBySelector(page: Page, selector: string): Promise<string> {
+  return page.evaluate((sel) => {
     const find = (root: Document | ShadowRoot): Element | null => {
-      const direct = root.querySelector(/^(paste|range|sortfilter)-announce$/.test(id) ? `[data-rdt-${id}]` : `[data-testid="${id}"]`);
+      const direct = root.querySelector(sel);
       if (direct) return direct;
       for (const el of Array.from(root.querySelectorAll('*'))) {
         const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
@@ -88,7 +88,10 @@ async function readoutText(page: Page, testid: string): Promise<string> {
     };
     const el = find(document);
     return el ? (el.textContent || '').trim() : '';
-  }, testid);
+  }, selector);
+}
+async function readoutText(page: Page, testid: string): Promise<string> {
+  return readoutBySelector(page, `[data-testid="${testid}"]`);
 }
 
 interface ModelRow { id: number; label: string; qty: unknown; cost: unknown; city: string }
@@ -549,7 +552,7 @@ for (const target of TARGETS) {
     // before the commit-count assertion below, which is a negative and would otherwise pass
     // simply by running too early.
     await expect
-      .poll(async () => readoutText(page, 'paste-announce'), { timeout: 10_000 })
+      .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 10_000 })
       .toBe('1 of 1 cells pasted');
 
     // ...and no event fired, and the model is untouched.

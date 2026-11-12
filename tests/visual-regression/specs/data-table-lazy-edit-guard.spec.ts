@@ -40,10 +40,10 @@ function runnerFor(target: Target) {
 const table = (page: Page) => page.getByTestId('rozie-mount').getByTestId('lazy-table');
 const scroller = (page: Page) => table(page).locator('.rdt-scroll');
 
-async function readoutText(page: Page, testid: string): Promise<string> {
-  return page.evaluate((id) => {
+async function readoutBySelector(page: Page, selector: string): Promise<string> {
+  return page.evaluate((sel) => {
     const find = (root: Document | ShadowRoot): Element | null => {
-      const direct = root.querySelector(/^(paste|range|sortfilter)-announce$/.test(id) ? `[data-rdt-${id}]` : `[data-testid="${id}"]`);
+      const direct = root.querySelector(sel);
       if (direct) return direct;
       for (const el of Array.from(root.querySelectorAll('*'))) {
         const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
@@ -53,7 +53,10 @@ async function readoutText(page: Page, testid: string): Promise<string> {
     };
     const el = find(document);
     return el ? (el.textContent || '').trim() : '';
-  }, testid);
+  }, selector);
+}
+async function readoutText(page: Page, testid: string): Promise<string> {
+  return readoutBySelector(page, `[data-testid="${testid}"]`);
 }
 
 /** rows.slice(40, 70) — index i in the returned array is model row (40 + i). */
@@ -165,7 +168,7 @@ for (const target of TARGETS) {
     // Ctrl+A spans BOTH visible columns (the auto-injected select column + `name`), so the
     // total is 2 * rowCount; the select column is never editable so it never contributes to
     // `applied` regardless of placeholder status.
-    await expect.poll(async () => readoutText(page, 'paste-announce'), { timeout: 5_000 }).toBe('50 of 20000 cells cleared');
+    await expect.poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 }).toBe('50 of 20000 cells cleared');
     const slice = await modelSlice(page);
     // Loaded rows (40-49 => slice[0..9]) are cleared to ''.
     for (let i = 0; i <= 9; i++) {

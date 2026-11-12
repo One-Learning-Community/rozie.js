@@ -54,6 +54,8 @@ change in any release:
 | `.rdt-toolbar` | toolbar region |
 | `.rdt-pagination` | pager region |
 
+On Lit, `.rozie-data-table` and `.rozie-data-table-wrap` (and the other hooks) render inside the component's shadow root, where a document stylesheet cannot reach them. Theme the Lit element through the `--rozie-data-table-*` tokens, set at or above `<rozie-data-table>`.
+
 The table's own DOM carries no `data-testid`. Four attributes mark its live regions and the
 fill handle, for tests and assistive-technology tooling: `data-rdt-paste-announce`,
 `data-rdt-range-announce`, `data-rdt-sortfilter-announce` and `data-rdt-fill-handle`

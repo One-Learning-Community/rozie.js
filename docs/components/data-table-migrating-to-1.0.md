@@ -258,16 +258,16 @@ React: `groupable={false}` becomes `disableGrouping`. In a `columns` array: `{ f
 
 **Who is affected.** Anyone who initialised a bound `expanded` / `grouping` with `null`, compared either to `null`, or handled a `null` argument in `onExpandedChange` / `onGroupingChange` / the `expand-change` and `group-change` events.
 
-```vue
-<!-- before -->
+```ts
+// before
 const expanded = ref(null)
 const grouping = ref(null)
-<!-- after -->
+// after
 const expanded = ref({})
 const grouping = ref([])
 ```
 
-Grouping still auto-expands its subtrees until the first toggle. An empty, untouched `expanded` counts as untouched, so a bound `expanded` of `{}` with grouping active auto-expands the groups until the user toggles one (before, a bound `{}` meant all collapsed). Call `collapseAll()` after mount to start collapsed.
+Grouping still auto-expands its subtrees until the first toggle. An empty, untouched `expanded` counts as untouched, so a bound `expanded` of `{}` with grouping active auto-expands the groups until the user toggles one (before, a bound `{}` meant all collapsed). To start with every group collapsed, bind `expanded` to a non-empty object that matches no row, for example `{ none: true }`: only an empty `expanded` triggers the auto-expand, so the table renders all groups collapsed and the first toggle then writes real row ids as usual.
 
 ### Test ids become `data-rdt-*`
 

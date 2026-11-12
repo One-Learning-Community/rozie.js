@@ -573,7 +573,7 @@ async function virtualRenderedRows(
 
 /** Read the readout testid's trimmed text (shadow-pierced), '' when absent. */
 async function readoutText(page: Page, testid: string): Promise<string> {
-  return (await page.evaluate(deepQuerySelectorFirstTextInPage, /^(paste|range|sortfilter)-announce$/.test(testid) ? `[data-rdt-${testid}]` : `[data-testid="${testid}"]`)) ?? '';
+  return (await page.evaluate(deepQuerySelectorFirstTextInPage, `[data-testid="${testid}"]`)) ?? '';
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -1198,7 +1198,7 @@ for (const target of TARGETS) {
     await expect.poll(async () => commitCount(page), { timeout: 10_000 }).toBe(beforePaste + 1);
     // The N-of-M aria-live announce (D-03): 1 of 2 cells pasted.
     await expect
-      .poll(async () => readoutText(page, 'paste-announce'), { timeout: 10_000 })
+      .poll(async () => (await page.evaluate(deepQuerySelectorFirstTextInPage, '[data-rdt-paste-announce]')) ?? '', { timeout: 10_000 })
       .toBe('1 of 2 cells pasted');
 
     // ── T-51-01 (BLOCKING-high): pasted TSV is plain string DATA — markup is rendered as

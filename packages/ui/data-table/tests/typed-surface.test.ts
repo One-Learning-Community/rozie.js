@@ -201,6 +201,16 @@ describe('DataTable default shapes (1.0 surface freeze)', () => {
       expect(code, `${target} onGroupingChange`).not.toMatch(/onGroupingChange\?: \([^)]*\| null\)/);
     }
   });
+  it('svelte/angular: expanded and grouping types are not nullable', () => {
+    const svelte = emit('svelte');
+    expect(svelte).not.toMatch(/\bexpanded\?: [^;\n]*\| null;/);
+    expect(svelte).not.toMatch(/\bgrouping\?: [^;\n]*\| null;/);
+    const angular = emit('angular');
+    expect(angular).not.toMatch(/__rozieModelIn_expanded = input<[^\n]*\| null/);
+    expect(angular).not.toMatch(/__rozieModelIn_grouping = input<[^\n]*\| null/);
+    expect(angular).not.toMatch(/\bexpanded = rozieModel<[^\n]*\| null/);
+    expect(angular).not.toMatch(/\bgrouping = rozieModel<[^\n]*\| null/);
+  });
   const DEFAULTS: Record<Target, RegExp[]> = {
     react: [/defaultValue: props\.defaultExpanded \?\? \(\(\) => \(\{\}\)\)\(\)/, /defaultValue: props\.defaultGrouping \?\? \(\(\) => \[\]\)\(\)/],
     vue: [/'expanded', \{ default: \(\) => \(\{\}\) \}/, /'grouping', \{ default: \(\) => \[\] \}/],

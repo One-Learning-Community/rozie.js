@@ -315,10 +315,10 @@ for (const target of TARGETS) {
 // ═══════════════════════════════════════════════════════════════════════════════════
 
 /** Read a readout testid's trimmed text (shadow-pierced). */
-async function readoutText(page: Page, testid: string): Promise<string> {
-  return page.evaluate((id) => {
+async function readoutBySelector(page: Page, selector: string): Promise<string> {
+  return page.evaluate((sel) => {
     const find = (root: Document | ShadowRoot): Element | null => {
-      const direct = root.querySelector(/^(paste|range|sortfilter)-announce$/.test(id) ? `[data-rdt-${id}]` : `[data-testid="${id}"]`);
+      const direct = root.querySelector(sel);
       if (direct) return direct;
       for (const el of Array.from(root.querySelectorAll('*'))) {
         const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
@@ -328,7 +328,10 @@ async function readoutText(page: Page, testid: string): Promise<string> {
     };
     const el = find(document);
     return el ? (el.textContent || '').trim() : '';
-  }, testid);
+  }, selector);
+}
+async function readoutText(page: Page, testid: string): Promise<string> {
+  return readoutBySelector(page, `[data-testid="${testid}"]`);
 }
 
 /** The active cell's [data-row]/[data-col-index], shadow-pierced. */
@@ -472,7 +475,7 @@ for (const target of TARGETS) {
         'Apple:1|Pear:2|Plum:3|Fig:4|Date:5|Lime:6',
       );
       await expect
-        .poll(async () => readoutText(page, 'paste-announce'), { timeout: 5_000 })
+        .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
         .toBe('No cells pasted — 1 cells were invalid or read-only');
     }
 
@@ -494,7 +497,7 @@ for (const target of TARGETS) {
       // Delete announced itself as a paste to a screen-reader user. It now takes the verb from
       // its caller. This assertion predates that fix and was asserting the bug.
       await expect
-        .poll(async () => readoutText(page, 'paste-announce'), { timeout: 5_000 })
+        .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
         .toBe('3 of 4 cells cleared');
     }
 
@@ -512,7 +515,7 @@ for (const target of TARGETS) {
       );
       // B-09 — same Delete-clear verb correction as case (b) above.
       await expect
-        .poll(async () => readoutText(page, 'paste-announce'), { timeout: 5_000 })
+        .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
         .toBe('3 of 3 cells cleared');
     }
 
@@ -535,7 +538,7 @@ for (const target of TARGETS) {
       await extendRangeBy(page, 'Up', 1, 3, PRODUCT_COL); // back to a true 1x1 range at row 3
       await fillDragTo(page, 4, PRODUCT_COL); // drag DOWN across the South group-header row
       await expect
-        .poll(async () => readoutText(page, 'paste-announce'), { timeout: 5_000 })
+        .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
         .toBe('1 of 2 cells filled');
       // ...and nothing was committed, because the one cell it DID target already held the value.
       await expect(mount.getByTestId('commit-count')).toHaveText('0', { timeout: 5_000 });
