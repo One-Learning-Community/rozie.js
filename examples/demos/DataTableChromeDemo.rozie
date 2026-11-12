@@ -101,14 +101,8 @@ const onCustomSearch = (apply, evt) => {
     <button data-testid="verb-pin-score" @click="$refs.tbl.pinColumn('score', 'left')">pinColumn(score)</button>
     <button data-testid="verb-hide-score" @click="$refs.tbl.toggleColumnVisibility('score')">toggleColumnVisibility(score)</button>
   </div>
-  <!-- `key` keeps this a separate instance from the tables below on React. Without it React
-       reuses one DataTable instance across the r-if / r-else-if branches (the other five
-       targets remount), and the reused React instance keeps calling the event handlers it had
-       at its last column/data re-feed, so the newly added @search-change is not called. Both
-       are reported as found bugs (task 9 report); this fixture tests the slots. -->
   <DataTable
     r-if="$data.slotted"
-    :key="'slotted'"
     :data="$data.rows"
     :columns="$data.cols"
     :disableToolbar="$data.disableToolbar"

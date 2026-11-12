@@ -192,6 +192,24 @@ for (const target of TARGETS) {
       await expect(page.getByTestId('custom-toolbar')).toBeVisible();
     };
 
+    runnerFor(target)(`switching r-if branches mounts a fresh table: page 1, a new <table> node [${target}]`, async ({ page }) => {
+      // The default table and the slotted one are two branches of one r-if chain. React used to
+      // reuse one DataTable instance across them (its page index and DOM carried over); every
+      // target must remount, as Vue does.
+      await open(page, target);
+      await page.locator('.rdt-page-next').click();
+      await expect(page.locator('.rdt-page-status')).toContainText('Page 2 of');
+      await page.locator('table').first().evaluate((el) => {
+        (el as HTMLElement & { __branchMark?: boolean }).__branchMark = true;
+      });
+      await page.getByTestId('ctl-slots').check();
+      await expect(page.getByTestId('custom-pager')).toBeVisible();
+      await expect(page.getByTestId('custom-page-status')).toHaveText('page 1 / 3');
+      expect(
+        await page.locator('table').first().evaluate((el) => (el as HTMLElement & { __branchMark?: boolean }).__branchMark === true),
+      ).toBe(false);
+    });
+
     runnerFor(target)(`a filled #toolbar replaces the built-in toolbar; setGlobalFilter narrows rows and fires search-change [${target}]`, async ({ page }) => {
       await openSlotted(page);
       await expect(page.locator('.rdt-global-filter')).toHaveCount(0);
