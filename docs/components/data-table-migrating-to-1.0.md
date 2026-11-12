@@ -25,13 +25,13 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `:groupable="false"` on a `<Column>` | `:disableGrouping="true"` | Per-column only; the table-level `groupable` prop stays. In a `columns` entry: `groupable: false` becomes `disableGrouping: true`. |
 | `ref(null)` / `useState(null)` for a bound `expanded` or `grouping`, and `=== null` checks on them | `ref({})` / `ref([])`, and compare to the empty value | `expanded` defaults to `{}` and `grouping` to `[]`; the callback types lose `\| null`. See "`expanded` and `grouping` default to empty values" below. |
 | `getByTestId('paste-announce')` / `[data-testid="paste-announce"]` | `[data-rdt-paste-announce]` | Same for `range-announce`, `sortfilter-announce` and `fill-handle` (`[data-rdt-range-announce]`, `[data-rdt-sortfilter-announce]`, `[data-rdt-fill-handle]`). See "Test ids become `data-rdt-*`" below. |
-| `.rdt-*` selectors outside `.rdt-th`, `.rdt-tr`, `.rdt-td`, `.rdt-toolbar`, `.rdt-pagination` | a supported hook or a `--rozie-data-table-*` token | Only seven class hooks are supported now; see "Class hooks" below. |
+| `.rdt-*` selectors outside `.rdt-th`, `.rdt-tr`, `.rdt-td`, `.rdt-toolbar`, `.rdt-pagination`, `.rdt-empty`, `.rdt-empty-cell` | a supported hook or a `--rozie-data-table-*` token | Only nine class hooks are supported now; see "Class hooks" below. |
 
 ## Behavior changes
 
 ### Every public row index is absolute
 
-**What changed.** `editCell`, `editRow`, the `row-activate` event's `index`, `getSelectedRange()` and the `range-change` event now all use the **absolute row index**: the row's position in the sorted, filtered view, before pagination. This is the index `focusCell` and `getActiveCell` already used. Before 1.0 these five used the row's position on the current page. See [Row indices](/components/data-table-api#row-indices).
+**What changed.** `editCell`, `editRow`, the `row-activate` event's `index`, `getSelectedRange()` and the `range-change` event now all use the **absolute row index**: the row's position after sorting, filtering, grouping and expansion, before pagination. This is the index `focusCell` and `getActiveCell` already used. Before 1.0 these five used the row's position on the current page. See [Row indices](/components/data-table-api#row-indices).
 
 **Why.** The two sets of APIs disagreed on page 2 and later, so passing an index from one to the other hit the wrong row.
 
@@ -47,8 +47,8 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 
 ```vue
 <script setup>
-const ac = dt.value.getActiveCell()   // { rowIndex: 12, ... } — absolute
-dt.value.editCell(ac.rowIndex, 1)     // read 12 as a page position → clamped to row 9 of the page
+const ac = dt.value?.getActiveCell()   // { rowIndex: 12, ... } — absolute
+if (ac?.rowIndex != null) dt.value?.editCell(ac.rowIndex, 1)   // read 12 as a page position → clamped to row 9 of the page
 </script>
 ```
 
@@ -56,16 +56,16 @@ dt.value.editCell(ac.rowIndex, 1)     // read 12 as a page position → clamped 
 
 ```vue
 <script setup>
-const ac = dt.value.getActiveCell()   // { rowIndex: 12, ... }
-dt.value.editCell(ac.rowIndex, 1)     // opens the editor on row 12 (page 2, third row)
+const ac = dt.value?.getActiveCell()   // { rowIndex: 12, ... }; rowIndex is null on a header cell
+if (ac?.rowIndex != null) dt.value?.editCell(ac.rowIndex, 1)   // opens the editor on row 12 (page 2, third row)
 </script>
 ```
 
 React:
 
 ```tsx
-const ac = ref.current.getActiveCell()
-ref.current.editCell(ac.rowIndex, 1)
+const ac = ref.current?.getActiveCell()
+if (ac?.rowIndex != null) ref.current?.editCell(ac.rowIndex, 1)
 // onRowActivate={(e) => e.index}  → 12 for the third row of page 2 (was 2)
 ```
 
@@ -74,7 +74,7 @@ The event and verb names are unchanged on every target (`row-activate` / `onRowA
 **Converting code that relied on page-relative indices.** If you were indexing your own copy of the current page with these values, convert the absolute index first:
 
 ```ts
-const pageRow = ref.current.getRowIndexRelativeToPage(e.index)
+const pageRow = ref.current?.getRowIndexRelativeToPage(e.index)
 ```
 
 Or compute it yourself: `index - pageIndex * pageSize`.
@@ -117,9 +117,9 @@ Per target: Vue `@active-cell-change`, React/Solid `onActiveCellChange`, Svelte 
 
 ### `filter-change` is split into `search-change` and `column-filter-change`
 
-**What changed.** `filter-change` carried `{ globalFilter }` for the search box or `{ columnFilters }` for a column filter. It is replaced by two events: `search-change` with `{ globalFilter: string }`, and `column-filter-change` with `{ columnFilters: ColumnFiltersState }`. There is no alias.
+**What changed.** `filter-change` carried `{ globalFilter }` for the search box or `{ columnFilters }` for a column filter. It is replaced by two events whose payload is the value itself, not an object: `search-change` carries the search string (`DataTableSearchChangePayload` is `string`), and `column-filter-change` carries the `[{ id, value }]` filter array (`DataTableColumnFilterChangePayload` is `ColumnFiltersState`). There is no alias.
 
-**Why.** Every handler had to branch on `'globalFilter' in payload`. Two events give each handler one exact payload type. The global event is called `search-change`, not `global-filter-change`, because `global-filter-change` would collide with the `globalFilter` two-way binding channel on React, Solid, Lit and Angular. `search-change` and `column-filter-change` are the notification events; `update:globalFilter` / `onGlobalFilterChange` are binding plumbing.
+**Why.** Every handler had to branch on `'globalFilter' in payload`. Two events give each handler one exact payload type. The global event is called `search-change`, not `global-filter-change`, because `global-filter-change` would collide with the `globalFilter` two-way binding channel on React, Solid, Lit and Angular. `search-change` and `column-filter-change` are the notification events; `update:globalFilter` / `onGlobalFilterChange` are binding plumbing. One pair is only one letter apart: `column-filter-change` and the `columnFilters` binding channel (`column-filters-change` on Lit, `onColumnFiltersChange` on React and Solid) differ only by the "s". Both carry the same fresh filter array, so either works.
 
 **Who is affected.** Anyone listening for `filter-change`. Each write fires its event once. Writing both `globalFilter` and `columnFilters` fires one of each.
 
@@ -132,13 +132,13 @@ Per target: Vue `@active-cell-change`, React/Solid `onActiveCellChange`, Svelte 
 **After:**
 
 ```vue
-<DataTable @search-change="(p) => (q = p.globalFilter)" @column-filter-change="(p) => (filters = p.columnFilters)" />
+<DataTable @search-change="(value) => (q = value)" @column-filter-change="(next) => (filters = next)" />
 ```
 
 React:
 
 ```tsx
-<DataTable onSearchChange={(p) => setQ(p.globalFilter)} onColumnFilterChange={(p) => setFilters(p.columnFilters)} />
+<DataTable onSearchChange={(value) => setQ(value)} onColumnFilterChange={(next) => setFilters(next)} />
 ```
 
 Per target: Vue `@search-change` / `@column-filter-change`, React/Solid `onSearchChange` / `onColumnFilterChange`, Svelte `onsearchchange` / `oncolumnfilterchange`, Angular `(search-change)` / `(column-filter-change)`, Lit `search-change` / `column-filter-change`.
@@ -155,7 +155,7 @@ Per target: Vue `@search-change` / `@column-filter-change`, React/Solid `onSearc
 
 ```vue
 <script setup>
-dt.value.setRowsPerPage(25)
+dt.value?.setRowsPerPage(25)
 </script>
 ```
 
@@ -163,11 +163,11 @@ dt.value.setRowsPerPage(25)
 
 ```vue
 <script setup>
-dt.value.setPageSize(25)
+dt.value?.setPageSize(25)
 </script>
 ```
 
-React: `ref.current.setPageSize(25)`.
+React: `ref.current?.setPageSize(25)`.
 
 ### The `colId` parameter is renamed to `columnId`
 
@@ -179,9 +179,9 @@ React: `ref.current.setPageSize(25)`.
 
 ```ts
 // before
-const sort = (colId: string) => dt.value.sortColumn(colId)
+const sort = (colId: string) => dt.value?.sortColumn(colId)
 // after
-const sort = (columnId: string) => dt.value.sortColumn(columnId)
+const sort = (columnId: string) => dt.value?.sortColumn(columnId)
 ```
 
 ### The `maxHeight` prop is removed
@@ -286,7 +286,7 @@ await page.locator('[data-rdt-range-announce]').textContent()
 
 ### Class hooks
 
-**What changed.** The docs no longer promise that every `.rdt-*` class is stable. Seven hooks are supported: `.rozie-data-table-wrap` (component root), `.rozie-data-table` (the `<table>`), `.rdt-th` (header cell), `.rdt-tr` (row), `.rdt-td` (body cell), `.rdt-toolbar` and `.rdt-pagination`. Every other `.rdt-*` class is internal. Nothing was renamed in this release.
+**What changed.** The docs no longer promise that every `.rdt-*` class is stable. Nine hooks are supported: `.rozie-data-table-wrap` (component root), `.rozie-data-table` (the `<table>`), `.rdt-th` (header cell), `.rdt-tr` (row), `.rdt-td` (body cell), `.rdt-toolbar`, `.rdt-pagination`, and the new empty-state row's `.rdt-empty` and `.rdt-empty-cell` (the empty row carries neither `.rdt-tr` nor `.rdt-td`). Every other `.rdt-*` class is internal. Nothing was renamed in this release.
 
 **Why.** Freezing every internal class would block internal changes after 1.0. Seven hooks cover the structure the tokens cannot reach, and the `--rozie-data-table-*` tokens remain the primary theming surface.
 
@@ -300,4 +300,4 @@ await page.locator('[data-rdt-range-announce]').textContent()
 
 **Who is affected.** Anyone with a stray or retired key in a `columns` entry (including `expandable` and `groupable`). Remove or fix the key.
 
-Also: `width` is numeric px (`120` or `'120px'`); the docs no longer call it a CSS length (other lengths were never applied). And `editor` gains a `'date'` kind, a native date input that commits `YYYY-MM-DD`. A drag-resize below a column's minimum (`minWidth`, or table-core's default of 20px) now reports the width the column renders at in `columnSizing` and `resize-change`, so a drag below 20px reports `20`; a value you pass is not rewritten.
+Also: `width` is numeric px (`120` or `'120px'`); the docs no longer call it a CSS length (other lengths were never applied, and now log a `console.warn` in development builds). And `editor` gains a `'date'` kind, a native date input that commits `YYYY-MM-DD`. A drag-resize below a column's minimum (`minWidth`, or table-core's default of 20px) now reports the width the column renders at in `columnSizing` and `resize-change`, so a drag below 20px reports `20`; a value you pass is not rewritten.

@@ -13,9 +13,9 @@ data-table 1.0 freezes the public API. This release contains breaking changes; s
 
 ##### Every public row index is now absolute
 
-`editCell`, `editRow`, `row-activate.index`, `getSelectedRange()` and `range-change` now use the same row index as `focusCell` and `getActiveCell`: the row's position in the sorted, filtered view **before pagination**. Before, these five used the row's position on the current page, so on page 2 and later the two sets of APIs disagreed.
+`editCell`, `editRow`, `row-activate.index`, `getSelectedRange()` and `range-change` now use the same row index as `focusCell` and `getActiveCell`: the row's position after sorting, filtering, grouping and expansion, before pagination. Before, these five used the row's position on the current page, so on page 2 and later the two sets of APIs disagreed.
 
-**Why:** one index should mean one row. Code like `editCell(getActiveCell().rowIndex, c)` edited the wrong row (or nothing) on page 2+, because `getActiveCell` returned an absolute index and `editCell` read it as a page position.
+**Why:** one index should mean one row. Code like `editCell(ac.rowIndex, c)` with `ac = getActiveCell()` edited the wrong row (or nothing) on page 2+, because `getActiveCell` returned an absolute index and `editCell` read it as a page position.
 
 **Who is affected:** grid mode (`interactionMode="grid"`) tables with pagination, on page 2 or later; and `row-activate` listeners on paginated tables in **either** mode (table mode too). Page 1, and tables with row windowing (`virtual`), see no change: there the two indices are equal.
 
@@ -35,12 +35,13 @@ After:
 <!-- row-activate fires index 10 for the first row of page 2 -->
 <DataTable ref="dt" interactionMode="grid" @row-activate="(e) => open(e.index)" />
 <script setup>
-// edits the active cell's row, on any page
-dt.value.editCell(dt.value.getActiveCell().rowIndex, 1)
+// edits the active cell's row, on any page (rowIndex is null on a header cell)
+const ac = dt.value?.getActiveCell()
+if (ac?.rowIndex != null) dt.value?.editCell(ac.rowIndex, 1)
 </script>
 ```
 
-React: the same applies to `onRowActivate`, `onRangeChange`, and the `editCell` / `editRow` / `getSelectedRange` handle methods (`ref.current.editCell(ref.current.getActiveCell().rowIndex, 1)`).
+React: the same applies to `onRowActivate`, `onRangeChange`, and the `editCell` / `editRow` / `getSelectedRange` handle methods (`const ac = ref.current?.getActiveCell(); if (ac?.rowIndex != null) ref.current?.editCell(ac.rowIndex, 1)`).
 
 If you need the old page-relative position, convert with `getRowIndexRelativeToPage(index)`.
 
@@ -85,9 +86,9 @@ React:
 
 ##### `filter-change` is split into `search-change` and `column-filter-change`
 
-The single `filter-change` event is gone. `search-change` fires when the global search string changes, with payload `{ globalFilter: string }` (type `DataTableSearchChangePayload`). `column-filter-change` fires when the per-column filters change, with payload `{ columnFilters: ColumnFiltersState }` (type `DataTableColumnFilterChangePayload`). `DataTableFilterChangePayload` is removed. There is no alias: `filter-change` never fires.
+The single `filter-change` event is gone. `search-change` fires when the global search string changes, and its payload is the new search string itself (type `DataTableSearchChangePayload`, which is `string`). `column-filter-change` fires when the per-column filters change, and its payload is the new `[{ id, value }]` filter array itself (type `DataTableColumnFilterChangePayload`, which is `ColumnFiltersState`). Neither payload is wrapped in an object. `DataTableFilterChangePayload` is removed. There is no alias: `filter-change` never fires.
 
-**Why:** the old payload had two optional keys and exactly one was ever set, so every handler had to branch on `'globalFilter' in payload`. Two events give two exact payload types. The global event is `search-change`, not `global-filter-change`, because `global-filter-change` already names the `globalFilter` two-way binding channel (`onGlobalFilterChange` on React and Solid, the `global-filter-change` event on Lit, the `globalFilterChange` output on Angular). The same convention gives `sort-change` for `sorting` and `expand-change` for `expanded`.
+**Why:** the old payload had two optional keys and exactly one was ever set, so every handler had to branch on `'globalFilter' in payload`. Two events give two exact payload types. The global event is `search-change`, not `global-filter-change`, because `global-filter-change` already names the `globalFilter` two-way binding channel (`onGlobalFilterChange` on React and Solid, the `global-filter-change` event on Lit, the `globalFilterChange` output on Angular). The same convention gives `sort-change` for `sorting` and `expand-change` for `expanded`. One pair is only one letter apart: `column-filter-change` and the `columnFilters` binding channel (`column-filters-change` on Lit, `onColumnFiltersChange` on React and Solid) differ only by the "s". Both carry the same fresh filter array, so either works.
 
 **Who is affected:** anyone listening for `filter-change`, and TypeScript code that imports `DataTableFilterChangePayload`. Each write fires its event once; writing both `globalFilter` and `columnFilters` fires one of each.
 
@@ -109,7 +110,7 @@ Before (Vue template):
 After:
 
 ```vue
-<DataTable @search-change="(p) => (q = p.globalFilter)" @column-filter-change="(p) => (filters = p.columnFilters)" />
+<DataTable @search-change="(value) => (q = value)" @column-filter-change="(next) => (filters = next)" />
 ```
 
 React:
@@ -118,7 +119,7 @@ React:
 // before
 <DataTable onFilterChange={(p) => ('globalFilter' in p ? setQ(p.globalFilter) : setFilters(p.columnFilters))} />
 // after
-<DataTable onSearchChange={(p) => setQ(p.globalFilter)} onColumnFilterChange={(p) => setFilters(p.columnFilters)} />
+<DataTable onSearchChange={(value) => setQ(value)} onColumnFilterChange={(next) => setFilters(next)} />
 ```
 
 ##### `setRowsPerPage` is renamed to `setPageSize`
@@ -133,7 +134,7 @@ Before (Vue template):
 
 ```vue
 <script setup>
-dt.value.setRowsPerPage(25)
+dt.value?.setRowsPerPage(25)
 </script>
 ```
 
@@ -141,11 +142,11 @@ After:
 
 ```vue
 <script setup>
-dt.value.setPageSize(25)
+dt.value?.setPageSize(25)
 </script>
 ```
 
-React: `ref.current.setRowsPerPage(25)` becomes `ref.current.setPageSize(25)`.
+React: `ref.current?.setRowsPerPage(25)` becomes `ref.current?.setPageSize(25)`.
 
 ##### The `colId` parameter is renamed to `columnId`
 
@@ -158,13 +159,13 @@ Every public handle method that takes a column id now names the parameter `colum
 Before (typed wrapper):
 
 ```ts
-const sort = (colId: string) => dt.value.sortColumn(colId)
+const sort = (colId: string) => dt.value?.sortColumn(colId)
 ```
 
 After:
 
 ```ts
-const sort = (columnId: string) => dt.value.sortColumn(columnId)
+const sort = (columnId: string) => dt.value?.sortColumn(columnId)
 ```
 
 ##### The `maxHeight` prop is removed; use `--rozie-data-table-max-height`
@@ -306,11 +307,11 @@ await page.locator('[data-rdt-range-announce]').textContent()
 container.querySelector('[data-rdt-paste-announce]')
 ```
 
-##### The supported class hooks are narrowed to seven
+##### The supported class hooks are narrowed to nine
 
-The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name was stable. That promise is narrowed to the seven hooks the docs now list: `.rozie-data-table-wrap` (component root), `.rozie-data-table` (the `<table>`), `.rdt-th` (header cell), `.rdt-tr` (row), `.rdt-td` (body cell), `.rdt-toolbar` and `.rdt-pagination`. Every other `.rdt-*` class is internal and may be renamed or removed in any release. No class was renamed in this release. The `--rozie-data-table-*` tokens are the primary theming surface.
+The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name was stable. That promise is narrowed to the nine hooks the docs now list: `.rozie-data-table-wrap` (component root), `.rozie-data-table` (the `<table>`), `.rdt-th` (header cell), `.rdt-tr` (row), `.rdt-td` (body cell), `.rdt-toolbar`, `.rdt-pagination`, and the new empty-state row's `.rdt-empty` and `.rdt-empty-cell`. Every other `.rdt-*` class is internal and may be renamed or removed in any release. No class was renamed in this release. The `--rozie-data-table-*` tokens are the primary theming surface.
 
-**Who is affected:** stylesheets or tests that target `.rdt-*` classes outside the seven. Move to a supported hook or a token, or pin the exact version.
+**Who is affected:** stylesheets or tests that target `.rdt-*` classes outside the nine. Move to a supported hook or a token, or pin the exact version.
 
 #### Added
 
@@ -356,7 +357,7 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
   ```
 - A `labels` prop replaces the text the table renders on its own: the search box, the Columns menu, header menu items, button and checkbox names, the pager, and the screen-reader announcements. Pass any subset; keys you leave out (or set to `null`) keep the English default. Text that carries a number or a name is a function, so a translation can change the word order. Binding a new `labels` object updates the text in place, without remounting the table. On Vue, Svelte and Solid a key changed in place on a reactive labels object also updates it; on React, Angular and Lit pass a new object. Text inside your own slots (a filled `#toolbar` or `#pager`, `#cell`, …) is yours and is not touched. There are no bundled locale packs.
 
-  The types `DataTableLabels` (every key), `DataTableLabelsInput` (`Partial<DataTableLabels>`, the prop's type) and `DataTableCellsChangedOp` are exported from every package. Define the object in your script and bind it: Angular templates reject inline arrow functions.
+  The types `DataTableLabels` (every key), `DataTableLabelsInput` (the prop's type: every `DataTableLabels` key optional, and `null` allowed) and `DataTableCellsChangedOp` are exported from every package. The drop-ins' `GroupBarLabels`, `FilterSelectLabels` and `FilterNumberRangeLabels` are built the same way from their keys of `DataTableLabels`. The merged labels object the table hands to slot scopes and drop-ins is frozen: read from it, or spread it into a new object, but do not write to it. Define the object in your script and bind it: Angular templates reject inline arrow functions.
 
   ```vue
   <script setup>
@@ -421,7 +422,7 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
 
 - The `#groupBar`, `#filter` and `#editor` slot scopes now include a `labels` key: the table's merged labels object (your `labels` prop over the English defaults). The `GroupBar`, `FilterSelect` and `FilterNumberRange` drop-ins take a matching `labels` prop (typed `GroupBarLabels`, `FilterSelectLabels` and `FilterNumberRangeLabels`: the keys each renders, any subset, English by default; a reactive object edited in place updates on Vue, Svelte and Solid, a new object on React, Angular and Lit), so forwarding it puts their built-in text (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`, `filterAll`, `rangeMin`, `rangeMax`) in your language with no extra setup. Vue form: `<template #groupBar="{ grouping, groupableColumns, applyGrouping, clearGrouping, labels }"><GroupBar :grouping="grouping" :groupableColumns="groupableColumns" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping" :labels="labels" /></template>`; in React pass `labels={labels}` from the render-prop scope the same way. The `#filter` and `#editor` scopes carry it on the per-column `filter-<id>` / `editor-<id>` slots too. `FilterText`, `DetailPanel` and the `Editor*` drop-ins render no text of their own (their names come from the column header), so they take no `labels`.
 
-- An empty state. When no row is left after filtering (no data, or a search or column filter that matches nothing, grouped or not), the body shows one row whose single cell spans every visible column and reads `labels.empty` (`No rows`). A filled `#empty` slot replaces that text. On React the slot is the `renderEmpty` prop. A table with no columns shows no empty row, so a table that has data never flashes it while it mounts.
+- An empty state. When no row is left after filtering (no data, or a search or column filter that matches nothing, grouped or not), the body shows one row whose single cell spans every visible column and reads `labels.empty` (`No rows`). A filled `#empty` slot replaces that text. On React the slot is the `renderEmpty` prop. The empty row needs at least one visible column: a table with no visible column shows no empty row, so a table that has data never flashes it while it mounts. The row and its cell carry the class hooks `.rdt-empty` and `.rdt-empty-cell` (not `.rdt-tr` / `.rdt-td`).
 
   ```vue
   <DataTable :data="rows">
@@ -435,7 +436,7 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
     <template #loadingIndicator><MySpinner /> Fetching orders…</template>
   </DataTable>
   ```
-- A `rowClass` prop adds classes to a record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined` (type `DataTableRowClass`). `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports, so the first row of page 2 at page size 10 is `10`). Return a class string, an array of them, or an object of `class: boolean`; `undefined` adds nothing. Group header rows and lazy placeholder rows never get it. A function that throws adds no class (with one console warning outside production) instead of breaking the render. Define the function in your script and bind it: Angular templates reject inline arrow functions.
+- A `rowClass` prop adds classes to a record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined` (type `DataTableRowClass`). `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination (the same index `row-activate` reports, so the first row of page 2 at page size 10 is `10`). Return a class string, an array of them, or an object of `class: boolean`; `undefined` adds nothing. Group header rows and lazy placeholder rows never get it. A function that throws adds no class (with one console warning outside production) instead of breaking the render. Define the function in your script and bind it: Angular templates reject inline arrow functions.
 
   ```vue
   <script setup>
@@ -492,7 +493,7 @@ A key in a `columns` entry that the table does not recognise (a typo such as `fe
 
 ##### `width` is documented as px
 
-A column's `width` is numeric px (`120` or `'120px'`). Other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) were never applied, because pinned-column offsets, column windowing and `columnSizing` all run on px sizes. The docs no longer call it a CSS length. No behavior changed.
+A column's `width` is numeric px (`120` or `'120px'`). Other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) were never applied, because pinned-column offsets, column windowing and `columnSizing` all run on px sizes. The docs no longer call it a CSS length. A `width` string that is not plain px now logs a `console.warn` in development builds (silent in production); the column still keeps its default width, as before.
 
 ##### A drag-resize reports the width the column actually takes
 
@@ -509,7 +510,7 @@ Fixed on all six targets: the table caches sort order, filter results, group tot
 - Changing `filterFn` or `sortingFn` while a filter or sort was active kept the old rule.
 - Changing a column's `field` while keeping its `id` left the old field's values on screen, and sorting, filtering and grouping kept using them too.
 
-The table now re-sorts, re-filters and re-groups when one of these rules changes, and rebuilds every row when a column's `field` changes. A rule change counts as a view change, like a new sort or filter: it releases a held view (`holdView`) and returns to page 1. A custom function is compared by its source text, the same way `<Column>` already compares props. So passing an inline arrow function does not rebuild the table on every render, but a closure whose captured value changes without its source changing is not picked up (see [Columns](https://one-learning-community.github.io/rozie.js/components/data-table-columns)).
+The table now re-sorts, re-filters and re-groups when one of these rules changes, and rebuilds every row when a column's `field` changes. A change to a rule the current view uses counts as a view change, like a new sort or filter: it releases a held view (`holdView`) and returns to page 1. That means a `sortingFn` change on a sorted column, a `filterFn` change on a column with a filter value, and an `aggregationFn` change while grouping is active. A rule change the view does not use yet (or a `field` change) still re-runs the stages and rebuilds the rows, but keeps the page and the held view. A custom function is compared by its source text, the same way `<Column>` already compares props. So passing an inline arrow function does not rebuild the table on every render, but a closure whose captured value changes without its source changing is not picked up (see [Columns](https://one-learning-community.github.io/rozie.js/components/data-table-columns)).
 
 ##### React: event handlers changed after mount are called
 

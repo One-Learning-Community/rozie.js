@@ -41,7 +41,7 @@ not declare cannot be passed through to it — `autofocus` on `<EditorSelect>` r
 component only because `EditorSelect` declares an `autofocus` prop, not by fallthrough.
 Style the table through the [public tokens](/components/data-table-theming) — the primary
 theming surface — rather than an injected `class`. For structure those tokens do not cover,
-seven class hooks are supported and stable; every other `.rdt-*` class is internal and may
+nine class hooks are supported and stable; every other `.rdt-*` class is internal and may
 change in any release:
 
 | Hook | Element |
@@ -53,6 +53,10 @@ change in any release:
 | `.rdt-td` | body cell |
 | `.rdt-toolbar` | toolbar region |
 | `.rdt-pagination` | pager region |
+| `.rdt-empty` | the empty-state row (shown when no row is left after filtering) |
+| `.rdt-empty-cell` | the empty-state row's single cell, spanning every visible column |
+
+The empty-state row does not carry `.rdt-tr`, and its cell does not carry `.rdt-td`, so a rule for record rows and cells does not reach it; style it through `.rdt-empty` / `.rdt-empty-cell`.
 
 On Lit, `.rozie-data-table` and `.rozie-data-table-wrap` (and the other hooks) render inside the component's shadow root, where a document stylesheet cannot reach them. Theme the Lit element through the `--rozie-data-table-*` tokens, set at or above `<rozie-data-table>`.
 
@@ -65,7 +69,7 @@ fill handle, for tests and assistive-technology tooling: `data-rdt-paste-announc
 
 Each slice is an independent, optional two-way `r-model` with its own uncontrolled fallback and its own change event (which fires **regardless** of whether the slice is bound). All twelve state transitions are funneled through table-core; the table always writes a **fresh** value (never an in-place mutation, which would be silently dropped on React/Solid/Angular/Lit). The first slice is `data` itself — a committed cell or row edit writes a fresh `data` array back; the remaining eleven are the table-state slices.
 
-**Two distinct channels exist per slice, and they are easy to conflate.** Every `r-model:` slice is wired to its target framework's own two-way binding mechanism — that wiring fires a **model-update event** whose name is per-target: Lit dispatches a kebab-case `<slice>-change` custom event (`sorting-change`, `global-filter-change`, `column-filters-change`, `pagination-change`, `expanded-change`, `grouping-change`, `row-selection-change`, `column-visibility-change`, `column-sizing-change`, `column-order-change`, `column-pinning-change`, plus `data-change`), React/Solid take an `onSortingChange` / `onGlobalFilterChange` / … prop, Vue/Svelte/Angular use their native two-way mechanism (`update:sorting`, a bindable, an `[(ngModel)]`-style output). **Separately**, eleven of the twelve slices also fire a hand-authored notification — a plain `$emit` call in the component's write funnel, using one name fixed across all six targets (the `Change event` column below), deliberately stemmed off a distinct word (`sorting` → `sort-change`, not `sorting-change`) so it can't camelCase into the same TS interface member the model-update channel auto-generates. This notification fires **regardless of binding** — it exists so you can observe a transition without binding the slice at all.
+**Two distinct channels exist per slice, and they are easy to conflate.** Every `r-model:` slice is wired to its target framework's own two-way binding mechanism — that wiring fires a **model-update event** whose name is per-target: Lit dispatches a kebab-case `<slice>-change` custom event (`sorting-change`, `global-filter-change`, `column-filters-change`, `pagination-change`, `expanded-change`, `grouping-change`, `row-selection-change`, `column-visibility-change`, `column-sizing-change`, `column-order-change`, `column-pinning-change`, plus `data-change`), React/Solid take an `onSortingChange` / `onGlobalFilterChange` / … prop, Vue/Svelte/Angular use their native two-way mechanism (`update:sorting`, a bindable, an `[(ngModel)]`-style output). **Separately**, eleven of the twelve slices also fire a hand-authored notification — a plain `$emit` call in the component's write funnel, using one name fixed across all six targets (the `Change event` column below), deliberately stemmed off a distinct word (`sorting` → `sort-change`, not `sorting-change`) so it can't camelCase into the same TS interface member the model-update channel auto-generates. One pair is only one letter apart: `column-filter-change` (notification) and `column-filters-change` / `onColumnFiltersChange` (the `columnFilters` binding channel) differ only by the "s". They are still distinct names, and both carry the same fresh `[{ id, value }]` array, so either works. This notification fires **regardless of binding** — it exists so you can observe a transition without binding the slice at all.
 
 `data` is the exception: it has no hand-authored notification — its write funnel never calls `$emit`. The `data-change` name in the table below names only the model-update channel's Lit spelling; on React/Solid it is `onDataChange`, not `data-change`. To observe a committed data change without binding `r-model:data`, listen for `cell-edit-commit` / `row-edit-commit` instead (see the Events table below).
 
@@ -88,13 +92,14 @@ The twelve Lit model-update event names, for reference: `data-change`, `sorting-
 
 ## Row indices
 
-Every public row index is the **absolute display-order index**: the row's position after sorting, filtering, grouping and expansion, and **before pagination**. Row 0 is the first row of page 1; with a page size of 10, the first row of page 2 is row 10.
+Every public row index is the **absolute display-order index**: the row's position after sorting, filtering, grouping and expansion, **before pagination**. Row 0 is the first row of page 1; with a page size of 10, the first row of page 2 is row 10.
 
 This one index space is used everywhere a row index goes in or comes out:
 
 - verbs that take one: `focusCell`, `editCell`, `editRow`;
 - verbs that return one: `getActiveCell`, `getSelectedRange`;
 - events that carry one: `active-cell-change`, `range-change`, `row-activate` (in both interaction modes).
+- callbacks and slots that receive one: the `rowClass` prop's `index` argument, and the `#placeholder` slot's `index` (lazy rows under `virtual`, where it is the row's position in the `rowCount` row space).
 
 An index on another page is fine: `focusCell`, `editCell` and `editRow` switch to the page that holds the row, then act on it. An index past the end is clamped to the last row. With row windowing (`virtual`) there are no pages, so the absolute index is simply the row's position in the full model.
 
@@ -102,13 +107,13 @@ To turn an absolute index into a position on the current page (for example, to i
 
 ## Events
 
-Every change event fires **regardless** of whether the matching `r-model` slice is bound (the uncontrolled-fallback contract), so you can observe transitions without two-way binding. The payload is the fresh slice value (`search-change` carries `{ globalFilter }`; `column-filter-change` carries `{ columnFilters }`). These hand-authored events are the notification channel; `update:globalFilter` / `onGlobalFilterChange` and friends are binding plumbing.
+Every change event fires **regardless** of whether the matching `r-model` slice is bound (the uncontrolled-fallback contract), so you can observe transitions without two-way binding. The payload is the fresh slice value itself (`search-change` carries the search string; `column-filter-change` carries the `[{ id, value }]` filter array). These hand-authored events are the notification channel; `update:globalFilter` / `onGlobalFilterChange` and friends are binding plumbing.
 
 | Event | Description |
 | --- | --- |
 | `sort-change` | Fired when the sort state changes (header click / shift-click multi-sort / a `sortColumn`/`clearSorting` call). Payload: the fresh `SortingState` `[{ id, desc }]`. |
-| `search-change` | Fired when the global search string changes. Payload `{ globalFilter }`. |
-| `column-filter-change` | Fired when the per-column filters change. Payload `{ columnFilters }`. |
+| `search-change` | Fired when the global search string changes. Payload: the new search string. |
+| `column-filter-change` | Fired when the per-column filters change. Payload: the fresh `ColumnFiltersState` `[{ id, value }]`. |
 | `page-change` | Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setPageSize` call). Payload: the fresh `{ pageIndex, pageSize }`. |
 | `selection-change` | Fired when the row selection changes (a row/select-all checkbox toggle or a `toggleAllRows`/`clearSelection` call). Payload: the fresh `RowSelectionState`. |
 | `expand-change` | Fired when the expanded-row set changes (an expander chevron toggle — click / Enter / Space — or a `toggleRowExpanded`/`expandAll`/`collapseAll` call). Fires exactly once per change. Payload: the fresh `ExpandedState` (`{ [rowId]: true }`, or the `true` literal after `expandAll` — pass through verbatim, never `Object.keys` without a `=== true` guard). Named `expand-change` (not `expanded-change`) so it does not collide with the `expanded` model's `onExpandedChange` callback on the React/Solid Props interface. |
@@ -144,7 +149,7 @@ Declared once in the source via `$expose`; obtained through each framework's nat
 | `getExpandedRows` | Return the original row data for the currently-expanded rows — `getExpandedRows()` → `unknown[]` (empty when nothing is expanded). |
 | `applyGrouping` | Set the full grouping — `applyGrouping(cols)` where `cols` is an ordered `string[]` of column ids (multi-column → nested groups). Fires `group-change`. (Named `applyGrouping`, not `setGrouping`, to avoid colliding with React's auto-generated `grouping` model setter.) |
 | `clearGrouping` | Clear all grouping — `clearGrouping()`. Resets to the ungrouped (flat) row model. Fires `group-change` with `[]`. |
-| `setPage` | Go to a 0-based page index — `setPage(idx)`. Fires `page-change`. |
+| `setPage` | Go to a 0-based page index — `setPage(index)`. Fires `page-change`. |
 | `setPageSize` | Set the page size — `setPageSize(size)`. Fires `page-change`. |
 | `toggleColumnVisibility` | Show/hide a column — `toggleColumnVisibility(columnId)`. Fires `visibility-change`. Works on a column that sets `disableHiding` (that option removes only the built-in menu entries) and when `disableColumnMenu` is set. |
 | `applyColumnOrder` | Set the full column order — `applyColumnOrder(order)`. Fires `reorder-change`. (Named `applyColumnOrder`, not `setColumnOrder`, to avoid colliding with React's auto-generated `columnOrder` model setter.) |
@@ -178,13 +183,15 @@ All slots live on the parent `<DataTable>` (a `<Column>` carries metadata only).
 
 `cell`, `colHeader`, `filter` and `editor` each also have a **per-column slot family** — a statically-named fill per `columnId` (`cell-price`, `filter-category`, …) that takes precedence over the matching generic slot in the table below. See [Per-column slot families](/components/data-table-columns#per-column-slot-families) for the full precedence/gate rules and [Per-framework usage code](/components/data-table-usage#per-column-slot-families-cell-id-colheader-id-filter-id-editor-id) for the exact per-target syntax (React/Solid `slots`, Svelte `snippets`, Lit `.rozieSlots`, Vue/Angular native `#cell-<id>` / `[templates]`).
 
+On React and Solid the functions a slot context hands you (`setGlobalFilter`, `toggleColumn`, `prev`, `next`, `setPage`, `setPageSize`, and the other slot callbacks) are **not stable references** across renders: each render can pass a new function. Do not put them in a `useEffect` / `useMemo` / `useCallback` dependency list or compare them by identity; call the one from the current render.
+
 | Slot | Params | Description |
 | --- | --- | --- |
 | `toolbar` | `globalFilter, setGlobalFilter, columns, toggleColumn` | Replaces the whole built-in toolbar (search box + Columns menu). `globalFilter` is the current search string; `setGlobalFilter(value)` searches through the same path as the built-in box, so `search-change` fires; `columns` is every leaf data column as `{ id, label, visible, hideable }` (the Columns menu lists the `hideable` ones); `toggleColumn(columnId)` shows or hides a column like a Columns-menu checkbox, including a column marked `disableHiding` (the per-column disables only remove built-in UI). `disableToolbar` hides the region even when the slot is filled. Type: `DataTableToolbarSlotContext`. |
 | `pager` | `pageIndex, pageCount, pageSize, pageSizeOptions, canPrev, canNext, prev, next, setPage, setPageSize` | Replaces the whole built-in pager. `pageIndex` is 0-based; `pageSizeOptions` is the rows-per-page list the built-in select offers (the current size included); `prev()` / `next()` / `setPage(index)` / `setPageSize(size)` act like the built-in buttons and select, so `page-change` fires. `disablePager` (and windowed rows) hide the region even when the slot is filled. Type: `DataTablePagerSlotContext`. Named `pager`, not `pagination`, because `pagination` is the model prop. |
-| `empty` | — | Replaces the empty-state text. The empty state is one body row whose single cell spans every visible column; it shows when no row is left after filtering (no data, or a search or column filter that matches nothing) and `loading` is false, and only once the table has at least one column. Default text: `labels.empty` (`No rows`). React: `renderEmpty`. |
+| `empty` | — | Replaces the empty-state text. The empty state is one body row whose single cell spans every visible column; it shows when no row is left after filtering (no data, or a search or column filter that matches nothing) and `loading` is false, and only once the table has at least one visible column. Default text: `labels.empty` (`No rows`). React: `renderEmpty`. |
 | `loadingIndicator` | — | Replaces the loading indicator's content. The indicator shows above the table while `loading` is true, inside a `role="status"` region; meanwhile the `<table>` has `aria-busy="true"` and its rows stay rendered (dimmed). Default text: `labels.loading` (`Loading…`). Named `loadingIndicator`, not `loading`, because `loading` is the prop. React: `renderLoadingIndicator`. |
-| `placeholder` | `index, columnId` | **Lazy rows only** (`virtual` + `manual` + `rowCount` + sparse `data`). Rendered in each data cell of a row not loaded yet; default a skeleton bar. `index` is the row's position in the full row space. |
+| `placeholder` | `index, columnId` | **Lazy rows only** (`virtual` + `manual` + `rowCount` + sparse `data`). Rendered in each data cell of a row not loaded yet; default a skeleton bar. `index` is the [absolute row index](#row-indices) (with lazy rows, the row's position in the `rowCount` row space). |
 | `cell` | `columnId, column, row, value` | Custom cell renderer — switch on `columnId` to vary per column. A column it does not render shows the plain accessor value. **On a group-header row `row` is a [group descriptor](/components/data-table-grouping#the-row-slot-param-on-group-header-rows), not a data record** — guard with `row.isGroupRow` before reading record fields (0.3.2). |
 | `cell-<columnId>` | `columnId, column, row, value` | **Family fill** — a static per-column override of `cell` (e.g. `#cell-price`). No gate. See [Per-column slot families](/components/data-table-columns#per-column-slot-families). |
 | `colHeader` | `columnId, column, label` | Custom header renderer — switch on `columnId`. Falls back to the plain `header` label. |
@@ -211,7 +218,7 @@ const labels = {
 }
 ```
 
-Bind it with `:labels="labels"` (`labels={labels}` on React). Define the object in your script: Angular templates reject inline arrow functions. Every key is documented on the exported `DataTableLabels` type; the prop's type is `DataTableLabelsInput` (`Partial<DataTableLabels>`).
+Bind it with `:labels="labels"` (`labels={labels}` on React). Define the object in your script: Angular templates reject inline arrow functions. Every key is documented on the exported `DataTableLabels` type; the prop's type is `DataTableLabelsInput` (every `DataTableLabels` key optional, and `null` allowed). The `#groupBar`, `#filter` and `#editor` slot scopes carry the merged object as `labels` (forward it to a drop-in). That object is frozen: read it or spread it into a new object, but do not write to it.
 
 ## See also
 
