@@ -1745,9 +1745,9 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
           {(argsState ? argsState.argList : []).map((arg, argIdx) => <span key={arg.id} className={"rozie-command-palette-args-field"} data-rozie-s-768cad96="">
             {(props.renderArgsField ?? props.slots?.['argsField']) ? ((props.renderArgsField ?? props.slots?.['argsField']) as Function)({ item: argsState ? argsState.item : null, arg, value: argsState ? argsState.values[arg.id] : '', setValue: setArgValueFor(arg.id) }) : <input type="text" className={"rozie-command-palette-args-input"} data-testid="command-palette-args-input" value={argsState ? argsState.values[arg.id] : ''} placeholder={rozieAttr(arg.placeholder || arg.id)} aria-label={rozieAttr(arg.placeholder || arg.id)} onInput={($event) => { onArgFieldInput(arg.id, $event); }} data-rozie-s-768cad96="" />}
           </span>)}
-        </div>}{(currentStatus() === 'loading') ? <div key={"rozie-if-0"} className={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
+        </div>}{(currentStatus() === 'loading') ? <div key={"rozie-if-12-0"} className={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
           {(props.renderLoading ?? props.slots?.['loading']) ? ((props.renderLoading ?? props.slots?.['loading']) as Function)({ query }) : "Loading…"}
-        </div> : !!(currentStatus() === 'error') && <div key={"rozie-if-1"} className={"rozie-command-palette-error"} data-rozie-s-768cad96="">
+        </div> : !!(currentStatus() === 'error') && <div key={"rozie-if-12-1"} className={"rozie-command-palette-error"} data-rozie-s-768cad96="">
           {(props.renderError ?? props.slots?.['error'])?.({ query, error: currentError(), retry: retryCurrentLevel })}
         </div>}{!!((props.renderFooter ?? props.slots?.['footer'])) && <div className={"rozie-command-palette-footer"} data-rozie-s-768cad96="">
           {(props.renderFooter ?? props.slots?.['footer'])?.()}
@@ -1800,9 +1800,9 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
           {(argsState ? argsState.argList : []).map((arg, argIdx) => <span key={arg.id} className={"rozie-command-palette-args-field"} data-rozie-s-768cad96="">
             {(props.renderArgsField ?? props.slots?.['argsField']) ? ((props.renderArgsField ?? props.slots?.['argsField']) as Function)({ item: argsState ? argsState.item : null, arg, value: argsState ? argsState.values[arg.id] : '', setValue: setArgValueFor(arg.id) }) : <input type="text" className={"rozie-command-palette-args-input"} data-testid="command-palette-args-input" value={argsState ? argsState.values[arg.id] : ''} placeholder={rozieAttr(arg.placeholder || arg.id)} aria-label={rozieAttr(arg.placeholder || arg.id)} onInput={($event) => { onArgFieldInput(arg.id, $event); }} data-rozie-s-768cad96="" />}
           </span>)}
-        </div>}{(currentStatus() === 'loading') ? <div key={"rozie-if-0"} className={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
+        </div>}{(currentStatus() === 'loading') ? <div key={"rozie-if-12-0"} className={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
           {(props.renderLoading ?? props.slots?.['loading']) ? ((props.renderLoading ?? props.slots?.['loading']) as Function)({ query }) : "Loading…"}
-        </div> : !!(currentStatus() === 'error') && <div key={"rozie-if-1"} className={"rozie-command-palette-error"} data-rozie-s-768cad96="">
+        </div> : !!(currentStatus() === 'error') && <div key={"rozie-if-12-1"} className={"rozie-command-palette-error"} data-rozie-s-768cad96="">
           {(props.renderError ?? props.slots?.['error'])?.({ query, error: currentError(), retry: retryCurrentLevel })}
         </div>}{!!((props.renderFooter ?? props.slots?.['footer'])) && <div className={"rozie-command-palette-footer"} data-rozie-s-768cad96="">
           {(props.renderFooter ?? props.slots?.['footer'])?.()}

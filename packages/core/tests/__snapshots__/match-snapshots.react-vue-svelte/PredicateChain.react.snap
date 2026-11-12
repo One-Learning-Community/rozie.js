@@ -9,7 +9,7 @@ export default function PredicateChain(props: PredicateChainProps): JSX.Element 
 
   return (
     <>
-    {(count > 10) ? <strong className={"high"} data-rozie-s-e116a46e="">plenty</strong> : (count > 0) ? <span key={"rozie-if-1"} className={"some"} data-rozie-s-e116a46e="">a few</span> : <span key={"rozie-if-2"} className={"none"} data-rozie-s-e116a46e="">none</span>}
+    {(count > 10) ? <strong className={"high"} data-rozie-s-e116a46e="">plenty</strong> : (count > 0) ? <span key={"rozie-if-0-1"} className={"some"} data-rozie-s-e116a46e="">a few</span> : <span key={"rozie-if-0-2"} className={"none"} data-rozie-s-e116a46e="">none</span>}
     </>
   );
 }

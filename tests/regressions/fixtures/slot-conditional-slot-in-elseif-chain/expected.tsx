@@ -23,7 +23,7 @@ export default function SlotConditionalSlotInElseifChain(_props: SlotConditional
   return (
     <>
 
-    <div {...attrs} className={clsx("r", (attrs.className as string | undefined))} data-rozie-s-da247b87="">{(props.mode === 0) ? <span key={"rozie-if-0"} data-rozie-s-da247b87="">zero</span> : (props.mode === 1) ? ((typeof (props.children ?? props.slots?.['']) === 'function' ? ((props.children ?? props.slots?.['']) as Function)() : (props.children ?? props.slots?.['']))) : <span key={"rozie-if-2"} data-rozie-s-da247b87="">other</span>}</div>
+    <div {...attrs} className={clsx("r", (attrs.className as string | undefined))} data-rozie-s-da247b87="">{(props.mode === 0) ? <span key={"rozie-if-0-0"} data-rozie-s-da247b87="">zero</span> : (props.mode === 1) ? ((typeof (props.children ?? props.slots?.['']) === 'function' ? ((props.children ?? props.slots?.['']) as Function)() : (props.children ?? props.slots?.['']))) : <span key={"rozie-if-0-2"} data-rozie-s-da247b87="">other</span>}</div>
     </>
   );
 }
