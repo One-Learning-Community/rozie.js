@@ -183,10 +183,10 @@ export { isSafeKey, wrapAggregationFn, collectNestedDefs, indexDefsById, collect
 
 
 // ── Surface freeze §7: unknown-key guard for a column config entry / <Column> spec ───────
-// Every key `buildConfigDef` (columnBuilders.rzts) reads, for BOTH the `columns` config array
-// and the <Column> registry spec (which carry the same keys), plus the group-header `columns`.
-// A key outside this set is almost always a typo (`feild`) that would otherwise be silently
-// ignored. Later waves that add a column key MUST add it here too.
+// Every key `buildConfigDef` (columnBuilders.rzts) reads from a `columns` config entry — the
+// same keys `<Column>` exposes as props — plus the group-header `columns`. Only config entries
+// are checked against it (a <Column> cannot carry an unknown key; its props are fixed). A key
+// outside this set is almost always a typo (`feild`) that would otherwise be silently ignored. Later waves that add a column key MUST add it here too.
 export const KNOWN_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'id',
   'field',
@@ -223,7 +223,7 @@ const isProductionEnv = (): boolean => {
 export const warnUnknownColumnKeys = (entry: any, warned: any, env?: string): void => {
   if (entry == null || typeof entry !== 'object') return
   if ((env !== undefined ? env === 'production' : isProductionEnv())) return
-  const id = entry.id != null ? entry.id : entry.field
+  const id = entry.id != null ? entry.id : entry.field != null ? entry.field : entry.header
   for (const key of Object.keys(entry)) {
     if (KNOWN_COLUMN_KEYS.has(key)) continue
     const latch = String(id) + '\u0000' + key

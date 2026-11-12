@@ -3709,8 +3709,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Excludes the chrome columns (select/expander are not in columnDefs()). C5+C6 (quick
   // 260906-cvo): delegates the actual walk to collectGroupableLeafDefs (columnDefUtils.ts) —
   // a GROUP column (a `columns:` group's own entry) is NEVER offered (it has no accessor and
-  // cannot produce a grouping value, regardless of any `groupable` flag on it), and every
-  // groupable NESTED leaf (a `columns:` group child, opted out via `groupable: false` like any
+  // cannot produce a grouping value, regardless of any `disableGrouping` flag on it), and every
+  // groupable NESTED leaf (a `columns:` group child, opted out via `disableGrouping: true` like any
   // top-level leaf) IS offered, in declaration order. The consumer builds any bar/drag UI from
   // this; the component ships none.
   function groupableColumns() {

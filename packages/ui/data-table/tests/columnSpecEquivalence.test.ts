@@ -16,14 +16,7 @@
  * RED before the fix: the export did not exist.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { describe as d2, it as i2, expect as e2, vi, afterEach } from 'vitest';
-import {
-  columnSpecsEquivalent,
-  KNOWN_COLUMN_KEYS,
-  warnUnknownColumnKeys,
-  collectGroupableLeafDefs,
-} from '../src/helpers/columnDefUtils';
+import { columnSpecsEquivalent } from '../src/helpers/columnDefUtils';
 
 const spec = (over: Record<string, unknown> = {}) => ({
   id: 'status',
@@ -110,65 +103,5 @@ describe('columnSpecsEquivalent', () => {
     // Depth-bounded: the answer is "not provably equivalent", which makes registerColumn
     // fall through to its write — the safe direction.
     expect(columnSpecsEquivalent(a, b)).toBe(false);
-  });
-});
-
-
-// ── Task 5 (surface freeze §7): column option cleanup ───────────────────────────────────
-d2('disableGrouping (config entry and <Column> spec share one key)', () => {
-  i2('a column with disableGrouping: true is dropped from the groupable list; {} stays groupable', () => {
-    const on = { id: 'a', disableGrouping: true };
-    const off = { id: 'b' };
-    e2(collectGroupableLeafDefs([on, off])).toEqual([off]);
-  });
-
-  i2('every <Column> prop is a known config key, so the two forms accept the same options', () => {
-    const src = readFileSync(new URL('../src/Column.rozie', import.meta.url), 'utf8');
-    const propsBlock = src.slice(src.indexOf('<props>'), src.indexOf('</props>'));
-    const names = [...propsBlock.matchAll(/^ {2}([a-zA-Z]+):\s*\{/gm)].map((m) => m[1]);
-    e2(names.length).toBeGreaterThan(10);
-    for (const n of names) e2(KNOWN_COLUMN_KEYS.has(n), n).toBe(true);
-    e2(names).toContain('disableGrouping');
-    e2(names).not.toContain('groupable');
-    e2(names).not.toContain('expandable');
-  });
-
-  i2('expandable and groupable are no longer known keys', () => {
-    e2(KNOWN_COLUMN_KEYS.has('expandable')).toBe(false);
-    e2(KNOWN_COLUMN_KEYS.has('groupable')).toBe(false);
-    e2(KNOWN_COLUMN_KEYS.has('disableGrouping')).toBe(true);
-  });
-
-  i2('the config-only and builder-read keys are all listed', () => {
-    for (const k of ['columns', 'editorOptions', 'validate', 'aggregationFn', 'filterFn', 'sortingFn', 'editable', 'editor', 'pinned', 'width']) {
-      e2(KNOWN_COLUMN_KEYS.has(k), k).toBe(true);
-    }
-  });
-});
-
-d2('warnUnknownColumnKeys', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  i2('warns once, naming the unknown key, outside production', () => {
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const warned = Object.create(null);
-    warnUnknownColumnKeys({ field: 'x', feild: 'x' }, warned, 'development');
-    warnUnknownColumnKeys({ field: 'x', feild: 'x' }, warned, 'development');
-    e2(spy).toHaveBeenCalledTimes(1);
-    e2(String(spy.mock.calls[0][0])).toContain('feild');
-  });
-
-  i2('is silent in production', () => {
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    warnUnknownColumnKeys({ feild: 'x' }, Object.create(null), 'production');
-    e2(spy).not.toHaveBeenCalled();
-  });
-
-  i2('is silent for a fully-known entry and warns for the removed `expandable`', () => {
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    warnUnknownColumnKeys({ id: 'a', field: 'a', sortable: true, disableGrouping: true }, Object.create(null), 'development');
-    e2(spy).not.toHaveBeenCalled();
-    warnUnknownColumnKeys({ field: 'a', expandable: true }, Object.create(null), 'development');
-    e2(spy).toHaveBeenCalledTimes(1);
   });
 });

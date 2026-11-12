@@ -1,4 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import {
+  KNOWN_COLUMN_KEYS,
+  warnUnknownColumnKeys,
+  collectGroupableLeafDefs,
+} from '../src/helpers/columnDefUtils'
 import {
   createTable,
   getCoreRowModel,
@@ -131,3 +137,81 @@ describe('columnRuleUtils', () => {
     expect(adapter.resolveFilterValue).toBe(fn.resolveFilterValue)
   })
 })
+
+// ── Task 5 (surface freeze §7): column option cleanup ───────────────────────────────────
+describe('disableGrouping (config entry and <Column> spec share one key)', () => {
+  it('a column with disableGrouping: true is dropped from the groupable list; {} stays groupable', () => {
+    const on = { id: 'a', disableGrouping: true };
+    const off = { id: 'b' };
+    expect(collectGroupableLeafDefs([on, off])).toEqual([off]);
+  });
+
+  it('every <Column> prop is a known config key, so the two forms accept the same options', () => {
+    const src = readFileSync(new URL('../src/Column.rozie', import.meta.url), 'utf8');
+    const propsBlock = src.slice(src.indexOf('<props>'), src.indexOf('</props>'));
+    const names = [...propsBlock.matchAll(/^ {2}([a-zA-Z]+):\s*\{/gm)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(10);
+    for (const n of names) expect(KNOWN_COLUMN_KEYS.has(n), n).toBe(true);
+    expect(names).toContain('disableGrouping');
+    expect(names).not.toContain('groupable');
+    expect(names).not.toContain('expandable');
+  });
+
+  it('expandable and groupable are no longer known keys', () => {
+    expect(KNOWN_COLUMN_KEYS.has('expandable')).toBe(false);
+    expect(KNOWN_COLUMN_KEYS.has('groupable')).toBe(false);
+    expect(KNOWN_COLUMN_KEYS.has('disableGrouping')).toBe(true);
+  });
+
+  it('the config-only and builder-read keys are all listed', () => {
+    for (const k of ['columns', 'editorOptions', 'validate', 'aggregationFn', 'filterFn', 'sortingFn', 'editable', 'editor', 'pinned', 'width']) {
+      expect(KNOWN_COLUMN_KEYS.has(k), k).toBe(true);
+    }
+  });
+});
+
+describe('warnUnknownColumnKeys', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('warns once, naming the unknown key, outside production', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warned = Object.create(null);
+    warnUnknownColumnKeys({ field: 'x', feild: 'x' }, warned, 'development');
+    warnUnknownColumnKeys({ field: 'x', feild: 'x' }, warned, 'development');
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(String(spy.mock.calls[0][0])).toContain('feild');
+  });
+
+  it('is silent in production', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    warnUnknownColumnKeys({ feild: 'x' }, Object.create(null), 'production');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('is silent for a fully-known entry and warns for the removed `expandable`', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    warnUnknownColumnKeys({ id: 'a', field: 'a', sortable: true, disableGrouping: true }, Object.create(null), 'development');
+    expect(spy).not.toHaveBeenCalled();
+    warnUnknownColumnKeys({ field: 'a', expandable: true }, Object.create(null), 'development');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('warnUnknownColumnKeys (real environment path)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('warns with no injected env under vitest (NODE_ENV is not production)', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    warnUnknownColumnKeys({ field: 'x', feild: 'x' }, Object.create(null));
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a group entry by its header when it has no id or field', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    warnUnknownColumnKeys({ header: 'Details', columns: [], bogus: 1 }, Object.create(null), 'development');
+    expect(spy).toHaveBeenCalledTimes(1);
+    const msg = String(spy.mock.calls[0][0]);
+    expect(msg).toContain('"Details"');
+    expect(msg).not.toContain('undefined');
+  });
+});

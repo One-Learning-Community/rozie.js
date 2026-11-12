@@ -1158,6 +1158,8 @@ export const EXAMPLES = [
   // already cover it, importing the data-table source pkg already registered for Angular
   // cross-tree AOT in phase 48).
   'DataTableGridAbsIndex',
+  // 1.0 surface freeze §7 — built-in editor="date" (data-table-edit.spec.ts); behavioral-only.
+  'DataTableDateEditor',
   // 1.0 surface freeze §1 — table-mode (interactionMode unset) twin of DataTableGridAbsIndex:
   // row-activate.index is the ABSOLUTE display-order index on page 2+ in table mode too.
   // Behavioral-only (data-table-grid-absindex.spec.ts); not in matrix.spec.ts EXAMPLES.
@@ -1926,6 +1928,7 @@ export const LIT_TAGS: Record<Example, string> = {
   // Phase 63 wave-6 abs-index — '-demo' appended on Lit →
   // 'rozie-data-table-grid-abs-index-demo' = kebab of DataTableGridAbsIndexDemo.
   DataTableGridAbsIndex: 'rozie-data-table-grid-abs-index',
+  DataTableDateEditor: 'rozie-data-table-date-editor',
   // 1.0 surface freeze §1 — '-demo' appended on Lit →
   // 'rozie-data-table-table-abs-index-demo' = kebab of DataTableTableAbsIndexDemo.
   DataTableTableAbsIndex: 'rozie-data-table-table-abs-index',

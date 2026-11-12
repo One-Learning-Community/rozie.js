@@ -16,11 +16,11 @@
 
   The `:columns` CONFIG-ARRAY form (not `<Column>` children) is required to declare a
   `columns:` group — the same form DataTableGridGroupedHeaderDemo uses. Declares:
-    - `region`       — top-level leaf, groupable (default true)
+    - `region`       — top-level leaf, groupable (default)
     - `demographics` — a GROUP wrapping two leaves:
-        - `age`      — nested leaf, groupable (default true) — C6's target
-        - `note`     — nested leaf, `groupable: false` — must stay OMITTED (opt-out honored)
-    - `status`       — top-level leaf, groupable (default true)
+        - `age`      — nested leaf, groupable (default) — C6's target
+        - `note`     — nested leaf, `disableGrouping: true` — must stay OMITTED (opt-out honored)
+    - `status`       — top-level leaf, groupable (default)
 
   Expected offered list (declaration order, depth-first, group ids EXCLUDED):
   `region,age,status`. RED at HEAD: contains `demographics` (C5) and is MISSING `age` (C6).

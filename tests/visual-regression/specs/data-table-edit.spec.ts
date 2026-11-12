@@ -1399,3 +1399,31 @@ for (const target of TARGETS) {
       .toEqual(['2:0', '3:0']);
   });
 }
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// 1.0 surface freeze §7 — the built-in `editor="date"` kind: a native <input type="date">
+// seeded with the ISO cell value; committing writes the ISO YYYY-MM-DD string to the model.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: built-in editor="date" opens a date input and commits the ISO string`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableDateEditor&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.getByTestId('date-edit-table')).toBeVisible({ timeout: 15_000 });
+
+    await enterEditAt(page, 0, 1);
+    await expect.poll(async () => (await openEditor(page))?.tag, { timeout: 10_000 }).toBe('input');
+    {
+      const ed = await openEditor(page);
+      expect(ed?.type).toBe('date');
+      expect(ed?.value).toBe('2024-03-05');
+      expect(ed?.col).toBe('1');
+    }
+    const editor = mount.locator('[data-editing-cell]');
+    await editor.fill('2024-04-09');
+    await editor.press('Enter');
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    await expect.poll(async () => commitCount(page), { timeout: 10_000 }).toBe(1);
+    expect(await commitReadout(page)).toBe('due=2024-04-09');
+  });
+}
