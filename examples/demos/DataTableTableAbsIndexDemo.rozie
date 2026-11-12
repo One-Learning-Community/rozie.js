@@ -1,0 +1,91 @@
+<!--
+  DataTableTableAbsIndexDemo.rozie — 1.0 surface freeze §1 (one absolute row-index space),
+  TABLE-mode half.
+
+  `row-activate.index` is the ABSOLUTE display-order index (before pagination) in table mode
+  too, not only in grid mode. Same 9-row dataset as DataTableGridAbsIndexDemo, pageSize 3,
+  `interactionMode` unset (table mode). A button jumps to page 2 (pageIndex 1); a click on the
+  first row there must report index 3, not the page-relative 0.
+
+  No loop var / slot named row/cell/header (the Svelte mount-throw discipline). Static data.
+-->
+
+<rozie name="DataTableTableAbsIndexDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+  Column: '../../packages/ui/data-table/src/Column.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [
+    { id: 1, label: 'Row 1', score: 50 },
+    { id: 2, label: 'Row 2', score: 90 },
+    { id: 3, label: 'Row 3', score: 10 },
+    { id: 4, label: 'Row 4', score: 70 },
+    { id: 5, label: 'Row 5', score: 30 },
+    { id: 6, label: 'Row 6', score: 100 },
+    { id: 7, label: 'Row 7', score: 20 },
+    { id: 8, label: 'Row 8', score: 80 },
+    { id: 9, label: 'Row 9', score: 40 },
+  ],
+  pageConfig: { pageIndex: 0, pageSize: 3 },
+  // Last row-activate payload as "trigger:label:index".
+  lastActivate: '',
+}
+</data>
+
+<script lang="ts">
+const onRowActivate = (payload: any): void => {
+  $data.lastActivate = payload ? payload.trigger + ':' + payload.row.label + ':' + payload.index : ''
+}
+const gotoPage2 = (): void => {
+  $data.pageConfig = { pageIndex: 1, pageSize: 3 }
+}
+</script>
+
+<template>
+<div class="dt-table-absindex-demo">
+  <h3>DataTable — table-mode absolute row-activate index</h3>
+
+  <div class="controls">
+    <button type="button" data-testid="goto-page2" @click="gotoPage2">page 2</button>
+    <span class="label">row-activate:</span>
+    <span class="readout" data-testid="activate-readout">{{ $data.lastActivate }}</span>
+  </div>
+
+  <div data-testid="table-table">
+    <DataTable
+      :data="$data.rows"
+      r-model:pagination="$data.pageConfig"
+      @row-activate="onRowActivate($event)"
+    >
+      <Column field="label" header="Label" />
+      <Column field="score" header="Score" />
+    </DataTable>
+  </div>
+</div>
+</template>
+
+<style>
+.dt-table-absindex-demo {
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #1a1a1a;
+  padding: 1rem;
+  width: 560px;
+}
+.dt-table-absindex-demo h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.8125rem;
+}
+.controls .readout { font-weight: 600; font-family: ui-monospace, monospace; }
+</style>
+
+</rozie>

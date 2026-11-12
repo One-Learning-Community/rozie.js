@@ -502,13 +502,15 @@ const onGridDblClick = (e) => {
 // /finite guards as onGridDblClick. isGrid()-gated so 'table' mode never runs it.
 // ── row-activate (quick 260925-dtl, oinbox dogfooding) ─────────────────────────────────────
 // `row-activate { row, index, trigger }`: `row` = the original data object, `index` = its
-// position in the rendered model ($data.rows — page-relative, or the full model when virtual).
+// ABSOLUTE display-order index (1.0 surface freeze §1). The caller's `index` addresses $data.rows
+// (page-relative, or the full model when virtual); toAbsRow adds the page offset (0 when virtual)
+// in BOTH interaction modes.
 // Group-header rows never activate; detail rows carry no data-row so a click there never
 // resolves a row.
 const activateRowAt = (index, trigger) => {
   const row = ($data.rows || [])[index]
   if (!row || rowIsGrouped(row) || rowIsLazyPlaceholder(row)) return
-  $emit('row-activate', { row: row.original, index, trigger })
+  $emit('row-activate', { row: row.original, index: toAbsRow(index), trigger })
 }
 
 // Controls a click must not activate THROUGH — the selection checkbox, the expander, links,

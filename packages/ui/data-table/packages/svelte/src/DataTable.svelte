@@ -1,7 +1,7 @@
 <script module lang="ts">
 import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, SortingState, VisibilityState } from '@tanstack/table-core';
 
-/** A cell position as integers over the visible (display-order) model. */
+/** A cell position. `rowIndex` is the absolute display-order index (sorted, filtered, before pagination). */
 export interface DataTableCellPosition {
   rowIndex: number;
   colIndex: number;
@@ -65,7 +65,7 @@ export interface DataTableViewState {
 }
 /** The `range-change` payload: the new range corners (both `null` when the range cleared). */
 export type DataTableRangeChangePayload = DataTableRange;
-/** The `row-activate` payload. `row` is the original data object and `index` its position in the rendered model. */
+/** The `row-activate` payload. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). */
 export interface DataTableRowActivatePayload {
   row: any;
   index: number;
@@ -3602,14 +3602,13 @@ export const pinColumn: (colId: string, side: 'left' | 'right' | false) => void 
 // getRowIndexRelativeToPage(absRow?) — C1 (phase 63 wave-6) converter: an ABSOLUTE display-order
 // index (the focusCell/getActiveCell/activecell-change space) → the PAGE-RELATIVE index. Mirrors
 // MUI getRowIndexRelativeToVisibleRows. With NO argument it converts the CURRENT active cell
-// (toAbsRow($data.activeRow) - pageRowOffset() collapses to $data.activeRow). In virtual mode
+// (toPageRow(toAbsRow($data.activeRow)) collapses to $data.activeRow). In virtual mode
 // there is no page (windowing replaces pagination) → the windowed model IS the full model, so it
 // returns the absolute index unchanged. Collision-safe: no *-change event, prop, React auto-setter,
 // or inherited Lit DOM method named getRowIndexRelativeToPage (ROZ121/124/137 clear).
 export const getRowIndexRelativeToPage: (absRow?: number) => number = (absRow: any) => {
   const abs = absRow == null ? toAbsRow(activeRow) : Math.trunc(Number(absRow)) || 0;
-  if (rowsWindowed()) return abs;
-  return abs - pageRowOffset();
+  return toPageRow(abs);
 };
 // C3 (phase 63 wave-9) — the PUBLIC Cut verb: copy the current cell range to the clipboard then
 // clear the source cells through the write-funnel (one writeData), delegating to cutRange (the
@@ -3687,17 +3686,19 @@ const headerLeafStart = (hg: any, header: any) => {
 // pagination/windowing), in BOTH paginated and virtual modes — reversing the old page-relative
 // paginated meaning. INTERNALLY $data.activeRow stays PAGE-RELATIVE in the non-virtual paginated
 // body (the data-row markers + the nav math index the page slice) and FULL-MODEL in virtual mode
-// (the wr.vi.index space). pageRowOffset() bridges the two so the API speaks one absolute language.
+// (the wr.vi.index space). paginationRowOffset() bridges the two so the API speaks one absolute language.
 //   - virtual mode: activeRow is already the full pre-pagination index → offset 0.
 //   - non-virtual:  activeRow is page-relative → offset = pageIndex * pageSize.
-// isGrid()-gated (the active-cell API is grid-only); pageIndex()/pageSize() read live table-core
-// state through the reactive tick (filterPaginationRowChrome), so this re-derives on a page change.
-const pageRowOffset = () => {
-  if (!isGrid() || rowsWindowed()) return 0;
-  return pageIndex() * pageSize();
-};
-// page-relative active row → absolute (display-order) index.
-const toAbsRow = (localRow: any) => localRow + pageRowOffset();
+// 1.0 surface freeze §1 (one absolute row-index space): EVERY public row index — focusCell,
+// getActiveCell, activecell-change, editCell, editRow, row-activate.index, getSelectedRange and
+// range-change — speaks this absolute space, in BOTH interaction modes (row-activate fires in
+// 'table' mode too), so the offset is NOT isGrid()-gated. pageIndex()/pageSize() read live
+// table-core state through the reactive tick (filterPaginationRowChrome), so this re-derives on
+// a page change.
+const paginationRowOffset = () => rowsWindowed() ? 0 : pageIndex() * pageSize();
+// page-relative row → absolute (display-order) index, and back.
+const toAbsRow = (pageRow: any) => pageRow + paginationRowOffset();
+const toPageRow = (absRow: any) => absRow - paginationRowOffset();
 // Total filtered+sorted PRE-pagination row count — the clamp bound for an absolute focusCell.
 // In virtual mode $data.rows IS the full pre-pagination model (bodyRowCount suffices); in the
 // non-virtual paginated body $data.rows is only the page slice, so read the live model.
@@ -3924,8 +3925,8 @@ const totalRowCount = () => {
 // on Lit (TS2416 — the same inherited-DOM-member collision class as totalRowCount's rename note).
 const headerRowCount = () => (headerGroups || []).length;
 const gridAriaRowCount = () => headerRowCount() + totalRowCount();
-// Page offset that is MODE-INDEPENDENT (works in BOTH 'table' and 'grid' mode), unlike
-// pageRowOffset() which is isGrid()-gated for the active-cell API. In the non-virtual body
+// Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
+// paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body
 // $data.rows is only the page slice, so a data row's ABSOLUTE index = its page-relative
 // rowIndexOf + this offset. Virtual mode never reaches here (that body uses wr.vi.index).
 const ariaPageOffset = () => table ? pageIndex() * pageSize() : 0;
@@ -4813,7 +4814,9 @@ const onGridDblClick = (e: any) => {
 // /finite guards as onGridDblClick. isGrid()-gated so 'table' mode never runs it.
 // ── row-activate (quick 260925-dtl, oinbox dogfooding) ─────────────────────────────────────
 // `row-activate { row, index, trigger }`: `row` = the original data object, `index` = its
-// position in the rendered model ($data.rows — page-relative, or the full model when virtual).
+// ABSOLUTE display-order index (1.0 surface freeze §1). The caller's `index` addresses $data.rows
+// (page-relative, or the full model when virtual); toAbsRow adds the page offset (0 when virtual)
+// in BOTH interaction modes.
 // Group-header rows never activate; detail rows carry no data-row so a click there never
 // resolves a row.
 const activateRowAt = (index: any, trigger: any) => {
@@ -4821,7 +4824,7 @@ const activateRowAt = (index: any, trigger: any) => {
   if (!row || rowIsGrouped(row) || rowIsLazyPlaceholder(row)) return;
   onrowactivate?.({
     row: row.original,
-    index,
+    index: toAbsRow(index),
     trigger
   });
 };
@@ -5358,8 +5361,10 @@ export const getSelectedRange: () => DataTableRange = () => {
     anchor: null,
     focus: null
   };
+  // 1.0 surface freeze §1: the corners are stored PAGE-RELATIVE (they index $data.rows); the
+  // public verb reports the ABSOLUTE display-order index (toAbsRow; offset 0 when virtual).
   const clampCorner = (c: any) => c == null ? null : {
-    rowIndex: clamp(c.rowIndex, 0, maxRow),
+    rowIndex: toAbsRow(clamp(c.rowIndex, 0, maxRow)),
     colIndex: clamp(c.colIndex, 0, maxCol)
   };
   return {
@@ -5402,11 +5407,17 @@ const rangeSummary = (anchor: any, focus: any) => {
   const colPart = cols + (cols === 1 ? ' column' : ' columns');
   return rowPart + ' by ' + colPart + ' selected, ' + rows * cols + ' cells';
 };
+// 1.0 surface freeze §1: callers pass the PAGE-RELATIVE stored corners; the payload carries the
+// ABSOLUTE display-order row index (the same space getSelectedRange reports).
+const absCorner = (c: any) => c == null ? null : {
+  rowIndex: toAbsRow(c.rowIndex),
+  colIndex: c.colIndex
+};
 const emitRangeChange = (anchor: any, focus: any) => {
   rangeAnnounce = rangeSummary(anchor, focus);
   onrangechange?.({
-    anchor,
-    focus
+    anchor: absCorner(anchor),
+    focus: absCorner(focus)
   });
 };
 // extendRange(dRow, dCol): move rangeFocus by the (row,col) delta, clamped to the grid
@@ -7334,6 +7345,11 @@ let editTransition = false;
 // committed row's NEW display index (React-stale-safe) and re-seat focus there. Shape:
 // { rowOriginal, rowId, col } or null. A top-level `let` (React hoists to useRef → persists).
 let pendingEditFollow: any = null;
+// 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
+// page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
+// consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Shape:
+// { page, row, col, wholeRow, epoch } or null. A top-level `let` (React hoists to useRef).
+let pendingEditOpen: any = null;
 // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):
 // commitEdit's `$data.editingRow < 0` re-entry guard is ASYNC-STALE on React — a deferred
 // drop-in editor's unmount-blur (onBlur → $props.commit → commitEdit) fires AFTER commitEdit
@@ -7787,21 +7803,82 @@ const onEditorBlur = (e: any) => {
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(reseatDestFocus);else setTimeout(reseatDestFocus, 0);
 };
-// editCell(rowIndex, colIndex) — programmatic edit-entry ($expose, req-3). Coerces +
-// clamps indices, moves the active cell, and opens the editor (no-op on a non-editable
-// cell). Collision-clean (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
+// editCell(rowIndex, colIndex) — programmatic edit-entry ($expose, req-3). 1.0 surface freeze §1:
+// rowIndex is the ABSOLUTE display-order index (the focusCell/getActiveCell space), coerced +
+// clamped to the full pre-pagination model. A row on another page switches to that page first
+// (openEditorAtAbs), then opens the editor (no-op on a non-editable cell). Collision-clean
+// (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
 export const editCell: (rowIndex: number, colIndex: number) => void = (rowIndex: any, colIndex: any) => {
-  const lastRow = bodyRowCount() - 1;
-  const maxRow = lastRow < 0 ? 0 : lastRow;
+  const absLast = prePaginationRowCount() - 1;
+  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
   const maxCol = visibleColCount() - 1;
-  const r = clamp(Math.trunc(Number(rowIndex)) || 0, 0, maxRow);
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
   // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
   committedThisSession = false;
+  openEditorAtAbs(absRow, c, false);
+};
+// openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
+// that holds the ABSOLUTE row (the same math focusCell uses), and open the editor on its
+// page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
+// When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
+// switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
+// async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
+// consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
+// every target. focusIntentEpoch tags the request so a later focus intent (a click, keyboard
+// nav, another focusCell/editCell) cancels it.
+const openEditorAtAbs = (absRow: any, col: any, wholeRow: any) => {
+  if (rowsWindowed()) {
+    openEditorAtLocal(absRow, col, wholeRow);
+    return;
+  }
+  const size = pageSize();
+  const targetPage = size > 0 ? Math.floor(absRow / size) : 0;
+  const localRow = absRow - targetPage * size;
+  if (targetPage === pageIndex()) {
+    openEditorAtLocal(localRow, col, wholeRow);
+    return;
+  }
+  focusIntentEpoch = focusIntentEpoch + 1;
+  pendingEditOpen = {
+    page: targetPage,
+    row: localRow,
+    col,
+    wholeRow,
+    epoch: focusIntentEpoch
+  };
+  setPage(targetPage);
+};
+// openEditorAtLocal(localRow, col, wholeRow) — open a single-cell editor (editCell) or a full-row
+// edit (editRow) on a row of the CURRENT page slice. Moves the active cell to the row first so
+// the commit/cancel focus-return lands in the right row.
+const openEditorAtLocal = (localRow: any, col: any, wholeRow: any) => {
+  if (wholeRow) {
+    const row = (rows || [])[localRow];
+    if (!row) return;
+    activeIsHeader = false;
+    activeRow = localRow;
+    beginRowEdit(row);
+    return;
+  }
   activeIsHeader = false;
-  activeRow = r;
-  activeColIndex = c;
-  beginEdit(r, c, null);
+  activeRow = localRow;
+  activeColIndex = col;
+  beginEdit(localRow, col, null);
+};
+// consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
+// page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
+// (keeps the request) while an intermediate re-pull still shows another page; drops it when a
+// newer focus intent superseded it.
+const consumePendingEditOpen = () => {
+  const p = pendingEditOpen;
+  if (!p) return;
+  if (p.epoch !== focusIntentEpoch) {
+    pendingEditOpen = null;
+    return;
+  }
+  if (pageIndex() !== p.page) return;
+  pendingEditOpen = null;
+  openEditorAtLocal(p.row, p.col, p.wholeRow);
 };
 // commitEditing() — programmatic commit of the open editor ($expose, req-3). No-op when
 // nothing is editing. Collision-clean (not `commit`). Handles BOTH edit modes: a full-row
@@ -7816,21 +7893,15 @@ export const commitEditing: () => void = () => {
   if (editingRow >= 0) commitEdit(undefined);
 };
 // editRow(rowIndex) — programmatically enter full-row edit on a body row ($expose, req-6 /
-// D-06), the API twin of the Shift+F2 shortcut. Addressed BY INDEX over the visible model
-// (coerced + clamped); no-op on a row with no editable columns. Collision-clean (RESEARCH
-// name-check): `editRow` is not in the 15 existing verbs, not a prop, not a *-change/commit
-// event, not a Lit ROZ137-reserved host member. Moves the active cell to the row first so the
-// commit/cancel focus-return lands in the right row.
+// D-06), the API twin of the Shift+F2 shortcut. 1.0 surface freeze §1: rowIndex is the ABSOLUTE
+// display-order index (coerced + clamped to the full pre-pagination model); a row on another
+// page switches to that page first (openEditorAtAbs). No-op on a row with no editable columns.
+// Collision-clean (RESEARCH name-check): `editRow` is not in the 15 existing verbs, not a prop,
+// not a *-change/commit event, not a Lit ROZ137-reserved host member.
 export const editRow: (rowIndex: number) => void = (rowIndex: any) => {
-  const lastRow = bodyRowCount() - 1;
-  const maxRow = lastRow < 0 ? 0 : lastRow;
-  const r = clamp(Math.trunc(Number(rowIndex)) || 0, 0, maxRow);
-  const rowList = rows || [];
-  const row = rowList[r];
-  if (!row) return;
-  activeIsHeader = false;
-  activeRow = r;
-  beginRowEdit(row);
+  const absLast = prePaginationRowCount() - 1;
+  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
+  openEditorAtAbs(absRow, 0, true);
 };
 // ── Grid active-cell $expose verbs (phase 49 plan 03, D-01) — exactly THREE, joining the
 // existing 12 (→ 15). Collision-safe names (Pitfall 1): focusCell NOT `focus` (would shadow
@@ -8100,6 +8171,8 @@ setContext('data-table:columns', {
 let __rozieWatchInitial_0 = true;
 $effect(() => { (() => windowVer)(); untrack(() => { if (__rozieWatchInitial_0) { __rozieWatchInitial_0 = false; return; } (() => emitVisibleRangeIfChanged())(); }); });
 let __rozieWatchInitial_1 = true;
+$effect(() => { (() => rowModelVer)(); untrack(() => { if (__rozieWatchInitial_1) { __rozieWatchInitial_1 = false; return; } (() => consumePendingEditOpen())(); }); });
+let __rozieWatchInitial_2 = true;
 $effect(() => { (() => [sorting, globalFilter, columnFilters, pagination,
 // Server-side page-count sources (#2): re-feed when the consumer's rowCount/pageCount
 // changes at runtime (e.g. a server response updates the total) so getPageCount() and the
@@ -8118,7 +8191,7 @@ data, dataDefault,
 // columnDefs()/tableColumns() build the UNION of both, and reFeed re-passes columns.
 // (Consumers memoize the array as with $props.data/$props.sorting; the uncontrolled
 // <Column>-children path leaves $props.columns undefined — a stable no-op getter.)
-columns, colReg])(); untrack(() => { if (__rozieWatchInitial_1) { __rozieWatchInitial_1 = false; return; } (() => {
+columns, colReg])(); untrack(() => { if (__rozieWatchInitial_2) { __rozieWatchInitial_2 = false; return; } (() => {
   // Seed BEFORE the re-feed so the pinning this call may write is part of the state object
   // table-core receives on this same tick (rather than landing a frame late and re-ordering
   // getVisibleCells() a render after the columns appear). One-shot and self-latching — see
@@ -8128,8 +8201,8 @@ columns, colReg])(); untrack(() => { if (__rozieWatchInitial_1) { __rozieWatchIn
   reFeed();
   maybeClearHistoryOnExternalSwap();
 })(); }); });
-let __rozieWatchInitial_2 = true;
-$effect(() => { (() => [sorting, columnFilters, globalFilter, sortingDefault, columnFiltersDefault, globalFilterDefault])(); untrack(() => { if (__rozieWatchInitial_2) { __rozieWatchInitial_2 = false; return; } (() => {
+let __rozieWatchInitial_3 = true;
+$effect(() => { (() => [sorting, columnFilters, globalFilter, sortingDefault, columnFiltersDefault, globalFilterDefault])(); untrack(() => { if (__rozieWatchInitial_3) { __rozieWatchInitial_3 = false; return; } (() => {
   const msg = buildSortFilterAnnounce();
   if (msg) liveAnnounce = msg;
 })(); }); });

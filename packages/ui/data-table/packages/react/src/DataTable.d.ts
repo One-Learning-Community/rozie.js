@@ -4,7 +4,7 @@ import type * as React from 'react';
 
 import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, SortingState, VisibilityState } from '@tanstack/table-core';
 
-/** A cell position as integers over the visible (display-order) model. */
+/** A cell position. `rowIndex` is the absolute display-order index (sorted, filtered, before pagination). */
 export interface DataTableCellPosition {
   rowIndex: number;
   colIndex: number;
@@ -68,7 +68,7 @@ export interface DataTableViewState {
 }
 /** The `range-change` payload: the new range corners (both `null` when the range cleared). */
 export type DataTableRangeChangePayload = DataTableRange;
-/** The `row-activate` payload. `row` is the original data object and `index` its position in the rendered model. */
+/** The `row-activate` payload. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). */
 export interface DataTableRowActivatePayload {
   row: any;
   index: number;

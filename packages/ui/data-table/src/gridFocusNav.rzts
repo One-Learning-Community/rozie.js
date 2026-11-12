@@ -53,21 +53,23 @@ const headerLeafStart = (hg, header) => {
 // pagination/windowing), in BOTH paginated and virtual modes — reversing the old page-relative
 // paginated meaning. INTERNALLY $data.activeRow stays PAGE-RELATIVE in the non-virtual paginated
 // body (the data-row markers + the nav math index the page slice) and FULL-MODEL in virtual mode
-// (the wr.vi.index space). pageRowOffset() bridges the two so the API speaks one absolute language.
+// (the wr.vi.index space). paginationRowOffset() bridges the two so the API speaks one absolute language.
 //   - virtual mode: activeRow is already the full pre-pagination index → offset 0.
 //   - non-virtual:  activeRow is page-relative → offset = pageIndex * pageSize.
-// isGrid()-gated (the active-cell API is grid-only); pageIndex()/pageSize() read live table-core
-// state through the reactive tick (filterPaginationRowChrome), so this re-derives on a page change.
-const pageRowOffset = () => {
-  if (!isGrid() || rowsWindowed()) return 0
-  return pageIndex() * pageSize()
-}
-// page-relative active row → absolute (display-order) index.
-const toAbsRow = (localRow) => localRow + pageRowOffset()
+// 1.0 surface freeze §1 (one absolute row-index space): EVERY public row index — focusCell,
+// getActiveCell, activecell-change, editCell, editRow, row-activate.index, getSelectedRange and
+// range-change — speaks this absolute space, in BOTH interaction modes (row-activate fires in
+// 'table' mode too), so the offset is NOT isGrid()-gated. pageIndex()/pageSize() read live
+// table-core state through the reactive tick (filterPaginationRowChrome), so this re-derives on
+// a page change.
+const paginationRowOffset = () => (rowsWindowed() ? 0 : pageIndex() * pageSize())
+// page-relative row → absolute (display-order) index, and back.
+const toAbsRow = (pageRow) => pageRow + paginationRowOffset()
+const toPageRow = (absRow) => absRow - paginationRowOffset()
 // A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
 // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
 // directly (already absolute). Reactive via rowIndexOf's tick().
-const absRowIndexOf = (row) => rowIndexOf(row) + pageRowOffset()
+const absRowIndexOf = (row) => toAbsRow(rowIndexOf(row))
 // Total filtered+sorted PRE-pagination row count — the clamp bound for an absolute focusCell.
 // In virtual mode $data.rows IS the full pre-pagination model (bodyRowCount suffices); in the
 // non-virtual paginated body $data.rows is only the page slice, so read the live model.
@@ -295,8 +297,8 @@ const totalRowCount = () => {
 // on Lit (TS2416 — the same inherited-DOM-member collision class as totalRowCount's rename note).
 const headerRowCount = () => ($data.headerGroups || []).length
 const gridAriaRowCount = () => headerRowCount() + totalRowCount()
-// Page offset that is MODE-INDEPENDENT (works in BOTH 'table' and 'grid' mode), unlike
-// pageRowOffset() which is isGrid()-gated for the active-cell API. In the non-virtual body
+// Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
+// paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body
 // $data.rows is only the page slice, so a data row's ABSOLUTE index = its page-relative
 // rowIndexOf + this offset. Virtual mode never reaches here (that body uses wr.vi.index).
 const ariaPageOffset = () => (table ? pageIndex() * pageSize() : 0)
@@ -566,4 +568,4 @@ const cycleWithinCell = (cellEl, forward) => {
   list[i].focus()
 }
 
-export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, pageRowOffset, toAbsRow, absRowIndexOf, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }
+export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, absRowIndexOf, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }

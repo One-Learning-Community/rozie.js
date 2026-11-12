@@ -11,3 +11,53 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 ## Find-and-replace checklist
 
 ## Behavior changes
+
+### Every public row index is absolute
+
+**What changed.** `editCell`, `editRow`, the `row-activate` event's `index`, `getSelectedRange()` and the `range-change` event now all use the **absolute row index**: the row's position in the sorted, filtered view, before pagination. This is the index `focusCell` and `getActiveCell` already used. Before 1.0 these five used the row's position on the current page. See [Row indices](/components/data-table-api#row-indices).
+
+**Why.** The two sets of APIs disagreed on page 2 and later, so passing an index from one to the other hit the wrong row.
+
+**Who is affected.**
+
+- Grid mode (`interactionMode="grid"`) with pagination, when the user is on page 2 or later: `editCell`, `editRow`, `getSelectedRange()`, `range-change` and `row-activate`.
+- Table mode (no `interactionMode`) with pagination, on page 2 or later: `row-activate`.
+- Not affected: page 1, unpaginated tables, and tables with row windowing (`virtual`). There the two indices were already equal.
+
+**Also new.** `editCell` and `editRow` switch to the page that holds the row before opening the editor, as `focusCell` already did. Before, an index past the current page was clamped to the page's last row.
+
+**Before** (page 2 of a grid with 10 rows per page — this edited the wrong row, or none):
+
+```vue
+<script setup>
+const ac = dt.value.getActiveCell()   // { rowIndex: 12, ... } — absolute
+dt.value.editCell(ac.rowIndex, 1)     // read 12 as a page position → clamped to row 9 of the page
+</script>
+```
+
+**After** (the same code now edits the active row):
+
+```vue
+<script setup>
+const ac = dt.value.getActiveCell()   // { rowIndex: 12, ... }
+dt.value.editCell(ac.rowIndex, 1)     // opens the editor on row 12 (page 2, third row)
+</script>
+```
+
+React:
+
+```tsx
+const ac = ref.current.getActiveCell()
+ref.current.editCell(ac.rowIndex, 1)
+// onRowActivate={(e) => e.index}  → 12 for the third row of page 2 (was 2)
+```
+
+The event and verb names are unchanged on every target (`row-activate` / `onRowActivate` / `onrowactivate`, `range-change` / `onRangeChange` / `onrangechange`); only the index values change.
+
+**Converting code that relied on page-relative indices.** If you were indexing your own copy of the current page with these values, convert the absolute index first:
+
+```ts
+const pageRow = ref.current.getRowIndexRelativeToPage(e.index)
+```
+
+Or compute it yourself: `index - pageIndex * pageSize`.

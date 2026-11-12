@@ -50,7 +50,7 @@ import { columnSpecsEquivalent } from './helpers/columnDefUtils';
 
 import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, SortingState, VisibilityState } from '@tanstack/table-core';
 
-/** A cell position as integers over the visible (display-order) model. */
+/** A cell position. `rowIndex` is the absolute display-order index (sorted, filtered, before pagination). */
 export interface DataTableCellPosition {
   rowIndex: number;
   colIndex: number;
@@ -114,7 +114,7 @@ export interface DataTableViewState {
 }
 /** The `range-change` payload: the new range corners (both `null` when the range cleared). */
 export type DataTableRangeChangePayload = DataTableRange;
-/** The `row-activate` payload. `row` is the original data object and `index` its position in the rendered model. */
+/** The `row-activate` payload. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). */
 export interface DataTableRowActivatePayload {
   row: any;
   index: number;
@@ -893,6 +893,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   const [rangeAnnounce, setRangeAnnounce] = createSignal('');
   const [liveAnnounce, setLiveAnnounce] = createSignal('');
   createEffect(on(() => (() => windowVer())(), (v) => untrack(() => (() => emitVisibleRangeIfChanged())()), { defer: true }));
+  createEffect(on(() => (() => rowModelVer())(), (v) => untrack(() => (() => consumePendingEditOpen())()), { defer: true }));
   createEffect(on(() => (() => [sorting(), globalFilter(), columnFilters(), pagination(),
   // Server-side page-count sources (#2): re-feed when the consumer's rowCount/pageCount
   // changes at runtime (e.g. a server response updates the total) so getPageCount() and the
@@ -4746,14 +4747,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // getRowIndexRelativeToPage(absRow?) — C1 (phase 63 wave-6) converter: an ABSOLUTE display-order
   // index (the focusCell/getActiveCell/activecell-change space) → the PAGE-RELATIVE index. Mirrors
   // MUI getRowIndexRelativeToVisibleRows. With NO argument it converts the CURRENT active cell
-  // (toAbsRow($data.activeRow) - pageRowOffset() collapses to $data.activeRow). In virtual mode
+  // (toPageRow(toAbsRow($data.activeRow)) collapses to $data.activeRow). In virtual mode
   // there is no page (windowing replaces pagination) → the windowed model IS the full model, so it
   // returns the absolute index unchanged. Collision-safe: no *-change event, prop, React auto-setter,
   // or inherited Lit DOM method named getRowIndexRelativeToPage (ROZ121/124/137 clear).
   function getRowIndexRelativeToPage(absRow: any) {
     const abs = absRow == null ? toAbsRow(activeRow()) : Math.trunc(Number(absRow)) || 0;
-    if (rowsWindowed()) return abs;
-    return abs - pageRowOffset();
+    return toPageRow(abs);
   }
 
   // C3 (phase 63 wave-9) — the PUBLIC Cut verb: copy the current cell range to the clipboard then
@@ -4854,18 +4854,24 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // pagination/windowing), in BOTH paginated and virtual modes — reversing the old page-relative
   // paginated meaning. INTERNALLY $data.activeRow stays PAGE-RELATIVE in the non-virtual paginated
   // body (the data-row markers + the nav math index the page slice) and FULL-MODEL in virtual mode
-  // (the wr.vi.index space). pageRowOffset() bridges the two so the API speaks one absolute language.
+  // (the wr.vi.index space). paginationRowOffset() bridges the two so the API speaks one absolute language.
   //   - virtual mode: activeRow is already the full pre-pagination index → offset 0.
   //   - non-virtual:  activeRow is page-relative → offset = pageIndex * pageSize.
-  // isGrid()-gated (the active-cell API is grid-only); pageIndex()/pageSize() read live table-core
-  // state through the reactive tick (filterPaginationRowChrome), so this re-derives on a page change.
-  function pageRowOffset() {
-    if (!isGrid() || rowsWindowed()) return 0;
-    return pageIndex() * pageSize();
+  // 1.0 surface freeze §1 (one absolute row-index space): EVERY public row index — focusCell,
+  // getActiveCell, activecell-change, editCell, editRow, row-activate.index, getSelectedRange and
+  // range-change — speaks this absolute space, in BOTH interaction modes (row-activate fires in
+  // 'table' mode too), so the offset is NOT isGrid()-gated. pageIndex()/pageSize() read live
+  // table-core state through the reactive tick (filterPaginationRowChrome), so this re-derives on
+  // a page change.
+  function paginationRowOffset() {
+    return rowsWindowed() ? 0 : pageIndex() * pageSize();
   }
-  // page-relative active row → absolute (display-order) index.
-  function toAbsRow(localRow: any) {
-    return localRow + pageRowOffset();
+  // page-relative row → absolute (display-order) index, and back.
+  function toAbsRow(pageRow: any) {
+    return pageRow + paginationRowOffset();
+  }
+  function toPageRow(absRow: any) {
+    return absRow - paginationRowOffset();
   }
 
   // Total filtered+sorted PRE-pagination row count — the clamp bound for an absolute focusCell.
@@ -5104,8 +5110,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function gridAriaRowCount() {
     return headerRowCount() + totalRowCount();
   }
-  // Page offset that is MODE-INDEPENDENT (works in BOTH 'table' and 'grid' mode), unlike
-  // pageRowOffset() which is isGrid()-gated for the active-cell API. In the non-virtual body
+  // Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
+  // paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body
   // $data.rows is only the page slice, so a data row's ABSOLUTE index = its page-relative
   // rowIndexOf + this offset. Virtual mode never reaches here (that body uses wr.vi.index).
   function ariaPageOffset() {
@@ -6019,7 +6025,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // /finite guards as onGridDblClick. isGrid()-gated so 'table' mode never runs it.
   // ── row-activate (quick 260925-dtl, oinbox dogfooding) ─────────────────────────────────────
   // `row-activate { row, index, trigger }`: `row` = the original data object, `index` = its
-  // position in the rendered model ($data.rows — page-relative, or the full model when virtual).
+  // ABSOLUTE display-order index (1.0 surface freeze §1). The caller's `index` addresses $data.rows
+  // (page-relative, or the full model when virtual); toAbsRow adds the page offset (0 when virtual)
+  // in BOTH interaction modes.
   // Group-header rows never activate; detail rows carry no data-row so a click there never
   // resolves a row.
   function activateRowAt(index: any, trigger: any) {
@@ -6027,7 +6035,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (!row || rowIsGrouped(row) || rowIsLazyPlaceholder(row)) return;
     _props.onRowActivate?.({
       row: row.original,
-      index,
+      index: toAbsRow(index),
       trigger
     });
   }
@@ -6579,8 +6587,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       anchor: null,
       focus: null
     };
+    // 1.0 surface freeze §1: the corners are stored PAGE-RELATIVE (they index $data.rows); the
+    // public verb reports the ABSOLUTE display-order index (toAbsRow; offset 0 when virtual).
     const clampCorner = (c: any) => c == null ? null : {
-      rowIndex: clamp(c.rowIndex, 0, maxRow),
+      rowIndex: toAbsRow(clamp(c.rowIndex, 0, maxRow)),
       colIndex: clamp(c.colIndex, 0, maxCol)
     };
     return {
@@ -6625,11 +6635,19 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const colPart = cols + (cols === 1 ? ' column' : ' columns');
     return rowPart + ' by ' + colPart + ' selected, ' + rows * cols + ' cells';
   }
+  // 1.0 surface freeze §1: callers pass the PAGE-RELATIVE stored corners; the payload carries the
+  // ABSOLUTE display-order row index (the same space getSelectedRange reports).
+  function absCorner(c: any) {
+    return c == null ? null : {
+      rowIndex: toAbsRow(c.rowIndex),
+      colIndex: c.colIndex
+    };
+  }
   function emitRangeChange(anchor: any, focus: any) {
     setRangeAnnounce(rangeSummary(anchor, focus));
     _props.onRangeChange?.({
-      anchor,
-      focus
+      anchor: absCorner(anchor),
+      focus: absCorner(focus)
     });
   }
 
@@ -8627,6 +8645,12 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // { rowOriginal, rowId, col } or null. A top-level `let` (React hoists to useRef → persists).
   let pendingEditFollow: any = null;
 
+  // 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
+  // page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
+  // consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Shape:
+  // { page, row, col, wholeRow, epoch } or null. A top-level `let` (React hoists to useRef).
+  let pendingEditOpen: any = null;
+
   // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):
   // commitEdit's `$data.editingRow < 0` re-entry guard is ASYNC-STALE on React — a deferred
   // drop-in editor's unmount-blur (onBlur → $props.commit → commitEdit) fires AFTER commitEdit
@@ -9101,21 +9125,85 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(reseatDestFocus);else setTimeout(reseatDestFocus, 0);
   }
 
-  // editCell(rowIndex, colIndex) — programmatic edit-entry ($expose, req-3). Coerces +
-  // clamps indices, moves the active cell, and opens the editor (no-op on a non-editable
-  // cell). Collision-clean (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
+  // editCell(rowIndex, colIndex) — programmatic edit-entry ($expose, req-3). 1.0 surface freeze §1:
+  // rowIndex is the ABSOLUTE display-order index (the focusCell/getActiveCell space), coerced +
+  // clamped to the full pre-pagination model. A row on another page switches to that page first
+  // (openEditorAtAbs), then opens the editor (no-op on a non-editable cell). Collision-clean
+  // (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
   function editCell(rowIndex: any, colIndex: any) {
-    const lastRow = bodyRowCount() - 1;
-    const maxRow = lastRow < 0 ? 0 : lastRow;
+    const absLast = prePaginationRowCount() - 1;
+    const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
     const maxCol = visibleColCount() - 1;
-    const r = clamp(Math.trunc(Number(rowIndex)) || 0, 0, maxRow);
     const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
     // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
     committedThisSession = false;
+    openEditorAtAbs(absRow, c, false);
+  }
+
+  // openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
+  // that holds the ABSOLUTE row (the same math focusCell uses), and open the editor on its
+  // page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
+  // When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
+  // switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
+  // async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
+  // consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
+  // every target. focusIntentEpoch tags the request so a later focus intent (a click, keyboard
+  // nav, another focusCell/editCell) cancels it.
+  function openEditorAtAbs(absRow: any, col: any, wholeRow: any) {
+    if (rowsWindowed()) {
+      openEditorAtLocal(absRow, col, wholeRow);
+      return;
+    }
+    const size = pageSize();
+    const targetPage = size > 0 ? Math.floor(absRow / size) : 0;
+    const localRow = absRow - targetPage * size;
+    if (targetPage === pageIndex()) {
+      openEditorAtLocal(localRow, col, wholeRow);
+      return;
+    }
+    focusIntentEpoch = focusIntentEpoch + 1;
+    pendingEditOpen = {
+      page: targetPage,
+      row: localRow,
+      col,
+      wholeRow,
+      epoch: focusIntentEpoch
+    };
+    setPage(targetPage);
+  }
+
+  // openEditorAtLocal(localRow, col, wholeRow) — open a single-cell editor (editCell) or a full-row
+  // edit (editRow) on a row of the CURRENT page slice. Moves the active cell to the row first so
+  // the commit/cancel focus-return lands in the right row.
+  function openEditorAtLocal(localRow: any, col: any, wholeRow: any) {
+    if (wholeRow) {
+      const row = (rows() || [])[localRow];
+      if (!row) return;
+      setActiveIsHeader(false);
+      setActiveRow(localRow);
+      beginRowEdit(row);
+      return;
+    }
     setActiveIsHeader(false);
-    setActiveRow(r);
-    setActiveColIndex(c);
-    beginEdit(r, c, null);
+    setActiveRow(localRow);
+    setActiveColIndex(col);
+    beginEdit(localRow, col, null);
+  }
+
+  // consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
+  // page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
+  // (keeps the request) while an intermediate re-pull still shows another page; drops it when a
+  // newer focus intent superseded it.
+  function consumePendingEditOpen() {
+    const p = pendingEditOpen;
+    if (!p) return;
+    if (p.epoch !== focusIntentEpoch) {
+      pendingEditOpen = null;
+      return;
+    }
+    if (pageIndex() !== p.page) return;
+    pendingEditOpen = null;
+    openEditorAtLocal(p.row, p.col, p.wholeRow);
   }
 
   // commitEditing() — programmatic commit of the open editor ($expose, req-3). No-op when
@@ -9132,21 +9220,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   }
 
   // editRow(rowIndex) — programmatically enter full-row edit on a body row ($expose, req-6 /
-  // D-06), the API twin of the Shift+F2 shortcut. Addressed BY INDEX over the visible model
-  // (coerced + clamped); no-op on a row with no editable columns. Collision-clean (RESEARCH
-  // name-check): `editRow` is not in the 15 existing verbs, not a prop, not a *-change/commit
-  // event, not a Lit ROZ137-reserved host member. Moves the active cell to the row first so the
-  // commit/cancel focus-return lands in the right row.
+  // D-06), the API twin of the Shift+F2 shortcut. 1.0 surface freeze §1: rowIndex is the ABSOLUTE
+  // display-order index (coerced + clamped to the full pre-pagination model); a row on another
+  // page switches to that page first (openEditorAtAbs). No-op on a row with no editable columns.
+  // Collision-clean (RESEARCH name-check): `editRow` is not in the 15 existing verbs, not a prop,
+  // not a *-change/commit event, not a Lit ROZ137-reserved host member.
   function editRow(rowIndex: any) {
-    const lastRow = bodyRowCount() - 1;
-    const maxRow = lastRow < 0 ? 0 : lastRow;
-    const r = clamp(Math.trunc(Number(rowIndex)) || 0, 0, maxRow);
-    const rowList = rows() || [];
-    const row = rowList[r];
-    if (!row) return;
-    setActiveIsHeader(false);
-    setActiveRow(r);
-    beginRowEdit(row);
+    const absLast = prePaginationRowCount() - 1;
+    const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
+    openEditorAtAbs(absRow, 0, true);
   }
 
   // ── Grid active-cell $expose verbs (phase 49 plan 03, D-01) — exactly THREE, joining the

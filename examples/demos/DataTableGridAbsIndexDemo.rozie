@@ -23,6 +23,10 @@
 
   No loop var / slot named row/cell/header (the Svelte mount-throw discipline) — the #cell slot
   binds value/columnId. The dataset is static (no clock/random) for VR determinism.
+
+  1.0 surface freeze §1 (one absolute row-index space): Score is editable so editCell(7,1) /
+  editRow(7) can open editors; range-change, getSelectedRange() and row-activate are read back
+  so the spec can assert every public row index is absolute on page 3 (abs 6/7/8).
 -->
 
 <rozie name="DataTableGridAbsIndexDemo">
@@ -64,6 +68,11 @@
   // must be safe no-ops here — rowsWindowed() is false. Readout mirrors the windowed demo's
   // convention ('null' when getScrollElement resolves nothing).
   scrollElementReadout: '',
+  // 1.0 surface freeze §1: the last range-change payload + getSelectedRange() dump, both as
+  // "ar,ac-fr,fc" (ABSOLUTE row indices), and the last row-activate "trigger:index".
+  lastRange: '',
+  getRangeResult: '',
+  lastActivate: '',
 }
 </data>
 
@@ -81,6 +90,32 @@ const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): vo
 const callFocusCellPage3 = (): void => {
   const api = $refs.dt
   if (api && api.focusCell) api.focusCell(7, 1)
+}
+
+// 1.0 surface freeze §1: editCell/editRow take an ABSOLUTE row index. Abs row 7 lives on page
+// index 2, so either verb switches to page 3 first, then opens the editor on that row.
+const callEditCellAbs7 = (): void => {
+  const api = $refs.dt
+  if (api && api.editCell) api.editCell(7, 1)
+}
+const callEditRowAbs7 = (): void => {
+  const api = $refs.dt
+  if (api && api.editRow) api.editRow(7)
+}
+
+const rangeText = (r: any): string => {
+  if (!r || !r.anchor || !r.focus) return ''
+  return r.anchor.rowIndex + ',' + r.anchor.colIndex + '-' + r.focus.rowIndex + ',' + r.focus.colIndex
+}
+const onRangeChange = (payload: any): void => {
+  $data.lastRange = rangeText(payload)
+}
+const callGetSelectedRange = (): void => {
+  const api = $refs.dt
+  if (api && api.getSelectedRange) $data.getRangeResult = rangeText(api.getSelectedRange())
+}
+const onRowActivate = (payload: any): void => {
+  $data.lastActivate = payload ? payload.trigger + ':' + payload.index : ''
 }
 
 // getActiveCell() → "r,c" with the ABSOLUTE rowIndex; "header,c" when a header cell is active.
@@ -138,6 +173,9 @@ const callGetScrollElement = (): void => {
     <button type="button" data-testid="call-sort-score" @click="callSortScore">sort score desc</button>
     <button type="button" data-testid="call-scrolltorow-far" @click="callScrollToRowFar">scrollToRow(7)</button>
     <button type="button" data-testid="call-getscrollelement" @click="callGetScrollElement">getScrollElement()</button>
+    <button type="button" data-testid="call-editcell-abs7" @click="callEditCellAbs7">editCell(7,1)</button>
+    <button type="button" data-testid="call-editrow-abs7" @click="callEditRowAbs7">editRow(7)</button>
+    <button type="button" data-testid="call-getselectedrange" @click="callGetSelectedRange">getSelectedRange()</button>
   </div>
   <div class="controls">
     <span class="label">activecell:</span>
@@ -151,6 +189,16 @@ const callGetScrollElement = (): void => {
     <span class="label">getScrollElement:</span>
     <span class="readout" data-testid="scrollelement-readout">{{ $data.scrollElementReadout }}</span>
   </div>
+  <div class="controls">
+    <span class="label">pageIndex:</span>
+    <span class="readout" data-testid="pageindex-readout">{{ $data.pageConfig.pageIndex }}</span>
+    <span class="label">range-change:</span>
+    <span class="readout" data-testid="range-readout">{{ $data.lastRange }}</span>
+    <span class="label">getSelectedRange:</span>
+    <span class="readout" data-testid="getrange-readout">{{ $data.getRangeResult }}</span>
+    <span class="label">row-activate:</span>
+    <span class="readout" data-testid="activate-readout">{{ $data.lastActivate }}</span>
+  </div>
 
   <div data-testid="grid-table">
     <DataTable
@@ -159,9 +207,11 @@ const callGetScrollElement = (): void => {
       :data="$data.rows"
       r-model:pagination="$data.pageConfig"
       @activecell-change="onActiveCellChange($event)"
+      @range-change="onRangeChange($event)"
+      @row-activate="onRowActivate($event)"
     >
       <Column field="label" header="Label" />
-      <Column field="score" header="Score" />
+      <Column field="score" header="Score" :editable="true" />
       <template #cell="{ columnId, value }">
         <span data-testid="cell-display">{{ value }}</span>
       </template>

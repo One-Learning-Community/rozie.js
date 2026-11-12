@@ -109,7 +109,7 @@ import type {
   VisibilityState,
 } from '@tanstack/table-core'
 
-/** A cell position as integers over the visible (display-order) model. */
+/** A cell position. `rowIndex` is the absolute display-order index (sorted, filtered, before pagination). */
 export interface DataTableCellPosition { rowIndex: number; colIndex: number }
 /** The active (roving-focus) cell. A header cell reports `rowIndex: null` and `isHeader: true`. */
 export interface DataTableActiveCell { rowIndex: number | null; colIndex: number; isHeader: boolean }
@@ -134,7 +134,7 @@ export interface DataTableHistoryChangePayload { canUndo: boolean; canRedo: bool
 export interface DataTableViewState { held: boolean; filterMismatches: number; sortMismatches: number }
 /** The `range-change` payload: the new range corners (both `null` when the range cleared). */
 export type DataTableRangeChangePayload = DataTableRange
-/** The `row-activate` payload. `row` is the original data object and `index` its position in the rendered model. */
+/** The `row-activate` payload. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). */
 export interface DataTableRowActivatePayload { row: any; index: number; trigger: 'keyboard' | 'click' }
 /** The `visible-range-change` payload: the rendered row window, `end` exclusive. */
 export interface DataTableVisibleRangeChangePayload { start: number; end: number }
@@ -1645,6 +1645,10 @@ $onUnmount(() => {
 // dedups an unchanged window.
 $watch(() => $data.windowVer, () => emitVisibleRangeIfChanged())
 
+// 1.0 surface freeze §1: a cross-page editCell/editRow opens its editor once the switched-in
+// page's rows have been pulled (every refreshRowModel bumps rowModelVer).
+$watch(() => $data.rowModelVer, () => consumePendingEditOpen())
+
 // Reactive re-feed: when the bound sorting slice OR data length OR the column registry
 // changes, push fresh options into table-core and re-pull the row model. Watch the
 // bound references / a derived primitive — never a freshly-built array (Pitfall 3).
@@ -2008,7 +2012,7 @@ $provide('data-table:columns', {
 
 import { sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setRowsPerPage, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState } from './exposeStateVerbs.rzts'
 
-import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, pageRowOffset, toAbsRow, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
+import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
 
 import { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, rowIdInModel, modelIndexOfRowId } from './gridKeydownHandlers.rzts'
 
@@ -2223,6 +2227,12 @@ let editTransition = false
 // { rowOriginal, rowId, col } or null. A top-level `let` (React hoists to useRef → persists).
 let pendingEditFollow = null
 
+// 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
+// page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
+// consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Shape:
+// { page, row, col, wholeRow, epoch } or null. A top-level `let` (React hoists to useRef).
+let pendingEditOpen = null
+
 // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):
 // commitEdit's `$data.editingRow < 0` re-entry guard is ASYNC-STALE on React — a deferred
 // drop-in editor's unmount-blur (onBlur → $props.commit → commitEdit) fires AFTER commitEdit
@@ -2265,7 +2275,7 @@ let rangeCommitIntent = false
 // helpers let the ONE editor template branch serve BOTH modes (no per-mode template fork):
 // the template binds editorValueFor(colId)/editorCheckedFor(colId) and writes via
 // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
-import { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, editRow } from './editorBindings.rzts'
+import { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, editRow, consumePendingEditOpen } from './editorBindings.rzts'
 
 import { focusCell, getActiveCell, clearActiveCell } from './gridActiveCellVerbs.rzts'
 

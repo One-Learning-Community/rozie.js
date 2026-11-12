@@ -23,7 +23,9 @@ const getSelectedRange = () => {
   const maxRow = bodyRowCount() - 1
   const maxCol = visibleColCount() - 1
   if (maxRow < 0 || maxCol < 0) return { anchor: null, focus: null }
-  const clampCorner = (c) => (c == null ? null : { rowIndex: clamp(c.rowIndex, 0, maxRow), colIndex: clamp(c.colIndex, 0, maxCol) })
+  // 1.0 surface freeze §1: the corners are stored PAGE-RELATIVE (they index $data.rows); the
+  // public verb reports the ABSOLUTE display-order index (toAbsRow; offset 0 when virtual).
+  const clampCorner = (c) => (c == null ? null : { rowIndex: toAbsRow(clamp(c.rowIndex, 0, maxRow)), colIndex: clamp(c.colIndex, 0, maxCol) })
   return { anchor: clampCorner(a), focus: clampCorner(f) }
 }
 
@@ -63,9 +65,12 @@ const rangeSummary = (anchor, focus) => {
   const colPart = cols + (cols === 1 ? ' column' : ' columns')
   return rowPart + ' by ' + colPart + ' selected, ' + (rows * cols) + ' cells'
 }
+// 1.0 surface freeze §1: callers pass the PAGE-RELATIVE stored corners; the payload carries the
+// ABSOLUTE display-order row index (the same space getSelectedRange reports).
+const absCorner = (c) => (c == null ? null : { rowIndex: toAbsRow(c.rowIndex), colIndex: c.colIndex })
 const emitRangeChange = (anchor, focus) => {
   $data.rangeAnnounce = rangeSummary(anchor, focus)
-  $emit('range-change', { anchor, focus })
+  $emit('range-change', { anchor: absCorner(anchor), focus: absCorner(focus) })
 }
 
 // extendRange(dRow, dCol): move rangeFocus by the (row,col) delta, clamped to the grid

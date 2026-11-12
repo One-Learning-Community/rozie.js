@@ -249,3 +249,118 @@ for (const target of TARGETS) {
       .toBe('4002');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// 1.0 SURFACE FREEZE §1 — ONE ABSOLUTE ROW-INDEX SPACE. editCell/editRow take, and
+// row-activate.index / getSelectedRange() / range-change report, the SAME absolute
+// display-order index focusCell/getActiveCell already use. On page 3 (pageSize 3) the rows are
+// abs 6/7/8 → aria-rowindex 8/9/10 (abs + 2). RED pre-fix: editCell/editRow clamp the index
+// into the page slice (no page switch, no editor on abs row 7), and the range corners /
+// row-activate index come back page-relative (0/1).
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-absindex [${target}]: editCell/editRow/range/row-activate speak the ABSOLUTE row index`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableGridAbsIndex&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+
+    const mount = page.getByTestId('rozie-mount');
+    const gridContainer = mount.getByTestId('grid-table');
+    const gridTable = gridContainer.locator('table[role="grid"]');
+    await expect(gridTable).toBeVisible({ timeout: 15_000 });
+    const pageStatus = gridContainer.locator('.rdt-page-status');
+    await expect
+      .poll(async () => (await pageStatus.textContent())?.trim() ?? '', { timeout: 15_000 })
+      .toBe('Page 1 of 3');
+
+    const editorsIn = (ariaRowIndex: string, col?: number) =>
+      gridContainer.locator(
+        `[role="row"][aria-rowindex="${ariaRowIndex}"] ${col == null ? '' : `[data-col-index="${col}"] `}[data-editing-cell]`,
+      );
+    const allEditors = gridContainer.locator('[data-editing-cell]');
+    // The editor takes focus on a deferred (rAF) poll — wait for it before pressing Escape, or the
+    // key lands on the button that was just clicked.
+    const editorFocused = () =>
+      page.evaluate(() => {
+        let a: Element | null = document.activeElement;
+        while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+          a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+        }
+        return !!a && a.hasAttribute('data-editing-cell');
+      });
+    const cancelEditor = async () => {
+      await expect.poll(editorFocused, { timeout: 15_000 }).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect.poll(async () => allEditors.count(), { timeout: 15_000 }).toBe(0);
+    };
+
+    // ── editCell(7, 1) from PAGE 1: switches to page 3 first (pageIndex 2), then opens the
+    //    editor on abs row 7 (aria-rowindex 9), column 1.
+    await page.getByTestId('call-editcell-abs7').click();
+    await expect
+      .poll(async () => page.getByTestId('pageindex-readout').textContent(), { timeout: 15_000 })
+      .toBe('2');
+    await expect
+      .poll(async () => (await pageStatus.textContent())?.trim() ?? '', { timeout: 15_000 })
+      .toBe('Page 3 of 3');
+    await expect.poll(async () => editorsIn('9', 1).count(), { timeout: 15_000 }).toBe(1);
+    await expect.poll(async () => allEditors.count(), { timeout: 15_000 }).toBe(1);
+    await cancelEditor();
+
+    // ── editCell(7, 1) again, now ON page 3: same row, no page change.
+    await page.getByTestId('call-editcell-abs7').click();
+    await expect.poll(async () => editorsIn('9', 1).count(), { timeout: 15_000 }).toBe(1);
+    await cancelEditor();
+
+    // ── editRow(7): full-row edit on abs row 7 (its one editable column, Score).
+    await page.getByTestId('call-editrow-abs7').click();
+    await expect.poll(async () => editorsIn('9').count(), { timeout: 15_000 }).toBe(1);
+    await expect.poll(async () => allEditors.count(), { timeout: 15_000 }).toBe(1);
+    await cancelEditor();
+
+    // ── Range: click page-row 0 / col 0, shift+click page-row 1 / col 1 → corners abs 6 and 7.
+    const cellAt = (row: number, col: number) =>
+      gridContainer.locator(`[data-grid-cell][data-row="${row}"][data-col-index="${col}"]`).first();
+    await cellAt(0, 0).click();
+    await cellAt(1, 1).click({ modifiers: ['Shift'] });
+    await expect
+      .poll(async () => page.getByTestId('range-readout').textContent(), { timeout: 15_000 })
+      .toBe('6,0-7,1');
+    await page.getByTestId('call-getselectedrange').click();
+    await expect
+      .poll(async () => page.getByTestId('getrange-readout').textContent(), { timeout: 15_000 })
+      .toBe('6,0-7,1');
+
+    // ── row-activate: Enter on the non-editable Label cell of abs row 7 → index 7.
+    await cellAt(1, 0).click();
+    await expect
+      .poll(async () => page.getByTestId('activate-readout').textContent(), { timeout: 15_000 })
+      .toBe('click:7');
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(async () => page.getByTestId('activate-readout').textContent(), { timeout: 15_000 })
+      .toBe('keyboard:7');
+  });
+}
+
+// TABLE mode (interactionMode unset): row-activate.index is absolute on page 2+ too.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-table-absindex [${target}]: table-mode row-activate index is ABSOLUTE on page 2`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableTableAbsIndex&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    const mount = page.getByTestId('rozie-mount');
+    const tableContainer = mount.getByTestId('table-table');
+    await expect(tableContainer.locator('tbody tr').first()).toBeVisible({ timeout: 15_000 });
+
+    await page.getByTestId('goto-page2').click();
+    const firstLabel = tableContainer.locator('tbody td', { hasText: /^\s*Row 4\s*$/ }).first();
+    await expect(firstLabel).toBeVisible({ timeout: 15_000 });
+    await firstLabel.click();
+    await expect
+      .poll(async () => page.getByTestId('activate-readout').textContent(), { timeout: 15_000 })
+      .toBe('click:Row 4:3');
+  });
+}
