@@ -44,6 +44,7 @@ import { stripBalancedMustache } from './unwrapMustache.js';
 /** The JSX key expression for a branch key, row-qualified inside an unkeyed loop. */
 function branchKeyCode(branchKey: string, ctx: EmitNodeCtx): string {
   const row = ctx.branchKeyRowIndex ?? null;
+  if (row !== null && ctx.branchKeyRowIndexUse) ctx.branchKeyRowIndexUse.used = true;
   return row === null ? JSON.stringify(branchKey) : `\`${branchKey}-\${${row}}\``;
 }
 
@@ -59,8 +60,13 @@ function renderBranchBody(
     const rendered = emitNodeFn(
       only,
       branchKey !== null && only.type === 'TemplateElement'
-        ? { ...ctx, pendingKey: branchKeyCode(branchKey, ctx), branchKeyRowIndex: null }
-        : { ...ctx, branchKeyRowIndex: null },
+        ? {
+            ...ctx,
+            pendingKey: branchKeyCode(branchKey, ctx),
+            branchKeyRowIndex: null,
+            branchKeyRowIndexUse: null,
+          }
+        : { ...ctx, branchKeyRowIndex: null, branchKeyRowIndexUse: null },
     );
     const inner = stripBalancedMustache(rendered);
     if (inner !== null) {
@@ -69,7 +75,9 @@ function renderBranchBody(
     return rendered;
   }
   // Wrap multiple children in a fragment.
-  const parts = body.map((c) => emitNodeFn(c, { ...ctx, branchKeyRowIndex: null })).join('');
+  const parts = body
+    .map((c) => emitNodeFn(c, { ...ctx, branchKeyRowIndex: null, branchKeyRowIndexUse: null }))
+    .join('');
   if (branchKey !== null) {
     ctx.collectors.react.add('Fragment');
     return `<Fragment key={${branchKeyCode(branchKey, ctx)}}>${parts}</Fragment>`;

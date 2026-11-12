@@ -133,6 +133,29 @@ const flip = (i) => { $data.rows = $data.rows.map((r, j) => (j === i ? { on: !r.
     expect(code).not.toContain('__rozieRowIndex');
   });
 
+  it('the outer loop keeps no synthetic row index when only a nested loop used one', () => {
+    const code = compile(
+      wrap(
+        '<ul><template r-for="g in $data.items"><li r-if="g.a"><template r-for="it in g.rows"><input r-if="it.on" class="a" /><input r-else class="b" /></template></li><p r-else>none</p></template></ul>',
+      ).replace('{ mode: 0 }', '{ mode: 0, items: [] }'),
+    );
+    expect(code).toContain('items.map((g) =>');
+    expect(code).toMatch(/g\.rows\.map\(\(it, __rozieRowIndex\) =>/);
+  });
+
+  it('an item alias named __rozieRowIndex gets a distinct synthetic index name', () => {
+    const code = compile(
+      wrap(
+        '<ul><template r-for="__rozieRowIndex in $data.items"><input r-if="__rozieRowIndex" class="a" /><input r-else class="b" /></template></ul>',
+      ).replace('{ mode: 0 }', '{ mode: 0, items: [] }'),
+    );
+    const m = code.match(/items\.map\(\(([^)]*)\) =>/);
+    expect(m).not.toBeNull();
+    const params = m![1]!.split(',').map((p) => p.trim());
+    expect(params).toHaveLength(2);
+    expect(new Set(params).size).toBe(2);
+  });
+
   it('a lone r-if (no chain) is unchanged', () => {
     expect(compile(wrap('<div><Foo r-if="$data.mode" /></div>'))).not.toContain('key=');
   });

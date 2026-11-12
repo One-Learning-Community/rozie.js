@@ -185,7 +185,6 @@ function renameIdentifier(expr: t.Expression, from: string, to: string): t.Expre
   return expr;
 }
 
-
 const GEN_OPTS: GeneratorOptions = { retainLines: false, compact: false };
 
 const VOID_ELEMENTS = new Set([
@@ -222,6 +221,8 @@ export interface EmitNodeCtx {
    * the same branch would share one key.
    */
   branchKeyRowIndex?: string | null;
+  /** Set by emitConditional when a branch key actually used `branchKeyRowIndex`. */
+  branchKeyRowIndexUse?: { used: boolean } | null;
   /**
    * Component-scope attribute name (e.g. `data-rozie-s-abc12345`) to inject on
    * every emitted HTML host element. Paired with `emitStyle`'s `scopeCss`
@@ -381,9 +382,13 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
     node.body.length === 1 &&
     (node.body[0]!.type === 'TemplateConditional' ||
       (node.body[0]!.type === 'TemplateMatch' && node.body[0]!.hostElement === undefined));
+  // The synthetic name must not equal the item alias (a duplicate parameter).
+  let syntheticRowIndex = '__rozieRowIndex';
+  while (syntheticRowIndex === node.itemAlias) syntheticRowIndex += '_';
   const indexAlias =
     node.indexAlias ??
-    (needsKeynavIndex ? '__rozieKeynavIndex' : soleLadder ? '__rozieRowIndex' : null);
+    (needsKeynavIndex ? '__rozieKeynavIndex' : soleLadder ? syntheticRowIndex : null);
+  const rowIndexUse = { used: false };
   const aliasStr = indexAlias ? `(${node.itemAlias}, ${indexAlias})` : `(${node.itemAlias})`;
   const keyCode = node.keyExpression ? rewriteTemplateExpression(node.keyExpression, ctx.ir) : null;
 
@@ -416,7 +421,7 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
       ladderChild
         ? { ...childCtx, pendingKey: null }
         : soleLadder
-          ? { ...childCtx, branchKeyRowIndex: indexAlias }
+          ? { ...childCtx, branchKeyRowIndex: indexAlias, branchKeyRowIndexUse: rowIndexUse }
           : childCtx,
     );
     // R11-1 fix (260711-ad5) — loop twin of R10-1's `renderBranchBody`. A
@@ -484,7 +489,7 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
   }
   // The synthesized row index is only kept when a branch key used it.
   const finalAlias =
-    indexAlias === '__rozieRowIndex' && !bodyJsx.includes('__rozieRowIndex')
+    node.indexAlias === null && !needsKeynavIndex && soleLadder && !rowIndexUse.used
       ? `(${node.itemAlias})`
       : aliasStr;
   return `{${iterableCode}.map(${finalAlias} => ${bodyJsx})}`;
@@ -803,7 +808,9 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
           rModelResult.modelTarget,
         );
         const callParts: string[] = freshLocal
-          ? [`const ${freshLocal.local} = ${freshLocal.valueCode}; ${freshLocal.setter}(${freshLocal.local});`]
+          ? [
+              `const ${freshLocal.local} = ${freshLocal.valueCode}; ${freshLocal.setter}(${freshLocal.local});`,
+            ]
           : [`(${modelHandlerCode})($event);`];
         for (const ev of collidingEvents) {
           const result = emitTemplateEvent(ev, {
@@ -1222,7 +1229,9 @@ function emitElementListeners(
   }
   if (mergeDroppedListeners) {
     ctx.collectors.runtime.add('pickListeners');
-    mergeArgs.push(`pickListeners(${emitListenerSpreadAsMergePartial(droppedBareListeners!, attrCtx)})`);
+    mergeArgs.push(
+      `pickListeners(${emitListenerSpreadAsMergePartial(droppedBareListeners!, attrCtx)})`,
+    );
   }
 
   // 4. Single mergeListeners runtime helper call.
