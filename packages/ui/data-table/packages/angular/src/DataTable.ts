@@ -6472,9 +6472,9 @@ export class DataTable {
     // outside the <table> (a null relatedTarget — focus recovered after the focused node was
     // removed — is NOT a Tab-in). A focus from outside that lands INSIDE this cell's own open
     // editor (editCell/editRow taking focus) is not a Tab-in. The check is scoped to THIS cell —
-    // never a global "an editor is open" read: clicking cell B while A edits blurs/commits A, and
-    // on React/Angular that editingRow write is not yet visible here, so a global guard would
-    // swallow B's emit. Dedup against the last reported key; a click additionally emits on a real move
+    // never a global "an editor is open" read (defensive): clicking cell B while A edits blurs and
+    // commits A just before this focusin, so a global guard would make B's emit depend on edit-state
+    // write timing (today the commit lands first on all six; nothing should rely on that). Dedup against the last reported key; a click additionally emits on a real move
     // even when it lands back on the reported key (the active cell moved silently in between).
     const fromPointer = this.pointerCellPending === rowAttr + '|' + colAttr;
     this.pointerCellPending = null;

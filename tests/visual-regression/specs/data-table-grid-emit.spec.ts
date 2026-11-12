@@ -337,6 +337,37 @@ for (const target of TARGETS) {
     expect(await readoutText(page, 'activecell-payload')).toBe('0,2,false');
   });
 
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — Tab out of a cell editor emits once for the next editable cell`, async ({ page }) => {
+    await openGrid(page);
+    await cellLoc(page, 0, 1).dblclick();
+    await expect(cellLoc(page, 0, 1).locator('input')).toBeVisible({ timeout: 10_000 });
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('0,1,false');
+    const base = await settledCount(page);
+    await page.keyboard.press('Tab');
+    await expect(cellLoc(page, 0, 2).locator('input')).toBeVisible({ timeout: 10_000 });
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('0,2,false');
+    expect(await settledCount(page)).toBe(base + 1);
+  });
+
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — Tab / Shift+Tab between row editors emits once per move`, async ({ page }) => {
+    await openGrid(page);
+    await cellLoc(page, 0, 1).click();
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('0,1,false');
+    await page.keyboard.press('Shift+F2');
+    await expect(cellLoc(page, 0, 1).locator('input')).toBeVisible({ timeout: 10_000 });
+    const focusedCell = async () => { const a = await activeCellCoords(page); return a ? `${a.row},${a.col},${a.tag}` : ''; };
+    await expect.poll(focusedCell, { timeout: 10_000 }).toBe('0,1,input');
+    const base = await settledCount(page);
+    await page.keyboard.press('Tab');
+    await expect.poll(focusedCell, { timeout: 10_000 }).toBe('0,2,input');
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('0,2,false');
+    expect(await settledCount(page)).toBe(base + 1);
+    await page.keyboard.press('Shift+Tab');
+    await expect.poll(focusedCell, { timeout: 10_000 }).toBe('0,1,input');
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('0,1,false');
+    expect(await settledCount(page)).toBe(base + 2);
+  });
+
   runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — a click on a header cell emits one header payload`, async ({ page }) => {
     await openGrid(page);
     expect(await readoutNumber(page, 'activecell-count')).toBe(0);
