@@ -332,7 +332,7 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
   - `globalFilter` — the current search string.
   - `setGlobalFilter(value)` — searches through the same path as the built-in box, so `search-change` fires.
   - `columns` — every leaf data column as `{ id, label, visible, hideable }`. The built-in Columns menu lists the ones with `hideable: true`.
-  - `toggleColumn(columnId)` — shows or hides a column, like a Columns-menu checkbox (`visibility-change` fires).
+  - `toggleColumn(columnId)` — shows or hides a column, like a Columns-menu checkbox (`visibility-change` fires). It also works on a column marked `disableHiding`: the per-column disables only remove built-in UI.
 - A `#pager` slot replaces the whole built-in pager. It is named `pager`, not `pagination`, because `pagination` is the model prop. Its context (type `DataTablePagerSlotContext`):
   - `pageIndex` — the current page, 0-based.
   - `pageCount` — the number of pages.

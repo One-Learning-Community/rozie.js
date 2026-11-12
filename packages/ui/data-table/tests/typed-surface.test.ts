@@ -296,10 +296,22 @@ describe('DataTable #toolbar / #pager slot contexts (1.0 surface freeze §4)', (
     expect(index).toContain("export type * from './DataTable';");
   });
 
-  it.each(['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const)('%s: both slots are emitted', (target) => {
+  // A token per target that only exists when the slot itself is emitted (the base build
+  // already had `.rdt-toolbar` / `disablePager`, so a bare /toolbar/ match proves nothing).
+  const SLOT_TOKENS: Record<Target, [string, string]> = {
+    react: ['renderToolbar?:', 'renderPager?:'],
+    solid: ["['toolbar']", "['pager']"],
+    vue: ['<slot name="toolbar"', '<slot name="pager"'],
+    svelte: ['{@render toolbar', '{@render pager'],
+    angular: ["@ContentChild('toolbar'", "@ContentChild('pager'"],
+    lit: ["slot: 'toolbar'", "slot: 'pager'"],
+  };
+  it.each(['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const)('%s: both slots and both context types are emitted', (target) => {
     const code = emit(target);
-    expect(code).toMatch(/toolbar/i);
-    expect(code).toMatch(/pager/i);
-    expect(code).toContain('DataTablePagerSlotContext');
+    expect(code).toContain('export interface DataTableToolbarSlotContext');
+    expect(code).toContain('export interface DataTablePagerSlotContext');
+    const [toolbar, pager] = SLOT_TOKENS[target];
+    expect(code, `${target} toolbar slot`).toContain(toolbar);
+    expect(code, `${target} pager slot`).toContain(pager);
   });
 });
