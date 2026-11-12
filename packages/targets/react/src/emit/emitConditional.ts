@@ -96,10 +96,56 @@ function authorKeyed(body: TemplateNode[]): boolean {
  * roots share a type at the same position (`cond ? <X a/> : <X b/>` keeps X's
  * state and DOM when `cond` flips); Vue keys v-if branches and the other four
  * targets render each branch in its own block, so they remount. A branch whose
- * root type also appears in another branch gets `rozie-if-<index>`, unless the
+ * root type also appears in another branch gets `rozie-if-<chain>-<index>`
+ * (`chain` = the chain's document-order ordinal in the component), unless the
  * author keyed it. A lone r-if, or branches of distinct types, are unchanged —
  * React already remounts across different types.
  */
+/**
+ * Document-order ordinal of every r-if chain / r-match ladder in a component,
+ * keyed by its `branches` array (shared by an r-match's synthetic conditional,
+ * which is rebuilt on every emit). Two chains can be siblings under one parent,
+ * so a branch key must name its chain as well as its branch, or chain B's
+ * `rozie-if-0` collides with chain A's and React moves B's instance into A.
+ */
+const chainOrdinals = new WeakMap<object, Map<unknown, number>>();
+
+function chainOrdinal(node: TemplateConditionalIR, ctx: EmitNodeCtx): number {
+  let ordinals = chainOrdinals.get(ctx.ir);
+  if (!ordinals) {
+    const found = new Map<unknown, number>();
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        for (const v of value) visit(v);
+        return;
+      }
+      if (value === null || typeof value !== 'object') return;
+      const type = (value as { type?: unknown }).type;
+      // Only IR template nodes and their untyped containers (branch records);
+      // never descend into Babel expressions.
+      if (typeof type === 'string' && !type.startsWith('Template')) return;
+      if (type === 'TemplateConditional' || type === 'TemplateMatch') {
+        const branches = (value as { branches: unknown }).branches;
+        if (!found.has(branches)) found.set(branches, found.size);
+      }
+      for (const [k, v] of Object.entries(value)) {
+        if (k === 'sourceLoc') continue;
+        visit(v);
+      }
+    };
+    visit(ctx.ir.template);
+    ordinals = found;
+    chainOrdinals.set(ctx.ir, ordinals);
+  }
+  let n = ordinals.get(node.branches);
+  if (n === undefined) {
+    // A chain the walk did not reach (a hand-built test IR): append it.
+    n = ordinals.size;
+    ordinals.set(node.branches, n);
+  }
+  return n;
+}
+
 function computeBranchKeys(node: TemplateConditionalIR, ctx: EmitNodeCtx): Array<string | null> {
   const branches = node.branches;
   const none = branches.map(() => null);
@@ -107,12 +153,13 @@ function computeBranchKeys(node: TemplateConditionalIR, ctx: EmitNodeCtx): Array
   // never compete with it.
   if (branches.length < 2 || (ctx.pendingKey ?? null) !== null) return none;
   const types = branches.map((b) => branchRootType(b.body));
+  const chain = chainOrdinal(node, ctx);
   return branches.map((b, i) => {
     const type = types[i];
     if (type === null || type === undefined) return null;
     if (!types.some((other, j) => j !== i && other === type)) return null;
     if (authorKeyed(b.body)) return null;
-    return `rozie-if-${i}`;
+    return `rozie-if-${chain}-${i}`;
   });
 }
 

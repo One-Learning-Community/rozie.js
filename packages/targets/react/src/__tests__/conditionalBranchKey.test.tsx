@@ -13,7 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { act, fireEvent, render } from '@testing-library/react';
 import { createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { emitReact } from '../emitReact.js';
 
 function compile(src: string, name = 'Test'): string {
@@ -57,13 +57,68 @@ describe('React r-if chain branch keys', () => {
     const code = compile(
       wrap('<div><Foo r-if="$data.mode === 0" /><p r-else-if="$data.mode === 1">x</p><Foo r-else /></div>'),
     );
-    expect(code).toContain('key={"rozie-if-0"}');
-    expect(code).toContain('key={"rozie-if-2"}');
+    expect(code).toContain('key={"rozie-if-0-0"}');
+    expect(code).toContain('key={"rozie-if-0-2"}');
     expect(code).not.toMatch(/<p [^>]*key=/);
+  });
+
+  it('a chain inside a keyed <template r-for>: the row Fragment takes the loop key, the branches their own', () => {
+    const code = compile(
+      wrap(
+        '<ul><template r-for="it in $data.items" :key="it.id"><li r-if="it.on">a</li><li r-else>b</li></template></ul>',
+      ).replace('{ mode: 0 }', '{ mode: 0, items: [] }'),
+    );
+    expect(code).toContain('<Fragment key={it.id}>');
+    expect(code).toMatch(/<li key=\{"rozie-if-0-0"\}/);
+    expect(code).toMatch(/<li key=\{"rozie-if-0-1"\}/);
   });
 
   it('a lone r-if (no chain) is unchanged', () => {
     expect(compile(wrap('<div><Foo r-if="$data.mode" /></div>'))).not.toContain('key=');
+  });
+
+  it('two sibling chains under one parent get distinct keys', () => {
+    const code = compile(
+      wrap(
+        '<div><Foo r-if="$data.mode === 0" /><Foo r-else /><Foo r-if="$data.mode === 1" /><Foo r-else /></div>',
+      ),
+    );
+    const keys = [...code.matchAll(/<Foo [^>]*key=\{("[^"]+")\}/g)].map((m) => m[1]);
+    expect(keys).toHaveLength(4);
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  it('two sibling chains keep their own instances', async () => {
+    const src = wrap(
+      `<div>
+<button @click="$data.mode = $data.mode + 1">next</button>
+<input r-if="$data.mode < 10" class="a1" /><input r-else class="a2" />
+<input r-if="$data.mode < 1" class="b1" /><input r-else class="b2" />
+</div>`,
+      'Twin',
+    ).replace("<components>{ Foo: './Foo.rozie' }</components>\n", '');
+    const dir = resolve(dirname(fileURLToPath(import.meta.url)), '.compiled');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(resolve(dir, '.gitignore'), '*\n');
+    const file = resolve(dir, 'Twin.tsx');
+    writeFileSync(file, compile(src, 'Twin'));
+    const Twin = (await import(/* @vite-ignore */ file)).default;
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
+      errors.push(a.map(String).join(' '));
+    });
+    const { container } = render(<Twin />);
+    const a1 = container.querySelector('input.a1') as HTMLInputElement;
+    a1.value = 'kept';
+    act(() => {
+      fireEvent.click(container.querySelector('button')!);
+    });
+    spy.mockRestore();
+    // Chain A did not switch: its input is the same node with its value.
+    expect(container.querySelector('input.a1')).toBe(a1);
+    expect(a1.value).toBe('kept');
+    expect(container.querySelector('input.b2')).not.toBeNull();
+    expect(errors.filter((e) => /same key/i.test(e))).toEqual([]);
   });
 
   it('flipping the branch remounts: the DOM node is replaced', async () => {
