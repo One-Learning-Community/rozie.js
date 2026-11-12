@@ -249,3 +249,57 @@ describe('DataTable typed slot params (F9)', () => {
     expect(ctx('GroupBarCtx')).toMatch(/grouping: string\[\]/);
   });
 });
+
+describe('DataTable #toolbar / #pager slot contexts (1.0 surface freeze §4)', () => {
+  const TOOLBAR_KEYS = ['globalFilter', 'setGlobalFilter', 'columns', 'toggleColumn'];
+  const PAGER_KEYS = ['pageIndex', 'pageCount', 'pageSize', 'pageSizeOptions', 'canPrev', 'canNext', 'prev', 'next', 'setPage', 'setPageSize'];
+
+  it('declares and exports DataTableToolbarSlotContext and DataTablePagerSlotContext', () => {
+    const { ast } = parse(source, { filename: FILENAME });
+    const { ir } = lowerToIR(ast, { modifierRegistry: createDefaultRegistry(), filename: FILENAME, resolver });
+    expect(ir.types?.exportedNames).toEqual(
+      expect.arrayContaining(['DataTableToolbarSlotContext', 'DataTablePagerSlotContext']),
+    );
+  });
+
+  it('react: the leaf exports both context types and types the render props', () => {
+    // Whitespace-collapsed: the emitter prints the inline column type over several lines.
+    const code = emit('react').replace(/\s+/g, ' ');
+    const iface = (name: string) => {
+      const m = code.match(new RegExp(`export interface ${name} \\{(.*?)\\} (?:/\\*\\*|export|interface)`));
+      expect(m, `${name} exported`).not.toBeNull();
+      return m![1];
+    };
+    const toolbar = iface('DataTableToolbarSlotContext');
+    for (const k of TOOLBAR_KEYS) expect(toolbar, k).toContain(k);
+    expect(toolbar).toMatch(/globalFilter: string/);
+    expect(toolbar).toMatch(/setGlobalFilter\(v: string\): void/);
+    expect(toolbar).toMatch(/columns: Array<\{ id: string; label: string; visible: boolean; hideable: boolean; \}>/);
+    expect(toolbar).toMatch(/toggleColumn\(columnId: string\): void/);
+    const pager = iface('DataTablePagerSlotContext');
+    for (const k of PAGER_KEYS) expect(pager, k).toContain(k);
+    expect(pager).toMatch(/pageSizeOptions: number\[\]/);
+    expect(pager).toMatch(/setPage\(i: number\): void/);
+    expect(pager).toMatch(/setPageSize\(n: number\): void/);
+    // The render props are typed with the same keys (not `any`).
+    expect(code).toMatch(/renderToolbar\?: \(ctx: ToolbarCtx\) => ReactNode/);
+    expect(code).toMatch(/renderPager\?: \(ctx: PagerCtx\) => ReactNode/);
+    const ctx = (name: string) => code.match(new RegExp(`interface ${name} \\{(.*?) \\} interface`))?.[1] ?? '';
+    expect(ctx('ToolbarCtx')).toMatch(/setGlobalFilter: \(value: string\) => void/);
+    expect(ctx('ToolbarCtx')).toMatch(/hideable: boolean/);
+    expect(ctx('PagerCtx')).toMatch(/pageCount: number/);
+    expect(ctx('PagerCtx')).toMatch(/setPageSize: \(size: number\) => void/);
+  });
+
+  it('react: the package entry re-exports every DataTable type', () => {
+    const index = readFileSync(resolve(ROOT, 'packages', 'react', 'src', 'index.ts'), 'utf8');
+    expect(index).toContain("export type * from './DataTable';");
+  });
+
+  it.each(['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const)('%s: both slots are emitted', (target) => {
+    const code = emit(target);
+    expect(code).toMatch(/toolbar/i);
+    expect(code).toMatch(/pager/i);
+    expect(code).toContain('DataTablePagerSlotContext');
+  });
+});

@@ -20,6 +20,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *     the Columns menu, and no ⋯ trigger (its menu would have no actions). `city`
  *     (disablePinning only): its menu has "Hide column" and no pin actions.
  *   - The pinColumn / toggleColumnVisibility verbs still act on `score`.
+ *   - `#toolbar` / `#pager` (ctl-slots): a filled slot replaces the built-in bar; its context
+ *     functions drive the same paths as the built-in controls (search-change fires, the column
+ *     toggles, the page moves, the size changes); disableToolbar / disablePager hide the region
+ *     even when the slot is filled.
  *
  * DOM assertions only (no PNG baseline). Playwright locators pierce Lit's open shadow root.
  */
@@ -178,6 +182,89 @@ for (const target of TARGETS) {
       await expect.poll(() => th.evaluate((el) => (el as HTMLElement).style.position)).toBe('sticky');
       await page.getByTestId('verb-hide-score').click();
       await expect(th).toHaveCount(0);
+    });
+  });
+
+  test.describe(`data-table #toolbar / #pager slots [${target}]`, () => {
+    const openSlotted = async (page: Page) => {
+      await open(page, target);
+      await page.getByTestId('ctl-slots').check();
+      await expect(page.getByTestId('custom-toolbar')).toBeVisible();
+    };
+
+    runnerFor(target)(`a filled #toolbar replaces the built-in toolbar; setGlobalFilter narrows rows and fires search-change [${target}]`, async ({ page }) => {
+      await openSlotted(page);
+      await expect(page.locator('.rdt-global-filter')).toHaveCount(0);
+      await expect(page.locator('.rdt-toolbar')).toHaveCount(0);
+      await expect(page.locator('.rdt-colvis')).toHaveCount(0);
+      await expect(page.locator('tbody tr')).toHaveCount(10);
+
+      await page.getByTestId('custom-search').fill('Paris');
+      // Paris rows: Alpha, Gamma, Lambda, Upsilon.
+      await expect(page.locator('tbody tr')).toHaveCount(4);
+      await expect(page.getByTestId('custom-search-value')).toHaveText('Paris');
+      await expect(page.getByTestId('last-search')).toHaveText('Paris');
+      await expect.poll(async () => Number(await page.getByTestId('search-count').textContent())).toBeGreaterThan(0);
+    });
+
+    runnerFor(target)(`#toolbar columns lists every leaf column; toggleColumn hides and shows it [${target}]`, async ({ page }) => {
+      await openSlotted(page);
+      await expect(page.getByTestId('custom-col-name')).toHaveText('Name on');
+      await expect(page.getByTestId('custom-col-score')).toHaveText('Score on locked');
+      await expect(page.getByTestId('custom-col-city')).toHaveText('City on');
+      await page.getByTestId('custom-col-city').click();
+      await expect(page.locator('thead th[data-col="city"]')).toHaveCount(0);
+      await expect(page.getByTestId('custom-col-city')).toHaveText('City off');
+      await page.getByTestId('custom-col-city').click();
+      await expect(page.locator('thead th[data-col="city"]')).toHaveCount(1);
+      await expect(page.getByTestId('custom-col-city')).toHaveText('City on');
+    });
+
+    runnerFor(target)(`a filled #pager replaces the built-in pager; next / prev / setPage / setPageSize work [${target}]`, async ({ page }) => {
+      await openSlotted(page);
+      await expect(page.getByTestId('custom-pager')).toBeVisible();
+      await expect(page.locator('.rdt-pagination')).toHaveCount(0);
+      await expect(page.locator('.rdt-page-next')).toHaveCount(0);
+      await expect(page.getByTestId('custom-page-status')).toHaveText('page 1 / 3');
+      await expect(page.getByTestId('custom-page-size')).toHaveText('10');
+      await expect(page.getByTestId('custom-size-options')).toHaveText('10,25,50,100');
+      await expect(page.getByTestId('custom-prev')).toBeDisabled();
+
+      await page.getByTestId('custom-next').click();
+      await expect(page.getByTestId('custom-page-status')).toHaveText('page 2 / 3');
+      await expect(page.locator('tbody tr').first()).toContainText('Lambda');
+      await expect(page.getByTestId('custom-prev')).toBeEnabled();
+      await page.getByTestId('custom-next').click();
+      await expect(page.getByTestId('custom-page-status')).toHaveText('page 3 / 3');
+      await expect(page.getByTestId('custom-next')).toBeDisabled();
+      await page.getByTestId('custom-prev').click();
+      await expect(page.getByTestId('custom-page-status')).toHaveText('page 2 / 3');
+      await page.getByTestId('custom-first').click();
+      await expect(page.getByTestId('custom-page-status')).toHaveText('page 1 / 3');
+
+      await page.getByTestId('custom-size-5').click();
+      await expect(page.locator('tbody tr')).toHaveCount(5);
+      await expect(page.getByTestId('custom-page-status')).toHaveText('page 1 / 5');
+      await expect(page.getByTestId('custom-page-size')).toHaveText('5');
+      // The live size is inserted into the options, as in the built-in select.
+      await expect(page.getByTestId('custom-size-options')).toHaveText('5,10,25,50,100');
+    });
+
+    runnerFor(target)(`disableToolbar / disablePager hide a filled slot too [${target}]`, async ({ page }) => {
+      await openSlotted(page);
+      await page.getByTestId('ctl-disable-pager').check();
+      await expect(page.getByTestId('custom-pager')).toBeHidden();
+      await expect(page.locator('.rdt-pagination')).toHaveCount(0);
+      await expect(page.getByTestId('custom-toolbar')).toBeVisible();
+      await page.getByTestId('ctl-disable-toolbar').check();
+      await expect(page.getByTestId('custom-toolbar')).toBeHidden();
+      await expect(page.locator('.rdt-toolbar')).toHaveCount(0);
+      await expect(page.locator('tbody tr')).toHaveCount(10);
+      await page.getByTestId('ctl-disable-pager').uncheck();
+      await page.getByTestId('ctl-disable-toolbar').uncheck();
+      await expect(page.getByTestId('custom-pager')).toBeVisible();
+      await expect(page.getByTestId('custom-toolbar')).toBeVisible();
+      await expect(page.locator('.rdt-pagination')).toHaveCount(0);
     });
   });
 }

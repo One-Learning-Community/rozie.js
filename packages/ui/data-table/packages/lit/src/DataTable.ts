@@ -126,6 +126,31 @@ export interface DataTableVisibleRangeChangePayload {
   start: number;
   end: number;
 }
+/** The `#toolbar` slot context. `columns` is every leaf data column (the Columns menu lists the `hideable` ones); `setGlobalFilter` and `toggleColumn` act like the built-in search box and Columns checkboxes. */
+export interface DataTableToolbarSlotContext {
+  globalFilter: string;
+  setGlobalFilter(v: string): void;
+  columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>;
+  toggleColumn(columnId: string): void;
+}
+/** The `#pager` slot context. `pageIndex` is 0-based. `pageSizeOptions` is the rows-per-page list the built-in select offers (the current size included). `prev`/`next`/`setPage`/`setPageSize` act like the built-in pager controls. */
+export interface DataTablePagerSlotContext {
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  pageSizeOptions: number[];
+  canPrev: boolean;
+  canNext: boolean;
+  prev(): void;
+  next(): void;
+  setPage(i: number): void;
+  setPageSize(n: number): void;
+}
 
 export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'active-cell-change' | 'cell-edit-commit' | 'expand-change' | 'search-change' | 'column-filter-change' | 'group-change' | 'history-change' | 'page-change' | 'pin-change' | 'range-change' | 'reorder-change' | 'resize-change' | 'row-activate' | 'row-edit-commit' | 'selection-change' | 'sort-change' | 'visibility-change' | 'view-state-change' | 'visible-range-change' | 'data-change' | 'sorting-change' | 'global-filter-change' | 'column-filters-change' | 'pagination-change' | 'expanded-change' | 'grouping-change' | 'row-selection-change' | 'column-visibility-change' | 'column-sizing-change' | 'column-order-change' | 'column-pinning-change'> {
   'active-cell-change': CustomEvent<DataTableActiveCell>;
@@ -162,6 +187,18 @@ export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'activ
 }
 
 const __rozieCtx_data_table_columns = createContext(Symbol.for("rozie:data-table:columns"));
+
+interface RozieToolbarSlotCtx {
+  globalFilter: string;
+  setGlobalFilter: (value: string) => void;
+  columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>;
+  toggleColumn: (columnId: string) => void;
+}
 
 interface RozieGroupBarSlotCtx {
   grouping: string[];
@@ -225,6 +262,19 @@ interface RozieDynamicEditorSlotCtx {
 
 interface RozieDetailSlotCtx {
   row: any;
+}
+
+interface RoziePagerSlotCtx {
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  pageSizeOptions: number[];
+  canPrev: boolean;
+  canNext: boolean;
+  prev: () => void;
+  next: () => void;
+  setPage: (index: number) => void;
+  setPageSize: (size: number) => void;
 }
 
 interface RozieColHeaderSlotCtx {
@@ -990,6 +1040,14 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
 
   @state() private _hasSlotDefault = false;
   @queryAssignedElements({ flatten: true }) private _slotDefaultElements!: Element[];
+  @state() private _hasSlotToolbar = false;
+  @queryAssignedElements({ slot: 'toolbar', flatten: true }) private _slotToolbarElements!: Element[];
+  @property({ attribute: false }) toolbar?: (scope: { globalFilter: string; setGlobalFilter: (value: string) => void; columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>; toggleColumn: (columnId: string) => void }) => unknown;
   @state() private _hasSlotGroupBar = false;
   @queryAssignedElements({ slot: 'groupBar', flatten: true }) private _slotGroupBarElements!: Element[];
   @property({ attribute: false }) groupBar?: (scope: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void }) => unknown;
@@ -1013,6 +1071,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   @state() private _hasSlotDetail = false;
   @queryAssignedElements({ slot: 'detail', flatten: true }) private _slotDetailElements!: Element[];
   @property({ attribute: false }) detail?: (scope: { row: any }) => unknown;
+  @state() private _hasSlotPager = false;
+  @queryAssignedElements({ slot: 'pager', flatten: true }) private _slotPagerElements!: Element[];
+  @property({ attribute: false }) pager?: (scope: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }) => unknown;
   @state() private _hasSlotColHeader = false;
   @queryAssignedElements({ slot: 'colHeader', flatten: true }) private _slotColHeaderElements!: Element[];
   @property({ attribute: false }) colHeader?: (scope: { columnId: string; column: TableColumn<any, unknown>; label: string }) => unknown;
@@ -1036,7 +1097,12 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // named function-prop / <slot> fallback (AC-9). Attribute
   // deserialization is disabled — this is a function-valued record,
   // never reflected to/from an HTML attribute.
-  @property({ attribute: false }) rozieSlots?: { 'groupBar'?: (scope: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void }) => unknown; 'selectAll'?: (scope: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }) => unknown; 'placeholder'?: (scope: { index: number; columnId: string }) => unknown; 'selectCell'?: (scope: { row: any; checked: boolean; toggle: (event: any) => void }) => unknown; 'detail'?: (scope: { row: any }) => unknown; 'colHeader'?: (scope: { columnId: string; column: TableColumn<any, unknown>; label: string }) => unknown; 'filter'?: (scope: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void }) => unknown; 'cell'?: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }) => unknown; 'editor'?: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
+  @property({ attribute: false }) rozieSlots?: { 'toolbar'?: (scope: { globalFilter: string; setGlobalFilter: (value: string) => void; columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>; toggleColumn: (columnId: string) => void }) => unknown; 'groupBar'?: (scope: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void }) => unknown; 'selectAll'?: (scope: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }) => unknown; 'placeholder'?: (scope: { index: number; columnId: string }) => unknown; 'selectCell'?: (scope: { row: any; checked: boolean; toggle: (event: any) => void }) => unknown; 'detail'?: (scope: { row: any }) => unknown; 'pager'?: (scope: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }) => unknown; 'colHeader'?: (scope: { columnId: string; column: TableColumn<any, unknown>; label: string }) => unknown; 'filter'?: (scope: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void }) => unknown; 'cell'?: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }) => unknown; 'editor'?: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
   }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number }) => unknown; [key: `colHeader-${string}`]: (scope: { columnId: string; column: TableColumn<any, unknown>; label: string }) => unknown; [key: `filter-${string}`]: (scope: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void }) => unknown; [key: `cell-${string}`]: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }) => unknown; [key: `editor-${string}`]: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
@@ -1052,6 +1118,17 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       const slotEl = this.shadowRoot?.querySelector('slot:not([name])');
       if (slotEl !== null && slotEl !== undefined) {
         const update = () => { this._hasSlotDefault = this._slotDefaultElements.length > 0; };
+        slotEl.addEventListener('slotchange', update);
+        // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
+        this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
+        update();
+      }
+    }
+
+    {
+      const slotEl = this.shadowRoot?.querySelector('slot[name="toolbar"]');
+      if (slotEl !== null && slotEl !== undefined) {
+        const update = () => { this._hasSlotToolbar = this._slotToolbarElements.length > 0; };
         slotEl.addEventListener('slotchange', update);
         // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
         this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
@@ -1159,6 +1236,17 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     }
 
     {
+      const slotEl = this.shadowRoot?.querySelector('slot[name="pager"]');
+      if (slotEl !== null && slotEl !== undefined) {
+        const update = () => { this._hasSlotPager = this._slotPagerElements.length > 0; };
+        slotEl.addEventListener('slotchange', update);
+        // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
+        this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
+        update();
+      }
+    }
+
+    {
       const slotEl = this.shadowRoot?.querySelector('slot[name="colHeader"]');
       if (slotEl !== null && slotEl !== undefined) {
         const update = () => { this._hasSlotColHeader = this._slotColHeaderElements.length > 0; };
@@ -1206,6 +1294,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   connectedCallback(): void {
     // Phase 07.3.1 D-LIT-15 — pre-seed _hasSlot<X> from light DOM so first render isn't deadlocked.
     this._hasSlotDefault = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
+    this._hasSlotToolbar = Array.from(this.children).some((el) => el.getAttribute('slot') === 'toolbar');
     this._hasSlotGroupBar = Array.from(this.children).some((el) => el.getAttribute('slot') === 'groupBar');
     this._hasSlotSelectAll = Array.from(this.children).some((el) => el.getAttribute('slot') === 'selectAll');
     this._hasSlotDynamicColHeader = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
@@ -1215,6 +1304,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     this._hasSlotDynamicCell = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
     this._hasSlotDynamicEditor = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
     this._hasSlotDetail = Array.from(this.children).some((el) => el.getAttribute('slot') === 'detail');
+    this._hasSlotPager = Array.from(this.children).some((el) => el.getAttribute('slot') === 'pager');
     this._hasSlotColHeader = Array.from(this.children).some((el) => el.getAttribute('slot') === 'colHeader');
     this._hasSlotFilter = Array.from(this.children).some((el) => el.getAttribute('slot') === 'filter');
     this._hasSlotCell = Array.from(this.children).some((el) => el.getAttribute('slot') === 'cell');
@@ -1827,7 +1917,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
 
 <div class="rdt-column-defs" style="display:none" aria-hidden="true" data-rozie-s-d5dcab4c><slot></slot></div>
 
-${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._invalidMsg.value}</div>` : nothing}${!!this._pasteAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._pasteAnnounce.value}</div>` : nothing}${!!this._rangeAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._rangeAnnounce.value}</div>` : nothing}${!!this._liveAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._liveAnnounce.value}</div>` : nothing}${!this.disableToolbar ? html`<div class="rdt-toolbar" data-rozie-s-d5dcab4c>
+${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._invalidMsg.value}</div>` : nothing}${!!this._pasteAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._pasteAnnounce.value}</div>` : nothing}${!!this._rangeAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._rangeAnnounce.value}</div>` : nothing}${!!this._liveAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._liveAnnounce.value}</div>` : nothing}${!this.disableToolbar ? html`${this.rozieSlots?.['toolbar'] !== undefined ? this.rozieSlots?.['toolbar']!({globalFilter: this.globalFilterValue(), setGlobalFilter: this.applyGlobalFilter, columns: this.allLeafColumns(), toggleColumn: this.onToggleVisibility}) : this.toolbar !== undefined ? this.toolbar({globalFilter: this.globalFilterValue(), setGlobalFilter: this.applyGlobalFilter, columns: this.allLeafColumns(), toggleColumn: this.onToggleVisibility}) : html`<slot name="toolbar" data-rozie-params=${(() => { try { return JSON.stringify({globalFilter: this.globalFilterValue(), columns: this.allLeafColumns()}); } catch { return '{}'; } })()} @rozie-toolbar-set-global-filter=${($event: CustomEvent) => ((this.applyGlobalFilter) as (...args: any[]) => any)($event.detail)} @rozie-toolbar-toggle-column=${($event: CustomEvent) => ((this.onToggleVisibility) as (...args: any[]) => any)($event.detail)}>
+
+<div class="rdt-toolbar" data-rozie-s-d5dcab4c>
   <input class="rdt-global-filter" type="text" role="searchbox" aria-label="Search table" .value=${this.globalFilterValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onGlobalFilterInput($event); }} data-rozie-s-d5dcab4c />
   
   ${!this.disableColumnMenu && this.hideableLeafColumns().length ? html`<details class="rdt-colvis" data-rozie-s-d5dcab4c>
@@ -1838,7 +1930,8 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
         <span class="rdt-colvis-label" data-rozie-s-d5dcab4c>${rozieDisplay(lc.label)}</span>
       </label>`)}
     </div>
-  </details>` : nothing}</div>` : nothing}${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
+  </details>` : nothing}</div>
+</slot>`}` : nothing}${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
   ${this.rozieSlots?.['groupBar'] !== undefined ? this.rozieSlots?.['groupBar']!({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns(), applyGrouping: this.applyGrouping, clearGrouping: this.clearGrouping}) : this.groupBar !== undefined ? this.groupBar({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns(), applyGrouping: this.applyGrouping, clearGrouping: this.clearGrouping}) : html`<slot name="groupBar" data-rozie-params=${(() => { try { return JSON.stringify({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns()}); } catch { return '{}'; } })()} @rozie-group-bar-apply-grouping=${($event: CustomEvent) => ((this.applyGrouping) as (...args: any[]) => any)($event.detail)} @rozie-group-bar-clear-grouping=${($event: CustomEvent) => ((this.clearGrouping) as (...args: any[]) => any)($event.detail)}>
     ${repeat<any>(this.groupingKeys(), (gk, _idx) => gk, (gk, _idx) => html`<span class="rdt-group-token" data-group-token="" data-rozie-s-d5dcab4c>${rozieDisplay(gk)}</span>`)}
   </slot>`}
@@ -2025,7 +2118,8 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
       </td>
     </tr>` : nothing}`)}
   </tbody>
-</table>`}${!this.disablePager && !this.rowsWindowed() ? html`<div class="rdt-pagination" role="group" aria-label="Pagination" data-rozie-s-d5dcab4c>
+</table>`}${!this.disablePager && !this.rowsWindowed() ? html`${this.rozieSlots?.['pager'] !== undefined ? this.rozieSlots?.['pager']!({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage(), prev: this.onPrevPage, next: this.onNextPage, setPage: this.setPage, setPageSize: this.applyPageSize}) : this.pager !== undefined ? this.pager({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage(), prev: this.onPrevPage, next: this.onNextPage, setPage: this.setPage, setPageSize: this.applyPageSize}) : html`<slot name="pager" data-rozie-params=${(() => { try { return JSON.stringify({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage()}); } catch { return '{}'; } })()} @rozie-pager-prev=${($event: CustomEvent) => ((this.onPrevPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-next=${($event: CustomEvent) => ((this.onNextPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-set-page=${($event: CustomEvent) => ((this.setPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-set-page-size=${($event: CustomEvent) => ((this.applyPageSize) as (...args: any[]) => any)($event.detail)}>
+<div class="rdt-pagination" role="group" aria-label="Pagination" data-rozie-s-d5dcab4c>
   <button class="rdt-page-btn rdt-page-prev" type="button" ?disabled=${!this.canPrevPage()} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPrevPage(); }} data-rozie-s-d5dcab4c>Prev</button>
   <span class="rdt-page-status" aria-live="polite" data-rozie-s-d5dcab4c>
     ${rozieDisplay('Page ' + (this.pageIndex() + 1) + ' of ' + this.displayPageCount())}
@@ -2035,7 +2129,8 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     
     ${repeat<any>(this.pageSizeOptionsList(), (n, _idx) => 'size-' + n, (n, _idx) => html`<option value=${rozieAttr(n)} ?selected=${n === this.pageSize()} data-rozie-s-d5dcab4c>${rozieDisplay(n)}</option>`)}
   </select>
-</div>` : nothing}</div>
+</div>
+</slot>`}` : nothing}</div>
 `;
   }
 
@@ -5190,13 +5285,19 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // Global search input → funnel through table-core's setGlobalFilter so the
   // onGlobalFilterChange callback fires the echo-guarded writer. Capture the fresh local
   // value (never re-read a just-written $data key — React stale-read).
-  onGlobalFilterInput = (evt: any) => {
-  const value = evt && evt.target ? evt.target.value : '';
+  // applyGlobalFilter is the one write path: the search box and the #toolbar slot's
+  // setGlobalFilter both call it.
+  applyGlobalFilter = (value: any) => {
+  const v = value != null ? String(value) : '';
   if (this.table) {
-    this.table.setGlobalFilter(value);
+    this.table.setGlobalFilter(v);
     return;
   }
-  this.writeGlobalFilter(value);
+  this.writeGlobalFilter(v);
+};
+
+  onGlobalFilterInput = (evt: any) => {
+  this.applyGlobalFilter(evt && evt.target ? evt.target.value : '');
 };
 
   // Per-column filter input → setColumnFilter (fresh-array funnel).
@@ -5259,11 +5360,16 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   return pageSizeOptionsWith(this.pageSizeOptions, this.pageSize());
 };
 
-  onPageSizeChange = (evt: any) => {
+  // applyPageSize is the one rows-per-page write path: the built-in select and the #pager
+  // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
+  applyPageSize = (size: any) => {
   if (!this.table) return;
-  const v = evt && evt.target ? evt.target.value : '';
-  const n = parseInt(v, 10);
+  const n = parseInt(String(size), 10);
   this.table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10);
+};
+
+  onPageSizeChange = (evt: any) => {
+  this.applyPageSize(evt && evt.target ? evt.target.value : '');
 };
 
   // ── Row-selection chrome (req-7) ───────────────────────────────────────────────────

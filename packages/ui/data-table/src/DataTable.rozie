@@ -138,6 +138,10 @@ export type DataTableRangeChangePayload = DataTableRange
 export interface DataTableRowActivatePayload { row: any; index: number; trigger: 'keyboard' | 'click' }
 /** The `visible-range-change` payload: the rendered row window, `end` exclusive. */
 export interface DataTableVisibleRangeChangePayload { start: number; end: number }
+/** The `#toolbar` slot context. `columns` is every leaf data column (the Columns menu lists the `hideable` ones); `setGlobalFilter` and `toggleColumn` act like the built-in search box and Columns checkboxes. */
+export interface DataTableToolbarSlotContext { globalFilter: string; setGlobalFilter(v: string): void; columns: Array<{ id: string; label: string; visible: boolean; hideable: boolean }>; toggleColumn(columnId: string): void }
+/** The `#pager` slot context. `pageIndex` is 0-based. `pageSizeOptions` is the rows-per-page list the built-in select offers (the current size included). `prev`/`next`/`setPage`/`setPageSize` act like the built-in pager controls. */
+export interface DataTablePagerSlotContext { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev(): void; next(): void; setPage(i: number): void; setPageSize(n: number): void }
 </types>
 
 <props>
@@ -2067,7 +2071,7 @@ const onHeaderSort = (colId, evt) => {
 const tick = () => $data.rowModelVer
 import { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, thStyle } from './columnChrome.rzts'
 
-import { onGlobalFilterInput, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn } from './filterPaginationRowChrome.rzts'
+import { onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn } from './filterPaginationRowChrome.rzts'
 // `indeterminate` is a DOM PROPERTY, not an HTML attribute — a `:indeterminate="…"`
 // binding only takes effect on Vue (which binds known DOM props); on
 // React/Solid/Angular/Lit/Svelte it lands as an inert attribute and `el.indeterminate`
@@ -2536,8 +2540,21 @@ $expose({
      `r-if="!!$data.liveAnnounce"` so a never-sorted/never-filtered table emits nothing
      (byte-identical-off). Fed by the lazy sort/filter $watch (no spurious mount announce). -->
 <div class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce role="status" aria-live="polite" aria-atomic="true" r-if="!!$data.liveAnnounce">{{ $data.liveAnnounce }}</div>
+<!-- Surface freeze §4: the #toolbar slot. A filled slot replaces the whole built-in toolbar
+     (search box + Columns menu); `disableToolbar` hides the region either way. The context
+     functions run through the same paths as the built-in controls: setGlobalFilter is the
+     search box's funnel (search-change fires), toggleColumn is the Columns checkbox's. -->
+<slot
+  name="toolbar"
+  r-if="!$props.disableToolbar"
+  :globalFilter="globalFilterValue()"
+  :setGlobalFilter="applyGlobalFilter"
+  :columns="allLeafColumns()"
+  :toggleColumn="onToggleVisibility"
+  :param-types="{ globalFilter: 'string', setGlobalFilter: '(value: string) => void', columns: 'Array<{ id: string; label: string; visible: boolean; hideable: boolean }>', toggleColumn: '(columnId: string) => void' }"
+>
 <!-- Global search (req-5) — bound, value-driven (NOT eval'd). Narrows all columns. -->
-<div class="rdt-toolbar" r-if="!$props.disableToolbar">
+<div class="rdt-toolbar">
   <input
     class="rdt-global-filter"
     type="text"
@@ -2568,6 +2585,7 @@ $expose({
     </div>
   </details>
 </div>
+</slot>
 
 <!-- HEADLESS group bar (phase 50 req-6, D-02 REVISED) — the #groupBar scoped slot, mirroring
      the #cell plain-scoped-slot lowering (no portal/projection; React render-prop edge is the
@@ -3783,7 +3801,25 @@ $expose({
      `!rowsWindowed()` (D-05: row semantics, NOT isWindowed() — a column-only window must not
      suppress pagination). The D-07 dev-mode warn (in $onMount) fires alongside this suppression
      when the consumer ALSO configured client pagination. -->
-<div class="rdt-pagination" role="group" aria-label="Pagination" r-if="!$props.disablePager && !rowsWindowed()">
+<!-- Surface freeze §4: the #pager slot. A filled slot replaces the whole built-in pager;
+     `disablePager` (and windowed rows) hide the region either way. prev/next/setPage/setPageSize
+     run through the same paths as the built-in buttons and rows-per-page select. -->
+<slot
+  name="pager"
+  r-if="!$props.disablePager && !rowsWindowed()"
+  :pageIndex="pageIndex()"
+  :pageCount="displayPageCount()"
+  :pageSize="pageSize()"
+  :pageSizeOptions="pageSizeOptionsList()"
+  :canPrev="canPrevPage()"
+  :canNext="canNextPage()"
+  :prev="onPrevPage"
+  :next="onNextPage"
+  :setPage="setPage"
+  :setPageSize="applyPageSize"
+  :param-types="{ pageIndex: 'number', pageCount: 'number', pageSize: 'number', pageSizeOptions: 'number[]', canPrev: 'boolean', canNext: 'boolean', prev: '() => void', next: '() => void', setPage: '(index: number) => void', setPageSize: '(size: number) => void' }"
+>
+<div class="rdt-pagination" role="group" aria-label="Pagination">
   <button
     type="button"
     class="rdt-page-btn rdt-page-prev"
@@ -3814,6 +3850,7 @@ $expose({
     >{{ n }}</option>
   </select>
 </div>
+</slot>
 </div>
 </template>
 

@@ -9,10 +9,15 @@ import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/page
 // Global search input → funnel through table-core's setGlobalFilter so the
 // onGlobalFilterChange callback fires the echo-guarded writer. Capture the fresh local
 // value (never re-read a just-written $data key — React stale-read).
+// applyGlobalFilter is the one write path: the search box and the #toolbar slot's
+// setGlobalFilter both call it.
+const applyGlobalFilter = (value) => {
+  const v = value != null ? String(value) : ''
+  if (table) { table.setGlobalFilter(v); return }
+  writeGlobalFilter(v)
+}
 const onGlobalFilterInput = (evt) => {
-  const value = evt && evt.target ? evt.target.value : ''
-  if (table) { table.setGlobalFilter(value); return }
-  writeGlobalFilter(value)
+  applyGlobalFilter(evt && evt.target ? evt.target.value : '')
 }
 // Per-column filter input → setColumnFilter (fresh-array funnel).
 const onColumnFilterInput = (colId, evt) => {
@@ -60,11 +65,15 @@ const pageSizeOptionsList = () => {
   warnUnusablePageSizeOptions($props.pageSizeOptions, pageSizeOptionsWarned)
   return pageSizeOptionsWith($props.pageSizeOptions, pageSize())
 }
-const onPageSizeChange = (evt) => {
+// applyPageSize is the one rows-per-page write path: the built-in select and the #pager
+// slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
+const applyPageSize = (size) => {
   if (!table) return
-  const v = evt && evt.target ? evt.target.value : ''
-  const n = parseInt(v, 10)
+  const n = parseInt(String(size), 10)
   table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10)
+}
+const onPageSizeChange = (evt) => {
+  applyPageSize(evt && evt.target ? evt.target.value : '')
 }
 
 // ── Row-selection chrome (req-7) ───────────────────────────────────────────────────
@@ -329,4 +338,4 @@ const hasAnyFilterableColumn = () => {
   return false
 }
 
-export { onGlobalFilterInput, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }
+export { onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }

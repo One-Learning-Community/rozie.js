@@ -546,6 +546,7 @@ A misspelled family key does not fail to compile — the emitted type carries a 
 | Slot | Params |
 | --- | --- |
 | (default) |  |
+| toolbar | globalFilter, setGlobalFilter, columns, toggleColumn |
 | groupBar | grouping, groupableColumns, applyGrouping, clearGrouping |
 | selectAll | checked, indeterminate, toggle |
 | colHeader-<id> | columnId, column, label |
@@ -555,6 +556,7 @@ A misspelled family key does not fail to compile — the emitted type carries a 
 | cell-<id> | columnId, column, row, value |
 | editor-<id> | columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize |
 | detail | row |
+| pager | pageIndex, pageCount, pageSize, pageSizeOptions, canPrev, canNext, prev, next, setPage, setPageSize |
 | colHeader | columnId, column, label |
 | filter | columnId, value, uniqueValues, minMax, columnLabel, setFilter |
 | cell | columnId, column, row, value |

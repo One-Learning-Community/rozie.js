@@ -124,6 +124,31 @@ export interface DataTableVisibleRangeChangePayload {
   start: number;
   end: number;
 }
+/** The `#toolbar` slot context. `columns` is every leaf data column (the Columns menu lists the `hideable` ones); `setGlobalFilter` and `toggleColumn` act like the built-in search box and Columns checkboxes. */
+export interface DataTableToolbarSlotContext {
+  globalFilter: string;
+  setGlobalFilter(v: string): void;
+  columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>;
+  toggleColumn(columnId: string): void;
+}
+/** The `#pager` slot context. `pageIndex` is 0-based. `pageSizeOptions` is the rows-per-page list the built-in select offers (the current size included). `prev`/`next`/`setPage`/`setPageSize` act like the built-in pager controls. */
+export interface DataTablePagerSlotContext {
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  pageSizeOptions: number[];
+  canPrev: boolean;
+  canNext: boolean;
+  prev(): void;
+  next(): void;
+  setPage(i: number): void;
+  setPageSize(n: number): void;
+}
 
 __rozieInjectStyle('DataTable-d5dcab4c', `[data-rozie-s-d5dcab4c]:host {
   --rdt-color: var(--rozie-data-table-fg, var(--rdt-ds-fg));
@@ -566,6 +591,13 @@ __rozieInjectStyle('DataTable-d5dcab4c', `[data-rozie-s-d5dcab4c]:host {
   accent-color: var(--rdt-select-accent, currentColor);
 }`);
 
+interface ToolbarSlotCtx { globalFilter: string; setGlobalFilter: (value: string) => void; columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>; toggleColumn: (columnId: string) => void; }
+
 interface GroupBarSlotCtx { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; }
 
 interface SelectAllSlotCtx { checked: boolean; indeterminate: boolean; toggle: (event: any) => void; }
@@ -575,6 +607,8 @@ interface PlaceholderSlotCtx { index: number; columnId: string; }
 interface SelectCellSlotCtx { row: any; checked: boolean; toggle: (event: any) => void; }
 
 interface DetailSlotCtx { row: any; }
+
+interface PagerSlotCtx { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void; }
 
 interface ColHeaderSlotCtx { columnId: string; column: TableColumn<any, unknown>; label: string; }
 
@@ -776,11 +810,13 @@ interface DataTableProps {
   onVisibleRangeChange?: (payload: DataTableVisibleRangeChangePayload) => void;
   // D-131: default slot resolved via children() at body top
   children?: JSX.Element;
+  toolbarSlot?: (ctx: ToolbarSlotCtx) => JSX.Element;
   groupBarSlot?: (ctx: GroupBarSlotCtx) => JSX.Element;
   selectAllSlot?: (ctx: SelectAllSlotCtx) => JSX.Element;
   placeholderSlot?: (ctx: PlaceholderSlotCtx) => JSX.Element;
   selectCellSlot?: (ctx: SelectCellSlotCtx) => JSX.Element;
   detailSlot?: (ctx: DetailSlotCtx) => JSX.Element;
+  pagerSlot?: (ctx: PagerSlotCtx) => JSX.Element;
   colHeaderSlot?: (ctx: ColHeaderSlotCtx) => JSX.Element;
   filterSlot?: (ctx: FilterSlotCtx) => JSX.Element;
   cellSlot?: (ctx: CellSlotCtx) => JSX.Element;
@@ -834,7 +870,7 @@ export interface DataTableHandle {
 
 export default function DataTable(_props: DataTableProps): JSX.Element {
   const _merged = mergeProps({ columns: (() => [])() as any[], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, disableToolbar: false, disableColumnMenu: false, disablePager: false, pageSizeOptions: (() => [10, 25, 50, 100])() as any[], expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }, _props);
-  const [local, attrs] = splitProps(_merged, ['data', 'columns', 'selectionMode', 'sorting', 'globalFilter', 'columnFilters', 'pagination', 'manual', 'rowCount', 'pageCount', 'disableToolbar', 'disableColumnMenu', 'disablePager', 'pageSizeOptions', 'expandable', 'expanded', 'getRowId', 'getSubRows', 'groupable', 'grouping', 'rowSelection', 'columnVisibility', 'columnSizing', 'columnOrder', 'columnPinning', 'stickyHeader', 'columnLines', 'interactionMode', 'singleClickEdit', 'undoable', 'undoLimit', 'holdView', 'virtual', 'estimateRowHeight', 'autoMeasure', 'children', 'ref', 'onActiveCellChange', 'onCellEditCommit', 'onExpandChange', 'onSearchChange', 'onColumnFilterChange', 'onGroupChange', 'onHistoryChange', 'onPageChange', 'onPinChange', 'onRangeChange', 'onReorderChange', 'onResizeChange', 'onRowActivate', 'onRowEditCommit', 'onSelectionChange', 'onSortChange', 'onVisibilityChange', 'onViewStateChange', 'onVisibleRangeChange', 'groupBarSlot', 'selectAllSlot', 'placeholderSlot', 'selectCellSlot', 'detailSlot', 'colHeaderSlot', 'filterSlot', 'cellSlot', 'editorSlot', 'slots']);
+  const [local, attrs] = splitProps(_merged, ['data', 'columns', 'selectionMode', 'sorting', 'globalFilter', 'columnFilters', 'pagination', 'manual', 'rowCount', 'pageCount', 'disableToolbar', 'disableColumnMenu', 'disablePager', 'pageSizeOptions', 'expandable', 'expanded', 'getRowId', 'getSubRows', 'groupable', 'grouping', 'rowSelection', 'columnVisibility', 'columnSizing', 'columnOrder', 'columnPinning', 'stickyHeader', 'columnLines', 'interactionMode', 'singleClickEdit', 'undoable', 'undoLimit', 'holdView', 'virtual', 'estimateRowHeight', 'autoMeasure', 'children', 'ref', 'onActiveCellChange', 'onCellEditCommit', 'onExpandChange', 'onSearchChange', 'onColumnFilterChange', 'onGroupChange', 'onHistoryChange', 'onPageChange', 'onPinChange', 'onRangeChange', 'onReorderChange', 'onResizeChange', 'onRowActivate', 'onRowEditCommit', 'onSelectionChange', 'onSortChange', 'onVisibilityChange', 'onViewStateChange', 'onVisibleRangeChange', 'toolbarSlot', 'groupBarSlot', 'selectAllSlot', 'placeholderSlot', 'selectCellSlot', 'detailSlot', 'pagerSlot', 'colHeaderSlot', 'filterSlot', 'cellSlot', 'editorSlot', 'slots']);
   const resolved = () => local.children;
   onMount(() => { local.ref?.({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState }); });
 
@@ -4448,13 +4484,18 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // Global search input → funnel through table-core's setGlobalFilter so the
   // onGlobalFilterChange callback fires the echo-guarded writer. Capture the fresh local
   // value (never re-read a just-written $data key — React stale-read).
-  function onGlobalFilterInput(evt: any) {
-    const value = evt && evt.target ? evt.target.value : '';
+  // applyGlobalFilter is the one write path: the search box and the #toolbar slot's
+  // setGlobalFilter both call it.
+  function applyGlobalFilter(value: any) {
+    const v = value != null ? String(value) : '';
     if (table) {
-      table.setGlobalFilter(value);
+      table.setGlobalFilter(v);
       return;
     }
-    writeGlobalFilter(value);
+    writeGlobalFilter(v);
+  }
+  function onGlobalFilterInput(evt: any) {
+    applyGlobalFilter(evt && evt.target ? evt.target.value : '');
   }
   // Per-column filter input → setColumnFilter (fresh-array funnel).
   function onColumnFilterInput(colId: any, evt: any) {
@@ -4510,11 +4551,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     warnUnusablePageSizeOptions(local.pageSizeOptions, pageSizeOptionsWarned);
     return pageSizeOptionsWith(local.pageSizeOptions, pageSize());
   }
-  function onPageSizeChange(evt: any) {
+  // applyPageSize is the one rows-per-page write path: the built-in select and the #pager
+  // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
+  function applyPageSize(size: any) {
     if (!table) return;
-    const v = evt && evt.target ? evt.target.value : '';
-    const n = parseInt(v, 10);
+    const n = parseInt(String(size), 10);
     table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10);
+  }
+  function onPageSizeChange(evt: any) {
+    applyPageSize(evt && evt.target ? evt.target.value : '');
   }
 
   // ── Row-selection chrome (req-7) ───────────────────────────────────────────────────
@@ -9768,7 +9813,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
     <div class={"rdt-column-defs"} style={{ display: "none" }} aria-hidden="true" data-rozie-s-d5dcab4c="">{resolved()}</div>
 
-    {<Show when={!!invalidMsg()}><div class={"rdt-sr-live"} role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{invalidMsg()}</div></Show>}{<Show when={!!pasteAnnounce()}><div class={"rdt-sr-live rdt-sr-paste"} data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{pasteAnnounce()}</div></Show>}{<Show when={!!rangeAnnounce()}><div class={"rdt-sr-live rdt-sr-range"} data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{rangeAnnounce()}</div></Show>}{<Show when={!!liveAnnounce()}><div class={"rdt-sr-live rdt-sr-sortfilter"} data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{liveAnnounce()}</div></Show>}{<Show when={!local.disableToolbar}><div class={"rdt-toolbar"} data-rozie-s-d5dcab4c="">
+    {<Show when={!!invalidMsg()}><div class={"rdt-sr-live"} role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{invalidMsg()}</div></Show>}{<Show when={!!pasteAnnounce()}><div class={"rdt-sr-live rdt-sr-paste"} data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{pasteAnnounce()}</div></Show>}{<Show when={!!rangeAnnounce()}><div class={"rdt-sr-live rdt-sr-range"} data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{rangeAnnounce()}</div></Show>}{<Show when={!!liveAnnounce()}><div class={"rdt-sr-live rdt-sr-sortfilter"} data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{liveAnnounce()}</div></Show>}{<Show when={!local.disableToolbar}>{(_props.toolbarSlot ?? _props.slots?.['toolbar'])?.({ get globalFilter() { return globalFilterValue(); }, get setGlobalFilter() { return applyGlobalFilter; }, get columns() { return allLeafColumns(); }, get toggleColumn() { return onToggleVisibility; } }) ?? <div class={"rdt-toolbar"} data-rozie-s-d5dcab4c="">
       <input type="text" role="searchbox" aria-label="Search table" class={"rdt-global-filter"} value={globalFilterValue()} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onGlobalFilterInput($event); }} data-rozie-s-d5dcab4c="" />
       
       {<Show when={!local.disableColumnMenu && hideableLeafColumns().length}><details class={"rdt-colvis"} data-rozie-s-d5dcab4c="">
@@ -9779,7 +9824,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             <span class={"rdt-colvis-label"} data-rozie-s-d5dcab4c="">{rozieDisplay(lc().label)}</span>
           </label>}</Key>
         </div>
-      </details></Show>}</div></Show>}{<Show when={local.groupable}><div class={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
+      </details></Show>}</div>}</Show>}{<Show when={local.groupable}><div class={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
       {(_props.groupBarSlot ?? _props.slots?.['groupBar'])?.({ get grouping() { return groupingKeys(); }, get groupableColumns() { return groupableColumns(); }, applyGrouping, clearGrouping }) ?? <Key each={groupingKeys() as readonly any[]} by={(gk) => gk}>{(gk) => <span class={"rdt-group-token"} data-group-token="" data-rozie-s-d5dcab4c="">{rozieDisplay(gk())}</span>}</Key>}
     </div></Show>}{<Show when={isWindowed()} fallback={<table aria-rowcount={rozieAttr(gridAriaRowCount())} aria-colcount={rozieAttr(gridAriaColCount())} class={"rozie-data-table" + " " + rozieClass({ 'rdt-sticky': local.stickyHeader, 'rdt-column-lines': local.columnLines })} role={rozieAttr(tableRole())} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridKeyDown($event); }} onFocusIn={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { syncActiveFromEvent($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridFocusOut($event); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridMouseDown($event); }} onDblClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridDblClick($event); }} onClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
       <thead class={"rdt-thead"} role="rowgroup" data-rozie-s-d5dcab4c="">
@@ -9927,7 +9972,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         </tr>
       </tbody>
     </table>
-    </div></Show>}{<Show when={!local.disablePager && !rowsWindowed()}><div class={"rdt-pagination"} role="group" aria-label="Pagination" data-rozie-s-d5dcab4c="">
+    </div></Show>}{<Show when={!local.disablePager && !rowsWindowed()}>{(_props.pagerSlot ?? _props.slots?.['pager'])?.({ get pageIndex() { return pageIndex(); }, get pageCount() { return displayPageCount(); }, get pageSize() { return pageSize(); }, get pageSizeOptions() { return pageSizeOptionsList(); }, get canPrev() { return canPrevPage(); }, get canNext() { return canNextPage(); }, get prev() { return onPrevPage; }, get next() { return onNextPage; }, setPage, get setPageSize() { return applyPageSize; } }) ?? <div class={"rdt-pagination"} role="group" aria-label="Pagination" data-rozie-s-d5dcab4c="">
       <button type="button" class={"rdt-page-btn rdt-page-prev"} disabled={!canPrevPage()} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPrevPage(); }} data-rozie-s-d5dcab4c="">Prev</button>
       <span class={"rdt-page-status"} aria-live="polite" data-rozie-s-d5dcab4c="">
         {rozieDisplay('Page ' + (pageIndex() + 1) + ' of ' + displayPageCount())}
@@ -9937,7 +9982,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         
         <Key each={pageSizeOptionsList() as readonly any[]} by={(n) => 'size-' + n}>{(n) => <option value={rozieAttr(n())} data-rozie-s-d5dcab4c="">{rozieDisplay(n())}</option>}</Key>
       </select>
-    </div></Show>}</div>
+    </div>}</Show>}</div>
     </>
     </__ctx_data_table_columns.Provider>
   );

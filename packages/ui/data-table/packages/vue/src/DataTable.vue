@@ -5,7 +5,9 @@
 
 <div class="rdt-column-defs" style="display:none" aria-hidden="true"><slot></slot></div>
 
-<div v-if="!!invalidMsg" class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true">{{ invalidMsg }}</div><div v-if="!!pasteAnnounce" class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true">{{ pasteAnnounce }}</div><div v-if="!!rangeAnnounce" class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true">{{ rangeAnnounce }}</div><div v-if="!!liveAnnounce" class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce }}</div><div v-if="!props.disableToolbar" class="rdt-toolbar">
+<div v-if="!!invalidMsg" class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true">{{ invalidMsg }}</div><div v-if="!!pasteAnnounce" class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true">{{ pasteAnnounce }}</div><div v-if="!!rangeAnnounce" class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true">{{ rangeAnnounce }}</div><div v-if="!!liveAnnounce" class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce }}</div><template v-if="!props.disableToolbar"><slot name="toolbar" :globalFilter="globalFilterValue()" :setGlobalFilter="applyGlobalFilter" :columns="allLeafColumns()" :toggleColumn="onToggleVisibility">
+
+<div class="rdt-toolbar">
   <input class="rdt-global-filter" type="text" role="searchbox" aria-label="Search table" :value="globalFilterValue()" @input="onGlobalFilterInput($event)" />
   
   <details v-if="!props.disableColumnMenu && hideableLeafColumns().length" class="rdt-colvis">
@@ -16,7 +18,8 @@
         <span class="rdt-colvis-label">{{ lc.label }}</span>
       </label>
     </div>
-  </details></div><div v-if="props.groupable" class="rdt-group-bar-host">
+  </details></div>
+</slot></template><div v-if="props.groupable" class="rdt-group-bar-host">
   <slot name="groupBar" :grouping="groupingKeys()" :groupableColumns="groupableColumns()" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping">
     <span v-for="gk in groupingKeys()" :key="gk" class="rdt-group-token" data-group-token="">{{ gk }}</span>
   </slot>
@@ -207,7 +210,8 @@
       </td>
     </tr></template>
   </tbody>
-</table><div v-if="!props.disablePager && !rowsWindowed()" class="rdt-pagination" role="group" aria-label="Pagination">
+</table><template v-if="!props.disablePager && !rowsWindowed()"><slot name="pager" :pageIndex="pageIndex()" :pageCount="displayPageCount()" :pageSize="pageSize()" :pageSizeOptions="pageSizeOptionsList()" :canPrev="canPrevPage()" :canNext="canNextPage()" :prev="onPrevPage" :next="onNextPage" :setPage="setPage" :setPageSize="applyPageSize">
+<div class="rdt-pagination" role="group" aria-label="Pagination">
   <button type="button" class="rdt-page-btn rdt-page-prev" :disabled="!canPrevPage()" @click="onPrevPage()">Prev</button>
   <span class="rdt-page-status" aria-live="polite">
     {{ 'Page ' + (pageIndex() + 1) + ' of ' + displayPageCount() }}
@@ -217,7 +221,8 @@
     
     <option v-for="n in pageSizeOptionsList()" :key="'size-' + n" :value="n">{{ n }}</option>
   </select>
-</div></div>
+</div>
+</slot></template></div>
 
 </template>
 
@@ -295,6 +300,31 @@ export interface DataTableRowActivatePayload {
 export interface DataTableVisibleRangeChangePayload {
   start: number;
   end: number;
+}
+/** The `#toolbar` slot context. `columns` is every leaf data column (the Columns menu lists the `hideable` ones); `setGlobalFilter` and `toggleColumn` act like the built-in search box and Columns checkboxes. */
+export interface DataTableToolbarSlotContext {
+  globalFilter: string;
+  setGlobalFilter(v: string): void;
+  columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>;
+  toggleColumn(columnId: string): void;
+}
+/** The `#pager` slot context. `pageIndex` is 0-based. `pageSizeOptions` is the rows-per-page list the built-in select offers (the current size included). `prev`/`next`/`setPage`/`setPageSize` act like the built-in pager controls. */
+export interface DataTablePagerSlotContext {
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  pageSizeOptions: number[];
+  canPrev: boolean;
+  canNext: boolean;
+  prev(): void;
+  next(): void;
+  setPage(i: number): void;
+  setPageSize(n: number): void;
 }
 
 export interface DataTableHandle {
@@ -621,6 +651,12 @@ const emit = defineEmits<{
 
 defineSlots<{
   default(props: {  }): any;
+  toolbar(props: { globalFilter: string; setGlobalFilter: (value: string) => void; columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>; toggleColumn: (columnId: string) => void }): any;
   groupBar(props: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void }): any;
   selectAll(props: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }): any;
   [key: `colHeader-${string}`]: ((props: { columnId: string; column: TableColumn<any, unknown>; label: string }) => any) | undefined;
@@ -635,6 +671,7 @@ defineSlots<{
   selectAll(props: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }): any;
   selectCell(props: { row: any; checked: boolean; toggle: (event: any) => void }): any;
   detail(props: { row: any }): any;
+  pager(props: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }): any;
   colHeader(props: { columnId: string; column: TableColumn<any, unknown>; label: string }): any;
   filter(props: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void }): any;
   cell(props: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }): any;
@@ -3601,13 +3638,18 @@ const thStyle = (header: any, widthPx = null) => {
 // Global search input → funnel through table-core's setGlobalFilter so the
 // onGlobalFilterChange callback fires the echo-guarded writer. Capture the fresh local
 // value (never re-read a just-written $data key — React stale-read).
-const onGlobalFilterInput = (evt: any) => {
-  const value = evt && evt.target ? evt.target.value : '';
+// applyGlobalFilter is the one write path: the search box and the #toolbar slot's
+// setGlobalFilter both call it.
+const applyGlobalFilter = (value: any) => {
+  const v = value != null ? String(value) : '';
   if (table) {
-    table.setGlobalFilter(value);
+    table.setGlobalFilter(v);
     return;
   }
-  writeGlobalFilter(value);
+  writeGlobalFilter(v);
+};
+const onGlobalFilterInput = (evt: any) => {
+  applyGlobalFilter(evt && evt.target ? evt.target.value : '');
 };
 // Per-column filter input → setColumnFilter (fresh-array funnel).
 const onColumnFilterInput = (colId: any, evt: any) => {
@@ -3658,11 +3700,15 @@ const pageSizeOptionsList = () => {
   warnUnusablePageSizeOptions(props.pageSizeOptions, pageSizeOptionsWarned);
   return pageSizeOptionsWith(props.pageSizeOptions, pageSize());
 };
-const onPageSizeChange = (evt: any) => {
+// applyPageSize is the one rows-per-page write path: the built-in select and the #pager
+// slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
+const applyPageSize = (size: any) => {
   if (!table) return;
-  const v = evt && evt.target ? evt.target.value : '';
-  const n = parseInt(v, 10);
+  const n = parseInt(String(size), 10);
   table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10);
+};
+const onPageSizeChange = (evt: any) => {
+  applyPageSize(evt && evt.target ? evt.target.value : '');
 };
 // ── Row-selection chrome (req-7) ───────────────────────────────────────────────────
 // Detect the auto-injected leading checkbox column by its constant id (template uses

@@ -328,6 +328,32 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
   <Column field="id" header="ID" :disableResize="true" :disableHiding="true" :disablePinning="true" />
   ```
 - The `editor` column option accepts `'date'`: a built-in native `<input type="date">` that commits an ISO `YYYY-MM-DD` string. Before, `editor="date"` warned and fell back to a text input, and the date input was only reachable through `editor="custom"` plus the `EditorDate` drop-in (which still works).
+- A `#toolbar` slot replaces the whole built-in toolbar (search box and Columns menu). Its context (type `DataTableToolbarSlotContext`):
+  - `globalFilter` — the current search string.
+  - `setGlobalFilter(value)` — searches through the same path as the built-in box, so `search-change` fires.
+  - `columns` — every leaf data column as `{ id, label, visible, hideable }`. The built-in Columns menu lists the ones with `hideable: true`.
+  - `toggleColumn(columnId)` — shows or hides a column, like a Columns-menu checkbox (`visibility-change` fires).
+- A `#pager` slot replaces the whole built-in pager. It is named `pager`, not `pagination`, because `pagination` is the model prop. Its context (type `DataTablePagerSlotContext`):
+  - `pageIndex` — the current page, 0-based.
+  - `pageCount` — the number of pages.
+  - `pageSize` — rows per page.
+  - `pageSizeOptions` — the rows-per-page list the built-in select offers, with the current size included.
+  - `canPrev` / `canNext` — whether there is a previous / next page.
+  - `prev()` / `next()` — go back or forward one page, like the built-in buttons.
+  - `setPage(index)` — go to a page (0-based).
+  - `setPageSize(size)` — change rows per page, like the built-in select.
+
+  `disableToolbar` / `disablePager` hide the region even when the slot is filled, and windowed rows still hide the pager. On React the slots are the `renderToolbar` / `renderPager` props; both context types are exported from every package.
+
+  ```vue
+  <DataTable :data="rows">
+    <template #pager="{ pageIndex, pageCount, canPrev, canNext, prev, next }">
+      <button :disabled="!canPrev" @click="prev()">Back</button>
+      Page {{ pageIndex + 1 }} of {{ pageCount }}
+      <button :disabled="!canNext" @click="next()">Forward</button>
+    </template>
+  </DataTable>
+  ```
 
 ## Changed
 

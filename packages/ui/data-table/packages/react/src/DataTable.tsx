@@ -125,6 +125,38 @@ export interface DataTableVisibleRangeChangePayload {
   start: number;
   end: number;
 }
+/** The `#toolbar` slot context. `columns` is every leaf data column (the Columns menu lists the `hideable` ones); `setGlobalFilter` and `toggleColumn` act like the built-in search box and Columns checkboxes. */
+export interface DataTableToolbarSlotContext {
+  globalFilter: string;
+  setGlobalFilter(v: string): void;
+  columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>;
+  toggleColumn(columnId: string): void;
+}
+/** The `#pager` slot context. `pageIndex` is 0-based. `pageSizeOptions` is the rows-per-page list the built-in select offers (the current size included). `prev`/`next`/`setPage`/`setPageSize` act like the built-in pager controls. */
+export interface DataTablePagerSlotContext {
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  pageSizeOptions: number[];
+  canPrev: boolean;
+  canNext: boolean;
+  prev(): void;
+  next(): void;
+  setPage(i: number): void;
+  setPageSize(n: number): void;
+}
+
+interface ToolbarCtx { globalFilter: string; setGlobalFilter: (value: string) => void; columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>; toggleColumn: (columnId: string) => void; }
 
 interface GroupBarCtx { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; }
 
@@ -135,6 +167,8 @@ interface PlaceholderCtx { index: number; columnId: string; }
 interface SelectCellCtx { row: any; checked: boolean; toggle: (event: any) => void; }
 
 interface DetailCtx { row: any; }
+
+interface PagerCtx { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void; }
 
 interface ColHeaderCtx { columnId: string; column: TableColumn<any, unknown>; label: string; }
 
@@ -335,11 +369,13 @@ interface DataTableProps {
   onViewStateChange?: (payload: DataTableViewState) => void;
   onVisibleRangeChange?: (payload: DataTableVisibleRangeChangePayload) => void;
   children?: ReactNode;
+  renderToolbar?: (ctx: ToolbarCtx) => ReactNode;
   renderGroupBar?: (ctx: GroupBarCtx) => ReactNode;
   renderSelectAll?: (ctx: SelectAllCtx) => ReactNode;
   renderPlaceholder?: (ctx: PlaceholderCtx) => ReactNode;
   renderSelectCell?: (ctx: SelectCellCtx) => ReactNode;
   renderDetail?: (ctx: DetailCtx) => ReactNode;
+  renderPager?: (ctx: PagerCtx) => ReactNode;
   renderColHeader?: (ctx: ColHeaderCtx) => ReactNode;
   renderFilter?: (ctx: FilterCtx) => ReactNode;
   renderCell?: (ctx: CellCtx) => ReactNode;
@@ -3586,14 +3622,19 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Global search input → funnel through table-core's setGlobalFilter so the
   // onGlobalFilterChange callback fires the echo-guarded writer. Capture the fresh local
   // value (never re-read a just-written $data key — React stale-read).
-  const onGlobalFilterInput = useCallback((evt: any) => {
-    const value = evt && evt.target ? evt.target.value : '';
+  // applyGlobalFilter is the one write path: the search box and the #toolbar slot's
+  // setGlobalFilter both call it.
+  function applyGlobalFilter(value: any) {
+    const v = value != null ? String(value) : '';
     if (table.current) {
-      table.current.setGlobalFilter(value);
+      table.current.setGlobalFilter(v);
       return;
     }
-    writeGlobalFilter(value);
-  }, [writeGlobalFilter]);
+    writeGlobalFilter(v);
+  }
+  const onGlobalFilterInput = useCallback((evt: any) => {
+    applyGlobalFilter(evt && evt.target ? evt.target.value : '');
+  }, [applyGlobalFilter]);
   // Per-column filter input → setColumnFilter (fresh-array funnel).
   const onColumnFilterInput = useCallback((colId: any, evt: any) => {
     const value = evt && evt.target ? evt.target.value : '';
@@ -3648,12 +3689,16 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     warnUnusablePageSizeOptions(props.pageSizeOptions, pageSizeOptionsWarned);
     return pageSizeOptionsWith(props.pageSizeOptions, pageSize());
   }
-  const onPageSizeChange = useCallback((evt: any) => {
+  // applyPageSize is the one rows-per-page write path: the built-in select and the #pager
+  // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
+  function applyPageSize(size: any) {
     if (!table.current) return;
-    const v = evt && evt.target ? evt.target.value : '';
-    const n = parseInt(v, 10);
+    const n = parseInt(String(size), 10);
     table.current.setPageSize(Number.isFinite(n) && n > 0 ? n : 10);
-  }, []);
+  }
+  const onPageSizeChange = useCallback((evt: any) => {
+    applyPageSize(evt && evt.target ? evt.target.value : '');
+  }, [applyPageSize]);
   // ── Row-selection chrome (req-7) ───────────────────────────────────────────────────
   // Detect the auto-injected leading checkbox column by its constant id (template uses
   // this to render checkbox chrome instead of an accessor value).
@@ -9428,7 +9473,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
 
     <div className={"rdt-column-defs"} style={{ display: "none" }} aria-hidden="true" data-rozie-s-d5dcab4c="">{(typeof (props.children ?? props.slots?.['']) === 'function' ? ((props.children ?? props.slots?.['']) as Function)() : (props.children ?? props.slots?.['']))}</div>
 
-    {!!(!!invalidMsg) && <div className={"rdt-sr-live"} role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{invalidMsg}</div>}{!!(!!pasteAnnounce) && <div className={"rdt-sr-live rdt-sr-paste"} data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{pasteAnnounce}</div>}{!!(!!rangeAnnounce) && <div className={"rdt-sr-live rdt-sr-range"} data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{rangeAnnounce}</div>}{!!(!!liveAnnounce) && <div className={"rdt-sr-live rdt-sr-sortfilter"} data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{liveAnnounce}</div>}{!!(!props.disableToolbar) && <div className={"rdt-toolbar"} data-rozie-s-d5dcab4c="">
+    {!!(!!invalidMsg) && <div className={"rdt-sr-live"} role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{invalidMsg}</div>}{!!(!!pasteAnnounce) && <div className={"rdt-sr-live rdt-sr-paste"} data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{pasteAnnounce}</div>}{!!(!!rangeAnnounce) && <div className={"rdt-sr-live rdt-sr-range"} data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{rangeAnnounce}</div>}{!!(!!liveAnnounce) && <div className={"rdt-sr-live rdt-sr-sortfilter"} data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{liveAnnounce}</div>}{!!(!props.disableToolbar) && ((props.renderToolbar ?? props.slots?.['toolbar']) ? ((props.renderToolbar ?? props.slots?.['toolbar']) as Function)({ globalFilter: globalFilterValue(), setGlobalFilter: applyGlobalFilter, columns: allLeafColumns(), toggleColumn: onToggleVisibility }) : <div className={"rdt-toolbar"} data-rozie-s-d5dcab4c="">
       <input className={"rdt-global-filter"} type="text" role="searchbox" aria-label="Search table" value={globalFilterValue()} onInput={($event) => { onGlobalFilterInput($event); }} data-rozie-s-d5dcab4c="" />
       
       {!!(!props.disableColumnMenu && hideableLeafColumns().length) && <details className={"rdt-colvis"} data-rozie-s-d5dcab4c="">
@@ -9439,7 +9484,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
             <span className={"rdt-colvis-label"} data-rozie-s-d5dcab4c="">{rozieDisplay(lc.label)}</span>
           </label>)}
         </div>
-      </details>}</div>}{!!(props.groupable) && <div className={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
+      </details>}</div>)}{!!(props.groupable) && <div className={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
       {(props.renderGroupBar ?? props.slots?.['groupBar']) ? ((props.renderGroupBar ?? props.slots?.['groupBar']) as Function)({ grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping, clearGrouping }) : groupingKeys().map((gk) => <span key={gk} className={"rdt-group-token"} data-group-token="" data-rozie-s-d5dcab4c="">{rozieDisplay(gk)}</span>)}
     </div>}{(isWindowed()) ? <div className={"rdt-scroll"} style={{ overflow: "auto" }} data-rozie-s-d5dcab4c="">
     <table className={clsx("rozie-data-table", { "rdt-sticky": props.stickyHeader, "rdt-col-windowed": colsWindowed(), "rdt-column-lines": props.columnLines })} role={rozieAttr(tableRole())} aria-rowcount={gridAriaRowCount()} aria-colcount={gridAriaColCount()} onKeyDown={($event) => { onGridKeyDown($event); }} onFocus={($event) => { syncActiveFromEvent($event); }} onBlur={($event) => { onGridFocusOut($event); }} onMouseDown={($event) => { onGridMouseDown($event); }} onDoubleClick={($event) => { onGridDblClick($event); }} onClick={($event) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
@@ -9587,7 +9632,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
           </td>
         </tr>}</Fragment>)}
       </tbody>
-    </table>}{!!(!props.disablePager && !rowsWindowed()) && <div className={"rdt-pagination"} role="group" aria-label="Pagination" data-rozie-s-d5dcab4c="">
+    </table>}{!!(!props.disablePager && !rowsWindowed()) && ((props.renderPager ?? props.slots?.['pager']) ? ((props.renderPager ?? props.slots?.['pager']) as Function)({ pageIndex: pageIndex(), pageCount: displayPageCount(), pageSize: pageSize(), pageSizeOptions: pageSizeOptionsList(), canPrev: canPrevPage(), canNext: canNextPage(), prev: onPrevPage, next: onNextPage, setPage, setPageSize: applyPageSize }) : <div className={"rdt-pagination"} role="group" aria-label="Pagination" data-rozie-s-d5dcab4c="">
       <button type="button" className={"rdt-page-btn rdt-page-prev"} disabled={!canPrevPage()} onClick={($event) => { onPrevPage(); }} data-rozie-s-d5dcab4c="">Prev</button>
       <span className={"rdt-page-status"} aria-live="polite" data-rozie-s-d5dcab4c="">
         {rozieDisplay('Page ' + (pageIndex() + 1) + ' of ' + displayPageCount())}
@@ -9597,7 +9642,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         
         {pageSizeOptionsList().map((n) => <option key={'size-' + n} value={rozieAttr(n)} data-rozie-s-d5dcab4c="">{rozieDisplay(n)}</option>)}
       </select>
-    </div>}</div>
+    </div>)}</div>
     </>
     </__ctx_data_table_columns.Provider>
   );

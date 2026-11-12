@@ -1,5 +1,5 @@
 ---
-surface_hash: 771dd20a3fa4
+surface_hash: 4855b6dfc127
 ---
 
 # Data table comparison
@@ -39,9 +39,9 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Headless row model | ✅ | ✅ | ✅ | ✅ | ⚠️ | ❌ | ✅ (`table-core`) |
 | Sorting (multi-sort) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ shift-click |
-| Global + per-column filtering | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `search-change` / `column-filter-change` |
+| Global + per-column filtering | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `search-change` / `column-filter-change` + replaceable `#toolbar` |
 | Custom per-column filter / sort rules | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ `filterFn` / `sortingFn` (built-in name or function) |
-| Pagination | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `page-change` |
+| Pagination | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `page-change` + replaceable `#pager` |
 | Row selection | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `selectionMode` |
 | Column visibility / resize / pin | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ three, with UI |
 | Column reorder (drag a header) | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ⚠️ state only — `columnOrder` model + `applyColumnOrder`, no drag affordance ships |

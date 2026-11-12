@@ -125,8 +125,51 @@ export interface DataTableVisibleRangeChangePayload {
   start: number;
   end: number;
 }
+/** The `#toolbar` slot context. `columns` is every leaf data column (the Columns menu lists the `hideable` ones); `setGlobalFilter` and `toggleColumn` act like the built-in search box and Columns checkboxes. */
+export interface DataTableToolbarSlotContext {
+  globalFilter: string;
+  setGlobalFilter(v: string): void;
+  columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>;
+  toggleColumn(columnId: string): void;
+}
+/** The `#pager` slot context. `pageIndex` is 0-based. `pageSizeOptions` is the rows-per-page list the built-in select offers (the current size included). `prev`/`next`/`setPage`/`setPageSize` act like the built-in pager controls. */
+export interface DataTablePagerSlotContext {
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  pageSizeOptions: number[];
+  canPrev: boolean;
+  canNext: boolean;
+  prev(): void;
+  next(): void;
+  setPage(i: number): void;
+  setPageSize(n: number): void;
+}
 
 interface DefaultCtx {}
+
+interface ToolbarCtx {
+  $implicit: { globalFilter: string; setGlobalFilter: (value: string) => void; columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>; toggleColumn: (columnId: string) => void };
+  globalFilter: string;
+  setGlobalFilter: (value: string) => void;
+  columns: Array<{
+    id: string;
+    label: string;
+    visible: boolean;
+    hideable: boolean;
+  }>;
+  toggleColumn: (columnId: string) => void;
+}
 
 interface GroupBarCtx {
   $implicit: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void };
@@ -159,6 +202,20 @@ interface SelectCellCtx {
 interface DetailCtx {
   $implicit: { row: any };
   row: any;
+}
+
+interface PagerCtx {
+  $implicit: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void };
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  pageSizeOptions: number[];
+  canPrev: boolean;
+  canNext: boolean;
+  prev: () => void;
+  next: () => void;
+  setPage: (index: number) => void;
+  setPageSize: (size: number) => void;
 }
 
 interface ColHeaderCtx {
@@ -265,6 +322,11 @@ interface EditorCtx {
     }@if (!!liveAnnounce()) {
     <div class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce() }}</div>
     }@if (!disableToolbar()) {
+    @if ((toolbarTpl ?? __rozieFillMap()['toolbar'] ?? templates()?.['toolbar'])) {
+    <ng-container *ngTemplateOutlet="(toolbarTpl ?? __rozieFillMap()['toolbar'] ?? templates()?.['toolbar']); context: { $implicit: { globalFilter: globalFilterValue(), setGlobalFilter: applyGlobalFilter, columns: allLeafColumns(), toggleColumn: onToggleVisibility }, globalFilter: globalFilterValue(), setGlobalFilter: applyGlobalFilter, columns: allLeafColumns(), toggleColumn: onToggleVisibility }" />
+    } @else {
+
+
     <div class="rdt-toolbar">
       <input class="rdt-global-filter" type="text" role="searchbox" aria-label="Search table" [value]="globalFilterValue()" (input)="onGlobalFilterInput($event)" />
       
@@ -281,6 +343,8 @@ interface EditorCtx {
         </div>
       </details>
     }</div>
+
+    }
     }@if (groupable()) {
     <div class="rdt-group-bar-host">
       @if ((groupBarTpl ?? __rozieFillMap()['groupBar'] ?? templates()?.['groupBar'])) {
@@ -775,6 +839,10 @@ interface EditorCtx {
       </tbody>
     </table>
     }@if (!disablePager() && !rowsWindowed()) {
+    @if ((pagerTpl ?? __rozieFillMap()['pager'] ?? templates()?.['pager'])) {
+    <ng-container *ngTemplateOutlet="(pagerTpl ?? __rozieFillMap()['pager'] ?? templates()?.['pager']); context: { $implicit: { pageIndex: pageIndex(), pageCount: displayPageCount(), pageSize: pageSize(), pageSizeOptions: pageSizeOptionsList(), canPrev: canPrevPage(), canNext: canNextPage(), prev: onPrevPage, next: onNextPage, setPage: setPage, setPageSize: applyPageSize }, pageIndex: pageIndex(), pageCount: displayPageCount(), pageSize: pageSize(), pageSizeOptions: pageSizeOptionsList(), canPrev: canPrevPage(), canNext: canNextPage(), prev: onPrevPage, next: onNextPage, setPage: setPage, setPageSize: applyPageSize }" />
+    } @else {
+
     <div class="rdt-pagination" role="group" aria-label="Pagination">
       <button type="button" class="rdt-page-btn rdt-page-prev" [disabled]="!canPrevPage()" (click)="onPrevPage()">Prev</button>
       <span class="rdt-page-status" aria-live="polite">
@@ -788,6 +856,8 @@ interface EditorCtx {
     }
       </select>
     </div>
+
+    }
     }</div>
 
   `,
@@ -1514,11 +1584,13 @@ export class DataTable {
   viewStateChange = output<DataTableViewState>({ alias: 'view-state-change' });
   visibleRangeChange = output<DataTableVisibleRangeChangePayload>({ alias: 'visible-range-change' });
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
+  @ContentChild('toolbar', { read: TemplateRef }) toolbarTpl?: TemplateRef<ToolbarCtx>;
   @ContentChild('groupBar', { read: TemplateRef }) groupBarTpl?: TemplateRef<GroupBarCtx>;
   @ContentChild('selectAll', { read: TemplateRef }) selectAllTpl?: TemplateRef<SelectAllCtx>;
   @ContentChild('placeholder', { read: TemplateRef }) placeholderTpl?: TemplateRef<PlaceholderCtx>;
   @ContentChild('selectCell', { read: TemplateRef }) selectCellTpl?: TemplateRef<SelectCellCtx>;
   @ContentChild('detail', { read: TemplateRef }) detailTpl?: TemplateRef<DetailCtx>;
+  @ContentChild('pager', { read: TemplateRef }) pagerTpl?: TemplateRef<PagerCtx>;
   @ContentChild('colHeader', { read: TemplateRef }) colHeaderTpl?: TemplateRef<ColHeaderCtx>;
   @ContentChild('filter', { read: TemplateRef }) filterTpl?: TemplateRef<FilterCtx>;
   @ContentChild('cell', { read: TemplateRef }) cellTpl?: TemplateRef<CellCtx>;
@@ -1621,7 +1693,7 @@ export class DataTable {
 
   ngAfterContentInit() {
     if (!(globalThis as { ngDevMode?: unknown }).ngDevMode || this.__rozieSlotWarned) return;
-    const claimedByStaticRefs = [this.defaultTpl, this.groupBarTpl, this.selectAllTpl, this.placeholderTpl, this.selectCellTpl, this.detailTpl, this.colHeaderTpl, this.filterTpl, this.cellTpl, this.editorTpl].filter((t) => t != null).length;
+    const claimedByStaticRefs = [this.defaultTpl, this.toolbarTpl, this.groupBarTpl, this.selectAllTpl, this.placeholderTpl, this.selectCellTpl, this.detailTpl, this.pagerTpl, this.colHeaderTpl, this.filterTpl, this.cellTpl, this.editorTpl].filter((t) => t != null).length;
     if (this.__rozieFills().length === 0 && this.__rozieProjectedTpls().length > claimedByStaticRefs) {
       this.__rozieSlotWarned = true;
       console.warn('[ROZ750] DataTable: projected template content was found but no keyed fills were collected — did you forget to add RozieSlot to the consumer\'s imports: array?');
@@ -5071,13 +5143,18 @@ export class DataTable {
   // Global search input → funnel through table-core's setGlobalFilter so the
   // onGlobalFilterChange callback fires the echo-guarded writer. Capture the fresh local
   // value (never re-read a just-written $data key — React stale-read).
-  onGlobalFilterInput = (evt: any) => {
-    const value = evt && evt.target ? evt.target.value : '';
+  // applyGlobalFilter is the one write path: the search box and the #toolbar slot's
+  // setGlobalFilter both call it.
+  applyGlobalFilter = (value: any) => {
+    const v = value != null ? String(value) : '';
     if (this.table) {
-      this.table.setGlobalFilter(value);
+      this.table.setGlobalFilter(v);
       return;
     }
-    this.writeGlobalFilter(value);
+    this.writeGlobalFilter(v);
+  };
+  onGlobalFilterInput = (evt: any) => {
+    this.applyGlobalFilter(evt && evt.target ? evt.target.value : '');
   };
   // Per-column filter input → setColumnFilter (fresh-array funnel).
   onColumnFilterInput = (colId: any, evt: any) => {
@@ -5129,11 +5206,15 @@ export class DataTable {
     warnUnusablePageSizeOptions(__pageSizeOptions, this.pageSizeOptionsWarned);
     return pageSizeOptionsWith(__pageSizeOptions, this.pageSize());
   };
-  onPageSizeChange = (evt: any) => {
+  // applyPageSize is the one rows-per-page write path: the built-in select and the #pager
+  // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
+  applyPageSize = (size: any) => {
     if (!this.table) return;
-    const v = evt && evt.target ? evt.target.value : '';
-    const n = parseInt(v, 10);
+    const n = parseInt(String(size), 10);
     this.table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10);
+  };
+  onPageSizeChange = (evt: any) => {
+    this.applyPageSize(evt && evt.target ? evt.target.value : '');
   };
   // ── Row-selection chrome (req-7) ───────────────────────────────────────────────────
   // Detect the auto-injected leading checkbox column by its constant id (template uses
@@ -10140,7 +10221,7 @@ export class DataTable {
   static ngTemplateContextGuard(
     _dir: DataTable,
     _ctx: unknown,
-  ): _ctx is DefaultCtx | GroupBarCtx | SelectAllCtx | PlaceholderCtx | SelectCellCtx | DetailCtx | ColHeaderCtx | FilterCtx | CellCtx | EditorCtx {
+  ): _ctx is DefaultCtx | ToolbarCtx | GroupBarCtx | SelectAllCtx | PlaceholderCtx | SelectCellCtx | DetailCtx | PagerCtx | ColHeaderCtx | FilterCtx | CellCtx | EditorCtx {
     return true;
   }
 

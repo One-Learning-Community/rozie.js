@@ -11,8 +11,16 @@
       menu, no resize handle and no Columns entry).
   `ctl-sizes-b` swaps the custom table's options to [15, 30] at runtime.
   The two verb buttons prove pinColumn / toggleColumnVisibility still work on `score` (the
-  per-column disables gate only the built-in UI). Read back by data-table-chrome.spec.ts.
-  Static data, no clock.
+  per-column disables gate only the built-in UI).
+
+  `ctl-slots` swaps in a table that fills `#toolbar` and `#pager` with custom markup (a search
+  input, one toggle button per leaf column, Prev/Next/page-1/size-5 buttons and a "page X of Y"
+  readout). It shares the disableToolbar / disablePager checkboxes, so the spec can prove a
+  disable hides the region even when the slot is filled. `search-change` is counted on it so the
+  spec can prove the slot's setGlobalFilter goes through the same funnel as the built-in box.
+  The $data names avoid every slot-context key (globalFilter, columns, pageIndex, pageSize, ...):
+  on Angular a component signal with the same name shadows the slot variable.
+  Read back by data-table-chrome.spec.ts. Static data, no clock.
 -->
 
 <rozie name="DataTableChromeDemo">
@@ -62,8 +70,21 @@
   disableColumnMenu: false,
   customSizes: false,
   cityLocked: false,
+  slotted: false,
+  searchCount: 0,
+  lastSearch: '',
 }
 </data>
+
+<script>
+const onSearchChange = (payload) => {
+  $data.searchCount = $data.searchCount + 1
+  $data.lastSearch = payload ? payload.globalFilter : ''
+}
+const onCustomSearch = (apply, evt) => {
+  apply(evt && evt.target ? evt.target.value : '')
+}
+</script>
 
 <template>
 <div class="dt-chrome-demo">
@@ -73,12 +94,55 @@
     <label><input data-testid="ctl-disable-column-menu" type="checkbox" r-model="$data.disableColumnMenu" /> disableColumnMenu</label>
     <label><input data-testid="ctl-custom-sizes" type="checkbox" r-model="$data.customSizes" /> pageSizeOptions [5, 20]</label>
     <label><input data-testid="ctl-city-locked" type="checkbox" r-model="$data.cityLocked" /> city disableResize + disableHiding</label>
+    <label><input data-testid="ctl-slots" type="checkbox" r-model="$data.slotted" /> #toolbar + #pager</label>
+    <span data-testid="search-count">{{ $data.searchCount }}</span>
+    <span data-testid="last-search">{{ $data.lastSearch }}</span>
     <button data-testid="ctl-sizes-b" @click="$data.sizes = [15, 30]">pageSizeOptions [15, 30]</button>
     <button data-testid="verb-pin-score" @click="$refs.tbl.pinColumn('score', 'left')">pinColumn(score)</button>
     <button data-testid="verb-hide-score" @click="$refs.tbl.toggleColumnVisibility('score')">toggleColumnVisibility(score)</button>
   </div>
+  <!-- `key` keeps this a separate instance from the tables below on React. Without it React
+       reuses one DataTable instance across the r-if / r-else-if branches (the other five
+       targets remount), and the reused React instance keeps calling the event handlers it had
+       at its last column/data re-feed, so the newly added @search-change is not called. Both
+       are reported as found bugs (task 9 report); this fixture tests the slots. -->
   <DataTable
-    r-if="!$data.customSizes"
+    r-if="$data.slotted"
+    :key="'slotted'"
+    :data="$data.rows"
+    :columns="$data.cols"
+    :disableToolbar="$data.disableToolbar"
+    :disablePager="$data.disablePager"
+    @search-change="onSearchChange"
+  >
+    <Column field="city" header="City" />
+    <template #toolbar="{ globalFilter, setGlobalFilter, columns, toggleColumn }">
+      <div class="custom-toolbar" data-testid="custom-toolbar">
+        <input data-testid="custom-search" type="text" :value="globalFilter" @input="onCustomSearch(setGlobalFilter, $event)" />
+        <span data-testid="custom-search-value">{{ globalFilter }}</span>
+        <button
+          r-for="c in columns"
+          :key="c.id"
+          type="button"
+          :data-testid="'custom-col-' + c.id"
+          @click="toggleColumn(c.id)"
+        >{{ c.label + (c.visible ? ' on' : ' off') + (c.hideable ? '' : ' locked') }}</button>
+      </div>
+    </template>
+    <template #pager="{ pageIndex, pageCount, pageSize, pageSizeOptions, canPrev, canNext, prev, next, setPage, setPageSize }">
+      <div class="custom-pager" data-testid="custom-pager">
+        <button type="button" data-testid="custom-prev" :disabled="!canPrev" @click="prev()">back</button>
+        <span data-testid="custom-page-status">{{ 'page ' + (pageIndex + 1) + ' / ' + pageCount }}</span>
+        <button type="button" data-testid="custom-next" :disabled="!canNext" @click="next()">forward</button>
+        <button type="button" data-testid="custom-first" @click="setPage(0)">first</button>
+        <button type="button" data-testid="custom-size-5" @click="setPageSize(5)">size 5</button>
+        <span data-testid="custom-page-size">{{ pageSize }}</span>
+        <span data-testid="custom-size-options">{{ pageSizeOptions.join(',') }}</span>
+      </div>
+    </template>
+  </DataTable>
+  <DataTable
+    r-else-if="!$data.customSizes"
     ref="tbl"
     :data="$data.rows"
     :columns="$data.cols"

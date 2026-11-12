@@ -83,6 +83,32 @@ The rows-per-page select offers `pageSizeOptions` (default `[10, 25, 50, 100]`);
 
 The toolbar above the table holds the search box and the Columns menu. `disableToolbar` hides the whole toolbar (the `globalFilter` model still filters); `disableColumnMenu` hides the Columns menu and each header's ⋯ options menu but keeps the search box. Per column, `disableResize`, `disableHiding` and `disablePinning` remove that column's resize handle, its Columns-menu entry and Hide action, and its Pin actions — see [Columns](/components/data-table-columns). These options hide built-in UI only: the models and the `toggleColumnVisibility()` / `pinColumn()` handle verbs still work.
 
+To build your own toolbar or pager, fill the `#toolbar` or `#pager` slot. A filled slot replaces the whole built-in bar, and its functions take the same paths as the built-in controls, so `search-change` and `page-change` still fire. `disableToolbar` / `disablePager` hide the region whether or not the slot is filled. If the component that fills the slot is itself written in Rozie, name its data fields differently from the slot's keys (`columns`, `pageIndex`, …): in its Angular build a field with the same name hides the slot variable.
+
+```rozie
+<script>
+const onSearchInput = (setGlobalFilter, evt) => setGlobalFilter(evt.target.value)
+</script>
+
+<template>
+<DataTable :data="$data.rows">
+  <template #toolbar="{ globalFilter, setGlobalFilter, columns, toggleColumn }">
+    <input :value="globalFilter" @input="onSearchInput(setGlobalFilter, $event)" />
+    <button r-for="c in columns" :key="c.id" :disabled="!c.hideable" @click="toggleColumn(c.id)">
+      {{ c.label }}
+    </button>
+  </template>
+  <template #pager="{ pageIndex, pageCount, canPrev, canNext, prev, next }">
+    <button :disabled="!canPrev" @click="prev()">Back</button>
+    <span>{{ 'Page ' + (pageIndex + 1) + ' of ' + pageCount }}</span>
+    <button :disabled="!canNext" @click="next()">Forward</button>
+  </template>
+</DataTable>
+</template>
+```
+
+The full context lists are in the [API reference](/components/data-table-api#slots) (types `DataTableToolbarSlotContext` and `DataTablePagerSlotContext`).
+
 ## Server-side (`manual`) mode
 
 Set `manual` to flip on `manualPagination` / `manualFiltering` / `manualSorting` at once: table-core then trusts the consumer-supplied rows (it does not sort/filter/paginate them itself) and only emits the change events, so you can fetch the matching page/sort/filter slice from a server and feed it back through `:data`.
