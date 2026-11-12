@@ -82,33 +82,54 @@ for (const target of TARGETS) {
     });
 
     runnerFor(target)(`a table with data never paints the empty row while it mounts [${target}]`, async ({ page }) => {
-      // Sample every frame from navigation on, piercing shadow roots: the empty-state row must not
+      // Sample every frame from navigation on, piercing shadow roots (on Lit the demo itself is a
+      // shadow host, so `basic-a` is only reachable through them): the empty-state row must not
       // flash before the table has built its columns and rows (it did for 1-2 frames on React).
+      // Positive control: sampling runs until a record row (`tr.rdt-tr` in tbody) of table A has
+      // been seen, plus a few frames, so a sampler that never found the table cannot pass.
       await page.addInitScript(() => {
-        const w = window as unknown as { __rdtEmptySeen: number };
+        const w = window as unknown as { __rdtEmptySeen: number; __rdtRecordSeen: boolean; __rdtSampleDone: boolean };
         w.__rdtEmptySeen = 0;
-        const count = (root: Document | ShadowRoot): number => {
-          let n = root.querySelectorAll('tr.rdt-empty').length;
+        w.__rdtRecordSeen = false;
+        w.__rdtSampleDone = false;
+        type Root = Document | ShadowRoot | Element;
+        const shadowOf = (el: Element): ShadowRoot | null =>
+          (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot ?? null;
+        // Every match of `sel` under `root`, descending into open shadow roots.
+        const findAll = (root: Root, sel: string, out: Element[] = []): Element[] => {
+          out.push(...Array.from(root.querySelectorAll(sel)));
           for (const el of Array.from(root.querySelectorAll('*'))) {
-            const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
-            if (sr) n += count(sr);
+            const sr = shadowOf(el);
+            if (sr) findAll(sr, sel, out);
           }
-          return n;
+          return out;
         };
-        let frames = 0;
+        const started = performance.now();
+        let framesAfterRecord = 0;
         const tick = () => {
           // Table A has data from the start (table B is the deliberately empty one).
-          const a = document.querySelector('[data-testid="basic-a"]');
-          const host = a && (a.querySelector('*') as (Element & { shadowRoot?: ShadowRoot | null }) | null);
-          const n = a ? a.querySelectorAll('tr.rdt-empty').length + (host && host.shadowRoot ? count(host.shadowRoot) : 0) : 0;
-          w.__rdtEmptySeen = Math.max(w.__rdtEmptySeen, n);
-          if (++frames < 120) requestAnimationFrame(tick);
+          const a = findAll(document, '[data-testid="basic-a"]')[0];
+          if (a) {
+            w.__rdtEmptySeen = Math.max(w.__rdtEmptySeen, findAll(a, 'tr.rdt-empty').length);
+            if (findAll(a, 'tbody tr.rdt-tr').length > 0) w.__rdtRecordSeen = true;
+          }
+          if (w.__rdtRecordSeen) framesAfterRecord++;
+          if (framesAfterRecord >= 10 || performance.now() - started > 15_000) {
+            w.__rdtSampleDone = true;
+            return;
+          }
+          requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       });
       await open(page, target);
-      await page.waitForTimeout(500);
-      expect(await page.evaluate(() => (window as unknown as { __rdtEmptySeen: number }).__rdtEmptySeen)).toBe(0);
+      await page.waitForFunction(() => (window as unknown as { __rdtSampleDone: boolean }).__rdtSampleDone === true, null, { timeout: 20_000 });
+      const seen = await page.evaluate(() => {
+        const w = window as unknown as { __rdtEmptySeen: number; __rdtRecordSeen: boolean };
+        return { empty: w.__rdtEmptySeen, record: w.__rdtRecordSeen };
+      });
+      expect(seen.record).toBe(true);
+      expect(seen.empty).toBe(0);
     });
 
     runnerFor(target)(`a search that matches nothing shows the empty row, flat and grouped [${target}]`, async ({ page }) => {

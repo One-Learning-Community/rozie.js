@@ -58,6 +58,9 @@
   // a row of drop-ins must commit EXACTLY once per Enter, never twice.
   lastRowCommit: '',
   rowCommitCount: 0,
+  // C14: a partial labels object; the #editor scope must carry the table's MERGED labels
+  // (this key, plus the English defaults for every other key) — read back by the hidden probe.
+  tableLabels: { invalidValue: 'Valor no válido' },
 }
 </data>
 
@@ -99,6 +102,7 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
       r-model:data="$data.rows"
       @cell-edit-commit="onCellEditCommit($event)"
       @row-edit-commit="onRowEditCommit($event)"
+      :labels="$data.tableLabels"
     >
       <!-- editor='custom' routes all three columns through the #editor scoped slot. -->
       <Column field="name"      header="Name"    :editable="true" editor="custom" />
@@ -120,7 +124,9 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
            makes the contract shadow-safe on Lit without any piercing. A consumer who omits it
            gets an editor that opens but never takes focus, on EVERY target. This demo omitted
            it, which is why deferred-items 63-01 read as a Lit-only auto-focus gap. -->
-      <template #editor="{ columnId, column, row, value, commit, cancel, autofocus, columnLabel }">
+      <template #editor="{ columnId, column, row, value, commit, cancel, autofocus, columnLabel, labels }">
+        <!-- C14 probe: the scope's `labels` is the table's resolved labels object. -->
+        <span hidden data-testid="editor-labels-probe">{{ labels.invalidValue }}|{{ labels.pageStatus(2, 5) }}</span>
         <EditorText
           r-if="columnId === 'name'"
           :columnId="columnId"

@@ -351,6 +351,9 @@ for (const target of TARGETS) {
     // ── EditorText (name): F2 on cell (0,0) routes to the #editor slot → EditorText mounts.
     await openCustomEditor(page, 'input.rdt-cell-editor[data-editing-cell]', 0, 0);
     const nameEditor = mount.locator('input.rdt-cell-editor[data-editing-cell]');
+    // C14: the #editor scope carries the table's resolved labels — the demo's partial
+    // `labels` key (invalidValue) merged over the English defaults (pageStatus).
+    await expect(mount.getByTestId('editor-labels-probe')).toHaveText('Valor no válido|Page 2 of 5');
     await nameEditor.fill('Zeta');
     await nameEditor.press('Enter');
     // The commit drives the model write-back: the readout carries the new value and the

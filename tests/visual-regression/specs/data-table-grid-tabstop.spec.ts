@@ -89,12 +89,8 @@ for (const target of TARGETS) {
   runnerFor(target)(`data-table-grid-tabstop [${target}]: B-06 the active row stays rendered when the viewport scrolls it away`, async ({ page }) => {
     await page.goto(`/?example=DataTableVirtualGrid&target=${target}`);
     await expect(page.getByTestId('rozie-mount').locator('table[role="grid"]').first()).toBeVisible({ timeout: 15_000 });
-    // The row window paints a frame or two after the table is visible (React commits the
-    // table first), so retry the focus until the cell exists and holds it.
-    await expect.poll(async () => {
-      await focusGridCell(page, '[data-grid-cell][data-row="0"][data-col-index="0"]');
-      return focusedCell(page);
-    }, { timeout: 5_000 }).toBe('0,0');
+    await focusGridCell(page, '[data-grid-cell][data-row="0"][data-col-index="0"]');
+    await expect.poll(async () => focusedCell(page), { timeout: 5_000 }).toBe('0,0');
 
     // Scroll the row window far past row 0, without touching the keyboard.
     await page.evaluate(() => {
@@ -122,13 +118,8 @@ for (const target of TARGETS) {
     await page.goto(`/?example=DataTableColumnVirtual&target=${target}`);
     await expect(page.getByTestId('rozie-mount').locator('table[role="grid"]').first()).toBeVisible({ timeout: 15_000 });
     // A LEAF header cell, column 1. The thead is: group-header row, LEAF row, filter row.
-    // The column window paints a frame or two after the table is visible (the post-mount
-    // double-rAF first-window bump; React commits the table before it), so retry the focus
-    // until the cell exists and holds it rather than focusing once.
-    await expect.poll(async () => {
-      await focusGridCell(page, 'thead tr:nth-child(2) [data-grid-cell][data-col-index="1"]');
-      return (await focusedCell(page)) ?? '';
-    }, { timeout: 5_000 }).toMatch(/,1$/);
+    await focusGridCell(page, 'thead tr:nth-child(2) [data-grid-cell][data-col-index="1"]');
+    await expect.poll(async () => focusedCell(page), { timeout: 5_000 }).toMatch(/,1$/);
     const headerRow = ((await focusedCell(page)) || '').split(',')[0];
 
     await page.keyboard.press('End');

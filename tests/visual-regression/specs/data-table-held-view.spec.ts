@@ -907,6 +907,55 @@ for (const target of TARGETS) {
     });
   }
 
+  // C12: a rule swap is a view change only while the rule is in use. title is unsorted, so
+  // swapping its sortingFn neither turns the page nor releases a held view; once title is
+  // sorted, the same swap returns to page 1. The sort click afterwards proves the swap landed.
+  for (const hold of [true, false]) {
+    const mode = hold ? 'hold' : 'live';
+    runnerFor(target)(`data-table-held-view [${target}]: (rc-a/${mode}) an inactive sortingFn swap keeps page 2`, async ({ page }) => {
+      await gotoDemo(page, target);
+      await toPageTwo(page, hold);
+      await clickTestId(page, 'title-sort-length');
+      for (let i = 0; i < 3; i++) {
+        await settleFrames(page, 3);
+        expect(await pageModel(page)).toEqual({ pageIndex: 1, pageSize: 3 });
+        expect(await visibleIds(page)).toEqual(['4', '5', '6']);
+      }
+      // Title lengths: Zed 3, Beta 4, Alpha/Gamma/Delta 5, Epsilon 7 (ties keep source order).
+      await clickTestId(page, 'sort-title');
+      await expect.poll(async () => visibleIds(page), { timeout: 10_000 }).toEqual(['6', '2', '1']);
+      expect((await pageModel(page))?.pageIndex).toBe(0);
+    });
+
+    runnerFor(target)(`data-table-held-view [${target}]: (rc-b/${mode}) an active sortingFn swap returns to page 1`, async ({ page }) => {
+      await gotoDemo(page, target);
+      if (!hold) {
+        await clickTestId(page, 'hold-off');
+        await expect.poll(async () => (await viewState(page))?.held, { timeout: 10_000 }).toBe(false);
+      }
+      await clickTestId(page, 'sort-title');
+      await clickTestId(page, 'next-page');
+      // Title asc: Alpha, Beta, Delta | Epsilon, Gamma, Zed.
+      await expect.poll(async () => visibleIds(page), { timeout: 10_000 }).toEqual(['5', '3', '6']);
+      expect(await pageModel(page)).toEqual({ pageIndex: 1, pageSize: 3 });
+      await clickTestId(page, 'title-sort-length');
+      await expect.poll(async () => (await pageModel(page))?.pageIndex, { timeout: 10_000 }).toBe(0);
+      await expect.poll(async () => visibleIds(page), { timeout: 10_000 }).toEqual(['6', '2', '1']);
+    });
+  }
+
+  runnerFor(target)(`data-table-held-view [${target}]: (rc-c) an inactive sortingFn swap keeps the held view`, async ({ page }) => {
+    await gotoDemo(page, target);
+    await holdEditedOwner(page);
+    await expect.poll(async () => viewState(page), { timeout: 10_000 }).toEqual({ held: true, filterMismatches: 1, sortMismatches: 0 });
+    await clickTestId(page, 'title-sort-length');
+    for (let i = 0; i < 3; i++) {
+      await settleFrames(page, 3);
+      expect(await visibleIds(page)).toEqual(['1', '4']);
+      expect(await viewState(page)).toEqual({ held: true, filterMismatches: 1, sortMismatches: 0 });
+    }
+  });
+
   // #2: an editor opened through the editCell verb in 'table' interaction mode follows its
   // record across a re-sort, and its commit writes to that record. The sort button is
   // dispatched (no focus move), so the editor is not blurred-and-committed by the click.
