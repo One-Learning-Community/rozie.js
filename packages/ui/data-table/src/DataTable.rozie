@@ -2392,18 +2392,18 @@ $expose({
      region announcing the "N of M cells pasted" summary after a TSV paste / drag-fill. A
      SEPARATE node from the validation region (different semantics + lifetime). Gated
      `r-if="!!$data.pasteAnnounce"` so a table that never pasted emits nothing (byte-identical-off). -->
-<div class="rdt-sr-live rdt-sr-paste" data-testid="paste-announce" role="status" aria-live="polite" aria-atomic="true" r-if="!!$data.pasteAnnounce">{{ $data.pasteAnnounce }}</div>
+<div class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce role="status" aria-live="polite" aria-atomic="true" r-if="!!$data.pasteAnnounce">{{ $data.pasteAnnounce }}</div>
 <!-- B-10: cell-range selection aria-live region. Range selection previously had NO accessible
      surface at all — no aria-selected on the cells and no announcement — so a screen-reader
      user extending a rectangle with Shift+Arrow got silence and could not tell what was
      selected before invoking a destructive Cut/Delete over it. -->
-<div class="rdt-sr-live rdt-sr-range" data-testid="range-announce" role="status" aria-live="polite" aria-atomic="true" r-if="!!$data.rangeAnnounce">{{ $data.rangeAnnounce }}</div>
+<div class="rdt-sr-live rdt-sr-range" data-rdt-range-announce role="status" aria-live="polite" aria-atomic="true" r-if="!!$data.rangeAnnounce">{{ $data.rangeAnnounce }}</div>
 <!-- Sort/filter aria-live region (#14): a visually-hidden polite status region announcing
      sort + filter changes (silent reorders/removals are otherwise invisible to a screen
      reader). SEPARATE node from the validation + paste regions (different semantics). Gated
      `r-if="!!$data.liveAnnounce"` so a never-sorted/never-filtered table emits nothing
      (byte-identical-off). Fed by the lazy sort/filter $watch (no spurious mount announce). -->
-<div class="rdt-sr-live rdt-sr-sortfilter" data-testid="sortfilter-announce" role="status" aria-live="polite" aria-atomic="true" r-if="!!$data.liveAnnounce">{{ $data.liveAnnounce }}</div>
+<div class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce role="status" aria-live="polite" aria-atomic="true" r-if="!!$data.liveAnnounce">{{ $data.liveAnnounce }}</div>
 <!-- Global search (req-5) — bound, value-driven (NOT eval'd). Narrows all columns. -->
 <div class="rdt-toolbar">
   <input
@@ -3058,7 +3058,7 @@ $expose({
           r-if="isFillHandleCell(wr.vi.index, colIndexOf(wr.row, cell))"
           class="rdt-fill-handle"
           data-fill-handle
-          data-testid="fill-handle"
+          data-rdt-fill-handle
           aria-hidden="true"
           @pointerdown="onFillHandlePointerDown($event)"
         ></span>
@@ -3611,7 +3611,7 @@ $expose({
           r-if="isFillHandleCell(rowIndexOf(row), colIndexOf(row, cell))"
           class="rdt-fill-handle"
           data-fill-handle
-          data-testid="fill-handle"
+          data-rdt-fill-handle
           aria-hidden="true"
           @pointerdown="onFillHandlePointerDown($event)"
         ></span>

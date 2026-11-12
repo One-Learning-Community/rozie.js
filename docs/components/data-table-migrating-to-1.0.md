@@ -24,6 +24,8 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `<Column :expandable="true">` / `expandable: true` in a `columns` entry | (delete it) | Per-column only; the table-level `expandable` prop stays. |
 | `:groupable="false"` on a `<Column>` | `:disableGrouping="true"` | Per-column only; the table-level `groupable` prop stays. In a `columns` entry: `groupable: false` becomes `disableGrouping: true`. |
 | `ref(null)` / `useState(null)` for a bound `expanded` or `grouping`, and `=== null` checks on them | `ref({})` / `ref([])`, and compare to the empty value | `expanded` defaults to `{}` and `grouping` to `[]`; the callback types lose `\| null`. See "`expanded` and `grouping` default to empty values" below. |
+| `getByTestId('paste-announce')` / `[data-testid="paste-announce"]` | `[data-rdt-paste-announce]` | Same for `range-announce`, `sortfilter-announce` and `fill-handle` (`[data-rdt-range-announce]`, `[data-rdt-sortfilter-announce]`, `[data-rdt-fill-handle]`). See "Test ids become `data-rdt-*`" below. |
+| `.rdt-*` selectors outside `.rdt-th`, `.rdt-tr`, `.rdt-td`, `.rdt-toolbar`, `.rdt-pagination` | a supported hook or a `--rozie-data-table-*` token | Only seven class hooks are supported now; see "Class hooks" below. |
 
 ## Behavior changes
 
@@ -266,6 +268,29 @@ const grouping = ref([])
 ```
 
 Grouping still auto-expands its subtrees until the first toggle. An empty, untouched `expanded` counts as untouched, so a bound `expanded` of `{}` with grouping active auto-expands the groups until the user toggles one (before, a bound `{}` meant all collapsed). Call `collapseAll()` after mount to start collapsed.
+
+### Test ids become `data-rdt-*`
+
+**What changed.** The five `data-testid` attributes in the table's own DOM are now valueless `data-rdt-*` attributes: `paste-announce` becomes `data-rdt-paste-announce`, `range-announce` becomes `data-rdt-range-announce`, `sortfilter-announce` becomes `data-rdt-sortfilter-announce`, and `fill-handle` (rendered in two places) becomes `data-rdt-fill-handle`. The table renders no `data-testid` any more.
+
+**Why.** A test id in a library's production DOM can collide with the app's own test-id conventions, and these were never documented.
+
+**Who is affected.** Tests (Playwright, Testing Library, Cypress) that selected those test ids, usually to read the announcement text.
+
+```ts
+// before
+await page.getByTestId('range-announce').textContent()
+// after
+await page.locator('[data-rdt-range-announce]').textContent()
+```
+
+### Class hooks
+
+**What changed.** The docs no longer promise that every `.rdt-*` class is stable. Seven hooks are supported: `.rozie-data-table-wrap` (component root), `.rozie-data-table` (the `<table>`), `.rdt-th` (header cell), `.rdt-tr` (row), `.rdt-td` (body cell), `.rdt-toolbar` and `.rdt-pagination`. Every other `.rdt-*` class is internal. Nothing was renamed in this release.
+
+**Why.** Freezing every internal class would block internal changes after 1.0. Seven hooks cover the structure the tokens cannot reach, and the `--rozie-data-table-*` tokens remain the primary theming surface.
+
+**Who is affected.** Stylesheets and tests selecting other `.rdt-*` classes. They still work today, but may break in any release.
 
 ### Unknown column options warn in development
 

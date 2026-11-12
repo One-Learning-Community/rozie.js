@@ -258,11 +258,11 @@ interface EditorCtx {
     @if (!!invalidMsg()) {
     <div class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true">{{ invalidMsg() }}</div>
     }@if (!!pasteAnnounce()) {
-    <div class="rdt-sr-live rdt-sr-paste" data-testid="paste-announce" role="status" aria-live="polite" aria-atomic="true">{{ pasteAnnounce() }}</div>
+    <div class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true">{{ pasteAnnounce() }}</div>
     }@if (!!rangeAnnounce()) {
-    <div class="rdt-sr-live rdt-sr-range" data-testid="range-announce" role="status" aria-live="polite" aria-atomic="true">{{ rangeAnnounce() }}</div>
+    <div class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true">{{ rangeAnnounce() }}</div>
     }@if (!!liveAnnounce()) {
-    <div class="rdt-sr-live rdt-sr-sortfilter" data-testid="sortfilter-announce" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce() }}</div>
+    <div class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce() }}</div>
     }<div class="rdt-toolbar">
       <input class="rdt-global-filter" type="text" role="searchbox" aria-label="Search table" [value]="globalFilterValue()" (input)="onGlobalFilterInput($event)" />
       
@@ -523,7 +523,7 @@ interface EditorCtx {
     }
             </span>
     }@if (isFillHandleCell(wr.vi.index, colIndexOf(wr.row, cell))) {
-    <span class="rdt-fill-handle" data-fill-handle="" data-testid="fill-handle" aria-hidden="true" (pointerdown)="onFillHandlePointerDown($event)"></span>
+    <span class="rdt-fill-handle" data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" (pointerdown)="onFillHandlePointerDown($event)"></span>
     }</td>
     }
           
@@ -746,7 +746,7 @@ interface EditorCtx {
     }
             </span>
     }@if (isFillHandleCell(rowIndexOf(row), colIndexOf(row, cell))) {
-    <span class="rdt-fill-handle" data-fill-handle="" data-testid="fill-handle" aria-hidden="true" (pointerdown)="onFillHandlePointerDown($event)"></span>
+    <span class="rdt-fill-handle" data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" (pointerdown)="onFillHandlePointerDown($event)"></span>
     }</td>
     }
         </tr>

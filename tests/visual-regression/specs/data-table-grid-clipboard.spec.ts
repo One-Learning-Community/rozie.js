@@ -78,7 +78,7 @@ async function activeCellCoords(
 async function readoutText(page: Page, testid: string): Promise<string> {
   return page.evaluate((id) => {
     const find = (root: Document | ShadowRoot): Element | null => {
-      const direct = root.querySelector(`[data-testid="${id}"]`);
+      const direct = root.querySelector(/^(paste|range|sortfilter)-announce$/.test(id) ? `[data-rdt-${id}]` : `[data-testid="${id}"]`);
       if (direct) return direct;
       for (const el of Array.from(root.querySelectorAll('*'))) {
         const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;

@@ -1166,6 +1166,8 @@ export const EXAMPLES = [
   'DataTableTableAbsIndex',
   // 1.0 surface freeze §3 — search-change / column-filter-change fixture (data-table-filter-events.spec.ts).
   'DataTableFilterEvents',
+  // 1.0 surface freeze §6 — data-rdt-* attributes (data-table-rdt-attrs.spec.ts); behavioral-only.
+  'DataTableRdtAttrs',
   // Phase 63 Wave-8 (C2 LOCKED: land + treegrid semantics) — the treegrid RED-first
   // fixture (loader → examples/demos/DataTableGroupTreegridDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). A grid (interactionMode=
@@ -1933,6 +1935,7 @@ export const LIT_TAGS: Record<Example, string> = {
   // 'rozie-data-table-table-abs-index-demo' = kebab of DataTableTableAbsIndexDemo.
   DataTableTableAbsIndex: 'rozie-data-table-table-abs-index',
   DataTableFilterEvents: 'rozie-data-table-filter-events',
+  DataTableRdtAttrs: 'rozie-data-table-rdt-attrs',
   // Phase 63 wave-8 treegrid — '-demo' appended on Lit →
   // 'rozie-data-table-group-treegrid-demo' = kebab of DataTableGroupTreegridDemo.
   DataTableGroupTreegrid: 'rozie-data-table-group-treegrid',
@@ -2482,6 +2485,7 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   DataTableSticky: {},
   DataTableBorders: {},
   DataTableRangeFill: {},
+  DataTableRdtAttrs: {},
   EventOptions: {},
   // Phase 49 grid-probe — self-contained ($data only: interactionMode='grid' +
   // the active-cell index pair). No parent-supplied props.

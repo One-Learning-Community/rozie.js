@@ -573,7 +573,7 @@ async function virtualRenderedRows(
 
 /** Read the readout testid's trimmed text (shadow-pierced), '' when absent. */
 async function readoutText(page: Page, testid: string): Promise<string> {
-  return (await page.evaluate(deepQuerySelectorFirstTextInPage, `[data-testid="${testid}"]`)) ?? '';
+  return (await page.evaluate(deepQuerySelectorFirstTextInPage, /^(paste|range|sortfilter)-announce$/.test(testid) ? `[data-rdt-${testid}]` : `[data-testid="${testid}"]`)) ?? '';
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -1096,7 +1096,7 @@ for (const target of TARGETS) {
     // The range is announced in its own polite live region (separate from the paste region so
     // a selection move cannot clobber an unheard paste/validation message).
     await expect
-      .poll(async () => mount.getByTestId('range-announce').textContent(), { timeout: 10_000 })
+      .poll(async () => mount.locator('[data-rdt-range-announce]').textContent(), { timeout: 10_000 })
       .toBe('2 rows by 2 columns selected, 4 cells');
 
     // getSelectedRange() returns the integer index pairs (no DOM node, no row data).

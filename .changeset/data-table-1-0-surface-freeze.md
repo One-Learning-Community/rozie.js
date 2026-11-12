@@ -277,6 +277,41 @@ const isGrouped = computed(() => grouping.value.length > 0)
 
 React: `const [grouping, setGrouping] = useState<string[]>([])` and `<DataTable grouping={grouping} onGroupingChange={setGrouping} />`; the callback now receives `string[]`, not `string[] | null`.
 
+### `data-testid` in the table's own DOM becomes `data-rdt-*`
+
+Five elements the table renders carried a `data-testid`. They now carry a valueless `data-rdt-*` attribute instead, and the table's own DOM has no `data-testid` at all:
+
+| Before | After |
+| --- | --- |
+| `data-testid="paste-announce"` | `data-rdt-paste-announce` |
+| `data-testid="range-announce"` | `data-rdt-range-announce` |
+| `data-testid="sortfilter-announce"` | `data-rdt-sortfilter-announce` |
+| `data-testid="fill-handle"` (two places) | `data-rdt-fill-handle` |
+
+**Why:** a `data-testid` baked into a library's production DOM collides with the consuming app's own test-id conventions (and its test-id attribute configuration), and it was never documented. A library-prefixed attribute cannot collide.
+
+**Who is affected:** anyone whose tests selected one of those test ids, for example to read the live-region announcement text.
+
+Before:
+
+```ts
+await page.getByTestId('range-announce').textContent()
+screen.getByTestId('paste-announce')
+```
+
+After:
+
+```ts
+await page.locator('[data-rdt-range-announce]').textContent()
+container.querySelector('[data-rdt-paste-announce]')
+```
+
+### The supported class hooks are narrowed to seven
+
+The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name was stable. That promise is narrowed to the seven hooks the docs now list: `.rozie-data-table-wrap` (component root), `.rozie-data-table` (the `<table>`), `.rdt-th` (header cell), `.rdt-tr` (row), `.rdt-td` (body cell), `.rdt-toolbar` and `.rdt-pagination`. Every other `.rdt-*` class is internal and may be renamed or removed in any release. No class was renamed in this release. The `--rozie-data-table-*` tokens are the primary theming surface.
+
+**Who is affected:** stylesheets or tests that target `.rdt-*` classes outside the seven. Move to a supported hook or a token, or pin the exact version.
+
 ## Added
 
 - The `editor` column option accepts `'date'`: a built-in native `<input type="date">` that commits an ISO `YYYY-MM-DD` string. Before, `editor="date"` warned and fell back to a text input, and the date input was only reachable through `editor="custom"` plus the `EditorDate` drop-in (which still works).

@@ -1,0 +1,53 @@
+<!--
+  DataTableRdtAttrsDemo.rozie — 1.0 surface freeze §6 fixture.
+
+  A plain editable grid with no slots, so the table's own DOM carries no `data-testid`. The
+  spec drives a range selection (range announce + fill handle), Delete (paste/clear announce)
+  and a sort (sort/filter announce) and asserts the four `data-rdt-*` attributes appear and
+  no `data-testid` exists inside the table root. Static data, no clock.
+-->
+
+<rozie name="DataTableRdtAttrsDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+  Column: '../../packages/ui/data-table/src/Column.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [
+    { id: 1, label: 'Row 1', score: 50 },
+    { id: 2, label: 'Row 2', score: 90 },
+    { id: 3, label: 'Row 3', score: 10 },
+    { id: 4, label: 'Row 4', score: 70 },
+  ],
+}
+</data>
+
+<script>
+const callSortScore = () => {
+  const api = $refs.dt
+  if (api && api.sortColumn) api.sortColumn('score', true)
+}
+</script>
+
+<template>
+<div class="dt-rdt-attrs-demo">
+  <button type="button" data-testid="call-sort-score" @click="callSortScore">sort score desc</button>
+  <div data-testid="grid-table">
+    <DataTable ref="dt" interactionMode="grid" :data="$data.rows">
+      <Column field="label" header="Label" :editable="true" />
+      <Column field="score" header="Score" :editable="true" />
+    </DataTable>
+  </div>
+</div>
+</template>
+
+<style>
+.dt-rdt-attrs-demo { font-family: system-ui, sans-serif; padding: 1rem; width: 460px; }
+</style>
+
+</rozie>

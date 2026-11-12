@@ -39,8 +39,25 @@ Wrap the component when you need a hook of your own:
 The same rule governs the drop-in editors and filters, and it is why a prop a drop-in does
 not declare cannot be passed through to it — `autofocus` on `<EditorSelect>` reaches the
 component only because `EditorSelect` declares an `autofocus` prop, not by fallthrough.
-Style the table through the [public tokens](/components/data-table-theming) or the stable
-`.rozie-data-table*` / `.rdt-*` class names rather than an injected `class`.
+Style the table through the [public tokens](/components/data-table-theming) — the primary
+theming surface — rather than an injected `class`. For structure those tokens do not cover,
+seven class hooks are supported and stable; every other `.rdt-*` class is internal and may
+change in any release:
+
+| Hook | Element |
+| --- | --- |
+| `.rozie-data-table-wrap` | component root |
+| `.rozie-data-table` | the `<table>` |
+| `.rdt-th` | header cell |
+| `.rdt-tr` | row (header and body) |
+| `.rdt-td` | body cell |
+| `.rdt-toolbar` | toolbar region |
+| `.rdt-pagination` | pager region |
+
+The table's own DOM carries no `data-testid`. Four attributes mark its live regions and the
+fill handle, for tests and assistive-technology tooling: `data-rdt-paste-announce`,
+`data-rdt-range-announce`, `data-rdt-sortfilter-announce` and `data-rdt-fill-handle`
+(valueless, present only while the element renders).
 
 ## Models (the twelve two-way slices)
 
