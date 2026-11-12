@@ -459,7 +459,7 @@ import Popover from '@rozie-ui/popover-vue';
 
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, onUpdated, provide, ref, watch } from 'vue';
 
-import { resolveLabels } from './helpers/labels';
+import { LABEL_KEYS, resolveLabels } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -541,7 +541,7 @@ const props = withDefaults(
      */
     pageSizeOptions?: any[];
     /**
-     * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
+     * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Binding a new object updates the text in place, without a remount; on Vue, Svelte and Solid a key changed in place on a reactive object also updates it, while React, Angular and Lit need a new object. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
      * @example
      * <DataTable :data="rows" :labels="labels" />
      */
@@ -1119,11 +1119,21 @@ let expandedTouched = false;
 // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
 // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
 let labelsLastInput: any = undefined;
+let labelsLastValues: any[] = [];
 let labelsLastResolved: any = null;
 const labelsFor = () => {
   const input = props.labels;
-  if (labelsLastResolved === null || input !== labelsLastInput) {
+  const src = input != null && typeof input === 'object' ? input : null;
+  let changed = labelsLastResolved === null || input !== labelsLastInput;
+  const values: any[] = [];
+  for (let i = 0; i < LABEL_KEYS.length; i++) {
+    const v = src ? src[LABEL_KEYS[i]] : undefined;
+    values.push(v);
+    if (!changed && v !== labelsLastValues[i]) changed = true;
+  }
+  if (changed) {
     labelsLastInput = input;
+    labelsLastValues = values;
     labelsLastResolved = resolveLabels(input);
   }
   return labelsLastResolved;

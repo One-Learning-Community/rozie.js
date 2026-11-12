@@ -7,6 +7,7 @@
   The swap must update the text in place (no remount) — the spec captures a DOM node before a
   swap and checks it is still connected after.
 
+  `ctl-mutate-prev` sets `prev` on the CURRENT labels object in place (same identity).
   `call-sort-score` / `call-clear-sort` drive the sort through the handle so the sort/filter
   live region speaks (`labels.sorted` / `labels.sortCleared`).
   The label objects live in the script (Angular templates reject inline arrow functions).
@@ -74,6 +75,9 @@ const second = {
 const useSpanish = () => { $data.labels = spanish }
 const useSecond = () => { $data.labels = second }
 const useNone = () => { $data.labels = null }
+// Mutates ONE key of the current labels object in place (same identity). Vue/Svelte/Solid track
+// the key; React/Angular/Lit need a new object (see the labels prop docs).
+const mutatePrev = () => { if ($data.labels) $data.labels.prev = 'Atrás' }
 const callSortScore = () => { $refs.tbl.sortColumn('score', true) }
 const callClearSort = () => { $refs.tbl.clearSorting() }
 </script>
@@ -84,6 +88,7 @@ const callClearSort = () => { $refs.tbl.clearSorting() }
     <button type="button" data-testid="ctl-es" @click="useSpanish">Spanish</button>
     <button type="button" data-testid="ctl-alt" @click="useSecond">Second</button>
     <button type="button" data-testid="ctl-none" @click="useNone">None</button>
+    <button type="button" data-testid="ctl-mutate-prev" @click="mutatePrev">Mutate prev</button>
     <button type="button" data-testid="call-sort-score" @click="callSortScore">sort score desc</button>
     <button type="button" data-testid="call-clear-sort" @click="callClearSort">clear sort</button>
   </div>

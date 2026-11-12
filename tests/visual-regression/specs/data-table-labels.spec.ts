@@ -16,6 +16,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *     English; the sort live region speaks `labels.sorted` / `labels.sortCleared`.
  *   - Swapping in a second object changes the text in place: DOM nodes captured before the swap
  *     are still connected after it (no remount).
+ *   - Mutating one key of the same object in place updates the text (the per-key cache compare).
+ *     Angular does not see an in-place change to an input that keeps its identity, so there the
+ *     case asserts the documented path instead: a new object.
  *
  * DOM assertions only (no PNG baseline). Playwright locators pierce Lit's open shadow root.
  */
@@ -119,6 +122,27 @@ for (const target of TARGETS) {
       await expect.poll(() => text(page, '.rdt-page-status')).toBe('Page 1 of 2');
       expect(await text(page, '.rdt-colvis-summary')).toBe('Columns');
       expect(await status!.evaluate((el) => el.isConnected)).toBe(true);
+    });
+
+    runnerFor(target)(`mutating one key of the same labels object in place updates the text [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('ctl-es').click();
+      await expect.poll(() => text(page, '.rdt-page-prev')).toBe('Anterior');
+      const prev = await page.locator('.rdt-page-prev').first().elementHandle();
+      await page.getByTestId('ctl-mutate-prev').click();
+      if (target === 'angular') {
+        // Angular: the DataTable input keeps its identity, so an in-place key change is not
+        // seen (documented: pass a new object on React/Angular/Lit). A new object still works.
+        await expect.poll(() => text(page, '.rdt-page-prev')).toBe('Anterior');
+        await page.getByTestId('ctl-alt').click();
+        await expect.poll(() => text(page, '.rdt-page-prev')).toBe('Back');
+        expect(await prev!.evaluate((el) => el.isConnected)).toBe(true);
+        return;
+      }
+      await expect.poll(() => text(page, '.rdt-page-prev')).toBe('Atrás');
+      // The other keys of the same object are unchanged, and the button was not remounted.
+      expect(await text(page, '.rdt-page-next')).toBe('Siguiente');
+      expect(await prev!.evaluate((el) => el.isConnected)).toBe(true);
     });
   });
 }

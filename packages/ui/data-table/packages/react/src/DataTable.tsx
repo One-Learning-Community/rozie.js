@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { clsx, parseInlineStyle, rozieAttr, rozieContext, rozieDisplay, useControllableState } from '@rozie/runtime-react';
 import './DataTable.css';
 import Popover from '@rozie-ui/popover-react';
-import { resolveLabels } from './helpers/labels';
+import { LABEL_KEYS, resolveLabels } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -338,7 +338,7 @@ interface DataTableProps {
    */
   pageSizeOptions?: any[];
   /**
-   * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
+   * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Binding a new object updates the text in place, without a remount; on Vue, Svelte and Solid a key changed in place on a reactive object also updates it, while React, Angular and Lit need a new object. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
    * @example
    * <DataTable data={rows} labels={labels} />
    */
@@ -605,6 +605,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const reportedActiveCell = useRef<any>(null);
   const labelsLastResolved = useRef<any>(null);
   const labelsLastInput = useRef<any>(undefined);
+  const labelsLastValues = useRef<any[]>([]);
   const selectAllBox = useRef<any>(null);
   const rangeCommitIntent = useRef(false);
   const fillDragMove = useRef<any>(null);
@@ -1074,8 +1075,17 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
 
   function labelsFor() {
     const input = props.labels;
-    if (labelsLastResolved.current === null || input !== labelsLastInput.current) {
+    const src = input != null && typeof input === 'object' ? input : null;
+    let changed = labelsLastResolved.current === null || input !== labelsLastInput.current;
+    const values: any[] = [];
+    for (let i = 0; i < LABEL_KEYS.length; i++) {
+      const v = src ? src[LABEL_KEYS[i]] : undefined;
+      values.push(v);
+      if (!changed && v !== labelsLastValues.current[i]) changed = true;
+    }
+    if (changed) {
       labelsLastInput.current = input;
+      labelsLastValues.current = values;
       labelsLastResolved.current = resolveLabels(input);
     }
     return labelsLastResolved.current;

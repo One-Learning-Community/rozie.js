@@ -354,7 +354,7 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
     </template>
   </DataTable>
   ```
-- A `labels` prop replaces the text the table renders on its own: the search box, the Columns menu, header menu items, button and checkbox names, the pager, and the screen-reader announcements. Pass any subset; keys you leave out (or set to `null`) keep the English default. Text that carries a number or a name is a function, so a translation can change the word order. Swapping the `labels` object updates the text in place, without remounting the table. Text inside your own slots (a filled `#toolbar` or `#pager`, `#cell`, …) is yours and is not touched. There are no bundled locale packs.
+- A `labels` prop replaces the text the table renders on its own: the search box, the Columns menu, header menu items, button and checkbox names, the pager, and the screen-reader announcements. Pass any subset; keys you leave out (or set to `null`) keep the English default. Text that carries a number or a name is a function, so a translation can change the word order. Binding a new `labels` object updates the text in place, without remounting the table. On Vue, Svelte and Solid a key changed in place on a reactive labels object also updates it; on React, Angular and Lit pass a new object. Text inside your own slots (a filled `#toolbar` or `#pager`, `#cell`, …) is yours and is not touched. There are no bundled locale packs.
 
   The types `DataTableLabels` (every key), `DataTableLabelsInput` (`Partial<DataTableLabels>`, the prop's type) and `DataTableCellsChangedOp` are exported from every package. Define the object in your script and bind it: Angular templates reject inline arrow functions.
 

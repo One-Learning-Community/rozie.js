@@ -1,19 +1,33 @@
 // ── Built-in text (1.0 surface freeze §5) ──────────────────────────────────────────────────
 // labelsFor(): the `labels` prop merged over the English defaults (helpers/labels.ts). Every
 // string the table renders on its own — template text, aria-labels and the live-region
-// announcements — reads through here. It reads `$props.labels` on every call (so template reads
-// register the prop as a dependency on every target, and a swapped object takes effect on the
-// next render or announcement without a remount) and re-merges only when the object identity
-// changes: the last input and its merged result are cached per instance.
-import { resolveLabels } from './helpers/labels'
+// announcements — reads through here.
+//
+// On EVERY call it reads `$props.labels` AND each label key of it, so a render tracks the prop
+// and its keys on every target: a swapped object, or (on Vue/Svelte/Solid) a key mutated in
+// place on a reactive object, takes effect on the next render or announcement without a
+// remount. The merged result is cached and rebuilt only when the object identity or any key's
+// value changed since the last call — a shallow per-key comparison, so the consumer functions
+// are not re-wrapped on every read.
+import { LABEL_KEYS, resolveLabels } from './helpers/labels'
 
 let labelsLastInput: any = undefined
+let labelsLastValues: any[] = []
 let labelsLastResolved: any = null
 
 const labelsFor = () => {
   const input = $props.labels
-  if (labelsLastResolved === null || input !== labelsLastInput) {
+  const src = input != null && typeof input === 'object' ? input : null
+  let changed = labelsLastResolved === null || input !== labelsLastInput
+  const values: any[] = []
+  for (let i = 0; i < LABEL_KEYS.length; i++) {
+    const v = src ? src[LABEL_KEYS[i]] : undefined
+    values.push(v)
+    if (!changed && v !== labelsLastValues[i]) changed = true
+  }
+  if (changed) {
     labelsLastInput = input
+    labelsLastValues = values
     labelsLastResolved = resolveLabels(input)
   }
   return labelsLastResolved

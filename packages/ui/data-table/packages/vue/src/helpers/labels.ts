@@ -121,5 +121,8 @@ const resolveLabels = (partial: any): ResolvedLabels => {
   return out as ResolvedLabels
 }
 
-export { DEFAULT_LABELS, resolveLabels }
+// The label keys, in a fixed order (labelsFor compares a consumer object key by key).
+const LABEL_KEYS: string[] = Object.keys(DEFAULT_LABELS)
+
+export { DEFAULT_LABELS, LABEL_KEYS, resolveLabels }
 export type { CellsChangedOp, ResolvedLabels }

@@ -197,7 +197,7 @@ All slots live on the parent `<DataTable>` (a `<Column>` carries metadata only).
 
 ## Labels (translating the built-in text)
 
-The `labels` prop replaces the text the table renders on its own: the search box, the Columns menu, header menu items, button and checkbox names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels`; keys you leave out (or set to `null`) keep the English default. Text with a number or a name is a function, so a translation can change the word order. Swapping the object updates the text in place without remounting. Text inside your own slots is yours.
+The `labels` prop replaces the text the table renders on its own: the search box, the Columns menu, header menu items, button and checkbox names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels`; keys you leave out (or set to `null`) keep the English default. Text with a number or a name is a function, so a translation can change the word order. Binding a new object updates the text in place without remounting. On Vue, Svelte and Solid a key changed in place on a reactive object also updates it; on React, Angular and Lit pass a new object. Text inside your own slots is yours.
 
 ```ts
 const labels = {
