@@ -47,11 +47,11 @@ export default class Column extends SignalWatcher(LitElement) {
    */
   @property({ type: String, reflect: true }) align: string = '';
   /**
-   * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value is raised to it. Null → table-core's default minimum (20px).
+   * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → table-core's default minimum (20px).
    */
   @property({ type: Number, reflect: true, attribute: 'min-width' }) minWidth: number | null = null;
   /**
-   * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value is lowered to it. Null → no maximum.
+   * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → no maximum.
    */
   @property({ type: Number, reflect: true, attribute: 'max-width' }) maxWidth: number | null = null;
   /**

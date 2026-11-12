@@ -141,7 +141,7 @@ import '@rozie-ui/data-table-lit';
 import type { DataTable } from '@rozie-ui/data-table-lit';
 
 // <rozie-data-table> is a custom element. Set `data`/`columns` as properties
-// and listen for the change events (`sort-change`, `filter-change`, …).
+// and listen for the change events (`sort-change`, `search-change`, `column-filter-change`, …).
 const el = document.querySelector<DataTable>('rozie-data-table');
 if (el) {
   el.data = [
@@ -347,25 +347,8 @@ render(html`
 ```tsx [React]
 import { DataTable, Column } from '@rozie-ui/data-table-react';
 
-// PROP form — bound `maxHeight` sizes the scroll container.
-export function Demo() {
-  const rows = Array.from({ length: 10_000 }, (_, i) => ({
-    id: i + 1,
-    name: `Row ${i + 1}`,
-    email: `user${i + 1}@example.com`,
-    status: i % 2 ? 'active' : 'away',
-  }));
-  return (
-    <DataTable data={rows} virtual maxHeight="400px">
-      <Column field="name" header="Name" />
-      <Column field="email" header="Email" />
-      <Column field="status" header="Status" />
-    </DataTable>
-  );
-}
-
-// TOKEN form — the same bound height via the CSS custom property (the prop wins
-// when both are set; the token is the fallback). DataTable takes no style/className
+// HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS
+// custom property (there is no height prop). DataTable takes no style/className
 // prop, so set the token in your stylesheet on the table's own wrap element, scoped
 // by a parent class (this also outranks the base.css default). Tune the row estimate too:
 //   .orders .rozie-data-table-wrap { --rozie-data-table-max-height: 400px; }
@@ -387,15 +370,8 @@ const rows = Array.from({ length: 10_000 }, (_, i) => ({
 </script>
 
 <template>
-  <!-- PROP form — the unbound maxHeight attribute sizes the scroll container (it's a String prop, not a two-way model). -->
-  <DataTable :data="rows" :virtual="true" maxHeight="400px">
-    <Column field="name" header="Name" />
-    <Column field="email" header="Email" />
-    <Column field="status" header="Status" />
-  </DataTable>
-
-  <!-- TOKEN form — the same height via the CSS custom property (prop wins when
-       both are set; the token is the fallback). DataTable sets inheritAttrs: false, so a
+  <!-- HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS custom
+       property (there is no height prop). DataTable sets inheritAttrs: false, so a
        style attribute on it is dropped — set the token on the table's own wrap element,
        scoped by a parent class (this also outranks the base.css default).
        :estimateRowHeight tunes the seed. -->
@@ -425,15 +401,8 @@ const rows = Array.from({ length: 10_000 }, (_, i) => ({
   }));
 </script>
 
-<!-- PROP form — bound maxHeight sizes the scroll container. -->
-<DataTable data={rows} virtual maxHeight="400px">
-  <Column field="name" header="Name" />
-  <Column field="email" header="Email" />
-  <Column field="status" header="Status" />
-</DataTable>
-
-<!-- TOKEN form — the same height via the CSS custom property (prop wins when both
-     are set; the token is the fallback). DataTable takes no style/class prop, so set
+<!-- HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS
+     custom property (there is no height prop). DataTable takes no style/class prop, so set
      the token on the table's own wrap element, scoped by a parent class (this also
      outranks the base.css default). estimateRowHeight tunes the seed. -->
 <div class="orders">
@@ -458,15 +427,7 @@ import { DataTable, Column } from '@rozie-ui/data-table-angular';
   standalone: true,
   imports: [DataTable, Column],
   template: `
-    <!-- PROP form — the unbound maxHeight attribute sizes the scroll container (it's a String prop, not a two-way model). -->
-    <rozie-data-table [data]="rows" [virtual]="true" maxHeight="400px">
-      <rozie-column field="name" header="Name" />
-      <rozie-column field="email" header="Email" />
-      <rozie-column field="status" header="Status" />
-    </rozie-data-table>
-
-    <!-- TOKEN form — the same height via the CSS custom property (prop wins when
-         both are set; the token is the fallback). [estimateRowHeight] tunes the seed. -->
+    <!-- HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS custom property (there is no height prop). [estimateRowHeight] tunes the seed. -->
     <rozie-data-table
       [data]="rows"
       [virtual]="true"
@@ -492,25 +453,8 @@ export class DemoComponent {
 ```tsx [Solid]
 import { DataTable, Column } from '@rozie-ui/data-table-solid';
 
-// PROP form — bound maxHeight sizes the scroll container.
-export function Demo() {
-  const rows = Array.from({ length: 10_000 }, (_, i) => ({
-    id: i + 1,
-    name: `Row ${i + 1}`,
-    email: `user${i + 1}@example.com`,
-    status: i % 2 ? 'active' : 'away',
-  }));
-  return (
-    <DataTable data={rows} virtual maxHeight="400px">
-      <Column field="name" header="Name" />
-      <Column field="email" header="Email" />
-      <Column field="status" header="Status" />
-    </DataTable>
-  );
-}
-
-// TOKEN form — the same height via the CSS custom property (the prop wins when
-// both are set; the token is the fallback). DataTable takes no style/class prop, so
+// HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS
+// custom property (there is no height prop). DataTable takes no style/class prop, so
 // set the token in your stylesheet on the table's own wrap element, scoped by a
 // parent class (this also outranks the base.css default). estimateRowHeight tunes the seed:
 //   .orders .rozie-data-table-wrap { --rozie-data-table-max-height: 400px; }
@@ -530,17 +474,9 @@ const rows = Array.from({ length: 10_000 }, (_, i) => ({
     status: i % 2 ? 'active' : 'away',
   }));
 
-// PROP form — the `maxheight` attribute sizes the scroll container.
-render(html`
-  <rozie-data-table .data=${rows} virtual maxheight="400px">
-    <rozie-column field="name" header="Name"></rozie-column>
-    <rozie-column field="email" header="Email"></rozie-column>
-    <rozie-column field="status" header="Status"></rozie-column>
-  </rozie-data-table>
-`, document.body);
 
-// TOKEN form — the same height via the CSS custom property (the prop wins when
-// both are set; the token is the fallback). `estimaterowheight` tunes the seed:
+// HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS custom
+// property (there is no height prop). `estimaterowheight` tunes the seed:
 //   <rozie-data-table .data=${rows} virtual estimaterowheight="48"
 //     style="--rozie-data-table-max-height: 400px"> … </rozie-data-table>
 ```
@@ -1284,7 +1220,7 @@ export function Demo() {
       ref={tbl}
       data={rows}
       columnFilters={columnFilters}
-      onFilterChange={(p) => p.columnFilters && setColumnFilters(p.columnFilters)}
+      onColumnFilterChange={(p) => setColumnFilters(p.columnFilters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={({ columnId, uniqueValues, minMax }) =>
         columnId === 'category' ? (
@@ -1428,9 +1364,9 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onFilterChange={(...args: unknown[]) => {
-        const p = args[0] as { columnFilters?: { id: string; value: unknown }[] };
-        if (p.columnFilters) setColumnFilters(p.columnFilters);
+      onColumnFilterChange={(...args: unknown[]) => {
+        const p = args[0] as { columnFilters: { id: string; value: unknown }[] };
+        setColumnFilters(p.columnFilters);
       }}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={({ columnId, uniqueValues, minMax }) =>
@@ -1820,7 +1756,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters}
-      onFilterChange={(p) => p.columnFilters && setColumnFilters(p.columnFilters)}
+      onColumnFilterChange={(p) => setColumnFilters(p.columnFilters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={(scope) => {
         switch (scope.columnId) {
@@ -1984,9 +1920,9 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onFilterChange={(...args: unknown[]) => {
-        const p = args[0] as { columnFilters?: { id: string; value: unknown }[] };
-        if (p.columnFilters) setColumnFilters(p.columnFilters);
+      onColumnFilterChange={(...args: unknown[]) => {
+        const p = args[0] as { columnFilters: { id: string; value: unknown }[] };
+        setColumnFilters(p.columnFilters);
       }}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={(scope) => (
@@ -2027,7 +1963,7 @@ render(html`
   <rozie-data-table
     .data=${rows}
     .columnFilters=${columnFilters}
-    @filter-change=${(e: CustomEvent) => { columnFilters = e.detail.columnFilters; }}
+    @column-filter-change=${(e: CustomEvent) => { columnFilters = e.detail.columnFilters; }}
     .filter=${({ columnId, value, setFilter, uniqueValues, minMax }) => {
       const p = { columnId, value, setFilter, uniqueValues, minMax };
       switch (columnId) {

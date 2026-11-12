@@ -300,4 +300,4 @@ await page.locator('[data-rdt-range-announce]').textContent()
 
 **Who is affected.** Anyone with a stray or retired key in a `columns` entry (including `expandable` and `groupable`). Remove or fix the key.
 
-Also: `width` is numeric px (`120` or `'120px'`); the docs no longer call it a CSS length (other lengths were never applied). And `editor` gains a `'date'` kind, a native date input that commits `YYYY-MM-DD`.
+Also: `width` is numeric px (`120` or `'120px'`); the docs no longer call it a CSS length (other lengths were never applied). And `editor` gains a `'date'` kind, a native date input that commits `YYYY-MM-DD`. A drag-resize below a column's minimum (`minWidth`, or table-core's default of 20px) now reports the width the column renders at in `columnSizing` and `resize-change`, so a drag below 20px reports `20`; a value you pass is not rewritten.

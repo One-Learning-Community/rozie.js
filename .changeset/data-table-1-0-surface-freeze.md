@@ -7,11 +7,11 @@
 "@rozie-ui/data-table-lit": major
 ---
 
-data-table 1.0 freezes the public API. This release contains breaking changes; see the migration guide at /components/data-table-migrating-to-1.0.
+data-table 1.0 freezes the public API. This release contains breaking changes; see the [migration guide](https://one-learning-community.github.io/rozie.js/components/data-table-migrating-to-1.0).
 
-## Breaking changes
+#### Breaking changes
 
-### Every public row index is now absolute
+##### Every public row index is now absolute
 
 `editCell`, `editRow`, `row-activate.index`, `getSelectedRange()` and `range-change` now use the same row index as `focusCell` and `getActiveCell`: the row's position in the sorted, filtered view **before pagination**. Before, these five used the row's position on the current page, so on page 2 and later the two sets of APIs disagreed.
 
@@ -44,7 +44,7 @@ React: the same applies to `onRowActivate`, `onRangeChange`, and the `editCell` 
 
 If you need the old page-relative position, convert with `getRowIndexRelativeToPage(index)`.
 
-### `activecell-change` is renamed to `active-cell-change`
+##### `activecell-change` is renamed to `active-cell-change`
 
 The grid-mode event that reports the active cell is now `active-cell-change`, and its payload type is `DataTableActiveCell` — the same type `getActiveCell()` returns. `DataTableActiveCellChangePayload` is removed. There is no alias: the old name never fires.
 
@@ -83,7 +83,7 @@ React:
 <DataTable interactionMode="grid" onActiveCellChange={(c: DataTableActiveCell) => onMove(c)} />
 ```
 
-### `filter-change` is split into `search-change` and `column-filter-change`
+##### `filter-change` is split into `search-change` and `column-filter-change`
 
 The single `filter-change` event is gone. `search-change` fires when the global search string changes, with payload `{ globalFilter: string }` (type `DataTableSearchChangePayload`). `column-filter-change` fires when the per-column filters change, with payload `{ columnFilters: ColumnFiltersState }` (type `DataTableColumnFilterChangePayload`). `DataTableFilterChangePayload` is removed. There is no alias: `filter-change` never fires.
 
@@ -121,7 +121,7 @@ React:
 <DataTable onSearchChange={(p) => setQ(p.globalFilter)} onColumnFilterChange={(p) => setFilters(p.columnFilters)} />
 ```
 
-### `setRowsPerPage` is renamed to `setPageSize`
+##### `setRowsPerPage` is renamed to `setPageSize`
 
 The handle method that sets the page size is now `setPageSize(size)`. It does the same thing: it fires `page-change` with the fresh `{ pageIndex, pageSize }`.
 
@@ -147,7 +147,7 @@ dt.value.setPageSize(25)
 
 React: `ref.current.setRowsPerPage(25)` becomes `ref.current.setPageSize(25)`.
 
-### The `colId` parameter is renamed to `columnId`
+##### The `colId` parameter is renamed to `columnId`
 
 Every public handle method that takes a column id now names the parameter `columnId`: `sortColumn(columnId, desc?)`, `getFacetedUniqueValues(columnId)`, `getFacetedMinMaxValues(columnId)`, `toggleColumnVisibility(columnId)` and `pinColumn(columnId, side)`. The docs for `columnVisibility` (`{ [columnId]: boolean }`) and `columnSizing` (`{ [columnId]: number }`) use the same word. Slot contexts and event payloads already said `columnId`.
 
@@ -167,7 +167,7 @@ After:
 const sort = (columnId: string) => dt.value.sortColumn(columnId)
 ```
 
-### The `maxHeight` prop is removed; use `--rozie-data-table-max-height`
+##### The `maxHeight` prop is removed; use `--rozie-data-table-max-height`
 
 `maxHeight` is no longer a prop. The `--rozie-data-table-max-height` CSS custom property is the one way to bound the scroll container of a windowed (`virtual`) table. The property already did this on its own, so the prop only duplicated it.
 
@@ -200,7 +200,7 @@ React:
 </div>
 ```
 
-### Column `expandable` is removed
+##### Column `expandable` is removed
 
 **What changed.** The per-column `expandable` option (on `<Column>` and in a `columns` entry) is gone.
 
@@ -215,7 +215,7 @@ React:
 <Column field="name" header="Name" />
 ```
 
-### Column `groupable` is renamed to `disableGrouping`
+##### Column `groupable` is renamed to `disableGrouping`
 
 **What changed.** The per-column `groupable` option (default `true`) is now `disableGrouping` (default `false`). It still only controls whether the column is offered to the `#groupBar` slot as a grouping target. The table-level `groupable` prop, which turns the `#groupBar` host on, is unchanged.
 
@@ -243,7 +243,7 @@ React:
 
 In a `columns` array: `{ field: 'amount', groupable: false }` becomes `{ field: 'amount', disableGrouping: true }`. Per-target prop names for `<Column>`: Vue `:disableGrouping` or `:disable-grouping`, Svelte/Solid/Angular/React `disableGrouping`, Lit `disablegrouping`.
 
-### `expanded` defaults to `{}` and `grouping` to `[]`
+##### `expanded` defaults to `{}` and `grouping` to `[]`
 
 The two-way `expanded` and `grouping` props used to default to `null`; they now default to an empty value: `expanded` to `{}` (nothing expanded) and `grouping` to `[]` (ungrouped). The React/Solid/Svelte/Angular types lose `| null`, and so do the `onExpandedChange` / `onGroupingChange` callback parameters. Passing an explicit `null` is still tolerated and reads as the default.
 
@@ -277,7 +277,7 @@ const isGrouped = computed(() => grouping.value.length > 0)
 
 React: `const [grouping, setGrouping] = useState<string[]>([])` and `<DataTable grouping={grouping} onGroupingChange={setGrouping} />`; the callback now receives `string[]`, not `string[] | null`.
 
-### `data-testid` in the table's own DOM becomes `data-rdt-*`
+##### `data-testid` in the table's own DOM becomes `data-rdt-*`
 
 Five elements the table renders carried a `data-testid`. They now carry a valueless `data-rdt-*` attribute instead, and the table's own DOM has no `data-testid` at all:
 
@@ -306,13 +306,13 @@ await page.locator('[data-rdt-range-announce]').textContent()
 container.querySelector('[data-rdt-paste-announce]')
 ```
 
-### The supported class hooks are narrowed to seven
+##### The supported class hooks are narrowed to seven
 
 The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name was stable. That promise is narrowed to the seven hooks the docs now list: `.rozie-data-table-wrap` (component root), `.rozie-data-table` (the `<table>`), `.rdt-th` (header cell), `.rdt-tr` (row), `.rdt-td` (body cell), `.rdt-toolbar` and `.rdt-pagination`. Every other `.rdt-*` class is internal and may be renamed or removed in any release. No class was renamed in this release. The `--rozie-data-table-*` tokens are the primary theming surface.
 
 **Who is affected:** stylesheets or tests that target `.rdt-*` classes outside the seven. Move to a supported hook or a token, or pin the exact version.
 
-## Added
+#### Added
 
 - `disableToolbar` hides the toolbar above the table (the search box and the Columns menu). The `globalFilter` model still filters.
 - `disableColumnMenu` hides both column menus: the toolbar Columns menu and the ⋯ options menu in each header. The search box stays.
@@ -473,45 +473,49 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
   const renderCell = (ctx: DataTableCellSlotContext) => <b>{String(ctx.value)}</b>;
   ```
 
-## Changed
+#### Changed
 
-### The rows-per-page list includes the current page size
+##### The rows-per-page list includes the current page size
 
 The rows-per-page select used to offer exactly 10, 25, 50 and 100. If `pagination.pageSize` was something else (say 15), the select had no matching option and showed the wrong value. Now the current page size is added to the list when it is missing, and the list is shown in ascending order: a table at `pageSize: 15` offers 10, 15, 25, 50, 100. The same rule applies to a custom `pageSizeOptions` list. Entries that are not positive whole numbers are dropped, with a `console.warn` in development builds.
 
-### `active-cell-change` always sends `isHeader`, and fires on click and Tab-in
+##### `active-cell-change` always sends `isHeader`, and fires on click and Tab-in
 
 - `focusCell()` now sends `isHeader: false` in its `active-cell-change` payload. Before, `focusCell` left `isHeader` out, so the payload shape depended on what moved the cell. `isHeader` is now always present.
 - A click on a cell, Tab into the grid, and Tab / Shift+Tab from an open editor to the next editable cell (single-cell or full-row edit) now fire `active-cell-change`. Before, only keyboard navigation, `focusCell`, and the active cell following its record fired it, so a consumer mirroring the active cell missed every mouse move.
 - It still fires only when the cell changed: a click on the cell that is already active, or Tab back onto the cell it last reported, fires nothing; one click fires once.
 - When a click leaves an editor whose value fails validation, the editor stays open and takes focus back; the event fires for the clicked cell and then again for the editor's cell, so the last payload names the real active cell.
 
-### Unknown column options warn in development
+##### Unknown column options warn in development
 
 A key in a `columns` entry that the table does not recognise (a typo such as `feild`, or the removed `expandable` / `groupable`) now logs one `console.warn` naming the column and the key, in development builds. The key is still ignored, as before, and production builds stay silent. The warning lists the accepted keys; the `columns` prop description lists them too.
 
-### `width` is documented as px
+##### `width` is documented as px
 
 A column's `width` is numeric px (`120` or `'120px'`). Other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) were never applied, because pinned-column offsets, column windowing and `columnSizing` all run on px sizes. The docs no longer call it a CSS length. No behavior changed.
 
-### `grouping` bound at mount now applies on React, Solid and Lit
+##### A drag-resize reports the width the column actually takes
+
+A drag-resize below a column's minimum used to report the dragged width in the `columnSizing` model and `resize-change` while the column rendered at the minimum. It now reports the width the column renders at. With no `minWidth`, that minimum is table-core's default of 20px, so a drag below 20px reports `20`, not the smaller number. The same applies to `maxWidth`. This affects only widths the table writes itself: a `width` or `columnSizing` value you pass that falls outside the bounds renders clamped, and your value is not rewritten.
+
+##### `grouping` bound at mount now applies on React, Solid and Lit
 
 Fixed: a table whose `grouping` was non-empty from the first render (`r-model:grouping="['category']"`, or a one-way `:grouping`) rendered no group rows on React, Solid and Lit; Vue, Svelte and Angular were correct. Those three targets register `<Column>` children after the table first builds its rows, and the grouped rows were built once against no columns and then kept. The table now rebuilds them when its columns arrive, as it already did for `sorting` and `columnFilters`. You no longer need to set `grouping` after mount to see groups. `sorting`, `columnFilters`, `expanded`, `columnPinning` and `columnVisibility` bound at mount were checked on all six targets and already applied.
 
-### Changing a column's `aggregationFn`, `filterFn`, `sortingFn` or `field` after mount now updates the table
+##### Changing a column's `aggregationFn`, `filterFn`, `sortingFn` or `field` after mount now updates the table
 
 Fixed on all six targets: the table caches sort order, filter results, group totals and each row's column values, and it did not rebuild them when a column definition changed. So:
 - Changing a column's `aggregationFn` after mount (for example `<Column :aggregationFn="fn">` where `fn` goes from `'sum'` to `'max'`, or from one custom function to another) left the group rows showing the old totals.
 - Changing `filterFn` or `sortingFn` while a filter or sort was active kept the old rule.
 - Changing a column's `field` while keeping its `id` left the old field's values on screen, and sorting, filtering and grouping kept using them too.
 
-The table now re-sorts, re-filters and re-groups when one of these rules changes, and rebuilds every row when a column's `field` changes. A rule change counts as a view change, like a new sort or filter: it releases a held view (`holdView`) and returns to page 1. A custom function is compared by its source text, the same way `<Column>` already compares props. So passing an inline arrow function does not rebuild the table on every render, but a closure whose captured value changes without its source changing is not picked up (see [Columns](/components/data-table-columns)).
+The table now re-sorts, re-filters and re-groups when one of these rules changes, and rebuilds every row when a column's `field` changes. A rule change counts as a view change, like a new sort or filter: it releases a held view (`holdView`) and returns to page 1. A custom function is compared by its source text, the same way `<Column>` already compares props. So passing an inline arrow function does not rebuild the table on every render, but a closure whose captured value changes without its source changing is not picked up (see [Columns](https://one-learning-community.github.io/rozie.js/components/data-table-columns)).
 
-### React: event handlers changed after mount are called
+##### React: event handlers changed after mount are called
 
 Fixed on React: the table called the event handlers it was given when its data or columns last changed. A handler added or replaced later (`onSearchChange`, `onPageChange`, `onActiveCellChange`, and every other `on…` event prop) was not called until the next data or column change, and an inline arrow function that reads your component's state saw the old state. The table now always calls the current handler, as the other five targets do. No code change is needed.
 
-### `data` is optional; React's `defaultData` works on its own
+##### `data` is optional; React's `defaultData` works on its own
 
 `data` was a required prop, so on React (and Solid) the uncontrolled form `<DataTable defaultData={rows} columns={cols} />` failed to typecheck: TypeScript asked for `data` too. `data` is now optional on every target and defaults to `[]`. On React and Solid, pass `defaultData` alone for an uncontrolled table; on Vue, Svelte, Angular and Lit, a one-way `:data` (no `r-model`) is the uncontrolled form, as before. The docs used the internal name `dataDefault` for this; they now say `defaultData`, which is the prop React and Solid actually take.
 
@@ -520,6 +524,6 @@ Fixed on React: the table called the event handlers it was given when its data o
 <DataTable defaultData={rows} columns={cols} />
 ```
 
-### React: one type surface
+##### React: one type surface
 
 The React package shipped extra `.d.ts` files next to each `.tsx` in `src/` (for example `src/DataTable.d.ts`). TypeScript never read them — it resolves the `.tsx` first, and the published `dist` types come from the `.tsx` — and they had drifted (they declared `data` optional while the real props required it). They are gone. The package root (`dist`) is the only type surface; import every type from `@rozie-ui/data-table-react`.

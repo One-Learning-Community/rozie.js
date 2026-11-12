@@ -251,11 +251,10 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
 
 <props>
 {
-  // The row data (required). Stable reference per Rozie's setup-once model — re-feed
-  // it directly into table-core, never map/clone it in the watcher (Pitfall 3
-  // infinite re-render). `required: true` is the sole optionality determinant (a
-  // `default:` would be incoherent → ROZ014); the bridge guards `$props.data || []`
-  // defensively anyway.
+  // The row data (optional, defaults to `[]`). Stable reference per Rozie's setup-once
+  // model — re-feed it directly into table-core, never map/clone it in the watcher
+  // (Pitfall 3 infinite re-render). The bridge still guards `$props.data || []` for an
+  // explicit `null`/`undefined`.
   //
   // Phase 51 (req-4): `data` is now the 10TH two-way slice — a committed cell edit
   // writes a FRESH array back through the `writeData` funnel (the consumer owns a
