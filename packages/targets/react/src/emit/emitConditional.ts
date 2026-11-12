@@ -45,10 +45,17 @@ function renderBranchBody(
   body: TemplateNode[],
   ctx: EmitNodeCtx,
   emitNodeFn: (n: TemplateNode, ctx: EmitNodeCtx) => string,
+  branchKey: string | null = null,
 ): string {
   if (body.length === 0) return 'null';
   if (body.length === 1) {
-    const rendered = emitNodeFn(body[0]!, ctx);
+    const only = body[0]!;
+    const rendered = emitNodeFn(
+      only,
+      branchKey !== null && only.type === 'TemplateElement'
+        ? { ...ctx, pendingKey: JSON.stringify(branchKey) }
+        : ctx,
+    );
     const inner = stripBalancedMustache(rendered);
     if (inner !== null) {
       return `(${inner})`;
@@ -57,7 +64,56 @@ function renderBranchBody(
   }
   // Wrap multiple children in a fragment.
   const parts = body.map((c) => emitNodeFn(c, ctx)).join('');
+  if (branchKey !== null) {
+    ctx.collectors.react.add('Fragment');
+    return `<Fragment key=${JSON.stringify(branchKey)}>${parts}</Fragment>`;
+  }
   return `<>${parts}</>`;
+}
+
+/**
+ * The React reconciliation type of a branch root: the tag of a lone element, or
+ * `fragment` for a multi-root body. `null` for anything else (a slot or an
+ * interpolation), which has no instance to key.
+ */
+function branchRootType(body: TemplateNode[]): string | null {
+  if (body.length > 1) return 'fragment';
+  const only = body[0];
+  if (only?.type === 'TemplateElement') return `element:${only.tagName}`;
+  return null;
+}
+
+/** An element root the author keyed (`key="x"` or `:key`) keeps that key. */
+function authorKeyed(body: TemplateNode[]): boolean {
+  const only = body.length === 1 ? body[0] : undefined;
+  if (only?.type !== 'TemplateElement') return false;
+  if (only.remountKeyExpression) return true;
+  return only.attributes.some((a) => a.name === 'key' || a.name === ':key');
+}
+
+/**
+ * Branch keys for an r-if chain. React reuses ONE instance across branches whose
+ * roots share a type at the same position (`cond ? <X a/> : <X b/>` keeps X's
+ * state and DOM when `cond` flips); Vue keys v-if branches and the other four
+ * targets render each branch in its own block, so they remount. A branch whose
+ * root type also appears in another branch gets `rozie-if-<index>`, unless the
+ * author keyed it. A lone r-if, or branches of distinct types, are unchanged —
+ * React already remounts across different types.
+ */
+function computeBranchKeys(node: TemplateConditionalIR, ctx: EmitNodeCtx): Array<string | null> {
+  const branches = node.branches;
+  const none = branches.map(() => null);
+  // Inside a keyed loop the enclosing element/Fragment already carries the key;
+  // never compete with it.
+  if (branches.length < 2 || (ctx.pendingKey ?? null) !== null) return none;
+  const types = branches.map((b) => branchRootType(b.body));
+  return branches.map((b, i) => {
+    const type = types[i];
+    if (type === null || type === undefined) return null;
+    if (!types.some((other, j) => j !== i && other === type)) return null;
+    if (authorKeyed(b.body)) return null;
+    return `rozie-if-${i}`;
+  });
 }
 
 export function emitConditional(
@@ -69,11 +125,13 @@ export function emitConditional(
   if (branches.length === 0) return '{null}';
 
   const lastBranch = branches[branches.length - 1]!;
+  const keys = computeBranchKeys(node, ctx);
+  const lastKey = keys[branches.length - 1] ?? null;
   let out: string;
 
   if (lastBranch.test === null) {
     // Final r-else branch — base case (no condition wrapper)
-    out = renderBranchBody(lastBranch.body, ctx, emitNodeFn);
+    out = renderBranchBody(lastBranch.body, ctx, emitNodeFn, lastKey);
   } else {
     // No trailing r-else — short-circuit form `cond && body` for the last branch.
     // Boolean-coerce the test with `!!(...)`: React renders a falsy-but-non-boolean
@@ -86,7 +144,7 @@ export function emitConditional(
     // The `!!(...)` also supplies the precedence parens the old `(test)` form provided,
     // so inner `||` / `??` still can't bind tighter than the trailing `&&`.
     const testCode = rewriteTemplateExpression(lastBranch.test, ctx.ir);
-    const bodyCode = renderBranchBody(lastBranch.body, ctx, emitNodeFn);
+    const bodyCode = renderBranchBody(lastBranch.body, ctx, emitNodeFn, lastKey);
     out = `!!(${testCode}) && ${bodyCode}`;
   }
 
@@ -95,12 +153,12 @@ export function emitConditional(
     const branch = branches[i]!;
     if (branch.test === null) {
       // r-else not at the end is malformed; emit body unconditionally.
-      out = renderBranchBody(branch.body, ctx, emitNodeFn);
+      out = renderBranchBody(branch.body, ctx, emitNodeFn, keys[i] ?? null);
       continue;
     }
     // Same parenthesization rule as above for ternary tests.
     const testCode = rewriteTemplateExpression(branch.test, ctx.ir);
-    const bodyCode = renderBranchBody(branch.body, ctx, emitNodeFn);
+    const bodyCode = renderBranchBody(branch.body, ctx, emitNodeFn, keys[i] ?? null);
     out = `(${testCode}) ? ${bodyCode} : ${out}`;
   }
 

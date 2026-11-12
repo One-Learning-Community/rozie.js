@@ -1,0 +1,95 @@
+/**
+ * Each branch of an r-if / r-else-if / r-else chain is its own instance.
+ *
+ * React reconciles by position and type, so `cond ? <X a/> : <X b/>` REUSES one
+ * X (component state, DOM node) when `cond` flips. Vue keys v-if branches, and
+ * Svelte / Angular / Solid / Lit render each branch in its own block, so the
+ * other five targets remount. React now keys a branch whose root shares its
+ * type (same tag, or a fragment) with another branch of the chain, unless the
+ * author keyed it.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { act, fireEvent, render } from '@testing-library/react';
+import { createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
+import { describe, expect, it } from 'vitest';
+import { emitReact } from '../emitReact.js';
+
+function compile(src: string, name = 'Test'): string {
+  const { ast } = parse(src, { filename: `${name}.rozie` });
+  const { ir } = lowerToIR(ast!, { modifierRegistry: createDefaultRegistry() });
+  return emitReact(ir!, { filename: `${name}.rozie`, source: src }).code;
+}
+
+const wrap = (tpl: string, name = 'Test'): string => `<rozie name="${name}">
+<components>{ Foo: './Foo.rozie' }</components>
+<data>{ mode: 0 }</data>
+<template>
+${tpl}
+</template>
+</rozie>`;
+
+describe('React r-if chain branch keys', () => {
+  it('same-component branches get distinct keys', () => {
+    const code = compile(
+      wrap(
+        '<div><Foo r-if="$data.mode === 0" /><Foo r-else-if="$data.mode === 1" /><Foo r-else /></div>',
+      ),
+    );
+    const keys = [...code.matchAll(/<Foo [^>]*key=\{("[^"]+")\}/g)].map((m) => m[1]);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  it('an author key is kept and not doubled', () => {
+    const code = compile(wrap('<div><Foo r-if="$data.mode" key="mine" /><Foo r-else /></div>'));
+    expect(code).toMatch(/<Foo [^>]*key="mine"/);
+    expect(code.match(/key=/g)).toHaveLength(2);
+  });
+
+  it('branches of different types are left unkeyed (React already remounts them)', () => {
+    const code = compile(wrap('<div><Foo r-if="$data.mode" /><p r-else>none</p></div>'));
+    expect(code).not.toContain('key=');
+  });
+
+  it('only the branches that share a type are keyed', () => {
+    const code = compile(
+      wrap('<div><Foo r-if="$data.mode === 0" /><p r-else-if="$data.mode === 1">x</p><Foo r-else /></div>'),
+    );
+    expect(code).toContain('key={"rozie-if-0"}');
+    expect(code).toContain('key={"rozie-if-2"}');
+    expect(code).not.toMatch(/<p [^>]*key=/);
+  });
+
+  it('a lone r-if (no chain) is unchanged', () => {
+    expect(compile(wrap('<div><Foo r-if="$data.mode" /></div>'))).not.toContain('key=');
+  });
+
+  it('flipping the branch remounts: the DOM node is replaced', async () => {
+    const src = wrap(
+      `<div>
+<button @click="$data.mode = 1 - $data.mode">flip</button>
+<input r-if="$data.mode === 0" class="a" />
+<input r-else class="b" />
+</div>`,
+      'Flip',
+    ).replace("<components>{ Foo: './Foo.rozie' }</components>\n", '');
+    const dir = resolve(dirname(fileURLToPath(import.meta.url)), '.compiled');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(resolve(dir, '.gitignore'), '*\n');
+    const file = resolve(dir, 'Flip.tsx');
+    writeFileSync(file, compile(src, 'Flip'));
+    const Flip = (await import(/* @vite-ignore */ file)).default;
+    const { container } = render(<Flip />);
+    const before = container.querySelector('input')!;
+    (before as HTMLInputElement).value = 'typed';
+    act(() => {
+      fireEvent.click(container.querySelector('button')!);
+    });
+    const after = container.querySelector('input')!;
+    expect(after.className).toContain('b');
+    expect(after).not.toBe(before);
+    expect((after as HTMLInputElement).value).toBe('');
+  });
+});
