@@ -4747,9 +4747,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   }
   // Surface freeze §10: the empty-state row renders when no body row survives the filters and
   // `loading` is off. It is a real row to assistive tech, so it carries aria-rowindex
-  // (headerRowCount() + 1) and counts toward aria-rowcount while it renders.
+  // (headerRowCount() + 1) and counts toward aria-rowcount while it renders. It also needs at
+  // least one built column to span: before the engine has built its header and rows (React runs
+  // the build in a post-paint effect, and <Column> children register after the first render on
+  // React/Solid/Lit) the body is empty only because nothing is built yet, and showing "No rows"
+  // there flashed the empty state for a frame or two on a table that has data.
   function emptyRowShown() {
-    return bodyRowCount() === 0 && !props.loading;
+    return bodyRowCount() === 0 && !props.loading && visibleColCount() > 0;
   }
   function gridAriaRowCount() {
     return headerRowCount() + totalRowCount() + (emptyRowShown() ? 1 : 0);

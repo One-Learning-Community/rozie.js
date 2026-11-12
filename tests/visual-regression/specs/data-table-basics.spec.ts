@@ -81,6 +81,36 @@ for (const target of TARGETS) {
       await expect(tableA(page).locator('tbody tr.rdt-empty')).toHaveCount(0);
     });
 
+    runnerFor(target)(`a table with data never paints the empty row while it mounts [${target}]`, async ({ page }) => {
+      // Sample every frame from navigation on, piercing shadow roots: the empty-state row must not
+      // flash before the table has built its columns and rows (it did for 1-2 frames on React).
+      await page.addInitScript(() => {
+        const w = window as unknown as { __rdtEmptySeen: number };
+        w.__rdtEmptySeen = 0;
+        const count = (root: Document | ShadowRoot): number => {
+          let n = root.querySelectorAll('tr.rdt-empty').length;
+          for (const el of Array.from(root.querySelectorAll('*'))) {
+            const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+            if (sr) n += count(sr);
+          }
+          return n;
+        };
+        let frames = 0;
+        const tick = () => {
+          // Table A has data from the start (table B is the deliberately empty one).
+          const a = document.querySelector('[data-testid="basic-a"]');
+          const host = a && (a.querySelector('*') as (Element & { shadowRoot?: ShadowRoot | null }) | null);
+          const n = a ? a.querySelectorAll('tr.rdt-empty').length + (host && host.shadowRoot ? count(host.shadowRoot) : 0) : 0;
+          w.__rdtEmptySeen = Math.max(w.__rdtEmptySeen, n);
+          if (++frames < 120) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await open(page, target);
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => (window as unknown as { __rdtEmptySeen: number }).__rdtEmptySeen)).toBe(0);
+    });
+
     runnerFor(target)(`a search that matches nothing shows the empty row, flat and grouped [${target}]`, async ({ page }) => {
       await open(page, target);
       await page.getByTestId('ctl-filter-none').click();

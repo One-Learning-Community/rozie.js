@@ -4396,8 +4396,12 @@ const totalRowCount = () => {
 const headerRowCount = () => (headerGroups || []).length;
 // Surface freeze §10: the empty-state row renders when no body row survives the filters and
 // `loading` is off. It is a real row to assistive tech, so it carries aria-rowindex
-// (headerRowCount() + 1) and counts toward aria-rowcount while it renders.
-const emptyRowShown = () => bodyRowCount() === 0 && !loading;
+// (headerRowCount() + 1) and counts toward aria-rowcount while it renders. It also needs at
+// least one built column to span: before the engine has built its header and rows (React runs
+// the build in a post-paint effect, and <Column> children register after the first render on
+// React/Solid/Lit) the body is empty only because nothing is built yet, and showing "No rows"
+// there flashed the empty state for a frame or two on a table that has data.
+const emptyRowShown = () => bodyRowCount() === 0 && !loading && visibleColCount() > 0;
 const gridAriaRowCount = () => headerRowCount() + totalRowCount() + (emptyRowShown() ? 1 : 0);
 // Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
 // paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body
