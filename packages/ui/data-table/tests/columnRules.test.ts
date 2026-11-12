@@ -215,3 +215,16 @@ describe('warnUnknownColumnKeys (real environment path)', () => {
     expect(msg).not.toContain('undefined');
   });
 });
+
+// ── Task 8 (surface freeze §4): per-column chrome opt-outs ──────────────────────────────
+describe('per-column chrome opt-outs', () => {
+  it('disableResize, disableHiding and disablePinning are known keys and <Column> props', () => {
+    const src = readFileSync(new URL('../src/Column.rozie', import.meta.url), 'utf8');
+    const propsBlock = src.slice(src.indexOf('<props>'), src.indexOf('</props>'));
+    const names = [...propsBlock.matchAll(/^ {2}([a-zA-Z]+):\s*\{/gm)].map((m) => m[1]);
+    for (const k of ['disableResize', 'disableHiding', 'disablePinning']) {
+      expect(KNOWN_COLUMN_KEYS.has(k), k).toBe(true);
+      expect(names, k).toContain(k);
+    }
+  });
+});

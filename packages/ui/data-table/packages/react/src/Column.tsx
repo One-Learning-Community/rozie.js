@@ -33,6 +33,18 @@ interface ColumnProps {
    */
   width?: string | number;
   /**
+   * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
+   */
+  disableResize?: boolean;
+  /**
+   * Leave this column out of the toolbar Columns menu and drop "Hide column" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.
+   */
+  disableHiding?: boolean;
+  /**
+   * Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.
+   */
+  disablePinning?: boolean;
+  /**
    * Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
    */
   disableGrouping?: boolean;
@@ -69,7 +81,7 @@ interface ColumnProps {
 export default function Column(_props: ColumnProps): JSX.Element {
   const registry = useContext(rozieContext("data-table:columns"));
   const __defaultEditorOptions = useState(() => (() => [])())[0];
-  const props: Omit<ColumnProps, 'id' | 'field' | 'header' | 'sortable' | 'filterable' | 'pinned' | 'width' | 'disableGrouping' | 'aggregationFn' | 'filterFn' | 'sortingFn' | 'editable' | 'editor' | 'editorOptions' | 'validate'> & { id: string; field: string; header: string; sortable: boolean; filterable: boolean; pinned: string; width: string | number; disableGrouping: boolean; aggregationFn: (string | ((...args: any[]) => any)) | null; filterFn: (string | ((...args: any[]) => any)) | null; sortingFn: (string | ((...args: any[]) => any)) | null; editable: boolean; editor: string; editorOptions: any[]; validate: ((...args: any[]) => any) | null } = {
+  const props: Omit<ColumnProps, 'id' | 'field' | 'header' | 'sortable' | 'filterable' | 'pinned' | 'width' | 'disableResize' | 'disableHiding' | 'disablePinning' | 'disableGrouping' | 'aggregationFn' | 'filterFn' | 'sortingFn' | 'editable' | 'editor' | 'editorOptions' | 'validate'> & { id: string; field: string; header: string; sortable: boolean; filterable: boolean; pinned: string; width: string | number; disableResize: boolean; disableHiding: boolean; disablePinning: boolean; disableGrouping: boolean; aggregationFn: (string | ((...args: any[]) => any)) | null; filterFn: (string | ((...args: any[]) => any)) | null; sortingFn: (string | ((...args: any[]) => any)) | null; editable: boolean; editor: string; editorOptions: any[]; validate: ((...args: any[]) => any) | null } = {
     ..._props,
     id: _props.id ?? '',
     field: _props.field ?? '',
@@ -78,6 +90,9 @@ export default function Column(_props: ColumnProps): JSX.Element {
     filterable: _props.filterable ?? false,
     pinned: _props.pinned ?? '',
     width: _props.width ?? '',
+    disableResize: _props.disableResize ?? false,
+    disableHiding: _props.disableHiding ?? false,
+    disablePinning: _props.disablePinning ?? false,
     disableGrouping: _props.disableGrouping ?? false,
     aggregationFn: _props.aggregationFn ?? null,
     filterFn: _props.filterFn ?? null,
@@ -130,6 +145,10 @@ export default function Column(_props: ColumnProps): JSX.Element {
       filterable: props.filterable,
       pinned: props.pinned,
       width: props.width,
+      // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
+      disableResize: props.disableResize,
+      disableHiding: props.disableHiding,
+      disablePinning: props.disablePinning,
       // Grouping + aggregation metadata (phase 50, reqs 4-7, D-05) — carried via the parent
       // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
       // custom fn) and filters groupableColumns by `disableGrouping`.
@@ -150,7 +169,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
       editorOptions: props.editorOptions,
       validate: props.validate
     };
-  }, [colId, props.aggregationFn, props.disableGrouping, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.pinned, props.sortable, props.sortingFn, props.validate, props.width, sortingTrampoline]);
+  }, [colId, props.aggregationFn, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.pinned, props.sortable, props.sortingFn, props.validate, props.width, sortingTrampoline]);
 
   const _buildSpecRef = useRef(buildSpec);
   _buildSpecRef.current = buildSpec;
@@ -181,7 +200,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
     latestFilterFn.current = props.filterFn;
     latestSortingFn.current = props.sortingFn;
     if (reg.current) reg.current.registerColumn(colId(), buildSpec());
-  }, [props.aggregationFn, props.disableGrouping, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.pinned, props.sortable, props.sortingFn, props.validate, props.width]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.aggregationFn, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.pinned, props.sortable, props.sortingFn, props.validate, props.width]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

@@ -46,6 +46,18 @@ export class Column {
    */
   width = input<string | number>('');
   /**
+   * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
+   */
+  disableResize = input<boolean>(false);
+  /**
+   * Leave this column out of the toolbar Columns menu and drop "Hide column" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.
+   */
+  disableHiding = input<boolean>(false);
+  /**
+   * Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.
+   */
+  disablePinning = input<boolean>(false);
+  /**
    * Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
    */
   disableGrouping = input<boolean>(false);
@@ -83,7 +95,7 @@ export class Column {
 
   constructor() {
     this.reg = this.registry;
-    effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.disableResize(), this.disableHiding(), this.disablePinning(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
       this.latestFilterFn = this.filterFn();
       this.latestSortingFn = this.sortingFn();
       if (this.reg) this.reg.registerColumn(this.colId(), this.buildSpec());
@@ -159,6 +171,10 @@ export class Column {
       filterable: this.filterable(),
       pinned: this.pinned(),
       width: this.width(),
+      // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
+      disableResize: this.disableResize(),
+      disableHiding: this.disableHiding(),
+      disablePinning: this.disablePinning(),
       // Grouping + aggregation metadata (phase 50, reqs 4-7, D-05) — carried via the parent
       // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
       // custom fn) and filters groupableColumns by `disableGrouping`.

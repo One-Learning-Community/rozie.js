@@ -1172,6 +1172,8 @@ export const EXAMPLES = [
   'DataTableGroupCollapsed',
   // 1.0 surface freeze Task 7b — every model slice bound non-empty at mount (data-table-group-at-mount.spec.ts).
   'DataTableGroupAtMount',
+  // 1.0 surface freeze §4 — chrome opt-outs + pageSizeOptions + per-column disables (data-table-chrome.spec.ts).
+  'DataTableChrome',
   // Phase 63 Wave-8 (C2 LOCKED: land + treegrid semantics) — the treegrid RED-first
   // fixture (loader → examples/demos/DataTableGroupTreegridDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). A grid (interactionMode=
@@ -1942,6 +1944,7 @@ export const LIT_TAGS: Record<Example, string> = {
   DataTableRdtAttrs: 'rozie-data-table-rdt-attrs',
   DataTableGroupCollapsed: 'rozie-data-table-group-collapsed',
   DataTableGroupAtMount: 'rozie-data-table-group-at-mount',
+  DataTableChrome: 'rozie-data-table-chrome',
   // Phase 63 wave-8 treegrid — '-demo' appended on Lit →
   // 'rozie-data-table-group-treegrid-demo' = kebab of DataTableGroupTreegridDemo.
   DataTableGroupTreegrid: 'rozie-data-table-group-treegrid',
@@ -2493,6 +2496,7 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   DataTableRangeFill: {},
   DataTableRdtAttrs: {},
   DataTableGroupCollapsed: {},
+  DataTableChrome: {},
   EventOptions: {},
   // Phase 49 grid-probe — self-contained ($data only: interactionMode='grid' +
   // the active-cell index pair). No parent-supplied props.

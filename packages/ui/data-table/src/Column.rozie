@@ -101,6 +101,33 @@
     },
   },
 
+  // ── Per-column chrome opt-outs (surface freeze §4) ──────────────────────────────
+  // UI-only: they remove the built-in affordance, never the capability. The parent's
+  // pinColumn / toggleColumnVisibility handle verbs still act on the column.
+  disableResize: {
+    type: Boolean,
+    default: false,
+    docs: {
+      description:
+        'Remove this column\'s resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.',
+    },
+  },
+  disableHiding: {
+    type: Boolean,
+    default: false,
+    docs: {
+      description:
+        'Leave this column out of the toolbar Columns menu and drop "Hide column" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.',
+    },
+  },
+  disablePinning: {
+    type: Boolean,
+    default: false,
+    docs: {
+      description:
+        'Drop the Pin left / Pin right / Unpin actions from this column\'s header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.',
+    },
+  },
   // ── Grouping + aggregation (phase 50, reqs 4-7, D-05) ─────────────────────────
   // disableGrouping: opt this column OUT of being OFFERED to the headless #groupBar as a
   // grouping target. Default false → every declared data column appears in the parent's
@@ -265,6 +292,10 @@ const buildSpec = () => {
   filterable: $props.filterable,
   pinned: $props.pinned,
   width: $props.width,
+  // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
+  disableResize: $props.disableResize,
+  disableHiding: $props.disableHiding,
+  disablePinning: $props.disablePinning,
   // Grouping + aggregation metadata (phase 50, reqs 4-7, D-05) — carried via the parent
   // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
   // custom fn) and filters groupableColumns by `disableGrouping`.
@@ -321,7 +352,7 @@ $onUpdate(() => {
 // (possibly new) id with a fresh spec (the parent registry whole-object-replaces by
 // id, so a live edit re-projects idempotently).
 $watch(
-  () => [$props.id, $props.field, $props.header, $props.sortable, $props.filterable, $props.pinned, $props.width, $props.disableGrouping, $props.aggregationFn, $props.filterFn, $props.sortingFn, $props.editable, $props.editor, $props.editorOptions, $props.validate],
+  () => [$props.id, $props.field, $props.header, $props.sortable, $props.filterable, $props.pinned, $props.width, $props.disableResize, $props.disableHiding, $props.disablePinning, $props.disableGrouping, $props.aggregationFn, $props.filterFn, $props.sortingFn, $props.editable, $props.editor, $props.editorOptions, $props.validate],
   () => {
     latestFilterFn = $props.filterFn
     latestSortingFn = $props.sortingFn

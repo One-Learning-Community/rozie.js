@@ -158,10 +158,29 @@ const allLeafColumns = () => {
   const out = []
   for (const c of cols) {
     if (!c || c.id === SELECT_COL_ID || c.id === EXPANDER_COL_ID) continue
-    out.push({ id: c.id, label: headerLabel(c.id), visible: !!(c.getIsVisible && c.getIsVisible()) })
+    out.push({ id: c.id, label: headerLabel(c.id), visible: !!(c.getIsVisible && c.getIsVisible()), hideable: columnCanHide(c.id) })
   }
   return out
 }
+// Surface freeze §4 — per-column chrome opt-outs. They gate ONLY the built-in UI; the
+// pinColumn / toggleColumnVisibility verbs and the model slices still act on the column.
+const columnCanResize = (colId) => {
+  const d = defFor(colId)
+  return !(d && d.disableResize)
+}
+const columnCanHide = (colId) => {
+  const d = defFor(colId)
+  return !(d && d.disableHiding)
+}
+const columnCanPin = (colId) => {
+  const d = defFor(colId)
+  return !(d && d.disablePinning)
+}
+// The Columns-menu entries: every leaf column except those opted out with disableHiding.
+const hideableLeafColumns = () => allLeafColumns().filter((lc) => lc.hideable)
+// Whether a header renders its ⋯ menu trigger: not when the table sets disableColumnMenu,
+// and not when the column has no action left (both pinning and hiding opted out).
+const columnHasMenu = (colId) => !$props.disableColumnMenu && (columnCanPin(colId) || columnCanHide(colId))
 
 // Pinning (req-11) — drive table-core's column.pin('left'|'right'|false) so the
 // onColumnPinningChange funnel emits a fresh state. Sticky offsets read the live column
@@ -238,4 +257,4 @@ const thStyle = (header, widthPx = null) => {
   return s
 }
 
-export { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnPinSide, onPinColumn, pinStyle, thStyle }
+export { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, thStyle }

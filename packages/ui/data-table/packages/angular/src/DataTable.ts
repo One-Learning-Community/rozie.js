@@ -7,6 +7,7 @@ import { Popover } from '@rozie-ui/popover-angular';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
+import { pageSizeOptionsWith } from './helpers/pageSizeOptions';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
@@ -263,14 +264,15 @@ interface EditorCtx {
     <div class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true">{{ rangeAnnounce() }}</div>
     }@if (!!liveAnnounce()) {
     <div class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce() }}</div>
-    }<div class="rdt-toolbar">
+    }@if (!disableToolbar()) {
+    <div class="rdt-toolbar">
       <input class="rdt-global-filter" type="text" role="searchbox" aria-label="Search table" [value]="globalFilterValue()" (input)="onGlobalFilterInput($event)" />
       
-      @if (allLeafColumns().length) {
+      @if (!disableColumnMenu() && hideableLeafColumns().length) {
     <details class="rdt-colvis">
         <summary class="rdt-colvis-summary">Columns</summary>
         <div class="rdt-colvis-menu" role="group" aria-label="Toggle columns">
-          @for (lc of allLeafColumns(); track lc.id) {
+          @for (lc of hideableLeafColumns(); track lc.id) {
     <label class="rdt-colvis-item">
             <input type="checkbox" class="rdt-colvis-checkbox" [checked]="lc.visible" (change)="onToggleVisibility(lc.id)" />
             <span class="rdt-colvis-label">{{ rozieDisplay(lc.label) }}</span>
@@ -279,9 +281,7 @@ interface EditorCtx {
         </div>
       </details>
     }</div>
-
-
-    @if (groupable()) {
+    }@if (groupable()) {
     <div class="rdt-group-bar-host">
       @if ((groupBarTpl ?? __rozieFillMap()['groupBar'] ?? templates()?.['groupBar'])) {
     <ng-container *ngTemplateOutlet="(groupBarTpl ?? __rozieFillMap()['groupBar'] ?? templates()?.['groupBar']); context: { $implicit: { grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping: applyGrouping, clearGrouping: clearGrouping }, grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping: applyGrouping, clearGrouping: clearGrouping }" />
@@ -352,17 +352,24 @@ interface EditorCtx {
     }
                 </span>
               </span>
-    }<rozie-popover trigger="click" placement="bottom-end" strategy="fixed" [offset]="4"><ng-template #anchor>
+    }@if (columnHasMenu(wh.header.column.id)) {
+    <rozie-popover trigger="click" placement="bottom-end" strategy="fixed" [offset]="4"><ng-template #anchor>
                   <button type="button" class="rdt-col-menu-trigger" [attr.aria-label]="rozieAttr('Column options for ' + headerLabel(wh.header.column.id))">⋯</button>
                 </ng-template><ng-template #defaultSlot><div class="rdt-col-menu" role="menu">
-                  <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'left'" (click)="onPinColumn(wh.header.column.id, 'left', $event)">Pin left</button>
-                  <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'right'" (click)="onPinColumn(wh.header.column.id, 'right', $event)">Pin right</button>
-                  <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(wh.header.column.id)" (click)="onPinColumn(wh.header.column.id, false, $event)">Unpin</button>
-                  <hr class="rdt-col-menu-sep" />
-                  <button type="button" role="menuitem" class="rdt-col-menu-item" (click)="onHideColumn(wh.header.column.id, $event)">Hide column</button>
-                </div></ng-template></rozie-popover>
-              <button type="button" class="rdt-resize-handle" [attr.aria-label]="rozieAttr('Resize ' + headerLabel(wh.header.column.id))" (pointerdown)="onResizeStart(wh.header.column.id, $event)" (touchstart)="onResizeStart(wh.header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
-            </span>
+                  @if (columnCanPin(wh.header.column.id)) {
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'left'" (click)="onPinColumn(wh.header.column.id, 'left', $event)">Pin left</button>
+    }@if (columnCanPin(wh.header.column.id)) {
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'right'" (click)="onPinColumn(wh.header.column.id, 'right', $event)">Pin right</button>
+    }@if (columnCanPin(wh.header.column.id)) {
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(wh.header.column.id)" (click)="onPinColumn(wh.header.column.id, false, $event)">Unpin</button>
+    }@if (columnCanPin(wh.header.column.id) && columnCanHide(wh.header.column.id)) {
+    <hr class="rdt-col-menu-sep" />
+    }@if (columnCanHide(wh.header.column.id)) {
+    <button type="button" role="menuitem" class="rdt-col-menu-item" (click)="onHideColumn(wh.header.column.id, $event)">Hide column</button>
+    }</div></ng-template></rozie-popover>
+    }@if (columnCanResize(wh.header.column.id)) {
+    <button type="button" class="rdt-resize-handle" [attr.aria-label]="rozieAttr('Resize ' + headerLabel(wh.header.column.id))" (pointerdown)="onResizeStart(wh.header.column.id, $event)" (touchstart)="onResizeStart(wh.header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
+    }</span>
     }</th>
     }
           
@@ -606,18 +613,24 @@ interface EditorCtx {
     }
                 </span>
               </span>
-    }<rozie-popover trigger="click" placement="bottom-end" strategy="fixed" [offset]="4"><ng-template #anchor>
+    }@if (columnHasMenu(header.column.id)) {
+    <rozie-popover trigger="click" placement="bottom-end" strategy="fixed" [offset]="4"><ng-template #anchor>
                   <button type="button" class="rdt-col-menu-trigger" [attr.aria-label]="rozieAttr('Column options for ' + headerLabel(header.column.id))">⋯</button>
                 </ng-template><ng-template #defaultSlot><div class="rdt-col-menu" role="menu">
-                  <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'left'" (click)="onPinColumn(header.column.id, 'left', $event)">Pin left</button>
-                  <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'right'" (click)="onPinColumn(header.column.id, 'right', $event)">Pin right</button>
-                  <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(header.column.id)" (click)="onPinColumn(header.column.id, false, $event)">Unpin</button>
-                  <hr class="rdt-col-menu-sep" />
-                  <button type="button" role="menuitem" class="rdt-col-menu-item" (click)="onHideColumn(header.column.id, $event)">Hide column</button>
-                </div></ng-template></rozie-popover>
-              
-              <button type="button" class="rdt-resize-handle" [attr.aria-label]="rozieAttr('Resize ' + headerLabel(header.column.id))" (pointerdown)="onResizeStart(header.column.id, $event)" (touchstart)="onResizeStart(header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
-            </span>
+                  @if (columnCanPin(header.column.id)) {
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'left'" (click)="onPinColumn(header.column.id, 'left', $event)">Pin left</button>
+    }@if (columnCanPin(header.column.id)) {
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'right'" (click)="onPinColumn(header.column.id, 'right', $event)">Pin right</button>
+    }@if (columnCanPin(header.column.id)) {
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(header.column.id)" (click)="onPinColumn(header.column.id, false, $event)">Unpin</button>
+    }@if (columnCanPin(header.column.id) && columnCanHide(header.column.id)) {
+    <hr class="rdt-col-menu-sep" />
+    }@if (columnCanHide(header.column.id)) {
+    <button type="button" role="menuitem" class="rdt-col-menu-item" (click)="onHideColumn(header.column.id, $event)">Hide column</button>
+    }</div></ng-template></rozie-popover>
+    }@if (columnCanResize(header.column.id)) {
+    <button type="button" class="rdt-resize-handle" [attr.aria-label]="rozieAttr('Resize ' + headerLabel(header.column.id))" (pointerdown)="onResizeStart(header.column.id, $event)" (touchstart)="onResizeStart(header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
+    }</span>
     }</th>
     }
         </tr>
@@ -761,7 +774,7 @@ interface EditorCtx {
     }
       </tbody>
     </table>
-    }@if (!rowsWindowed()) {
+    }@if (!disablePager() && !rowsWindowed()) {
     <div class="rdt-pagination" role="group" aria-label="Pagination">
       <button type="button" class="rdt-page-btn rdt-page-prev" [disabled]="!canPrevPage()" (click)="onPrevPage()">Prev</button>
       <span class="rdt-page-status" aria-live="polite">
@@ -769,10 +782,10 @@ interface EditorCtx {
       </span>
       <button type="button" class="rdt-page-btn rdt-page-next" [disabled]="!canNextPage()" (click)="onNextPage()">Next</button>
       <select class="rdt-page-size" aria-label="Rows per page" [value]="pageSize()" (change)="onPageSizeChange($event)">
-        <option [value]="10" [selected]="10 === pageSize()">10</option>
-        <option [value]="25" [selected]="25 === pageSize()">25</option>
-        <option [value]="50" [selected]="50 === pageSize()">50</option>
-        <option [value]="100" [selected]="100 === pageSize()">100</option>
+        
+        @for (n of pageSizeOptionsList(); track 'size-' + n) {
+    <option [attr.value]="rozieAttr(n)" [selected]="n === pageSize()">{{ rozieDisplay(n) }}</option>
+    }
       </select>
     </div>
     }</div>
@@ -1266,7 +1279,7 @@ export class DataTable {
   dataChange = output<any[]>();
   data = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_data, this.dataChange, undefined as unknown as any[], { signal, computed, untracked });
   /**
-   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
+   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */
   columns = input<any[]>((() => [])());
   /**
@@ -1312,6 +1325,24 @@ export class DataTable {
    * Explicit total page count for `manual` pagination; overrides rowCount-derived count.
    */
   pageCount = input<(number) | null>(null);
+  /**
+   * Hide the toolbar above the table (the search box and the Columns menu). Default `false`. The `globalFilter` model still filters rows.
+   */
+  disableToolbar = input<boolean>(false);
+  /**
+   * Hide both column menus: the toolbar Columns menu (show/hide columns) and the ⋯ options menu in each header (pin and hide). Default `false`. The search box stays; the `columnVisibility` / `columnPinning` models and the `toggleColumnVisibility()` / `pinColumn()` handle verbs still work.
+   */
+  disableColumnMenu = input<boolean>(false);
+  /**
+   * Hide the pager controls (Prev / Next, the page status and the rows-per-page select). Default `false`. Pagination still applies, so the body shows one page of `pageSize` rows; to show every row, set a `pageSize` at least as large as the data. Drive the page yourself through the `pagination` model or the `setPage()` / `setPageSize()` handle verbs.
+   */
+  disablePager = input<boolean>(false);
+  /**
+   * The choices in the rows-per-page select, as positive whole numbers. Default `[10, 25, 50, 100]`. If the current page size is not in the list it is added, and the list is shown in ascending order.
+   * @example
+   * <rozie-data-table [data]="rows" [pageSizeOptions]="[5, 20, 50]" />
+   */
+  pageSizeOptions = input<any[]>((() => [10, 25, 50, 100])());
   /**
    * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
    */
@@ -2703,6 +2734,13 @@ export class DataTable {
       ...columnRuleKeys(c, id),
       pinned: c.pinned != null ? c.pinned : '',
       width: c.width != null ? c.width : '',
+      // Surface freeze §4: per-column chrome opt-outs. Read only by the built-in UI (resize
+      // handle, Columns menu, header ⋯ menu) — deliberately NOT mapped onto table-core's
+      // enableResizing/enableHiding/enablePinning, which would also block the programmatic
+      // toggleColumnVisibility verb (column.toggleVisibility checks getCanHide()).
+      disableResize: c.disableResize === true,
+      disableHiding: c.disableHiding === true,
+      disablePinning: c.disablePinning === true,
       // A-01 — `width` alone is inert; table-core sizes from `size`. Spread so an
       // unusable width leaves `size` ABSENT rather than explicitly undefined, which
       // would override a consumer's `defaultColumn.size`.
@@ -2794,6 +2832,10 @@ export class DataTable {
         ...columnRuleKeys(spec, id),
         pinned: spec.pinned != null ? spec.pinned : '',
         width: spec.width != null ? spec.width : '',
+        // Surface freeze §4 — see buildConfigDef; same UI-only opt-outs for the <Column> branch.
+        disableResize: spec.disableResize === true,
+        disableHiding: spec.disableHiding === true,
+        disablePinning: spec.disablePinning === true,
         // A-01 — see buildConfigDef; same mapping for the <Column> registry branch.
         ...(this.parseWidthToSize(spec.width) != null ? {
           size: this.parseWidthToSize(spec.width)
@@ -4932,11 +4974,31 @@ export class DataTable {
       out.push({
         id: c.id,
         label: this.headerLabel(c.id),
-        visible: !!(c.getIsVisible && c.getIsVisible())
+        visible: !!(c.getIsVisible && c.getIsVisible()),
+        hideable: this.columnCanHide(c.id)
       });
     }
     return out;
   };
+  // Surface freeze §4 — per-column chrome opt-outs. They gate ONLY the built-in UI; the
+  // pinColumn / toggleColumnVisibility verbs and the model slices still act on the column.
+  columnCanResize = (colId: any) => {
+    const d = this.defFor(colId);
+    return !(d && d.disableResize);
+  };
+  columnCanHide = (colId: any) => {
+    const d = this.defFor(colId);
+    return !(d && d.disableHiding);
+  };
+  columnCanPin = (colId: any) => {
+    const d = this.defFor(colId);
+    return !(d && d.disablePinning);
+  };
+  // The Columns-menu entries: every leaf column except those opted out with disableHiding.
+  hideableLeafColumns = () => this.allLeafColumns().filter((lc: any) => lc.hideable);
+  // Whether a header renders its ⋯ menu trigger: not when the table sets disableColumnMenu,
+  // and not when the column has no action left (both pinning and hiding opted out).
+  columnHasMenu = (colId: any) => !this.disableColumnMenu() && (this.columnCanPin(colId) || this.columnCanHide(colId));
   // Pinning (req-11) — drive table-core's column.pin('left'|'right'|false) so the
   // onColumnPinningChange funnel emits a fresh state. Sticky offsets read the live column
   // start/after positions (table-core computes them from the pinned column sizes).
@@ -5064,6 +5126,9 @@ export class DataTable {
   onNextPage = () => {
     if (this.table) this.table.nextPage();
   };
+  // Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
+  // 10/25/50/100) with the live page size inserted when missing, sorted ascending.
+  pageSizeOptionsList = () => pageSizeOptionsWith(this.pageSizeOptions(), this.pageSize());
   onPageSizeChange = (evt: any) => {
     if (!this.table) return;
     const v = evt && evt.target ? evt.target.value : '';

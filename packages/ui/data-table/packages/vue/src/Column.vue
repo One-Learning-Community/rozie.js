@@ -43,6 +43,18 @@ const props = withDefaults(
      */
     width?: string | number;
     /**
+     * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
+     */
+    disableResize?: boolean;
+    /**
+     * Leave this column out of the toolbar Columns menu and drop "Hide column" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.
+     */
+    disableHiding?: boolean;
+    /**
+     * Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.
+     */
+    disablePinning?: boolean;
+    /**
      * Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
      */
     disableGrouping?: boolean;
@@ -75,7 +87,7 @@ const props = withDefaults(
      */
     validate?: ((...args: any[]) => any) | null;
   }>(),
-  { id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: () => [], validate: null }
+  { id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', disableResize: false, disableHiding: false, disablePinning: false, disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: () => [], validate: null }
 );
 
 const registry = inject('data-table:columns');
@@ -123,6 +135,10 @@ const buildSpec = () => {
     filterable: props.filterable,
     pinned: props.pinned,
     width: props.width,
+    // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
+    disableResize: props.disableResize,
+    disableHiding: props.disableHiding,
+    disablePinning: props.disablePinning,
     // Grouping + aggregation metadata (phase 50, reqs 4-7, D-05) — carried via the parent
     // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
     // custom fn) and filters groupableColumns by `disableGrouping`.
@@ -168,7 +184,7 @@ onUpdated(() => {
   reg.registerColumn(colId(), buildSpec());
 });
 
-watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.disableGrouping, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
+watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.disableResize, props.disableHiding, props.disablePinning, props.disableGrouping, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
   latestFilterFn = props.filterFn;
   latestSortingFn = props.sortingFn;
   if (reg) reg.registerColumn(colId(), buildSpec());

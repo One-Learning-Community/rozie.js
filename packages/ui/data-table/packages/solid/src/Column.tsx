@@ -34,6 +34,18 @@ interface ColumnProps {
    */
   width?: string | number;
   /**
+   * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
+   */
+  disableResize?: boolean;
+  /**
+   * Leave this column out of the toolbar Columns menu and drop "Hide column" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.
+   */
+  disableHiding?: boolean;
+  /**
+   * Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.
+   */
+  disablePinning?: boolean;
+  /**
    * Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
    */
   disableGrouping?: boolean;
@@ -68,11 +80,11 @@ interface ColumnProps {
 }
 
 export default function Column(_props: ColumnProps): JSX.Element {
-  const _merged = mergeProps({ id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: (() => [])() as any[], validate: null }, _props);
-  const [local, attrs] = splitProps(_merged, ['id', 'field', 'header', 'sortable', 'filterable', 'pinned', 'width', 'disableGrouping', 'aggregationFn', 'filterFn', 'sortingFn', 'editable', 'editor', 'editorOptions', 'validate']);
+  const _merged = mergeProps({ id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', disableResize: false, disableHiding: false, disablePinning: false, disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: (() => [])() as any[], validate: null }, _props);
+  const [local, attrs] = splitProps(_merged, ['id', 'field', 'header', 'sortable', 'filterable', 'pinned', 'width', 'disableResize', 'disableHiding', 'disablePinning', 'disableGrouping', 'aggregationFn', 'filterFn', 'sortingFn', 'editable', 'editor', 'editorOptions', 'validate']);
 
   const registry = useContext(rozieContext("data-table:columns"));
-  createEffect(on(() => (() => [local.id, local.field, local.header, local.sortable, local.filterable, local.pinned, local.width, local.disableGrouping, local.aggregationFn, local.filterFn, local.sortingFn, local.editable, local.editor, local.editorOptions, local.validate])(), (v) => untrack(() => (() => {
+  createEffect(on(() => (() => [local.id, local.field, local.header, local.sortable, local.filterable, local.pinned, local.width, local.disableResize, local.disableHiding, local.disablePinning, local.disableGrouping, local.aggregationFn, local.filterFn, local.sortingFn, local.editable, local.editor, local.editorOptions, local.validate])(), (v) => untrack(() => (() => {
     latestFilterFn = local.filterFn;
     latestSortingFn = local.sortingFn;
     if (reg) reg.registerColumn(colId(), buildSpec());
@@ -151,6 +163,10 @@ export default function Column(_props: ColumnProps): JSX.Element {
       filterable: local.filterable,
       pinned: local.pinned,
       width: local.width,
+      // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
+      disableResize: local.disableResize,
+      disableHiding: local.disableHiding,
+      disablePinning: local.disablePinning,
       // Grouping + aggregation metadata (phase 50, reqs 4-7, D-05) — carried via the parent
       // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
       // custom fn) and filters groupableColumns by `disableGrouping`.

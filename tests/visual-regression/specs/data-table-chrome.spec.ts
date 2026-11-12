@@ -1,0 +1,130 @@
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test, expect, type Page } from '@playwright/test';
+
+// tests/visual-regression/package.json sets "type": "module".
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * 1.0 surface freeze §4 — chrome opt-outs, `pageSizeOptions`, and the per-column disables, on
+ * `examples/demos/DataTableChromeDemo.rozie`.
+ *
+ *   - No props set: toolbar, pager, Columns menu and header ⋯ triggers all render; the
+ *     rows-per-page select offers 10/25/50/100.
+ *   - disableToolbar hides `.rdt-toolbar`; disablePager hides `.rdt-pagination` (the body still
+ *     shows `pageSize` rows); disableColumnMenu hides `.rdt-colvis` and every header ⋯ trigger
+ *     but keeps the search box.
+ *   - pageSizeOptions=[5, 20] with pageSize 10 → options 5/10/20 with 10 selected.
+ *   - `score` (disableResize + disableHiding + disablePinning): no resize handle, absent from
+ *     the Columns menu, and no ⋯ trigger (its menu would have no actions). `city`
+ *     (disablePinning only): its menu has "Hide column" and no pin actions.
+ *   - The pinColumn / toggleColumnVisibility verbs still act on `score`.
+ *
+ * DOM assertions only (no PNG baseline). Playwright locators pierce Lit's open shadow root.
+ */
+
+const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
+type Target = (typeof TARGETS)[number];
+
+function runnerFor(target: Target) {
+  const built = existsSync(resolve(__dirname, `../dist/${target}/host/entry.${target}.html`));
+  return built ? test : test.fixme;
+}
+
+async function open(page: Page, target: Target) {
+  await page.goto(`/?example=DataTableChrome&target=${target}`);
+  await expect(page.locator('tbody tr').first()).toBeVisible({ timeout: 15_000 });
+}
+
+const optionValues = (page: Page) =>
+  page.locator('select.rdt-page-size option').evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));
+
+for (const target of TARGETS) {
+  test.describe(`data-table chrome opt-outs [${target}]`, () => {
+    runnerFor(target)(`defaults: toolbar, pager, Columns menu and header triggers render; sizes 10/25/50/100 [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await expect(page.locator('.rdt-toolbar')).toHaveCount(1);
+      await expect(page.locator('.rdt-pagination')).toHaveCount(1);
+      await expect(page.locator('.rdt-colvis')).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Column options for Name', exact: true })).toHaveCount(1);
+      await expect.poll(() => optionValues(page)).toEqual(['10', '25', '50', '100']);
+      await expect(page.locator('select.rdt-page-size')).toHaveValue('10');
+      await expect(page.locator('tbody tr')).toHaveCount(10);
+    });
+
+    runnerFor(target)(`disableToolbar hides the toolbar [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('ctl-disable-toolbar').check();
+      await expect(page.locator('.rdt-toolbar')).toHaveCount(0);
+      await expect(page.locator('.rdt-global-filter')).toHaveCount(0);
+      await expect(page.locator('.rdt-pagination')).toHaveCount(1);
+      await page.getByTestId('ctl-disable-toolbar').uncheck();
+      await expect(page.locator('.rdt-toolbar')).toHaveCount(1);
+    });
+
+    runnerFor(target)(`disablePager hides the pager; the body still shows pageSize rows [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('ctl-disable-pager').check();
+      await expect(page.locator('.rdt-pagination')).toHaveCount(0);
+      await expect(page.locator('tbody tr')).toHaveCount(10);
+      await expect(page.locator('.rdt-toolbar')).toHaveCount(1);
+    });
+
+    runnerFor(target)(`disableColumnMenu hides the Columns menu and every header trigger; search stays [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('ctl-disable-column-menu').check();
+      await expect(page.locator('.rdt-colvis')).toHaveCount(0);
+      await expect(page.locator('.rdt-col-menu-trigger')).toHaveCount(0);
+      await expect(page.locator('.rdt-global-filter')).toHaveCount(1);
+      // The column menus are UI only: resize handles stay.
+      await expect(page.getByRole('button', { name: 'Resize Name', exact: true })).toHaveCount(1);
+    });
+
+    runnerFor(target)(`pageSizeOptions [5, 20] with pageSize 10 → 5/10/20, 10 selected [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('ctl-custom-sizes').check();
+      await expect.poll(() => optionValues(page)).toEqual(['5', '10', '20']);
+      await expect(page.locator('select.rdt-page-size')).toHaveValue('10');
+      await page.locator('select.rdt-page-size').selectOption('5');
+      await expect(page.locator('tbody tr')).toHaveCount(5);
+      await expect.poll(() => optionValues(page)).toEqual(['5', '20']);
+    });
+
+    runnerFor(target)(`per-column disables: score has no resize handle, no Columns entry, no menu; city has no pin actions [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await expect(page.locator('thead th[data-col="score"]')).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Resize Score', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Resize Name', exact: true })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Column options for Score', exact: true })).toHaveCount(0);
+
+      await page.locator('.rdt-colvis-summary').click();
+      await expect.poll(() => page.locator('.rdt-colvis-label').allTextContents().then((t) => t.map((s) => s.trim())))
+        .toEqual(['Name', 'City']);
+
+      await page.getByRole('button', { name: 'Column options for City', exact: true }).click();
+      const menu = page.locator('[role="menu"].rdt-col-menu:visible');
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole('menuitem', { name: 'Hide column' })).toBeVisible();
+      await expect(menu.getByRole('menuitem', { name: 'Pin left' })).toHaveCount(0);
+      await expect(menu.getByRole('menuitem', { name: 'Pin right' })).toHaveCount(0);
+      await expect(menu.getByRole('menuitem', { name: 'Unpin' })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: 'Column options for Name', exact: true }).click();
+      const nameMenu = page.locator('[role="menu"].rdt-col-menu:visible');
+      await expect(nameMenu.getByRole('menuitem', { name: 'Pin left' })).toBeVisible();
+      await expect(nameMenu.getByRole('menuitem', { name: 'Hide column' })).toBeVisible();
+      await page.keyboard.press('Escape');
+    });
+
+    runnerFor(target)(`the pinColumn / toggleColumnVisibility verbs still act on a disabled column [${target}]`, async ({ page }) => {
+      await open(page, target);
+      const th = page.locator('thead th[data-col="score"]');
+      await page.getByTestId('verb-pin-score').click();
+      await expect.poll(() => th.evaluate((el) => (el as HTMLElement).style.position)).toBe('sticky');
+      await page.getByTestId('verb-hide-score').click();
+      await expect(th).toHaveCount(0);
+    });
+  });
+}

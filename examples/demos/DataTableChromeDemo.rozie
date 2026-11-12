@@ -1,0 +1,101 @@
+<!--
+  DataTableChromeDemo.rozie — 1.0 surface freeze §4 fixture (chrome opt-outs).
+
+  Checkboxes toggle `disableToolbar`, `disablePager` and `disableColumnMenu` at runtime, and
+  `ctl-custom-sizes` swaps the table for one bound to `pageSizeOptions = [5, 20]` (the default
+  table passes no `pageSizeOptions`, so it shows the built-in 10/25/50/100). Per-column opt-outs:
+    - `score` (config entry) sets disableResize + disableHiding + disablePinning, so its header
+      menu has no actions and renders no trigger, and it is absent from the Columns menu;
+    - `city` (a <Column> child) sets disablePinning only, so its menu keeps just "Hide column".
+  The two verb buttons prove pinColumn / toggleColumnVisibility still work on `score` (the
+  per-column disables gate only the built-in UI). Read back by data-table-chrome.spec.ts.
+  Static data, no clock.
+-->
+
+<rozie name="DataTableChromeDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+  Column: '../../packages/ui/data-table/src/Column.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [
+    { id: 1, name: 'Alpha', city: 'Paris', score: 12 },
+    { id: 2, name: 'Beta', city: 'Berlin', score: 7 },
+    { id: 3, name: 'Gamma', city: 'Paris', score: 31 },
+    { id: 4, name: 'Delta', city: 'Rome', score: 4 },
+    { id: 5, name: 'Epsilon', city: 'Oslo', score: 18 },
+    { id: 6, name: 'Zeta', city: 'Madrid', score: 22 },
+    { id: 7, name: 'Eta', city: 'Lisbon', score: 9 },
+    { id: 8, name: 'Theta', city: 'Vienna', score: 15 },
+    { id: 9, name: 'Iota', city: 'Prague', score: 27 },
+    { id: 10, name: 'Kappa', city: 'Dublin', score: 3 },
+    { id: 11, name: 'Lambda', city: 'Paris', score: 11 },
+    { id: 12, name: 'Mu', city: 'Berlin', score: 20 },
+    { id: 13, name: 'Nu', city: 'Rome', score: 6 },
+    { id: 14, name: 'Xi', city: 'Oslo', score: 25 },
+    { id: 15, name: 'Omicron', city: 'Madrid', score: 13 },
+    { id: 16, name: 'Pi', city: 'Lisbon', score: 8 },
+    { id: 17, name: 'Rho', city: 'Vienna', score: 19 },
+    { id: 18, name: 'Sigma', city: 'Prague', score: 2 },
+    { id: 19, name: 'Tau', city: 'Dublin', score: 16 },
+    { id: 20, name: 'Upsilon', city: 'Paris', score: 24 },
+    { id: 21, name: 'Phi', city: 'Berlin', score: 5 },
+    { id: 22, name: 'Chi', city: 'Rome', score: 28 },
+    { id: 23, name: 'Psi', city: 'Oslo', score: 10 },
+    { id: 24, name: 'Omega', city: 'Madrid', score: 21 },
+  ],
+  cols: [
+    { id: 'name', header: 'Name' },
+    { id: 'score', header: 'Score', disableResize: true, disableHiding: true, disablePinning: true },
+  ],
+  sizes: [5, 20],
+  disableToolbar: false,
+  disablePager: false,
+  disableColumnMenu: false,
+  customSizes: false,
+}
+</data>
+
+<template>
+<div class="dt-chrome-demo">
+  <div class="controls">
+    <label><input data-testid="ctl-disable-toolbar" type="checkbox" r-model="$data.disableToolbar" /> disableToolbar</label>
+    <label><input data-testid="ctl-disable-pager" type="checkbox" r-model="$data.disablePager" /> disablePager</label>
+    <label><input data-testid="ctl-disable-column-menu" type="checkbox" r-model="$data.disableColumnMenu" /> disableColumnMenu</label>
+    <label><input data-testid="ctl-custom-sizes" type="checkbox" r-model="$data.customSizes" /> pageSizeOptions [5, 20]</label>
+    <button data-testid="verb-pin-score" @click="$refs.tbl.pinColumn('score', 'left')">pinColumn(score)</button>
+    <button data-testid="verb-hide-score" @click="$refs.tbl.toggleColumnVisibility('score')">toggleColumnVisibility(score)</button>
+  </div>
+  <DataTable
+    r-if="!$data.customSizes"
+    ref="tbl"
+    :data="$data.rows"
+    :columns="$data.cols"
+    :disableToolbar="$data.disableToolbar"
+    :disablePager="$data.disablePager"
+    :disableColumnMenu="$data.disableColumnMenu"
+  >
+    <Column field="city" header="City" :disablePinning="true" />
+  </DataTable>
+  <DataTable
+    r-else
+    :data="$data.rows"
+    :columns="$data.cols"
+    :pageSizeOptions="$data.sizes"
+  >
+    <Column field="city" header="City" :disablePinning="true" />
+  </DataTable>
+</div>
+</template>
+
+<style>
+.dt-chrome-demo { font-family: system-ui, sans-serif; padding: 1rem; width: 560px; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; font-size: 0.8125rem; }
+</style>
+
+</rozie>

@@ -314,6 +314,19 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
 
 ## Added
 
+- `disableToolbar` hides the toolbar above the table (the search box and the Columns menu). The `globalFilter` model still filters.
+- `disableColumnMenu` hides both column menus: the toolbar Columns menu and the ⋯ options menu in each header. The search box stays.
+- `disablePager` hides the pager controls. Pagination still applies, so the body shows one page of `pageSize` rows; set a large `pageSize` to show every row.
+- `pageSizeOptions` sets the rows-per-page choices (default `[10, 25, 50, 100]`). If the current page size is not in the list it is added, and the list is shown in ascending order.
+
+  ```vue
+  <DataTable :data="rows" :disableToolbar="true" :pageSizeOptions="[5, 20, 50]" />
+  ```
+- New column options, on `<Column>` and in `columns` entries, all default `false`: `disableResize` removes the column's resize handle; `disableHiding` leaves it out of the Columns menu and drops its "Hide column" action; `disablePinning` drops its Pin left / Pin right / Unpin actions. A column with both `disableHiding` and `disablePinning` shows no header menu. These remove built-in UI only: the `toggleColumnVisibility()` and `pinColumn()` handle verbs and the `columnVisibility` / `columnPinning` / `columnSizing` models still act on the column.
+
+  ```vue
+  <Column field="id" header="ID" :disableResize="true" :disableHiding="true" :disablePinning="true" />
+  ```
 - The `editor` column option accepts `'date'`: a built-in native `<input type="date">` that commits an ISO `YYYY-MM-DD` string. Before, `editor="date"` warned and fell back to a text input, and the date input was only reachable through `editor="custom"` plus the `EditorDate` drop-in (which still works).
 
 ## Changed

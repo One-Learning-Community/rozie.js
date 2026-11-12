@@ -43,6 +43,18 @@ export default class Column extends SignalWatcher(LitElement) {
    */
   @property({ converter: { fromAttribute: rozieNumberOrStringAttr } }) width: string | number = '';
   /**
+   * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
+   */
+  @property({ type: Boolean, reflect: true, attribute: 'disable-resize' }) disableResize: boolean = false;
+  /**
+   * Leave this column out of the toolbar Columns menu and drop "Hide column" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.
+   */
+  @property({ type: Boolean, reflect: true, attribute: 'disable-hiding' }) disableHiding: boolean = false;
+  /**
+   * Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.
+   */
+  @property({ type: Boolean, reflect: true, attribute: 'disable-pinning' }) disablePinning: boolean = false;
+  /**
    * Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
    */
   @property({ type: Boolean, reflect: true, attribute: 'disable-grouping' }) disableGrouping: boolean = false;
@@ -108,7 +120,7 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
   }
 
   updated(changedProperties: Map<string, unknown>): void {
-    if (this.__rozieFirstUpdateDone && (changedProperties.has('id') || changedProperties.has('field') || changedProperties.has('header') || changedProperties.has('sortable') || changedProperties.has('filterable') || changedProperties.has('pinned') || changedProperties.has('width') || changedProperties.has('disableGrouping') || changedProperties.has('aggregationFn') || changedProperties.has('filterFn') || changedProperties.has('sortingFn') || changedProperties.has('editable') || changedProperties.has('editor') || changedProperties.has('editorOptions') || changedProperties.has('validate'))) { const __watchVal = (() => [this.id, this.field, this.header, this.sortable, this.filterable, this.pinned, this.width, this.disableGrouping, this.aggregationFn, this.filterFn, this.sortingFn, this.editable, this.editor, this.editorOptions, this.validate])(); (() => {
+    if (this.__rozieFirstUpdateDone && (changedProperties.has('id') || changedProperties.has('field') || changedProperties.has('header') || changedProperties.has('sortable') || changedProperties.has('filterable') || changedProperties.has('pinned') || changedProperties.has('width') || changedProperties.has('disableResize') || changedProperties.has('disableHiding') || changedProperties.has('disablePinning') || changedProperties.has('disableGrouping') || changedProperties.has('aggregationFn') || changedProperties.has('filterFn') || changedProperties.has('sortingFn') || changedProperties.has('editable') || changedProperties.has('editor') || changedProperties.has('editorOptions') || changedProperties.has('validate'))) { const __watchVal = (() => [this.id, this.field, this.header, this.sortable, this.filterable, this.pinned, this.width, this.disableResize, this.disableHiding, this.disablePinning, this.disableGrouping, this.aggregationFn, this.filterFn, this.sortingFn, this.editable, this.editor, this.editorOptions, this.validate])(); (() => {
       this.latestFilterFn = this.filterFn;
       this.latestSortingFn = this.sortingFn;
       if (this.reg) this.reg.registerColumn(this.colId(), this.buildSpec());
@@ -191,6 +203,10 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     filterable: this.filterable,
     pinned: this.pinned,
     width: this.width,
+    // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
+    disableResize: this.disableResize,
+    disableHiding: this.disableHiding,
+    disablePinning: this.disablePinning,
     // Grouping + aggregation metadata (phase 50, reqs 4-7, D-05) — carried via the parent
     // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
     // custom fn) and filters groupableColumns by `disableGrouping`.

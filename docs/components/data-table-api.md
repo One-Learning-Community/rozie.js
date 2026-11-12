@@ -9,7 +9,7 @@ The full prop surface. The twelve `model: true` slices (the **Two-way** column �
 ```rozie-props DataTable
 ```
 
-For the per-column `<Column>` attributes (`field` / `header` / `sortable` / `filterable` / `pinned` / `width` / `groupable` / `aggregationFn` / `filterFn` / `sortingFn` / `editable` / `editor` / `editorOptions` / `validate`), see the [Columns reference](/components/data-table-columns).
+For the per-column `<Column>` attributes (`field` / `header` / `sortable` / `filterable` / `pinned` / `width` / `disableResize` / `disableHiding` / `disablePinning` / `disableGrouping` / `aggregationFn` / `filterFn` / `sortingFn` / `editable` / `editor` / `editorOptions` / `validate`), see the [Columns reference](/components/data-table-columns).
 
 ### Attribute and listener fallthrough is OFF
 
@@ -146,10 +146,10 @@ Declared once in the source via `$expose`; obtained through each framework's nat
 | `clearGrouping` | Clear all grouping — `clearGrouping()`. Resets to the ungrouped (flat) row model. Fires `group-change` with `[]`. |
 | `setPage` | Go to a 0-based page index — `setPage(idx)`. Fires `page-change`. |
 | `setPageSize` | Set the page size — `setPageSize(size)`. Fires `page-change`. |
-| `toggleColumnVisibility` | Show/hide a column — `toggleColumnVisibility(columnId)`. Fires `visibility-change`. |
+| `toggleColumnVisibility` | Show/hide a column — `toggleColumnVisibility(columnId)`. Fires `visibility-change`. Works on a column that sets `disableHiding` (that option removes only the built-in menu entries) and when `disableColumnMenu` is set. |
 | `applyColumnOrder` | Set the full column order — `applyColumnOrder(order)`. Fires `reorder-change`. (Named `applyColumnOrder`, not `setColumnOrder`, to avoid colliding with React's auto-generated `columnOrder` model setter.) |
 | `resetColumnSizing` | Reset all column widths to their defaults — `resetColumnSizing()`. Fires `resize-change`. |
-| `pinColumn` | Pin a column to a side or unpin it — `pinColumn(columnId, side)` where `side` is `'left'` \| `'right'` \| `false`. Fires `pin-change`. |
+| `pinColumn` | Pin a column to a side or unpin it — `pinColumn(columnId, side)` where `side` is `'left'` \| `'right'` \| `false`. Fires `pin-change`. Works on a column that sets `disablePinning` (that option removes only the header-menu actions) and when `disableColumnMenu` is set. |
 | `getFacetedUniqueValues` | Return a column's **cross-filtered** distinct values — `getFacetedUniqueValues(columnId)` → `unknown[]` (keys only; occurrence counts are not exposed). Reflects rows passing all *other* active column filters. Empty array when unavailable. Inert (the faceted models stay off-path) until this verb or the `#filter` slot reads a facet. See [Faceted filtering](/components/data-table-faceted-filtering). |
 | `getFacetedMinMaxValues` | Return a numeric column's **cross-filtered** `[min, max]` range — `getFacetedMinMaxValues(columnId)` → `[number, number] \| null`. `null` when unavailable or non-numeric. The read twin handed to the `#filter` slot for a numeric range slider. |
 | `editCell` | **Editing.** Open the editor on a cell — `editCell(rowIndex, colIndex)`. `rowIndex` is an [absolute row index](#row-indices); a row on another page switches to that page first. Args are coerced to integers and clamped. No-op on a non-editable cell. |

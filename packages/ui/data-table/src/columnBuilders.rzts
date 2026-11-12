@@ -112,6 +112,13 @@ const buildConfigDef = (c) => {
     ...columnRuleKeys(c, id),
     pinned: c.pinned != null ? c.pinned : '',
     width: c.width != null ? c.width : '',
+    // Surface freeze §4: per-column chrome opt-outs. Read only by the built-in UI (resize
+    // handle, Columns menu, header ⋯ menu) — deliberately NOT mapped onto table-core's
+    // enableResizing/enableHiding/enablePinning, which would also block the programmatic
+    // toggleColumnVisibility verb (column.toggleVisibility checks getCanHide()).
+    disableResize: c.disableResize === true,
+    disableHiding: c.disableHiding === true,
+    disablePinning: c.disablePinning === true,
     // A-01 — `width` alone is inert; table-core sizes from `size`. Spread so an
     // unusable width leaves `size` ABSENT rather than explicitly undefined, which
     // would override a consumer's `defaultColumn.size`.
@@ -199,6 +206,10 @@ const columnDefs = () => {
       ...columnRuleKeys(spec, id),
       pinned: spec.pinned != null ? spec.pinned : '',
       width: spec.width != null ? spec.width : '',
+      // Surface freeze §4 — see buildConfigDef; same UI-only opt-outs for the <Column> branch.
+      disableResize: spec.disableResize === true,
+      disableHiding: spec.disableHiding === true,
+      disablePinning: spec.disablePinning === true,
       // A-01 — see buildConfigDef; same mapping for the <Column> registry branch.
       ...(parseWidthToSize(spec.width) != null ? { size: parseWidthToSize(spec.width) } : {}),
       // Editable-cell config (Phase 51) → ColumnDef.meta from the <Column> registry spec.

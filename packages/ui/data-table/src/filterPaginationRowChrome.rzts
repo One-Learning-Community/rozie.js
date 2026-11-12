@@ -3,6 +3,7 @@
 // trailing export list (DataTable.rozie imports it from HERE, mirroring how
 // columnBuilders.rzts wires indexDefsById).
 import { collectGroupableLeafDefs } from './helpers/columnDefUtils'
+import { pageSizeOptionsWith } from './helpers/pageSizeOptions'
 
 // ── Filter chrome handlers ─────────────────────────────────────────────────────────
 // Global search input → funnel through table-core's setGlobalFilter so the
@@ -51,6 +52,9 @@ const canPrevPage = () => !!(tick() >= 0 && table && table.getCanPreviousPage())
 const canNextPage = () => !!(tick() >= 0 && table && table.getCanNextPage())
 const onPrevPage = () => { if (table) table.previousPage() }
 const onNextPage = () => { if (table) table.nextPage() }
+// Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
+// 10/25/50/100) with the live page size inserted when missing, sorted ascending.
+const pageSizeOptionsList = () => pageSizeOptionsWith($props.pageSizeOptions, pageSize())
 const onPageSizeChange = (evt) => {
   if (!table) return
   const v = evt && evt.target ? evt.target.value : ''
@@ -320,4 +324,4 @@ const hasAnyFilterableColumn = () => {
   return false
 }
 
-export { onGlobalFilterInput, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, onPageSizeChange, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }
+export { onGlobalFilterInput, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }

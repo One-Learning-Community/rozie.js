@@ -33,6 +33,18 @@ interface Props {
    */
   width?: string | number;
   /**
+   * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
+   */
+  disableResize?: boolean;
+  /**
+   * Leave this column out of the toolbar Columns menu and drop "Hide column" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.
+   */
+  disableHiding?: boolean;
+  /**
+   * Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.
+   */
+  disablePinning?: boolean;
+  /**
    * Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
    */
   disableGrouping?: boolean;
@@ -76,6 +88,9 @@ let {
   filterable = false,
   pinned = '',
   width = '',
+  disableResize = false,
+  disableHiding = false,
+  disablePinning = false,
   disableGrouping = false,
   aggregationFn = null,
   filterFn = null,
@@ -131,6 +146,10 @@ const buildSpec = () => {
     filterable: filterable,
     pinned: pinned,
     width: width,
+    // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
+    disableResize: disableResize,
+    disableHiding: disableHiding,
+    disablePinning: disablePinning,
     // Grouping + aggregation metadata (phase 50, reqs 4-7, D-05) — carried via the parent
     // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
     // custom fn) and filters groupableColumns by `disableGrouping`.
@@ -154,7 +173,7 @@ const buildSpec = () => {
 };
 
 let __rozieWatchInitial_0 = true;
-$effect(() => { (() => [id, field, header, sortable, filterable, pinned, width, disableGrouping, aggregationFn, filterFn, sortingFn, editable, editor, editorOptions, validate])(); untrack(() => { if (__rozieWatchInitial_0) { __rozieWatchInitial_0 = false; return; } (() => {
+$effect(() => { (() => [id, field, header, sortable, filterable, pinned, width, disableResize, disableHiding, disablePinning, disableGrouping, aggregationFn, filterFn, sortingFn, editable, editor, editorOptions, validate])(); untrack(() => { if (__rozieWatchInitial_0) { __rozieWatchInitial_0 = false; return; } (() => {
   latestFilterFn = filterFn;
   latestSortingFn = sortingFn;
   if (reg) reg.registerColumn(colId(), buildSpec());
