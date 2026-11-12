@@ -4,7 +4,11 @@
   Every model slice is bound to a NON-EMPTY value from the FIRST render (no post-mount write).
   data-table-group-at-mount.spec.ts asserts each one is applied at mount on all six targets:
     - grouping bound two-way (r-model) and one-way (:grouping) to ['category']
+    - grouping bound at mount with row windowing on (`virtual`)
     - sorting, columnFilters, expanded (#detail), columnPinning, columnVisibility
+  Plus two post-mount column-definition changes the row-model memos do not key on:
+    - a grouped column's aggregationFn swapped ('sum' → 'max') → the aggregated cell updates
+    - a column's `field` swapped under a fixed `id` → the body cells update
   Static data; no clock/random.
 -->
 
@@ -27,6 +31,10 @@
   ],
   groupingTwoWay: ['category'],
   groupingOneWay: ['category'],
+  groupingVirtual: ['category'],
+  groupingAgg: ['category'],
+  aggFn: 'sum',
+  metricField: 'qty',
   sortingModel: [{ id: 'name', desc: true }],
   filtersModel: [{ id: 'category', value: 'Veg' }],
   expandedModel: { '0': true },
@@ -37,6 +45,26 @@
 
 <template>
 <div class="dt-group-at-mount-demo">
+  <div data-testid="grouping-virtual" style="--rozie-data-table-max-height: 300px">
+    <DataTable :data="$data.rows" r-model:grouping="$data.groupingVirtual" :virtual="true">
+      <Column field="category" header="Category" />
+      <Column field="name" header="Name" />
+    </DataTable>
+  </div>
+  <div data-testid="agg-change">
+    <button type="button" data-testid="agg-to-max" @click="$data.aggFn = 'max'">max</button>
+    <DataTable :data="$data.rows" r-model:grouping="$data.groupingAgg">
+      <Column field="category" header="Category" />
+      <Column field="qty" header="Qty" :aggregationFn="$data.aggFn" />
+    </DataTable>
+  </div>
+  <div data-testid="field-change">
+    <button type="button" data-testid="field-to-name" @click="$data.metricField = 'name'">name</button>
+    <DataTable :data="$data.rows">
+      <Column field="category" header="Category" />
+      <Column id="metric" :field="$data.metricField" header="Metric" />
+    </DataTable>
+  </div>
   <div data-testid="grouping-two-way">
     <DataTable :data="$data.rows" r-model:grouping="$data.groupingTwoWay">
       <Column field="category" header="Category" />

@@ -12,8 +12,9 @@
   This fixture proves that gap RED, then GREEN after the windowed-body parity fix.
 
     - 600 rows across 6 category groups seeded in $onMount (deterministic; no clock/random
-      → VR-stable). Grouped by `category` at mount (groupingModel = ['category']) so the
-      first windowed rows ARE a group-header row + its depth-1 leaves.
+      → VR-stable). Grouped by `category` once the rows land (groupingModel = ['category'],
+      written in $onMount after the seed) so the first windowed rows ARE a group-header row +
+      its depth-1 leaves.
     - :virtual + `--rozie-data-table-max-height: 400px` opts into row-windowing (pagination chrome auto-
       suppressed, windowing sources from getPrePaginationRowModel — the grouped+expanded
       row model). Grouping auto-expands by default (currentState) so the leaves are
@@ -40,9 +41,10 @@
 {
   rows: [],
   rowCount: 0,
-  // Grouping is APPLIED in $onMount (after the rows are seeded) — a post-data grouping write,
-  // which rebuilds the grouped row model uniformly across all six targets (Solid's fine-grained
-  // grouped-model rebuild keys on the grouping change, not the initial-prop value). [] at mount.
+  // Grouping is written in $onMount together with the rows, because the rows themselves are
+  // seeded there: the fixture starts empty and becomes a grouped 600-row table in one step.
+  // (Grouping bound at first render works on all six targets too — see
+  // DataTableGroupAtMountDemo; this write is about the data, not a workaround.) [] at mount.
   groupingModel: [],
 }
 </data>
@@ -60,9 +62,9 @@ $onMount(() => {
   }
   $data.rows = out
   $data.rowCount = out.length
-  // Apply grouping AFTER the rows land + one frame later (so the child DataTable's virtualizer
-  // is constructed and Solid's fine-grained reactive graph has settled) — the grouped row model
-  // then rebuilds + re-windows on all six. Falls back to a microtask where rAF is unavailable.
+  // Apply grouping one frame after the rows land, so the seeded dataset is in place first; the
+  // grouped row model then rebuilds + re-windows on all six. Falls back to a synchronous write
+  // where rAF is unavailable.
   const applyGrouping = () => { $data.groupingModel = ['category'] }
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyGrouping)
   else applyGrouping()

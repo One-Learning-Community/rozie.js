@@ -10,7 +10,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * is applied at mount on every target. The bug: `grouping` bound at mount rendered no group
  * rows on React/Solid/Lit (the <Column> children register after the first row-model pull, and
  * table-core's grouped stage does not key on the column set). The other slices are checked at
- * mount too. DOM assertions only (no PNG baselines).
+ * mount too, plus grouping under row windowing, and two post-mount column-definition changes
+ * (aggregationFn, field under a fixed id) that table-core's row-model memos do not key on.
+ * DOM assertions only (no PNG baselines).
  */
 const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
 type Target = (typeof TARGETS)[number];
@@ -38,6 +40,31 @@ for (const target of TARGETS) {
         await expect(table.locator('[data-group-leaf]')).toHaveCount(4, { timeout: 10_000 });
       });
     }
+
+    runnerFor(target)("grouping-virtual: grouping ['category'] at mount with row windowing renders two group rows", async ({ page }) => {
+      const table = page.getByTestId('rozie-mount').getByTestId('grouping-virtual');
+      const headers = table.locator('[data-group-header]');
+      await expect(headers).toHaveCount(2, { timeout: 15_000 });
+      await expect(headers.nth(0)).toContainText('Fruit');
+      await expect(headers.nth(1)).toContainText('Veg');
+      await expect(table.locator('[data-group-leaf]')).toHaveCount(4, { timeout: 10_000 });
+    });
+
+    runnerFor(target)("agg-change: swapping a column's aggregationFn after mount updates the aggregated cells", async ({ page }) => {
+      const block = page.getByTestId('rozie-mount').getByTestId('agg-change');
+      const agg = block.locator('[data-group-header] td[data-agg-cell="qty"]');
+      await expect(agg).toHaveText(['8', '9'], { timeout: 15_000 });
+      await block.getByTestId('agg-to-max').click();
+      await expect(agg).toHaveText(['5', '7'], { timeout: 10_000 });
+    });
+
+    runnerFor(target)("field-change: swapping a column's field under a fixed id updates the body", async ({ page }) => {
+      const block = page.getByTestId('rozie-mount').getByTestId('field-change');
+      const cells = block.locator('tbody td[data-col="metric"]');
+      await expect(cells).toHaveText(['3', '5', '2', '7'], { timeout: 15_000 });
+      await block.getByTestId('field-to-name').click();
+      await expect(cells).toHaveText(['Apple', 'Banana', 'Carrot', 'Pea'], { timeout: 10_000 });
+    });
 
     runnerFor(target)('sorting [{name desc}] at mount sorts the body', async ({ page }) => {
       const table = page.getByTestId('rozie-mount').getByTestId('sorting-bound');

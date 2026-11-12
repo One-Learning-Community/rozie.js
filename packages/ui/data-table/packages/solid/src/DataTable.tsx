@@ -936,6 +936,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // Build the table instance HERE so the closures below capture the live `table`.
     const cols0 = tableColumns();
     lastColumnSig = columnSetSignature(cols0);
+    accessorChanged(cols0);
     table = createTable({
       // Plain value (NOT a `get data()` getter): an object-literal getter rebinds
       // `this` to the options object, and the Angular/Lit emitters resolve $props via
@@ -1550,22 +1551,57 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   let lastPageGrouping: unknown = null;
   // The column-set signature fed last time (see columnSetSignature / reFeed).
   let lastColumnSig = '';
-  // A signature of the column set as table-core's sort / filter / grouping stages see it: each column's id
-  // and whether it can sort / filter (groups flattened, iteratively — no self-recursive const,
-  // which React lowers to a useCallback). table-core memoizes those stages on the sorting /
-  // columnFilters / grouping references and the upstream model only, NOT on the column defs; a
-  // stage that first ran before a sorted/filtered/grouped column existed (a <Column> child registering after the
-  // first pull, the norm on React/Solid/Lit) silently skipped that sort/filter and stays cached.
+  // A signature of the column set as table-core's sort / filter / grouping stages see it: each
+  // column's id, whether it can sort / filter, and its aggregationFn (groups flattened,
+  // iteratively — no self-recursive const, which React lowers to a useCallback). table-core
+  // memoizes those stages on the sorting / columnFilters / grouping references and the upstream
+  // model only, NOT on the column defs; a stage that first ran before a sorted/filtered/grouped
+  // column existed (a <Column> child registering after the first pull, the norm on
+  // React/Solid/Lit) silently skipped that sort/filter/grouping and stays cached. The grouping
+  // stage also caches each group row's aggregated values, so a column whose aggregationFn
+  // changes keeps the old totals until that stage re-runs. A custom aggregationFn is keyed by
+  // its source text — the same equivalence the <Column> registry uses (columnSpecsEquivalent),
+  // so an inline arrow re-created on every consumer render does not re-run the stages.
+  function aggregationSignature(fn: any) {
+    return typeof fn === 'string' ? fn : typeof fn === 'function' ? String(fn) : '';
+  }
   function columnSetSignature(defs: any) {
     let sig = '';
     const stack = (defs || []).slice().reverse();
     while (stack.length) {
       const d = stack.pop();
       if (!d) continue;
-      sig += String(d.id) + (d.enableSorting ? '+' : '') + (d.enableColumnFilter ? '*' : '') + '|';
+      sig += String(d.id) + (d.enableSorting ? '+' : '') + (d.enableColumnFilter ? '*' : '') + '~' + aggregationSignature(d.aggregationFn) + '|';
       if (Array.isArray(d.columns)) for (let i = d.columns.length - 1; i >= 0; i--) stack.push(d.columns[i]);
     }
     return sig;
+  }
+  // The accessor (field) each column id was last fed with. table-core's core row model is
+  // memoized on the data reference only, and every row caches the values it has read per column
+  // id — so a column that keeps its id but changes `field` would keep showing (and sorting,
+  // filtering, grouping by) the old field's values. Ids are never removed from this map, so an id
+  // that leaves and comes back with a different field is caught too. Null-prototype (T-48-PP).
+  let accessorById: Record<string, unknown> = Object.create(null);
+  // True when a column id already fed before now reads a different field. Records the current
+  // accessors as it goes. A column seen for the first time is not a change: no row has a cached
+  // value for an id the table never had, so a newly registered <Column> costs no rebuild.
+  function accessorChanged(defs: any) {
+    let changed = false;
+    const stack = (defs || []).slice();
+    while (stack.length) {
+      const d = stack.pop();
+      if (!d) continue;
+      if (Array.isArray(d.columns)) {
+        for (let i = 0; i < d.columns.length; i++) stack.push(d.columns[i]);
+        continue;
+      }
+      const key = String(d.id);
+      if (!isSafeKey(key)) continue;
+      const acc = d.accessorKey;
+      if (key in accessorById && accessorById[key] !== acc) changed = true;
+      accessorById[key] = acc;
+    }
+    return changed;
   }
   // The last `$props.data` reference maybeClearHistoryOnExternalSwap examined (seeded in
   // $onMount). Declared up here, before reFeed, so reFeed can call isExternalSwap() without a
@@ -3916,6 +3952,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         grouping: [...(st.grouping || [])]
       };
     }
+    // A column kept its id but changed `field`: feed a shallow copy of the data so table-core
+    // rebuilds its rows (dropping their per-column value caches) and every stage downstream
+    // re-runs against the new values. The next re-feed passes the original array again (one
+    // extra rebuild, only after a field change).
+    const fieldChanged = accessorChanged(cols);
     // An external swap releases the hold BEFORE this re-feed's refresh, so the one
     // view-state-change it emits is already the re-derived state (never a stale held count
     // measured against the new dataset). Only the hold is touched here — the history clear and
@@ -3929,7 +3970,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (pendingWrite && isExternalSwap()) pendingWrite = false;
     table.setOptions((prev: any) => ({
       ...prev,
-      data: feedData(),
+      data: fieldChanged ? feedData().slice() : feedData(),
       columns: cols,
       state: st,
       // Held view: the SAME wrapped factory references every re-feed (see holdCtrl).
