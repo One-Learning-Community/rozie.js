@@ -937,6 +937,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const cols0 = tableColumns();
     lastColumnSig = columnSetSignature(cols0);
     accessorChanged(cols0);
+    rulesChanged();
     table = createTable({
       // Plain value (NOT a `get data()` getter): an object-literal getter rebinds
       // `this` to the options object, and the Angular/Lit emitters resolve $props via
@@ -1593,6 +1594,35 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       if (Array.isArray(d.columns)) for (let i = d.columns.length - 1; i >= 0; i--) stack.push(d.columns[i]);
     }
     return sig + '#' + rulesSignature();
+  }
+  // The rule signature each column was last fed with, keyed by source ('c:' config entry,
+  // 'r:' <Column> registry) and id. Null-prototype (T-48-PP).
+  let ruleSigById: Record<string, string> = Object.create(null);
+  // True when a column the table already had now has a different aggregationFn / filterFn /
+  // sortingFn. Records the current rules as it goes. A column seen for the first time is not a
+  // change, so the incremental <Column> registration at mount (React/Solid/Lit) is not mistaken
+  // for one. reFeed treats a change as a view change: it releases a held view (an edited row kept
+  // in place) so the new rule applies to every row, and returns to page 1.
+  function rulesChanged() {
+    let changed = false;
+    const note = (key: string, sig: string) => {
+      if (!isSafeKey(key)) return;
+      if (key in ruleSigById && ruleSigById[key] !== sig) changed = true;
+      ruleSigById[key] = sig;
+    };
+    const stack: any[] = Array.isArray(local.columns) ? (local.columns as any[]).slice() : [];
+    while (stack.length) {
+      const c = stack.pop();
+      if (!c) continue;
+      if (Array.isArray(c.columns)) {
+        for (let i = 0; i < c.columns.length; i++) stack.push(c.columns[i]);
+        continue;
+      }
+      note('c:' + String(c.id != null ? c.id : c.field), ruleSignature(c));
+    }
+    const reg: any = colReg() || {};
+    for (const id in reg) note('r:' + id, ruleSignature(reg[id]));
+    return changed;
   }
   // The accessor (field) each column id was last fed with. table-core's core row model is
   // memoized on the data reference only, and every row caches the values it has read per column
@@ -3932,7 +3962,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     } | null = null;
     const groupingChanged = st0.grouping !== lastPageGrouping;
     lastPageGrouping = st0.grouping;
-    const viewChanged = st0.sorting !== lastHoldSorting || st0.columnFilters !== lastHoldColumnFilters || st0.globalFilter !== lastHoldGlobalFilter;
+    // A column's sort / filter / aggregation rule changed: a view change like a sort or filter
+    // change (see rulesChanged). The stages themselves re-run through the column signature below.
+    const ruleChanged = rulesChanged();
+    const viewChanged = ruleChanged || st0.sorting !== lastHoldSorting || st0.columnFilters !== lastHoldColumnFilters || st0.globalFilter !== lastHoldGlobalFilter;
     if (viewChanged) {
       lastHoldSorting = st0.sorting;
       lastHoldColumnFilters = st0.columnFilters;

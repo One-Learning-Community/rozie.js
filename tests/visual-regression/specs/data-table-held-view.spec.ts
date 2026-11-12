@@ -595,6 +595,24 @@ for (const target of TARGETS) {
     await expect.poll(async () => viewState(page), { timeout: 10_000 }).toEqual({ held: true, filterMismatches: 0, sortMismatches: 0 });
   });
 
+  // A rule swap is a view change: with the view held after an edit, swapping the title column's
+  // sortingFn releases the hold and re-sorts every row (the edited one included) by the new rule.
+  runnerFor(target)(`data-table-held-view [${target}]: (p2-h) sortingFn swap while held releases the hold`, async ({ page }) => {
+    await gotoDemo(page, target);
+    await clickTestId(page, 'sort-title');
+    await expect.poll(async () => visibleIds(page), { timeout: 10_000 }).toEqual(['1', '2', '4', '5', '3', '6']);
+    await enterEditAt(page, 'grid-table', 0, TITLE_COL);
+    await commitEditorValue(page, 'Zzz');
+    await expect.poll(async () => (await modelRows(page, 'model-readout'))[0]?.title, { timeout: 10_000 }).toBe('Zzz');
+    await expect.poll(async () => viewState(page), { timeout: 10_000 }).toEqual({ held: true, filterMismatches: 0, sortMismatches: 1 });
+    expect(await visibleIds(page)).toEqual(['1', '2', '4', '5', '3', '6']);
+
+    // Title lengths: Zzz 3, Zed 3, Beta 4, Gamma 5, Delta 5, Epsilon 7 (ties keep source order).
+    await clickTestId(page, 'title-sort-length');
+    await expect.poll(async () => visibleIds(page), { timeout: 10_000 }).toEqual(['1', '6', '2', '3', '4', '5']);
+    await expect.poll(async () => viewState(page), { timeout: 10_000 }).toEqual({ held: true, filterMismatches: 0, sortMismatches: 0 });
+  });
+
   // Cancelling an editor is not a write: no model change, no mismatch counted, rows unchanged.
   runnerFor(target)(`data-table-held-view [${target}]: (p2-g) cancelled edit is not a write`, async ({ page }) => {
     await gotoDemo(page, target);

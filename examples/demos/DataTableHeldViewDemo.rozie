@@ -106,6 +106,9 @@
   viewStateCount: 0,
   hold: true,
   selectedCount: 0,
+  // 'default' → title sorts with table-core's auto rule; 'len' → titleLenSort (a rule swap
+  // while the view is held must release the hold — data-table-held-view.spec.ts p2-h).
+  titleSortMode: 'default',
 }
 </data>
 
@@ -125,6 +128,10 @@ const gradesRule = Object.assign(
 
 // Custom sort rule: by list length.
 const labelsLenSort = (a: any, b: any): number => a.length - b.length
+const titleLenSort = (a: any, b: any): number => String(a).length - String(b).length
+const titleSortByLength = (): void => {
+  $data.titleSortMode = 'len'
+}
 
 // Closure rule: reads live demo state, so it only sees a new threshold on a refresh.
 const minQtyRule = (v: any): boolean => v >= $data.threshold
@@ -284,6 +291,7 @@ const groupOwner = (): void => {
     <button type="button" data-testid="swap-data" @click="swapData">swap data</button>
     <button type="button" data-testid="sort-title" @click="sortTitle">sort title</button>
     <button type="button" data-testid="flip-sort" @click="flipSort">flip sort</button>
+    <button type="button" data-testid="title-sort-length" @click="titleSortByLength">title sort by length</button>
     <button type="button" data-testid="selection-on" @click="selectionOn">selection on</button>
     <button type="button" data-testid="select-all" @click="selectAll">select all</button>
     <button type="button" data-testid="next-page" @click="nextPage">next page (size 3)</button>
@@ -319,7 +327,7 @@ const groupOwner = (): void => {
       @selection-change="onSelectionChange($event)"
     >
       <Column field="id" header="Id" />
-      <Column field="title" header="Title" :editable="true" editor="text" :sortable="true" :filterable="true" />
+      <Column field="title" header="Title" :editable="true" editor="text" :sortable="true" :filterable="true" :sortingFn="$data.titleSortMode === 'len' ? titleLenSort : null" />
       <Column field="grades" header="Grades" :filterable="true" :filterFn="gradesRule" />
       <Column field="labels" header="Labels" :filterable="true" :sortable="true" filterFn="arrIncludesSome" :sortingFn="labelsLenSort" />
       <Column field="owner" header="Owner" :editable="true" editor="text" :filterable="true" filterFn="equalsString" />

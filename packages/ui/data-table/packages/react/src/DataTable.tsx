@@ -424,6 +424,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const columnDefsCacheColRegRef = useRef<any>(undefined);
   const columnDefsIndexCache = useRef<any>(null);
   const accessorById = useRef<Record<string, unknown>>(Object.create(null));
+  const ruleSigById = useRef<Record<string, string>>(Object.create(null));
   const lazyPlaceholders = useRef<Record<number, any>>({});
   const expandedTouched = useRef(false);
   const programmatic = useRef(0);
@@ -789,6 +790,34 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     }
     return sig + '#' + rulesSignature();
   }, [rulesSignature]);
+  // The rule signature each column was last fed with, keyed by source ('c:' config entry,
+  // 'r:' <Column> registry) and id. Null-prototype (T-48-PP).
+  // True when a column the table already had now has a different aggregationFn / filterFn /
+  // sortingFn. Records the current rules as it goes. A column seen for the first time is not a
+  // change, so the incremental <Column> registration at mount (React/Solid/Lit) is not mistaken
+  // for one. reFeed treats a change as a view change: it releases a held view (an edited row kept
+  // in place) so the new rule applies to every row, and returns to page 1.
+  const rulesChanged = useCallback(() => {
+    let changed = false;
+    const note = (key: string, sig: string) => {
+      if (!isSafeKey(key)) return;
+      if (key in ruleSigById.current && ruleSigById.current[key] !== sig) changed = true;
+      ruleSigById.current[key] = sig;
+    };
+    const stack: any[] = Array.isArray(props.columns) ? (props.columns as any[]).slice() : [];
+    while (stack.length) {
+      const c = stack.pop();
+      if (!c) continue;
+      if (Array.isArray(c.columns)) {
+        for (let i = 0; i < c.columns.length; i++) stack.push(c.columns[i]);
+        continue;
+      }
+      note('c:' + String(c.id != null ? c.id : c.field), ruleSignature(c));
+    }
+    const reg: any = colReg || {};
+    for (const id in reg) note('r:' + id, ruleSignature(reg[id]));
+    return changed;
+  }, [colReg, props.columns]);
   // The accessor (field) each column id was last fed with. table-core's core row model is
   // memoized on the data reference only, and every row caches the values it has read per column
   // id — so a column that keeps its id but changes `field` would keep showing (and sorting,
@@ -3071,7 +3100,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     } | null = null;
     const groupingChanged = st0.grouping !== lastPageGrouping.current;
     lastPageGrouping.current = st0.grouping;
-    const viewChanged = st0.sorting !== lastHoldSorting.current || st0.columnFilters !== lastHoldColumnFilters.current || st0.globalFilter !== lastHoldGlobalFilter.current;
+    // A column's sort / filter / aggregation rule changed: a view change like a sort or filter
+    // change (see rulesChanged). The stages themselves re-run through the column signature below.
+    const ruleChanged = rulesChanged();
+    const viewChanged = ruleChanged || st0.sorting !== lastHoldSorting.current || st0.columnFilters !== lastHoldColumnFilters.current || st0.globalFilter !== lastHoldGlobalFilter.current;
     if (viewChanged) {
       lastHoldSorting.current = st0.sorting;
       lastHoldColumnFilters.current = st0.columnFilters;
@@ -3187,7 +3219,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     }));
     if (refreshRowModel.current) refreshRowModel.current();
     if (pageReset) writePaginationSoon(pageReset);
-  }, [accessorChanged, columnSetSignature, currentState, feedData, isExternalSwap, onColumnFiltersChangeCb, onColumnOrderChangeCb, onColumnPinningChangeCb, onColumnSizingChangeCb, onColumnSizingInfoChangeCb, onColumnVisibilityChangeCb, onExpandedChangeCb, onGlobalFilterChangeCb, onGroupingChangeCb, onPaginationChangeCb, onRowSelectionChangeCb, onSortingChangeCb, pageIndex, pageSize, props.expandable, props.getSubRows, props.manual, props.pageCount, props.rowCount, props.selectionMode, rowIdOption, rowIsLazyPlaceholder, rowSelectionOption, syncHoldActive, tableColumns, writePaginationSoon]);
+  }, [accessorChanged, columnSetSignature, currentState, feedData, isExternalSwap, onColumnFiltersChangeCb, onColumnOrderChangeCb, onColumnPinningChangeCb, onColumnSizingChangeCb, onColumnSizingInfoChangeCb, onColumnVisibilityChangeCb, onExpandedChangeCb, onGlobalFilterChangeCb, onGroupingChangeCb, onPaginationChangeCb, onRowSelectionChangeCb, onSortingChangeCb, pageIndex, pageSize, props.expandable, props.getSubRows, props.manual, props.pageCount, props.rowCount, props.selectionMode, rowIdOption, rowIsLazyPlaceholder, rowSelectionOption, rulesChanged, syncHoldActive, tableColumns, writePaginationSoon]);
   // LIT (+ any fine-grained target whose effect-tracked watch does NOT observe the plain
   // `data` PROPERTY): the re-feed $watch reads `(this.data||[]).length` inside a
   // preact-signals effect, but `data` is a Lit @property (not a signal) so the effect
@@ -8772,6 +8804,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   _rowSelectionOptionRef.current = rowSelectionOption;
   const _rowsWindowedRef = useRef(rowsWindowed);
   _rowsWindowedRef.current = rowsWindowed;
+  const _rulesChangedRef = useRef(rulesChanged);
+  _rulesChangedRef.current = rulesChanged;
   const _seedColumnPinningRef = useRef(seedColumnPinning);
   _seedColumnPinningRef.current = seedColumnPinning;
   const _syncHoldActiveRef = useRef(syncHoldActive);
@@ -8816,6 +8850,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     const cols0 = _tableColumnsRef.current();
     lastColumnSig.current = _columnSetSignatureRef.current(cols0);
     accessorChanged(cols0);
+    _rulesChangedRef.current();
     table.current = createTable({
       // Plain value (NOT a `get data()` getter): an object-literal getter rebinds
       // `this` to the options object, and the Angular/Lit emitters resolve $props via
