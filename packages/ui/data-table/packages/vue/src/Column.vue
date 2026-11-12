@@ -43,13 +43,9 @@ const props = withDefaults(
      */
     width?: string | number;
     /**
-     * Reserved per-column metadata flagging participation in the expand affordance. The expander chevron is its own auto-injected leading column on `<DataTable expandable>`, so this is forward-compat metadata, not the toggle host. Default `false`.
+     * Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
      */
-    expandable?: boolean;
-    /**
-     * Whether this column is offered to the headless `#groupBar` as a grouping target. Defaults `true` (opt-OUT via `:groupable="false"`); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
-     */
-    groupable?: boolean;
+    disableGrouping?: boolean;
     /**
      * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
      */
@@ -67,7 +63,7 @@ const props = withDefaults(
      */
     editable?: boolean;
     /**
-     * Editor type for this column: `'text'` | `'number'` | `'select'` | `'checkbox'` (built-in inputs), or `'custom'` to hand rendering to the `#editor` scoped slot (or a per-column `editor-<columnId>` fill). Default `'text'`. **`'custom'` is the gate:** a column left on a built-in type ignores any `#editor` fill and renders the built-in input. Requires `editable: true` — and, for any pointer or keyboard edit entry, `interactionMode="grid"` on the table.
+     * Editor type for this column: `'text'` | `'number'` | `'select'` | `'checkbox'` | `'date'` (built-in inputs; `'date'` is a native `X'` to hand rendering to the `#editor` scoped slot (or a per-column `editor-<columnId>` fill). Default `'text'`. **`'custom'` is the gate:** a column left on a built-in type ignores any `#editor` fill and renders the built-in input. Requires `editable: true` — and, for any pointer or keyboard edit entry, `interactionMode="grid"` on the table.
      */
     editor?: string;
     /**
@@ -79,7 +75,7 @@ const props = withDefaults(
      */
     validate?: ((...args: any[]) => any) | null;
   }>(),
-  { id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', expandable: false, groupable: true, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: () => [], validate: null }
+  { id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: () => [], validate: null }
 );
 
 const registry = inject('data-table:columns');
@@ -127,12 +123,10 @@ const buildSpec = () => {
     filterable: props.filterable,
     pinned: props.pinned,
     width: props.width,
-    // Expandable-rows reserved metadata (phase 50, D-04) — carried via the parent registry.
-    expandable: props.expandable,
     // Grouping + aggregation metadata (phase 50, reqs 4-7, D-05) — carried via the parent
     // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
-    // custom fn) and filters groupableColumns by `groupable`.
-    groupable: props.groupable,
+    // custom fn) and filters groupableColumns by `disableGrouping`.
+    disableGrouping: props.disableGrouping,
     aggregationFn: props.aggregationFn,
     filterFn: typeof props.filterFn === 'function' ? filterTrampoline : props.filterFn,
     sortingFn: typeof props.sortingFn === 'function' ? sortingTrampoline : props.sortingFn,
@@ -168,7 +162,7 @@ onUpdated(() => {
   reg.registerColumn(colId(), buildSpec());
 });
 
-watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.expandable, props.groupable, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
+watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.disableGrouping, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
   latestFilterFn = props.filterFn;
   latestSortingFn = props.sortingFn;
   if (reg) reg.registerColumn(colId(), buildSpec());

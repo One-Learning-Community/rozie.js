@@ -107,7 +107,7 @@
         </span><span v-else-if="isEditing(wr.vi.index, colIndexOf(wr.row, cell))" style="display:contents">
           <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="number" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)">
+          </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)">
             <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()">
               <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()">
                 <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
@@ -206,7 +206,7 @@
         </span><span v-else-if="isEditing(rowIndexOf(row), colIndexOf(row, cell))" style="display:contents">
           <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="number" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)">
+          </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)">
             <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()">
               <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()">
                 <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
@@ -364,13 +364,14 @@ import Popover from '@rozie-ui/popover-vue';
 
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, onUpdated, provide, ref, watch } from 'vue';
 
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
 import { replaceRowValue, indexOfRowIn, replaceRowValues } from './helpers/rowValueUtils';
+import { toIsoDateString } from './helpers/dateValue';
 import { createTable, getCoreRowModel, getSortedRowModel, getFilteredRowModel, getPaginationRowModel, getExpandedRowModel, getGroupedRowModel,
 // Faceted filtering (phase 50 reqs 8-9, D-03). All three are supplied UNCONDITIONALLY
 // (mirrors the expand/group models) — inert until a consumer READS a column facet via the
@@ -405,7 +406,7 @@ defineOptions({ inheritAttrs: false });
 const props = withDefaults(
   defineProps<{
     /**
-     * Config-array column fallback (lower precedence than `<Column>` children). Each entry: `{ id?, field, header?, sortable?, filterable?, filterFn?, sortingFn?, pinned?, width? }` (`filterFn`/`sortingFn` take a table-core built-in name or a custom function). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
+     * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
      */
     columns?: any[];
     /**
@@ -1125,8 +1126,11 @@ const checkEditorKind = (id: any, editor: any) => {
   console.warn(msg);
   return editor;
 };
+// Surface freeze §7: dev-only unknown-key warning (latch lives here, per instance).
+const unknownKeyWarned = Object.create(null);
 const buildConfigDef = (c: any) => {
   if (!c) return null;
+  warnUnknownColumnKeys(c, unknownKeyWarned);
   // Grouped (multi-level) header column: an entry carrying a `columns` array. table-core's
   // getHeaderGroups() yields ONE extra header-row level per group depth — the parent group
   // header spans its leaf children (B12). The group id falls back to its header text so it
@@ -1170,13 +1174,11 @@ const buildConfigDef = (c: any) => {
     // filtered (and renders no per-column filter input in the chrome below).
     enableColumnFilter: c.filterable === true,
     filterable: c.filterable === true,
-    // Expandable-rows reserved per-column metadata (phase 50, D-04).
-    expandable: c.expandable === true,
-    // Grouping (phase 50 reqs 4-7): groupable defaults TRUE (opt-OUT via groupable:false)
-    // so every data column is offered to the headless #groupBar by default; the per-column
+    // Grouping (phase 50 reqs 4-7): every data column is offered to the headless #groupBar
+    // by default; opt OUT via disableGrouping:true. The per-column
     // aggregationFn (built-in name OR custom fn) flows straight onto the ColumnDef (D-05),
     // a custom fn defensively wrapped (T-50-04).
-    groupable: c.groupable !== false,
+    disableGrouping: c.disableGrouping === true,
     aggregationFn: wrapAggregationFn(c.aggregationFn),
     // Per-column filterFn/sortingFn (built-in name or custom fn); absent when unset.
     ...columnRuleKeys(c, id),
@@ -1265,10 +1267,8 @@ const columnDefs = () => {
       enableSorting: spec.sortable === true,
       enableColumnFilter: spec.filterable === true,
       filterable: spec.filterable === true,
-      // Expandable-rows reserved per-column metadata (phase 50, D-04).
-      expandable: spec.expandable === true,
       // Grouping (phase 50 reqs 4-7) — same shape as the config branch (D-05 / T-50-04).
-      groupable: spec.groupable !== false,
+      disableGrouping: spec.disableGrouping === true,
       aggregationFn: wrapAggregationFn(spec.aggregationFn),
       ...columnRuleKeys(spec, id),
       pinned: spec.pinned != null ? spec.pinned : '',
@@ -3299,7 +3299,7 @@ const columnEditable = (colId: any) => {
   const m = editMetaOf(colId);
   return !!(m && m.editable === true);
 };
-// editorTypeOf: the built-in editor kind ('text'|'number'|'select'|'checkbox') OR
+// editorTypeOf: the built-in editor kind ('text'|'number'|'select'|'checkbox'|'date') OR
 // 'custom' (the #editor scoped-slot escape hatch, req-2). Defaults to 'text'.
 const editorTypeOf = (colId: any) => {
   const m = editMetaOf(colId);
@@ -7756,6 +7756,9 @@ let rangeCommitIntent = false;
 // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
 const inRowEdit = () => editingRowIndex.value != null;
 const editorValueFor = (colId: any) => inRowEdit() ? rowDraft.value ? rowDraft.value[colId] : null : draftValue.value;
+// Built-in 'date' editor: the native <input type="date"> only renders ISO YYYY-MM-DD, so coerce the
+// draft (a Date, ISO datetime, epoch number...) the same way the EditorDate drop-in does.
+const editorDateValueFor = (colId: any) => toIsoDateString(editorValueFor(colId));
 const editorCheckedFor = (colId: any) => !!(inRowEdit() ? rowDraft.value ? rowDraft.value[colId] : null : draftValue.value);
 // #editor custom-slot callbacks (req-2/6): the consumer's slot calls commit(value)/cancel().
 // In SINGLE-CELL mode commit(v) commits that cell (commitEdit override); in ROW mode commit(v)

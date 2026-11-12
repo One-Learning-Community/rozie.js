@@ -77,8 +77,8 @@ const indexDefsById = (defs: any): any => {
 
 // ── C5+C6 (quick 260906-cvo) — groupable-leaf collection for the #groupBar ──────────────
 // C5: buildConfigDef's GROUP branch (columnBuilders.rzts) returns `{ id, header, columns }`
-// with NO `groupable` key and no accessor, so the OLD `groupableColumns()` loop's
-// `d.groupable === false` skip never fired for a group column — it was wrongly OFFERED to
+// with NO grouping key and no accessor, so the OLD `groupableColumns()` loop's
+// opt-out skip never fired for a group column — it was wrongly OFFERED to
 // the bar even though a group column can never produce a grouping value.
 // C6: that same loop walked TOP-LEVEL `columnDefs()` entries only, so a genuinely groupable
 // NESTED leaf (a `columns:` group child) was never offered at all.
@@ -89,9 +89,9 @@ const indexDefsById = (defs: any): any => {
 // nested, which would both offer group columns AND hand the group bar an order that does not
 // match the rendered header order. This walk instead: recurses into a `columns:` array
 // WITHOUT ever pushing the group entry itself (closes C5 — a group column has no accessor
-// and cannot be a grouping target, so an explicit `groupable: true` on a group entry is
+// and cannot be a grouping target, so an explicit `disableGrouping: false` on a group entry is
 // meaningless and is likewise never pushed); pushes every other (leaf) entry unless it opts
-// out via `groupable === false` (closes C6 — nested leaves are now reachable); walks in
+// out via `disableGrouping === true` (closes C6 — nested leaves are now reachable); walks in
 // DECLARATION order, depth-first, matching the rendered header order.
 const collectGroupableLeafDefs = (defs: any): any[] => {
   const out: any[] = []
@@ -102,13 +102,13 @@ const collectGroupableLeafDefs = (defs: any): any[] => {
       out.push(...collectGroupableLeafDefs(d.columns))
       continue
     }
-    if (d.groupable === false) continue
+    if (d.disableGrouping === true) continue
     out.push(d)
   }
   return out
 }
 
-// ── E-03: the `editor` union is FOUR built-ins plus the 'custom' gate ────────────────────
+// ── E-03: the `editor` union is FIVE built-ins (text, number, select, checkbox, date) plus the 'custom' gate ────────────────────
 // `editorTypeOf` falls through to the plain text `<input>` for ANY unrecognised value, so a
 // consumer writing `editor="date"` — a value the comparison page and the root README both
 // advertised as a fifth built-in until the 260910 audit corrected them — got a text box with
@@ -119,15 +119,14 @@ const collectGroupableLeafDefs = (defs: any): any[] => {
 // Pure and message-returning rather than warning in place, so the contract (which values are
 // accepted, and what a rejected one is told) is unit-testable; `columnBuilders.rzts` owns the
 // latch and the console.warn.
-const EDITOR_KINDS = ['text', 'number', 'select', 'checkbox', 'custom']
+const EDITOR_KINDS = ['text', 'number', 'select', 'checkbox', 'date', 'custom']
 const editorKindWarning = (id: any, editor: any): string | null => {
   if (editor == null) return null
   if (typeof editor === 'string' && EDITOR_KINDS.indexOf(editor) !== -1) return null
   return (
     '[rozie-data-table] column "' + String(id) + '": editor="' + String(editor) + '" is not a ' +
-    'built-in editor. The built-ins are text | number | select | checkbox; anything else needs ' +
-    'editor="custom" plus an #editor slot fill (that is how <EditorDate> is used). Falling back ' +
-    'to the text input.'
+    'built-in editor. The built-ins are text | number | select | checkbox | date; anything else ' +
+    'needs editor="custom" plus an #editor slot fill. Falling back to the text input.'
   )
 }
 
@@ -181,3 +180,58 @@ const columnSpecsEquivalent = (a: any, b: any, depth?: number): boolean => {
 }
 
 export { isSafeKey, wrapAggregationFn, collectNestedDefs, indexDefsById, collectGroupableLeafDefs, EDITOR_KINDS, editorKindWarning, columnSpecsEquivalent }
+
+
+// ── Surface freeze §7: unknown-key guard for a column config entry / <Column> spec ───────
+// Every key `buildConfigDef` (columnBuilders.rzts) reads, for BOTH the `columns` config array
+// and the <Column> registry spec (which carry the same keys), plus the group-header `columns`.
+// A key outside this set is almost always a typo (`feild`) that would otherwise be silently
+// ignored. Later waves that add a column key MUST add it here too.
+export const KNOWN_COLUMN_KEYS: ReadonlySet<string> = new Set([
+  'id',
+  'field',
+  'header',
+  'sortable',
+  'filterable',
+  'filterFn',
+  'sortingFn',
+  'pinned',
+  'width',
+  'disableGrouping',
+  'aggregationFn',
+  'editable',
+  'editor',
+  'editorOptions',
+  'validate',
+  'columns',
+])
+
+// Production check that survives both a bundler that replaces `process.env.NODE_ENV` and a
+// bare browser where `process` does not exist (ReferenceError → treated as not-production).
+// Module-scoped ambient so consumer tsc (no @types/node) accepts the bundler-replaced read.
+declare const process: any
+const isProductionEnv = (): boolean => {
+  try {
+    return process.env.NODE_ENV === 'production'
+  } catch (_e) {
+    return false
+  }
+}
+
+// Dev-only `console.warn` for unknown keys in one column entry; silent in production. `warned`
+// latches per key so a column-set rebuild cannot flood the console. `env` is injectable for tests.
+export const warnUnknownColumnKeys = (entry: any, warned: any, env?: string): void => {
+  if (entry == null || typeof entry !== 'object') return
+  if ((env !== undefined ? env === 'production' : isProductionEnv())) return
+  const id = entry.id != null ? entry.id : entry.field
+  for (const key of Object.keys(entry)) {
+    if (KNOWN_COLUMN_KEYS.has(key)) continue
+    const latch = String(id) + '\u0000' + key
+    if (warned[latch]) continue
+    warned[latch] = true
+    console.warn(
+      '[rozie-data-table] column "' + String(id) + '": unknown column option "' + key +
+        '" is ignored. Known options: ' + Array.from(KNOWN_COLUMN_KEYS).join(', ') + '.',
+    )
+  }
+}

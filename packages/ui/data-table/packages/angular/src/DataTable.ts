@@ -4,13 +4,14 @@ import { RozieSlot, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, ro
 
 import { Popover } from '@rozie-ui/popover-angular';
 
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
 import { replaceRowValue, indexOfRowIn, replaceRowValues } from './helpers/rowValueUtils';
+import { toIsoDateString } from './helpers/dateValue';
 import { createTable, getCoreRowModel, getSortedRowModel, getFilteredRowModel, getPaginationRowModel, getExpandedRowModel, getGroupedRowModel,
 // Faceted filtering (phase 50 reqs 8-9, D-03). All three are supplied UNCONDITIONALLY
 // (mirrors the expand/group models) — inert until a consumer READS a column facet via the
@@ -484,6 +485,8 @@ interface EditorCtx {
               </select>
     } @else if (editorTypeOf(cell.column.id) === 'checkbox') {
     <input class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [checked]="editorCheckedFor(cell.column.id)" (change)="onCellEditorCheckbox(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
+    } @else if (editorTypeOf(cell.column.id) === 'date') {
+    <input class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorDateValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
     } @else if (editorTypeOf(cell.column.id) === 'custom') {
     <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)">
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
@@ -705,6 +708,8 @@ interface EditorCtx {
               </select>
     } @else if (editorTypeOf(cell.column.id) === 'checkbox') {
     <input class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [checked]="editorCheckedFor(cell.column.id)" (change)="onCellEditorCheckbox(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
+    } @else if (editorTypeOf(cell.column.id) === 'date') {
+    <input class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorDateValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
     } @else if (editorTypeOf(cell.column.id) === 'custom') {
     <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)">
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
@@ -1261,7 +1266,7 @@ export class DataTable {
   dataChange = output<any[]>();
   data = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_data, this.dataChange, undefined as unknown as any[], { signal, computed, untracked });
   /**
-   * Config-array column fallback (lower precedence than `<Column>` children). Each entry: `{ id?, field, header?, sortable?, filterable?, filterFn?, sortingFn?, pinned?, width? }` (`filterFn`/`sortingFn` take a table-core built-in name or a custom function). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
+   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */
   columns = input<any[]>((() => [])());
   /**
@@ -2550,8 +2555,11 @@ export class DataTable {
     console.warn(msg);
     return editor;
   };
+  // Surface freeze §7: dev-only unknown-key warning (latch lives here, per instance).
+  unknownKeyWarned = Object.create(null);
   buildConfigDef = (c: any) => {
     if (!c) return null;
+    warnUnknownColumnKeys(c, this.unknownKeyWarned);
     // Grouped (multi-level) header column: an entry carrying a `columns` array. table-core's
     // getHeaderGroups() yields ONE extra header-row level per group depth — the parent group
     // header spans its leaf children (B12). The group id falls back to its header text so it
@@ -2595,13 +2603,11 @@ export class DataTable {
       // filtered (and renders no per-column filter input in the chrome below).
       enableColumnFilter: c.filterable === true,
       filterable: c.filterable === true,
-      // Expandable-rows reserved per-column metadata (phase 50, D-04).
-      expandable: c.expandable === true,
-      // Grouping (phase 50 reqs 4-7): groupable defaults TRUE (opt-OUT via groupable:false)
-      // so every data column is offered to the headless #groupBar by default; the per-column
+      // Grouping (phase 50 reqs 4-7): every data column is offered to the headless #groupBar
+      // by default; opt OUT via disableGrouping:true. The per-column
       // aggregationFn (built-in name OR custom fn) flows straight onto the ColumnDef (D-05),
       // a custom fn defensively wrapped (T-50-04).
-      groupable: c.groupable !== false,
+      disableGrouping: c.disableGrouping === true,
       aggregationFn: wrapAggregationFn(c.aggregationFn),
       // Per-column filterFn/sortingFn (built-in name or custom fn); absent when unset.
       ...columnRuleKeys(c, id),
@@ -2692,10 +2698,8 @@ export class DataTable {
         enableSorting: spec.sortable === true,
         enableColumnFilter: spec.filterable === true,
         filterable: spec.filterable === true,
-        // Expandable-rows reserved per-column metadata (phase 50, D-04).
-        expandable: spec.expandable === true,
         // Grouping (phase 50 reqs 4-7) — same shape as the config branch (D-05 / T-50-04).
-        groupable: spec.groupable !== false,
+        disableGrouping: spec.disableGrouping === true,
         aggregationFn: wrapAggregationFn(spec.aggregationFn),
         ...columnRuleKeys(spec, id),
         pinned: spec.pinned != null ? spec.pinned : '',
@@ -4729,7 +4733,7 @@ export class DataTable {
     const m = this.editMetaOf(colId);
     return !!(m && m.editable === true);
   };
-  // editorTypeOf: the built-in editor kind ('text'|'number'|'select'|'checkbox') OR
+  // editorTypeOf: the built-in editor kind ('text'|'number'|'select'|'checkbox'|'date') OR
   // 'custom' (the #editor scoped-slot escape hatch, req-2). Defaults to 'text'.
   editorTypeOf = (colId: any) => {
     const m = this.editMetaOf(colId);
@@ -9208,6 +9212,9 @@ export class DataTable {
   // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
   inRowEdit = () => this.editingRowIndex() != null;
   editorValueFor = (colId: any) => this.inRowEdit() ? this.rowDraft() ? this.rowDraft()[colId] : null : this.draftValue();
+  // Built-in 'date' editor: the native <input type="date"> only renders ISO YYYY-MM-DD, so coerce the
+  // draft (a Date, ISO datetime, epoch number...) the same way the EditorDate drop-in does.
+  editorDateValueFor = (colId: any) => toIsoDateString(this.editorValueFor(colId));
   editorCheckedFor = (colId: any) => !!(this.inRowEdit() ? this.rowDraft() ? this.rowDraft()[colId] : null : this.draftValue());
   // #editor custom-slot callbacks (req-2/6): the consumer's slot calls commit(value)/cancel().
   // In SINGLE-CELL mode commit(v) commits that cell (commitEdit override); in ROW mode commit(v)
