@@ -80,7 +80,7 @@
   // Last cell-edit-commit payload "columnId=newValue" + a counter (mount A).
   lastCommit: '',
   commitCount: 0,
-  // Last activecell-change "r,c" (the ABSOLUTE column index — D-08) + a counter (mount A).
+  // Last active-cell-change "r,c" (the ABSOLUTE column index — D-08) + a counter (mount A).
   lastActiveCell: '',
   activeCellCount: 0,
   getActiveResult: '',
@@ -142,7 +142,7 @@ const onCellEditCommit = (payload: { rowId: unknown; columnId: string; oldValue:
   $data.commitCount = $data.commitCount + 1
 }
 
-// activecell-change → "r,c" readout + counter (mount A). Per D-08 the colIndex is the
+// active-cell-change → "r,c" readout + counter (mount A). Per D-08 the colIndex is the
 // ABSOLUTE leaf-column position (0..59), off-window or not.
 const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): void => {
   $data.lastActiveCell = payload ? payload.rowIndex + ',' + payload.colIndex : ''
@@ -224,7 +224,7 @@ const editCol5 = (): void => {
       r-model:columnPinning="$data.colPinning"
       :columns="$data.cols"
       @cell-edit-commit="onCellEditCommit($event)"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
     >
       <template #cell="{ value }">
         <span data-testid="cell-display">{{ value }}</span>

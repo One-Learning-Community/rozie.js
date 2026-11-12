@@ -3,12 +3,12 @@
   RED-first fixture.
 
   Drives the eight P2 bugs across all six targets via data-table-grid-emit.spec.ts:
-    B14 — focusCell() emits activecell-change on a clamped/no-op move (should only emit on a
+    B14 — focusCell() emits active-cell-change on a clamped/no-op move (should only emit on a
           real index change — mirror the keyboard path's WR-06 suppression).
     B15 — getActiveCell() is blind to the header-active state → reports a false body row 0
           (should report the header sentinel: rowIndex null + isHeader true).
     B16 — the exposed focusCell/clearActiveCell verbs are not isGrid()-gated → a spurious
-          activecell-change emit in TABLE mode (should be no-ops).
+          active-cell-change emit in TABLE mode (should be no-ops).
     B17 — PageDown from a header lands body row 0 (== ArrowDown) instead of a real page-down
           body cell.
     B18 — extendRange emits range-change on a clamped no-op (should only emit on a real change).
@@ -23,12 +23,12 @@
     (A) getTestId="grid-table" — interactionMode='grid'. 8 rows × 3 columns
         (name/qty/cost; qty+cost editable numbers so the fill handle behaves), bound
         r-model:data so the B25 data-swap can shrink the model, :pagination so the B25
-        pageSize shrink + the B17 PageDown have a real page. @activecell-change /
+        pageSize shrink + the B17 PageDown have a real page. @active-cell-change /
         @range-change feed NET-COUNT readouts (the WR-06 pattern). The $refs.dt handle
         drives focusCell / getActiveCell / setRowsPerPage.
     (B) getTestId="table-table" — the SAME columns with NO interactionMode → phase-48
         table mode. The $refs.dtTable handle drives focusCell/clearActiveCell; its
-        @activecell-change feeds a SEPARATE count readout that must stay 0 (B16).
+        @active-cell-change feeds a SEPARATE count readout that must stay 0 (B16).
 
   No loop var / slot named row/cell/header (the Svelte mount-throw discipline) — the #cell
   slot binds value/columnId. The dataset is static (no clock/random) for VR determinism.
@@ -72,25 +72,28 @@
   // Controlled pagination — a large pageSize so all 8 rows show (B17 PageDown lands deep);
   // the B25 pageSize driver calls setRowsPerPage(3) to shrink the page to 3 rows.
   pageConfig: { pageIndex: 0, pageSize: 10 },
-  // Last activecell-change "r,c" + a NET COUNT (WR-06 pattern: a clamped no-op move must NOT
+  // Last active-cell-change "r,c" + a NET COUNT (WR-06 pattern: a clamped no-op move must NOT
   // bump the count; a real move does).
   lastActiveCell: '',
   activeCellCount: 0,
+  // The full last active-cell-change payload as "r,c,isHeader" (1.0 §2: isHeader is always sent).
+  lastActivePayload: '',
   // Last range-change focus corner "r,c" (or '' when cleared) + a NET COUNT (B18/B19/B20).
   rangeReadout: '',
   rangeCount: 0,
   // getActiveCell() dump: "r,c" for a body cell, "header,c" for a header-active cell (B15).
   getActiveResult: '',
-  // Table-mode sibling activecell-change count — MUST stay 0 (B16: isGrid-gated no-op).
+  // Table-mode sibling active-cell-change count — MUST stay 0 (B16: isGrid-gated no-op).
   tableActiveCount: 0,
 }
 </data>
 
 <script lang="ts">
-// activecell-change → "r,c" readout + a net counter. WR-06 / B14: a clamped no-op focusCell
+// active-cell-change → "r,c" readout + a net counter. WR-06 / B14: a clamped no-op focusCell
 // must leave the count unchanged.
-const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): void => {
+const onActiveCellChange = (payload: { rowIndex: number | null; colIndex: number; isHeader: boolean }): void => {
   $data.lastActiveCell = payload ? payload.rowIndex + ',' + payload.colIndex : ''
+  $data.lastActivePayload = payload ? payload.rowIndex + ',' + payload.colIndex + ',' + payload.isHeader : ''
   $data.activeCellCount = $data.activeCellCount + 1
 }
 
@@ -103,7 +106,7 @@ const onRangeChange = (payload: { anchor: { rowIndex: number; colIndex: number }
   $data.rangeCount = $data.rangeCount + 1
 }
 
-// The TABLE-mode sibling's activecell-change — must NEVER fire (B16: focusCell/clearActiveCell
+// The TABLE-mode sibling's active-cell-change — must NEVER fire (B16: focusCell/clearActiveCell
 // are isGrid()-gated no-ops in table mode). The counter staying 0 is the green proof.
 const onTableActiveChange = (): void => {
   $data.tableActiveCount = $data.tableActiveCount + 1
@@ -178,6 +181,8 @@ const shrinkViaDataSwap = (): void => {
   <div class="controls">
     <span class="label">activecell:</span>
     <span class="readout" data-testid="activecell-readout">{{ $data.lastActiveCell }}</span>
+    <span class="label">payload:</span>
+    <span class="readout" data-testid="activecell-payload">{{ $data.lastActivePayload }}</span>
     <span class="label">activecell-count:</span>
     <span class="readout" data-testid="activecell-count">{{ $data.activeCellCount }}</span>
     <span class="label">range:</span>
@@ -190,14 +195,17 @@ const shrinkViaDataSwap = (): void => {
     <span class="readout" data-testid="table-activecell-count">{{ $data.tableActiveCount }}</span>
   </div>
 
-  <!-- (A) GRID mode — range selection + fill handle; activecell-change/range-change readouts. -->
+  <!-- The focusable element immediately BEFORE the grid: Tab from here enters the grid (1.0 §2). -->
+  <button type="button" data-testid="before-grid">before grid</button>
+
+  <!-- (A) GRID mode — range selection + fill handle; active-cell-change/range-change readouts. -->
   <div data-testid="grid-table">
     <DataTable
       ref="dt"
       interactionMode="grid"
       r-model:data="$data.rows"
       r-model:pagination="$data.pageConfig"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
       @range-change="onRangeChange($event)"
     >
       <Column field="name" header="Name" />
@@ -214,7 +222,7 @@ const shrinkViaDataSwap = (): void => {
     <DataTable
       ref="dtTable"
       :data="$data.tableRows"
-      @activecell-change="onTableActiveChange($event)"
+      @active-cell-change="onTableActiveChange($event)"
     >
       <Column field="name" header="Name" />
       <Column field="qty"  header="Qty" />

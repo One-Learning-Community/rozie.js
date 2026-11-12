@@ -468,7 +468,7 @@ const emitVisibleRangeIfChanged = () => {
 // off-window scroll-then-focus path (gridFocusNav.rzts) already drives, exposed here as a
 // standalone public verb rather than invented plumbing. INDEPENDENT of grid-mode focus
 // (feedback_no_false_equivalent_options / the todo's own open question): never reads or
-// writes $data.activeRow/activeColIndex, never emits activecell-change, and is callable in
+// writes $data.activeRow/activeColIndex, never emits active-cell-change, and is callable in
 // EITHER interactionMode ('table' or 'grid') — a scroll, not a focus move. No-op when rows
 // are not windowed or the row virtualizer has not been constructed yet — mirrors the
 // isGrid()-gated no-op precedent on focusCell/clearActiveCell (gridActiveCellVerbs.rzts) for

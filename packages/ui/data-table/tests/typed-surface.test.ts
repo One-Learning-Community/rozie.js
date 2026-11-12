@@ -27,7 +27,7 @@ const emit = (target: Target) => build(target).code;
 
 /** event name -> [React/Solid prop, Svelte prop, payload type or null] */
 const EVENTS: Array<[string, string, string, string | null]> = [
-  ['activecell-change', 'onActivecellChange', 'onactivecellchange', 'DataTableActiveCellChangePayload'],
+  ['active-cell-change', 'onActiveCellChange', 'onactivecellchange', 'DataTableActiveCell'],
   ['cell-edit-commit', 'onCellEditCommit', 'oncelleditcommit', 'DataTableCellEditCommitPayload'],
   ['expand-change', 'onExpandChange', 'onexpandchange', 'ExpandedState'],
   ['filter-change', 'onFilterChange', 'onfilterchange', 'DataTableFilterChangePayload'],
@@ -114,6 +114,13 @@ describe('DataTable typed events (F9)', () => {
       expect(code, name).toContain(`output<${payload}>(`);
     }
   });
+
+  it.each(['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const)(
+    '%s: the removed DataTableActiveCellChangePayload type is gone',
+    (target) => {
+      expect(emit(target)).not.toContain('DataTableActiveCellChangePayload');
+    },
+  );
 
   it('lit: CustomEvent payloads in the event map', () => {
     const code = emit('lit');

@@ -4,12 +4,13 @@ import { resolveFollow, sameIdSequence } from './helpers/activeFollow'
 // as ONE keydown listener on the <table> root — NOT per-cell, NOT with .stop/.prevent modifiers (the
 // Angular .stop-in-@for hoist bug, F5/ROZ723). e.preventDefault() is called IMPERATIVELY for
 // handled keys. Each nav helper writes $data and RETURNS the fresh post-write locals; those
-// SAME locals feed BOTH focusActiveCell AND the activecell-change emit (no $data re-read).
+// SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
 const onGridKeyDown = (e) => {
   if (!isGrid() || !e) return
   // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
   pendingEditOpen = null
+  pointerCellPending = null
   const key = e.key
   // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
   // via its local onEditorKeyDown handler. This top check (BEFORE activeInControl) returns
@@ -290,7 +291,7 @@ const onGridKeyDown = (e) => {
   // THE seam — built from the SAME fresh post-write locals (Pitfall 2). Always re-assert
   // focus on the resolved cell (harmless on a no-op clamp; corrects any drift otherwise).
   focusActiveCell(nextRow, nextCol, nextIsHeader, nextLevel)
-  // WR-06: the D-02 activecell-change event fires ONLY when the resolved cell actually
+  // WR-06: the D-02 active-cell-change event fires ONLY when the resolved cell actually
   // changed. A clamped no-op edge move (ArrowLeft at col 0, ArrowDown at the page-last
   // row, …) leaves the indices identical → no spurious emit (a no-op is not a navigation).
   // B12: a header-LEVEL move (leaf↔parent, same colIndex) is a real navigation too.
@@ -303,9 +304,7 @@ const onGridKeyDown = (e) => {
     // SAME language): a header cell has no body-row index, so emit rowIndex:null + isHeader:true
     // rather than a bogus toAbsRow(nextRow) — which would compute a real body-row absolute index
     // for a HEADER move, misleading a consumer into thinking that body row is the active cell.
-    $emit('activecell-change', nextIsHeader
-      ? { rowIndex: null, colIndex: nextCol, isHeader: true }
-      : { rowIndex: toAbsRow(nextRow), colIndex: nextCol, isHeader: false })
+    emitActiveCellChange(nextIsHeader, nextIsHeader ? null : toAbsRow(nextRow), nextCol, nextLevel)
   }
 }
 
@@ -317,7 +316,11 @@ const onGridKeyDown = (e) => {
 // [data-grid-cell], parse its data-row/data-col-index, and write them into the active-cell
 // state (mirroring the keyboard path). Clears activeInControl ONLY when the cell ITSELF
 // (not an inner control) received focus — focusing a control via Enter keeps the in-control
-// flag. NEVER emits activecell-change (a focus sync is not a keyboard navigation event).
+// flag. Emits active-cell-change ONLY for a click (the focusin follows a grid @mousedown on this
+// cell) or Tab into the grid (focus arrived from outside the <table>) — and only when the landed
+// cell differs from the last reported one (1.0 §2). Every other focusin — keyboard nav's own
+// re-seat, focusCell, the follow/park/recover polls, an editor taking focus — stays silent: those
+// paths emit for themselves or are not a move.
 const syncActiveFromEvent = (e) => {
   if (!isGrid() || !e) return
   const tgt = e.target
@@ -398,6 +401,25 @@ const syncActiveFromEvent = (e) => {
   }
   // The cell box (not an inner control) receiving focus = navigation mode.
   if (tgt === cellEl) $data.activeInControl = false
+  // 1.0 §2: a click into a cell or Tab into the grid reports the active cell. `fromPointer`: this
+  // focusin follows a grid @mousedown on THIS cell. `fromOutside`: focus came from an element
+  // outside the <table> (a null relatedTarget — focus recovered after the focused node was
+  // removed — is NOT a Tab-in). Never while an editor is open (an editor taking focus is not a
+  // navigation). Dedup against the last reported key; a click additionally emits on a real move
+  // even when it lands back on the reported key (the active cell moved silently in between).
+  const fromPointer = pointerCellPending === rowAttr + '|' + colAttr
+  pointerCellPending = null
+  const rel = e.relatedTarget
+  const gridEl = cellEl.closest ? cellEl.closest('table') : null
+  const fromOutside = !!rel && !!gridEl && !gridEl.contains(rel)
+  const editorOpen = $data.editingRow >= 0 || $data.editingRowIndex != null
+  if ((fromPointer || fromOutside) && !editorOpen) {
+    const absRow = isHeader ? null : toAbsRow(movedRow)
+    const moved = isHeader !== prevIsHeader || col !== prevCol || (isHeader ? movedLevel !== prevLevel : movedRow !== prevRow)
+    if (activeCellKey(isHeader, absRow, col, movedLevel) !== reportedActiveCell || (fromPointer && moved)) {
+      emitActiveCellChange(isHeader, absRow, col, movedLevel)
+    }
+  }
 }
 
 // onGridMouseDown: the pointer range seam (phase 51 req-7 / D-07 Shift+Click; §6 260709-3qt
@@ -416,6 +438,11 @@ const onGridMouseDown = (e) => {
   pendingEditOpen = null
   const tgt = e.target
   if (!tgt || !tgt.closest) return
+  // 1.0 §2: mark the cell this press landed on so its follow-up focusin reports as a click.
+  const downCell = tgt.closest('[data-grid-cell]')
+  pointerCellPending = downCell
+    ? downCell.getAttribute('data-row') + '|' + downCell.getAttribute('data-col-index')
+    : null
   // §6: a plain mousedown inside the fill handle is owned by the handle's own pointerdown drag —
   // never begin a range paint from it (the shift path never lands on the 8px handle).
   if (!e.shiftKey && tgt.closest('[data-fill-handle]')) return
@@ -551,6 +578,8 @@ const maybeActivateRowFromClick = (e) => {
 }
 
 const onGridClick = (e) => {
+  // 1.0 §2: the click's mousedown→focusin pair is over — drop any unconsumed pointer marker.
+  pointerCellPending = null
   maybeActivateRowFromClick(e)
   if (!isGrid() || !e) return
   if (!$props.singleClickEdit) return
@@ -812,7 +841,7 @@ const clampActiveCell = (rowCount, colCount, follow: any = null, editFollowPendi
     const nextRow = follow.index
     $data.activeRow = nextRow
     clampRange(rowN - 1, colN - 1)
-    $emit('activecell-change', { rowIndex: toAbsRow(nextRow), colIndex: col, isHeader: false })
+    emitActiveCellChange(false, toAbsRow(nextRow), col)
     if (focusOnBody && !editFollowPending) focusCellWhenReady(nextRow, col)
     return
   }
@@ -828,7 +857,7 @@ const clampActiveCell = (rowCount, colCount, follow: any = null, editFollowPendi
     $data.activeIsHeader = true
     $data.activeHeaderLevel = level
     clampRange(rowN - 1, colN - 1)
-    $emit('activecell-change', { rowIndex: null, colIndex: col, isHeader: true })
+    emitActiveCellChange(true, null, col, level)
     if (focusOnBody || editFollowPending) recoverGridFocus('__header', col, level)
     return
   }

@@ -13,12 +13,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * targets. Each assertion FAILS on the pre-fix build for the affected targets and PASSES after
  * the shared-source fix is re-emitted (SC-1).
  *
- *   B14 — focusCell() emits activecell-change ONLY on a real index change; a clamped/no-op
+ *   B14 — focusCell() emits active-cell-change ONLY on a real index change; a clamped/no-op
  *         focusCell to the already-active cell does NOT emit (the WR-06 net-count proof).
  *   B15 — getActiveCell() reports the header-active state (rowIndex null / isHeader true →
  *         readout 'header,c'), NOT a false body 'row 0'.
  *   B16 — the exposed focusCell/clearActiveCell verbs are isGrid()-gated no-ops in TABLE mode
- *         (the sibling table instance's activecell-change count stays 0).
+ *         (the sibling table instance's active-cell-change count stays 0).
  *   B17 — PageDown from a header lands a DEEP page-down body cell (row 7 here), NOT body row 0
  *         (== ArrowDown).
  *   B18 — extendRange emits range-change ONLY on a real change; a clamped no-op Shift+Arrow
@@ -216,13 +216,67 @@ for (const target of TARGETS) {
       .toBe('header,0');
 
     // ── B16: the TABLE-mode sibling's focusCell/clearActiveCell are isGrid()-gated no-ops —
-    //    its activecell-change never fires (the count stays 0). Pre-fix focusCell emits in
+    //    its active-cell-change never fires (the count stays 0). Pre-fix focusCell emits in
     //    table mode → the count rises. ──────────────────────────────────────────────────────
     await mount.getByTestId('call-table-focuscell').click();
     await mount.getByTestId('call-table-clearactive').click();
     // Allow any (erroneous) async emit to settle before asserting the count held at 0.
     await page.waitForTimeout(500);
     expect(await readoutNumber(page, 'table-activecell-count')).toBe(0);
+  });
+
+  // ── 1.0 §2 — active-cell-change: focusCell sends isHeader; a click and Tab-in emit ONCE ──
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — focusCell payload carries isHeader; click emits once; same-cell click emits nothing`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableGridEmit&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    const mount = page.getByTestId('rozie-mount');
+    const grid = mount.getByTestId('grid-table');
+    await expect(grid.locator('table')).toBeVisible({ timeout: 15_000 });
+
+    // focusCell(1, 1) → { rowIndex: 1, colIndex: 1, isHeader: false } (isHeader always present).
+    await mount.getByTestId('call-focuscell-11').click();
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('1,1,false');
+
+    // A mouse click on a NEW body cell emits exactly once with that cell's coordinates (the
+    // mousedown and focusin paths must not BOTH emit).
+    const base = await readoutNumber(page, 'activecell-count');
+    await grid.locator('[data-grid-cell][data-row="3"][data-col-index="0"]').click();
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('3,0,false');
+    await page.waitForTimeout(400);
+    expect(await readoutNumber(page, 'activecell-count')).toBe(base + 1);
+
+    // A click on the ALREADY-active cell is not a move — nothing fires.
+    await grid.locator('[data-grid-cell][data-row="3"][data-col-index="0"]').click();
+    await page.waitForTimeout(400);
+    expect(await readoutNumber(page, 'activecell-count')).toBe(base + 1);
+  });
+
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — Tab from the element before the grid emits once`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableGridEmit&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.getByTestId('grid-table').locator('table')).toBeVisible({ timeout: 15_000 });
+    expect(await readoutNumber(page, 'activecell-count')).toBe(0);
+
+    // `before-grid` sits directly before the DataTable; Tab walks forward until focus enters
+    // the grid <table> (the table's own toolbar chrome — search box, column chooser — comes
+    // first and is not part of the grid).
+    await mount.getByTestId('before-grid').focus();
+    let landed: Awaited<ReturnType<typeof activeCellCoords>> = null;
+    for (let i = 0; i < 6 && !(landed && landed.row); i++) {
+      await page.keyboard.press('Tab');
+      landed = await activeCellCoords(page);
+    }
+    expect(landed?.row, 'Tab reached a grid cell').toBeTruthy();
+    // The payload names the cell focus landed in (a header cell reports rowIndex null).
+    const want = landed!.row === '__header' ? `null,${landed!.col},true` : `${landed!.row},${landed!.col},false`;
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe(want);
+    await page.waitForTimeout(400);
+    expect(await readoutNumber(page, 'activecell-count')).toBe(1);
   });
 
   // ── B17 — PageDown from a header lands a DEEP body cell, distinct from ArrowDown's row 0 ──

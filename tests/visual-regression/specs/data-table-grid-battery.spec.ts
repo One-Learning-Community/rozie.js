@@ -129,8 +129,8 @@ const FEATURE_SETS: readonly FeatureSet[] = [
     cells: ['DataTableGridAbsIndex'],
   },
   {
-    featureSet: 'emit-contract (activecell-change / isGrid gating / PageDown / refocus)',
-    keywords: ['activecell-change', 'isGrid'],
+    featureSet: 'emit-contract (active-cell-change / isGrid gating / PageDown / refocus)',
+    keywords: ['active-cell-change', 'isGrid'],
     specs: ['data-table-grid-emit.spec.ts'],
     cells: ['DataTableGridEmit'],
   },
@@ -194,7 +194,7 @@ test('data-table-grid-battery: SC-7 no-gap — every inventory feature set is co
     'empty/all-filtered keyboard-reachability (B6)',
     'header-active guards (clipboard/edit no-op on a header cell)',
     'aria-rowindex (absolute-index addressing, B27)',
-    'emit-contract (activecell-change / isGrid gating / PageDown / refocus)',
+    'emit-contract (active-cell-change / isGrid gating / PageDown / refocus)',
     'RTL logical-nav contract (C4)',
   ] as const;
 

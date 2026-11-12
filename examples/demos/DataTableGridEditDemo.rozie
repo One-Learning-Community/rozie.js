@@ -66,7 +66,7 @@
   // Last cell-edit-commit payload "columnId=newValue" + a counter (one per commit, D-07).
   lastCommit: '',
   commitCount: 0,
-  // Last activecell-change "r,c" + a counter (B1: the grid stays navigable after a commit).
+  // Last active-cell-change "r,c" + a counter (B1: the grid stays navigable after a commit).
   lastActiveCell: '',
   activeCellChangeCount: 0,
   // getActiveCell() handle readout.
@@ -85,7 +85,7 @@ const onCellEditCommit = (payload: { rowId: unknown; columnId: string; oldValue:
   $data.commitCount = $data.commitCount + 1
 }
 
-// activecell-change → "r,c" readout + counter (so the spec proves the grid did not wedge
+// active-cell-change → "r,c" readout + counter (so the spec proves the grid did not wedge
 // after an editor commit/close — B1: an ArrowDown still moves the active cell).
 const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): void => {
   $data.lastActiveCell = payload ? payload.rowIndex + ',' + payload.colIndex : ''
@@ -131,7 +131,7 @@ const toggleSingleClickEdit = (): void => { $data.singleClickEdit = !$data.singl
     <span class="readout" data-testid="commit-readout">{{ $data.lastCommit }}</span>
     <span class="label">commit-count:</span>
     <span class="readout" data-testid="commit-count">{{ $data.commitCount }}</span>
-    <span class="label">activecell-change:</span>
+    <span class="label">active-cell-change:</span>
     <span class="readout" data-testid="activecell-readout">{{ $data.lastActiveCell }}</span>
     <span class="label">emit-count:</span>
     <span class="readout" data-testid="activecell-count">{{ $data.activeCellChangeCount }}</span>
@@ -153,7 +153,7 @@ const toggleSingleClickEdit = (): void => { $data.singleClickEdit = !$data.singl
       :singleClickEdit="$data.singleClickEdit"
       r-model:data="$data.rows"
       @cell-edit-commit="onCellEditCommit($event)"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
     >
       <Column field="name"   header="Name"   :editable="true" editor="text" />
       <Column field="qty"    header="Qty"    :editable="true" editor="number" />

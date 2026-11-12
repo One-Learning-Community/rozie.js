@@ -20,7 +20,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *             mirror the browser applies for dir=rtl.
  *   EDGES   — Home → col 0 (logical first column, index-addressed); End → last col
  *             (index = colCount-1). ArrowLeft at col 0 is a no-op (left edge clamp, logical).
- *   EMIT    — the @activecell-change emit carries the SAME logical colIndex (matches
+ *   EMIT    — the @active-cell-change emit carries the SAME logical colIndex (matches
  *             data-col-index), so a consumer addressing cells by index gets the same
  *             coordinate regardless of dir.
  *
@@ -129,7 +129,7 @@ for (const target of TARGETS) {
     await expect
       .poll(async () => (await activeCellCoords(page))?.col, { timeout: 10_000 })
       .toBe('1');
-    // The @activecell-change emit carries the SAME logical colIndex (row 0, col 1).
+    // The @active-cell-change emit carries the SAME logical colIndex (row 0, col 1).
     await expect
       .poll(async () => page.getByTestId('activecell-readout').textContent(), { timeout: 10_000 })
       .toBe('0,1');

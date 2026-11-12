@@ -9,7 +9,7 @@ export interface DataTableCellPosition {
   rowIndex: number;
   colIndex: number;
 }
-/** The active (roving-focus) cell. A header cell reports `rowIndex: null` and `isHeader: true`. */
+/** The active (roving-focus) cell — `getActiveCell()` and the `active-cell-change` payload. A header cell reports `rowIndex: null` and `isHeader: true`. */
 export interface DataTableActiveCell {
   rowIndex: number | null;
   colIndex: number;
@@ -32,12 +32,6 @@ export interface DataTableCellChange {
   newValue: any;
 }
 
-/** The `activecell-change` payload. `isHeader` is set when the move landed on or left a header cell. */
-export interface DataTableActiveCellChangePayload {
-  rowIndex: number | null;
-  colIndex: number;
-  isHeader?: boolean;
-}
 /** The `cell-edit-commit` payload: one committed cell. */
 export interface DataTableCellEditCommitPayload {
   rowId: string;
@@ -235,7 +229,7 @@ export interface DataTableProps {
    * A CSS length string bounding the `rdt-scroll` container when `virtual` is on (e.g. `'400px'`). Mirrored to the `--rozie-data-table-max-height` custom property; the prop wins, the token is the fallback.
    */
   maxHeight?: string;
-  onActivecellChange?: (payload: DataTableActiveCellChangePayload) => void;
+  onActiveCellChange?: (payload: DataTableActiveCell) => void;
   onCellEditCommit?: (payload: DataTableCellEditCommitPayload) => void;
   onExpandChange?: (payload: ExpandedState) => void;
   onFilterChange?: (payload: DataTableFilterChangePayload) => void;

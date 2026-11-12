@@ -13,7 +13,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * targets and proves REQ-1..REQ-7 INSIDE the real 1498-line `DataTable.rozie` (the
  * plan-01 probe proved the focus MECHANISM in isolation; this proves it with full
  * table-core chrome, the #cell scoped slot, the $expose handle, and the
- * activecell-change event), plus table-mode NON-REGRESSION (the sibling
+ * active-cell-change event), plus table-mode NON-REGRESSION (the sibling
  * getTestId=default-table renders role=table/role=cell exactly as phase 48).
  *
  *   REQ-1 — role flip: grid-table root [role=grid], a body cell [role=gridcell],
@@ -26,7 +26,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *   REQ-4 — Enter focuses the inner control; Escape returns to the cell; in
  *           interaction mode Tab stays inside the cell; ArrowRight then moves cells.
  *   REQ-5 — focusCell(1,1)/getActiveCell() via the $refs.dt handle move/read the
- *           active cell; activecell-change readout matches the focused cell.
+ *           active cell; active-cell-change readout matches the focused cell.
  *   REQ-6 — index-addressed nav survives a re-sort (clamp): after a sort the active
  *           cell is still a valid index-addressed cell (not lost).
  *   REQ-7 — edge/visible-model: ArrowLeft at col 0 is a no-op; hide a column then
@@ -335,7 +335,7 @@ for (const target of TARGETS) {
       .toBe('1');
 
     // ===================================================================
-    // REQ-5 — $expose verbs (focusCell/getActiveCell) + activecell-change readout
+    // REQ-5 — $expose verbs (focusCell/getActiveCell) + active-cell-change readout
     // ===================================================================
     const activeReadout = page.getByTestId('activecell-readout');
     const getActiveReadout = page.getByTestId('getactivecell-readout');
@@ -355,14 +355,14 @@ for (const target of TARGETS) {
     await expect
       .poll(async () => (await activeCellCoords(page))?.col, { timeout: 10_000 })
       .toBe('1');
-    // activecell-change fired with the fresh post-write indices (1,1).
+    // active-cell-change fired with the fresh post-write indices (1,1).
     await expect.poll(async () => activeReadout.textContent(), { timeout: 10_000 }).toBe('1,1');
     // getActiveCell() handle returns the integer pair.
     await page.getByTestId('call-getactivecell').click();
     await expect
       .poll(async () => getActiveReadout.textContent(), { timeout: 10_000 })
       .toBe('1,1');
-    // An arrow move updates the activecell-change readout too (every move emits).
+    // An arrow move updates the active-cell-change readout too (every move emits).
     // Re-seat DOM focus on the active grid cell first — clicking the getActiveCell
     // button above moved page focus OFF the grid, so a keypress would otherwise go to
     // the button. focusCell(1,1) re-focuses the (1,1) gridcell.
@@ -534,7 +534,7 @@ for (const target of TARGETS) {
       .toBe('0');
 
     // ===================================================================
-    // WR-06 — a clamped no-op edge move does NOT emit activecell-change; a real move
+    // WR-06 — a clamped no-op edge move does NOT emit active-cell-change; a real move
     //         does. Net-count proof (race-free on async targets): from a settled base,
     //         two REAL moves ((1,0) then (1,1)) bracket one no-op ArrowLeft at col 0;
     //         the settled emit counter must rise by EXACTLY two (the no-op adds zero —
@@ -572,7 +572,7 @@ for (const target of TARGETS) {
 // focusCell(4000, 1) handle call targets a row FAR outside the rendered window —
 // focusActiveCell must scrollToIndex(4000) FIRST, then land DOM focus on the (4000,1) cell
 // on the next frame (the double-rAF flush). This is a DOM assertion (the focused cell's
-// data-row + activecell-change index pair), NOT a screenshot — the proof is that the
+// data-row + active-cell-change index pair), NOT a screenshot — the proof is that the
 // off-window row scrolled in AND focus landed on the correct cell (Lit pierced via
 // getRootNode().activeElement in the activeCellCoords helper above).
 //
@@ -647,7 +647,7 @@ for (const target of TARGETS) {
       .poll(async () => (await activeCellCoords(page))?.role, { timeout: 15_000 })
       .toBe('gridcell');
 
-    // activecell-change fired with the fresh off-window index pair.
+    // active-cell-change fired with the fresh off-window index pair.
     await expect
       .poll(async () => activeReadout.textContent(), { timeout: 15_000 })
       .toBe('4000,1');

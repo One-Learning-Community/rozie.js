@@ -657,11 +657,11 @@ for (const target of TARGETS) {
 // prohibitions.test.ts's A2 invariant), so D-08 itself needed ZERO changes to those functions;
 // this battery is the proof. Also fixes and proves a genuine pre-existing bug found while
 // authoring 87-03's version of this case (logged to deferred-items.md): focusCell's
-// activecell-change emit guard compared only the ROW, so a column-only move never fired the
+// active-cell-change emit guard compared only the ROW, so a column-only move never fired the
 // event — widened in gridActiveCellVerbs.rzts to also compare the pre-write column.
 // ═══════════════════════════════════════════════════════════════════════════════════════
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-grid-column-virtual [${target}]: D-08 focusCell(0,55) resolves the ABSOLUTE leaf-column position (left-scrolled start) + getActiveCell + activecell-change`, async ({
+  runnerFor(target)(`data-table-grid-column-virtual [${target}]: D-08 focusCell(0,55) resolves the ABSOLUTE leaf-column position (left-scrolled start) + getActiveCell + active-cell-change`, async ({
     page,
   }) => {
     await gotoDemo(page, target);
@@ -674,7 +674,7 @@ for (const target of TARGETS) {
     // here alongside the fixed emit as the full D-08 behavior-block contract.
     await page.getByTestId('call-getactivecell').click();
     await expect.poll(async () => readoutText(page, 'getactivecell-readout'), { timeout: 15_000 }).toBe('0,55');
-    // activecell-change now fires for this column-only move (the gridActiveCellVerbs.rzts fix).
+    // active-cell-change now fires for this column-only move (the gridActiveCellVerbs.rzts fix).
     await expect.poll(async () => readoutText(page, 'activecell-readout'), { timeout: 15_000 }).toBe('0,55');
   });
 }

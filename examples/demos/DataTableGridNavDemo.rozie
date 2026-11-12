@@ -4,13 +4,13 @@
   Proves the WHOLE grid interaction mode INSIDE the real 1498-line DataTable.rozie
   (the probe in plan 01 proved the focus MECHANISM in isolation; this proves it with
   full table chrome — table-core columns, the #cell scoped slot, the $expose handle,
-  the activecell-change event). It mounts the data-table TWICE:
+  the active-cell-change event). It mounts the data-table TWICE:
 
     (A) getTestId="grid-table" — interactionMode='grid'. A small fixed 4-row dataset,
         3 columns. The "name" column is SORTABLE → its header is a control-bearing
         gridcell (the sort <button> is the inner control for the Enter/Escape test).
         The "score" column carries a #cell scoped slot rendering a native <button> so a
-        BODY gridcell is ALSO control-bearing. activecell-change is bound to a readout;
+        BODY gridcell is ALSO control-bearing. active-cell-change is bound to a readout;
         the exposed getActiveCell()/focusCell(1,1) verbs are reached via the $refs.dt
         handle (read live in the handler — the ColumnMgmtDemo idiom; a cached handle can
         be captured before the child publishes $expose on Solid).
@@ -55,10 +55,10 @@
   // React (the activecell state reverts to the entry cell). The component still owns
   // its page state via the uncontrolled fallback; the page simply never changes here.
   pageConfig: { pageIndex: 0, pageSize: 3 },
-  // Last activecell-change payload, surfaced as a readout (REQ-5 / D-02). Updated
+  // Last active-cell-change payload, surfaced as a readout (REQ-5 / D-02). Updated
   // on EVERY active-cell move (arrow keys + programmatic focusCell).
   lastActiveCell: '',
-  // Count of activecell-change emits, surfaced as a readout. WR-06 asserts a clamped
+  // Count of active-cell-change emits, surfaced as a readout. WR-06 asserts a clamped
   // no-op edge move does NOT increment this (no spurious emit), while a real move does.
   activeCellChangeCount: 0,
   // Result of an explicit getActiveCell() handle call (REQ-5 read verb).
@@ -67,12 +67,12 @@
 </data>
 
 <script lang="ts">
-// activecell-change is a one-way notification {rowIndex,colIndex}; stash the latest
+// active-cell-change is a one-way notification {rowIndex,colIndex}; stash the latest
 // as a "r,c" string so the spec can poll it against the focused cell's data-* coords.
 const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): void => {
   $data.lastActiveCell = payload ? payload.rowIndex + ',' + payload.colIndex : ''
   // WR-06: every emit bumps the counter so the spec can prove a clamped no-op move
-  // does NOT fire activecell-change (the count holds steady on a no-op, rises on a move).
+  // does NOT fire active-cell-change (the count holds steady on a no-op, rises on a move).
   $data.activeCellChangeCount = $data.activeCellChangeCount + 1
 }
 
@@ -109,7 +109,7 @@ const hideCity = (): void => {
     <button type="button" data-testid="call-getactivecell" @click="callGetActiveCell">getActiveCell()</button>
     <button type="button" data-testid="call-focuscell" @click="callFocusCell">focusCell(1,1)</button>
     <button type="button" data-testid="hide-city" @click="hideCity">Toggle City</button>
-    <span class="label">activecell-change:</span>
+    <span class="label">active-cell-change:</span>
     <span class="readout" data-testid="activecell-readout">{{ $data.lastActiveCell }}</span>
     <span class="label">emit-count:</span>
     <span class="readout" data-testid="activecell-count">{{ $data.activeCellChangeCount }}</span>
@@ -127,7 +127,7 @@ const hideCity = (): void => {
       interactionMode="grid"
       :pagination="$data.pageConfig"
       r-model:sorting="$data.sorting"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
     >
       <Column field="name" header="Name" :sortable="true" />
       <Column field="city" header="City" />

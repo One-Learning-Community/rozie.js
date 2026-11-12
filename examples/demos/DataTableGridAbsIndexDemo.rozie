@@ -3,7 +3,7 @@
   RED-first fixture.
 
   Drives the C1 contract across all six targets via data-table-grid-absindex.spec.ts:
-    C1 — focusCell(abs)/getActiveCell()/activecell-change rowIndex is the ABSOLUTE
+    C1 — focusCell(abs)/getActiveCell()/active-cell-change rowIndex is the ABSOLUTE
          display-order position in getPrePaginationRowModel().rows (filter+sort+expand
          applied, BEFORE pagination/windowing), in BOTH paginated and virtual modes.
          Paginated: focusCell(7) on a pageSize=3 grid switches to page 3 (floor(7/3)=2)
@@ -57,7 +57,7 @@
   // Two-way controlled pagination (pageSize=3) so a programmatic setPageIndex round-trips
   // through page-change on React (Radix controllable state — the 63-05 demo-wiring lesson).
   pageConfig: { pageIndex: 0, pageSize: 3 },
-  // Last activecell-change "r,c" (the ABSOLUTE rowIndex) + a net counter.
+  // Last active-cell-change "r,c" (the ABSOLUTE rowIndex) + a net counter.
   lastActiveCell: '',
   activeCellCount: 0,
   // getActiveCell() dump: "r,c" (absolute) for a body cell, "header,c" for a header cell.
@@ -77,7 +77,7 @@
 </data>
 
 <script lang="ts">
-// activecell-change → "r,c" readout (the ABSOLUTE rowIndex per C1) + a net counter.
+// active-cell-change → "r,c" readout (the ABSOLUTE rowIndex per C1) + a net counter.
 const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): void => {
   $data.lastActiveCell = payload ? payload.rowIndex + ',' + payload.colIndex : ''
   $data.activeCellCount = $data.activeCellCount + 1
@@ -226,7 +226,7 @@ const callGetScrollElement = (): void => {
       interactionMode="grid"
       :data="$data.rows"
       r-model:pagination="$data.pageConfig"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
       @range-change="onRangeChange($event)"
       @row-activate="onRowActivate($event)"
     >

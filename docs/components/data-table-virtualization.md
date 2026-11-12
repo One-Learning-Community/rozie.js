@@ -31,7 +31,7 @@ Windowing is built on the framework-agnostic `@tanstack/virtual-core` wired by h
 - **Pinned, active, and editing columns always render**, regardless of scroll position. A pinned column (`getIsPinned()`), the active cell's column, and a single-cell in-progress edit are unioned into the rendered slice so a horizontal scroll never unmounts an editor mid-keystroke or a pinned rail out of view. The fill-handle corner and a wide selected range are deliberately **not** forced — only the columns actually needed to keep the UI coherent.
 - **Every header level windows on the same slice as the body, with a clamped colspan.** A group header's `colSpan` clamps to its in-window leaf span; a group entirely outside the window renders no header cell at all. The dedicated filter row windows the same way, keeping its cells aligned with the header and body.
 - **Fill-drag gets edge auto-scroll on all four container edges.** Dragging a fill handle near the right or left edge of the scroll container auto-scrolls the column axis; near the top or bottom auto-scrolls the row axis (closing a pre-existing gap — a row-windowed table previously could not fill-drag past its own bottom or top edge either).
-- **Off-window columns stay fully addressable by absolute index.** `focusCell` / `getActiveCell` / `activecell-change` all resolve against the absolute leaf-column position — the same guarantee row windowing already provides on the row axis — so column windowing never narrows what a consumer can drive or observe through the handle.
+- **Off-window columns stay fully addressable by absolute index.** `focusCell` / `getActiveCell` / `active-cell-change` all resolve against the absolute leaf-column position — the same guarantee row windowing already provides on the row axis — so column windowing never narrows what a consumer can drive or observe through the handle.
 
 ## The `table-layout: fixed` consequence
 
@@ -91,7 +91,7 @@ targets with no exclusions.
 
 ## Scrolling to a row programmatically
 
-Windowing means an off-window row has no DOM node yet, so scrolling to it needs the virtualizer, not `scrollIntoView`. Use the imperative handle's [`scrollToRow(index, options?)`](/components/data-table-api#imperative-handle) — it forwards TanStack virtual-core's own `{ align?, behavior? }` `ScrollToOptions` straight to `virtualizer.scrollToIndex`, and is independent of grid-mode focus (it never moves the roving active cell or fires `activecell-change`). [`getScrollElement()`](/components/data-table-api#imperative-handle) returns the `rdt-scroll` DOM node itself, for a consumer that needs to read scroll position directly rather than reach into the internal class selector. Both are safe no-ops/`null` on a non-`virtual` table.
+Windowing means an off-window row has no DOM node yet, so scrolling to it needs the virtualizer, not `scrollIntoView`. Use the imperative handle's [`scrollToRow(index, options?)`](/components/data-table-api#imperative-handle) — it forwards TanStack virtual-core's own `{ align?, behavior? }` `ScrollToOptions` straight to `virtualizer.scrollToIndex`, and is independent of grid-mode focus (it never moves the roving active cell or fires `active-cell-change`). [`getScrollElement()`](/components/data-table-api#imperative-handle) returns the `rdt-scroll` DOM node itself, for a consumer that needs to read scroll position directly rather than reach into the internal class selector. Both are safe no-ops/`null` on a non-`virtual` table.
 
 ## Per-framework code
 

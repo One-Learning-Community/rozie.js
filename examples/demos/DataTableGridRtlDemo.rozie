@@ -9,7 +9,7 @@
       DECREMENTS. The column index is the model order (table-core column order), independent
       of the visual mirror the browser applies for dir=rtl.
     - Home → col 0 (logical first column, index-addressed); End → last col (index = colCount-1).
-    - The @activecell-change emit carries the LOGICAL colIndex (matches data-col-index), so a
+    - The @active-cell-change emit carries the LOGICAL colIndex (matches data-col-index), so a
       consumer addressing cells by index gets the same coordinate regardless of dir.
 
   data-table-grid-rtl.spec.ts asserts this ×6. The grid nav (gridFocusNav.rzts moveCol/
@@ -40,7 +40,7 @@
     { id: 2, name: 'Bet',   qty: 5, city: 'Amman' },
     { id: 3, name: 'Gimel', qty: 2, city: 'Doha'  },
   ],
-  // Last activecell-change payload (the LOGICAL r,c) — proves the emitted colIndex is
+  // Last active-cell-change payload (the LOGICAL r,c) — proves the emitted colIndex is
   // index-based even under dir=rtl.
   lastActiveCell: '',
 }
@@ -57,7 +57,7 @@ const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): vo
   <h3>DataTable — grid under dir=rtl (logical nav)</h3>
 
   <div class="controls">
-    <span class="label">activecell-change:</span>
+    <span class="label">active-cell-change:</span>
     <span class="readout" data-testid="activecell-readout">{{ $data.lastActiveCell }}</span>
   </div>
 
@@ -68,7 +68,7 @@ const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): vo
       ref="dt"
       :data="$data.rows"
       interactionMode="grid"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
     >
       <Column field="name" header="Name" />
       <Column field="qty" header="Qty" />

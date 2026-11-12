@@ -64,7 +64,7 @@
   groupingModel: [],
   // A large pageSize so all flattened rows are on one page (no page-cross nav noise).
   pageConfig: { pageIndex: 0, pageSize: 50 },
-  // Last activecell-change payload (REQ-3 nav) as "r,c".
+  // Last active-cell-change payload (REQ-3 nav) as "r,c".
   lastActiveCell: '',
 }
 </data>
@@ -91,7 +91,7 @@ $onMount(() => {
   <div class="controls">
     <span class="label">grouping:</span>
     <span class="readout" data-testid="grouping-readout">{{ $data.groupingModel.join(',') }}</span>
-    <span class="label">activecell-change:</span>
+    <span class="label">active-cell-change:</span>
     <span class="readout" data-testid="activecell-readout">{{ $data.lastActiveCell }}</span>
   </div>
 
@@ -104,7 +104,7 @@ $onMount(() => {
       :groupable="true"
       :pagination="$data.pageConfig"
       r-model:grouping="$data.groupingModel"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
     >
       <Column field="category" header="Category" />
       <Column field="name" header="Name" />

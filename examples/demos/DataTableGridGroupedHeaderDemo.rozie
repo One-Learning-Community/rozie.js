@@ -55,7 +55,7 @@
       ],
     },
   ],
-  // Last activecell-change "r,c" readout.
+  // Last active-cell-change "r,c" readout.
   activeReadout: '',
 }
 </data>
@@ -81,7 +81,7 @@ const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): vo
       interactionMode="grid"
       r-model:data="$data.rows"
       :columns="$data.cols"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
     >
       <template #cell="{ value }">
         <span data-testid="cell-display">{{ value }}</span>

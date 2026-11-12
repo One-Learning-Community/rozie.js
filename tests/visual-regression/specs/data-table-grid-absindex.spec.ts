@@ -9,10 +9,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /**
  * Phase 63 Wave-6 (C1 LOCKED) — ABSOLUTE-INDEX addressing, cross-mode parity battery.
  *
- * One spec pins IDENTICAL focusCell/getActiveCell/activecell-change semantics across the
+ * One spec pins IDENTICAL focusCell/getActiveCell/active-cell-change semantics across the
  * PAGINATED (DataTableGridAbsIndex) and VIRTUAL (DataTableVirtualGrid) modes:
  *
- *   C1 — focusCell(abs)/getActiveCell()/activecell-change rowIndex is the ABSOLUTE
+ *   C1 — focusCell(abs)/getActiveCell()/active-cell-change rowIndex is the ABSOLUTE
  *        display-order position in getPrePaginationRowModel().rows (filter+sort+expand
  *        applied, BEFORE pagination/windowing), in BOTH modes.
  *        - Paginated: focusCell(7) on a pageSize=3 grid switches to page 3 (floor(7/3)=2)
@@ -149,7 +149,7 @@ for (const target of TARGETS) {
     await expect
       .poll(async () => (await pageStatus.textContent())?.trim() ?? '', { timeout: 15_000 })
       .toBe('Page 3 of 3');
-    // activecell-change carried the ABSOLUTE rowIndex 7 (not the page-relative 2).
+    // active-cell-change carried the ABSOLUTE rowIndex 7 (not the page-relative 2).
     await expect
       .poll(async () => activeReadout.textContent(), { timeout: 15_000 })
       .toBe('7,1');
@@ -227,7 +227,7 @@ for (const target of TARGETS) {
         timeout: 15_000,
       })
       .toBeGreaterThan(0);
-    // activecell-change carries the ABSOLUTE (full-model) index pair.
+    // active-cell-change carries the ABSOLUTE (full-model) index pair.
     await expect
       .poll(async () => activeReadout.textContent(), { timeout: 15_000 })
       .toBe('4000,1');

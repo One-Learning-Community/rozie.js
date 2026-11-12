@@ -35,7 +35,7 @@
   ],
   // Two-way global filter — the body-shrink driver (B6).
   globalFilter: '',
-  // Last activecell-change "r,c" readout (a recovery probe).
+  // Last active-cell-change "r,c" readout (a recovery probe).
   rangeReadout: '',
 }
 </data>
@@ -80,7 +80,7 @@ const clearFilter = (): void => {
       interactionMode="grid"
       r-model:data="$data.rows"
       r-model:globalFilter="$data.globalFilter"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
     >
       <Column field="name" header="Name" sortable />
       <Column field="city" header="City" sortable />

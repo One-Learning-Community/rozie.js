@@ -44,6 +44,51 @@ React: the same applies to `onRowActivate`, `onRangeChange`, and the `editCell` 
 
 If you need the old page-relative position, convert with `getRowIndexRelativeToPage(index)`.
 
+### `activecell-change` is renamed to `active-cell-change`
+
+The grid-mode event that reports the active cell is now `active-cell-change`, and its payload type is `DataTableActiveCell` — the same type `getActiveCell()` returns. `DataTableActiveCellChangePayload` is removed. There is no alias: the old name never fires.
+
+**Why:** every other multi-word event is hyphenated per word (`cell-edit-commit`, `row-activate`, `visible-range-change`). `activecell` was the one exception, and it produced the odd React prop `onActivecellChange`. One payload type for the event and `getActiveCell()` also means one shape to handle.
+
+**Who is affected:** anyone listening for the event (grid mode, `interactionMode="grid"`), and TypeScript code that imports `DataTableActiveCellChangePayload`.
+
+| Target | Before | After |
+| --- | --- | --- |
+| Vue | `@activecell-change` | `@active-cell-change` |
+| React | `onActivecellChange` | `onActiveCellChange` |
+| Solid | `onActivecellChange` | `onActiveCellChange` |
+| Svelte | `onactivecellchange` | `onactivecellchange` (unchanged — Svelte lowercases the name) |
+| Angular | `(activecell-change)` | `(active-cell-change)` |
+| Lit | `addEventListener('activecell-change', …)` | `addEventListener('active-cell-change', …)` |
+| Type | `DataTableActiveCellChangePayload` | `DataTableActiveCell` |
+
+Before (Vue template):
+
+```vue
+<DataTable interactionMode="grid" @activecell-change="onMove($event)" />
+```
+
+After:
+
+```vue
+<DataTable interactionMode="grid" @active-cell-change="onMove($event)" />
+```
+
+React:
+
+```tsx
+// before
+<DataTable interactionMode="grid" onActivecellChange={(c: DataTableActiveCellChangePayload) => onMove(c)} />
+// after
+<DataTable interactionMode="grid" onActiveCellChange={(c: DataTableActiveCell) => onMove(c)} />
+```
+
 ## Added
 
 ## Changed
+
+### `active-cell-change` always sends `isHeader`, and fires on click and Tab-in
+
+- `focusCell()` now sends `isHeader: false` in its `active-cell-change` payload. Before, `focusCell` left `isHeader` out, so the payload shape depended on what moved the cell. `isHeader` is now always present.
+- A click on a cell, and Tab into the grid, now fire `active-cell-change`. Before, only keyboard navigation, `focusCell`, and the active cell following its record fired it, so a consumer mirroring the active cell missed every mouse move.
+- It still fires only when the cell changed: a click on the cell that is already active, or Tab back onto the cell it last reported, fires nothing; one click fires once.

@@ -6,7 +6,7 @@ export interface DataTableCellPosition {
   rowIndex: number;
   colIndex: number;
 }
-/** The active (roving-focus) cell. A header cell reports `rowIndex: null` and `isHeader: true`. */
+/** The active (roving-focus) cell — `getActiveCell()` and the `active-cell-change` payload. A header cell reports `rowIndex: null` and `isHeader: true`. */
 export interface DataTableActiveCell {
   rowIndex: number | null;
   colIndex: number;
@@ -29,12 +29,6 @@ export interface DataTableCellChange {
   newValue: any;
 }
 
-/** The `activecell-change` payload. `isHeader` is set when the move landed on or left a header cell. */
-export interface DataTableActiveCellChangePayload {
-  rowIndex: number | null;
-  colIndex: number;
-  isHeader?: boolean;
-}
 /** The `cell-edit-commit` payload: one committed cell. */
 export interface DataTableCellEditCommitPayload {
   rowId: string;
@@ -230,7 +224,7 @@ interface Props {
   snippets?: { [key: `colHeader-${string}`]: Snippet<[{ columnId: string; column: TableColumn<any, unknown>; label: string }]>; [key: `filter-${string}`]: Snippet<[{ columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void }]>; [key: `cell-${string}`]: Snippet<[{ columnId: string; column: TableColumn<any, unknown>; row: any; value: any }]>; [key: `editor-${string}`]: Snippet<[{ columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
   }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number }]>; } & Record<string, any>;
-  onactivecellchange?: (payload: DataTableActiveCellChangePayload) => void;
+  onactivecellchange?: (payload: DataTableActiveCell) => void;
   oncelleditcommit?: (payload: DataTableCellEditCommitPayload) => void;
   onexpandchange?: (payload: ExpandedState) => void;
   onfilterchange?: (payload: DataTableFilterChangePayload) => void;
@@ -1959,7 +1953,7 @@ const emitVisibleRangeIfChanged = () => {
 // off-window scroll-then-focus path (gridFocusNav.rzts) already drives, exposed here as a
 // standalone public verb rather than invented plumbing. INDEPENDENT of grid-mode focus
 // (feedback_no_false_equivalent_options / the todo's own open question): never reads or
-// writes $data.activeRow/activeColIndex, never emits activecell-change, and is callable in
+// writes $data.activeRow/activeColIndex, never emits active-cell-change, and is callable in
 // EITHER interactionMode ('table' or 'grid') — a scroll, not a focus move. No-op when rows
 // are not windowed or the row virtualizer has not been constructed yet — mirrors the
 // isGrid()-gated no-op precedent on focusCell/clearActiveCell (gridActiveCellVerbs.rzts) for
@@ -3600,7 +3594,7 @@ export const pinColumn: (colId: string, side: 'left' | 'right' | false) => void 
   }
 };
 // getRowIndexRelativeToPage(absRow?) — C1 (phase 63 wave-6) converter: an ABSOLUTE display-order
-// index (the focusCell/getActiveCell/activecell-change space) → the PAGE-RELATIVE index. Mirrors
+// index (the focusCell/getActiveCell/active-cell-change space) → the PAGE-RELATIVE index. Mirrors
 // MUI getRowIndexRelativeToVisibleRows. With NO argument it converts the CURRENT active cell
 // (toPageRow(toAbsRow($data.activeRow)) collapses to $data.activeRow). In virtual mode
 // there is no page (windowing replaces pagination) → the windowed model IS the full model, so it
@@ -3681,7 +3675,7 @@ const headerLeafStart = (hg: any, header: any) => {
   return -1;
 };
 // ── C1 (phase 63 wave-6) absolute-index bridge ─────────────────────────────────────────
-// The PUBLIC active-cell rowIndex (focusCell/getActiveCell/activecell-change) is the ABSOLUTE
+// The PUBLIC active-cell rowIndex (focusCell/getActiveCell/active-cell-change) is the ABSOLUTE
 // display-order position in getPrePaginationRowModel().rows (filter+sort+expand applied, BEFORE
 // pagination/windowing), in BOTH paginated and virtual modes — reversing the old page-relative
 // paginated meaning. INTERNALLY $data.activeRow stays PAGE-RELATIVE in the non-virtual paginated
@@ -3690,7 +3684,7 @@ const headerLeafStart = (hg: any, header: any) => {
 //   - virtual mode: activeRow is already the full pre-pagination index → offset 0.
 //   - non-virtual:  activeRow is page-relative → offset = pageIndex * pageSize.
 // 1.0 surface freeze §1 (one absolute row-index space): EVERY public row index — focusCell,
-// getActiveCell, activecell-change, editCell, editRow, row-activate.index, getSelectedRange and
+// getActiveCell, active-cell-change, editCell, editRow, row-activate.index, getSelectedRange and
 // range-change — speaks this absolute space, in BOTH interaction modes (row-activate fires in
 // 'table' mode too), so the offset is NOT isGrid()-gated. pageIndex()/pageSize() read live
 // table-core state through the reactive tick (filterPaginationRowChrome), so this re-derives on
@@ -3708,6 +3702,27 @@ const pageOfAbsRow = (absRow: any) => {
     page,
     local: absRow - page * size
   };
+};
+// ── 1.0 §2: the ONE active-cell-change emit seam ─────────────────────────────────────────────
+// activeCellKey identifies a reported position: a body cell by its ABSOLUTE row + column, a
+// header cell by its level + column (a header has no body row). Every emit site routes through
+// emitActiveCellChange, which records the key in `reportedActiveCell` (a plain component `let`,
+// read fresh on all six — React hoists it to a ref). The click / Tab-in focusin path compares
+// against that key so a focus that lands on the cell the consumer was ALREADY told about (the
+// mousedown→focusin pair, a re-Tab onto the same cell, focusCell's own synchronous re-seat)
+// never emits a second time.
+const activeCellKey = (isHeader: any, absRow: any, col: any, level = null) => isHeader ? 'h' + (level == null ? headerLeafLevel() : level) + ':' + col : absRow + ':' + col;
+const emitActiveCellChange = (isHeader: any, absRow: any, col: any, level = null) => {
+  reportedActiveCell = activeCellKey(isHeader, absRow, col, level);
+  onactivecellchange?.(isHeader ? {
+    rowIndex: null,
+    colIndex: col,
+    isHeader: true
+  } : {
+    rowIndex: absRow,
+    colIndex: col,
+    isHeader: false
+  });
 };
 // Total filtered+sorted PRE-pagination row count — the clamp bound for an absolute focusCell.
 // In virtual mode $data.rows IS the full pre-pagination model (bodyRowCount suffices); in the
@@ -4044,7 +4059,7 @@ const firstChildHeaderColIndex = (level: any, colIndex: any) => {
 };
 // ── Nav helpers: compute the NEXT indices into LOCAL consts, write $data from them, and
 // RETURN the fresh locals so the caller threads the SAME values into BOTH focusActiveCell
-// AND the activecell-change emit. NEVER re-read $data.activeRow/activeColIndex after the
+// AND the active-cell-change emit. NEVER re-read $data.activeRow/activeColIndex after the
 // write (React setState is async — ROZ138 — the re-read binds the PRE-write value; Angular
 // signal writes are async too — both proven live by plan 01's probe). ──────────────────────
 
@@ -4238,12 +4253,13 @@ const cycleWithinCell = (cellEl: any, forward: any) => {
 // as ONE keydown listener on the <table> root — NOT per-cell, NOT with .stop/.prevent modifiers (the
 // Angular .stop-in-@for hoist bug, F5/ROZ723). e.preventDefault() is called IMPERATIVELY for
 // handled keys. Each nav helper writes $data and RETURNS the fresh post-write locals; those
-// SAME locals feed BOTH focusActiveCell AND the activecell-change emit (no $data re-read).
+// SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
 const onGridKeyDown = (e: any) => {
   if (!isGrid() || !e) return;
   // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
   pendingEditOpen = null;
+  pointerCellPending = null;
   const key = e.key;
   // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
   // via its local onEditorKeyDown handler. This top check (BEFORE activeInControl) returns
@@ -4613,7 +4629,7 @@ const onGridKeyDown = (e: any) => {
   // THE seam — built from the SAME fresh post-write locals (Pitfall 2). Always re-assert
   // focus on the resolved cell (harmless on a no-op clamp; corrects any drift otherwise).
   focusActiveCell(nextRow, nextCol, nextIsHeader, nextLevel);
-  // WR-06: the D-02 activecell-change event fires ONLY when the resolved cell actually
+  // WR-06: the D-02 active-cell-change event fires ONLY when the resolved cell actually
   // changed. A clamped no-op edge move (ArrowLeft at col 0, ArrowDown at the page-last
   // row, …) leaves the indices identical → no spurious emit (a no-op is not a navigation).
   // B12: a header-LEVEL move (leaf↔parent, same colIndex) is a real navigation too.
@@ -4626,15 +4642,7 @@ const onGridKeyDown = (e: any) => {
     // SAME language): a header cell has no body-row index, so emit rowIndex:null + isHeader:true
     // rather than a bogus toAbsRow(nextRow) — which would compute a real body-row absolute index
     // for a HEADER move, misleading a consumer into thinking that body row is the active cell.
-    onactivecellchange?.(nextIsHeader ? {
-      rowIndex: null,
-      colIndex: nextCol,
-      isHeader: true
-    } : {
-      rowIndex: toAbsRow(nextRow),
-      colIndex: nextCol,
-      isHeader: false
-    });
+    emitActiveCellChange(nextIsHeader, nextIsHeader ? null : toAbsRow(nextRow), nextCol, nextLevel);
   }
 };
 // WR-03: integrate mouse-click + programmatic focus with the roving model. A click on a
@@ -4645,7 +4653,11 @@ const onGridKeyDown = (e: any) => {
 // [data-grid-cell], parse its data-row/data-col-index, and write them into the active-cell
 // state (mirroring the keyboard path). Clears activeInControl ONLY when the cell ITSELF
 // (not an inner control) received focus — focusing a control via Enter keeps the in-control
-// flag. NEVER emits activecell-change (a focus sync is not a keyboard navigation event).
+// flag. Emits active-cell-change ONLY for a click (the focusin follows a grid @mousedown on this
+// cell) or Tab into the grid (focus arrived from outside the <table>) — and only when the landed
+// cell differs from the last reported one (1.0 §2). Every other focusin — keyboard nav's own
+// re-seat, focusCell, the follow/park/recover polls, an editor taking focus — stays silent: those
+// paths emit for themselves or are not a move.
 const syncActiveFromEvent = (e: any) => {
   if (!isGrid() || !e) return;
   const tgt = e.target;
@@ -4719,6 +4731,25 @@ const syncActiveFromEvent = (e: any) => {
   }
   // The cell box (not an inner control) receiving focus = navigation mode.
   if (tgt === cellEl) activeInControl = false;
+  // 1.0 §2: a click into a cell or Tab into the grid reports the active cell. `fromPointer`: this
+  // focusin follows a grid @mousedown on THIS cell. `fromOutside`: focus came from an element
+  // outside the <table> (a null relatedTarget — focus recovered after the focused node was
+  // removed — is NOT a Tab-in). Never while an editor is open (an editor taking focus is not a
+  // navigation). Dedup against the last reported key; a click additionally emits on a real move
+  // even when it lands back on the reported key (the active cell moved silently in between).
+  const fromPointer = pointerCellPending === rowAttr + '|' + colAttr;
+  pointerCellPending = null;
+  const rel = e.relatedTarget;
+  const gridEl = cellEl.closest ? cellEl.closest('table') : null;
+  const fromOutside = !!rel && !!gridEl && !gridEl.contains(rel);
+  const editorOpen = editingRow >= 0 || editingRowIndex != null;
+  if ((fromPointer || fromOutside) && !editorOpen) {
+    const absRow = isHeader ? null : toAbsRow(movedRow);
+    const moved = isHeader !== prevIsHeader || col !== prevCol || (isHeader ? movedLevel !== prevLevel : movedRow !== prevRow);
+    if (activeCellKey(isHeader, absRow, col, movedLevel) !== reportedActiveCell || fromPointer && moved) {
+      emitActiveCellChange(isHeader, absRow, col, movedLevel);
+    }
+  }
 };
 // onGridMouseDown: the pointer range seam (phase 51 req-7 / D-07 Shift+Click; §6 260709-3qt
 // plain drag-to-select). A focusin event carries no reliable `shiftKey`, so the modifier MUST
@@ -4736,6 +4767,9 @@ const onGridMouseDown = (e: any) => {
   pendingEditOpen = null;
   const tgt = e.target;
   if (!tgt || !tgt.closest) return;
+  // 1.0 §2: mark the cell this press landed on so its follow-up focusin reports as a click.
+  const downCell = tgt.closest('[data-grid-cell]');
+  pointerCellPending = downCell ? downCell.getAttribute('data-row') + '|' + downCell.getAttribute('data-col-index') : null;
   // §6: a plain mousedown inside the fill handle is owned by the handle's own pointerdown drag —
   // never begin a range paint from it (the shift path never lands on the 8px handle).
   if (!e.shiftKey && tgt.closest('[data-fill-handle]')) return;
@@ -4873,6 +4907,8 @@ const maybeActivateRowFromClick = (e: any) => {
   activateRowAt(index, 'click');
 };
 const onGridClick = (e: any) => {
+  // 1.0 §2: the click's mousedown→focusin pair is over — drop any unconsumed pointer marker.
+  pointerCellPending = null;
   maybeActivateRowFromClick(e);
   if (!isGrid() || !e) return;
   if (!singleClickEdit) return;
@@ -5132,11 +5168,7 @@ const clampActiveCell = (rowCount: any, colCount: any, follow: any = null, editF
     const nextRow = follow.index;
     activeRow = nextRow;
     clampRange(rowN - 1, colN - 1);
-    onactivecellchange?.({
-      rowIndex: toAbsRow(nextRow),
-      colIndex: col,
-      isHeader: false
-    });
+    emitActiveCellChange(false, toAbsRow(nextRow), col);
     if (focusOnBody && !editFollowPending) focusCellWhenReady(nextRow, col);
     return;
   }
@@ -5152,11 +5184,7 @@ const clampActiveCell = (rowCount: any, colCount: any, follow: any = null, editF
     activeIsHeader = true;
     activeHeaderLevel = level;
     clampRange(rowN - 1, colN - 1);
-    onactivecellchange?.({
-      rowIndex: null,
-      colIndex: col,
-      isHeader: true
-    });
+    emitActiveCellChange(true, null, col, level);
     if (focusOnBody || editFollowPending) recoverGridFocus('__header', col, level);
     return;
   }
@@ -5338,6 +5366,15 @@ let rangeTransition = false;
 // stranding a painted rectangle. Coordinate-matched, that leak is self-healing: a focusin on
 // any other cell clears it and collapses normally. Cleared on BOTH branches of the consume.
 let rangeClickPending: any = null;
+// 1.0 §2 — reportedActiveCell: the activeCellKey of the position the last active-cell-change
+// reported (null = nothing reported yet, or cleared by clearActiveCell). The click / Tab-in
+// focusin path emits only when the landed cell differs from it, so a mousedown→focusin pair or
+// a focus re-seat never double-emits. pointerCellPending: the "data-row|data-col-index" of the
+// cell a grid @mousedown landed on, consumed by the focusin that follows (marks that focusin as
+// a click). Cleared by the focusin, a keydown, the click, and focusCell, so a mousedown on the
+// already-focused cell (no focusin) cannot leak into a later programmatic focus.
+let reportedActiveCell: any = null;
+let pointerCellPending: any = null;
 // B19: a SYNCHRONOUS mirror of "a range currently exists" — extendRange/setRangeFocus set it
 // true, clearRange/clampRange-to-empty set it false. clearRange is invoked TWICE in one plain-
 // arrow keydown (the explicit collapse + the focusin that follows the programmatic focus move);
@@ -7969,13 +8006,13 @@ const focusAbsCellWhenReady = (absRow: any, localRow: any, col: any) => {
 // applied, BEFORE pagination/windowing), in BOTH paginated and virtual modes — REVERSING the old
 // page-relative-when-paginated meaning. Args are COERCED to integers and CLAMPED before the
 // data-* selector is built (T-49-01/T-63-06-01: never interpolate a raw consumer string; clamp
-// the abs index into getPrePaginationRowModel bounds). The activecell-change payload + getActiveCell
+// the abs index into getPrePaginationRowModel bounds). The active-cell-change payload + getActiveCell
 // speak the SAME absolute language (toAbsRow).
 export const focusCell: (rowIndex: number, colIndex: number) => void = (rowIndex: any, colIndex: any) => {
   // B16: isGrid()-gate the verb. In 'table' mode there is no roving active cell, so focusCell
-  // is a NO-OP (never an activecell-change emit) — the keyboard path (onGridKeyDown) is already
+  // is a NO-OP (never an active-cell-change emit) — the keyboard path (onGridKeyDown) is already
   // isGrid-gated; the exposed verb must mirror that so a consumer's focusCell on a table-mode
-  // instance does not leak a spurious activecell-change.
+  // instance does not leak a spurious active-cell-change.
   if (!isGrid()) return;
   // #9: focusCell is a focus-INTENT entry point — bump the epoch BEFORE arming any poll (the
   // switched-page focusAbsCellWhenReady captures the post-bump value; the same-page / virtual
@@ -7985,15 +8022,16 @@ export const focusCell: (rowIndex: number, colIndex: number) => void = (rowIndex
   // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
   pendingEditOpen = null;
+  pointerCellPending = null;
   const maxCol = visibleColCount() - 1;
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
   // C1: clamp the ABSOLUTE row index to the full filtered+sorted (pre-pagination) bounds.
   const absLast = prePaginationRowCount() - 1;
   const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
-  // B14: snapshot the PRE-write ABSOLUTE position so the activecell-change emit fires ONLY on a
+  // B14: snapshot the PRE-write ABSOLUTE position so the active-cell-change emit fires ONLY on a
   // real move (mirrors the keyboard path's WR-06 suppression). A no-op focusCell to the already-
   // active cell must NOT emit; a header→body landing (prevIsHeader) is a real move.
-  // Phase 87 87-06 (D-08, deferred-items.md "87-03: focusCell's activecell-change emit guard
+  // Phase 87 87-06 (D-08, deferred-items.md "87-03: focusCell's active-cell-change emit guard
   // ignores column-only moves"): also snapshot the PRE-write column so a column-ONLY move (e.g.
   // focusCell(sameRow, differentCol) — the exact D-08 case) is recognized as a real move too. The
   // pre-fix guard compared only the row, so DOM focus moved correctly but the event never fired —
@@ -8003,6 +8041,11 @@ export const focusCell: (rowIndex: number, colIndex: number) => void = (rowIndex
   const prevAbs = toAbsRow(activeRow);
   const prevCol = activeColIndex;
   const prevIsHeader = activeIsHeader;
+  // 1.0 §2: emit BEFORE re-seating DOM focus. The synchronous focus fires @focusin, and the
+  // click / Tab-in path there skips a cell that was already reported — on React/Angular the
+  // $data writes above are not yet visible to that focusin, so the reported key is the only
+  // reliable "this move was already announced" signal.
+  const moved = absRow !== prevAbs || c !== prevCol || prevIsHeader;
   if (rowsWindowed()) {
     // Virtual mode: $data.activeRow IS the full pre-pagination index (the wr.vi.index space), so
     // the absolute index maps 1:1. focusActiveCell already runs the D-12 off-window scroll-then-
@@ -8011,6 +8054,7 @@ export const focusCell: (rowIndex: number, colIndex: number) => void = (rowIndex
     activeInControl = false;
     activeRow = absRow;
     activeColIndex = c;
+    if (moved) emitActiveCellChange(false, absRow, c);
     focusActiveCell(absRow, c, false);
   } else {
     // Paginated mode: resolve the page that HOLDS the absolute row, switch to it, then focus the
@@ -8025,6 +8069,7 @@ export const focusCell: (rowIndex: number, colIndex: number) => void = (rowIndex
     activeInControl = false;
     activeRow = localRow;
     activeColIndex = c;
+    if (moved) emitActiveCellChange(false, absRow, c);
     if (switched) {
       // The switched-in page renders ASYNC — poll until the (localRow, c) cell carries the
       // TARGET page's body aria-rowindex (headerRowCount + absRow + 1, #13) before focusing, so
@@ -8037,12 +8082,6 @@ export const focusCell: (rowIndex: number, colIndex: number) => void = (rowIndex
       focusActiveCell(localRow, c, false);
     }
   }
-  if (absRow !== prevAbs || c !== prevCol || prevIsHeader) {
-    onactivecellchange?.({
-      rowIndex: absRow,
-      colIndex: c
-    });
-  }
 };
 // getActiveCell() — return the current active-cell position. Integers only — no row data,
 // no DOM node (T-49-02 Information-Disclosure: return the screen position, nothing else).
@@ -8052,7 +8091,7 @@ export const focusCell: (rowIndex: number, colIndex: number) => void = (rowIndex
 // returns the integer rowIndex + isHeader false (back-compatible: the rowIndex/colIndex pair
 // is unchanged for the body case).
 // C1: a body cell returns the ABSOLUTE display-order rowIndex (toAbsRow) — matching focusCell's
-// addressing + the activecell-change payload — in BOTH paginated and virtual modes.
+// addressing + the active-cell-change payload — in BOTH paginated and virtual modes.
 export const getActiveCell: () => DataTableActiveCell = () => activeIsHeader ? {
   rowIndex: null,
   colIndex: activeColIndex,
@@ -8071,6 +8110,8 @@ export const clearActiveCell: () => void = () => {
   // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
   pendingEditOpen = null;
+  // 1.0 §2: nothing is active any more — the next click / Tab-in reports its cell afresh.
+  reportedActiveCell = null;
   activeIsHeader = false;
   activeInControl = false;
   activeRow = 0;

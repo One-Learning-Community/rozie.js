@@ -10,6 +10,12 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 
 ## Find-and-replace checklist
 
+| Find | Replace with | Notes |
+| --- | --- | --- |
+| `activecell-change` | `active-cell-change` | Vue `@…`, Angular `(…)`, Lit `addEventListener('…')`. Grid mode only. |
+| `onActivecellChange` | `onActiveCellChange` | React and Solid. Svelte's `onactivecellchange` is unchanged. |
+| `DataTableActiveCellChangePayload` | `DataTableActiveCell` | Same fields; `isHeader` is now always present. |
+
 ## Behavior changes
 
 ### Every public row index is absolute
@@ -61,3 +67,39 @@ const pageRow = ref.current.getRowIndexRelativeToPage(e.index)
 ```
 
 Or compute it yourself: `index - pageIndex * pageSize`.
+
+### `active-cell-change` (renamed from `activecell-change`) sends `isHeader` and fires on click and Tab-in
+
+**What changed.** Besides the rename (see the checklist above), the event now:
+
+- always includes `isHeader` — `focusCell()` used to leave it out, so its payload was `{ rowIndex, colIndex }` while keyboard moves sent `{ rowIndex, colIndex, isHeader }`;
+- fires when the user clicks a cell, and when the user tabs into the grid. Before, only keyboard navigation, `focusCell`, and the active cell following its record fired it.
+
+It still fires only when the cell changed. A click on the cell that is already active fires nothing, one click on a new cell fires once, and tabbing back onto the cell the event last reported fires nothing.
+
+**Why.** A consumer that mirrors the active cell (a status bar, a details pane) missed every mouse move, and had to handle two payload shapes.
+
+**Who is affected.** Grid mode (`interactionMode="grid"`) listeners. If your handler assumed the event meant "the keyboard moved", it now also runs for clicks and Tab-in. If you checked `'isHeader' in payload` to tell a `focusCell` move apart, read `payload.isHeader` instead.
+
+**Before:**
+
+```vue
+<DataTable interactionMode="grid" @activecell-change="(c) => status = c.isHeader ? 'header' : `row ${c.rowIndex}`" />
+<!-- a mouse click on row 4 did not fire; focusCell(2, 0) sent { rowIndex: 2, colIndex: 0 } -->
+```
+
+**After:**
+
+```vue
+<DataTable interactionMode="grid" @active-cell-change="(c) => status = c.isHeader ? 'header' : `row ${c.rowIndex}`" />
+<!-- a click on row 4 fires { rowIndex: 4, colIndex, isHeader: false };
+     focusCell(2, 0) sends { rowIndex: 2, colIndex: 0, isHeader: false } -->
+```
+
+React:
+
+```tsx
+<DataTable interactionMode="grid" onActiveCellChange={(c: DataTableActiveCell) => setStatus(c.isHeader ? 'header' : `row ${c.rowIndex}`)} />
+```
+
+Per target: Vue `@active-cell-change`, React/Solid `onActiveCellChange`, Svelte `onactivecellchange`, Angular `(active-cell-change)`, Lit `active-cell-change`.

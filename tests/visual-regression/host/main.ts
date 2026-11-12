@@ -955,7 +955,7 @@ export const EXAMPLES = [
   // imports ../../packages/ui/data-table/src/{DataTable,Column}.rozie). It mounts
   // the data-table TWICE: a getTestId="grid-table" instance with
   // interactionMode='grid' (sortable "name" header = control-bearing gridcell, a
-  // #cell <button> on "score" = control-bearing body gridcell, @activecell-change
+  // #cell <button> on "score" = control-bearing body gridcell, @active-cell-change
   // + getActiveCell()/focusCell(1,1) via the $refs.dt handle) and a sibling
   // getTestId="default-table" with NO interactionMode (the phase-48
   // role="table"/role="cell" default — proves the role flip). Covered by
@@ -1146,7 +1146,7 @@ export const EXAMPLES = [
   // (loader → examples/demos/DataTableGridAbsIndexDemo.rozie, importing
   // ../../packages/ui/data-table/src/DataTable.rozie). A paginated grid (pageSize=3, 9 rows =
   // 3 pages, bound r-model:pagination) so data-table-grid-absindex.spec.ts asserts C1
-  // (focusCell(7)/getActiveCell()/activecell-change rowIndex is the ABSOLUTE display-order
+  // (focusCell(7)/getActiveCell()/active-cell-change rowIndex is the ABSOLUTE display-order
   // position over getPrePaginationRowModel().rows — paginated focusCell(7) switches to page 3
   // then focuses; the previously page-relative meaning reversed to absolute), the
   // getRowIndexRelativeToPage() converter (abs → page-relative), and B27 (every body row
@@ -1212,7 +1212,7 @@ export const EXAMPLES = [
   // (interactionMode='grid') wrapped in a dir="rtl" container, so
   // data-table-grid-rtl.spec.ts asserts the arrow nav stays LOGICAL (index-based): from
   // col 0, ArrowRight increments data-col-index to 1 (NO physical flip under rtl),
-  // ArrowLeft decrements, Home → col 0, End → last col, and the @activecell-change emit
+  // ArrowLeft decrements, Home → col 0, End → last col, and the @active-cell-change emit
   // carries the same logical colIndex. The grid nav is purely index-based (no dir/rtl
   // branch), so the contract holds by construction — this cell is the canonical CONTRACT
   // PIN that lands RED if a future change introduced a physical flip. Behavioral-only;

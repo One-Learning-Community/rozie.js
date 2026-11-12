@@ -2,7 +2,7 @@
 // This plan (02) establishes the gated ARIA roles, the roving single-tab-stop tabindex,
 // the active-cell index-pair state, the data-* cell markers, and the SINGLE
 // focusActiveCell() seam. Plan 03 adds the keydown navigation math, the $expose verbs
-// (focusCell/getActiveCell/clearActiveCell), and the activecell-change event ON TOP.
+// (focusCell/getActiveCell/clearActiveCell), and the active-cell-change event ON TOP.
 
 // D-22 (Phase 87 plan 87-01): clamp/focusables moved to the colocated plain-TS module
 // below — pure, sigil-free, no cross-partial host-symbol calls. Re-exported unchanged
@@ -48,7 +48,7 @@ const headerLeafStart = (hg, header) => {
 }
 
 // ── C1 (phase 63 wave-6) absolute-index bridge ─────────────────────────────────────────
-// The PUBLIC active-cell rowIndex (focusCell/getActiveCell/activecell-change) is the ABSOLUTE
+// The PUBLIC active-cell rowIndex (focusCell/getActiveCell/active-cell-change) is the ABSOLUTE
 // display-order position in getPrePaginationRowModel().rows (filter+sort+expand applied, BEFORE
 // pagination/windowing), in BOTH paginated and virtual modes — reversing the old page-relative
 // paginated meaning. INTERNALLY $data.activeRow stays PAGE-RELATIVE in the non-virtual paginated
@@ -57,7 +57,7 @@ const headerLeafStart = (hg, header) => {
 //   - virtual mode: activeRow is already the full pre-pagination index → offset 0.
 //   - non-virtual:  activeRow is page-relative → offset = pageIndex * pageSize.
 // 1.0 surface freeze §1 (one absolute row-index space): EVERY public row index — focusCell,
-// getActiveCell, activecell-change, editCell, editRow, row-activate.index, getSelectedRange and
+// getActiveCell, active-cell-change, editCell, editRow, row-activate.index, getSelectedRange and
 // range-change — speaks this absolute space, in BOTH interaction modes (row-activate fires in
 // 'table' mode too), so the offset is NOT isGrid()-gated. pageIndex()/pageSize() read live
 // table-core state through the reactive tick (filterPaginationRowChrome), so this re-derives on
@@ -77,6 +77,24 @@ const pageOfAbsRow = (absRow) => {
 // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
 // directly (already absolute). Reactive via rowIndexOf's tick().
 const absRowIndexOf = (row) => toAbsRow(rowIndexOf(row))
+
+// ── 1.0 §2: the ONE active-cell-change emit seam ─────────────────────────────────────────────
+// activeCellKey identifies a reported position: a body cell by its ABSOLUTE row + column, a
+// header cell by its level + column (a header has no body row). Every emit site routes through
+// emitActiveCellChange, which records the key in `reportedActiveCell` (a plain component `let`,
+// read fresh on all six — React hoists it to a ref). The click / Tab-in focusin path compares
+// against that key so a focus that lands on the cell the consumer was ALREADY told about (the
+// mousedown→focusin pair, a re-Tab onto the same cell, focusCell's own synchronous re-seat)
+// never emits a second time.
+const activeCellKey = (isHeader, absRow, col, level = null) => (isHeader
+  ? 'h' + (level == null ? headerLeafLevel() : level) + ':' + col
+  : absRow + ':' + col)
+const emitActiveCellChange = (isHeader, absRow, col, level = null) => {
+  reportedActiveCell = activeCellKey(isHeader, absRow, col, level)
+  $emit('active-cell-change', isHeader
+    ? { rowIndex: null, colIndex: col, isHeader: true }
+    : { rowIndex: absRow, colIndex: col, isHeader: false })
+}
 // Total filtered+sorted PRE-pagination row count — the clamp bound for an absolute focusCell.
 // In virtual mode $data.rows IS the full pre-pagination model (bodyRowCount suffices); in the
 // non-virtual paginated body $data.rows is only the page slice, so read the live model.
@@ -417,7 +435,7 @@ const firstChildHeaderColIndex = (level, colIndex) => {
 
 // ── Nav helpers: compute the NEXT indices into LOCAL consts, write $data from them, and
 // RETURN the fresh locals so the caller threads the SAME values into BOTH focusActiveCell
-// AND the activecell-change emit. NEVER re-read $data.activeRow/activeColIndex after the
+// AND the active-cell-change emit. NEVER re-read $data.activeRow/activeColIndex after the
 // write (React setState is async — ROZ138 — the re-read binds the PRE-write value; Angular
 // signal writes are async too — both proven live by plan 01's probe). ──────────────────────
 
@@ -575,4 +593,4 @@ const cycleWithinCell = (cellEl, forward) => {
   list[i].focus()
 }
 
-export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, absRowIndexOf, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }
+export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, absRowIndexOf, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }

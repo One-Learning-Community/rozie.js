@@ -12,24 +12,24 @@
 
   Mirrors DataTableGridNavDemo (the $refs.dt handle read LIVE in the click handler — a
   cached handle can be captured before the child publishes $expose on Solid; the
-  activecell-change readout) bumped onto the large-dataset windowing case from
+  active-cell-change readout) bumped onto the large-dataset windowing case from
   DataTableVirtualDemo (seed-rows $onMount loop + :virtual + maxHeight):
 
     - 5,000 rows seeded in $onMount → row index 4000 is FAR outside the initial ~40px-row
       window (only the first ~10-15 rows render inside the 400px viewport). Static content
       (no clock / no random) so the window + Linux VR baselines stay deterministic.
     - `interactionMode="grid"` flips to role=grid/gridcell and arms the roving-tabindex
-      keyboard model + the focusCell/getActiveCell/activecell-change surface.
+      keyboard model + the focusCell/getActiveCell/active-cell-change surface.
     - `:virtual="true"` + `maxHeight="400px"` opts into windowing (pagination chrome is
       auto-suppressed; NO consumer pagination is bound — that would trip the D-07 warn).
     - A `call-focuscell-far` button calls focusCell(4000, 1) via the live handle: row 4000
       is outside the window → focusActiveCell's scroll-then-focus path runs (scrollToIndex
-      then double-rAF then .focus()); the activecell-change readout records the (4000,1)
+      then double-rAF then .focus()); the active-cell-change readout records the (4000,1)
       index pair.
 
   data-table-grid.spec.ts (the off-window case) asserts — DOM, not screenshot — that after
   the far-row click the focused cell's data-row becomes '4000', activeCellCoords(page).row
-  is '4000' (the row scrolled in AND focus landed), and the activecell-change readout is
+  is '4000' (the row scrolled in AND focus landed), and the active-cell-change readout is
   '4000,1'. Run across all six built targets (Linux baselines, pinned Docker).
 -->
 
@@ -48,7 +48,7 @@
   // Full-model size, surfaced as a readout so the spec/eyeball can confirm the model is
   // 5,000 rows while only a small window renders.
   rowCount: 0,
-  // Last activecell-change payload as a "r,c" string (REQ-5 / D-02). Written on every
+  // Last active-cell-change payload as a "r,c" string (REQ-5 / D-02). Written on every
   // active-cell move (here: the programmatic far-row focusCell).
   lastActiveCell: '',
   // Result of an explicit getActiveCell() handle call (REQ-5 read verb).
@@ -73,7 +73,7 @@ $onMount(() => {
   $data.rowCount = out.length
 })
 
-// activecell-change is a one-way notification {rowIndex,colIndex}; stash the latest as a
+// active-cell-change is a one-way notification {rowIndex,colIndex}; stash the latest as a
 // "r,c" string so the spec can poll it against the focused cell's data-* coords.
 const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): void => {
   $data.lastActiveCell = payload ? payload.rowIndex + ',' + payload.colIndex : ''
@@ -123,7 +123,7 @@ const callGetScrollElement = (): void => {
     <button type="button" data-testid="call-getscrollelement" @click="callGetScrollElement">getScrollElement()</button>
     <span class="label">rows:</span>
     <span class="readout" data-testid="row-count">{{ $data.rowCount }}</span>
-    <span class="label">activecell-change:</span>
+    <span class="label">active-cell-change:</span>
     <span class="readout" data-testid="activecell-readout">{{ $data.lastActiveCell }}</span>
     <span class="label">getActiveCell:</span>
     <span class="readout" data-testid="getactivecell-readout">{{ $data.getActiveResult }}</span>
@@ -140,7 +140,7 @@ const callGetScrollElement = (): void => {
       interactionMode="grid"
       :virtual="true"
       maxHeight="400px"
-      @activecell-change="onActiveCellChange($event)"
+      @active-cell-change="onActiveCellChange($event)"
     >
       <Column field="name" header="Name" />
       <Column field="value" header="Value" />
