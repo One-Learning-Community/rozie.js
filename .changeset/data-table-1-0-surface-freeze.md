@@ -332,3 +332,7 @@ A key in a `columns` entry that the table does not recognise (a typo such as `fe
 ### `width` is documented as px
 
 A column's `width` is numeric px (`120` or `'120px'`). Other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) were never applied, because pinned-column offsets, column windowing and `columnSizing` all run on px sizes. The docs no longer call it a CSS length. No behavior changed.
+
+### `grouping` bound at mount now applies on React, Solid and Lit
+
+Fixed: a table whose `grouping` was non-empty from the first render (`r-model:grouping="['category']"`, or a one-way `:grouping`) rendered no group rows on React, Solid and Lit; Vue, Svelte and Angular were correct. Those three targets register `<Column>` children after the table first builds its rows, and the grouped rows were built once against no columns and then kept. The table now rebuilds them when its columns arrive, as it already did for `sorting` and `columnFilters`. You no longer need to set `grouping` after mount to see groups. `sorting`, `columnFilters`, `expanded`, `columnPinning` and `columnVisibility` bound at mount were checked on all six targets and already applied.

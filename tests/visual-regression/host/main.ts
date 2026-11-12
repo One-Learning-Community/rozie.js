@@ -1170,6 +1170,8 @@ export const EXAMPLES = [
   'DataTableRdtAttrs',
   // 1.0 surface freeze §8 — bound expanded {} vs { none: true } under grouping (data-table-group-collapsed.spec.ts).
   'DataTableGroupCollapsed',
+  // 1.0 surface freeze Task 7b — every model slice bound non-empty at mount (data-table-group-at-mount.spec.ts).
+  'DataTableGroupAtMount',
   // Phase 63 Wave-8 (C2 LOCKED: land + treegrid semantics) — the treegrid RED-first
   // fixture (loader → examples/demos/DataTableGroupTreegridDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). A grid (interactionMode=
@@ -1939,6 +1941,7 @@ export const LIT_TAGS: Record<Example, string> = {
   DataTableFilterEvents: 'rozie-data-table-filter-events',
   DataTableRdtAttrs: 'rozie-data-table-rdt-attrs',
   DataTableGroupCollapsed: 'rozie-data-table-group-collapsed',
+  DataTableGroupAtMount: 'rozie-data-table-group-at-mount',
   // Phase 63 wave-8 treegrid — '-demo' appended on Lit →
   // 'rozie-data-table-group-treegrid-demo' = kebab of DataTableGroupTreegridDemo.
   DataTableGroupTreegrid: 'rozie-data-table-group-treegrid',

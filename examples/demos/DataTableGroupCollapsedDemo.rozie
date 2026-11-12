@@ -22,25 +22,12 @@
     { id: 2, region: 'North', name: 'Beta' },
     { id: 3, region: 'South', name: 'Gamma' },
   ],
-  groupingA: [],
+  groupingA: ['region'],
   expandedA: {},
-  groupingB: [],
+  groupingB: ['region'],
   expandedB: { none: true },
 }
 </data>
-
-<script>
-// Grouping is applied AFTER mount (a post-mount write): an initially bound grouping renders no
-// group rows on React/Solid/Lit (the DataTableGroupTreegrid / VirtualGroup pattern).
-$onMount(() => {
-  const applyGrouping = () => {
-    $data.groupingA = ['region']
-    $data.groupingB = ['region']
-  }
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyGrouping)
-  else applyGrouping()
-})
-</script>
 
 <template>
 <div class="dt-group-collapsed-demo">
