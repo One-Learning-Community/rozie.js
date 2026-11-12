@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, query, queryAssignedElements, state } from 'lit/decorators.js';
 import { SignalWatcher, effect, signal, untracked } from '@lit-labs/preact-signals';
-import { RozieSlotDistributor, createLitControllableProperty, rozieAttr, rozieDisplay, rozieStyle } from '@rozie/runtime-lit';
+import { RozieSlotDistributor, createLitControllableProperty, rozieAttr, rozieClass, rozieDisplay, rozieStyle } from '@rozie/runtime-lit';
 import { ContextProvider, createContext } from '@lit/context';
 import { repeat } from 'lit/directives/repeat.js';
 import '@rozie-ui/popover-lit';
@@ -10,6 +10,7 @@ import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnk
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
+import { callRowClass } from './helpers/rowClass';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
@@ -237,6 +238,8 @@ export interface DataTableLabels {
 }
 /** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
 export type DataTableLabelsInput = Partial<DataTableLabels>;
+/** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */
+export type DataTableRowClass = (row: any, index: number) => string | string[] | Record<string, boolean> | undefined;
 
 export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'active-cell-change' | 'cell-edit-commit' | 'expand-change' | 'search-change' | 'column-filter-change' | 'group-change' | 'history-change' | 'page-change' | 'pin-change' | 'range-change' | 'reorder-change' | 'resize-change' | 'row-activate' | 'row-edit-commit' | 'selection-change' | 'sort-change' | 'visibility-change' | 'view-state-change' | 'visible-range-change' | 'data-change' | 'sorting-change' | 'global-filter-change' | 'column-filters-change' | 'pagination-change' | 'expanded-change' | 'grouping-change' | 'row-selection-change' | 'column-visibility-change' | 'column-sizing-change' | 'column-order-change' | 'column-pinning-change'> {
   'active-cell-change': CustomEvent<DataTableActiveCell>;
@@ -508,6 +511,21 @@ export default class DataTable extends SignalWatcher(LitElement) {
      set inside the table (this class-scoped rule outranks it). */
   border: 0;
   border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+}
+.rozie-data-table[data-rozie-s-d5dcab4c] .rdt-empty-cell[data-rozie-s-d5dcab4c] {
+  padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+  text-align: center;
+  opacity: var(--rdt-sort-ind-opacity, 0.7);
+  border: 0;
+  border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+}
+.rozie-data-table[aria-busy="true"][data-rozie-s-d5dcab4c] > .rdt-tbody[data-rozie-s-d5dcab4c] {
+  opacity: 0.6;
+}
+.rdt-loading[data-rozie-s-d5dcab4c] {
+  padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+  font-family: var(--rdt-font, inherit);
+  color: var(--rdt-color, inherit);
 }
 .rozie-data-table[data-rozie-s-d5dcab4c] .rdt-detail-cell[data-rozie-s-d5dcab4c] {
   border: 0;
@@ -951,6 +969,16 @@ export default class DataTable extends SignalWatcher(LitElement) {
    */
   @property({ type: Object }) labels: DataTableLabelsInput | null = null;
   /**
+   * Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy="true"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`.
+   */
+  @property({ type: Boolean, reflect: true }) loading: boolean = false;
+  /**
+   * Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).
+   * @example
+   * <rozie-data-table .data=${rows} .rowClass=${rowClass}></rozie-data-table>
+   */
+  @property({ type: Object, attribute: 'row-class' }) rowClass: DataTableRowClass | null = null;
+  /**
    * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
    */
   @property({ type: Boolean, reflect: true }) expandable: boolean = false;
@@ -1148,6 +1176,8 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   @state() private _hasSlotGroupBar = false;
   @queryAssignedElements({ slot: 'groupBar', flatten: true }) private _slotGroupBarElements!: Element[];
   @property({ attribute: false }) groupBar?: (scope: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; labels: DataTableLabels }) => unknown;
+  @state() private _hasSlotLoadingIndicator = false;
+  @queryAssignedElements({ slot: 'loadingIndicator', flatten: true }) private _slotLoadingIndicatorElements!: Element[];
   @state() private _hasSlotSelectAll = false;
   @queryAssignedElements({ slot: 'selectAll', flatten: true }) private _slotSelectAllElements!: Element[];
   @property({ attribute: false }) selectAll?: (scope: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }) => unknown;
@@ -1168,6 +1198,8 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   @state() private _hasSlotDetail = false;
   @queryAssignedElements({ slot: 'detail', flatten: true }) private _slotDetailElements!: Element[];
   @property({ attribute: false }) detail?: (scope: { row: any }) => unknown;
+  @state() private _hasSlotEmpty = false;
+  @queryAssignedElements({ slot: 'empty', flatten: true }) private _slotEmptyElements!: Element[];
   @state() private _hasSlotPager = false;
   @queryAssignedElements({ slot: 'pager', flatten: true }) private _slotPagerElements!: Element[];
   @property({ attribute: false }) pager?: (scope: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }) => unknown;
@@ -1237,6 +1269,17 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       const slotEl = this.shadowRoot?.querySelector('slot[name="groupBar"]');
       if (slotEl !== null && slotEl !== undefined) {
         const update = () => { this._hasSlotGroupBar = this._slotGroupBarElements.length > 0; };
+        slotEl.addEventListener('slotchange', update);
+        // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
+        this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
+        update();
+      }
+    }
+
+    {
+      const slotEl = this.shadowRoot?.querySelector('slot[name="loadingIndicator"]');
+      if (slotEl !== null && slotEl !== undefined) {
+        const update = () => { this._hasSlotLoadingIndicator = this._slotLoadingIndicatorElements.length > 0; };
         slotEl.addEventListener('slotchange', update);
         // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
         this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
@@ -1333,6 +1376,17 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     }
 
     {
+      const slotEl = this.shadowRoot?.querySelector('slot[name="empty"]');
+      if (slotEl !== null && slotEl !== undefined) {
+        const update = () => { this._hasSlotEmpty = this._slotEmptyElements.length > 0; };
+        slotEl.addEventListener('slotchange', update);
+        // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
+        this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
+        update();
+      }
+    }
+
+    {
       const slotEl = this.shadowRoot?.querySelector('slot[name="pager"]');
       if (slotEl !== null && slotEl !== undefined) {
         const update = () => { this._hasSlotPager = this._slotPagerElements.length > 0; };
@@ -1393,6 +1447,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     this._hasSlotDefault = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
     this._hasSlotToolbar = Array.from(this.children).some((el) => el.getAttribute('slot') === 'toolbar');
     this._hasSlotGroupBar = Array.from(this.children).some((el) => el.getAttribute('slot') === 'groupBar');
+    this._hasSlotLoadingIndicator = Array.from(this.children).some((el) => el.getAttribute('slot') === 'loadingIndicator');
     this._hasSlotSelectAll = Array.from(this.children).some((el) => el.getAttribute('slot') === 'selectAll');
     this._hasSlotDynamicColHeader = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
     this._hasSlotDynamicFilter = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
@@ -1401,6 +1456,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     this._hasSlotDynamicCell = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
     this._hasSlotDynamicEditor = Array.from(this.children).some((el) => !el.hasAttribute('slot') && (el.nodeType !== 3 || (el.textContent?.trim().length ?? 0) > 0));
     this._hasSlotDetail = Array.from(this.children).some((el) => el.getAttribute('slot') === 'detail');
+    this._hasSlotEmpty = Array.from(this.children).some((el) => el.getAttribute('slot') === 'empty');
     this._hasSlotPager = Array.from(this.children).some((el) => el.getAttribute('slot') === 'pager');
     this._hasSlotColHeader = Array.from(this.children).some((el) => el.getAttribute('slot') === 'colHeader');
     this._hasSlotFilter = Array.from(this.children).some((el) => el.getAttribute('slot') === 'filter');
@@ -2032,8 +2088,10 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   ${this.rozieSlots?.['groupBar'] !== undefined ? this.rozieSlots?.['groupBar']!({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns(), applyGrouping: this.applyGrouping, clearGrouping: this.clearGrouping, labels: this.labelsFor()}) : this.groupBar !== undefined ? this.groupBar({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns(), applyGrouping: this.applyGrouping, clearGrouping: this.clearGrouping, labels: this.labelsFor()}) : html`<slot name="groupBar" data-rozie-params=${(() => { try { return JSON.stringify({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns(), labels: this.labelsFor()}); } catch { return '{}'; } })()} @rozie-group-bar-apply-grouping=${($event: CustomEvent) => ((this.applyGrouping) as (...args: any[]) => any)($event.detail)} @rozie-group-bar-clear-grouping=${($event: CustomEvent) => ((this.clearGrouping) as (...args: any[]) => any)($event.detail)}>
     ${repeat<any>(this.groupingKeys(), (gk, _idx) => gk, (gk, _idx) => html`<span class="rdt-group-token" data-group-token="" data-rozie-s-d5dcab4c>${rozieDisplay(gk)}</span>`)}
   </slot>`}
+</div>` : nothing}${this.loading ? html`<div class="rdt-loading" role="status" data-rozie-s-d5dcab4c>
+  <slot name="loadingIndicator">${rozieDisplay(this.labelsFor().loading)}</slot>
 </div>` : nothing}${this.isWindowed() ? html`<div class="rdt-scroll" style="overflow:auto" data-rozie-s-d5dcab4c>
-<table class="${Object.entries({ "rozie-data-table": true, 'rdt-sticky': this.stickyHeader, 'rdt-col-windowed': this.colsWindowed(), 'rdt-column-lines': this.columnLines }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.tableRole())} aria-rowcount=${rozieAttr(this.gridAriaRowCount())} aria-colcount=${rozieAttr(this.gridAriaColCount())} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridKeyDown($event); }} @focusin=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.syncActiveFromEvent($event); }} @focusout=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridFocusOut($event); }} @mousedown=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridMouseDown($event); }} @dblclick=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridDblClick($event); }} @click=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridClick($event); }} data-rozie-s-d5dcab4c>
+<table class="${Object.entries({ "rozie-data-table": true, 'rdt-sticky': this.stickyHeader, 'rdt-col-windowed': this.colsWindowed(), 'rdt-column-lines': this.columnLines }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.tableRole())} aria-rowcount=${rozieAttr(this.gridAriaRowCount())} aria-colcount=${rozieAttr(this.gridAriaColCount())} aria-busy=${rozieAttr(this.loading ? 'true' : null)} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridKeyDown($event); }} @focusin=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.syncActiveFromEvent($event); }} @focusout=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridFocusOut($event); }} @mousedown=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridMouseDown($event); }} @dblclick=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridDblClick($event); }} @click=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridClick($event); }} data-rozie-s-d5dcab4c>
   <thead class="rdt-thead" role="rowgroup" data-rozie-s-d5dcab4c>
     ${repeat<any>(this._headerGroups.value, (hg, hgLevel) => hg.id, (hg, hgLevel) => html`<tr class="rdt-tr" role="row" aria-rowindex=${rozieAttr(hgLevel + 1)} data-rozie-s-d5dcab4c>
       
@@ -2079,7 +2137,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     </tr>
     
     ${repeat<any>(this.windowedRows(), (wr, _idx) => wr.row.id, (wr, _idx) => html`
-    <tr class="${Object.entries({ "rdt-tr": true, 'rdt-group-header': this.rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': this.rowIsLazyPlaceholder(wr.row) }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role="row" data-row=${rozieAttr(wr.vi.index)} aria-rowindex=${rozieAttr(this.headerRowCount() + wr.vi.index + 1)} data-index=${rozieAttr(wr.vi.index)} data-pinned=${rozieAttr(wr.pinned ? 'true' : null)} data-depth=${rozieAttr(wr.row.depth)} data-group-header=${rozieAttr(this.rowIsGrouped(wr.row) ? wr.row.id : null)} data-group-leaf=${rozieAttr(this.groupingActive() && !this.rowIsGrouped(wr.row) ? wr.row.id : null)} aria-expanded=${rozieAttr(this.rowIsGrouped(wr.row) ? !!this.rowIsExpanded(wr.row) : null)} aria-selected=${rozieAttr(this.selectionMode !== 'none' ? !!this.rowIsSelected(wr.row) : null)} aria-level=${rozieAttr(this.groupingActive() ? wr.row.depth + 1 : null)} aria-busy=${rozieAttr(this.rowIsLazyPlaceholder(wr.row) ? 'true' : null)} data-rozie-s-d5dcab4c>
+    <tr class="rdt-tr ${(rozieClass([{ 'rdt-group-header': this.rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': this.rowIsLazyPlaceholder(wr.row) }, this.rowClassFor(wr.row, wr.vi.index)]))}" role="row" data-row=${rozieAttr(wr.vi.index)} aria-rowindex=${rozieAttr(this.headerRowCount() + wr.vi.index + 1)} data-index=${rozieAttr(wr.vi.index)} data-pinned=${rozieAttr(wr.pinned ? 'true' : null)} data-depth=${rozieAttr(wr.row.depth)} data-group-header=${rozieAttr(this.rowIsGrouped(wr.row) ? wr.row.id : null)} data-group-leaf=${rozieAttr(this.groupingActive() && !this.rowIsGrouped(wr.row) ? wr.row.id : null)} aria-expanded=${rozieAttr(this.rowIsGrouped(wr.row) ? !!this.rowIsExpanded(wr.row) : null)} aria-selected=${rozieAttr(this.selectionMode !== 'none' ? !!this.rowIsSelected(wr.row) : null)} aria-level=${rozieAttr(this.groupingActive() ? wr.row.depth + 1 : null)} aria-busy=${rozieAttr(this.rowIsLazyPlaceholder(wr.row) ? 'true' : null)} data-rozie-s-d5dcab4c>
       
       ${this.colsWindowed() ? html`<td class="rdt-col-spacer" aria-hidden="true" style=${rozieStyle('width:' + this.colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c></td>` : nothing}${repeat<any>(this.windowedCells(wr.row), (cell, _idx) => cell.id, (cell, _idx) => html`<td class="${Object.entries({ "rdt-td": true, 'rdt-select-td': this.isSelectColumn(cell.column.id), 'rdt-expander-td': this.isExpanderColumn(cell.column.id), 'rdt-pinned': this.columnPinSide(cell.column.id) !== '', 'rdt-in-range': this.inRange(wr.vi.index, this.colIndexOf(wr.row, cell)), 'rdt-cell-active': this.isActiveCell(String(wr.vi.index), this.colIndexOf(wr.row, cell)) }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.cellRole())} data-col=${rozieAttr(cell.column.id)} data-grid-cell="" data-row=${rozieAttr(wr.vi.index)} data-col-index=${rozieAttr(this.colIndexOf(wr.row, cell))} tabindex=${rozieAttr(this.cellTabindex(String(wr.vi.index), this.colIndexOf(wr.row, cell)))} style=${rozieStyle(this.bodyCellStyle(wr.row, cell.column.id))} aria-invalid=${rozieAttr(this.cellAriaInvalid(wr.vi.index, this.colIndexOf(wr.row, cell)))} aria-colindex=${rozieAttr(this.colIndexOf(wr.row, cell) + 1)} aria-selected=${rozieAttr(this.inRange(wr.vi.index, this.colIndexOf(wr.row, cell)) ? 'true' : null)} data-in-range=${rozieAttr(this.inRange(wr.vi.index, this.colIndexOf(wr.row, cell)) ? 'true' : null)} data-agg-cell=${rozieAttr(this.cellIsAggregated(cell) ? cell.column.id : null)} data-rozie-s-d5dcab4c>
         
@@ -2127,12 +2185,16 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
       </td>
     </tr>` : nothing}`)}
     
-    <tr class="rdt-spacer" aria-hidden="true" data-rozie-s-d5dcab4c>
+    ${this.bodyRowCount() === 0 && !this.loading ? html`<tr class="rdt-empty" role="row" data-rozie-s-d5dcab4c>
+      <td class="rdt-empty-cell" role=${rozieAttr(this.cellRole())} colspan=${rozieAttr(this.windowedColSpan())} data-rozie-s-d5dcab4c>
+        <slot name="empty">${rozieDisplay(this.labelsFor().empty)}</slot>
+      </td>
+    </tr>` : nothing}<tr class="rdt-spacer" aria-hidden="true" data-rozie-s-d5dcab4c>
       <td colspan=${rozieAttr(this.windowedColSpan())} style=${rozieStyle('height:' + this.padBottom() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c></td>
     </tr>
   </tbody>
 </table>
-</div>` : html`<table class="${Object.entries({ "rozie-data-table": true, 'rdt-sticky': this.stickyHeader, 'rdt-column-lines': this.columnLines }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.tableRole())} aria-rowcount=${rozieAttr(this.gridAriaRowCount())} aria-colcount=${rozieAttr(this.gridAriaColCount())} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridKeyDown($event); }} @focusin=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.syncActiveFromEvent($event); }} @focusout=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridFocusOut($event); }} @mousedown=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridMouseDown($event); }} @dblclick=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridDblClick($event); }} @click=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridClick($event); }} data-rozie-s-d5dcab4c>
+</div>` : html`<table class="${Object.entries({ "rozie-data-table": true, 'rdt-sticky': this.stickyHeader, 'rdt-column-lines': this.columnLines }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.tableRole())} aria-rowcount=${rozieAttr(this.gridAriaRowCount())} aria-colcount=${rozieAttr(this.gridAriaColCount())} aria-busy=${rozieAttr(this.loading ? 'true' : null)} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridKeyDown($event); }} @focusin=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.syncActiveFromEvent($event); }} @focusout=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridFocusOut($event); }} @mousedown=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridMouseDown($event); }} @dblclick=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridDblClick($event); }} @click=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridClick($event); }} data-rozie-s-d5dcab4c>
   <thead class="rdt-thead" role="rowgroup" data-rozie-s-d5dcab4c>
     ${repeat<any>(this._headerGroups.value, (hg, hgLevel) => hg.id, (hg, hgLevel) => html`<tr class="rdt-tr" role="row" aria-rowindex=${rozieAttr(hgLevel + 1)} data-rozie-s-d5dcab4c>
       ${repeat<any>(hg.headers, (header, _idx) => header.id, (header, _idx) => html`<th class="${Object.entries({ "rdt-th": true, 'rdt-select-th': this.isSelectColumn(header.column.id), 'rdt-expander-th': this.isExpanderColumn(header.column.id), 'rdt-pinned': this.columnPinSide(header.column.id) !== '', 'rdt-th-resizing': this.columnIsResizing(header.column.id), 'rdt-cell-active': this.isActiveCell('__header', this.headerColIndexOf(hg, header), hgLevel) }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role="columnheader" data-col=${rozieAttr(header.column.id)} data-grid-cell="" data-row="__header" data-header-level=${rozieAttr(hgLevel)} colspan=${rozieAttr(header.colSpan > 1 ? header.colSpan : null)} data-col-index=${rozieAttr(this.headerColIndexOf(hg, header))} aria-colindex=${rozieAttr(this.headerLeafStart(hg, header) + 1)} tabindex=${rozieAttr(this.cellTabindex('__header', this.headerColIndexOf(hg, header), hgLevel))} aria-sort=${rozieAttr(this.ariaSortFor(header.column.id))} style=${rozieStyle(this.thStyle(header))} data-rozie-s-d5dcab4c>
@@ -2177,7 +2239,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   <tbody class="rdt-tbody" role="rowgroup" data-rozie-s-d5dcab4c>
     
     ${repeat<any>(this._rows.value, (row, _idx) => row.id, (row, _idx) => html`
-    <tr class="${Object.entries({ "rdt-tr": true, 'rdt-group-header': this.rowIsGrouped(row) }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role="row" data-depth=${rozieAttr(row.depth)} aria-rowindex=${rozieAttr(this.bodyAriaRowIndex(row))} data-group-header=${rozieAttr(this.rowIsGrouped(row) ? row.id : null)} data-group-leaf=${rozieAttr(this.groupingActive() && !this.rowIsGrouped(row) ? row.id : null)} aria-expanded=${rozieAttr(this.rowIsGrouped(row) ? !!this.rowIsExpanded(row) : null)} aria-selected=${rozieAttr(this.selectionMode !== 'none' ? !!this.rowIsSelected(row) : null)} aria-level=${rozieAttr(this.groupingActive() ? row.depth + 1 : null)} data-rozie-s-d5dcab4c>
+    <tr class="rdt-tr ${(rozieClass([{ 'rdt-group-header': this.rowIsGrouped(row) }, this.rowClassFor(row, this.absRowIndexOf(row))]))}" role="row" data-depth=${rozieAttr(row.depth)} aria-rowindex=${rozieAttr(this.bodyAriaRowIndex(row))} data-group-header=${rozieAttr(this.rowIsGrouped(row) ? row.id : null)} data-group-leaf=${rozieAttr(this.groupingActive() && !this.rowIsGrouped(row) ? row.id : null)} aria-expanded=${rozieAttr(this.rowIsGrouped(row) ? !!this.rowIsExpanded(row) : null)} aria-selected=${rozieAttr(this.selectionMode !== 'none' ? !!this.rowIsSelected(row) : null)} aria-level=${rozieAttr(this.groupingActive() ? row.depth + 1 : null)} data-rozie-s-d5dcab4c>
       ${repeat<any>(this.visibleCellsFor(row), (cell, _idx) => cell.id, (cell, _idx) => html`<td class="${Object.entries({ "rdt-td": true, 'rdt-select-td': this.isSelectColumn(cell.column.id), 'rdt-expander-td': this.isExpanderColumn(cell.column.id), 'rdt-pinned': this.columnPinSide(cell.column.id) !== '', 'rdt-in-range': this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)), 'rdt-cell-active': this.isActiveCell(String(this.rowIndexOf(row)), this.colIndexOf(row, cell)) }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.cellRole())} data-col=${rozieAttr(cell.column.id)} data-grid-cell="" data-row=${rozieAttr(this.rowIndexOf(row))} data-col-index=${rozieAttr(this.colIndexOf(row, cell))} tabindex=${rozieAttr(this.cellTabindex(String(this.rowIndexOf(row)), this.colIndexOf(row, cell)))} style=${rozieStyle(this.bodyCellStyle(row, cell.column.id))} aria-invalid=${rozieAttr(this.cellAriaInvalid(this.rowIndexOf(row), this.colIndexOf(row, cell)))} aria-colindex=${rozieAttr(this.colIndexOf(row, cell) + 1)} aria-selected=${rozieAttr(this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)) ? 'true' : null)} data-in-range=${rozieAttr(this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)) ? 'true' : null)} data-agg-cell=${rozieAttr(this.cellIsAggregated(cell) ? cell.column.id : null)} data-rozie-s-d5dcab4c>
         
         ${this.isExpanderColumn(cell.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
@@ -2214,7 +2276,12 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
         ${this.rozieSlots?.['detail'] !== undefined ? this.rozieSlots?.['detail']!({row: row.original}) : this.detail !== undefined ? this.detail({row: row.original}) : html`<slot name="detail" data-rozie-params=${(() => { try { return JSON.stringify({row: row.original}); } catch { return '{}'; } })()}></slot>`}
       </td>
     </tr>` : nothing}`)}
-  </tbody>
+    
+    ${this.bodyRowCount() === 0 && !this.loading ? html`<tr class="rdt-empty" role="row" data-rozie-s-d5dcab4c>
+      <td class="rdt-empty-cell" role=${rozieAttr(this.cellRole())} colspan=${rozieAttr(this.visibleColCount())} data-rozie-s-d5dcab4c>
+        <slot name="empty">${rozieDisplay(this.labelsFor().empty)}</slot>
+      </td>
+    </tr>` : nothing}</tbody>
 </table>`}${!this.disablePager && !this.rowsWindowed() ? html`${this.rozieSlots?.['pager'] !== undefined ? this.rozieSlots?.['pager']!({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage(), prev: this.onPrevPage, next: this.onNextPage, setPage: this.setPage, setPageSize: this.applyPageSize}) : this.pager !== undefined ? this.pager({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage(), prev: this.onPrevPage, next: this.onNextPage, setPage: this.setPage, setPageSize: this.applyPageSize}) : html`<slot name="pager" data-rozie-params=${(() => { try { return JSON.stringify({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage()}); } catch { return '{}'; } })()} @rozie-pager-prev=${($event: CustomEvent) => ((this.onPrevPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-next=${($event: CustomEvent) => ((this.onNextPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-set-page=${($event: CustomEvent) => ((this.setPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-set-page-size=${($event: CustomEvent) => ((this.applyPageSize) as (...args: any[]) => any)($event.detail)}>
 <div class="rdt-pagination" role="group" aria-label=${rozieAttr(this.labelsFor().pagination)} data-rozie-s-d5dcab4c>
   <button class="rdt-page-btn rdt-page-prev" type="button" ?disabled=${!this.canPrevPage()} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPrevPage(); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().prev)}</button>
@@ -5560,6 +5627,18 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // rowIsGrouped: this flattened row is a group-header row.
   rowIsGrouped = (row: any) => !!(this.tick() >= 0 && row && row.getIsGrouped && row.getIsGrouped());
 
+  // rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
+  // string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
+  // and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
+  // display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
+  // catches a throw and normalises the string / array / object return.
+  rowClassFor = (row: any, absIndex: any) => {
+  const fn = this.rowClass;
+  if (typeof fn !== 'function' || !row) return '';
+  if (this.rowIsGrouped(row) || this.rowIsLazyPlaceholder(row)) return '';
+  return callRowClass(fn, row.original, absIndex);
+};
+
   // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
   // predicate — a group-header row is a SYNTHETIC row whose `original` is table-core's
   // `leafRows[0].original` (the same fact cellSlotRow's header comment documents), so any
@@ -5978,6 +6057,11 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     local: absRow - page * size
   };
 };
+
+  // A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
+  // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
+  // directly (already absolute). Reactive via rowIndexOf's tick().
+  absRowIndexOf = (row: any) => this.toAbsRow(this.rowIndexOf(row));
 
   // ── 1.0 §2: the ONE active-cell-change emit seam ─────────────────────────────────────────────
   // activeCellKey identifies a reported position: a body cell by its ABSOLUTE row + column, a

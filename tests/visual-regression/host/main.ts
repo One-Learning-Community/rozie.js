@@ -1178,6 +1178,9 @@ export const EXAMPLES = [
   'DataTableHandlerSwap',
   // 1.0 surface freeze §5 — the `labels` prop (data-table-labels.spec.ts).
   'DataTableLabels',
+  // 1.0 surface freeze §10 — empty state, loading, rowClass, column align/min/max, cancelEditing
+  // (data-table-basics.spec.ts); behavioral-only.
+  'DataTableBasics',
   // Phase 63 Wave-8 (C2 LOCKED: land + treegrid semantics) — the treegrid RED-first
   // fixture (loader → examples/demos/DataTableGroupTreegridDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). A grid (interactionMode=
@@ -1951,6 +1954,7 @@ export const LIT_TAGS: Record<Example, string> = {
   DataTableChrome: 'rozie-data-table-chrome',
   DataTableHandlerSwap: 'rozie-data-table-handler-swap',
   DataTableLabels: 'rozie-data-table-labels',
+  DataTableBasics: 'rozie-data-table-basics',
   // Phase 63 wave-8 treegrid — '-demo' appended on Lit →
   // 'rozie-data-table-group-treegrid-demo' = kebab of DataTableGroupTreegridDemo.
   DataTableGroupTreegrid: 'rozie-data-table-group-treegrid',
@@ -2505,6 +2509,7 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   DataTableChrome: {},
   DataTableHandlerSwap: {},
   DataTableLabels: {},
+  DataTableBasics: {},
   EventOptions: {},
   // Phase 49 grid-probe — self-contained ($data only: interactionMode='grid' +
   // the active-cell index pair). No parent-supplied props.

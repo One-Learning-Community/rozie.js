@@ -455,6 +455,8 @@ import '@rozie-ui/data-table-vue/themes/shadcn.css';    // or material.css, boot
 | `disablePager` | `Boolean` | `false` |  |  | Hide the pager controls (Prev / Next, the page status and the rows-per-page select). Default `false`. Pagination still applies, so the body shows one page of `pageSize` rows; to show every row, set a `pageSize` at least as large as the data. Drive the page yourself through the `pagination` model or the `setPage()` / `setPageSize()` handle verbs. |
 | `pageSizeOptions` | `Array` | `[…]` |  |  | The choices in the rows-per-page select, as positive whole numbers. Default `[10, 25, 50, 100]`. If the current page size is not in the list it is added, and the list is shown in ascending order. |
 | `labels` | `DataTableLabelsInput` | `null` |  |  | Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Binding a new object updates the text in place, without a remount; on Vue, Svelte and Solid a key changed in place on a reactive object also updates it, while React, Angular and Lit need a new object. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions). |
+| `loading` | `Boolean` | `false` |  |  | Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy="true"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`. |
+| `rowClass` | `DataTableRowClass` | `null` |  |  | Extra classes for each record row's `<tr>`: `(row, index) => string \| string[] \| Record<string, boolean> \| undefined`, where `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions). |
 | `expandable` | `Boolean` | `false` |  |  | Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit. |
 | `expanded` | `any` | `{}` | ✓ |  | `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand. |
 | `getRowId` | `Function` | `null` |  |  | Row identity `(originalRow, index, parentRow?) => string \| number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`"0"`, `"1"`, … and `"0.1"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string. |
@@ -578,6 +580,7 @@ A misspelled family key does not fail to compile — the emitted type carries a 
 | (default) |  |
 | toolbar | globalFilter, setGlobalFilter, columns, toggleColumn |
 | groupBar | grouping, groupableColumns, applyGrouping, clearGrouping, labels |
+| loadingIndicator |  |
 | selectAll | checked, indeterminate, toggle |
 | colHeader-<id> | columnId, column, label |
 | filter-<id> | columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels |
@@ -586,6 +589,7 @@ A misspelled family key does not fail to compile — the emitted type carries a 
 | cell-<id> | columnId, column, row, value |
 | editor-<id> | columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels |
 | detail | row |
+| empty |  |
 | pager | pageIndex, pageCount, pageSize, pageSizeOptions, canPrev, canNext, prev, next, setPage, setPageSize |
 | colHeader | columnId, column, label |
 | filter | columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels |

@@ -97,6 +97,21 @@
   border: 0;
   border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
 }
+.rozie-data-table[data-rozie-s-d5dcab4c] .rdt-empty-cell[data-rozie-s-d5dcab4c] {
+  padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+  text-align: center;
+  opacity: var(--rdt-sort-ind-opacity, 0.7);
+  border: 0;
+  border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+}
+.rozie-data-table[aria-busy="true"][data-rozie-s-d5dcab4c] > .rdt-tbody[data-rozie-s-d5dcab4c] {
+  opacity: 0.6;
+}
+.rdt-loading[data-rozie-s-d5dcab4c] {
+  padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+  font-family: var(--rdt-font, inherit);
+  color: var(--rdt-color, inherit);
+}
 .rozie-data-table[data-rozie-s-d5dcab4c] .rdt-detail-cell[data-rozie-s-d5dcab4c] {
   border: 0;
 }

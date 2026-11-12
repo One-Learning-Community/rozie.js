@@ -4,6 +4,7 @@
 // columnBuilders.rzts wires indexDefsById).
 import { collectGroupableLeafDefs } from './helpers/columnDefUtils'
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions'
+import { callRowClass } from './helpers/rowClass'
 
 // ── Filter chrome handlers ─────────────────────────────────────────────────────────
 // Global search input → funnel through table-core's setGlobalFilter so the
@@ -153,6 +154,17 @@ const bodyCellStyle = (row, colId) => {
 // listbox aria lesson — a bound boolean must be UNWRAPPED, never a rozieAttr string → TS2322).
 // rowIsGrouped: this flattened row is a group-header row.
 const rowIsGrouped = (row) => !!(tick() >= 0 && row && row.getIsGrouped && row.getIsGrouped())
+// rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
+// string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
+// and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
+// display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
+// catches a throw and normalises the string / array / object return.
+const rowClassFor = (row, absIndex) => {
+  const fn = $props.rowClass
+  if (typeof fn !== 'function' || !row) return ''
+  if (rowIsGrouped(row) || rowIsLazyPlaceholder(row)) return ''
+  return callRowClass(fn, row.original, absIndex)
+}
 // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
 // predicate — a group-header row is a SYNTHETIC row whose `original` is table-core's
 // `leafRows[0].original` (the same fact cellSlotRow's header comment documents), so any
@@ -338,4 +350,4 @@ const hasAnyFilterableColumn = () => {
   return false
 }
 
-export { onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }
+export { rowClassFor, onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }

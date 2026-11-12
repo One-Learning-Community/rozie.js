@@ -1,5 +1,5 @@
 ---
-surface_hash: 658a686b46e7
+surface_hash: d9242f7b8f51
 ---
 
 # Data table comparison
@@ -56,6 +56,7 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | APG grid keyboard navigation (`role="grid"`) | ❌ | ⚠️ (PrimeVue) | ❌ | ❌ | ✅ (AG) | ❌ | ✅ `interactionMode="grid"` |
 | Declarative `<Column>` surface | ⚠️ defs array | ✅ (PrimeVue) | ⚠️ | ⚠️ | ⚠️ | — | ✅ `<Column>` + `:columns` |
 | Custom cell / header rendering | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ parent `#cell` / `#colHeader`, `columnId`-dispatched, plus an opt-in per-column `cell-<columnId>` / `colHeader-<columnId>` slot family (React/Solid render-prop, Lit property) |
+| Empty state, loading state, row class hook | ⚠️ assemble | ⚠️ assemble (PrimeVue ✅) | ⚠️ assemble | ⚠️ assemble | ✅ (AG overlays + `getRowClass`; Material `*matNoDataRow`) | ❌ | ✅ `#empty`, `loading` + `#loadingIndicator`, `rowClass` |
 | Server-side (manual) mode | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ `manual` |
 | No per-framework adapter | ❌ | ❌ | ❌ | ❌ | ❌ | — | ✅ single `table-core` |
 | Idiomatic two-way state binding | ⚠️ state+onChange | ✅ `v-model` | ⚠️ stores | ⚠️ signal | ⚠️ | — | ✅ twelve `r-model` slices |

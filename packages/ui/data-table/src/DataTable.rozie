@@ -227,6 +227,8 @@ export interface DataTableLabels {
 }
 /** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
 export type DataTableLabelsInput = Partial<DataTableLabels>
+/** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */
+export type DataTableRowClass = (row: any, index: number) => string | string[] | Record<string, boolean> | undefined
 </types>
 
 <props>
@@ -420,6 +422,30 @@ export type DataTableLabelsInput = Partial<DataTableLabels>
       description:
         'Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Binding a new object updates the text in place, without a remount; on Vue, Svelte and Solid a key changed in place on a reactive object also updates it, while React, Angular and Lit need a new object. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).',
       example: '<DataTable :data="rows" :labels="labels" /> <!-- script: const labels = { prev: \'Anterior\', next: \'Siguiente\', pageStatus: (page, pageCount) => \'Página \' + page + \' de \' + pageCount } -->',
+    },
+  },
+
+  // ── Missing basics (surface freeze §10) ───────────────────────────────────────
+  // loading: the consumer's "data is on its way" flag. Shows the #loadingIndicator region
+  // (default text labels.loading) and sets aria-busy on the <table>; rows stay rendered, and
+  // the empty-state row is held back while it is true.
+  loading: {
+    type: Boolean,
+    default: false,
+    docs: {
+      description:
+        'Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy="true"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`.',
+    },
+  },
+  // rowClass: per-record-row class hook. Record rows only — group header rows and lazy
+  // placeholder rows never call it. A throw is caught (one dev warning) and adds no class.
+  rowClass: {
+    type: DataTableRowClass,
+    default: null,
+    docs: {
+      description:
+        "Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).",
+      example: '<DataTable :data="rows" :rowClass="rowClass" /> <!-- script: const rowClass = (row) => (row.overdue ? \'is-late\' : undefined) -->',
     },
   },
 
@@ -2169,7 +2195,7 @@ const onHeaderSort = (colId, evt) => {
 const tick = () => $data.rowModelVer
 import { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, thStyle } from './columnChrome.rzts'
 
-import { onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn } from './filterPaginationRowChrome.rzts'
+import { rowClassFor, onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn } from './filterPaginationRowChrome.rzts'
 // `indeterminate` is a DOM PROPERTY, not an HTML attribute — a `:indeterminate="…"`
 // binding only takes effect on Vue (which binds known DOM props); on
 // React/Solid/Angular/Lit/Svelte it lands as an inert attribute and `el.indeterminate`
@@ -2224,7 +2250,7 @@ $provide('data-table:columns', {
 
 import { sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState } from './exposeStateVerbs.rzts'
 
-import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
+import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, absRowIndexOf, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
 
 import { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, rowIdInModel, modelIndexOfRowId } from './gridKeydownHandlers.rzts'
 
@@ -2725,6 +2751,12 @@ $expose({
      row.id (Pitfall 3 / req-10 — NOT vi.index), and a trailing spacer <tr>. Because this whole
      branch is r-if and the r-else table below is the verbatim pre-phase markup, the non-virtual
      emitted render is byte-identical (req-1). -->
+<!-- Surface freeze §10: the loading indicator. Shown while `loading` (the consumer's flag);
+     the <table> carries aria-busy="true" meanwhile and its rows stay rendered (dimmed). A
+     filled #loadingIndicator replaces the default text. -->
+<div class="rdt-loading" role="status" r-if="$props.loading">
+  <slot name="loadingIndicator">{{ labelsFor().loading }}</slot>
+</div>
 <div
   class="rdt-scroll"
   r-if="isWindowed()"
@@ -2736,6 +2768,7 @@ $expose({
   :role="tableRole()"
   :aria-rowcount="gridAriaRowCount()"
   :aria-colcount="gridAriaColCount()"
+  :aria-busy="$props.loading ? 'true' : null"
   @keydown="onGridKeyDown($event)"
   @focusin="syncActiveFromEvent($event)"
   @focusout="onGridFocusOut($event)"
@@ -3051,7 +3084,7 @@ $expose({
       :aria-expanded="rowIsGrouped(wr.row) ? !!rowIsExpanded(wr.row) : null"
       :aria-selected="$props.selectionMode !== 'none' ? !!rowIsSelected(wr.row) : null"
       :aria-level="groupingActive() ? (wr.row.depth + 1) : null"
-      :class="{ 'rdt-group-header': rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr.row) }"
+      :class="[{ 'rdt-group-header': rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr.row) }, rowClassFor(wr.row, wr.vi.index)]"
       :aria-busy="rowIsLazyPlaceholder(wr.row) ? 'true' : null"
     >
       <!-- Leading horizontal spacer (Phase 87 87-04, D-06/D-11): occupies the width of
@@ -3347,6 +3380,14 @@ $expose({
       </td>
     </tr>
     </template>
+    <!-- Surface freeze §10: the empty state — one full-width row when no row survives the
+         filters, held back while `loading` (the indicator speaks then). No data-index/data-row
+         and no data-grid-cell, so the windowing measurement and the grid keymap never see it. -->
+    <tr class="rdt-empty" role="row" r-if="bodyRowCount() === 0 && !$props.loading">
+      <td class="rdt-empty-cell" :role="cellRole()" :colspan="windowedColSpan()">
+        <slot name="empty">{{ labelsFor().empty }}</slot>
+      </td>
+    </tr>
     <!-- Trailing spacer (D-03): occupies the height of the rows below the window. -->
     <tr class="rdt-spacer" aria-hidden="true">
       <td :colspan="windowedColSpan()" :style="'height:' + padBottom() + 'px;padding:0;border:0'"></td>
@@ -3363,6 +3404,7 @@ $expose({
   :role="tableRole()"
   :aria-rowcount="gridAriaRowCount()"
   :aria-colcount="gridAriaColCount()"
+  :aria-busy="$props.loading ? 'true' : null"
   @keydown="onGridKeyDown($event)"
   @focusin="syncActiveFromEvent($event)"
   @focusout="onGridFocusOut($event)"
@@ -3622,7 +3664,7 @@ $expose({
     <template r-for="row in $data.rows" :key="row.id">
     <tr
       class="rdt-tr"
-      :class="{ 'rdt-group-header': rowIsGrouped(row) }"
+      :class="[{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row, absRowIndexOf(row))]"
       role="row"
       :data-depth="row.depth"
       :aria-rowindex="bodyAriaRowIndex(row)"
@@ -3899,6 +3941,12 @@ $expose({
       </td>
     </tr>
     </template>
+    <!-- Surface freeze §10: the empty state (see the windowed body's twin above). -->
+    <tr class="rdt-empty" role="row" r-if="bodyRowCount() === 0 && !$props.loading">
+      <td class="rdt-empty-cell" :role="cellRole()" :colspan="visibleColCount()">
+        <slot name="empty">{{ labelsFor().empty }}</slot>
+      </td>
+    </tr>
   </tbody>
 </table>
 
@@ -4117,6 +4165,22 @@ $expose({
      set inside the table (this class-scoped rule outranks it). */
   border: 0;
   border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+}
+/* Surface freeze §10: the empty-state row and the loading indicator. */
+.rozie-data-table .rdt-empty-cell {
+  padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+  text-align: center;
+  opacity: var(--rdt-sort-ind-opacity, 0.7);
+  border: 0;
+  border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+}
+.rozie-data-table[aria-busy="true"] > .rdt-tbody {
+  opacity: 0.6;
+}
+.rdt-loading {
+  padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+  font-family: var(--rdt-font, inherit);
+  color: var(--rdt-color, inherit);
 }
 /* The detail-panel cell spans the row. It draws no line of its own (as before), but gets the
    reset so a host rule can't box it. */

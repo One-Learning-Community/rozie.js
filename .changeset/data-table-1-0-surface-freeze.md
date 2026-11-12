@@ -421,6 +421,32 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
 
 - The `#groupBar`, `#filter` and `#editor` slot scopes now include a `labels` key: the table's merged labels object (your `labels` prop over the English defaults). The `GroupBar`, `FilterSelect` and `FilterNumberRange` drop-ins take a matching `labels` prop (typed `GroupBarLabels`, `FilterSelectLabels` and `FilterNumberRangeLabels`: the keys each renders, any subset, English by default; a reactive object edited in place updates on Vue, Svelte and Solid, a new object on React, Angular and Lit), so forwarding it puts their built-in text (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`, `filterAll`, `rangeMin`, `rangeMax`) in your language with no extra setup. Vue form: `<template #groupBar="{ grouping, groupableColumns, applyGrouping, clearGrouping, labels }"><GroupBar :grouping="grouping" :groupableColumns="groupableColumns" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping" :labels="labels" /></template>`; in React pass `labels={labels}` from the render-prop scope the same way. The `#filter` and `#editor` scopes carry it on the per-column `filter-<id>` / `editor-<id>` slots too. `FilterText`, `DetailPanel` and the `Editor*` drop-ins render no text of their own (their names come from the column header), so they take no `labels`.
 
+- An empty state. When no row is left after filtering (no data, or a search or column filter that matches nothing, grouped or not), the body shows one row whose single cell spans every visible column and reads `labels.empty` (`No rows`). A filled `#empty` slot replaces that text. On React the slot is the `renderEmpty` prop.
+
+  ```vue
+  <DataTable :data="rows">
+    <template #empty>No orders match your filters.</template>
+  </DataTable>
+  ```
+- A `loading` prop (default `false`) for data that is on its way. While it is `true` the table shows a loading indicator above the rows (`labels.loading`, `Loading…`, in a `role="status"` region), sets `aria-busy="true"` on the `<table>`, and dims the rows it already has without removing them. The empty-state row is not shown while loading, so a first load with no rows yet shows only the indicator. A filled `#loadingIndicator` slot replaces the default text; it is not named `#loading` because a slot cannot share a name with a prop. On React the slot is the `renderLoadingIndicator` prop.
+
+  ```vue
+  <DataTable :data="rows" :loading="isFetching">
+    <template #loadingIndicator><MySpinner /> Fetching orders…</template>
+  </DataTable>
+  ```
+- A `rowClass` prop adds classes to a record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined` (type `DataTableRowClass`). `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports, so the first row of page 2 at page size 10 is `10`). Return a class string, an array of them, or an object of `class: boolean`; `undefined` adds nothing. Group header rows and lazy placeholder rows never get it. A function that throws adds no class (with one console warning outside production) instead of breaking the render. Define the function in your script and bind it: Angular templates reject inline arrow functions.
+
+  ```vue
+  <script setup>
+  const rowClass = (row) => ({ 'is-late': row.dueDate < today, 'is-paid': row.paid })
+  </script>
+
+  <template>
+    <DataTable :data="invoices" :rowClass="rowClass" />
+  </template>
+  ```
+
 ## Changed
 
 ### The rows-per-page list includes the current page size

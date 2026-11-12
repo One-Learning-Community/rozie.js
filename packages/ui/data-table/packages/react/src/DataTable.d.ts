@@ -186,6 +186,8 @@ export interface DataTableLabels {
 }
 /** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
 export type DataTableLabelsInput = Partial<DataTableLabels>;
+/** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */
+export type DataTableRowClass = (row: any, index: number) => string | string[] | Record<string, boolean> | undefined;
 
 export interface DataTableProps {
   /**
@@ -264,6 +266,16 @@ export interface DataTableProps {
    * <DataTable data={rows} labels={labels} />
    */
   labels?: (DataTableLabelsInput) | null;
+  /**
+   * Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy="true"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`.
+   */
+  loading?: boolean;
+  /**
+   * Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).
+   * @example
+   * <DataTable data={rows} rowClass={rowClass} />
+   */
+  rowClass?: (DataTableRowClass) | null;
   /**
    * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
    */
@@ -389,10 +401,12 @@ export interface DataTableProps {
     hideable: boolean;
   }>; toggleColumn: (columnId: string) => void }) => ReactNode;
   renderGroupBar?: (params: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; labels: DataTableLabels }) => ReactNode;
+  renderLoadingIndicator?: () => ReactNode;
   renderSelectAll?: (params: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }) => ReactNode;
   renderPlaceholder?: (params: { index: number; columnId: string }) => ReactNode;
   renderSelectCell?: (params: { row: any; checked: boolean; toggle: (event: any) => void }) => ReactNode;
   renderDetail?: (params: { row: any }) => ReactNode;
+  renderEmpty?: () => ReactNode;
   renderPager?: (params: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }) => ReactNode;
   renderColHeader?: (params: { columnId: string; column: TableColumn<any, unknown>; label: string }) => ReactNode;
   renderFilter?: (params: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => ReactNode;

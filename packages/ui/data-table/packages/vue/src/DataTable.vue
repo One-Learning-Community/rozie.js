@@ -23,8 +23,10 @@
   <slot name="groupBar" :grouping="groupingKeys()" :groupableColumns="groupableColumns()" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping" :labels="labelsFor()">
     <span v-for="gk in groupingKeys()" :key="gk" class="rdt-group-token" data-group-token="">{{ gk }}</span>
   </slot>
+</div><div v-if="props.loading" class="rdt-loading" role="status">
+  <slot name="loadingIndicator">{{ labelsFor().loading }}</slot>
 </div><div v-if="isWindowed()" class="rdt-scroll" style="overflow:auto">
-<table :class="['rozie-data-table', { 'rdt-sticky': props.stickyHeader, 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': props.columnLines }]" :role="tableRole()" :aria-rowcount="(gridAriaRowCount()) ?? undefined" :aria-colcount="(gridAriaColCount()) ?? undefined" @keydown="onGridKeyDown($event)" @focusin="syncActiveFromEvent($event)" @focusout="onGridFocusOut($event)" @mousedown="onGridMouseDown($event)" @dblclick="onGridDblClick($event)" @click="onGridClick($event)">
+<table :class="['rozie-data-table', { 'rdt-sticky': props.stickyHeader, 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': props.columnLines }]" :role="tableRole()" :aria-rowcount="(gridAriaRowCount()) ?? undefined" :aria-colcount="(gridAriaColCount()) ?? undefined" :aria-busy="(props.loading ? 'true' : undefined) ?? undefined" @keydown="onGridKeyDown($event)" @focusin="syncActiveFromEvent($event)" @focusout="onGridFocusOut($event)" @mousedown="onGridMouseDown($event)" @dblclick="onGridDblClick($event)" @click="onGridClick($event)">
   <thead class="rdt-thead" role="rowgroup">
     <tr v-for="(hg, hgLevel) in headerGroups" :key="hg.id" class="rdt-tr" role="row" :aria-rowindex="hgLevel + 1">
       
@@ -72,7 +74,7 @@
     </tr>
     
     <template v-for="wr in windowedRows()" :key="wr.row.id">
-    <tr :class="['rdt-tr', { 'rdt-group-header': rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr.row) }]" role="row" :data-row="wr.vi.index" :aria-rowindex="headerRowCount() + wr.vi.index + 1" :data-index="wr.vi.index" :data-pinned="wr.pinned ? 'true' : undefined" :data-depth="wr.row.depth" :data-group-header="rowIsGrouped(wr.row) ? wr.row.id : undefined" :data-group-leaf="groupingActive() && !rowIsGrouped(wr.row) ? wr.row.id : undefined" :aria-expanded="(rowIsGrouped(wr.row) ? !!rowIsExpanded(wr.row) : undefined) ?? undefined" :aria-selected="(props.selectionMode !== 'none' ? !!rowIsSelected(wr.row) : undefined) ?? undefined" :aria-level="(groupingActive() ? wr.row.depth + 1 : undefined) ?? undefined" :aria-busy="(rowIsLazyPlaceholder(wr.row) ? 'true' : undefined) ?? undefined">
+    <tr :class="['rdt-tr', [{ 'rdt-group-header': rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr.row) }, rowClassFor(wr.row, wr.vi.index)]]" role="row" :data-row="wr.vi.index" :aria-rowindex="headerRowCount() + wr.vi.index + 1" :data-index="wr.vi.index" :data-pinned="wr.pinned ? 'true' : undefined" :data-depth="wr.row.depth" :data-group-header="rowIsGrouped(wr.row) ? wr.row.id : undefined" :data-group-leaf="groupingActive() && !rowIsGrouped(wr.row) ? wr.row.id : undefined" :aria-expanded="(rowIsGrouped(wr.row) ? !!rowIsExpanded(wr.row) : undefined) ?? undefined" :aria-selected="(props.selectionMode !== 'none' ? !!rowIsSelected(wr.row) : undefined) ?? undefined" :aria-level="(groupingActive() ? wr.row.depth + 1 : undefined) ?? undefined" :aria-busy="(rowIsLazyPlaceholder(wr.row) ? 'true' : undefined) ?? undefined">
       
       <td v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></td><td v-for="cell in windowedCells(wr.row)" :key="cell.id" :class="['rdt-td', { 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(wr.vi.index, colIndexOf(wr.row, cell)), 'rdt-cell-active': isActiveCell(String(wr.vi.index), colIndexOf(wr.row, cell)) }]" :role="cellRole()" :data-col="cell.column.id" data-grid-cell="" :data-row="wr.vi.index" :data-col-index="colIndexOf(wr.row, cell)" :tabindex="(cellTabindex(String(wr.vi.index), colIndexOf(wr.row, cell))) ?? undefined" :style="bodyCellStyle(wr.row, cell.column.id)" :aria-invalid="(cellAriaInvalid(wr.vi.index, colIndexOf(wr.row, cell))) ?? undefined" :aria-colindex="colIndexOf(wr.row, cell) + 1" :aria-selected="(inRange(wr.vi.index, colIndexOf(wr.row, cell)) ? 'true' : undefined) ?? undefined" :data-in-range="inRange(wr.vi.index, colIndexOf(wr.row, cell)) ? 'true' : undefined" :data-agg-cell="cellIsAggregated(cell) ? cell.column.id : undefined">
         
@@ -120,12 +122,16 @@
       </td>
     </tr></template>
     
-    <tr class="rdt-spacer" aria-hidden="true">
+    <tr v-if="bodyRowCount() === 0 && !props.loading" class="rdt-empty" role="row">
+      <td class="rdt-empty-cell" :role="cellRole()" :colspan="(windowedColSpan()) ?? undefined">
+        <slot name="empty">{{ labelsFor().empty }}</slot>
+      </td>
+    </tr><tr class="rdt-spacer" aria-hidden="true">
       <td :colspan="(windowedColSpan()) ?? undefined" :style="'height:' + padBottom() + 'px;padding:0;border:0'"></td>
     </tr>
   </tbody>
 </table>
-</div><table v-else :class="['rozie-data-table', { 'rdt-sticky': props.stickyHeader, 'rdt-column-lines': props.columnLines }]" :role="tableRole()" :aria-rowcount="(gridAriaRowCount()) ?? undefined" :aria-colcount="(gridAriaColCount()) ?? undefined" @keydown="onGridKeyDown($event)" @focusin="syncActiveFromEvent($event)" @focusout="onGridFocusOut($event)" @mousedown="onGridMouseDown($event)" @dblclick="onGridDblClick($event)" @click="onGridClick($event)">
+</div><table v-else :class="['rozie-data-table', { 'rdt-sticky': props.stickyHeader, 'rdt-column-lines': props.columnLines }]" :role="tableRole()" :aria-rowcount="(gridAriaRowCount()) ?? undefined" :aria-colcount="(gridAriaColCount()) ?? undefined" :aria-busy="(props.loading ? 'true' : undefined) ?? undefined" @keydown="onGridKeyDown($event)" @focusin="syncActiveFromEvent($event)" @focusout="onGridFocusOut($event)" @mousedown="onGridMouseDown($event)" @dblclick="onGridDblClick($event)" @click="onGridClick($event)">
   <thead class="rdt-thead" role="rowgroup">
     <tr v-for="(hg, hgLevel) in headerGroups" :key="hg.id" class="rdt-tr" role="row" :aria-rowindex="hgLevel + 1">
       <th v-for="header in hg.headers" :key="header.id" :class="['rdt-th', { 'rdt-select-th': isSelectColumn(header.column.id), 'rdt-expander-th': isExpanderColumn(header.column.id), 'rdt-pinned': columnPinSide(header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, header), hgLevel) }]" role="columnheader" :data-col="header.column.id" data-grid-cell="" data-row="__header" :data-header-level="hgLevel" :colspan="(header.colSpan > 1 ? header.colSpan : undefined) ?? undefined" :data-col-index="headerColIndexOf(hg, header)" :aria-colindex="headerLeafStart(hg, header) + 1" :tabindex="(cellTabindex('__header', headerColIndexOf(hg, header), hgLevel)) ?? undefined" :aria-sort="ariaSortFor(header.column.id)" :style="thStyle(header)">
@@ -172,7 +178,7 @@
   <tbody class="rdt-tbody" role="rowgroup">
     
     <template v-for="row in rows" :key="row.id">
-    <tr :class="['rdt-tr', { 'rdt-group-header': rowIsGrouped(row) }]" role="row" :data-depth="row.depth" :aria-rowindex="(bodyAriaRowIndex(row)) ?? undefined" :data-group-header="rowIsGrouped(row) ? row.id : undefined" :data-group-leaf="groupingActive() && !rowIsGrouped(row) ? row.id : undefined" :aria-expanded="(rowIsGrouped(row) ? !!rowIsExpanded(row) : undefined) ?? undefined" :aria-selected="(props.selectionMode !== 'none' ? !!rowIsSelected(row) : undefined) ?? undefined" :aria-level="(groupingActive() ? row.depth + 1 : undefined) ?? undefined">
+    <tr :class="['rdt-tr', [{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row, absRowIndexOf(row))]]" role="row" :data-depth="row.depth" :aria-rowindex="(bodyAriaRowIndex(row)) ?? undefined" :data-group-header="rowIsGrouped(row) ? row.id : undefined" :data-group-leaf="groupingActive() && !rowIsGrouped(row) ? row.id : undefined" :aria-expanded="(rowIsGrouped(row) ? !!rowIsExpanded(row) : undefined) ?? undefined" :aria-selected="(props.selectionMode !== 'none' ? !!rowIsSelected(row) : undefined) ?? undefined" :aria-level="(groupingActive() ? row.depth + 1 : undefined) ?? undefined">
       <td v-for="cell in visibleCellsFor(row)" :key="cell.id" :class="['rdt-td', { 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(rowIndexOf(row), colIndexOf(row, cell)), 'rdt-cell-active': isActiveCell(String(rowIndexOf(row)), colIndexOf(row, cell)) }]" :role="cellRole()" :data-col="cell.column.id" data-grid-cell="" :data-row="rowIndexOf(row)" :data-col-index="colIndexOf(row, cell)" :tabindex="(cellTabindex(String(rowIndexOf(row)), colIndexOf(row, cell))) ?? undefined" :style="bodyCellStyle(row, cell.column.id)" :aria-invalid="(cellAriaInvalid(rowIndexOf(row), colIndexOf(row, cell))) ?? undefined" :aria-colindex="colIndexOf(row, cell) + 1" :aria-selected="(inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : undefined) ?? undefined" :data-in-range="inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : undefined" :data-agg-cell="cellIsAggregated(cell) ? cell.column.id : undefined">
         
         <span v-if="isExpanderColumn(cell.column.id)" style="display:contents">
@@ -209,7 +215,12 @@
         <slot name="detail" :row="row.original"></slot>
       </td>
     </tr></template>
-  </tbody>
+    
+    <tr v-if="bodyRowCount() === 0 && !props.loading" class="rdt-empty" role="row">
+      <td class="rdt-empty-cell" :role="cellRole()" :colspan="(visibleColCount()) ?? undefined">
+        <slot name="empty">{{ labelsFor().empty }}</slot>
+      </td>
+    </tr></tbody>
 </table><template v-if="!props.disablePager && !rowsWindowed()"><slot name="pager" :pageIndex="pageIndex()" :pageCount="displayPageCount()" :pageSize="pageSize()" :pageSizeOptions="pageSizeOptionsList()" :canPrev="canPrevPage()" :canNext="canNextPage()" :prev="onPrevPage" :next="onNextPage" :setPage="setPage" :setPageSize="applyPageSize">
 <div class="rdt-pagination" role="group" :aria-label="(labelsFor().pagination) ?? undefined">
   <button type="button" class="rdt-page-btn rdt-page-prev" :disabled="!canPrevPage()" @click="onPrevPage()">{{ labelsFor().prev }}</button>
@@ -411,6 +422,8 @@ export interface DataTableLabels {
 }
 /** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
 export type DataTableLabelsInput = Partial<DataTableLabels>;
+/** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */
+export type DataTableRowClass = (row: any, index: number) => string | string[] | Record<string, boolean> | undefined;
 
 export interface DataTableHandle {
   sortColumn: (columnId: string, desc?: boolean) => void;
@@ -464,6 +477,7 @@ import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnk
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
+import { callRowClass } from './helpers/rowClass';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
@@ -547,6 +561,16 @@ const props = withDefaults(
      */
     labels?: DataTableLabelsInput | null;
     /**
+     * Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy="true"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`.
+     */
+    loading?: boolean;
+    /**
+     * Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).
+     * @example
+     * <DataTable :data="rows" :rowClass="rowClass" />
+     */
+    rowClass?: DataTableRowClass | null;
+    /**
      * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
      */
     expandable?: boolean;
@@ -603,7 +627,7 @@ const props = withDefaults(
      */
     autoMeasure?: boolean;
   }>(),
-  { columns: () => [], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, disableToolbar: false, disableColumnMenu: false, disablePager: false, pageSizeOptions: () => [10, 25, 50, 100], labels: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }
+  { columns: () => [], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, disableToolbar: false, disableColumnMenu: false, disablePager: false, pageSizeOptions: () => [10, 25, 50, 100], labels: null, loading: false, rowClass: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }
 );
 
 const __rozieVm = getCurrentInstance()!;
@@ -750,6 +774,7 @@ defineSlots<{
     hideable: boolean;
   }>; toggleColumn: (columnId: string) => void }): any;
   groupBar(props: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; labels: DataTableLabels }): any;
+  loadingIndicator(props: {  }): any;
   selectAll(props: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }): any;
   [key: `colHeader-${string}`]: ((props: { columnId: string; column: TableColumn<any, unknown>; label: string }) => any) | undefined;
   [key: `filter-${string}`]: ((props: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => any) | undefined;
@@ -760,9 +785,11 @@ defineSlots<{
     toRange?: boolean;
   }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }) => any) | undefined;
   detail(props: { row: any }): any;
+  empty(props: {  }): any;
   selectAll(props: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }): any;
   selectCell(props: { row: any; checked: boolean; toggle: (event: any) => void }): any;
   detail(props: { row: any }): any;
+  empty(props: {  }): any;
   pager(props: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }): any;
   colHeader(props: { columnId: string; column: TableColumn<any, unknown>; label: string }): any;
   filter(props: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }): any;
@@ -3883,6 +3910,17 @@ const bodyCellStyle = (row: any, colId: any) => {
 // listbox aria lesson — a bound boolean must be UNWRAPPED, never a rozieAttr string → TS2322).
 // rowIsGrouped: this flattened row is a group-header row.
 const rowIsGrouped = (row: any) => !!(tick() >= 0 && row && row.getIsGrouped && row.getIsGrouped());
+// rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
+// string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
+// and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
+// display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
+// catches a throw and normalises the string / array / object return.
+const rowClassFor = (row: any, absIndex: any) => {
+  const fn = props.rowClass;
+  if (typeof fn !== 'function' || !row) return '';
+  if (rowIsGrouped(row) || rowIsLazyPlaceholder(row)) return '';
+  return callRowClass(fn, row.original, absIndex);
+};
 // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
 // predicate — a group-header row is a SYNTHETIC row whose `original` is table-core's
 // `leafRows[0].original` (the same fact cellSlotRow's header comment documents), so any
@@ -4259,6 +4297,10 @@ const pageOfAbsRow = (absRow: any) => {
     local: absRow - page * size
   };
 };
+// A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
+// aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
+// directly (already absolute). Reactive via rowIndexOf's tick().
+const absRowIndexOf = (row: any) => toAbsRow(rowIndexOf(row));
 // ── 1.0 §2: the ONE active-cell-change emit seam ─────────────────────────────────────────────
 // activeCellKey identifies a reported position: a body cell by its ABSOLUTE row + column, a
 // header cell by its level + column (a header has no body row). Every emit site routes through
@@ -9419,6 +9461,21 @@ defineExpose({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseA
      set inside the table (this class-scoped rule outranks it). */
   border: 0;
   border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+}
+.rozie-data-table .rdt-empty-cell {
+  padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+  text-align: center;
+  opacity: var(--rdt-sort-ind-opacity, 0.7);
+  border: 0;
+  border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+}
+.rozie-data-table[aria-busy="true"] > .rdt-tbody {
+  opacity: 0.6;
+}
+.rdt-loading {
+  padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+  font-family: var(--rdt-font, inherit);
+  color: var(--rdt-color, inherit);
 }
 .rozie-data-table .rdt-detail-cell {
   border: 0;

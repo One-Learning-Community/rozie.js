@@ -1,0 +1,137 @@
+<!--
+  DataTableBasicsDemo.rozie — 1.0 surface freeze §10 fixture ("missing basics").
+
+  Table A (`basic-a`): six rows, pageSize 4, the global search and grouping bound so the spec
+  can empty the table three ways — no data (`ctl-empty`), a search that matches nothing
+  (`ctl-filter-none`), and the same search while grouped (`ctl-group`). `ctl-loading` toggles
+  `loading`. The `rowClass` buttons swap in a string / array / object / index / undefined /
+  throwing function (a new function each time, so every target sees the prop change).
+  Table B (`basic-b`): always empty, with filled `#empty` and `#loadingIndicator` slots.
+  Table C (`basic-c`): row-windowed (`virtual`), to check the empty state and loading there.
+
+  The row-class functions live in the script (Angular templates reject inline arrow
+  functions). Read back by data-table-basics.spec.ts. Static data, no clock.
+-->
+
+<rozie name="DataTableBasicsDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [
+    { id: 1, name: 'Alpha', status: 'late', amount: 120 },
+    { id: 2, name: 'Beta', status: 'ok', amount: 40 },
+    { id: 3, name: 'Gamma', status: 'late', amount: 310 },
+    { id: 4, name: 'Delta', status: 'ok', amount: 75 },
+    { id: 5, name: 'Epsilon', status: 'late', amount: 18 },
+    { id: 6, name: 'Zeta', status: 'ok', amount: 220 },
+  ],
+  cols: [
+    { id: 'name', header: 'Name' },
+    { id: 'status', header: 'Status' },
+    { id: 'amount', header: 'Amount' },
+  ],
+  pageConfig: { pageIndex: 0, pageSize: 4 },
+  search: '',
+  grouping: [],
+  loading: false,
+  rowClassMode: '',
+  emptyRows: [],
+  loadingB: false,
+  vRows: [],
+}
+</data>
+
+<script>
+const allRows = [
+  { id: 1, name: 'Alpha', status: 'late', amount: 120 },
+  { id: 2, name: 'Beta', status: 'ok', amount: 40 },
+  { id: 3, name: 'Gamma', status: 'late', amount: 310 },
+  { id: 4, name: 'Delta', status: 'ok', amount: 75 },
+  { id: 5, name: 'Epsilon', status: 'late', amount: 18 },
+  { id: 6, name: 'Zeta', status: 'ok', amount: 220 },
+]
+const manyRows = []
+for (let i = 0; i < 30; i++) manyRows.push({ id: i + 1, name: 'Row ' + (i + 1), status: i % 2 ? 'ok' : 'late', amount: i * 10 })
+
+$onMount(() => { $data.vRows = manyRows.slice() })
+
+const clearRows = () => { $data.rows = [] }
+const restoreRows = () => { $data.rows = allRows.slice() }
+const filterNone = () => { $data.search = 'zzzz-no-match' }
+const clearFilter = () => { $data.search = '' }
+const groupByStatus = () => { $data.grouping = ['status'] }
+const toggleLoading = () => { $data.loading = !$data.loading }
+const toggleLoadingB = () => { $data.loadingB = !$data.loadingB }
+const vEmpty = () => { $data.vRows = [] }
+const page2 = () => { $data.pageConfig = { pageIndex: 1, pageSize: 4 } }
+
+// One stable function per mode; the buttons switch the mode, so the bound prop changes to a
+// different function. (A function is never stored in $data: React's state setter would read it
+// as an updater.)
+const rcString = (row) => (row.status === 'late' ? 'is-late' : undefined)
+const rcArray = (row) => (row.status === 'late' ? ['is-late', 'arr-extra'] : [])
+const rcObject = (row) => ({ 'is-late': row.status === 'late', 'obj-off': false })
+const rcIndex = (row, index) => 'idx-' + index
+const rcUndefined = () => undefined
+const rcThrow = () => { throw new Error('rowClass boom') }
+const rowClassFns = { string: rcString, array: rcArray, object: rcObject, index: rcIndex, undefined: rcUndefined, throw: rcThrow }
+const rowClassOf = (mode) => (mode ? rowClassFns[mode] : null)
+const useMode = (mode) => { $data.rowClassMode = mode }
+</script>
+
+<template>
+<div class="dt-basics-demo">
+  <div class="controls">
+    <button type="button" data-testid="ctl-empty" @click="clearRows">empty</button>
+    <button type="button" data-testid="ctl-rows" @click="restoreRows">rows</button>
+    <button type="button" data-testid="ctl-filter-none" @click="filterNone">filter none</button>
+    <button type="button" data-testid="ctl-filter-clear" @click="clearFilter">clear filter</button>
+    <button type="button" data-testid="ctl-group" @click="groupByStatus">group</button>
+    <button type="button" data-testid="ctl-loading" @click="toggleLoading">loading</button>
+    <button type="button" data-testid="ctl-page2" @click="page2">page 2</button>
+    <button type="button" data-testid="rc-string" @click="useMode('string')">rc string</button>
+    <button type="button" data-testid="rc-array" @click="useMode('array')">rc array</button>
+    <button type="button" data-testid="rc-object" @click="useMode('object')">rc object</button>
+    <button type="button" data-testid="rc-index" @click="useMode('index')">rc index</button>
+    <button type="button" data-testid="rc-undefined" @click="useMode('undefined')">rc undefined</button>
+    <button type="button" data-testid="rc-throw" @click="useMode('throw')">rc throw</button>
+    <button type="button" data-testid="ctl-loading-b" @click="toggleLoadingB">loading B</button>
+    <button type="button" data-testid="ctl-v-empty" @click="vEmpty">virtual empty</button>
+  </div>
+  <div data-testid="basic-a">
+    <DataTable
+      ref="tbl"
+      :data="$data.rows"
+      :columns="$data.cols"
+      r-model:pagination="$data.pageConfig"
+      r-model:globalFilter="$data.search"
+      r-model:grouping="$data.grouping"
+      :loading="$data.loading"
+      :rowClass="rowClassOf($data.rowClassMode)"
+    />
+  </div>
+  <div data-testid="basic-b">
+    <DataTable :data="$data.emptyRows" :columns="$data.cols" :loading="$data.loadingB">
+      <template #empty><span class="custom-empty">Nothing here yet</span></template>
+      <template #loadingIndicator><span class="custom-loading">Fetching rows</span></template>
+    </DataTable>
+  </div>
+  <div data-testid="basic-c" class="virtual-host">
+    <DataTable :data="$data.vRows" :columns="$data.cols" :virtual="true" :loading="$data.loading" />
+  </div>
+</div>
+</template>
+
+<style>
+.dt-basics-demo { font-family: system-ui, sans-serif; padding: 1rem; width: 640px; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 0.75rem; }
+.virtual-host { --rozie-data-table-max-height: 200px; margin-top: 1rem; }
+</style>
+
+</rozie>

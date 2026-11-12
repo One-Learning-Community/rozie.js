@@ -1,6 +1,6 @@
 import { Component, ContentChild, DestroyRef, ElementRef, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
-import { RozieSlot, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel, rozieToken } from '@rozie/runtime-angular';
+import { RozieSlot, rozieAttr as __rozieAttr, rozieClass as __rozieClass, rozieDisplay as __rozieDisplay, rozieModel, rozieToken } from '@rozie/runtime-angular';
 
 import { Popover } from '@rozie-ui/popover-angular';
 
@@ -9,6 +9,7 @@ import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnk
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
+import { callRowClass } from './helpers/rowClass';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
@@ -236,6 +237,8 @@ export interface DataTableLabels {
 }
 /** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
 export type DataTableLabelsInput = Partial<DataTableLabels>;
+/** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */
+export type DataTableRowClass = (row: any, index: number) => string | string[] | Record<string, boolean> | undefined;
 
 interface DefaultCtx {}
 
@@ -266,6 +269,8 @@ interface GroupBarCtx {
   labels: DataTableLabels;
 }
 
+interface LoadingIndicatorCtx {}
+
 interface SelectAllCtx {
   $implicit: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void };
   checked: boolean;
@@ -290,6 +295,8 @@ interface DetailCtx {
   $implicit: { row: any };
   row: any;
 }
+
+interface EmptyCtx {}
 
 interface PagerCtx {
   $implicit: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void };
@@ -448,9 +455,17 @@ interface EditorCtx {
       
     }
     </div>
+    }@if (loading()) {
+    <div class="rdt-loading" role="status">
+      @if ((loadingIndicatorTpl ?? __rozieFillMap()['loadingIndicator'] ?? templates()?.['loadingIndicator'])) {
+    <ng-container *ngTemplateOutlet="(loadingIndicatorTpl ?? __rozieFillMap()['loadingIndicator'] ?? templates()?.['loadingIndicator'])" />
+    } @else {
+    {{ rozieDisplay(labelsFor().loading) }}
+    }
+    </div>
     }@if (isWindowed()) {
     <div class="rdt-scroll" style="overflow:auto">
-    <table class="rozie-data-table" [ngClass]="{ 'rdt-sticky': stickyHeader(), 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': columnLines() }" [attr.role]="rozieAttr(tableRole())" [attr.aria-rowcount]="rozieAttr(gridAriaRowCount())" [attr.aria-colcount]="rozieAttr(gridAriaColCount())" (keydown)="onGridKeyDown($event)" (focusin)="syncActiveFromEvent($event)" (focusout)="onGridFocusOut($event)" (mousedown)="onGridMouseDown($event)" (dblclick)="onGridDblClick($event)" (click)="onGridClick($event)">
+    <table class="rozie-data-table" [ngClass]="{ 'rdt-sticky': stickyHeader(), 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': columnLines() }" [attr.role]="rozieAttr(tableRole())" [attr.aria-rowcount]="rozieAttr(gridAriaRowCount())" [attr.aria-colcount]="rozieAttr(gridAriaColCount())" [attr.aria-busy]="rozieAttr(loading() ? 'true' : null)" (keydown)="onGridKeyDown($event)" (focusin)="syncActiveFromEvent($event)" (focusout)="onGridFocusOut($event)" (mousedown)="onGridMouseDown($event)" (dblclick)="onGridDblClick($event)" (click)="onGridClick($event)">
       <thead class="rdt-thead" role="rowgroup">
         @for (hg of headerGroups(); track hg.id; let hgLevel = $index) {
     <tr class="rdt-tr" role="row" [attr.aria-rowindex]="rozieAttr(hgLevel + 1)">
@@ -577,7 +592,7 @@ interface EditorCtx {
         
         @for (wr of windowedRows(); track wr.row.id) {
 
-        <tr class="rdt-tr" [ngClass]="{ 'rdt-group-header': rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr.row) }" role="row" [attr.data-row]="rozieAttr(wr.vi.index)" [attr.aria-rowindex]="rozieAttr(headerRowCount() + wr.vi.index + 1)" [attr.data-index]="rozieAttr(wr.vi.index)" [attr.data-pinned]="rozieAttr(wr.pinned ? 'true' : null)" [attr.data-depth]="rozieAttr(wr.row.depth)" [attr.data-group-header]="rozieAttr(rowIsGrouped(wr.row) ? wr.row.id : null)" [attr.data-group-leaf]="rozieAttr(groupingActive() && !rowIsGrouped(wr.row) ? wr.row.id : null)" [attr.aria-expanded]="rozieAttr(rowIsGrouped(wr.row) ? !!rowIsExpanded(wr.row) : null)" [attr.aria-selected]="rozieAttr(selectionMode() !== 'none' ? !!rowIsSelected(wr.row) : null)" [attr.aria-level]="rozieAttr(groupingActive() ? wr.row.depth + 1 : null)" [attr.aria-busy]="rozieAttr(rowIsLazyPlaceholder(wr.row) ? 'true' : null)">
+        <tr class="rdt-tr" [ngClass]="rozieClass([{ 'rdt-group-header': rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr.row) }, rowClassFor(wr.row, wr.vi.index)])" role="row" [attr.data-row]="rozieAttr(wr.vi.index)" [attr.aria-rowindex]="rozieAttr(headerRowCount() + wr.vi.index + 1)" [attr.data-index]="rozieAttr(wr.vi.index)" [attr.data-pinned]="rozieAttr(wr.pinned ? 'true' : null)" [attr.data-depth]="rozieAttr(wr.row.depth)" [attr.data-group-header]="rozieAttr(rowIsGrouped(wr.row) ? wr.row.id : null)" [attr.data-group-leaf]="rozieAttr(groupingActive() && !rowIsGrouped(wr.row) ? wr.row.id : null)" [attr.aria-expanded]="rozieAttr(rowIsGrouped(wr.row) ? !!rowIsExpanded(wr.row) : null)" [attr.aria-selected]="rozieAttr(selectionMode() !== 'none' ? !!rowIsSelected(wr.row) : null)" [attr.aria-level]="rozieAttr(groupingActive() ? wr.row.depth + 1 : null)" [attr.aria-busy]="rozieAttr(rowIsLazyPlaceholder(wr.row) ? 'true' : null)">
           
           @if (colsWindowed()) {
     <td class="rdt-col-spacer" aria-hidden="true" [attr.style]="'width:' + colPadLeft() + 'px;padding:0;border:0'"></td>
@@ -702,14 +717,24 @@ interface EditorCtx {
     }
     }
         
-        <tr class="rdt-spacer" aria-hidden="true">
+        @if (bodyRowCount() === 0 && !loading()) {
+    <tr class="rdt-empty" role="row">
+          <td class="rdt-empty-cell" [attr.role]="rozieAttr(cellRole())" [attr.colspan]="rozieAttr(windowedColSpan())">
+            @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
+    <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])" />
+    } @else {
+    {{ rozieDisplay(labelsFor().empty) }}
+    }
+          </td>
+        </tr>
+    }<tr class="rdt-spacer" aria-hidden="true">
           <td [attr.colspan]="rozieAttr(windowedColSpan())" [attr.style]="'height:' + padBottom() + 'px;padding:0;border:0'"></td>
         </tr>
       </tbody>
     </table>
     </div>
     } @else {
-    <table class="rozie-data-table" [ngClass]="{ 'rdt-sticky': stickyHeader(), 'rdt-column-lines': columnLines() }" [attr.role]="rozieAttr(tableRole())" [attr.aria-rowcount]="rozieAttr(gridAriaRowCount())" [attr.aria-colcount]="rozieAttr(gridAriaColCount())" (keydown)="onGridKeyDown($event)" (focusin)="syncActiveFromEvent($event)" (focusout)="onGridFocusOut($event)" (mousedown)="onGridMouseDown($event)" (dblclick)="onGridDblClick($event)" (click)="onGridClick($event)">
+    <table class="rozie-data-table" [ngClass]="{ 'rdt-sticky': stickyHeader(), 'rdt-column-lines': columnLines() }" [attr.role]="rozieAttr(tableRole())" [attr.aria-rowcount]="rozieAttr(gridAriaRowCount())" [attr.aria-colcount]="rozieAttr(gridAriaColCount())" [attr.aria-busy]="rozieAttr(loading() ? 'true' : null)" (keydown)="onGridKeyDown($event)" (focusin)="syncActiveFromEvent($event)" (focusout)="onGridFocusOut($event)" (mousedown)="onGridMouseDown($event)" (dblclick)="onGridDblClick($event)" (click)="onGridClick($event)">
       <thead class="rdt-thead" role="rowgroup">
         @for (hg of headerGroups(); track hg.id; let hgLevel = $index) {
     <tr class="rdt-tr" role="row" [attr.aria-rowindex]="rozieAttr(hgLevel + 1)">
@@ -827,7 +852,7 @@ interface EditorCtx {
         
         @for (row of rows(); track row.id) {
 
-        <tr class="rdt-tr" [ngClass]="{ 'rdt-group-header': rowIsGrouped(row) }" role="row" [attr.data-depth]="rozieAttr(row.depth)" [attr.aria-rowindex]="rozieAttr(bodyAriaRowIndex(row))" [attr.data-group-header]="rozieAttr(rowIsGrouped(row) ? row.id : null)" [attr.data-group-leaf]="rozieAttr(groupingActive() && !rowIsGrouped(row) ? row.id : null)" [attr.aria-expanded]="rozieAttr(rowIsGrouped(row) ? !!rowIsExpanded(row) : null)" [attr.aria-selected]="rozieAttr(selectionMode() !== 'none' ? !!rowIsSelected(row) : null)" [attr.aria-level]="rozieAttr(groupingActive() ? row.depth + 1 : null)">
+        <tr class="rdt-tr" [ngClass]="rozieClass([{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row, absRowIndexOf(row))])" role="row" [attr.data-depth]="rozieAttr(row.depth)" [attr.aria-rowindex]="rozieAttr(bodyAriaRowIndex(row))" [attr.data-group-header]="rozieAttr(rowIsGrouped(row) ? row.id : null)" [attr.data-group-leaf]="rozieAttr(groupingActive() && !rowIsGrouped(row) ? row.id : null)" [attr.aria-expanded]="rozieAttr(rowIsGrouped(row) ? !!rowIsExpanded(row) : null)" [attr.aria-selected]="rozieAttr(selectionMode() !== 'none' ? !!rowIsSelected(row) : null)" [attr.aria-level]="rozieAttr(groupingActive() ? row.depth + 1 : null)">
           @for (cell of visibleCellsFor(row); track cell.id) {
     <td class="rdt-td" [ngClass]="{ 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(rowIndexOf(row), colIndexOf(row, cell)), 'rdt-cell-active': isActiveCell(String(rowIndexOf(row)), colIndexOf(row, cell)) }" [attr.role]="rozieAttr(cellRole())" [attr.data-col]="rozieAttr(cell.column.id)" data-grid-cell="" [attr.data-row]="rozieAttr(rowIndexOf(row))" [attr.data-col-index]="rozieAttr(colIndexOf(row, cell))" [attr.tabindex]="rozieAttr(cellTabindex(String(rowIndexOf(row)), colIndexOf(row, cell)))" [style]="bodyCellStyle(row, cell.column.id)" [attr.aria-invalid]="rozieAttr(cellAriaInvalid(rowIndexOf(row), colIndexOf(row, cell)))" [attr.aria-colindex]="rozieAttr(colIndexOf(row, cell) + 1)" [attr.aria-selected]="rozieAttr(inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : null)" [attr.data-in-range]="rozieAttr(inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : null)" [attr.data-agg-cell]="rozieAttr(cellIsAggregated(cell) ? cell.column.id : null)">
             
@@ -927,7 +952,18 @@ interface EditorCtx {
         </tr>
     }
     }
-      </tbody>
+        
+        @if (bodyRowCount() === 0 && !loading()) {
+    <tr class="rdt-empty" role="row">
+          <td class="rdt-empty-cell" [attr.role]="rozieAttr(cellRole())" [attr.colspan]="rozieAttr(visibleColCount())">
+            @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
+    <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])" />
+    } @else {
+    {{ rozieDisplay(labelsFor().empty) }}
+    }
+          </td>
+        </tr>
+    }</tbody>
     </table>
     }@if (!disablePager() && !rowsWindowed()) {
     @if ((pagerTpl ?? __rozieFillMap()['pager'] ?? templates()?.['pager'])) {
@@ -1052,6 +1088,21 @@ interface EditorCtx {
          set inside the table (this class-scoped rule outranks it). */
       border: 0;
       border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+    }
+    .rozie-data-table .rdt-empty-cell {
+      padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+      text-align: center;
+      opacity: var(--rdt-sort-ind-opacity, 0.7);
+      border: 0;
+      border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
+    }
+    .rozie-data-table[aria-busy="true"] > .rdt-tbody {
+      opacity: 0.6;
+    }
+    .rdt-loading {
+      padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
+      font-family: var(--rdt-font, inherit);
+      color: var(--rdt-color, inherit);
     }
     .rozie-data-table .rdt-detail-cell {
       border: 0;
@@ -1511,6 +1562,16 @@ export class DataTable {
    */
   labels = input<(DataTableLabelsInput) | null>(null);
   /**
+   * Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy="true"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`.
+   */
+  loading = input<boolean>(false);
+  /**
+   * Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).
+   * @example
+   * <rozie-data-table [data]="rows" [rowClass]="rowClass" />
+   */
+  rowClass = input<(DataTableRowClass) | null>(null);
+  /**
    * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
    */
   expandable = input<boolean>(false);
@@ -1683,10 +1744,12 @@ export class DataTable {
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
   @ContentChild('toolbar', { read: TemplateRef }) toolbarTpl?: TemplateRef<ToolbarCtx>;
   @ContentChild('groupBar', { read: TemplateRef }) groupBarTpl?: TemplateRef<GroupBarCtx>;
+  @ContentChild('loadingIndicator', { read: TemplateRef }) loadingIndicatorTpl?: TemplateRef<LoadingIndicatorCtx>;
   @ContentChild('selectAll', { read: TemplateRef }) selectAllTpl?: TemplateRef<SelectAllCtx>;
   @ContentChild('placeholder', { read: TemplateRef }) placeholderTpl?: TemplateRef<PlaceholderCtx>;
   @ContentChild('selectCell', { read: TemplateRef }) selectCellTpl?: TemplateRef<SelectCellCtx>;
   @ContentChild('detail', { read: TemplateRef }) detailTpl?: TemplateRef<DetailCtx>;
+  @ContentChild('empty', { read: TemplateRef }) emptyTpl?: TemplateRef<EmptyCtx>;
   @ContentChild('pager', { read: TemplateRef }) pagerTpl?: TemplateRef<PagerCtx>;
   @ContentChild('colHeader', { read: TemplateRef }) colHeaderTpl?: TemplateRef<ColHeaderCtx>;
   @ContentChild('filter', { read: TemplateRef }) filterTpl?: TemplateRef<FilterCtx>;
@@ -1790,7 +1853,7 @@ export class DataTable {
 
   ngAfterContentInit() {
     if (!(globalThis as { ngDevMode?: unknown }).ngDevMode || this.__rozieSlotWarned) return;
-    const claimedByStaticRefs = [this.defaultTpl, this.toolbarTpl, this.groupBarTpl, this.selectAllTpl, this.placeholderTpl, this.selectCellTpl, this.detailTpl, this.pagerTpl, this.colHeaderTpl, this.filterTpl, this.cellTpl, this.editorTpl].filter((t) => t != null).length;
+    const claimedByStaticRefs = [this.defaultTpl, this.toolbarTpl, this.groupBarTpl, this.loadingIndicatorTpl, this.selectAllTpl, this.placeholderTpl, this.selectCellTpl, this.detailTpl, this.emptyTpl, this.pagerTpl, this.colHeaderTpl, this.filterTpl, this.cellTpl, this.editorTpl].filter((t) => t != null).length;
     if (this.__rozieFills().length === 0 && this.__rozieProjectedTpls().length > claimedByStaticRefs) {
       this.__rozieSlotWarned = true;
       console.warn('[ROZ750] DataTable: projected template content was found but no keyed fills were collected — did you forget to add RozieSlot to the consumer\'s imports: array?');
@@ -5394,6 +5457,17 @@ export class DataTable {
   // listbox aria lesson — a bound boolean must be UNWRAPPED, never a rozieAttr string → TS2322).
   // rowIsGrouped: this flattened row is a group-header row.
   rowIsGrouped = (row: any) => !!(this.tick() >= 0 && row && row.getIsGrouped && row.getIsGrouped());
+  // rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
+  // string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
+  // and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
+  // display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
+  // catches a throw and normalises the string / array / object return.
+  rowClassFor = (row: any, absIndex: any) => {
+    const fn = this.rowClass();
+    if (typeof fn !== 'function' || !row) return '';
+    if (this.rowIsGrouped(row) || this.rowIsLazyPlaceholder(row)) return '';
+    return callRowClass(fn, row.original, absIndex);
+  };
   // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
   // predicate — a group-header row is a SYNTHETIC row whose `original` is table-core's
   // `leafRows[0].original` (the same fact cellSlotRow's header comment documents), so any
@@ -5764,6 +5838,10 @@ export class DataTable {
       local: absRow - page * size
     };
   };
+  // A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
+  // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
+  // directly (already absolute). Reactive via rowIndexOf's tick().
+  absRowIndexOf = (row: any) => this.toAbsRow(this.rowIndexOf(row));
   // ── 1.0 §2: the ONE active-cell-change emit seam ─────────────────────────────────────────────
   // activeCellKey identifies a reported position: a body cell by its ABSOLUTE row + column, a
   // header cell by its level + column (a header has no body row). Every emit site routes through
@@ -10320,7 +10398,7 @@ export class DataTable {
   static ngTemplateContextGuard(
     _dir: DataTable,
     _ctx: unknown,
-  ): _ctx is DefaultCtx | ToolbarCtx | GroupBarCtx | SelectAllCtx | PlaceholderCtx | SelectCellCtx | DetailCtx | PagerCtx | ColHeaderCtx | FilterCtx | CellCtx | EditorCtx {
+  ): _ctx is DefaultCtx | ToolbarCtx | GroupBarCtx | LoadingIndicatorCtx | SelectAllCtx | PlaceholderCtx | SelectCellCtx | DetailCtx | EmptyCtx | PagerCtx | ColHeaderCtx | FilterCtx | CellCtx | EditorCtx {
     return true;
   }
 
@@ -10333,6 +10411,8 @@ export class DataTable {
   rozieDisplay(v: unknown): string { return __rozieDisplay(v); }
 
   rozieAttr(v: unknown): string | null { return __rozieAttr(v); }
+
+  rozieClass(...args: unknown[]): string { return __rozieClass(...args); }
 }
 
 export default DataTable;
