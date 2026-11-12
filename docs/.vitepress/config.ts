@@ -375,6 +375,7 @@ export default defineConfig({
             { text: 'Editing', link: '/components/data-table-editing' },
             { text: 'Grid mode & keyboard', link: '/components/data-table-grid-mode' },
             { text: 'API reference', link: '/components/data-table-api' },
+            { text: 'Migrating to 1.0', link: '/components/data-table-migrating-to-1.0' },
             { text: 'Theming', link: '/components/data-table-theming' },
             { text: 'Comparison', link: '/components/data-table-comparison' },
             { text: 'Per-framework usage code', link: '/components/data-table-usage' },
