@@ -8,10 +8,19 @@
 
 </template>
 
-<script setup lang="ts">
-defineOptions({ inheritAttrs: false });
+<script lang="ts">
+import type { ResolvedLabels } from './helpers/labels';
 
+/** The text FilterNumberRange renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterNumberRangeLabels = Partial<Pick<ResolvedLabels, 'rangeMin' | 'rangeMax'>>;
+</script>
+
+<script setup lang="ts">
 import { ref, watch } from 'vue';
+
+import { createLabelsResolver } from './helpers/labels';
+
+defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
   defineProps<{
@@ -40,9 +49,9 @@ const props = withDefaults(
      */
     columnLabel?: string;
     /**
-     * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+     * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
      */
-    labels?: Record<string, any> | null;
+    labels?: FilterNumberRangeLabels | null;
   }>(),
   { columnId: '', column: null, value: null, setFilter: null, minMax: null, columnLabel: '', labels: null }
 );
@@ -51,9 +60,10 @@ const minDraft = ref('');
 const maxDraft = ref('');
 const touched = ref(false);
 
-import { resolveLabelsCached } from './helpers/labels';
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
-const L = () => resolveLabelsCached(props.labels);
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+const resolveLabelsProp = createLabelsResolver();
+const L = () => resolveLabelsProp(props.labels);
 // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────
 //
 // C-08 — this component mounts once per rendered filter row and is NOT remounted when the

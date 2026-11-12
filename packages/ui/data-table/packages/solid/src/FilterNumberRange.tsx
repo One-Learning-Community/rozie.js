@@ -1,9 +1,15 @@
 import type { JSX } from 'solid-js';
 import { createEffect, createSignal, mergeProps, on, splitProps, untrack } from 'solid-js';
 import { rozieAttr } from '@rozie/runtime-solid';
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterNumberRange renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterNumberRangeLabels = Partial<Pick<ResolvedLabels, 'rangeMin' | 'rangeMax'>>;
 
 interface FilterNumberRangeProps {
   /**
@@ -31,9 +37,9 @@ interface FilterNumberRangeProps {
    */
   columnLabel?: string;
   /**
-   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels?: (Record<string, any>) | null;
+  labels?: (FilterNumberRangeLabels) | null;
 }
 
 export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.Element {
@@ -47,9 +53,11 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
     setTouched(false);
   })()), { defer: true }));
 
-  // The text this drop-in renders: the `labels` prop merged over the English defaults.
+  // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+  // prop and each key on every call, so an in-place change to a reactive object shows up.
+  const resolveLabelsProp = createLabelsResolver();
   function L() {
-    return resolveLabelsCached(local.labels);
+    return resolveLabelsProp(local.labels);
   }
 
   // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────

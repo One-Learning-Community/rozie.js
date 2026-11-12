@@ -5,7 +5,7 @@ import { RozieSlotDistributor, createLitControllableProperty, rozieAttr, rozieDi
 import { ContextProvider, createContext } from '@lit/context';
 import { repeat } from 'lit/directives/repeat.js';
 import '@rozie-ui/popover-lit';
-import { LABEL_KEYS, resolveLabels } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -2566,29 +2566,9 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 
   // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
-  labelsLastInput: any = undefined;
+  resolveLabelsInput = createLabelsResolver();
 
-  labelsLastValues: any[] = [];
-
-  labelsLastResolved: any = null;
-
-  labelsFor = () => {
-  const input = this.labels;
-  const src = input != null && typeof input === 'object' ? input : null;
-  let changed = this.labelsLastResolved === null || input !== this.labelsLastInput;
-  const values: any[] = [];
-  for (let i = 0; i < LABEL_KEYS.length; i++) {
-    const v = src ? src[LABEL_KEYS[i]] : undefined;
-    values.push(v);
-    if (!changed && v !== this.labelsLastValues[i]) changed = true;
-  }
-  if (changed) {
-    this.labelsLastInput = input;
-    this.labelsLastValues = values;
-    this.labelsLastResolved = resolveLabels(input);
-  }
-  return this.labelsLastResolved;
-};
+  labelsFor = () => this.resolveLabelsInput(this.labels);
 
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
   // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so

@@ -792,3 +792,29 @@ for (const target of TARGETS) {
     await expect(allOption).toHaveText('All', { timeout: 10_000 });
   });
 }
+
+// A drop-in handed `labels` DIRECTLY (not through the table's slot scope), and one handed none.
+// In-place key mutation updates on Vue/Svelte/Solid; React/Angular/Lit take a new object (the
+// `labels` prop contract from Task 10).
+const IN_PLACE_TRACKED: ReadonlySet<Target> = new Set<Target>(['vue', 'svelte', 'solid']);
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins labels [${target}]: a drop-in handed labels directly follows them; one handed none stays English`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableGroupBar&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const direct = mount.getByTestId('direct-bar').locator('.rdt-group-clear');
+    const english = mount.getByTestId('direct-bar-en').locator('.rdt-group-clear');
+
+    await expect(direct).toHaveText('Borrar', { timeout: 15_000 });
+    await expect(english).toHaveText('Clear');
+
+    if (IN_PLACE_TRACKED.has(target)) {
+      await page.getByTestId('direct-mutate').click();
+      await expect(direct).toHaveText('Vaciar', { timeout: 10_000 });
+    }
+    await page.getByTestId('direct-replace').click();
+    await expect(direct).toHaveText('Quitar', { timeout: 10_000 });
+    await expect(english).toHaveText('Clear');
+  });
+}

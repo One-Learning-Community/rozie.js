@@ -73,6 +73,9 @@ const DEFAULT_LABELS = {
 
 type ResolvedLabels = typeof DEFAULT_LABELS
 
+// Non-enumerable marker on every object resolveLabels returns.
+const RESOLVED = Symbol('rozie-data-table-resolved-labels')
+
 // Dev-only warnings, latched per key (and per reason) so a re-render cannot flood the console.
 const warnedLabels: Record<string, boolean> = Object.create(null)
 const warnLabel = (key: string, reason: string, latch: string): void => {
@@ -105,6 +108,9 @@ const guardLabelFn = (key: string, fn: (...args: any[]) => any, fallback: (...ar
 // warning. Consumer functions are wrapped by guardLabelFn. Unknown keys are dropped. Returns a
 // fresh object (never the defaults, never the input) so a caller cannot mutate either.
 const resolveLabels = (partial: any): ResolvedLabels => {
+  // An object this function already produced is returned as-is, so a drop-in handed the table's
+  // merged `labels` does not wrap every consumer function a second time.
+  if (partial != null && typeof partial === 'object' && partial[RESOLVED] === true) return partial as ResolvedLabels
   const out: any = {}
   const src = partial != null && typeof partial === 'object' ? partial : null
   for (const key of Object.keys(DEFAULT_LABELS)) {
@@ -118,31 +124,40 @@ const resolveLabels = (partial: any): ResolvedLabels => {
     }
     out[key] = typeof def === 'function' ? guardLabelFn(key, v, def) : v
   }
+  Object.defineProperty(out, RESOLVED, { value: true })
   return out as ResolvedLabels
-}
-
-// The drop-in helpers (GroupBar, FilterSelect, FilterNumberRange) take the table's already-merged
-// `labels` object from the slot scope, or a consumer's partial object, or nothing. resolveLabelsCached
-// resolves it once per object identity (a WeakMap), so a render that reads a label many times does
-// not re-run the merge. The table builds a fresh merged object whenever a key changes, so identity
-// is a sound cache key there; a consumer who edits their own object in place passes a new object.
-const resolvedByInput = new WeakMap<object, ResolvedLabels>()
-let resolvedDefaults: ResolvedLabels | null = null
-const resolveLabelsCached = (input: any): ResolvedLabels => {
-  if (input == null || typeof input !== 'object') {
-    if (resolvedDefaults === null) resolvedDefaults = resolveLabels(null)
-    return resolvedDefaults
-  }
-  let hit = resolvedByInput.get(input)
-  if (hit === undefined) {
-    hit = resolveLabels(input)
-    resolvedByInput.set(input, hit)
-  }
-  return hit
 }
 
 // The label keys, in a fixed order (labelsFor compares a consumer object key by key).
 const LABEL_KEYS: string[] = Object.keys(DEFAULT_LABELS)
 
-export { DEFAULT_LABELS, LABEL_KEYS, resolveLabels, resolveLabelsCached }
+// A per-instance resolver. Call it on every read with the current `labels` input: it reads the
+// input AND each label key of it every time (so a render tracks the prop and its keys on every
+// target: a swapped object, or on Vue/Svelte/Solid a key mutated in place on a reactive object,
+// takes effect on the next render without a remount), and rebuilds the merged object only when
+// the identity or any key's value changed since the last call. A resolved object passes through.
+const createLabelsResolver = (): ((input: any) => ResolvedLabels) => {
+  let lastInput: any = undefined
+  let lastValues: any[] = []
+  let lastResolved: ResolvedLabels | null = null
+  return (input: any): ResolvedLabels => {
+    if (input != null && typeof input === 'object' && input[RESOLVED] === true) return input as ResolvedLabels
+    const src = input != null && typeof input === 'object' ? input : null
+    let changed = lastResolved === null || input !== lastInput
+    const values: any[] = []
+    for (let i = 0; i < LABEL_KEYS.length; i++) {
+      const v = src ? src[LABEL_KEYS[i]] : undefined
+      values.push(v)
+      if (!changed && v !== lastValues[i]) changed = true
+    }
+    if (changed) {
+      lastInput = input
+      lastValues = values
+      lastResolved = resolveLabels(input)
+    }
+    return lastResolved as ResolvedLabels
+  }
+}
+
+export { DEFAULT_LABELS, LABEL_KEYS, resolveLabels, createLabelsResolver }
 export type { CellsChangedOp, ResolvedLabels }

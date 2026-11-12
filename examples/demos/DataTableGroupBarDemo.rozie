@@ -51,6 +51,10 @@
   // The table's `labels` prop (null = English). NAMED tableLabels, not `labels`, so it never
   // shadows the #groupBar scope's `labels` let-var on Angular.
   tableLabels: null,
+  // Labels handed DIRECTLY to a standalone GroupBar (not through the table's slot scope).
+  directLabels: { clearGrouping: 'Borrar' },
+  directKeys: ['region'],
+  directColumns: [{ id: 'region', label: 'Region' }],
 }
 </data>
 
@@ -88,6 +92,14 @@ const spanish = {
 const useSpanish = (): void => {
   $data.tableLabels = spanish
 }
+// Sets ONE key on the CURRENT direct-labels object in place (same identity). Vue/Svelte/Solid
+// track the key; React/Angular/Lit need a new object (the labels prop contract).
+const mutateDirect = (): void => {
+  $data.directLabels.clearGrouping = 'Vaciar'
+}
+const replaceDirect = (): void => {
+  $data.directLabels = { clearGrouping: 'Quitar' }
+}
 const useEnglish = (): void => {
   $data.tableLabels = null
 }
@@ -104,9 +116,8 @@ const useEnglish = (): void => {
     <span class="readout" data-testid="grouping-change-count">{{ $data.groupingChangeCount }}</span>
     <button type="button" data-testid="call-apply-grouping" @click="callApplyGrouping">applyGrouping(region,category)</button>
     <button type="button" data-testid="call-clear-grouping" @click="callClearGrouping">clearGrouping</button>
-    <button type="button" data-testid="labels-es" @click="useSpanish">labels: es</button>
-    <button type="button" data-testid="labels-en" @click="useEnglish">labels: en</button>
   </div>
+
 
   <div data-testid="group-bar-table">
     <DataTable
@@ -139,6 +150,22 @@ const useEnglish = (): void => {
         />
       </template>
     </DataTable>
+  </div>
+
+  <!-- Labels controls + standalone GroupBars live AFTER the table so the keyboard Tab order
+       into the table's own bar is unchanged. -->
+  <div class="controls">
+    <button type="button" data-testid="labels-es" @click="useSpanish">labels: es</button>
+    <button type="button" data-testid="labels-en" @click="useEnglish">labels: en</button>
+    <button type="button" data-testid="direct-mutate" @click="mutateDirect">direct: mutate key</button>
+    <button type="button" data-testid="direct-replace" @click="replaceDirect">direct: replace object</button>
+  </div>
+  <!-- Standalone GroupBars (outside the table): one handed `labels` directly, one with none. -->
+  <div data-testid="direct-bar">
+    <GroupBar :grouping="$data.directKeys" :groupableColumns="$data.directColumns" :labels="$data.directLabels" />
+  </div>
+  <div data-testid="direct-bar-en">
+    <GroupBar :grouping="$data.directKeys" :groupableColumns="$data.directColumns" />
   </div>
 </div>
 </template>

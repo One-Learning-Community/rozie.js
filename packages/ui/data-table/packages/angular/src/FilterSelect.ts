@@ -1,9 +1,15 @@
 import { Component, ViewEncapsulation, input } from '@angular/core';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterSelect renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterSelectLabels = Partial<Pick<ResolvedLabels, 'filterAll'>>;
 
 @Component({
   selector: 'rozie-filter-select',
@@ -48,11 +54,12 @@ export class FilterSelect {
    */
   columnLabel = input<string>('');
   /**
-   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels = input<(Record<string, any>) | null>(null);
+  labels = input<(FilterSelectLabels) | null>(null);
 
-  L = () => resolveLabelsCached(this.labels());
+  resolveLabelsProp = createLabelsResolver();
+  L = () => this.resolveLabelsProp(this.labels());
   // The <select> value binding coerced to a string. $props.value is typed `unknown`
   // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native
   // select `value` type on React/Solid — the fix is a plain function returning a

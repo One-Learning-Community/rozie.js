@@ -18,10 +18,19 @@
 
 </template>
 
-<script setup lang="ts">
-defineOptions({ inheritAttrs: false });
+<script lang="ts">
+import type { ResolvedLabels } from './helpers/labels';
 
+/** The text GroupBar renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type GroupBarLabels = Partial<Pick<ResolvedLabels, 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping'>>;
+</script>
+
+<script setup lang="ts">
 import { ref } from 'vue';
+
+import { createLabelsResolver } from './helpers/labels';
+
+defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
   defineProps<{
@@ -42,9 +51,9 @@ const props = withDefaults(
      */
     clearGrouping?: ((...args: any[]) => any) | null;
     /**
-     * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+     * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
      */
-    labels?: Record<string, any> | null;
+    labels?: GroupBarLabels | null;
   }>(),
   { grouping: () => [], groupableColumns: () => [], applyGrouping: null, clearGrouping: null, labels: null }
 );
@@ -54,9 +63,10 @@ const isOver = ref(false);
 const dragKind = ref('');
 const dropKey = ref('');
 
-import { resolveLabelsCached } from './helpers/labels';
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
-const L = () => resolveLabelsCached(props.labels);
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+const resolveLabelsProp = createLabelsResolver();
+const L = () => resolveLabelsProp(props.labels);
 // Untyped handler params neutralize to `any` so the native drag-event shapes
 // (dataTransfer / preventDefault) typecheck across all six strict leaves — the
 // global-filter idiom (see FilterText.rozie). NEVER annotate these params.

@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
 
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterSelect renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterSelectLabels = Partial<Pick<ResolvedLabels, 'filterAll'>>;
+
 export interface FilterSelectProps {
   /**
    * The column id (mirrors the `#filter` slot scope) — used as the filter key and the select `aria-label`.
@@ -26,9 +31,9 @@ export interface FilterSelectProps {
    */
   columnLabel?: string;
   /**
-   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels?: (Record<string, unknown>) | null;
+  labels?: (FilterSelectLabels) | null;
 }
 
 declare function FilterSelect(props: FilterSelectProps): JSX.Element;

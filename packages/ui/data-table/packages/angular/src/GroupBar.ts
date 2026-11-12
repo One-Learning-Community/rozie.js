@@ -2,9 +2,15 @@ import { Component, ViewEncapsulation, input, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text GroupBar renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type GroupBarLabels = Partial<Pick<ResolvedLabels, 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping'>>;
 
 @Component({
   selector: 'rozie-group-bar',
@@ -128,15 +134,16 @@ export class GroupBar {
    */
   clearGrouping = input<((...args: any[]) => any) | null>(null);
   /**
-   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels = input<(Record<string, any>) | null>(null);
+  labels = input<(GroupBarLabels) | null>(null);
   draggingId = signal('');
   isOver = signal(false);
   dragKind = signal('');
   dropKey = signal('');
 
-  L = () => resolveLabelsCached(this.labels());
+  resolveLabelsProp = createLabelsResolver();
+  L = () => this.resolveLabelsProp(this.labels());
   // Untyped handler params neutralize to `any` so the native drag-event shapes
   // (dataTransfer / preventDefault) typecheck across all six strict leaves — the
   // global-filter idiom (see FilterText.rozie). NEVER annotate these params.

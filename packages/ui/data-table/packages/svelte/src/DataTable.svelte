@@ -530,7 +530,7 @@ let liveAnnounce = $state('');
 
 let __rozieRoot = $state<HTMLElement | undefined>(undefined);
 
-import { LABEL_KEYS, resolveLabels } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -856,26 +856,8 @@ const syncHoldActive = (st: any) => {
 let expandedTouched = false;
 // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
 // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
-let labelsLastInput: any = undefined;
-let labelsLastValues: any[] = [];
-let labelsLastResolved: any = null;
-const labelsFor = () => {
-  const input = labels;
-  const src = input != null && typeof input === 'object' ? input : null;
-  let changed = labelsLastResolved === null || input !== labelsLastInput;
-  const values: any[] = [];
-  for (let i = 0; i < LABEL_KEYS.length; i++) {
-    const v = src ? src[LABEL_KEYS[i]] : undefined;
-    values.push(v);
-    if (!changed && v !== labelsLastValues[i]) changed = true;
-  }
-  if (changed) {
-    labelsLastInput = input;
-    labelsLastValues = values;
-    labelsLastResolved = resolveLabels(input);
-  }
-  return labelsLastResolved;
-};
+const resolveLabelsInput = createLabelsResolver();
+const labelsFor = () => resolveLabelsInput(labels);
 // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
 // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
 // the expanded auto-default below tracks the live grouping state on every target.

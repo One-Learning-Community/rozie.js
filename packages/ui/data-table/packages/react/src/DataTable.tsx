@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { clsx, parseInlineStyle, rozieAttr, rozieContext, rozieDisplay, useControllableState } from '@rozie/runtime-react';
 import './DataTable.css';
 import Popover from '@rozie-ui/popover-react';
-import { LABEL_KEYS, resolveLabels } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -603,9 +603,6 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const rowDraftSync = useRef<Record<string, any>>({});
   const rangeActive = useRef(false);
   const reportedActiveCell = useRef<any>(null);
-  const labelsLastResolved = useRef<any>(null);
-  const labelsLastInput = useRef<any>(undefined);
-  const labelsLastValues = useRef<any[]>([]);
   const selectAllBox = useRef<any>(null);
   const rangeCommitIntent = useRef(false);
   const fillDragMove = useRef<any>(null);
@@ -1072,23 +1069,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // exactly as before, both for the plain table AND the expandable-rows feature).
   // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
-
+  const resolveLabelsInput = useMemo(() => createLabelsResolver(), []);
   function labelsFor() {
-    const input = props.labels;
-    const src = input != null && typeof input === 'object' ? input : null;
-    let changed = labelsLastResolved.current === null || input !== labelsLastInput.current;
-    const values: any[] = [];
-    for (let i = 0; i < LABEL_KEYS.length; i++) {
-      const v = src ? src[LABEL_KEYS[i]] : undefined;
-      values.push(v);
-      if (!changed && v !== labelsLastValues.current[i]) changed = true;
-    }
-    if (changed) {
-      labelsLastInput.current = input;
-      labelsLastValues.current = values;
-      labelsLastResolved.current = resolveLabels(input);
-    }
-    return labelsLastResolved.current;
+    return resolveLabelsInput(props.labels);
   }
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
   // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so

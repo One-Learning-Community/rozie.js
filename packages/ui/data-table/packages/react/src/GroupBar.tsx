@@ -1,9 +1,15 @@
 import { useCallback, useState } from 'react';
 import { clsx, rozieAttr, rozieDisplay } from '@rozie/runtime-react';
 import './GroupBar.css';
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text GroupBar renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type GroupBarLabels = Partial<Pick<ResolvedLabels, 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping'>>;
 
 interface GroupBarProps {
   /**
@@ -23,15 +29,15 @@ interface GroupBarProps {
    */
   clearGrouping?: ((...args: any[]) => any) | null;
   /**
-   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels?: (Record<string, any>) | null;
+  labels?: (GroupBarLabels) | null;
 }
 
 export default function GroupBar(_props: GroupBarProps): JSX.Element {
   const __defaultGrouping = useState(() => (() => [])())[0];
   const __defaultGroupableColumns = useState(() => (() => [])())[0];
-  const props: Omit<GroupBarProps, 'grouping' | 'groupableColumns' | 'applyGrouping' | 'clearGrouping' | 'labels'> & { grouping: any[]; groupableColumns: any[]; applyGrouping: ((...args: any[]) => any) | null; clearGrouping: ((...args: any[]) => any) | null; labels: (Record<string, any>) | null } = {
+  const props: Omit<GroupBarProps, 'grouping' | 'groupableColumns' | 'applyGrouping' | 'clearGrouping' | 'labels'> & { grouping: any[]; groupableColumns: any[]; applyGrouping: ((...args: any[]) => any) | null; clearGrouping: ((...args: any[]) => any) | null; labels: (GroupBarLabels) | null } = {
     ..._props,
     grouping: _props.grouping ?? __defaultGrouping,
     groupableColumns: _props.groupableColumns ?? __defaultGroupableColumns,
@@ -45,9 +51,11 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
   const [dropKey, setDropKey] = useState('');
 
   const { applyGrouping: _rozieProp_applyGrouping } = props;
-  // The text this drop-in renders: the `labels` prop merged over the English defaults.
+  // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+  // prop and each key on every call, so an in-place change to a reactive object shows up.
+  const resolveLabelsProp = createLabelsResolver();
   function L() {
-    return resolveLabelsCached(props.labels);
+    return resolveLabelsProp(props.labels);
   }
 
   // Untyped handler params neutralize to `any` so the native drag-event shapes

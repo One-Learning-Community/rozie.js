@@ -3,7 +3,7 @@ import { Show, createEffect, createSignal, mergeProps, on, onCleanup, onMount, s
 import { Key } from '@solid-primitives/keyed';
 import { __rozieInjectStyle, createControllableSignal, parseInlineStyle, rozieAttr, rozieClass, rozieContext, rozieDisplay, rozieSelectValue } from '@rozie/runtime-solid';
 import Popover from '@rozie-ui/popover-solid';
-import { LABEL_KEYS, resolveLabels } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -1838,25 +1838,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
-  let labelsLastInput: any = undefined;
-  let labelsLastValues: any[] = [];
-  let labelsLastResolved: any = null;
+  const resolveLabelsInput = createLabelsResolver();
   function labelsFor() {
-    const input = local.labels;
-    const src = input != null && typeof input === 'object' ? input : null;
-    let changed = labelsLastResolved === null || input !== labelsLastInput;
-    const values: any[] = [];
-    for (let i = 0; i < LABEL_KEYS.length; i++) {
-      const v = src ? src[LABEL_KEYS[i]] : undefined;
-      values.push(v);
-      if (!changed && v !== labelsLastValues[i]) changed = true;
-    }
-    if (changed) {
-      labelsLastInput = input;
-      labelsLastValues = values;
-      labelsLastResolved = resolveLabels(input);
-    }
-    return labelsLastResolved;
+    return resolveLabelsInput(local.labels);
   }
 
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads

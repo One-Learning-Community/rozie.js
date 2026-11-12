@@ -3,9 +3,15 @@ import { customElement, property } from 'lit/decorators.js';
 import { SignalWatcher } from '@lit-labs/preact-signals';
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterSelect renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterSelectLabels = Partial<Pick<ResolvedLabels, 'filterAll'>>;
 
 @customElement('rozie-filter-select')
 export default class FilterSelect extends SignalWatcher(LitElement) {
@@ -38,9 +44,9 @@ export default class FilterSelect extends SignalWatcher(LitElement) {
    */
   @property({ type: String, reflect: true, attribute: 'column-label' }) columnLabel: string = '';
   /**
-   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  @property({ type: Object }) labels: any = null;
+  @property({ type: Object }) labels: FilterSelectLabels | null = null;
 
   private _disconnectCleanups: Array<() => void> = [];
   // Re-parenting guard: set true once the deferred teardown has actually
@@ -66,7 +72,9 @@ export default class FilterSelect extends SignalWatcher(LitElement) {
 `;
   }
 
-  L = () => resolveLabelsCached(this.labels);
+  resolveLabelsProp = createLabelsResolver();
+
+  L = () => this.resolveLabelsProp(this.labels);
 
   // The <select> value binding coerced to a string. $props.value is typed `unknown`
   // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native

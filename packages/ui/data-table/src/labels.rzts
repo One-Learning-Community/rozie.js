@@ -9,28 +9,10 @@
 // remount. The merged result is cached and rebuilt only when the object identity or any key's
 // value changed since the last call — a shallow per-key comparison, so the consumer functions
 // are not re-wrapped on every read.
-import { LABEL_KEYS, resolveLabels } from './helpers/labels'
+import { createLabelsResolver } from './helpers/labels'
 
-let labelsLastInput: any = undefined
-let labelsLastValues: any[] = []
-let labelsLastResolved: any = null
+const resolveLabelsInput = createLabelsResolver()
 
-const labelsFor = () => {
-  const input = $props.labels
-  const src = input != null && typeof input === 'object' ? input : null
-  let changed = labelsLastResolved === null || input !== labelsLastInput
-  const values: any[] = []
-  for (let i = 0; i < LABEL_KEYS.length; i++) {
-    const v = src ? src[LABEL_KEYS[i]] : undefined
-    values.push(v)
-    if (!changed && v !== labelsLastValues[i]) changed = true
-  }
-  if (changed) {
-    labelsLastInput = input
-    labelsLastValues = values
-    labelsLastResolved = resolveLabels(input)
-  }
-  return labelsLastResolved
-}
+const labelsFor = () => resolveLabelsInput($props.labels)
 
 export { labelsFor }

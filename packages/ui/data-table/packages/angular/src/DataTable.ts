@@ -4,7 +4,7 @@ import { RozieSlot, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, ro
 
 import { Popover } from '@rozie-ui/popover-angular';
 
-import { LABEL_KEYS, resolveLabels } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -2622,26 +2622,8 @@ export class DataTable {
   expandedTouched = false;
   // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
-  labelsLastInput: any = undefined;
-  labelsLastValues: any[] = [];
-  labelsLastResolved: any = null;
-  labelsFor = () => {
-    const input = this.labels();
-    const src = input != null && typeof input === 'object' ? input : null;
-    let changed = this.labelsLastResolved === null || input !== this.labelsLastInput;
-    const values: any[] = [];
-    for (let i = 0; i < LABEL_KEYS.length; i++) {
-      const v = src ? src[LABEL_KEYS[i]] : undefined;
-      values.push(v);
-      if (!changed && v !== this.labelsLastValues[i]) changed = true;
-    }
-    if (changed) {
-      this.labelsLastInput = input;
-      this.labelsLastValues = values;
-      this.labelsLastResolved = resolveLabels(input);
-    }
-    return this.labelsLastResolved;
-  };
+  resolveLabelsInput = createLabelsResolver();
+  labelsFor = () => this.resolveLabelsInput(this.labels());
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
   // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
   // the expanded auto-default below tracks the live grouping state on every target.

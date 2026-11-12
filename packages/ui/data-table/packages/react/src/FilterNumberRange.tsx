@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rozieAttr } from '@rozie/runtime-react';
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterNumberRange renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterNumberRangeLabels = Partial<Pick<ResolvedLabels, 'rangeMin' | 'rangeMax'>>;
 
 interface FilterNumberRangeProps {
   /**
@@ -30,13 +36,13 @@ interface FilterNumberRangeProps {
    */
   columnLabel?: string;
   /**
-   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels?: (Record<string, any>) | null;
+  labels?: (FilterNumberRangeLabels) | null;
 }
 
 export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.Element {
-  const props: Omit<FilterNumberRangeProps, 'columnId' | 'column' | 'value' | 'setFilter' | 'minMax' | 'columnLabel' | 'labels'> & { columnId: string; column: (unknown) | null; value: (unknown) | null; setFilter: ((...args: any[]) => any) | null; minMax: (unknown) | null; columnLabel: string; labels: (Record<string, any>) | null } = {
+  const props: Omit<FilterNumberRangeProps, 'columnId' | 'column' | 'value' | 'setFilter' | 'minMax' | 'columnLabel' | 'labels'> & { columnId: string; column: (unknown) | null; value: (unknown) | null; setFilter: ((...args: any[]) => any) | null; minMax: (unknown) | null; columnLabel: string; labels: (FilterNumberRangeLabels) | null } = {
     ..._props,
     columnId: _props.columnId ?? '',
     column: _props.column ?? null,
@@ -51,9 +57,11 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
   const [touched, setTouched] = useState(false);
   const _watch0First = useRef(true);
 
-  // The text this drop-in renders: the `labels` prop merged over the English defaults.
+  // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+  // prop and each key on every call, so an in-place change to a reactive object shows up.
+  const resolveLabelsProp = createLabelsResolver();
   function L() {
-    return resolveLabelsCached(props.labels);
+    return resolveLabelsProp(props.labels);
   }
 
   // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────

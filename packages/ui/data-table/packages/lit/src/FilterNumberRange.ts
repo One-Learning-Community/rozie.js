@@ -2,9 +2,15 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { SignalWatcher, effect, signal, untracked } from '@lit-labs/preact-signals';
 import { rozieAttr } from '@rozie/runtime-lit';
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterNumberRange renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterNumberRangeLabels = Partial<Pick<ResolvedLabels, 'rangeMin' | 'rangeMax'>>;
 
 @customElement('rozie-filter-number-range')
 export default class FilterNumberRange extends SignalWatcher(LitElement) {
@@ -37,9 +43,9 @@ export default class FilterNumberRange extends SignalWatcher(LitElement) {
    */
   @property({ type: String, reflect: true, attribute: 'column-label' }) columnLabel: string = '';
   /**
-   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  @property({ type: Object }) labels: any = null;
+  @property({ type: Object }) labels: FilterNumberRangeLabels | null = null;
   private _minDraft = signal('');
   private _maxDraft = signal('');
   private _touched = signal(false);
@@ -94,7 +100,9 @@ private __rozieFirstUpdateDone = false;
 `;
   }
 
-  L = () => resolveLabelsCached(this.labels);
+  resolveLabelsProp = createLabelsResolver();
+
+  L = () => this.resolveLabelsProp(this.labels);
 
   // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────
   //

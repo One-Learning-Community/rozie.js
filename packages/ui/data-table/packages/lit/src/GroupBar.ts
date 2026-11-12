@@ -3,9 +3,15 @@ import { customElement, property } from 'lit/decorators.js';
 import { SignalWatcher, signal } from '@lit-labs/preact-signals';
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text GroupBar renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type GroupBarLabels = Partial<Pick<ResolvedLabels, 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping'>>;
 
 @customElement('rozie-group-bar')
 export default class GroupBar extends SignalWatcher(LitElement) {
@@ -99,9 +105,9 @@ export default class GroupBar extends SignalWatcher(LitElement) {
    */
   @property({ type: Function, attribute: 'clear-grouping' }) clearGrouping: ((...args: any[]) => any) | null = null;
   /**
-   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  @property({ type: Object }) labels: any = null;
+  @property({ type: Object }) labels: GroupBarLabels | null = null;
   private _draggingId = signal('');
   private _isOver = signal(false);
   private _dragKind = signal('');
@@ -142,7 +148,9 @@ export default class GroupBar extends SignalWatcher(LitElement) {
 `;
   }
 
-  L = () => resolveLabelsCached(this.labels);
+  resolveLabelsProp = createLabelsResolver();
+
+  L = () => this.resolveLabelsProp(this.labels);
 
   // Untyped handler params neutralize to `any` so the native drag-event shapes
   // (dataTransfer / preventDefault) typecheck across all six strict leaves — the

@@ -7,7 +7,16 @@
 
 </template>
 
+<script lang="ts">
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterSelect renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterSelectLabels = Partial<Pick<ResolvedLabels, 'filterAll'>>;
+</script>
+
 <script setup lang="ts">
+import { createLabelsResolver } from './helpers/labels';
+
 defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
@@ -37,16 +46,17 @@ const props = withDefaults(
      */
     columnLabel?: string;
     /**
-     * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+     * The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
      */
-    labels?: Record<string, any> | null;
+    labels?: FilterSelectLabels | null;
   }>(),
   { columnId: '', column: null, value: null, setFilter: null, uniqueValues: () => [], columnLabel: '', labels: null }
 );
 
-import { resolveLabelsCached } from './helpers/labels';
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
-const L = () => resolveLabelsCached(props.labels);
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+const resolveLabelsProp = createLabelsResolver();
+const L = () => resolveLabelsProp(props.labels);
 // The <select> value binding coerced to a string. $props.value is typed `unknown`
 // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native
 // select `value` type on React/Solid — the fix is a plain function returning a

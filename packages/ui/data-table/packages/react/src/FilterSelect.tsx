@@ -1,8 +1,14 @@
 import { useCallback, useState } from 'react';
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-react';
-import { resolveLabelsCached } from './helpers/labels';
+import { createLabelsResolver } from './helpers/labels';
 
-// The text this drop-in renders: the `labels` prop merged over the English defaults.
+// The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+// prop and each key on every call, so an in-place change to a reactive object shows up.
+
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterSelect renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterSelectLabels = Partial<Pick<ResolvedLabels, 'filterAll'>>;
 
 interface FilterSelectProps {
   /**
@@ -30,14 +36,14 @@ interface FilterSelectProps {
    */
   columnLabel?: string;
   /**
-   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels?: (Record<string, any>) | null;
+  labels?: (FilterSelectLabels) | null;
 }
 
 export default function FilterSelect(_props: FilterSelectProps): JSX.Element {
   const __defaultUniqueValues = useState(() => (() => [])())[0];
-  const props: Omit<FilterSelectProps, 'columnId' | 'column' | 'value' | 'setFilter' | 'uniqueValues' | 'columnLabel' | 'labels'> & { columnId: string; column: (unknown) | null; value: (unknown) | null; setFilter: ((...args: any[]) => any) | null; uniqueValues: any[]; columnLabel: string; labels: (Record<string, any>) | null } = {
+  const props: Omit<FilterSelectProps, 'columnId' | 'column' | 'value' | 'setFilter' | 'uniqueValues' | 'columnLabel' | 'labels'> & { columnId: string; column: (unknown) | null; value: (unknown) | null; setFilter: ((...args: any[]) => any) | null; uniqueValues: any[]; columnLabel: string; labels: (FilterSelectLabels) | null } = {
     ..._props,
     columnId: _props.columnId ?? '',
     column: _props.column ?? null,
@@ -48,9 +54,11 @@ export default function FilterSelect(_props: FilterSelectProps): JSX.Element {
     labels: _props.labels ?? null,
   };
 
-  // The text this drop-in renders: the `labels` prop merged over the English defaults.
+  // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
+  // prop and each key on every call, so an in-place change to a reactive object shows up.
+  const resolveLabelsProp = createLabelsResolver();
   function L() {
-    return resolveLabelsCached(props.labels);
+    return resolveLabelsProp(props.labels);
   }
 
   // The <select> value binding coerced to a string. $props.value is typed `unknown`

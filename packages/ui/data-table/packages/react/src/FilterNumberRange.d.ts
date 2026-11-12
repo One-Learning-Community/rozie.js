@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
 
+import type { ResolvedLabels } from './helpers/labels';
+
+/** The text FilterNumberRange renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
+export type FilterNumberRangeLabels = Partial<Pick<ResolvedLabels, 'rangeMin' | 'rangeMax'>>;
+
 export interface FilterNumberRangeProps {
   /**
    * The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label` base.
@@ -26,9 +31,9 @@ export interface FilterNumberRangeProps {
    */
   columnLabel?: string;
   /**
-   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels?: (Record<string, unknown>) | null;
+  labels?: (FilterNumberRangeLabels) | null;
 }
 
 declare function FilterNumberRange(props: FilterNumberRangeProps): JSX.Element;
