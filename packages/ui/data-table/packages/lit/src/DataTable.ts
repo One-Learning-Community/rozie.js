@@ -815,12 +815,12 @@ export default class DataTable extends SignalWatcher(LitElement) {
   @property({ type: Object, attribute: 'row-selection' }) _rowSelection_attr: any = {};
   private _rowSelectionControllable = createLitControllableProperty<any>({ host: this, eventName: 'row-selection-change', defaultValue: {}, initialControlledValue: undefined });
   /**
-   * `VisibilityState` — `{ [colId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
+   * `VisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
    */
   @property({ type: Object, attribute: 'column-visibility' }) _columnVisibility_attr: any = {};
   private _columnVisibilityControllable = createLitControllableProperty<any>({ host: this, eventName: 'column-visibility-change', defaultValue: {}, initialControlledValue: undefined });
   /**
-   * `ColumnSizingState` — `{ [colId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
+   * `ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
    */
   @property({ type: Object, attribute: 'column-sizing' }) _columnSizing_attr: any = {};
   private _columnSizingControllable = createLitControllableProperty<any>({ host: this, eventName: 'column-sizing-change', defaultValue: {}, initialControlledValue: undefined });
@@ -880,10 +880,6 @@ export default class DataTable extends SignalWatcher(LitElement) {
    * Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today's behavior).
    */
   @property({ type: Boolean, reflect: true, attribute: 'auto-measure' }) autoMeasure: boolean = false;
-  /**
-   * A CSS length string bounding the `rdt-scroll` container when `virtual` is on (e.g. `'400px'`). Mirrored to the `--rozie-data-table-max-height` custom property; the prop wins, the token is the fallback.
-   */
-  @property({ type: String, reflect: true, attribute: 'max-height' }) maxHeight: string = '';
   private _dataDefault = signal<any[]>([]);
   private _sortingDefault = signal<any[]>([]);
   private _globalFilterDefault = signal('');
@@ -1630,7 +1626,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
           // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
           const h = this.gridScrollEl ? this.gridScrollEl.clientHeight : 0;
           if (!h) {
-            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set maxHeight or --rozie-data-table-max-height');
+            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
           }
           // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
           // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
@@ -1827,7 +1823,7 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
   ${this.rozieSlots?.['groupBar'] !== undefined ? this.rozieSlots?.['groupBar']!({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns(), applyGrouping: this.applyGrouping, clearGrouping: this.clearGrouping}) : this.groupBar !== undefined ? this.groupBar({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns(), applyGrouping: this.applyGrouping, clearGrouping: this.clearGrouping}) : html`<slot name="groupBar" data-rozie-params=${(() => { try { return JSON.stringify({grouping: this.groupingKeys(), groupableColumns: this.groupableColumns()}); } catch { return '{}'; } })()} @rozie-group-bar-apply-grouping=${($event: CustomEvent) => ((this.applyGrouping) as (...args: any[]) => any)($event.detail)} @rozie-group-bar-clear-grouping=${($event: CustomEvent) => ((this.clearGrouping) as (...args: any[]) => any)($event.detail)}>
     ${repeat<any>(this.groupingKeys(), (gk, _idx) => gk, (gk, _idx) => html`<span class="rdt-group-token" data-group-token="" data-rozie-s-d5dcab4c>${rozieDisplay(gk)}</span>`)}
   </slot>`}
-</div>` : nothing}${this.isWindowed() ? html`<div class="rdt-scroll" style=${rozieStyle(this.rowsWindowed() && this.maxHeight ? 'max-height:' + this.maxHeight + ';overflow:auto;--rozie-data-table-max-height:' + this.maxHeight : 'overflow:auto')} data-rozie-s-d5dcab4c>
+</div>` : nothing}${this.isWindowed() ? html`<div class="rdt-scroll" style="overflow:auto" data-rozie-s-d5dcab4c>
 <table class="${Object.entries({ "rozie-data-table": true, 'rdt-sticky': this.stickyHeader, 'rdt-col-windowed': this.colsWindowed(), 'rdt-column-lines': this.columnLines }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.tableRole())} aria-rowcount=${rozieAttr(this.gridAriaRowCount())} aria-colcount=${rozieAttr(this.gridAriaColCount())} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridKeyDown($event); }} @focusin=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.syncActiveFromEvent($event); }} @focusout=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridFocusOut($event); }} @mousedown=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridMouseDown($event); }} @dblclick=${($event: Event & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridDblClick($event); }} @click=${($event: MouseEvent & { currentTarget: HTMLTableElement; target: HTMLTableElement }) => { this.onGridClick($event); }} data-rozie-s-d5dcab4c>
   <thead class="rdt-thead" role="rowgroup" data-rozie-s-d5dcab4c>
     ${repeat<any>(this._headerGroups.value, (hg, hgLevel) => hg.id, (hg, hgLevel) => html`<tr class="rdt-tr" role="row" aria-rowindex=${rozieAttr(hgLevel + 1)} data-rozie-s-d5dcab4c>
@@ -2908,7 +2904,7 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
 };
 
   // ── columnVisibility slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──
-  // table-core hands VisibilityState = { [colId]: boolean }; write a FRESH object (never
+  // table-core hands VisibilityState = { [columnId]: boolean }; write a FRESH object (never
   // in-place key-set) + fire `visibility-change` REGARDLESS of binding.
   writeColumnVisibility = (next: any) => {
   if (this.programmatic) return;
@@ -2924,7 +2920,7 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
 };
 
   // ── columnSizing slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──────
-  // table-core hands ColumnSizingState = { [colId]: number }; the pointer-drag resize
+  // table-core hands ColumnSizingState = { [columnId]: number }; the pointer-drag resize
   // handle funnels a FRESH sizing object + fires `resize-change` REGARDLESS of binding.
   writeColumnSizing = (next: any) => {
   if (this.programmatic) return;
@@ -5440,8 +5436,8 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
   // is dropped on ALL SIX targets, only the by-reference key survives → a
   // runtime ReferenceError at `defineExpose`/`useImperativeHandle`). Sorting verbs +
   // a fresh column-def readout, selection, pagination, and column-management verbs.
-  sortColumn: (colId: string, desc?: boolean) => void = (colId: any, desc: any) => {
-  if (this.table) this.table.getColumn(colId) && this.table.getColumn(colId).toggleSorting(desc, false);
+  sortColumn: (columnId: string, desc?: boolean) => void = (columnId: any, desc: any) => {
+  if (this.table) this.table.getColumn(columnId) && this.table.getColumn(columnId).toggleSorting(desc, false);
 };
 
   clearSorting: () => void = () => {
@@ -5467,14 +5463,14 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
   if (this.table) this.table.setPageIndex(idx);
 };
 
-  setRowsPerPage: (size: number) => void = (size: any) => {
+  setPageSize: (size: number) => void = (size: any) => {
   if (this.table) this.table.setPageSize(size);
 };
 
   // column-management verbs (req-8/9/10/11) — drive table-core so the funnels fire.
-  toggleColumnVisibility: (colId: string) => void = (colId: any) => {
+  toggleColumnVisibility: (columnId: string) => void = (columnId: any) => {
   if (this.table) {
-    const c = this.table.getColumn(colId);
+    const c = this.table.getColumn(columnId);
     if (c && c.toggleVisibility) c.toggleVisibility();
   }
 };
@@ -5484,7 +5480,7 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
   // prop, and an $expose verb is PUBLIC-CONTRACT-PROTECTED from the React
   // deconfliction rename (ROZ524 — the rename target is the verb, which is
   // off-limits). So the public verb is `applyColumnOrder` (semantically: apply a
-  // new column order). The other set* verbs (setPage/setRowsPerPage) do NOT match
+  // new column order). The other set* verbs (setPage/setPageSize) do NOT match
   // any model prop's setter, so they are collision-free.
   applyColumnOrder: (order: string[]) => void = (order: any) => {
   if (this.table) this.table.setColumnOrder(order);
@@ -5496,9 +5492,9 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
 
   // pinColumn: the verb that drives column.pin; distinct from the template handler
   // onPinColumn (no shadow — the deferred-items finding #4 collision check).
-  pinColumn: (colId: string, side: 'left' | 'right' | false) => void = (colId: any, side: any) => {
+  pinColumn: (columnId: string, side: 'left' | 'right' | false) => void = (columnId: any, side: any) => {
   if (this.table) {
-    const c = this.table.getColumn(colId);
+    const c = this.table.getColumn(columnId);
     if (c && c.pin) c.pin(side);
   }
 };
@@ -10325,7 +10321,7 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
 
   // ── Faceted filtering read helpers (phase 50 reqs 8-9, D-03) ────────────────────────────────
   // Shared by BOTH the getFaceted* $expose verbs AND the #filter slot props. They resolve a
-  // column via table.getColumn(colId) (a table-core lookup — NEVER a string-built querySelector,
+  // column via table.getColumn(columnId) (a table-core lookup — NEVER a string-built querySelector,
   // T-50-06 / the T-49-01 index-only discipline) and read table-core's CROSS-FILTERED faceted
   // values (default impl — reflects rows passing all OTHER active column filters, D-03). They
   // touch the reactive tick (`tick() < 0` guard) so the #filter slot props re-derive when an
@@ -10337,9 +10333,9 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
   // column/table. NAMED to match the $expose verb exactly (the ExposedMethod.name shorthand
   // contract: an exposed verb lowers to `{ getFacetedUniqueValues }`, which must resolve to THIS
   // helper — the table-core factory was aliased to makeFacetedUniqueValues to free this name).
-  getFacetedUniqueValues: (colId: string) => any[] = (colId: any) => {
+  getFacetedUniqueValues: (columnId: string) => any[] = (columnId: any) => {
   if (this.tick() < 0 || !this.table) return [];
-  const col = this.table.getColumn(colId);
+  const col = this.table.getColumn(columnId);
   if (!col || !col.getFacetedUniqueValues) return [];
   const map = col.getFacetedUniqueValues(); // Map<any, number>
   return map ? Array.from(map.keys()) : []; // KEYS only — counts deferred (D-03)
@@ -10347,9 +10343,9 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
 
   // getFacetedMinMaxValues: the column's [min, max] numeric range, or null when unavailable.
   // Named to match the $expose verb (same shorthand contract as getFacetedUniqueValues above).
-  getFacetedMinMaxValues: (colId: string) => [number, number] | null = (colId: any) => {
+  getFacetedMinMaxValues: (columnId: string) => [number, number] | null = (columnId: any) => {
   if (this.tick() < 0 || !this.table) return null;
-  const col = this.table.getColumn(colId);
+  const col = this.table.getColumn(columnId);
   if (!col || !col.getFacetedMinMaxValues) return null;
   return col.getFacetedMinMaxValues() || null; // [number, number] | null
 };

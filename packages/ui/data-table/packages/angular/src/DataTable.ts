@@ -293,7 +293,7 @@ interface EditorCtx {
     }
     </div>
     }@if (isWindowed()) {
-    <div class="rdt-scroll" [attr.style]="__style">
+    <div class="rdt-scroll" style="overflow:auto">
     <table class="rozie-data-table" [ngClass]="{ 'rdt-sticky': stickyHeader(), 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': columnLines() }" [attr.role]="rozieAttr(tableRole())" [attr.aria-rowcount]="rozieAttr(gridAriaRowCount())" [attr.aria-colcount]="rozieAttr(gridAriaColCount())" (keydown)="onGridKeyDown($event)" (focusin)="syncActiveFromEvent($event)" (focusout)="onGridFocusOut($event)" (mousedown)="onGridMouseDown($event)" (dblclick)="onGridDblClick($event)" (click)="onGridClick($event)">
       <thead class="rdt-thead" role="rowgroup">
         @for (hg of headerGroups(); track hg.id; let hgLevel = $index) {
@@ -1342,13 +1342,13 @@ export class DataTable {
   rowSelectionChange = output<Record<string, any>>();
   rowSelection = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_rowSelection, this.rowSelectionChange, (() => ({}))(), { signal, computed, untracked });
   /**
-   * `VisibilityState` — `{ [colId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
+   * `VisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
    */
   readonly __rozieModelIn_columnVisibility = input<Record<string, any> | undefined>(undefined, { alias: 'columnVisibility' });
   columnVisibilityChange = output<Record<string, any>>();
   columnVisibility = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_columnVisibility, this.columnVisibilityChange, (() => ({}))(), { signal, computed, untracked });
   /**
-   * `ColumnSizingState` — `{ [colId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
+   * `ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
    */
   readonly __rozieModelIn_columnSizing = input<Record<string, any> | undefined>(undefined, { alias: 'columnSizing' });
   columnSizingChange = output<Record<string, any>>();
@@ -1408,10 +1408,6 @@ export class DataTable {
    * Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today's behavior).
    */
   autoMeasure = input<boolean>(false);
-  /**
-   * A CSS length string bounding the `rdt-scroll` container when `virtual` is on (e.g. `'400px'`). Mirrored to the `--rozie-data-table-max-height` custom property; the prop wins, the token is the fallback.
-   */
-  maxHeight = input<string>('');
   dataDefault = signal<any[]>([]);
   sortingDefault = signal<any[]>([]);
   globalFilterDefault = signal('');
@@ -2034,7 +2030,7 @@ export class DataTable {
           // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
           const h = this.gridScrollEl ? this.gridScrollEl.clientHeight : 0;
           if (!h) {
-            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set maxHeight or --rozie-data-table-max-height');
+            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
           }
           // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
           // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
@@ -2902,7 +2898,7 @@ export class DataTable {
     this.programmatic--;
   };
   // ── columnVisibility slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──
-  // table-core hands VisibilityState = { [colId]: boolean }; write a FRESH object (never
+  // table-core hands VisibilityState = { [columnId]: boolean }; write a FRESH object (never
   // in-place key-set) + fire `visibility-change` REGARDLESS of binding.
   writeColumnVisibility = (next: any) => {
     if (this.programmatic) return;
@@ -2913,7 +2909,7 @@ export class DataTable {
     this.programmatic--;
   };
   // ── columnSizing slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──────
-  // table-core hands ColumnSizingState = { [colId]: number }; the pointer-drag resize
+  // table-core hands ColumnSizingState = { [columnId]: number }; the pointer-drag resize
   // handle funnels a FRESH sizing object + fires `resize-change` REGARDLESS of binding.
   writeColumnSizing = (next: any) => {
     if (this.programmatic) return;
@@ -5254,8 +5250,8 @@ export class DataTable {
   // is dropped on ALL SIX targets, only the by-reference key survives → a
   // runtime ReferenceError at `defineExpose`/`useImperativeHandle`). Sorting verbs +
   // a fresh column-def readout, selection, pagination, and column-management verbs.
-  sortColumn: (colId: string, desc?: boolean) => void = (colId: any, desc: any) => {
-    if (this.table) this.table.getColumn(colId) && this.table.getColumn(colId).toggleSorting(desc, false);
+  sortColumn: (columnId: string, desc?: boolean) => void = (columnId: any, desc: any) => {
+    if (this.table) this.table.getColumn(columnId) && this.table.getColumn(columnId).toggleSorting(desc, false);
   };
   clearSorting: () => void = () => {
     if (this.table) this.table.resetSorting(true);
@@ -5274,13 +5270,13 @@ export class DataTable {
   setPage: (idx: number) => void = (idx: any) => {
     if (this.table) this.table.setPageIndex(idx);
   };
-  setRowsPerPage: (size: number) => void = (size: any) => {
+  setPageSize: (size: number) => void = (size: any) => {
     if (this.table) this.table.setPageSize(size);
   };
   // column-management verbs (req-8/9/10/11) — drive table-core so the funnels fire.
-  toggleColumnVisibility: (colId: string) => void = (colId: any) => {
+  toggleColumnVisibility: (columnId: string) => void = (columnId: any) => {
     if (this.table) {
-      const c = this.table.getColumn(colId);
+      const c = this.table.getColumn(columnId);
       if (c && c.toggleVisibility) c.toggleVisibility();
     }
   };
@@ -5289,7 +5285,7 @@ export class DataTable {
   // prop, and an $expose verb is PUBLIC-CONTRACT-PROTECTED from the React
   // deconfliction rename (ROZ524 — the rename target is the verb, which is
   // off-limits). So the public verb is `applyColumnOrder` (semantically: apply a
-  // new column order). The other set* verbs (setPage/setRowsPerPage) do NOT match
+  // new column order). The other set* verbs (setPage/setPageSize) do NOT match
   // any model prop's setter, so they are collision-free.
   applyColumnOrder: (order: string[]) => void = (order: any) => {
     if (this.table) this.table.setColumnOrder(order);
@@ -5299,9 +5295,9 @@ export class DataTable {
   };
   // pinColumn: the verb that drives column.pin; distinct from the template handler
   // onPinColumn (no shadow — the deferred-items finding #4 collision check).
-  pinColumn: (colId: string, side: 'left' | 'right' | false) => void = (colId: any, side: any) => {
+  pinColumn: (columnId: string, side: 'left' | 'right' | false) => void = (columnId: any, side: any) => {
     if (this.table) {
-      const c = this.table.getColumn(colId);
+      const c = this.table.getColumn(columnId);
       if (c && c.pin) c.pin(side);
     }
   };
@@ -9939,7 +9935,7 @@ export class DataTable {
   };
   // ── Faceted filtering read helpers (phase 50 reqs 8-9, D-03) ────────────────────────────────
   // Shared by BOTH the getFaceted* $expose verbs AND the #filter slot props. They resolve a
-  // column via table.getColumn(colId) (a table-core lookup — NEVER a string-built querySelector,
+  // column via table.getColumn(columnId) (a table-core lookup — NEVER a string-built querySelector,
   // T-50-06 / the T-49-01 index-only discipline) and read table-core's CROSS-FILTERED faceted
   // values (default impl — reflects rows passing all OTHER active column filters, D-03). They
   // touch the reactive tick (`tick() < 0` guard) so the #filter slot props re-derive when an
@@ -9951,18 +9947,18 @@ export class DataTable {
   // column/table. NAMED to match the $expose verb exactly (the ExposedMethod.name shorthand
   // contract: an exposed verb lowers to `{ getFacetedUniqueValues }`, which must resolve to THIS
   // helper — the table-core factory was aliased to makeFacetedUniqueValues to free this name).
-  getFacetedUniqueValues: (colId: string) => any[] = (colId: any) => {
+  getFacetedUniqueValues: (columnId: string) => any[] = (columnId: any) => {
     if (this.tick() < 0 || !this.table) return [];
-    const col = this.table.getColumn(colId);
+    const col = this.table.getColumn(columnId);
     if (!col || !col.getFacetedUniqueValues) return [];
     const map = col.getFacetedUniqueValues(); // Map<any, number>
     return map ? Array.from(map.keys()) : []; // KEYS only — counts deferred (D-03)
   };
   // getFacetedMinMaxValues: the column's [min, max] numeric range, or null when unavailable.
   // Named to match the $expose verb (same shorthand contract as getFacetedUniqueValues above).
-  getFacetedMinMaxValues: (colId: string) => [number, number] | null = (colId: any) => {
+  getFacetedMinMaxValues: (columnId: string) => [number, number] | null = (columnId: any) => {
     if (this.tick() < 0 || !this.table) return null;
-    const col = this.table.getColumn(colId);
+    const col = this.table.getColumn(columnId);
     if (!col || !col.getFacetedMinMaxValues) return null;
     return col.getFacetedMinMaxValues() || null; // [number, number] | null
   };
@@ -9973,11 +9969,6 @@ export class DataTable {
   ): _ctx is DefaultCtx | GroupBarCtx | SelectAllCtx | PlaceholderCtx | SelectCellCtx | DetailCtx | ColHeaderCtx | FilterCtx | CellCtx | EditorCtx {
     return true;
   }
-
-  protected get __style() {
-      const __maxHeight = this.maxHeight();
-      return this.rowsWindowed() && __maxHeight ? 'max-height:' + __maxHeight + ';overflow:auto;--rozie-data-table-max-height:' + __maxHeight : 'overflow:auto';
-    }
 
   private _selectCell_ctx = (wr: any, cell: any) => ({ $implicit: { row: this.cellSlotRow(wr.row), checked: this.rowIsSelected(wr.row), toggle: e => this.onToggleRow(wr.row, e) }, row: this.cellSlotRow(wr.row), checked: this.rowIsSelected(wr.row), toggle: e => this.onToggleRow(wr.row, e) });
 

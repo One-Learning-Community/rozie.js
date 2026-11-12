@@ -165,13 +165,13 @@ export interface DataTableProps {
   defaultRowSelection?: Record<string, unknown>;
   onRowSelectionChange?: (next: Record<string, unknown>) => void;
   /**
-   * `VisibilityState` — `{ [colId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
+   * `VisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
    */
   columnVisibility?: Record<string, unknown>;
   defaultColumnVisibility?: Record<string, unknown>;
   onColumnVisibilityChange?: (next: Record<string, unknown>) => void;
   /**
-   * `ColumnSizingState` — `{ [colId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
+   * `ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
    */
   columnSizing?: Record<string, unknown>;
   defaultColumnSizing?: Record<string, unknown>;
@@ -228,10 +228,6 @@ export interface DataTableProps {
    * Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today's behavior).
    */
   autoMeasure?: boolean;
-  /**
-   * A CSS length string bounding the `rdt-scroll` container when `virtual` is on (e.g. `'400px'`). Mirrored to the `--rozie-data-table-max-height` custom property; the prop wins, the token is the fallback.
-   */
-  maxHeight?: string;
   onActiveCellChange?: (payload: DataTableActiveCell) => void;
   onCellEditCommit?: (payload: DataTableCellEditCommitPayload) => void;
   onExpandChange?: (payload: ExpandedState) => void;
@@ -269,7 +265,7 @@ export interface DataTableProps {
 }
 
 export interface DataTableHandle {
-  sortColumn: (colId: string, desc?: boolean) => void;
+  sortColumn: (columnId: string, desc?: boolean) => void;
   clearSorting: () => void;
   toggleRowExpanded: (rowId: string | number) => void;
   expandAll: () => void;
@@ -277,18 +273,18 @@ export interface DataTableHandle {
   getExpandedRows: () => any[];
   applyGrouping: (cols: string[]) => void;
   clearGrouping: () => void;
-  getFacetedUniqueValues: (colId: string) => any[];
-  getFacetedMinMaxValues: (colId: string) => [number, number] | null;
+  getFacetedUniqueValues: (columnId: string) => any[];
+  getFacetedMinMaxValues: (columnId: string) => [number, number] | null;
   getColumnDefs: () => ColumnDef<any, any>[];
   toggleAllRows: (value?: boolean) => void;
   clearSelection: () => void;
   getSelectedRows: () => any[];
   setPage: (idx: number) => void;
-  setRowsPerPage: (size: number) => void;
-  toggleColumnVisibility: (colId: string) => void;
+  setPageSize: (size: number) => void;
+  toggleColumnVisibility: (columnId: string) => void;
   applyColumnOrder: (order: string[]) => void;
   resetColumnSizing: () => void;
-  pinColumn: (colId: string, side: 'left' | 'right' | false) => void;
+  pinColumn: (columnId: string, side: 'left' | 'right' | false) => void;
   focusCell: (rowIndex: number, colIndex: number) => void;
   getActiveCell: () => DataTableActiveCell;
   clearActiveCell: () => void;

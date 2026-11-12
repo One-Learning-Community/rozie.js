@@ -23,7 +23,7 @@
   <slot name="groupBar" :grouping="groupingKeys()" :groupableColumns="groupableColumns()" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping">
     <span v-for="gk in groupingKeys()" :key="gk" class="rdt-group-token" data-group-token="">{{ gk }}</span>
   </slot>
-</div><div v-if="isWindowed()" class="rdt-scroll" :style="rowsWindowed() && props.maxHeight ? 'max-height:' + props.maxHeight + ';overflow:auto;--rozie-data-table-max-height:' + props.maxHeight : 'overflow:auto'">
+</div><div v-if="isWindowed()" class="rdt-scroll" style="overflow:auto">
 <table :class="['rozie-data-table', { 'rdt-sticky': props.stickyHeader, 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': props.columnLines }]" :role="tableRole()" :aria-rowcount="(gridAriaRowCount()) ?? undefined" :aria-colcount="(gridAriaColCount()) ?? undefined" @keydown="onGridKeyDown($event)" @focusin="syncActiveFromEvent($event)" @focusout="onGridFocusOut($event)" @mousedown="onGridMouseDown($event)" @dblclick="onGridDblClick($event)" @click="onGridClick($event)">
   <thead class="rdt-thead" role="rowgroup">
     <tr v-for="(hg, hgLevel) in headerGroups" :key="hg.id" class="rdt-tr" role="row" :aria-rowindex="hgLevel + 1">
@@ -318,7 +318,7 @@ export interface DataTableVisibleRangeChangePayload {
 }
 
 export interface DataTableHandle {
-  sortColumn: (colId: string, desc?: boolean) => void;
+  sortColumn: (columnId: string, desc?: boolean) => void;
   clearSorting: () => void;
   toggleRowExpanded: (rowId: string | number) => void;
   expandAll: () => void;
@@ -326,18 +326,18 @@ export interface DataTableHandle {
   getExpandedRows: () => any[];
   applyGrouping: (cols: string[]) => void;
   clearGrouping: () => void;
-  getFacetedUniqueValues: (colId: string) => any[];
-  getFacetedMinMaxValues: (colId: string) => [number, number] | null;
+  getFacetedUniqueValues: (columnId: string) => any[];
+  getFacetedMinMaxValues: (columnId: string) => [number, number] | null;
   getColumnDefs: () => ColumnDef<any, any>[];
   toggleAllRows: (value?: boolean) => void;
   clearSelection: () => void;
   getSelectedRows: () => any[];
   setPage: (idx: number) => void;
-  setRowsPerPage: (size: number) => void;
-  toggleColumnVisibility: (colId: string) => void;
+  setPageSize: (size: number) => void;
+  toggleColumnVisibility: (columnId: string) => void;
   applyColumnOrder: (order: string[]) => void;
   resetColumnSizing: () => void;
-  pinColumn: (colId: string, side: 'left' | 'right' | false) => void;
+  pinColumn: (columnId: string, side: 'left' | 'right' | false) => void;
   focusCell: (rowIndex: number, colIndex: number) => void;
   getActiveCell: () => DataTableActiveCell;
   clearActiveCell: () => void;
@@ -480,12 +480,8 @@ const props = withDefaults(
      * Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today's behavior).
      */
     autoMeasure?: boolean;
-    /**
-     * A CSS length string bounding the `rdt-scroll` container when `virtual` is on (e.g. `'400px'`). Mirrored to the `--rozie-data-table-max-height` custom property; the prop wins, the token is the fallback.
-     */
-    maxHeight?: string;
   }>(),
-  { columns: () => [], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false, maxHeight: '' }
+  { columns: () => [], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }
 );
 
 const __rozieVm = getCurrentInstance()!;
@@ -566,7 +562,7 @@ const rowSelection = computed<Record<string, any>>({
   set: (v) => { if (__rozieBound('rowSelection')) __rozieVm.emit('update:rowSelection', v); else __rozieModel_rowSelection.value = v; },
 });
 /**
- * `VisibilityState` — `{ [colId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
+ * `VisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
  */
 const __rozieModel_columnVisibility = defineModel<Record<string, any>>('columnVisibility', { default: () => ({}) });
 const columnVisibility = computed<Record<string, any>>({
@@ -574,7 +570,7 @@ const columnVisibility = computed<Record<string, any>>({
   set: (v) => { if (__rozieBound('columnVisibility')) __rozieVm.emit('update:columnVisibility', v); else __rozieModel_columnVisibility.value = v; },
 });
 /**
- * `ColumnSizingState` — `{ [colId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
+ * `ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
  */
 const __rozieModel_columnSizing = defineModel<Record<string, any>>('columnSizing', { default: () => ({}) });
 const columnSizing = computed<Record<string, any>>({
@@ -1475,7 +1471,7 @@ const writeRowSelection = (next: any) => {
   programmatic--;
 };
 // ── columnVisibility slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──
-// table-core hands VisibilityState = { [colId]: boolean }; write a FRESH object (never
+// table-core hands VisibilityState = { [columnId]: boolean }; write a FRESH object (never
 // in-place key-set) + fire `visibility-change` REGARDLESS of binding.
 const writeColumnVisibility = (next: any) => {
   if (programmatic) return;
@@ -1486,7 +1482,7 @@ const writeColumnVisibility = (next: any) => {
   programmatic--;
 };
 // ── columnSizing slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──────
-// table-core hands ColumnSizingState = { [colId]: number }; the pointer-drag resize
+// table-core hands ColumnSizingState = { [columnId]: number }; the pointer-drag resize
 // handle funnels a FRESH sizing object + fires `resize-change` REGARDLESS of binding.
 const writeColumnSizing = (next: any) => {
   if (programmatic) return;
@@ -3830,8 +3826,8 @@ const syncIndeterminate = () => {
 // is dropped on ALL SIX targets, only the by-reference key survives → a
 // runtime ReferenceError at `defineExpose`/`useImperativeHandle`). Sorting verbs +
 // a fresh column-def readout, selection, pagination, and column-management verbs.
-const sortColumn = (colId: any, desc: any) => {
-  if (table) table.getColumn(colId) && table.getColumn(colId).toggleSorting(desc, false);
+const sortColumn = (columnId: any, desc: any) => {
+  if (table) table.getColumn(columnId) && table.getColumn(columnId).toggleSorting(desc, false);
 };
 const clearSorting = () => {
   if (table) table.resetSorting(true);
@@ -3850,13 +3846,13 @@ const getSelectedRows = () => table ? table.getSelectedRowModel().rows.map((r: a
 const setPage = (idx: any) => {
   if (table) table.setPageIndex(idx);
 };
-const setRowsPerPage = (size: any) => {
+const setPageSize = (size: any) => {
   if (table) table.setPageSize(size);
 };
 // column-management verbs (req-8/9/10/11) — drive table-core so the funnels fire.
-const toggleColumnVisibility = (colId: any) => {
+const toggleColumnVisibility = (columnId: any) => {
   if (table) {
-    const c = table.getColumn(colId);
+    const c = table.getColumn(columnId);
     if (c && c.toggleVisibility) c.toggleVisibility();
   }
 };
@@ -3865,7 +3861,7 @@ const toggleColumnVisibility = (colId: any) => {
 // prop, and an $expose verb is PUBLIC-CONTRACT-PROTECTED from the React
 // deconfliction rename (ROZ524 — the rename target is the verb, which is
 // off-limits). So the public verb is `applyColumnOrder` (semantically: apply a
-// new column order). The other set* verbs (setPage/setRowsPerPage) do NOT match
+// new column order). The other set* verbs (setPage/setPageSize) do NOT match
 // any model prop's setter, so they are collision-free.
 const applyColumnOrder = (order: any) => {
   if (table) table.setColumnOrder(order);
@@ -3875,9 +3871,9 @@ const resetColumnSizing = () => {
 };
 // pinColumn: the verb that drives column.pin; distinct from the template handler
 // onPinColumn (no shadow — the deferred-items finding #4 collision check).
-const pinColumn = (colId: any, side: any) => {
+const pinColumn = (columnId: any, side: any) => {
   if (table) {
-    const c = table.getColumn(colId);
+    const c = table.getColumn(columnId);
     if (c && c.pin) c.pin(side);
   }
 };
@@ -8487,7 +8483,7 @@ const clearGrouping = () => {
 };
 // ── Faceted filtering read helpers (phase 50 reqs 8-9, D-03) ────────────────────────────────
 // Shared by BOTH the getFaceted* $expose verbs AND the #filter slot props. They resolve a
-// column via table.getColumn(colId) (a table-core lookup — NEVER a string-built querySelector,
+// column via table.getColumn(columnId) (a table-core lookup — NEVER a string-built querySelector,
 // T-50-06 / the T-49-01 index-only discipline) and read table-core's CROSS-FILTERED faceted
 // values (default impl — reflects rows passing all OTHER active column filters, D-03). They
 // touch the reactive tick (`tick() < 0` guard) so the #filter slot props re-derive when an
@@ -8499,18 +8495,18 @@ const clearGrouping = () => {
 // column/table. NAMED to match the $expose verb exactly (the ExposedMethod.name shorthand
 // contract: an exposed verb lowers to `{ getFacetedUniqueValues }`, which must resolve to THIS
 // helper — the table-core factory was aliased to makeFacetedUniqueValues to free this name).
-const getFacetedUniqueValues = (colId: any) => {
+const getFacetedUniqueValues = (columnId: any) => {
   if (tick() < 0 || !table) return [];
-  const col = table.getColumn(colId);
+  const col = table.getColumn(columnId);
   if (!col || !col.getFacetedUniqueValues) return [];
   const map = col.getFacetedUniqueValues(); // Map<any, number>
   return map ? Array.from(map.keys()) : []; // KEYS only — counts deferred (D-03)
 };
 // getFacetedMinMaxValues: the column's [min, max] numeric range, or null when unavailable.
 // Named to match the $expose verb (same shorthand contract as getFacetedUniqueValues above).
-const getFacetedMinMaxValues = (colId: any) => {
+const getFacetedMinMaxValues = (columnId: any) => {
   if (tick() < 0 || !table) return null;
-  const col = table.getColumn(colId);
+  const col = table.getColumn(columnId);
   if (!col || !col.getFacetedMinMaxValues) return null;
   return col.getFacetedMinMaxValues() || null; // [number, number] | null
 };
@@ -8898,7 +8894,7 @@ onMounted(() => {
         // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
         const h = gridScrollEl ? gridScrollEl.clientHeight : 0;
         if (!h) {
-          console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set maxHeight or --rozie-data-table-max-height');
+          console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
         }
         // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
         // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
@@ -9046,7 +9042,7 @@ watch(() => [sorting.value, columnFilters.value, globalFilter.value, sortingDefa
   if (msg) liveAnnounce.value = msg;
 }, { flush: 'post' });
 
-defineExpose({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setRowsPerPage, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState } as DataTableHandle);
+defineExpose({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState } as DataTableHandle);
 </script>
 
 <style scoped>

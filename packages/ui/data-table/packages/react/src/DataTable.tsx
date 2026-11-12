@@ -232,13 +232,13 @@ interface DataTableProps {
   defaultRowSelection?: Record<string, any>;
   onRowSelectionChange?: (rowSelection: Record<string, any>) => void;
   /**
-   * `VisibilityState` — `{ [colId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
+   * `VisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
    */
   columnVisibility?: Record<string, any>;
   defaultColumnVisibility?: Record<string, any>;
   onColumnVisibilityChange?: (columnVisibility: Record<string, any>) => void;
   /**
-   * `ColumnSizingState` — `{ [colId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
+   * `ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
    */
   columnSizing?: Record<string, any>;
   defaultColumnSizing?: Record<string, any>;
@@ -295,10 +295,6 @@ interface DataTableProps {
    * Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today's behavior).
    */
   autoMeasure?: boolean;
-  /**
-   * A CSS length string bounding the `rdt-scroll` container when `virtual` is on (e.g. `'400px'`). Mirrored to the `--rozie-data-table-max-height` custom property; the prop wins, the token is the fallback.
-   */
-  maxHeight?: string;
   onActiveCellChange?: (payload: DataTableActiveCell) => void;
   onCellEditCommit?: (payload: DataTableCellEditCommitPayload) => void;
   onExpandChange?: (payload: ExpandedState) => void;
@@ -334,7 +330,7 @@ interface DataTableProps {
 }
 
 export interface DataTableHandle {
-  sortColumn: (colId: string, desc?: boolean) => void;
+  sortColumn: (columnId: string, desc?: boolean) => void;
   clearSorting: () => void;
   toggleRowExpanded: (rowId: string | number) => void;
   expandAll: () => void;
@@ -342,18 +338,18 @@ export interface DataTableHandle {
   getExpandedRows: () => any[];
   applyGrouping: (cols: string[]) => void;
   clearGrouping: () => void;
-  getFacetedUniqueValues: (colId: string) => any[];
-  getFacetedMinMaxValues: (colId: string) => [number, number] | null;
+  getFacetedUniqueValues: (columnId: string) => any[];
+  getFacetedMinMaxValues: (columnId: string) => [number, number] | null;
   getColumnDefs: () => ColumnDef<any, any>[];
   toggleAllRows: (value?: boolean) => void;
   clearSelection: () => void;
   getSelectedRows: () => any[];
   setPage: (idx: number) => void;
-  setRowsPerPage: (size: number) => void;
-  toggleColumnVisibility: (colId: string) => void;
+  setPageSize: (size: number) => void;
+  toggleColumnVisibility: (columnId: string) => void;
   applyColumnOrder: (order: string[]) => void;
   resetColumnSizing: () => void;
-  pinColumn: (colId: string, side: 'left' | 'right' | false) => void;
+  pinColumn: (columnId: string, side: 'left' | 'right' | false) => void;
   focusCell: (rowIndex: number, colIndex: number) => void;
   getActiveCell: () => DataTableActiveCell;
   clearActiveCell: () => void;
@@ -377,7 +373,7 @@ export interface DataTableHandle {
 const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable(_props: DataTableProps, ref): JSX.Element {
   const __ctx_data_table_columns = rozieContext("data-table:columns");
   const __defaultColumns = useState(() => (() => [])())[0];
-  const props: Omit<DataTableProps, 'columns' | 'selectionMode' | 'manual' | 'rowCount' | 'pageCount' | 'expandable' | 'getRowId' | 'getSubRows' | 'groupable' | 'stickyHeader' | 'columnLines' | 'interactionMode' | 'singleClickEdit' | 'undoable' | 'undoLimit' | 'holdView' | 'virtual' | 'estimateRowHeight' | 'autoMeasure' | 'maxHeight'> & { columns: any[]; selectionMode: string; manual: boolean; rowCount: (number) | null; pageCount: (number) | null; expandable: boolean; getRowId: ((...args: any[]) => any) | null; getSubRows: ((...args: any[]) => any) | null; groupable: boolean; stickyHeader: boolean; columnLines: boolean; interactionMode: string; singleClickEdit: boolean; undoable: boolean; undoLimit: number; holdView: boolean; virtual: boolean | string; estimateRowHeight: number; autoMeasure: boolean; maxHeight: string } = {
+  const props: Omit<DataTableProps, 'columns' | 'selectionMode' | 'manual' | 'rowCount' | 'pageCount' | 'expandable' | 'getRowId' | 'getSubRows' | 'groupable' | 'stickyHeader' | 'columnLines' | 'interactionMode' | 'singleClickEdit' | 'undoable' | 'undoLimit' | 'holdView' | 'virtual' | 'estimateRowHeight' | 'autoMeasure'> & { columns: any[]; selectionMode: string; manual: boolean; rowCount: (number) | null; pageCount: (number) | null; expandable: boolean; getRowId: ((...args: any[]) => any) | null; getSubRows: ((...args: any[]) => any) | null; groupable: boolean; stickyHeader: boolean; columnLines: boolean; interactionMode: string; singleClickEdit: boolean; undoable: boolean; undoLimit: number; holdView: boolean; virtual: boolean | string; estimateRowHeight: number; autoMeasure: boolean } = {
     ..._props,
     columns: _props.columns ?? __defaultColumns,
     selectionMode: _props.selectionMode ?? 'none',
@@ -398,7 +394,6 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     virtual: _props.virtual ?? false,
     estimateRowHeight: _props.estimateRowHeight ?? 40,
     autoMeasure: _props.autoMeasure ?? false,
-    maxHeight: _props.maxHeight ?? '',
   };
   const lastColumnSig = useRef('');
   const table = useRef<any>(null);
@@ -1380,7 +1375,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   }
 
   // ── columnVisibility slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──
-  // table-core hands VisibilityState = { [colId]: boolean }; write a FRESH object (never
+  // table-core hands VisibilityState = { [columnId]: boolean }; write a FRESH object (never
   // in-place key-set) + fire `visibility-change` REGARDLESS of binding.
   function writeColumnVisibility(next: any) {
     if (programmatic.current) return;
@@ -1392,7 +1387,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   }
 
   // ── columnSizing slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──────
-  // table-core hands ColumnSizingState = { [colId]: number }; the pointer-drag resize
+  // table-core hands ColumnSizingState = { [columnId]: number }; the pointer-drag resize
   // handle funnels a FRESH sizing object + fires `resize-change` REGARDLESS of binding.
   function writeColumnSizing(next: any) {
     if (programmatic.current) return;
@@ -3814,8 +3809,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // is dropped on ALL SIX targets, only the by-reference key survives → a
   // runtime ReferenceError at `defineExpose`/`useImperativeHandle`). Sorting verbs +
   // a fresh column-def readout, selection, pagination, and column-management verbs.
-  function sortColumn(colId: any, desc: any) {
-    if (table.current) table.current.getColumn(colId) && table.current.getColumn(colId).toggleSorting(desc, false);
+  function sortColumn(columnId: any, desc: any) {
+    if (table.current) table.current.getColumn(columnId) && table.current.getColumn(columnId).toggleSorting(desc, false);
   }
   function clearSorting() {
     if (table.current) table.current.resetSorting(true);
@@ -3838,13 +3833,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   function setPage(idx: any) {
     if (table.current) table.current.setPageIndex(idx);
   }
-  function setRowsPerPage(size: any) {
+  function setPageSize(size: any) {
     if (table.current) table.current.setPageSize(size);
   }
   // column-management verbs (req-8/9/10/11) — drive table-core so the funnels fire.
-  function toggleColumnVisibility(colId: any) {
+  function toggleColumnVisibility(columnId: any) {
     if (table.current) {
-      const c = table.current.getColumn(colId);
+      const c = table.current.getColumn(columnId);
       if (c && c.toggleVisibility) c.toggleVisibility();
     }
   }
@@ -3853,7 +3848,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // prop, and an $expose verb is PUBLIC-CONTRACT-PROTECTED from the React
   // deconfliction rename (ROZ524 — the rename target is the verb, which is
   // off-limits). So the public verb is `applyColumnOrder` (semantically: apply a
-  // new column order). The other set* verbs (setPage/setRowsPerPage) do NOT match
+  // new column order). The other set* verbs (setPage/setPageSize) do NOT match
   // any model prop's setter, so they are collision-free.
   function applyColumnOrder(order: any) {
     if (table.current) table.current.setColumnOrder(order);
@@ -3863,9 +3858,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   }
   // pinColumn: the verb that drives column.pin; distinct from the template handler
   // onPinColumn (no shadow — the deferred-items finding #4 collision check).
-  function pinColumn(colId: any, side: any) {
+  function pinColumn(columnId: any, side: any) {
     if (table.current) {
-      const c = table.current.getColumn(colId);
+      const c = table.current.getColumn(columnId);
       if (c && c.pin) c.pin(side);
     }
   }
@@ -8614,7 +8609,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   }
   // ── Faceted filtering read helpers (phase 50 reqs 8-9, D-03) ────────────────────────────────
   // Shared by BOTH the getFaceted* $expose verbs AND the #filter slot props. They resolve a
-  // column via table.getColumn(colId) (a table-core lookup — NEVER a string-built querySelector,
+  // column via table.getColumn(columnId) (a table-core lookup — NEVER a string-built querySelector,
   // T-50-06 / the T-49-01 index-only discipline) and read table-core's CROSS-FILTERED faceted
   // values (default impl — reflects rows passing all OTHER active column filters, D-03). They
   // touch the reactive tick (`tick() < 0` guard) so the #filter slot props re-derive when an
@@ -8626,18 +8621,18 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // column/table. NAMED to match the $expose verb exactly (the ExposedMethod.name shorthand
   // contract: an exposed verb lowers to `{ getFacetedUniqueValues }`, which must resolve to THIS
   // helper — the table-core factory was aliased to makeFacetedUniqueValues to free this name).
-  function getFacetedUniqueValues(colId: any) {
+  function getFacetedUniqueValues(columnId: any) {
     if (tick() < 0 || !table.current) return [];
-    const col = table.current.getColumn(colId);
+    const col = table.current.getColumn(columnId);
     if (!col || !col.getFacetedUniqueValues) return [];
     const map = col.getFacetedUniqueValues(); // Map<any, number>
     return map ? Array.from(map.keys()) : []; // KEYS only — counts deferred (D-03)
   }
   // getFacetedMinMaxValues: the column's [min, max] numeric range, or null when unavailable.
   // Named to match the $expose verb (same shorthand contract as getFacetedUniqueValues above).
-  function getFacetedMinMaxValues(colId: any) {
+  function getFacetedMinMaxValues(columnId: any) {
     if (tick() < 0 || !table.current) return null;
-    const col = table.current.getColumn(colId);
+    const col = table.current.getColumn(columnId);
     if (!col || !col.getFacetedMinMaxValues) return null;
     return col.getFacetedMinMaxValues() || null; // [number, number] | null
   }
@@ -9080,7 +9075,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
           // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
           const h = gridScrollEl.current ? gridScrollEl.current.clientHeight : 0;
           if (!h) {
-            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set maxHeight or --rozie-data-table-max-height');
+            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
           }
           // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
           // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
@@ -9219,9 +9214,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (msg) setLiveAnnounce(msg);
   }, [columnFilters, columnFiltersDefault, globalFilter, globalFilterDefault, sorting, sortingDefault]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const _rozieExposeRef = useRef({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setRowsPerPage, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState });
-  _rozieExposeRef.current = { sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setRowsPerPage, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState };
-  useImperativeHandle(ref, () => ({ sortColumn: (...args: Parameters<typeof sortColumn>): ReturnType<typeof sortColumn> => flushSync(() => _rozieExposeRef.current.sortColumn(...args)), clearSorting: (...args: Parameters<typeof clearSorting>): ReturnType<typeof clearSorting> => flushSync(() => _rozieExposeRef.current.clearSorting(...args)), toggleRowExpanded: (...args: Parameters<typeof toggleRowExpanded>): ReturnType<typeof toggleRowExpanded> => flushSync(() => _rozieExposeRef.current.toggleRowExpanded(...args)), expandAll: (...args: Parameters<typeof expandAll>): ReturnType<typeof expandAll> => flushSync(() => _rozieExposeRef.current.expandAll(...args)), collapseAll: (...args: Parameters<typeof collapseAll>): ReturnType<typeof collapseAll> => flushSync(() => _rozieExposeRef.current.collapseAll(...args)), getExpandedRows: (...args: Parameters<typeof getExpandedRows>): ReturnType<typeof getExpandedRows> => flushSync(() => _rozieExposeRef.current.getExpandedRows(...args)), applyGrouping: (...args: Parameters<typeof applyGrouping>): ReturnType<typeof applyGrouping> => flushSync(() => _rozieExposeRef.current.applyGrouping(...args)), clearGrouping: (...args: Parameters<typeof clearGrouping>): ReturnType<typeof clearGrouping> => flushSync(() => _rozieExposeRef.current.clearGrouping(...args)), getFacetedUniqueValues: (...args: Parameters<typeof getFacetedUniqueValues>): ReturnType<typeof getFacetedUniqueValues> => flushSync(() => _rozieExposeRef.current.getFacetedUniqueValues(...args)), getFacetedMinMaxValues: (...args: Parameters<typeof getFacetedMinMaxValues>): ReturnType<typeof getFacetedMinMaxValues> => flushSync(() => _rozieExposeRef.current.getFacetedMinMaxValues(...args)), getColumnDefs: (...args: Parameters<typeof getColumnDefs>): ReturnType<typeof getColumnDefs> => flushSync(() => _rozieExposeRef.current.getColumnDefs(...args)), toggleAllRows: (...args: Parameters<typeof toggleAllRows>): ReturnType<typeof toggleAllRows> => flushSync(() => _rozieExposeRef.current.toggleAllRows(...args)), clearSelection: (...args: Parameters<typeof clearSelection>): ReturnType<typeof clearSelection> => flushSync(() => _rozieExposeRef.current.clearSelection(...args)), getSelectedRows: (...args: Parameters<typeof getSelectedRows>): ReturnType<typeof getSelectedRows> => flushSync(() => _rozieExposeRef.current.getSelectedRows(...args)), setPage: (...args: Parameters<typeof setPage>): ReturnType<typeof setPage> => flushSync(() => _rozieExposeRef.current.setPage(...args)), setRowsPerPage: (...args: Parameters<typeof setRowsPerPage>): ReturnType<typeof setRowsPerPage> => flushSync(() => _rozieExposeRef.current.setRowsPerPage(...args)), toggleColumnVisibility: (...args: Parameters<typeof toggleColumnVisibility>): ReturnType<typeof toggleColumnVisibility> => flushSync(() => _rozieExposeRef.current.toggleColumnVisibility(...args)), applyColumnOrder: (...args: Parameters<typeof applyColumnOrder>): ReturnType<typeof applyColumnOrder> => flushSync(() => _rozieExposeRef.current.applyColumnOrder(...args)), resetColumnSizing: (...args: Parameters<typeof resetColumnSizing>): ReturnType<typeof resetColumnSizing> => flushSync(() => _rozieExposeRef.current.resetColumnSizing(...args)), pinColumn: (...args: Parameters<typeof pinColumn>): ReturnType<typeof pinColumn> => flushSync(() => _rozieExposeRef.current.pinColumn(...args)), focusCell: (...args: Parameters<typeof focusCell>): ReturnType<typeof focusCell> => flushSync(() => _rozieExposeRef.current.focusCell(...args)), getActiveCell: (...args: Parameters<typeof getActiveCell>): ReturnType<typeof getActiveCell> => flushSync(() => _rozieExposeRef.current.getActiveCell(...args)), clearActiveCell: (...args: Parameters<typeof clearActiveCell>): ReturnType<typeof clearActiveCell> => flushSync(() => _rozieExposeRef.current.clearActiveCell(...args)), scrollToRow: (...args: Parameters<typeof scrollToRow>): ReturnType<typeof scrollToRow> => flushSync(() => _rozieExposeRef.current.scrollToRow(...args)), getScrollElement: (...args: Parameters<typeof getScrollElement>): ReturnType<typeof getScrollElement> => flushSync(() => _rozieExposeRef.current.getScrollElement(...args)), getRowIndexRelativeToPage: (...args: Parameters<typeof getRowIndexRelativeToPage>): ReturnType<typeof getRowIndexRelativeToPage> => flushSync(() => _rozieExposeRef.current.getRowIndexRelativeToPage(...args)), editCell: (...args: Parameters<typeof editCell>): ReturnType<typeof editCell> => flushSync(() => _rozieExposeRef.current.editCell(...args)), commitEditing: (...args: Parameters<typeof commitEditing>): ReturnType<typeof commitEditing> => flushSync(() => _rozieExposeRef.current.commitEditing(...args)), editRow: (...args: Parameters<typeof editRow>): ReturnType<typeof editRow> => flushSync(() => _rozieExposeRef.current.editRow(...args)), getSelectedRange: (...args: Parameters<typeof getSelectedRange>): ReturnType<typeof getSelectedRange> => flushSync(() => _rozieExposeRef.current.getSelectedRange(...args)), cut: (...args: Parameters<typeof cut>): ReturnType<typeof cut> => flushSync(() => _rozieExposeRef.current.cut(...args)), undo: (...args: Parameters<typeof undo>): ReturnType<typeof undo> => flushSync(() => _rozieExposeRef.current.undo(...args)), redo: (...args: Parameters<typeof redo>): ReturnType<typeof redo> => flushSync(() => _rozieExposeRef.current.redo(...args)), canUndo: (...args: Parameters<typeof canUndo>): ReturnType<typeof canUndo> => flushSync(() => _rozieExposeRef.current.canUndo(...args)), canRedo: (...args: Parameters<typeof canRedo>): ReturnType<typeof canRedo> => flushSync(() => _rozieExposeRef.current.canRedo(...args)), clearHistory: (...args: Parameters<typeof clearHistory>): ReturnType<typeof clearHistory> => flushSync(() => _rozieExposeRef.current.clearHistory(...args)), refreshView: (...args: Parameters<typeof refreshView>): ReturnType<typeof refreshView> => flushSync(() => _rozieExposeRef.current.refreshView(...args)), getViewState: (...args: Parameters<typeof getViewState>): ReturnType<typeof getViewState> => flushSync(() => _rozieExposeRef.current.getViewState(...args)) }), []);
+  const _rozieExposeRef = useRef({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState });
+  _rozieExposeRef.current = { sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState };
+  useImperativeHandle(ref, () => ({ sortColumn: (...args: Parameters<typeof sortColumn>): ReturnType<typeof sortColumn> => flushSync(() => _rozieExposeRef.current.sortColumn(...args)), clearSorting: (...args: Parameters<typeof clearSorting>): ReturnType<typeof clearSorting> => flushSync(() => _rozieExposeRef.current.clearSorting(...args)), toggleRowExpanded: (...args: Parameters<typeof toggleRowExpanded>): ReturnType<typeof toggleRowExpanded> => flushSync(() => _rozieExposeRef.current.toggleRowExpanded(...args)), expandAll: (...args: Parameters<typeof expandAll>): ReturnType<typeof expandAll> => flushSync(() => _rozieExposeRef.current.expandAll(...args)), collapseAll: (...args: Parameters<typeof collapseAll>): ReturnType<typeof collapseAll> => flushSync(() => _rozieExposeRef.current.collapseAll(...args)), getExpandedRows: (...args: Parameters<typeof getExpandedRows>): ReturnType<typeof getExpandedRows> => flushSync(() => _rozieExposeRef.current.getExpandedRows(...args)), applyGrouping: (...args: Parameters<typeof applyGrouping>): ReturnType<typeof applyGrouping> => flushSync(() => _rozieExposeRef.current.applyGrouping(...args)), clearGrouping: (...args: Parameters<typeof clearGrouping>): ReturnType<typeof clearGrouping> => flushSync(() => _rozieExposeRef.current.clearGrouping(...args)), getFacetedUniqueValues: (...args: Parameters<typeof getFacetedUniqueValues>): ReturnType<typeof getFacetedUniqueValues> => flushSync(() => _rozieExposeRef.current.getFacetedUniqueValues(...args)), getFacetedMinMaxValues: (...args: Parameters<typeof getFacetedMinMaxValues>): ReturnType<typeof getFacetedMinMaxValues> => flushSync(() => _rozieExposeRef.current.getFacetedMinMaxValues(...args)), getColumnDefs: (...args: Parameters<typeof getColumnDefs>): ReturnType<typeof getColumnDefs> => flushSync(() => _rozieExposeRef.current.getColumnDefs(...args)), toggleAllRows: (...args: Parameters<typeof toggleAllRows>): ReturnType<typeof toggleAllRows> => flushSync(() => _rozieExposeRef.current.toggleAllRows(...args)), clearSelection: (...args: Parameters<typeof clearSelection>): ReturnType<typeof clearSelection> => flushSync(() => _rozieExposeRef.current.clearSelection(...args)), getSelectedRows: (...args: Parameters<typeof getSelectedRows>): ReturnType<typeof getSelectedRows> => flushSync(() => _rozieExposeRef.current.getSelectedRows(...args)), setPage: (...args: Parameters<typeof setPage>): ReturnType<typeof setPage> => flushSync(() => _rozieExposeRef.current.setPage(...args)), setPageSize: (...args: Parameters<typeof setPageSize>): ReturnType<typeof setPageSize> => flushSync(() => _rozieExposeRef.current.setPageSize(...args)), toggleColumnVisibility: (...args: Parameters<typeof toggleColumnVisibility>): ReturnType<typeof toggleColumnVisibility> => flushSync(() => _rozieExposeRef.current.toggleColumnVisibility(...args)), applyColumnOrder: (...args: Parameters<typeof applyColumnOrder>): ReturnType<typeof applyColumnOrder> => flushSync(() => _rozieExposeRef.current.applyColumnOrder(...args)), resetColumnSizing: (...args: Parameters<typeof resetColumnSizing>): ReturnType<typeof resetColumnSizing> => flushSync(() => _rozieExposeRef.current.resetColumnSizing(...args)), pinColumn: (...args: Parameters<typeof pinColumn>): ReturnType<typeof pinColumn> => flushSync(() => _rozieExposeRef.current.pinColumn(...args)), focusCell: (...args: Parameters<typeof focusCell>): ReturnType<typeof focusCell> => flushSync(() => _rozieExposeRef.current.focusCell(...args)), getActiveCell: (...args: Parameters<typeof getActiveCell>): ReturnType<typeof getActiveCell> => flushSync(() => _rozieExposeRef.current.getActiveCell(...args)), clearActiveCell: (...args: Parameters<typeof clearActiveCell>): ReturnType<typeof clearActiveCell> => flushSync(() => _rozieExposeRef.current.clearActiveCell(...args)), scrollToRow: (...args: Parameters<typeof scrollToRow>): ReturnType<typeof scrollToRow> => flushSync(() => _rozieExposeRef.current.scrollToRow(...args)), getScrollElement: (...args: Parameters<typeof getScrollElement>): ReturnType<typeof getScrollElement> => flushSync(() => _rozieExposeRef.current.getScrollElement(...args)), getRowIndexRelativeToPage: (...args: Parameters<typeof getRowIndexRelativeToPage>): ReturnType<typeof getRowIndexRelativeToPage> => flushSync(() => _rozieExposeRef.current.getRowIndexRelativeToPage(...args)), editCell: (...args: Parameters<typeof editCell>): ReturnType<typeof editCell> => flushSync(() => _rozieExposeRef.current.editCell(...args)), commitEditing: (...args: Parameters<typeof commitEditing>): ReturnType<typeof commitEditing> => flushSync(() => _rozieExposeRef.current.commitEditing(...args)), editRow: (...args: Parameters<typeof editRow>): ReturnType<typeof editRow> => flushSync(() => _rozieExposeRef.current.editRow(...args)), getSelectedRange: (...args: Parameters<typeof getSelectedRange>): ReturnType<typeof getSelectedRange> => flushSync(() => _rozieExposeRef.current.getSelectedRange(...args)), cut: (...args: Parameters<typeof cut>): ReturnType<typeof cut> => flushSync(() => _rozieExposeRef.current.cut(...args)), undo: (...args: Parameters<typeof undo>): ReturnType<typeof undo> => flushSync(() => _rozieExposeRef.current.undo(...args)), redo: (...args: Parameters<typeof redo>): ReturnType<typeof redo> => flushSync(() => _rozieExposeRef.current.redo(...args)), canUndo: (...args: Parameters<typeof canUndo>): ReturnType<typeof canUndo> => flushSync(() => _rozieExposeRef.current.canUndo(...args)), canRedo: (...args: Parameters<typeof canRedo>): ReturnType<typeof canRedo> => flushSync(() => _rozieExposeRef.current.canRedo(...args)), clearHistory: (...args: Parameters<typeof clearHistory>): ReturnType<typeof clearHistory> => flushSync(() => _rozieExposeRef.current.clearHistory(...args)), refreshView: (...args: Parameters<typeof refreshView>): ReturnType<typeof refreshView> => flushSync(() => _rozieExposeRef.current.refreshView(...args)), getViewState: (...args: Parameters<typeof getViewState>): ReturnType<typeof getViewState> => flushSync(() => _rozieExposeRef.current.getViewState(...args)) }), []);
 
   return (
     <__ctx_data_table_columns.Provider value={{
@@ -9275,7 +9270,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
 
     {!!(props.groupable) && <div className={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
       {(props.renderGroupBar ?? props.slots?.['groupBar']) ? ((props.renderGroupBar ?? props.slots?.['groupBar']) as Function)({ grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping, clearGrouping }) : groupingKeys().map((gk) => <span key={gk} className={"rdt-group-token"} data-group-token="" data-rozie-s-d5dcab4c="">{rozieDisplay(gk)}</span>)}
-    </div>}{(isWindowed()) ? <div className={"rdt-scroll"} style={parseInlineStyle(rowsWindowed() && props.maxHeight ? 'max-height:' + props.maxHeight + ';overflow:auto;--rozie-data-table-max-height:' + props.maxHeight : 'overflow:auto')} data-rozie-s-d5dcab4c="">
+    </div>}{(isWindowed()) ? <div className={"rdt-scroll"} style={{ overflow: "auto" }} data-rozie-s-d5dcab4c="">
     <table className={clsx("rozie-data-table", { "rdt-sticky": props.stickyHeader, "rdt-col-windowed": colsWindowed(), "rdt-column-lines": props.columnLines })} role={rozieAttr(tableRole())} aria-rowcount={gridAriaRowCount()} aria-colcount={gridAriaColCount()} onKeyDown={($event) => { onGridKeyDown($event); }} onFocus={($event) => { syncActiveFromEvent($event); }} onBlur={($event) => { onGridFocusOut($event); }} onMouseDown={($event) => { onGridMouseDown($event); }} onDoubleClick={($event) => { onGridDblClick($event); }} onClick={($event) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
       <thead className={"rdt-thead"} role="rowgroup" data-rozie-s-d5dcab4c="">
         {headerGroups.map((hg, hgLevel) => <tr key={hg.id} className={"rdt-tr"} role="row" aria-rowindex={hgLevel + 1} data-rozie-s-d5dcab4c="">
