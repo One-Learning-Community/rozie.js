@@ -341,7 +341,9 @@ __rozieInjectStyle('DataTable-d5dcab4c', `[data-rozie-s-d5dcab4c]:host {
 .rozie-data-table[data-rozie-s-d5dcab4c] .rdt-empty-cell[data-rozie-s-d5dcab4c] {
   padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
   text-align: center;
-  opacity: var(--rdt-sort-ind-opacity, 0.7);
+  /* A literal, not a token: the muted look is the text's own, not a themeable surface. Hosts
+     restyle the content through the #empty slot. */
+  opacity: 0.7;
   border: 0;
   border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
 }
@@ -359,7 +361,8 @@ __rozieInjectStyle('DataTable-d5dcab4c', `[data-rozie-s-d5dcab4c]:host {
 .rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-th[data-rozie-s-d5dcab4c],
 .rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-td[data-rozie-s-d5dcab4c],
 .rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-filter-cell[data-rozie-s-d5dcab4c],
-.rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-detail-cell[data-rozie-s-d5dcab4c] {
+.rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-detail-cell[data-rozie-s-d5dcab4c],
+.rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-empty-cell[data-rozie-s-d5dcab4c] {
   border-inline-end: var(--rdt-column-border, 1px solid rgba(0, 0, 0, 0.08));
 }
 .rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] tr[data-rozie-s-d5dcab4c] > [data-rozie-s-d5dcab4c]:first-child:not(.rdt-col-spacer[data-rozie-s-d5dcab4c]),
@@ -2753,8 +2756,40 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function onColumnVisibilityChangeCb(updater: any) {
     writeColumnVisibility(applyUpdater(updater, currentState().columnVisibility));
   }
+  // Surface freeze §10: a resize drag writes table-core's RAW size (start + pointer delta) into
+  // columnSizing, which can run past a column's minWidth/maxWidth. getSize() clamps what renders,
+  // so without this the model and `resize-change` would report e.g. 420 for a column drawn at 160.
+  // Clamp each entry the TABLE writes to the column's resolved minSize / maxSize (table-core's
+  // own bounds: columnDef.minSize ?? 20, columnDef.maxSize ?? unbounded). Only this funnel —
+  // table-originated updaters — clamps; a consumer's incoming model value is never rewritten
+  // (it still renders clamped through getSize()).
+  function clampColumnSizing(sizing: any) {
+    if (!table || !sizing || typeof sizing !== 'object') return sizing;
+    let out = sizing;
+    // Leaf-column lookup without table.getColumn(), which console.errors on an unknown id (a
+    // sizing entry can outlive its column).
+    const byId = Object.create(null);
+    for (const c of table.getAllLeafColumns() as any) byId[c.id] = c;
+    for (const id of Object.keys(sizing) as any) {
+      const v = sizing[id];
+      if (typeof v !== 'number') continue;
+      const col = byId[id];
+      const def = col ? col.columnDef : null;
+      if (!def) continue;
+      const min = typeof def.minSize === 'number' ? def.minSize : 20;
+      const max = typeof def.maxSize === 'number' ? def.maxSize : Infinity;
+      const c = Math.min(Math.max(v, min), max);
+      if (c !== v) {
+        if (out === sizing) out = {
+          ...sizing
+        };
+        out[id] = c;
+      }
+    }
+    return out;
+  }
   function onColumnSizingChangeCb(updater: any) {
-    writeColumnSizing(applyUpdater(updater, currentState().columnSizing));
+    writeColumnSizing(clampColumnSizing(applyUpdater(updater, currentState().columnSizing)));
   }
   function onColumnOrderChangeCb(updater: any) {
     writeColumnOrder(applyUpdater(updater, currentState().columnOrder));
@@ -4796,13 +4831,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
   // string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
   // and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
-  // display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
-  // catches a throw and normalises the string / array / object return.
-  function rowClassFor(row: any, absIndex: any) {
+  // display-order index: the windowed body passes wr.vi.index (already absolute); the non-virtual
+  // body passes nothing and it is computed here — AFTER the `typeof fn` guard, so a table without
+  // rowClass pays no per-row indexOf. helpers/rowClass catches a throw and normalises the
+  // string / array / object return.
+  function rowClassFor(row: any, absIndex: number | null = null) {
     const fn = local.rowClass;
     if (typeof fn !== 'function' || !row) return '';
     if (rowIsGrouped(row) || rowIsLazyPlaceholder(row)) return '';
-    return callRowClass(fn, row.original, absIndex);
+    return callRowClass(fn, row.original, absIndex != null ? absIndex : absRowIndexOf(row));
   }
   // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
   // predicate — a group-header row is a SYNTHETIC row whose `original` is table-core's
@@ -5497,8 +5534,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function headerRowCount() {
     return (headerGroups() || []).length;
   }
+  // Surface freeze §10: the empty-state row renders when no body row survives the filters and
+  // `loading` is off. It is a real row to assistive tech, so it carries aria-rowindex
+  // (headerRowCount() + 1) and counts toward aria-rowcount while it renders.
+  function emptyRowShown() {
+    return bodyRowCount() === 0 && !local.loading;
+  }
   function gridAriaRowCount() {
-    return headerRowCount() + totalRowCount();
+    return headerRowCount() + totalRowCount() + (emptyRowShown() ? 1 : 0);
   }
   // Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
   // paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body
@@ -10037,7 +10080,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       <tbody class={"rdt-tbody"} role="rowgroup" data-rozie-s-d5dcab4c="">
         
         <Key each={rows() as readonly any[]} by={(row) => row.id}>{(row) => <>
-        <tr class={"rdt-tr" + " " + rozieClass([{ 'rdt-group-header': rowIsGrouped(row()) }, rowClassFor(row(), absRowIndexOf(row()))])} role="row" data-depth={rozieAttr(row().depth)} aria-rowindex={rozieAttr(bodyAriaRowIndex(row()))} data-group-header={rozieAttr(rowIsGrouped(row()) ? row().id : null)} data-group-leaf={rozieAttr(groupingActive() && !rowIsGrouped(row()) ? row().id : null)} aria-expanded={(rowIsGrouped(row()) ? !!rowIsExpanded(row()) : null) ?? undefined} aria-selected={(local.selectionMode !== 'none' ? !!rowIsSelected(row()) : null) ?? undefined} aria-level={rozieAttr(groupingActive() ? row().depth + 1 : null)} data-rozie-s-d5dcab4c="">
+        <tr class={"rdt-tr" + " " + rozieClass([{ 'rdt-group-header': rowIsGrouped(row()) }, rowClassFor(row())])} role="row" data-depth={rozieAttr(row().depth)} aria-rowindex={rozieAttr(bodyAriaRowIndex(row()))} data-group-header={rozieAttr(rowIsGrouped(row()) ? row().id : null)} data-group-leaf={rozieAttr(groupingActive() && !rowIsGrouped(row()) ? row().id : null)} aria-expanded={(rowIsGrouped(row()) ? !!rowIsExpanded(row()) : null) ?? undefined} aria-selected={(local.selectionMode !== 'none' ? !!rowIsSelected(row()) : null) ?? undefined} aria-level={rozieAttr(groupingActive() ? row().depth + 1 : null)} data-rozie-s-d5dcab4c="">
           <Key each={visibleCellsFor(row()) as readonly any[]} by={(cell) => cell.id}>{(cell) => <td class={"rdt-td" + " " + rozieClass({ 'rdt-select-td': isSelectColumn(cell().column.id), 'rdt-expander-td': isExpanderColumn(cell().column.id), 'rdt-pinned': columnPinSide(cell().column.id) !== '', 'rdt-in-range': inRange(rowIndexOf(row()), colIndexOf(row(), cell())), 'rdt-cell-active': isActiveCell(String(rowIndexOf(row())), colIndexOf(row(), cell())) })} role={rozieAttr(cellRole())} data-col={rozieAttr(cell().column.id)} data-grid-cell="" data-row={rozieAttr(rowIndexOf(row()))} data-col-index={rozieAttr(colIndexOf(row(), cell()))} tabIndex={rozieAttr(cellTabindex(String(rowIndexOf(row())), colIndexOf(row(), cell())))} style={parseInlineStyle(bodyCellStyle(row(), cell().column.id))} aria-invalid={rozieAttr(cellAriaInvalid(rowIndexOf(row()), colIndexOf(row(), cell())))} aria-colindex={rozieAttr(colIndexOf(row(), cell()) + 1)} aria-selected={(inRange(rowIndexOf(row()), colIndexOf(row(), cell())) ? 'true' : null) ?? undefined} data-in-range={rozieAttr(inRange(rowIndexOf(row()), colIndexOf(row(), cell())) ? 'true' : null)} data-agg-cell={rozieAttr(cellIsAggregated(cell()) ? cell().column.id : null)} data-rozie-s-d5dcab4c="">
             
             {<Show when={isExpanderColumn(cell().column.id)} fallback={<Show when={isSelectColumn(cell().column.id)} fallback={<Show when={cellIsGrouped(cell())} fallback={<Show when={isEditing(rowIndexOf(row()), colIndexOf(row(), cell()))} fallback={<Show when={cellIsPlaceholder(cell())} fallback={<span class={"rdt-cell-value"} data-rozie-s-d5dcab4c="">
@@ -10065,7 +10108,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
           </td>
         </tr></Show>}</>}</Key>
         
-        {<Show when={bodyRowCount() === 0 && !local.loading}><tr class={"rdt-empty"} role="row" data-rozie-s-d5dcab4c="">
+        {<Show when={emptyRowShown()}><tr class={"rdt-empty"} role="row" aria-rowindex={rozieAttr(headerRowCount() + 1)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-empty-cell"} role={rozieAttr(cellRole())} colSpan={rozieAttr(visibleColCount())} data-rozie-s-d5dcab4c="">
             {(_props.emptySlot ?? _props.slots?.['empty']?.({})) ?? rozieDisplay(labelsFor().empty)}
           </td>
@@ -10146,7 +10189,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
           </td>
         </tr></Show>}</>}</Key>
         
-        {<Show when={bodyRowCount() === 0 && !local.loading}><tr class={"rdt-empty"} role="row" data-rozie-s-d5dcab4c="">
+        {<Show when={emptyRowShown()}><tr class={"rdt-empty"} role="row" aria-rowindex={rozieAttr(headerRowCount() + 1)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-empty-cell"} role={rozieAttr(cellRole())} colSpan={rozieAttr(windowedColSpan())} data-rozie-s-d5dcab4c="">
             {(_props.emptySlot ?? _props.slots?.['empty']?.({})) ?? rozieDisplay(labelsFor().empty)}
           </td>

@@ -122,7 +122,7 @@
       </td>
     </tr></template>
     
-    <tr v-if="bodyRowCount() === 0 && !props.loading" class="rdt-empty" role="row">
+    <tr v-if="emptyRowShown()" class="rdt-empty" role="row" :aria-rowindex="headerRowCount() + 1">
       <td class="rdt-empty-cell" :role="cellRole()" :colspan="(windowedColSpan()) ?? undefined">
         <slot name="empty">{{ labelsFor().empty }}</slot>
       </td>
@@ -178,7 +178,7 @@
   <tbody class="rdt-tbody" role="rowgroup">
     
     <template v-for="row in rows" :key="row.id">
-    <tr :class="['rdt-tr', [{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row, absRowIndexOf(row))]]" role="row" :data-depth="row.depth" :aria-rowindex="(bodyAriaRowIndex(row)) ?? undefined" :data-group-header="rowIsGrouped(row) ? row.id : undefined" :data-group-leaf="groupingActive() && !rowIsGrouped(row) ? row.id : undefined" :aria-expanded="(rowIsGrouped(row) ? !!rowIsExpanded(row) : undefined) ?? undefined" :aria-selected="(props.selectionMode !== 'none' ? !!rowIsSelected(row) : undefined) ?? undefined" :aria-level="(groupingActive() ? row.depth + 1 : undefined) ?? undefined">
+    <tr :class="['rdt-tr', [{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row)]]" role="row" :data-depth="row.depth" :aria-rowindex="(bodyAriaRowIndex(row)) ?? undefined" :data-group-header="rowIsGrouped(row) ? row.id : undefined" :data-group-leaf="groupingActive() && !rowIsGrouped(row) ? row.id : undefined" :aria-expanded="(rowIsGrouped(row) ? !!rowIsExpanded(row) : undefined) ?? undefined" :aria-selected="(props.selectionMode !== 'none' ? !!rowIsSelected(row) : undefined) ?? undefined" :aria-level="(groupingActive() ? row.depth + 1 : undefined) ?? undefined">
       <td v-for="cell in visibleCellsFor(row)" :key="cell.id" :class="['rdt-td', { 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(rowIndexOf(row), colIndexOf(row, cell)), 'rdt-cell-active': isActiveCell(String(rowIndexOf(row)), colIndexOf(row, cell)) }]" :role="cellRole()" :data-col="cell.column.id" data-grid-cell="" :data-row="rowIndexOf(row)" :data-col-index="colIndexOf(row, cell)" :tabindex="(cellTabindex(String(rowIndexOf(row)), colIndexOf(row, cell))) ?? undefined" :style="bodyCellStyle(row, cell.column.id)" :aria-invalid="(cellAriaInvalid(rowIndexOf(row), colIndexOf(row, cell))) ?? undefined" :aria-colindex="colIndexOf(row, cell) + 1" :aria-selected="(inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : undefined) ?? undefined" :data-in-range="inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : undefined" :data-agg-cell="cellIsAggregated(cell) ? cell.column.id : undefined">
         
         <span v-if="isExpanderColumn(cell.column.id)" style="display:contents">
@@ -216,7 +216,7 @@
       </td>
     </tr></template>
     
-    <tr v-if="bodyRowCount() === 0 && !props.loading" class="rdt-empty" role="row">
+    <tr v-if="emptyRowShown()" class="rdt-empty" role="row" :aria-rowindex="headerRowCount() + 1">
       <td class="rdt-empty-cell" :role="cellRole()" :colspan="(visibleColCount()) ?? undefined">
         <slot name="empty">{{ labelsFor().empty }}</slot>
       </td>
@@ -1980,8 +1980,40 @@ const onRowSelectionChangeCb = (updater: any) => {
 const onColumnVisibilityChangeCb = (updater: any) => {
   writeColumnVisibility(applyUpdater(updater, currentState().columnVisibility));
 };
+// Surface freeze §10: a resize drag writes table-core's RAW size (start + pointer delta) into
+// columnSizing, which can run past a column's minWidth/maxWidth. getSize() clamps what renders,
+// so without this the model and `resize-change` would report e.g. 420 for a column drawn at 160.
+// Clamp each entry the TABLE writes to the column's resolved minSize / maxSize (table-core's
+// own bounds: columnDef.minSize ?? 20, columnDef.maxSize ?? unbounded). Only this funnel —
+// table-originated updaters — clamps; a consumer's incoming model value is never rewritten
+// (it still renders clamped through getSize()).
+const clampColumnSizing = (sizing: any) => {
+  if (!table || !sizing || typeof sizing !== 'object') return sizing;
+  let out = sizing;
+  // Leaf-column lookup without table.getColumn(), which console.errors on an unknown id (a
+  // sizing entry can outlive its column).
+  const byId = Object.create(null);
+  for (const c of table.getAllLeafColumns() as any) byId[c.id] = c;
+  for (const id of Object.keys(sizing) as any) {
+    const v = sizing[id];
+    if (typeof v !== 'number') continue;
+    const col = byId[id];
+    const def = col ? col.columnDef : null;
+    if (!def) continue;
+    const min = typeof def.minSize === 'number' ? def.minSize : 20;
+    const max = typeof def.maxSize === 'number' ? def.maxSize : Infinity;
+    const c = Math.min(Math.max(v, min), max);
+    if (c !== v) {
+      if (out === sizing) out = {
+        ...sizing
+      };
+      out[id] = c;
+    }
+  }
+  return out;
+};
 const onColumnSizingChangeCb = (updater: any) => {
-  writeColumnSizing(applyUpdater(updater, currentState().columnSizing));
+  writeColumnSizing(clampColumnSizing(applyUpdater(updater, currentState().columnSizing)));
 };
 const onColumnOrderChangeCb = (updater: any) => {
   writeColumnOrder(applyUpdater(updater, currentState().columnOrder));
@@ -3926,13 +3958,15 @@ const rowIsGrouped = (row: any) => !!(tick() >= 0 && row && row.getIsGrouped && 
 // rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
 // string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
 // and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
-// display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
-// catches a throw and normalises the string / array / object return.
-const rowClassFor = (row: any, absIndex: any) => {
+// display-order index: the windowed body passes wr.vi.index (already absolute); the non-virtual
+// body passes nothing and it is computed here — AFTER the `typeof fn` guard, so a table without
+// rowClass pays no per-row indexOf. helpers/rowClass catches a throw and normalises the
+// string / array / object return.
+const rowClassFor = (row: any, absIndex: number | null = null) => {
   const fn = props.rowClass;
   if (typeof fn !== 'function' || !row) return '';
   if (rowIsGrouped(row) || rowIsLazyPlaceholder(row)) return '';
-  return callRowClass(fn, row.original, absIndex);
+  return callRowClass(fn, row.original, absIndex != null ? absIndex : absRowIndexOf(row));
 };
 // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
 // predicate — a group-header row is a SYNTHETIC row whose `original` is table-core's
@@ -4560,7 +4594,11 @@ const totalRowCount = () => {
 // latter collide with the inherited HTMLElement.ariaRowCount / .ariaRowIndex reflected properties
 // on Lit (TS2416 — the same inherited-DOM-member collision class as totalRowCount's rename note).
 const headerRowCount = () => (headerGroups.value || []).length;
-const gridAriaRowCount = () => headerRowCount() + totalRowCount();
+// Surface freeze §10: the empty-state row renders when no body row survives the filters and
+// `loading` is off. It is a real row to assistive tech, so it carries aria-rowindex
+// (headerRowCount() + 1) and counts toward aria-rowcount while it renders.
+const emptyRowShown = () => bodyRowCount() === 0 && !props.loading;
+const gridAriaRowCount = () => headerRowCount() + totalRowCount() + (emptyRowShown() ? 1 : 0);
 // Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
 // paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body
 // $data.rows is only the page slice, so a data row's ABSOLUTE index = its page-relative
@@ -9492,7 +9530,9 @@ defineExpose({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseA
 .rozie-data-table .rdt-empty-cell {
   padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
   text-align: center;
-  opacity: var(--rdt-sort-ind-opacity, 0.7);
+  /* A literal, not a token: the muted look is the text's own, not a themeable surface. Hosts
+     restyle the content through the #empty slot. */
+  opacity: 0.7;
   border: 0;
   border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
 }
@@ -9510,7 +9550,8 @@ defineExpose({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseA
 .rozie-data-table.rdt-column-lines .rdt-th,
 .rozie-data-table.rdt-column-lines .rdt-td,
 .rozie-data-table.rdt-column-lines .rdt-filter-cell,
-.rozie-data-table.rdt-column-lines .rdt-detail-cell {
+.rozie-data-table.rdt-column-lines .rdt-detail-cell,
+.rozie-data-table.rdt-column-lines .rdt-empty-cell {
   border-inline-end: var(--rdt-column-border, 1px solid rgba(0, 0, 0, 0.08));
 }
 .rozie-data-table.rdt-column-lines tr > :first-child:not(.rdt-col-spacer),

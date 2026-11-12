@@ -717,8 +717,8 @@ interface EditorCtx {
     }
     }
         
-        @if (bodyRowCount() === 0 && !loading()) {
-    <tr class="rdt-empty" role="row">
+        @if (emptyRowShown()) {
+    <tr class="rdt-empty" role="row" [attr.aria-rowindex]="rozieAttr(headerRowCount() + 1)">
           <td class="rdt-empty-cell" [attr.role]="rozieAttr(cellRole())" [attr.colspan]="rozieAttr(windowedColSpan())">
             @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])" />
@@ -852,7 +852,7 @@ interface EditorCtx {
         
         @for (row of rows(); track row.id) {
 
-        <tr class="rdt-tr" [ngClass]="rozieClass([{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row, absRowIndexOf(row))])" role="row" [attr.data-depth]="rozieAttr(row.depth)" [attr.aria-rowindex]="rozieAttr(bodyAriaRowIndex(row))" [attr.data-group-header]="rozieAttr(rowIsGrouped(row) ? row.id : null)" [attr.data-group-leaf]="rozieAttr(groupingActive() && !rowIsGrouped(row) ? row.id : null)" [attr.aria-expanded]="rozieAttr(rowIsGrouped(row) ? !!rowIsExpanded(row) : null)" [attr.aria-selected]="rozieAttr(selectionMode() !== 'none' ? !!rowIsSelected(row) : null)" [attr.aria-level]="rozieAttr(groupingActive() ? row.depth + 1 : null)">
+        <tr class="rdt-tr" [ngClass]="rozieClass([{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row)])" role="row" [attr.data-depth]="rozieAttr(row.depth)" [attr.aria-rowindex]="rozieAttr(bodyAriaRowIndex(row))" [attr.data-group-header]="rozieAttr(rowIsGrouped(row) ? row.id : null)" [attr.data-group-leaf]="rozieAttr(groupingActive() && !rowIsGrouped(row) ? row.id : null)" [attr.aria-expanded]="rozieAttr(rowIsGrouped(row) ? !!rowIsExpanded(row) : null)" [attr.aria-selected]="rozieAttr(selectionMode() !== 'none' ? !!rowIsSelected(row) : null)" [attr.aria-level]="rozieAttr(groupingActive() ? row.depth + 1 : null)">
           @for (cell of visibleCellsFor(row); track cell.id) {
     <td class="rdt-td" [ngClass]="{ 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(rowIndexOf(row), colIndexOf(row, cell)), 'rdt-cell-active': isActiveCell(String(rowIndexOf(row)), colIndexOf(row, cell)) }" [attr.role]="rozieAttr(cellRole())" [attr.data-col]="rozieAttr(cell.column.id)" data-grid-cell="" [attr.data-row]="rozieAttr(rowIndexOf(row))" [attr.data-col-index]="rozieAttr(colIndexOf(row, cell))" [attr.tabindex]="rozieAttr(cellTabindex(String(rowIndexOf(row)), colIndexOf(row, cell)))" [style]="bodyCellStyle(row, cell.column.id)" [attr.aria-invalid]="rozieAttr(cellAriaInvalid(rowIndexOf(row), colIndexOf(row, cell)))" [attr.aria-colindex]="rozieAttr(colIndexOf(row, cell) + 1)" [attr.aria-selected]="rozieAttr(inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : null)" [attr.data-in-range]="rozieAttr(inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : null)" [attr.data-agg-cell]="rozieAttr(cellIsAggregated(cell) ? cell.column.id : null)">
             
@@ -953,8 +953,8 @@ interface EditorCtx {
     }
     }
         
-        @if (bodyRowCount() === 0 && !loading()) {
-    <tr class="rdt-empty" role="row">
+        @if (emptyRowShown()) {
+    <tr class="rdt-empty" role="row" [attr.aria-rowindex]="rozieAttr(headerRowCount() + 1)">
           <td class="rdt-empty-cell" [attr.role]="rozieAttr(cellRole())" [attr.colspan]="rozieAttr(visibleColCount())">
             @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])" />
@@ -1092,7 +1092,9 @@ interface EditorCtx {
     .rozie-data-table .rdt-empty-cell {
       padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
       text-align: center;
-      opacity: var(--rdt-sort-ind-opacity, 0.7);
+      /* A literal, not a token: the muted look is the text's own, not a themeable surface. Hosts
+         restyle the content through the #empty slot. */
+      opacity: 0.7;
       border: 0;
       border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
     }
@@ -1110,7 +1112,8 @@ interface EditorCtx {
     .rozie-data-table.rdt-column-lines .rdt-th,
     .rozie-data-table.rdt-column-lines .rdt-td,
     .rozie-data-table.rdt-column-lines .rdt-filter-cell,
-    .rozie-data-table.rdt-column-lines .rdt-detail-cell {
+    .rozie-data-table.rdt-column-lines .rdt-detail-cell,
+    .rozie-data-table.rdt-column-lines .rdt-empty-cell {
       border-inline-end: var(--rdt-column-border, 1px solid rgba(0, 0, 0, 0.08));
     }
     .rozie-data-table.rdt-column-lines tr > :first-child:not(.rdt-col-spacer),
@@ -3522,8 +3525,40 @@ export class DataTable {
   onColumnVisibilityChangeCb = (updater: any) => {
     this.writeColumnVisibility(applyUpdater(updater, this.currentState().columnVisibility));
   };
+  // Surface freeze §10: a resize drag writes table-core's RAW size (start + pointer delta) into
+  // columnSizing, which can run past a column's minWidth/maxWidth. getSize() clamps what renders,
+  // so without this the model and `resize-change` would report e.g. 420 for a column drawn at 160.
+  // Clamp each entry the TABLE writes to the column's resolved minSize / maxSize (table-core's
+  // own bounds: columnDef.minSize ?? 20, columnDef.maxSize ?? unbounded). Only this funnel —
+  // table-originated updaters — clamps; a consumer's incoming model value is never rewritten
+  // (it still renders clamped through getSize()).
+  clampColumnSizing = (sizing: any) => {
+    if (!this.table || !sizing || typeof sizing !== 'object') return sizing;
+    let out = sizing;
+    // Leaf-column lookup without table.getColumn(), which console.errors on an unknown id (a
+    // sizing entry can outlive its column).
+    const byId = Object.create(null);
+    for (const c of this.table.getAllLeafColumns() as any) byId[c.id] = c;
+    for (const id of Object.keys(sizing) as any) {
+      const v = sizing[id];
+      if (typeof v !== 'number') continue;
+      const col = byId[id];
+      const def = col ? col.columnDef : null;
+      if (!def) continue;
+      const min = typeof def.minSize === 'number' ? def.minSize : 20;
+      const max = typeof def.maxSize === 'number' ? def.maxSize : Infinity;
+      const c = Math.min(Math.max(v, min), max);
+      if (c !== v) {
+        if (out === sizing) out = {
+          ...sizing
+        };
+        out[id] = c;
+      }
+    }
+    return out;
+  };
   onColumnSizingChangeCb = (updater: any) => {
-    this.writeColumnSizing(applyUpdater(updater, this.currentState().columnSizing));
+    this.writeColumnSizing(this.clampColumnSizing(applyUpdater(updater, this.currentState().columnSizing)));
   };
   onColumnOrderChangeCb = (updater: any) => {
     this.writeColumnOrder(applyUpdater(updater, this.currentState().columnOrder));
@@ -5472,13 +5507,15 @@ export class DataTable {
   // rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
   // string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
   // and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
-  // display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
-  // catches a throw and normalises the string / array / object return.
-  rowClassFor = (row: any, absIndex: any) => {
+  // display-order index: the windowed body passes wr.vi.index (already absolute); the non-virtual
+  // body passes nothing and it is computed here — AFTER the `typeof fn` guard, so a table without
+  // rowClass pays no per-row indexOf. helpers/rowClass catches a throw and normalises the
+  // string / array / object return.
+  rowClassFor = (row: any, absIndex: number | null = null) => {
     const fn = this.rowClass();
     if (typeof fn !== 'function' || !row) return '';
     if (this.rowIsGrouped(row) || this.rowIsLazyPlaceholder(row)) return '';
-    return callRowClass(fn, row.original, absIndex);
+    return callRowClass(fn, row.original, absIndex != null ? absIndex : this.absRowIndexOf(row));
   };
   // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
   // predicate — a group-header row is a SYNTHETIC row whose `original` is table-core's
@@ -6104,7 +6141,11 @@ export class DataTable {
   // latter collide with the inherited HTMLElement.ariaRowCount / .ariaRowIndex reflected properties
   // on Lit (TS2416 — the same inherited-DOM-member collision class as totalRowCount's rename note).
   headerRowCount = () => (this.headerGroups() || []).length;
-  gridAriaRowCount = () => this.headerRowCount() + this.totalRowCount();
+  // Surface freeze §10: the empty-state row renders when no body row survives the filters and
+  // `loading` is off. It is a real row to assistive tech, so it carries aria-rowindex
+  // (headerRowCount() + 1) and counts toward aria-rowcount while it renders.
+  emptyRowShown = () => this.bodyRowCount() === 0 && !this.loading();
+  gridAriaRowCount = () => this.headerRowCount() + this.totalRowCount() + (this.emptyRowShown() ? 1 : 0);
   // Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
   // paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body
   // $data.rows is only the page slice, so a data row's ABSOLUTE index = its page-relative

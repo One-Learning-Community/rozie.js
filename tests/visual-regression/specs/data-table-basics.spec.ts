@@ -60,6 +60,10 @@ async function expectEmptyRow(scope: Locator, text: string) {
   await expect(cells.first()).toHaveText(text);
   const span = await cells.first().getAttribute('colspan');
   expect(Number(span)).toBe(await leafHeaderCount(scope));
+  // A real row to assistive tech: indexed after the header row and counted in aria-rowcount.
+  const headerRows = await scope.locator('thead tr[role="row"]').count();
+  expect(await empty.getAttribute('aria-rowindex')).toBe(String(headerRows + 1));
+  expect(await scope.locator('table').getAttribute('aria-rowcount')).toBe(String(headerRows + 1));
   await expect(bodyRows(scope)).toHaveCount(0);
 }
 
@@ -69,6 +73,8 @@ for (const target of TARGETS) {
       await open(page, target);
       await expect(tableA(page).locator('tbody tr.rdt-empty')).toHaveCount(0);
       await page.getByTestId('ctl-empty').click();
+      // Table A pins `name` left: the empty cell still spans every visible column.
+      await expect(tableA(page).locator('th[data-col="name"]')).toHaveClass(/\brdt-pinned\b/);
       await expectEmptyRow(tableA(page), 'No rows');
       await page.getByTestId('ctl-rows').click();
       await expect(bodyRows(tableA(page))).toHaveCount(4);
@@ -104,8 +110,11 @@ for (const target of TARGETS) {
       await expect(table).toHaveAttribute('aria-busy', 'true');
       await expect(tableA(page).locator('.rdt-loading')).toHaveText('Loading…');
       await expect(bodyRows(tableA(page))).toHaveCount(4);
+      // The rows it keeps are dimmed.
+      expect(await tableA(page).locator('tbody').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.6');
       await page.getByTestId('ctl-loading').click();
       await expect(tableA(page).locator('.rdt-loading')).toHaveCount(0);
+      expect(await tableA(page).locator('tbody').evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
       expect(await table.getAttribute('aria-busy')).toBeNull();
     });
 
@@ -188,6 +197,18 @@ for (const target of TARGETS) {
       await expect(bodyRows(tableA(page)).nth(1)).toHaveClass(/\bidx-5\b/);
     });
 
+    runnerFor(target)(`rowClass on the windowed body: absolute index, record rows [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('rc-index').click();
+      const rows = bodyRows(tableC(page));
+      await expect(rows.first()).toHaveClass(/\bidx-0\b/);
+      await expect(rows.nth(1)).toHaveClass(/\bidx-1\b/);
+      for (const r of await rows.all()) {
+        const idx = await r.getAttribute('data-index');
+        await expect(r).toHaveClass(new RegExp('\\bidx-' + idx + '\\b'));
+      }
+    });
+
     runnerFor(target)(`rowClass: group header rows never get it [${target}]`, async ({ page }) => {
       await open(page, target);
       await page.getByTestId('rc-index').click();
@@ -241,8 +262,11 @@ for (const target of TARGETS) {
       await expect.poll(width).toBe('120px');
       await dragResize(page, 'amount', 300);
       await expect.poll(width).toBe('160px');
+      // The model and resize-change carry the clamped width, not the raw drag size.
+      await expect(page.getByTestId('a-amount-size')).toHaveText('160');
       await dragResize(page, 'amount', -400);
       await expect.poll(width).toBe('80px');
+      await expect(page.getByTestId('a-amount-size')).toHaveText('80');
     });
 
     runnerFor(target)(`cancelEditing() closes a cell editor without committing [${target}]`, async ({ page }) => {

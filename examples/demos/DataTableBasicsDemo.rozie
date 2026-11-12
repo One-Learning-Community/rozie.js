@@ -39,7 +39,7 @@
     { id: 6, name: 'Zeta', status: 'ok', amount: 220 },
   ],
   cols: [
-    { id: 'name', header: 'Name' },
+    { id: 'name', header: 'Name', pinned: 'left' },
     { id: 'status', header: 'Status' },
     { id: 'amount', header: 'Amount', align: 'end', minWidth: 80, maxWidth: 160, width: 120 },
   ],
@@ -66,6 +66,7 @@
   cellCommits: 0,
   rowCommits: 0,
   cancelResult: '',
+  lastAmountSize: '',
 }
 </data>
 
@@ -126,6 +127,10 @@ const editThenCancelD = () => {
   api.editCell(4, 0)
   if (api.cancelEditing) api.cancelEditing()
 }
+// Last resize-change width reported for `amount` (the clamp check).
+const onResizeChange = (sizing) => {
+  if (sizing && sizing.amount != null) $data.lastAmountSize = String(sizing.amount)
+}
 const onDKeyDown = (e) => {
   if (e.key !== 'F8') return
   const api = $refs.tblD
@@ -158,6 +163,7 @@ const onDKeyDown = (e) => {
     <span data-testid="d-cell-commits">{{ $data.cellCommits }}</span>
     <span data-testid="d-row-commits">{{ $data.rowCommits }}</span>
     <span data-testid="d-cancel-result">{{ $data.cancelResult }}</span>
+    <span data-testid="a-amount-size">{{ $data.lastAmountSize }}</span>
   </div>
   <div data-testid="basic-a">
     <DataTable
@@ -169,6 +175,7 @@ const onDKeyDown = (e) => {
       r-model:grouping="$data.grouping"
       :loading="$data.loading"
       :rowClass="rowClassOf($data.rowClassMode)"
+      @resize-change="onResizeChange"
     />
   </div>
   <div data-testid="basic-b">
@@ -178,7 +185,7 @@ const onDKeyDown = (e) => {
     </DataTable>
   </div>
   <div data-testid="basic-c" class="virtual-host">
-    <DataTable :data="$data.vRows" :columns="$data.cols" :virtual="true" :loading="$data.loading" />
+    <DataTable :data="$data.vRows" :columns="$data.cols" :virtual="true" :loading="$data.loading" :rowClass="rowClassOf($data.rowClassMode)" />
   </div>
   <div data-testid="basic-d" @keydown="onDKeyDown">
     <DataTable

@@ -157,13 +157,15 @@ const rowIsGrouped = (row) => !!(tick() >= 0 && row && row.getIsGrouped && row.g
 // rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
 // string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
 // and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
-// display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
-// catches a throw and normalises the string / array / object return.
-const rowClassFor = (row, absIndex) => {
+// display-order index: the windowed body passes wr.vi.index (already absolute); the non-virtual
+// body passes nothing and it is computed here — AFTER the `typeof fn` guard, so a table without
+// rowClass pays no per-row indexOf. helpers/rowClass catches a throw and normalises the
+// string / array / object return.
+const rowClassFor = (row, absIndex: number | null = null) => {
   const fn = $props.rowClass
   if (typeof fn !== 'function' || !row) return ''
   if (rowIsGrouped(row) || rowIsLazyPlaceholder(row)) return ''
-  return callRowClass(fn, row.original, absIndex)
+  return callRowClass(fn, row.original, absIndex != null ? absIndex : absRowIndexOf(row))
 }
 // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
 // predicate — a group-header row is a SYNTHETIC row whose `original` is table-core's

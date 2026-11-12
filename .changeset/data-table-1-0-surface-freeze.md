@@ -449,7 +449,7 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
 
 - New column options, on `<Column>` and in `columns` entries:
   - `align` — `'start'` | `'center'` | `'end'`: the text alignment of the column's header and body cells. Logical values, so they follow `dir="rtl"`. Leave it out to keep the stylesheet's alignment.
-  - `minWidth` / `maxWidth` — px numbers bounding the column's width. A drag-resize stops at them, and a `width` or `columnSizing` value outside the bounds is clamped. Like `width`, they are px only.
+  - `minWidth` / `maxWidth` — px numbers bounding the column's width. A drag-resize stops at them, and the `columnSizing` model and `resize-change` report the clamped width. A `width` or a `columnSizing` value you pass that falls outside the bounds renders clamped (your value is not rewritten). Like `width`, they are px only.
 
   ```vue
   <Column field="amount" header="Amount" align="end" :width="120" :minWidth="80" :maxWidth="200" />

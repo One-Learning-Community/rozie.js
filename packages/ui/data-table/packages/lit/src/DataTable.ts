@@ -515,7 +515,9 @@ export default class DataTable extends SignalWatcher(LitElement) {
 .rozie-data-table[data-rozie-s-d5dcab4c] .rdt-empty-cell[data-rozie-s-d5dcab4c] {
   padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
   text-align: center;
-  opacity: var(--rdt-sort-ind-opacity, 0.7);
+  /* A literal, not a token: the muted look is the text's own, not a themeable surface. Hosts
+     restyle the content through the #empty slot. */
+  opacity: 0.7;
   border: 0;
   border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
 }
@@ -533,7 +535,8 @@ export default class DataTable extends SignalWatcher(LitElement) {
 .rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-th[data-rozie-s-d5dcab4c],
 .rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-td[data-rozie-s-d5dcab4c],
 .rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-filter-cell[data-rozie-s-d5dcab4c],
-.rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-detail-cell[data-rozie-s-d5dcab4c] {
+.rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-detail-cell[data-rozie-s-d5dcab4c],
+.rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] .rdt-empty-cell[data-rozie-s-d5dcab4c] {
   border-inline-end: var(--rdt-column-border, 1px solid rgba(0, 0, 0, 0.08));
 }
 .rozie-data-table.rdt-column-lines[data-rozie-s-d5dcab4c] tr[data-rozie-s-d5dcab4c] > [data-rozie-s-d5dcab4c]:first-child:not(.rdt-col-spacer[data-rozie-s-d5dcab4c]),
@@ -2185,7 +2188,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
       </td>
     </tr>` : nothing}`)}
     
-    ${this.bodyRowCount() === 0 && !this.loading ? html`<tr class="rdt-empty" role="row" data-rozie-s-d5dcab4c>
+    ${this.emptyRowShown() ? html`<tr class="rdt-empty" role="row" aria-rowindex=${rozieAttr(this.headerRowCount() + 1)} data-rozie-s-d5dcab4c>
       <td class="rdt-empty-cell" role=${rozieAttr(this.cellRole())} colspan=${rozieAttr(this.windowedColSpan())} data-rozie-s-d5dcab4c>
         <slot name="empty">${rozieDisplay(this.labelsFor().empty)}</slot>
       </td>
@@ -2239,7 +2242,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   <tbody class="rdt-tbody" role="rowgroup" data-rozie-s-d5dcab4c>
     
     ${repeat<any>(this._rows.value, (row, _idx) => row.id, (row, _idx) => html`
-    <tr class="rdt-tr ${(rozieClass([{ 'rdt-group-header': this.rowIsGrouped(row) }, this.rowClassFor(row, this.absRowIndexOf(row))]))}" role="row" data-depth=${rozieAttr(row.depth)} aria-rowindex=${rozieAttr(this.bodyAriaRowIndex(row))} data-group-header=${rozieAttr(this.rowIsGrouped(row) ? row.id : null)} data-group-leaf=${rozieAttr(this.groupingActive() && !this.rowIsGrouped(row) ? row.id : null)} aria-expanded=${rozieAttr(this.rowIsGrouped(row) ? !!this.rowIsExpanded(row) : null)} aria-selected=${rozieAttr(this.selectionMode !== 'none' ? !!this.rowIsSelected(row) : null)} aria-level=${rozieAttr(this.groupingActive() ? row.depth + 1 : null)} data-rozie-s-d5dcab4c>
+    <tr class="rdt-tr ${(rozieClass([{ 'rdt-group-header': this.rowIsGrouped(row) }, this.rowClassFor(row)]))}" role="row" data-depth=${rozieAttr(row.depth)} aria-rowindex=${rozieAttr(this.bodyAriaRowIndex(row))} data-group-header=${rozieAttr(this.rowIsGrouped(row) ? row.id : null)} data-group-leaf=${rozieAttr(this.groupingActive() && !this.rowIsGrouped(row) ? row.id : null)} aria-expanded=${rozieAttr(this.rowIsGrouped(row) ? !!this.rowIsExpanded(row) : null)} aria-selected=${rozieAttr(this.selectionMode !== 'none' ? !!this.rowIsSelected(row) : null)} aria-level=${rozieAttr(this.groupingActive() ? row.depth + 1 : null)} data-rozie-s-d5dcab4c>
       ${repeat<any>(this.visibleCellsFor(row), (cell, _idx) => cell.id, (cell, _idx) => html`<td class="${Object.entries({ "rdt-td": true, 'rdt-select-td': this.isSelectColumn(cell.column.id), 'rdt-expander-td': this.isExpanderColumn(cell.column.id), 'rdt-pinned': this.columnPinSide(cell.column.id) !== '', 'rdt-in-range': this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)), 'rdt-cell-active': this.isActiveCell(String(this.rowIndexOf(row)), this.colIndexOf(row, cell)) }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.cellRole())} data-col=${rozieAttr(cell.column.id)} data-grid-cell="" data-row=${rozieAttr(this.rowIndexOf(row))} data-col-index=${rozieAttr(this.colIndexOf(row, cell))} tabindex=${rozieAttr(this.cellTabindex(String(this.rowIndexOf(row)), this.colIndexOf(row, cell)))} style=${rozieStyle(this.bodyCellStyle(row, cell.column.id))} aria-invalid=${rozieAttr(this.cellAriaInvalid(this.rowIndexOf(row), this.colIndexOf(row, cell)))} aria-colindex=${rozieAttr(this.colIndexOf(row, cell) + 1)} aria-selected=${rozieAttr(this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)) ? 'true' : null)} data-in-range=${rozieAttr(this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)) ? 'true' : null)} data-agg-cell=${rozieAttr(this.cellIsAggregated(cell) ? cell.column.id : null)} data-rozie-s-d5dcab4c>
         
         ${this.isExpanderColumn(cell.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
@@ -2277,7 +2280,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
       </td>
     </tr>` : nothing}`)}
     
-    ${this.bodyRowCount() === 0 && !this.loading ? html`<tr class="rdt-empty" role="row" data-rozie-s-d5dcab4c>
+    ${this.emptyRowShown() ? html`<tr class="rdt-empty" role="row" aria-rowindex=${rozieAttr(this.headerRowCount() + 1)} data-rozie-s-d5dcab4c>
       <td class="rdt-empty-cell" role=${rozieAttr(this.cellRole())} colspan=${rozieAttr(this.visibleColCount())} data-rozie-s-d5dcab4c>
         <slot name="empty">${rozieDisplay(this.labelsFor().empty)}</slot>
       </td>
@@ -3569,8 +3572,41 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   this.writeColumnVisibility(applyUpdater(updater, this.currentState().columnVisibility));
 };
 
+  // Surface freeze §10: a resize drag writes table-core's RAW size (start + pointer delta) into
+  // columnSizing, which can run past a column's minWidth/maxWidth. getSize() clamps what renders,
+  // so without this the model and `resize-change` would report e.g. 420 for a column drawn at 160.
+  // Clamp each entry the TABLE writes to the column's resolved minSize / maxSize (table-core's
+  // own bounds: columnDef.minSize ?? 20, columnDef.maxSize ?? unbounded). Only this funnel —
+  // table-originated updaters — clamps; a consumer's incoming model value is never rewritten
+  // (it still renders clamped through getSize()).
+  clampColumnSizing = (sizing: any) => {
+  if (!this.table || !sizing || typeof sizing !== 'object') return sizing;
+  let out = sizing;
+  // Leaf-column lookup without table.getColumn(), which console.errors on an unknown id (a
+  // sizing entry can outlive its column).
+  const byId = Object.create(null);
+  for (const c of this.table.getAllLeafColumns() as any) byId[c.id] = c;
+  for (const id of Object.keys(sizing) as any) {
+    const v = sizing[id];
+    if (typeof v !== 'number') continue;
+    const col = byId[id];
+    const def = col ? col.columnDef : null;
+    if (!def) continue;
+    const min = typeof def.minSize === 'number' ? def.minSize : 20;
+    const max = typeof def.maxSize === 'number' ? def.maxSize : Infinity;
+    const c = Math.min(Math.max(v, min), max);
+    if (c !== v) {
+      if (out === sizing) out = {
+        ...sizing
+      };
+      out[id] = c;
+    }
+  }
+  return out;
+};
+
   onColumnSizingChangeCb = (updater: any) => {
-  this.writeColumnSizing(applyUpdater(updater, this.currentState().columnSizing));
+  this.writeColumnSizing(this.clampColumnSizing(applyUpdater(updater, this.currentState().columnSizing)));
 };
 
   onColumnOrderChangeCb = (updater: any) => {
@@ -5643,13 +5679,15 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // rowClassFor (surface freeze §10): the consumer's `rowClass` for a body row, as one class
   // string. Record rows only: a group header row (synthetic — its `original` is a leaf's record)
   // and a lazy placeholder row (no record yet) get ''. `absIndex` is the row's ABSOLUTE
-  // display-order index (the caller passes absRowIndexOf(row) / wr.vi.index). helpers/rowClass
-  // catches a throw and normalises the string / array / object return.
-  rowClassFor = (row: any, absIndex: any) => {
+  // display-order index: the windowed body passes wr.vi.index (already absolute); the non-virtual
+  // body passes nothing and it is computed here — AFTER the `typeof fn` guard, so a table without
+  // rowClass pays no per-row indexOf. helpers/rowClass catches a throw and normalises the
+  // string / array / object return.
+  rowClassFor = (row: any, absIndex: number | null = null) => {
   const fn = this.rowClass;
   if (typeof fn !== 'function' || !row) return '';
   if (this.rowIsGrouped(row) || this.rowIsLazyPlaceholder(row)) return '';
-  return callRowClass(fn, row.original, absIndex);
+  return callRowClass(fn, row.original, absIndex != null ? absIndex : this.absRowIndexOf(row));
 };
 
   // rowIndexIsGrouped (quick 260906-cvo, C1/C2): THE single row-level editability/writability
@@ -6334,7 +6372,12 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // on Lit (TS2416 — the same inherited-DOM-member collision class as totalRowCount's rename note).
   headerRowCount = () => (this._headerGroups.value || []).length;
 
-  gridAriaRowCount = () => this.headerRowCount() + this.totalRowCount();
+  // Surface freeze §10: the empty-state row renders when no body row survives the filters and
+  // `loading` is off. It is a real row to assistive tech, so it carries aria-rowindex
+  // (headerRowCount() + 1) and counts toward aria-rowcount while it renders.
+  emptyRowShown = () => this.bodyRowCount() === 0 && !this.loading;
+
+  gridAriaRowCount = () => this.headerRowCount() + this.totalRowCount() + (this.emptyRowShown() ? 1 : 0);
 
   // Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
   // paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body

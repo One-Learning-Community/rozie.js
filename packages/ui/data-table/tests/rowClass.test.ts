@@ -59,6 +59,8 @@ describe('the template binds rowClassFor on record rows of both bodies', () => {
   it('both body <tr>s pass an absolute index', () => {
     const src = readFileSync(new URL('../src/DataTable.rozie', import.meta.url), 'utf8');
     expect(src).toContain('rowClassFor(wr.row, wr.vi.index)');
-    expect(src).toContain('rowClassFor(row, absRowIndexOf(row))');
+    expect(src).toContain('rowClassFor(row)]');
+    const chrome = readFileSync(new URL('../src/filterPaginationRowChrome.rzts', import.meta.url), 'utf8');
+    expect(chrome).toContain('absIndex != null ? absIndex : absRowIndexOf(row)');
   });
 });

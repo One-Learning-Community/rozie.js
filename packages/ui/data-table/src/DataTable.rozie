@@ -2250,7 +2250,7 @@ $provide('data-table:columns', {
 
 import { sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState } from './exposeStateVerbs.rzts'
 
-import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, absRowIndexOf, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
+import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, absRowIndexOf, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, emptyRowShown, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
 
 import { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, rowIdInModel, modelIndexOfRowId } from './gridKeydownHandlers.rzts'
 
@@ -2755,7 +2755,11 @@ $expose({
      emitted render is byte-identical (req-1). -->
 <!-- Surface freeze §10: the loading indicator. Shown while `loading` (the consumer's flag);
      the <table> carries aria-busy="true" meanwhile and its rows stay rendered (dimmed). A
-     filled #loadingIndicator replaces the default text. -->
+     filled #loadingIndicator replaces the default text.
+     Trade-off: the role="status" region is INSERTED with its content already in it (r-if),
+     and some screen readers only announce changes inside a live region that already existed,
+     so the "Loading…" text may not be spoken on insertion. aria-busy on the table is the
+     reliable signal; an always-present empty region would add a node to every table. -->
 <div class="rdt-loading" role="status" r-if="$props.loading">
   <slot name="loadingIndicator">{{ labelsFor().loading }}</slot>
 </div>
@@ -3385,7 +3389,7 @@ $expose({
     <!-- Surface freeze §10: the empty state — one full-width row when no row survives the
          filters, held back while `loading` (the indicator speaks then). No data-index/data-row
          and no data-grid-cell, so the windowing measurement and the grid keymap never see it. -->
-    <tr class="rdt-empty" role="row" r-if="bodyRowCount() === 0 && !$props.loading">
+    <tr class="rdt-empty" role="row" r-if="emptyRowShown()" :aria-rowindex="headerRowCount() + 1">
       <td class="rdt-empty-cell" :role="cellRole()" :colspan="windowedColSpan()">
         <slot name="empty">{{ labelsFor().empty }}</slot>
       </td>
@@ -3666,7 +3670,7 @@ $expose({
     <template r-for="row in $data.rows" :key="row.id">
     <tr
       class="rdt-tr"
-      :class="[{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row, absRowIndexOf(row))]"
+      :class="[{ 'rdt-group-header': rowIsGrouped(row) }, rowClassFor(row)]"
       role="row"
       :data-depth="row.depth"
       :aria-rowindex="bodyAriaRowIndex(row)"
@@ -3944,7 +3948,7 @@ $expose({
     </tr>
     </template>
     <!-- Surface freeze §10: the empty state (see the windowed body's twin above). -->
-    <tr class="rdt-empty" role="row" r-if="bodyRowCount() === 0 && !$props.loading">
+    <tr class="rdt-empty" role="row" r-if="emptyRowShown()" :aria-rowindex="headerRowCount() + 1">
       <td class="rdt-empty-cell" :role="cellRole()" :colspan="visibleColCount()">
         <slot name="empty">{{ labelsFor().empty }}</slot>
       </td>
@@ -4172,7 +4176,9 @@ $expose({
 .rozie-data-table .rdt-empty-cell {
   padding: var(--rdt-cell-padding, 0.5rem 0.75rem);
   text-align: center;
-  opacity: var(--rdt-sort-ind-opacity, 0.7);
+  /* A literal, not a token: the muted look is the text's own, not a themeable surface. Hosts
+     restyle the content through the #empty slot. */
+  opacity: 0.7;
   border: 0;
   border-bottom: var(--rdt-border, 1px solid rgba(0, 0, 0, 0.08));
 }
@@ -4196,7 +4202,8 @@ $expose({
 .rozie-data-table.rdt-column-lines .rdt-th,
 .rozie-data-table.rdt-column-lines .rdt-td,
 .rozie-data-table.rdt-column-lines .rdt-filter-cell,
-.rozie-data-table.rdt-column-lines .rdt-detail-cell {
+.rozie-data-table.rdt-column-lines .rdt-detail-cell,
+.rozie-data-table.rdt-column-lines .rdt-empty-cell {
   border-inline-end: var(--rdt-column-border, 1px solid rgba(0, 0, 0, 0.08));
 }
 .rozie-data-table.rdt-column-lines tr > :first-child:not(.rdt-col-spacer),

@@ -15,7 +15,37 @@ const onColumnFiltersChangeCb = (updater) => { writeColumnFilters(applyUpdater(u
 const onPaginationChangeCb = (updater) => { writePagination(applyUpdater(updater, currentState().pagination)) }
 const onRowSelectionChangeCb = (updater) => { writeRowSelection(applyUpdater(updater, currentState().rowSelection)) }
 const onColumnVisibilityChangeCb = (updater) => { writeColumnVisibility(applyUpdater(updater, currentState().columnVisibility)) }
-const onColumnSizingChangeCb = (updater) => { writeColumnSizing(applyUpdater(updater, currentState().columnSizing)) }
+// Surface freeze §10: a resize drag writes table-core's RAW size (start + pointer delta) into
+// columnSizing, which can run past a column's minWidth/maxWidth. getSize() clamps what renders,
+// so without this the model and `resize-change` would report e.g. 420 for a column drawn at 160.
+// Clamp each entry the TABLE writes to the column's resolved minSize / maxSize (table-core's
+// own bounds: columnDef.minSize ?? 20, columnDef.maxSize ?? unbounded). Only this funnel —
+// table-originated updaters — clamps; a consumer's incoming model value is never rewritten
+// (it still renders clamped through getSize()).
+const clampColumnSizing = (sizing) => {
+  if (!table || !sizing || typeof sizing !== 'object') return sizing
+  let out = sizing
+  // Leaf-column lookup without table.getColumn(), which console.errors on an unknown id (a
+  // sizing entry can outlive its column).
+  const byId = Object.create(null)
+  for (const c of table.getAllLeafColumns()) byId[c.id] = c
+  for (const id of Object.keys(sizing)) {
+    const v = sizing[id]
+    if (typeof v !== 'number') continue
+    const col = byId[id]
+    const def = col ? col.columnDef : null
+    if (!def) continue
+    const min = typeof def.minSize === 'number' ? def.minSize : 20
+    const max = typeof def.maxSize === 'number' ? def.maxSize : Infinity
+    const c = Math.min(Math.max(v, min), max)
+    if (c !== v) {
+      if (out === sizing) out = { ...sizing }
+      out[id] = c
+    }
+  }
+  return out
+}
+const onColumnSizingChangeCb = (updater) => { writeColumnSizing(clampColumnSizing(applyUpdater(updater, currentState().columnSizing))) }
 const onColumnOrderChangeCb = (updater) => { writeColumnOrder(applyUpdater(updater, currentState().columnOrder)) }
 const onColumnPinningChangeCb = (updater) => { writeColumnPinning(applyUpdater(updater, currentState().columnPinning)) }
 // columnSizingInfo is the ONLY slice table-core drives as a rapid, multi-call gesture: a resize

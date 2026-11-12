@@ -321,7 +321,11 @@ const totalRowCount = () => {
 // latter collide with the inherited HTMLElement.ariaRowCount / .ariaRowIndex reflected properties
 // on Lit (TS2416 — the same inherited-DOM-member collision class as totalRowCount's rename note).
 const headerRowCount = () => ($data.headerGroups || []).length
-const gridAriaRowCount = () => headerRowCount() + totalRowCount()
+// Surface freeze §10: the empty-state row renders when no body row survives the filters and
+// `loading` is off. It is a real row to assistive tech, so it carries aria-rowindex
+// (headerRowCount() + 1) and counts toward aria-rowcount while it renders.
+const emptyRowShown = () => bodyRowCount() === 0 && !$props.loading
+const gridAriaRowCount = () => headerRowCount() + totalRowCount() + (emptyRowShown() ? 1 : 0)
 // Page offset for aria-rowindex (works in BOTH 'table' and 'grid' mode, like
 // paginationRowOffset(); this one skips the rowsWindowed() check). In the non-virtual body
 // $data.rows is only the page slice, so a data row's ABSOLUTE index = its page-relative
@@ -593,4 +597,4 @@ const cycleWithinCell = (cellEl, forward) => {
   list[i].focus()
 }
 
-export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, absRowIndexOf, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }
+export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, absRowIndexOf, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, emptyRowShown, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }
