@@ -62,6 +62,12 @@ describe('React r-if chain branch keys', () => {
     expect(code).not.toMatch(/<p [^>]*key=/);
   });
 
+  it('a bound :key on a DOM branch (dropped by the React emitter) does not count as an author key', () => {
+    const code = compile(wrap('<div><p r-if="$data.mode" :key="$data.mode">x</p><p r-else>y</p></div>'));
+    expect(code).toContain('key={"rozie-if-0-0"}');
+    expect(code).toContain('key={"rozie-if-0-1"}');
+  });
+
   it('a chain inside a keyed <template r-for>: the row Fragment takes the loop key, the branches their own', () => {
     const code = compile(
       wrap(

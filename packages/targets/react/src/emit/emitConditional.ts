@@ -83,12 +83,17 @@ function branchRootType(body: TemplateNode[]): string | null {
   return null;
 }
 
-/** An element root the author keyed (`key="x"` or `:key`) keeps that key. */
+/**
+ * An element root whose author key the React emitter actually emits keeps it:
+ * a component `:key` (`remountKeyExpression`) or a static `key="x"`. A bound
+ * `:key` on a DOM element is dropped by the React emitter (only components get
+ * `remountKeyExpression`), so it does not count — the branch gets its own key.
+ */
 function authorKeyed(body: TemplateNode[]): boolean {
   const only = body.length === 1 ? body[0] : undefined;
   if (only?.type !== 'TemplateElement') return false;
   if (only.remountKeyExpression) return true;
-  return only.attributes.some((a) => 'name' in a && (a.name === 'key' || a.name === ':key'));
+  return only.attributes.some((a) => a.kind === 'static' && a.name === 'key');
 }
 
 /**
