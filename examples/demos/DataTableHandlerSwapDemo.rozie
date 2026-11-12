@@ -1,0 +1,79 @@
+<!--
+  DataTableHandlerSwapDemo.rozie — the table calls the CURRENT event handlers.
+
+  Each event handler is chosen by `$data.mode` ('a' / 'b'), so flipping the mode after mount
+  swaps the handler the table must call, and every handler also writes `$data.mode` into its
+  `last-*` readout (a handler that closes over changing state). The table's own data and
+  columns never change, so nothing re-feeds the table between the flip and the event.
+  Read by data-table-handler-swap.spec.ts. Static data, no clock.
+-->
+
+<rozie name="DataTableHandlerSwapDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+  Column: '../../packages/ui/data-table/src/Column.rozie',
+}
+</components>
+
+<data>
+{
+  rows: Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: 'Row ' + (i + 1), city: i % 2 ? 'Paris' : 'Berlin' })),
+  mode: 'a',
+  hitsSearchA: 0,
+  hitsSearchB: 0,
+  hitsPageA: 0,
+  hitsPageB: 0,
+  hitsCellA: 0,
+  hitsCellB: 0,
+  lastSearch: '',
+  lastPage: '',
+  lastCell: '',
+}
+</data>
+
+<script>
+const flipMode = () => { $data.mode = $data.mode === 'a' ? 'b' : 'a' }
+const searchA = (p) => { $data.hitsSearchA = $data.hitsSearchA + 1; $data.lastSearch = $data.mode + ':' + p.globalFilter }
+const searchB = (p) => { $data.hitsSearchB = $data.hitsSearchB + 1; $data.lastSearch = $data.mode + ':' + p.globalFilter }
+const pageA = (p) => { $data.hitsPageA = $data.hitsPageA + 1; $data.lastPage = $data.mode + ':' + p.pageIndex }
+const pageB = (p) => { $data.hitsPageB = $data.hitsPageB + 1; $data.lastPage = $data.mode + ':' + p.pageIndex }
+const cellA = (c) => { $data.hitsCellA = $data.hitsCellA + 1; $data.lastCell = $data.mode + ':' + (c ? c.rowIndex : 'none') }
+const cellB = (c) => { $data.hitsCellB = $data.hitsCellB + 1; $data.lastCell = $data.mode + ':' + (c ? c.rowIndex : 'none') }
+</script>
+
+<template>
+<div class="dt-handler-swap-demo">
+  <div class="controls">
+    <button data-testid="flip-mode" @click="flipMode()">flip mode</button>
+    <span data-testid="mode">{{ $data.mode }}</span>
+    <span data-testid="search-a">{{ $data.hitsSearchA }}</span>
+    <span data-testid="search-b">{{ $data.hitsSearchB }}</span>
+    <span data-testid="page-a">{{ $data.hitsPageA }}</span>
+    <span data-testid="page-b">{{ $data.hitsPageB }}</span>
+    <span data-testid="cell-a">{{ $data.hitsCellA }}</span>
+    <span data-testid="cell-b">{{ $data.hitsCellB }}</span>
+    <span data-testid="last-search">{{ $data.lastSearch }}</span>
+    <span data-testid="last-page">{{ $data.lastPage }}</span>
+    <span data-testid="last-cell">{{ $data.lastCell }}</span>
+  </div>
+  <DataTable
+    :data="$data.rows"
+    interactionMode="grid"
+    @search-change="$data.mode === 'a' ? searchA($event) : searchB($event)"
+    @page-change="$data.mode === 'a' ? pageA($event) : pageB($event)"
+    @active-cell-change="$data.mode === 'a' ? cellA($event) : cellB($event)"
+  >
+    <Column field="name" header="Name" />
+    <Column field="city" header="City" />
+  </DataTable>
+</div>
+</template>
+
+<style>
+.dt-handler-swap-demo { font-family: system-ui, sans-serif; padding: 1rem; width: 460px; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; font-size: 0.8125rem; }
+</style>
+
+</rozie>
