@@ -9,6 +9,9 @@
   Plus two post-mount column-definition changes the row-model memos do not key on:
     - a grouped column's aggregationFn swapped ('sum' → 'max') → the aggregated cell updates
     - a column's `field` swapped under a fixed `id` → the body cells update
+    - a custom aggregationFn swapped for another custom fn → the aggregated cells update
+    - filterFn swapped (built-in name → name, custom → custom) with an active filter → rows change
+    - sortingFn swapped (built-in name → name, custom → custom) with an active sort → order changes
   Static data; no clock/random.
 -->
 
@@ -35,6 +38,21 @@
   groupingAgg: ['category'],
   aggFn: 'sum',
   metricField: 'qty',
+  codes: [
+    { id: 1, code: 'a10' },
+    { id: 2, code: 'a9' },
+    { id: 3, code: 'a1' },
+  ],
+  groupingAggCustom: ['category'],
+  aggMode: 'count',
+  filtersName: [{ id: 'name', value: 'a' }],
+  filterName: 'includesStringSensitive',
+  filtersCustom: [{ id: 'name', value: 4 }],
+  filterMode: 'longer',
+  sortingName: [{ id: 'code', desc: false }],
+  sortName: 'alphanumeric',
+  sortingCustom: [{ id: 'qty', desc: false }],
+  sortMode: 'up',
   sortingModel: [{ id: 'name', desc: true }],
   filtersModel: [{ id: 'category', value: 'Veg' }],
   expandedModel: { '0': true },
@@ -42,6 +60,17 @@
   visibilityModel: { qty: false },
 }
 </data>
+
+<script lang="ts">
+// Two custom rules of each kind with DIFFERENT source text (the table compares custom rule
+// functions by source text — see ruleSignature in the data-table helpers).
+const aggCount = (columnId: any, leafRows: any): any => leafRows.length
+const aggHundred = (columnId: any, leafRows: any): any => leafRows.length * 100
+const filterLonger = (value: any, filterValue: any): boolean => String(value).length > Number(filterValue)
+const filterShorter = (value: any, filterValue: any): boolean => String(value).length < Number(filterValue)
+const sortUp = (a: any, b: any): number => Number(a) - Number(b)
+const sortDown = (a: any, b: any): number => Number(b) - Number(a)
+</script>
 
 <template>
 <div class="dt-group-at-mount-demo">
@@ -56,6 +85,37 @@
     <DataTable :data="$data.rows" r-model:grouping="$data.groupingAgg">
       <Column field="category" header="Category" />
       <Column field="qty" header="Qty" :aggregationFn="$data.aggFn" />
+    </DataTable>
+  </div>
+  <div data-testid="agg-custom-change">
+    <button type="button" data-testid="agg-custom-swap" @click="$data.aggMode = 'hundred'">swap</button>
+    <DataTable :data="$data.rows" r-model:grouping="$data.groupingAggCustom">
+      <Column field="category" header="Category" />
+      <Column field="qty" header="Qty" :aggregationFn="$data.aggMode === 'count' ? aggCount : aggHundred" />
+    </DataTable>
+  </div>
+  <div data-testid="filter-name-change">
+    <button type="button" data-testid="filter-name-swap" @click="$data.filterName = 'includesString'">swap</button>
+    <DataTable :data="$data.rows" r-model:columnFilters="$data.filtersName">
+      <Column field="name" header="Name" :filterable="true" :filterFn="$data.filterName" />
+    </DataTable>
+  </div>
+  <div data-testid="filter-custom-change">
+    <button type="button" data-testid="filter-custom-swap" @click="$data.filterMode = 'shorter'">swap</button>
+    <DataTable :data="$data.rows" r-model:columnFilters="$data.filtersCustom">
+      <Column field="name" header="Name" :filterable="true" :filterFn="$data.filterMode === 'longer' ? filterLonger : filterShorter" />
+    </DataTable>
+  </div>
+  <div data-testid="sort-name-change">
+    <button type="button" data-testid="sort-name-swap" @click="$data.sortName = 'text'">swap</button>
+    <DataTable :data="$data.codes" r-model:sorting="$data.sortingName">
+      <Column field="code" header="Code" :sortable="true" :sortingFn="$data.sortName" />
+    </DataTable>
+  </div>
+  <div data-testid="sort-custom-change">
+    <button type="button" data-testid="sort-custom-swap" @click="$data.sortMode = 'down'">swap</button>
+    <DataTable :data="$data.rows" r-model:sorting="$data.sortingCustom">
+      <Column field="qty" header="Qty" :sortable="true" :sortingFn="$data.sortMode === 'up' ? sortUp : sortDown" />
     </DataTable>
   </div>
   <div data-testid="field-change">

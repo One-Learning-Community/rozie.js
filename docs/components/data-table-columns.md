@@ -37,7 +37,7 @@ slice and the declaration is ignored — that case is unchanged.
 
 Because a bare boolean attribute on a child component (`<Column sortable />`) only coerces to `true` on Vue + Lit, **bind it** in the other targets — `:sortable="true"` (React/Solid/Angular/Svelte) — or rely on each consumer framework's own boolean-attribute convention.
 
-### Two `<Column>` details worth knowing up front
+### Three `<Column>` details worth knowing up front
 
 **`disableGrouping` is an opt-out.** Every column is offered to the headless `#groupBar` as a
 grouping target by default, so the group bar is populated on every table without per-column
@@ -54,6 +54,14 @@ tables on one page that both declare a column called `price` produce two element
 renderless and `display: none`, so nothing renders wrongly; if you need unique DOM ids, give
 the columns distinct ids or scope your lookups to the table. The other five targets are
 unaffected.
+
+**Function props are compared by source text.** When `aggregationFn`, `filterFn` or
+`sortingFn` is a function, the table compares the new function with the old one by its source
+text. An inline arrow re-created on every render is therefore not a change, and does not make
+the table re-sort, re-filter or re-aggregate. For the same reason, a closure whose captured value
+changes while its source stays the same is not treated as a change: the table does not re-sort,
+re-filter or re-aggregate for it. Pass a function with different source instead, or carry the
+changing value in the data or the filter value rather than in the closure.
 
 ## Two coexisting column-declaration forms
 

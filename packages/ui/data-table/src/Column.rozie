@@ -272,6 +272,12 @@ const buildSpec = () => {
   aggregationFn: $props.aggregationFn,
   filterFn: typeof $props.filterFn === 'function' ? filterTrampoline : $props.filterFn,
   sortingFn: typeof $props.sortingFn === 'function' ? sortingTrampoline : $props.sortingFn,
+  // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
+  // whatever the consumer passed, so without this a swap to a different function looks like no
+  // change: the registry skips it and the parent's sort/filter stages keep the old result. The
+  // parent folds these into its column signature (ruleSignature) and re-runs the stages.
+  filterFnSource: typeof $props.filterFn === 'function' ? String($props.filterFn) : '',
+  sortingFnSource: typeof $props.sortingFn === 'function' ? String($props.sortingFn) : '',
   // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
   // registry (the existing per-column metadata path; NO parallel registry).
   editable: $props.editable,

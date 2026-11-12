@@ -166,6 +166,12 @@ export class Column {
       aggregationFn: this.aggregationFn(),
       filterFn: typeof __filterFn === 'function' ? this.filterTrampoline : __filterFn,
       sortingFn: typeof __sortingFn === 'function' ? this.sortingTrampoline : __sortingFn,
+      // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
+      // whatever the consumer passed, so without this a swap to a different function looks like no
+      // change: the registry skips it and the parent's sort/filter stages keep the old result. The
+      // parent folds these into its column signature (ruleSignature) and re-runs the stages.
+      filterFnSource: typeof __filterFn === 'function' ? String(__filterFn) : '',
+      sortingFnSource: typeof __sortingFn === 'function' ? String(__sortingFn) : '',
       // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
       // registry (the existing per-column metadata path; NO parallel registry).
       editable: this.editable(),

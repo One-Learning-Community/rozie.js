@@ -198,6 +198,12 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     aggregationFn: this.aggregationFn,
     filterFn: typeof this.filterFn === 'function' ? this.filterTrampoline : this.filterFn,
     sortingFn: typeof this.sortingFn === 'function' ? this.sortingTrampoline : this.sortingFn,
+    // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
+    // whatever the consumer passed, so without this a swap to a different function looks like no
+    // change: the registry skips it and the parent's sort/filter stages keep the old result. The
+    // parent folds these into its column signature (ruleSignature) and re-runs the stages.
+    filterFnSource: typeof this.filterFn === 'function' ? String(this.filterFn) : '',
+    sortingFnSource: typeof this.sortingFn === 'function' ? String(this.sortingFn) : '',
     // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
     // registry (the existing per-column metadata path; NO parallel registry).
     editable: this.editable,

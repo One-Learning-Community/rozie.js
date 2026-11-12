@@ -58,6 +58,23 @@ for (const target of TARGETS) {
       await expect(agg).toHaveText(['5', '7'], { timeout: 10_000 });
     });
 
+    const swapCases: Array<{ id: string; button: string; cells: string; before: string[]; after: string[]; label: string }> = [
+      { id: 'agg-custom-change', button: 'agg-custom-swap', cells: '[data-group-header] td[data-agg-cell="qty"]', before: ['2', '2'], after: ['200', '200'], label: 'custom aggregationFn → another custom fn updates the aggregated cells' },
+      { id: 'filter-name-change', button: 'filter-name-swap', cells: 'tbody td[data-col="name"]', before: ['Banana', 'Carrot', 'Pea'], after: ['Apple', 'Banana', 'Carrot', 'Pea'], label: 'filterFn name swap with an active filter re-filters' },
+      { id: 'filter-custom-change', button: 'filter-custom-swap', cells: 'tbody td[data-col="name"]', before: ['Apple', 'Banana', 'Carrot'], after: ['Pea'], label: 'custom filterFn → another custom fn re-filters' },
+      { id: 'sort-name-change', button: 'sort-name-swap', cells: 'tbody td[data-col="code"]', before: ['a1', 'a9', 'a10'], after: ['a1', 'a10', 'a9'], label: 'sortingFn name swap with an active sort re-sorts' },
+      { id: 'sort-custom-change', button: 'sort-custom-swap', cells: 'tbody td[data-col="qty"]', before: ['2', '3', '5', '7'], after: ['7', '5', '3', '2'], label: 'custom sortingFn → another custom fn re-sorts' },
+    ];
+    for (const c of swapCases) {
+      runnerFor(target)(`${c.id}: ${c.label}`, async ({ page }) => {
+        const block = page.getByTestId('rozie-mount').getByTestId(c.id);
+        const cells = block.locator(c.cells);
+        await expect(cells).toHaveText(c.before, { timeout: 15_000 });
+        await block.getByTestId(c.button).click();
+        await expect(cells).toHaveText(c.after, { timeout: 10_000 });
+      });
+    }
+
     runnerFor(target)("field-change: swapping a column's field under a fixed id updates the body", async ({ page }) => {
       const block = page.getByTestId('rozie-mount').getByTestId('field-change');
       const cells = block.locator('tbody td[data-col="metric"]');

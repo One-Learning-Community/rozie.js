@@ -138,6 +138,12 @@ const buildSpec = () => {
     aggregationFn: aggregationFn,
     filterFn: typeof filterFn === 'function' ? filterTrampoline : filterFn,
     sortingFn: typeof sortingFn === 'function' ? sortingTrampoline : sortingFn,
+    // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
+    // whatever the consumer passed, so without this a swap to a different function looks like no
+    // change: the registry skips it and the parent's sort/filter stages keep the old result. The
+    // parent folds these into its column signature (ruleSignature) and re-runs the stages.
+    filterFnSource: typeof filterFn === 'function' ? String(filterFn) : '',
+    sortingFnSource: typeof sortingFn === 'function' ? String(sortingFn) : '',
     // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
     // registry (the existing per-column metadata path; NO parallel registry).
     editable: editable,

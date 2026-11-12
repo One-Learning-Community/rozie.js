@@ -158,6 +158,12 @@ export default function Column(_props: ColumnProps): JSX.Element {
       aggregationFn: local.aggregationFn,
       filterFn: typeof local.filterFn === 'function' ? filterTrampoline : local.filterFn,
       sortingFn: typeof local.sortingFn === 'function' ? sortingTrampoline : local.sortingFn,
+      // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
+      // whatever the consumer passed, so without this a swap to a different function looks like no
+      // change: the registry skips it and the parent's sort/filter stages keep the old result. The
+      // parent folds these into its column signature (ruleSignature) and re-runs the stages.
+      filterFnSource: typeof local.filterFn === 'function' ? String(local.filterFn) : '',
+      sortingFnSource: typeof local.sortingFn === 'function' ? String(local.sortingFn) : '',
       // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
       // registry (the existing per-column metadata path; NO parallel registry).
       editable: local.editable,

@@ -32,6 +32,36 @@ const wrapAggregationFn = (fn: any) => {
   }
 }
 
+// ruleSignature: one string naming a column's aggregationFn, filterFn and sortingFn as the
+// CONSUMER passed them — a built-in name verbatim, a custom function by its source text. Built
+// from the raw spec, never from the built ColumnDef: the def holds wrapAggregationFn's wrapper
+// and resolveFilterFn/resolveSortingFn's adapters, whose source is the same for every custom
+// function. DataTable's columnSetSignature folds this in, so a changed rule re-runs table-core's
+// sort / filter / grouping stages (which memoize on state, not on column defs). Source text is
+// the same equivalence the <Column> registry uses (columnSpecsEquivalent): an inline arrow
+// re-created every render is not a change, and a closure whose captured value changes while its
+// source stays the same is not picked up either.
+const ruleTag = (v: any): string => {
+  if (typeof v === 'string') return 's:' + v
+  if (typeof v === 'function') {
+    try {
+      return 'f:' + String(v)
+    } catch (err) {
+      return 'f:?'
+    }
+  }
+  return ''
+}
+// A <Column> registers a custom filterFn/sortingFn as a stable trampoline (Column.rozie) and
+// passes the consumer function's source alongside it as filterFnSource / sortingFnSource; a
+// `:columns` config entry passes the consumer function itself.
+const ruleSignature = (spec: any): string => {
+  if (!spec) return ''
+  const filterTag = spec.filterFnSource ? 'f:' + spec.filterFnSource : ruleTag(spec.filterFn)
+  const sortingTag = spec.sortingFnSource ? 'f:' + spec.sortingFnSource : ruleTag(spec.sortingFn)
+  return ruleTag(spec.aggregationFn) + '\u0001' + filterTag + '\u0001' + sortingTag
+}
+
 // ── B1 (quick 260906-afh) — nested group leaf def index ─────────────────────────────
 // LOOKUP-ONLY. This map is never fed to table-core (it does not replace/reshape the
 // columnDefs() array table-core consumes for createTable/setOptions — that stays
@@ -179,7 +209,7 @@ const columnSpecsEquivalent = (a: any, b: any, depth?: number): boolean => {
   return true
 }
 
-export { isSafeKey, wrapAggregationFn, collectNestedDefs, indexDefsById, collectGroupableLeafDefs, EDITOR_KINDS, editorKindWarning, columnSpecsEquivalent }
+export { isSafeKey, wrapAggregationFn, ruleSignature, collectNestedDefs, indexDefsById, collectGroupableLeafDefs, EDITOR_KINDS, editorKindWarning, columnSpecsEquivalent }
 
 
 // ── Surface freeze §7: unknown-key guard for a column config entry / <Column> spec ───────

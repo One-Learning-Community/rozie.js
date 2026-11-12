@@ -997,28 +997,48 @@ let holdFallbackWarned = false
 let lastPageGrouping: unknown = null
 // The column-set signature fed last time (see columnSetSignature / reFeed).
 let lastColumnSig = ''
+// The rules as the consumer passed them, read from the two column sources (the `columns`
+// config array and the <Column> registry) rather than from the built defs: the defs hold
+// wrappers and adapters whose source is the same for every custom function, and a <Column>
+// registers a custom filterFn/sortingFn as a fixed trampoline. See ruleSignature
+// (helpers/columnDefUtils.ts) — custom functions compare by source text. Kept off the defs so
+// getColumnDefs() output is unchanged.
+const rulesSignature = () => {
+  let sig = ''
+  const stack: any[] = Array.isArray($props.columns) ? ($props.columns as any[]).slice() : []
+  while (stack.length) {
+    const c = stack.pop()
+    if (!c) continue
+    if (Array.isArray(c.columns)) {
+      for (let i = 0; i < c.columns.length; i++) stack.push(c.columns[i])
+      continue
+    }
+    sig += String(c.id != null ? c.id : c.field) + ':' + ruleSignature(c) + '|'
+  }
+  const reg: any = $data.colReg || {}
+  for (const id in reg) sig += id + ':' + ruleSignature(reg[id]) + '|'
+  return sig
+}
 // A signature of the column set as table-core's sort / filter / grouping stages see it: each
-// column's id, whether it can sort / filter, and its aggregationFn (groups flattened,
-// iteratively — no self-recursive const, which React lowers to a useCallback). table-core
-// memoizes those stages on the sorting / columnFilters / grouping references and the upstream
-// model only, NOT on the column defs; a stage that first ran before a sorted/filtered/grouped
-// column existed (a <Column> child registering after the first pull, the norm on
-// React/Solid/Lit) silently skipped that sort/filter/grouping and stays cached. The grouping
-// stage also caches each group row's aggregated values, so a column whose aggregationFn
-// changes keeps the old totals until that stage re-runs. A custom aggregationFn is keyed by
-// its source text — the same equivalence the <Column> registry uses (columnSpecsEquivalent),
-// so an inline arrow re-created on every consumer render does not re-run the stages.
-const aggregationSignature = (fn) => (typeof fn === 'string' ? fn : (typeof fn === 'function' ? String(fn) : ''))
+// column's id and whether it can sort / filter (groups flattened, iteratively — no
+// self-recursive const, which React lowers to a useCallback), plus every column's
+// aggregationFn / filterFn / sortingFn (rulesSignature). table-core memoizes those stages on
+// the sorting / columnFilters / grouping references and the upstream model only, NOT on the
+// column defs; a stage that first ran before a sorted/filtered/grouped column existed (a
+// <Column> child registering after the first pull, the norm on React/Solid/Lit) silently
+// skipped that sort/filter/grouping and stays cached. The same holds when a column's rule
+// changes after mount: the stages keep the old sort order, filter result and group totals (the
+// grouping stage caches each group row's aggregated values) until they re-run.
 const columnSetSignature = (defs) => {
   let sig = ''
   const stack = (defs || []).slice().reverse()
   while (stack.length) {
     const d = stack.pop()
     if (!d) continue
-    sig += String(d.id) + (d.enableSorting ? '+' : '') + (d.enableColumnFilter ? '*' : '') + '~' + aggregationSignature(d.aggregationFn) + '|'
+    sig += String(d.id) + (d.enableSorting ? '+' : '') + (d.enableColumnFilter ? '*' : '') + '|'
     if (Array.isArray(d.columns)) for (let i = d.columns.length - 1; i >= 0; i--) stack.push(d.columns[i])
   }
-  return sig
+  return sig + '#' + rulesSignature()
 }
 // The accessor (field) each column id was last fed with. table-core's core row model is
 // memoized on the data reference only, and every row caches the values it has read per column
@@ -2002,7 +2022,7 @@ const syncIndeterminate = () => {
 // references is dropped as unused, and the host script then reaches a free identifier. That
 // failed at RUNTIME, not at compile time — `ReferenceError: columnSpecsEquivalent is not
 // defined` on the first paste — which is the only way this class of mistake shows up.
-import { columnSpecsEquivalent } from './helpers/columnDefUtils'
+import { columnSpecsEquivalent, ruleSignature } from './helpers/columnDefUtils'
 
 // The registry API handed to <Column> children (whole-object-replace — T-48-PP guard).
 $provide('data-table:columns', {
