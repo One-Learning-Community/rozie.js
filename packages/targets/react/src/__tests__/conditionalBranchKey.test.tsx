@@ -79,6 +79,60 @@ describe('React r-if chain branch keys', () => {
     expect(code).toMatch(/<li key=\{"rozie-if-0-1"\}/);
   });
 
+  it('an UNKEYED <template r-for> whose body is a chain: no duplicate keys, rows keep their own instances', async () => {
+    const src = `<rozie name="Rows">
+<data>{ rows: [{ on: true }, { on: true }, { on: true }] }</data>
+<script>
+const flip = (i) => { $data.rows = $data.rows.map((r, j) => (j === i ? { on: !r.on } : r)) }
+</script>
+<template>
+<div>
+<button @click="flip(1)">flip</button>
+<template r-for="it in $data.rows"><input r-if="it.on" class="on" /><input r-else class="off" /></template>
+</div>
+</template>
+</rozie>`;
+    const code = compile(src, 'Rows');
+    const dir = resolve(dirname(fileURLToPath(import.meta.url)), '.compiled');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(resolve(dir, '.gitignore'), '*\n');
+    const file = resolve(dir, 'Rows.tsx');
+    writeFileSync(file, code);
+    const Rows = (await import(/* @vite-ignore */ file)).default;
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
+      errors.push(a.map(String).join(' '));
+    });
+    const { container } = render(<Rows />);
+    const before = [...container.querySelectorAll('input')] as HTMLInputElement[];
+    before.forEach((el, i) => {
+      el.value = 'row' + i;
+    });
+    act(() => {
+      fireEvent.click(container.querySelector('button')!);
+    });
+    spy.mockRestore();
+    const after = [...container.querySelectorAll('input')] as HTMLInputElement[];
+    expect(errors.filter((e) => /same key/i.test(e))).toEqual([]);
+    // Row 1 switched branch → a fresh input; rows 0 and 2 keep their nodes and values.
+    expect(after[0]).toBe(before[0]);
+    expect(after[2]).toBe(before[2]);
+    expect(after[2]!.value).toBe('row2');
+    expect(after[1]).not.toBe(before[1]);
+    expect(after[1]!.className).toContain('off');
+  });
+
+  it('an unkeyed loop over a distinct-type chain needs no row index', () => {
+    const code = compile(
+      wrap('<ul><template r-for="it in $data.items"><li r-if="it">a</li><p r-else>b</p></template></ul>').replace(
+        '{ mode: 0 }',
+        '{ mode: 0, items: [] }',
+      ),
+    );
+    expect(code).toContain('items.map((it) =>');
+    expect(code).not.toContain('__rozieRowIndex');
+  });
+
   it('a lone r-if (no chain) is unchanged', () => {
     expect(compile(wrap('<div><Foo r-if="$data.mode" /></div>'))).not.toContain('key=');
   });

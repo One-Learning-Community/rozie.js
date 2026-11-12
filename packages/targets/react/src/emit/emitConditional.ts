@@ -41,6 +41,12 @@ import { stripBalancedMustache } from './unwrapMustache.js';
  * inline `startsWith/endsWith/length` check — same heuristic, same `(inner)`
  * wrap.
  */
+/** The JSX key expression for a branch key, row-qualified inside an unkeyed loop. */
+function branchKeyCode(branchKey: string, ctx: EmitNodeCtx): string {
+  const row = ctx.branchKeyRowIndex ?? null;
+  return row === null ? JSON.stringify(branchKey) : `\`${branchKey}-\${${row}}\``;
+}
+
 function renderBranchBody(
   body: TemplateNode[],
   ctx: EmitNodeCtx,
@@ -53,8 +59,8 @@ function renderBranchBody(
     const rendered = emitNodeFn(
       only,
       branchKey !== null && only.type === 'TemplateElement'
-        ? { ...ctx, pendingKey: JSON.stringify(branchKey) }
-        : ctx,
+        ? { ...ctx, pendingKey: branchKeyCode(branchKey, ctx), branchKeyRowIndex: null }
+        : { ...ctx, branchKeyRowIndex: null },
     );
     const inner = stripBalancedMustache(rendered);
     if (inner !== null) {
@@ -63,10 +69,10 @@ function renderBranchBody(
     return rendered;
   }
   // Wrap multiple children in a fragment.
-  const parts = body.map((c) => emitNodeFn(c, ctx)).join('');
+  const parts = body.map((c) => emitNodeFn(c, { ...ctx, branchKeyRowIndex: null })).join('');
   if (branchKey !== null) {
     ctx.collectors.react.add('Fragment');
-    return `<Fragment key=${JSON.stringify(branchKey)}>${parts}</Fragment>`;
+    return `<Fragment key={${branchKeyCode(branchKey, ctx)}}>${parts}</Fragment>`;
   }
   return `<>${parts}</>`;
 }

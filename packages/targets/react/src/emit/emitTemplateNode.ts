@@ -216,6 +216,13 @@ export interface EmitNodeCtx {
   /** Optional key expression to inject into the immediate next TemplateElement (used by r-for) */
   pendingKey?: string | null;
   /**
+   * Row-index identifier of an UNKEYED r-for whose sole child is an r-if chain
+   * / hostless r-match: that conditional is the `.map` return itself, so its
+   * branch keys (emitConditional) must carry the row index, or every row on
+   * the same branch would share one key.
+   */
+  branchKeyRowIndex?: string | null;
+  /**
    * Component-scope attribute name (e.g. `data-rozie-s-abc12345`) to inject on
    * every emitted HTML host element. Paired with `emitStyle`'s `scopeCss`
    * selector rewriter so this component's CSS rules apply only to elements
@@ -366,7 +373,17 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
   // NESTED r-for, so this synthesis never fires for an unrelated outer loop.
   const needsKeynavIndex =
     (ctx.keynav ?? []).length > 0 && node.indexAlias === null && loopBodyHasKeynavItem(node.body);
-  const indexAlias = node.indexAlias ?? (needsKeynavIndex ? '__rozieKeynavIndex' : null);
+  // An unkeyed loop whose sole child is a conditional ladder returns that
+  // ladder straight from `.map`; its branch keys need the row index (see
+  // `branchKeyRowIndex`). Synthesize the index binding when the author wrote none.
+  const soleLadder =
+    node.keyExpression === null &&
+    node.body.length === 1 &&
+    (node.body[0]!.type === 'TemplateConditional' ||
+      (node.body[0]!.type === 'TemplateMatch' && node.body[0]!.hostElement === undefined));
+  const indexAlias =
+    node.indexAlias ??
+    (needsKeynavIndex ? '__rozieKeynavIndex' : soleLadder ? '__rozieRowIndex' : null);
   const aliasStr = indexAlias ? `(${node.itemAlias}, ${indexAlias})` : `(${node.itemAlias})`;
   const keyCode = node.keyExpression ? rewriteTemplateExpression(node.keyExpression, ctx.ir) : null;
 
@@ -394,7 +411,14 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
       keyCode !== null &&
       (only.type === 'TemplateConditional' ||
         (only.type === 'TemplateMatch' && only.hostElement === undefined));
-    bodyJsx = emitNode(only, ladderChild ? { ...childCtx, pendingKey: null } : childCtx);
+    bodyJsx = emitNode(
+      only,
+      ladderChild
+        ? { ...childCtx, pendingKey: null }
+        : soleLadder
+          ? { ...childCtx, branchKeyRowIndex: indexAlias }
+          : childCtx,
+    );
     // R11-1 fix (260711-ad5) — loop twin of R10-1's `renderBranchBody`. A
     // single-child body that emits as a bare `{...}` mustache (a `<slot>`,
     // a lone interpolation, or a nested conditional-slot) splices directly
@@ -458,7 +482,12 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
       bodyJsx = `<>${parts}</>`;
     }
   }
-  return `{${iterableCode}.map(${aliasStr} => ${bodyJsx})}`;
+  // The synthesized row index is only kept when a branch key used it.
+  const finalAlias =
+    indexAlias === '__rozieRowIndex' && !bodyJsx.includes('__rozieRowIndex')
+      ? `(${node.itemAlias})`
+      : aliasStr;
+  return `{${iterableCode}.map(${finalAlias} => ${bodyJsx})}`;
 }
 
 /**
