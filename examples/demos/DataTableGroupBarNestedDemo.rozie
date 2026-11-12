@@ -54,7 +54,7 @@
       header: 'Demographics',
       columns: [
         { field: 'age', header: 'Age' },
-        { field: 'note', header: 'Note', groupable: false },
+        { field: 'note', header: 'Note', disableGrouping: true },
       ],
     },
     { field: 'status', header: 'Status' },

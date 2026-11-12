@@ -1,7 +1,7 @@
 // D-22 (Phase 87 plan 87-01): isSafeKey/wrapAggregationFn moved to the colocated plain-TS
 // module below — pure, sigil-free, no cross-partial host-symbol calls. Re-exported unchanged
 // from this partial's trailing export list (DataTable.rozie imports them from HERE).
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning } from './helpers/columnDefUtils'
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, KNOWN_COLUMN_KEYS, warnUnknownColumnKeys } from './helpers/columnDefUtils'
 import { columnRuleKeys } from './helpers/columnRuleUtils'
 // Build the table-core ColumnDef for ONE config-array entry. A LEAF entry
 // ({ id?, field, header?, … }) maps to an accessor ColumnDef; a GROUP entry
@@ -57,8 +57,12 @@ const checkEditorKind = (id, editor) => {
   return editor
 }
 
+// Surface freeze §7: dev-only unknown-key warning (latch lives here, per instance).
+const unknownKeyWarned = Object.create(null)
+
 const buildConfigDef = (c) => {
   if (!c) return null
+  warnUnknownColumnKeys(c, unknownKeyWarned)
   // Grouped (multi-level) header column: an entry carrying a `columns` array. table-core's
   // getHeaderGroups() yields ONE extra header-row level per group depth — the parent group
   // header spans its leaf children (B12). The group id falls back to its header text so it
@@ -98,13 +102,11 @@ const buildConfigDef = (c) => {
     // filtered (and renders no per-column filter input in the chrome below).
     enableColumnFilter: c.filterable === true,
     filterable: c.filterable === true,
-    // Expandable-rows reserved per-column metadata (phase 50, D-04).
-    expandable: c.expandable === true,
-    // Grouping (phase 50 reqs 4-7): groupable defaults TRUE (opt-OUT via groupable:false)
-    // so every data column is offered to the headless #groupBar by default; the per-column
+    // Grouping (phase 50 reqs 4-7): every data column is offered to the headless #groupBar
+    // by default; opt OUT via disableGrouping:true. The per-column
     // aggregationFn (built-in name OR custom fn) flows straight onto the ColumnDef (D-05),
     // a custom fn defensively wrapped (T-50-04).
-    groupable: c.groupable !== false,
+    disableGrouping: c.disableGrouping === true,
     aggregationFn: wrapAggregationFn(c.aggregationFn),
     // Per-column filterFn/sortingFn (built-in name or custom fn); absent when unset.
     ...columnRuleKeys(c, id),
@@ -191,10 +193,8 @@ const columnDefs = () => {
       enableSorting: spec.sortable === true,
       enableColumnFilter: spec.filterable === true,
       filterable: spec.filterable === true,
-      // Expandable-rows reserved per-column metadata (phase 50, D-04).
-      expandable: spec.expandable === true,
       // Grouping (phase 50 reqs 4-7) — same shape as the config branch (D-05 / T-50-04).
-      groupable: spec.groupable !== false,
+      disableGrouping: spec.disableGrouping === true,
       aggregationFn: wrapAggregationFn(spec.aggregationFn),
       ...columnRuleKeys(spec, id),
       pinned: spec.pinned != null ? spec.pinned : '',
@@ -293,4 +293,4 @@ const tableColumns = () => {
   return withExpander
 }
 
-export { isSafeKey, wrapAggregationFn, columnDefs, defIndex, SELECT_COL_ID, EXPANDER_COL_ID, selectionEnabled, tableColumns }
+export { KNOWN_COLUMN_KEYS, isSafeKey, wrapAggregationFn, columnDefs, defIndex, SELECT_COL_ID, EXPANDER_COL_ID, selectionEnabled, tableColumns }

@@ -200,7 +200,52 @@ React:
 </div>
 ```
 
+### Column `expandable` is removed
+
+**What changed.** The per-column `expandable` option (on `<Column>` and in a `columns` entry) is gone.
+
+**Why.** It did nothing. The expander chevron is its own leading column, switched on by the table-level `expandable` prop, so the per-column flag never controlled anything.
+
+**Who is affected.** Anyone who set `expandable` on a `<Column>` or a `columns` entry. Delete it; nothing changes. The table-level `expandable` prop is unchanged. In development builds an `expandable` key in a `columns` entry logs an unknown-key warning.
+
+```vue
+<!-- before -->
+<Column field="name" header="Name" :expandable="true" />
+<!-- after -->
+<Column field="name" header="Name" />
+```
+
+### Column `groupable` is renamed to `disableGrouping`
+
+**What changed.** The per-column `groupable` option (default `true`) is now `disableGrouping` (default `false`). It still only controls whether the column is offered to the `#groupBar` slot as a grouping target. The table-level `groupable` prop, which turns the `#groupBar` host on, is unchanged.
+
+**Why.** Boolean options in this library default to `false` and are opted into. `groupable` defaulted to `true`, so the way to use it was to write `false`. `disableGrouping` follows the same opt-out naming as the other `disableX` options.
+
+**Who is affected.** Anyone who wrote `groupable: false` / `:groupable="false"` on a column. A column that wrote `groupable` or `:groupable="true"` can just drop it, since that was the default.
+
+Vue template:
+
+```vue
+<!-- before -->
+<Column field="amount" header="Amount" :groupable="false" />
+<!-- after -->
+<Column field="amount" header="Amount" :disableGrouping="true" />
+```
+
+React:
+
+```tsx
+// before
+<Column field="amount" header="Amount" groupable={false} />
+// after
+<Column field="amount" header="Amount" disableGrouping />
+```
+
+In a `columns` array: `{ field: 'amount', groupable: false }` becomes `{ field: 'amount', disableGrouping: true }`. Per-target prop names for `<Column>`: Vue `:disableGrouping` or `:disable-grouping`, Svelte/Solid/Angular/React `disableGrouping`, Lit `disablegrouping`.
+
 ## Added
+
+- The `editor` column option accepts `'date'`: a built-in native `<input type="date">` that commits an ISO `YYYY-MM-DD` string. Before, `editor="date"` warned and fell back to a text input, and the date input was only reachable through `editor="custom"` plus the `EditorDate` drop-in (which still works).
 
 ## Changed
 
@@ -210,3 +255,11 @@ React:
 - A click on a cell, Tab into the grid, and Tab / Shift+Tab from an open editor to the next editable cell (single-cell or full-row edit) now fire `active-cell-change`. Before, only keyboard navigation, `focusCell`, and the active cell following its record fired it, so a consumer mirroring the active cell missed every mouse move.
 - It still fires only when the cell changed: a click on the cell that is already active, or Tab back onto the cell it last reported, fires nothing; one click fires once.
 - When a click leaves an editor whose value fails validation, the editor stays open and takes focus back; the event fires for the clicked cell and then again for the editor's cell, so the last payload names the real active cell.
+
+### Unknown column options warn in development
+
+A key in a `columns` entry that the table does not recognise (a typo such as `feild`, or the removed `expandable` / `groupable`) now logs one `console.warn` naming the column and the key, in development builds. The key is still ignored, as before, and production builds stay silent. The warning lists the accepted keys; the `columns` prop description lists them too.
+
+### `width` is documented as px
+
+A column's `width` is numeric px (`120` or `'120px'`). Other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) were never applied, because pinned-column offsets, column windowing and `columnSizing` all run on px sizes. The docs no longer call it a CSS length. No behavior changed.

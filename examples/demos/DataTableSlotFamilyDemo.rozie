@@ -7,7 +7,7 @@
   THREE instances, IDENTICAL four-column set (region/name/status/units) so column ids are
   stable across instances:
 
-    <Column field="region" header="Region" :groupable="true" />
+    <Column field="region" header="Region" />
     <Column field="name"   header="Name"   :sortable="true" :filterable="true" />
     <Column field="status" header="Status" :filterable="true" />
     <Column field="units"  header="Units"  aggregationFn="sum" />
@@ -128,7 +128,7 @@ $onMount(() => {
       r-model:grouping="$data.groupingModel"
       selectionMode="multiple"
     >
-      <Column field="region" header="Region" :groupable="true" />
+      <Column field="region" header="Region" />
       <Column field="name"   header="Name"   :sortable="true" :filterable="true" />
       <Column field="status" header="Status" :filterable="true" />
       <Column field="units"  header="Units"  aggregationFn="sum" />
@@ -162,7 +162,7 @@ $onMount(() => {
       r-model:grouping="$data.groupingModel"
       :virtual="true"
     >
-      <Column field="region" header="Region" :groupable="true" />
+      <Column field="region" header="Region" />
       <Column field="name"   header="Name"   :sortable="true" :filterable="true" />
       <Column field="status" header="Status" :filterable="true" />
       <Column field="units"  header="Units"  aggregationFn="sum" />
@@ -192,7 +192,7 @@ $onMount(() => {
       r-model:grouping="$data.groupingModel"
       :virtual="true"
     >
-      <Column field="region" header="Region" :groupable="true" />
+      <Column field="region" header="Region" />
       <Column field="name"   header="Name"   :sortable="true" :filterable="true" />
       <Column field="status" header="Status" :filterable="true" />
       <Column field="units"  header="Units"  aggregationFn="sum" />

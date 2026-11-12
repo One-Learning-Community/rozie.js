@@ -22,7 +22,7 @@ describe('editorKindWarning', () => {
   it('accepts every documented editor kind', () => {
     // The union is four built-ins plus the `custom` GATE — `custom` is what routes a column to
     // the #editor slot, so it must be accepted here even though it renders no built-in control.
-    expect(EDITOR_KINDS).toEqual(['text', 'number', 'select', 'checkbox', 'custom']);
+    expect(EDITOR_KINDS).toEqual(['text', 'number', 'select', 'checkbox', 'date', 'custom']);
     for (const kind of EDITOR_KINDS) {
       expect(editorKindWarning('price', kind)).toBeNull();
     }
@@ -33,16 +33,19 @@ describe('editorKindWarning', () => {
     expect(editorKindWarning('price', undefined)).toBeNull();
   });
 
-  it('rejects `date` — the value the retired docs advertised — and points at the real route', () => {
-    const msg = editorKindWarning('due', 'date');
+  it('accepts `date` — the built-in native date editor', () => {
+    expect(editorKindWarning('due', 'date')).toBeNull();
+  });
+
+  it('rejects an unknown kind and points at the real route', () => {
+    const msg = editorKindWarning('due', 'datetime');
     expect(msg).not.toBeNull();
     // Names the offending column, so a consumer with 30 columns knows which one.
     expect(msg).toContain('"due"');
-    expect(msg).toContain('editor="date"');
+    expect(msg).toContain('editor="datetime"');
     // Names the real union and the actual escape hatch, rather than only saying "invalid".
-    expect(msg).toContain('text | number | select | checkbox');
+    expect(msg).toContain('text | number | select | checkbox | date');
     expect(msg).toContain('editor="custom"');
-    expect(msg).toContain('EditorDate');
   });
 
   it('rejects a typo and a non-string alike', () => {

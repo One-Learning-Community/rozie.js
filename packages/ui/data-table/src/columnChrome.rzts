@@ -61,7 +61,7 @@ const columnEditable = (colId) => {
   const m = editMetaOf(colId)
   return !!(m && m.editable === true)
 }
-// editorTypeOf: the built-in editor kind ('text'|'number'|'select'|'checkbox') OR
+// editorTypeOf: the built-in editor kind ('text'|'number'|'select'|'checkbox'|'date') OR
 // 'custom' (the #editor scoped-slot escape hatch, req-2). Defaults to 'text'.
 const editorTypeOf = (colId) => {
   const m = editMetaOf(colId)

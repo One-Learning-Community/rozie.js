@@ -179,7 +179,7 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
     default: () => [],
     docs: {
       description:
-        'Config-array column fallback (lower precedence than `<Column>` children). Each entry: `{ id?, field, header?, sortable?, filterable?, filterFn?, sortingFn?, pinned?, width? }` (`filterFn`/`sortingFn` take a table-core built-in name or a custom function). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `\'left\'` or `\'right\'` is applied once as the table\'s initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.',
+        'Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `\'left\'` or `\'right\'` is applied once as the table\'s initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.',
     },
   },
 
@@ -2275,7 +2275,7 @@ let rangeCommitIntent = false
 // helpers let the ONE editor template branch serve BOTH modes (no per-mode template fork):
 // the template binds editorValueFor(colId)/editorCheckedFor(colId) and writes via
 // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
-import { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, editRow, consumePendingEditOpen } from './editorBindings.rzts'
+import { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, editRow, consumePendingEditOpen } from './editorBindings.rzts'
 
 import { focusCell, getActiveCell, clearActiveCell } from './gridActiveCellVerbs.rzts'
 
@@ -2961,6 +2961,18 @@ $expose({
             @keydown="onEditorKeyDown($event)"
             @blur="onEditorBlur($event)"
           />
+          <input
+            r-else-if="editorTypeOf(cell.column.id) === 'date'"
+            class="rdt-cell-editor"
+            type="date"
+            data-editing-cell
+            data-builtin-editor
+            :aria-invalid="$data.invalidMsg ? 'true' : null"
+            :value="editorDateValueFor(cell.column.id)"
+            @input="onCellEditorInput(cell.column.id, $event)"
+            @keydown="onEditorKeyDown($event)"
+            @blur="onEditorBlur($event)"
+          />
           <!-- D-01/D-04 (88-07): editor='custom' gate, shared by BOTH the family and generic
                tiers (one gate rule per seam). The family slot's inline fallback is the generic
                slot, moved unchanged; the generic slot's inline fallback is a built-in text
@@ -3503,6 +3515,18 @@ $expose({
             :aria-invalid="$data.invalidMsg ? 'true' : null"
             :checked="editorCheckedFor(cell.column.id)"
             @change="onCellEditorCheckbox(cell.column.id, $event)"
+            @keydown="onEditorKeyDown($event)"
+            @blur="onEditorBlur($event)"
+          />
+          <input
+            r-else-if="editorTypeOf(cell.column.id) === 'date'"
+            class="rdt-cell-editor"
+            type="date"
+            data-editing-cell
+            data-builtin-editor
+            :aria-invalid="$data.invalidMsg ? 'true' : null"
+            :value="editorDateValueFor(cell.column.id)"
+            @input="onCellEditorInput(cell.column.id, $event)"
             @keydown="onEditorKeyDown($event)"
             @blur="onEditorBlur($event)"
           />

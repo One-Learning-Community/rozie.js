@@ -91,7 +91,7 @@ describe('indexDefsById', () => {
  * collectGroupableLeafDefs — quick task 260906-cvo (C5+C6). A dedicated depth-first walk
  * (NOT indexDefsById reuse — that map deliberately registers group columns too and orders
  * top-level-first-then-nested): a group entry (`Array.isArray(d.columns)`) is NEVER pushed
- * (recurse into its children only); a leaf is pushed unless `groupable === false`; nesting
+ * (recurse into its children only); a leaf is pushed unless `disableGrouping === true`; nesting
  * is flattened depth-first in declaration order.
  */
 describe('collectGroupableLeafDefs', () => {
@@ -119,16 +119,16 @@ describe('collectGroupableLeafDefs', () => {
     expect(collectGroupableLeafDefs([l1, sibling])).toEqual([deep, sibling]);
   });
 
-  it('a leaf with groupable === false is omitted while its siblings remain', () => {
+  it('a leaf with disableGrouping === true is omitted while its siblings remain', () => {
     const a = { id: 'a' };
-    const b = { id: 'b', groupable: false };
+    const b = { id: 'b', disableGrouping: true };
     const c = { id: 'c' };
     expect(collectGroupableLeafDefs([a, b, c])).toEqual([a, c]);
   });
 
-  it('a group entry carrying an explicit groupable: true is STILL omitted', () => {
+  it('a group entry carrying an explicit disableGrouping: false is STILL omitted', () => {
     const child = { id: 'child' };
-    const group = { id: 'grp', groupable: true, columns: [child] };
+    const group = { id: 'grp', disableGrouping: false, columns: [child] };
     const out = collectGroupableLeafDefs([group]);
     expect(out).toEqual([child]);
   });

@@ -14,10 +14,10 @@
   Task 3: adds a control panel toggling grid/table interaction mode,
   virtualization, selection mode, and manual pagination in combination —
   plus two folded-in clean-ups from the Task 2 review: (1) the readout now
-  surfaces all eleven bound slices (was 6/11), and (2) `:groupable` is
+  surfaces all eleven bound slices (was 6/11), and (2) grouping is
   scoped to customer/category/status only (id/amount/units/active/orderedAt
-  now set `:groupable="false"` — DataTable's Column default is
-  groupable=true, opt-out, so all 8 columns were groupable pre-cleanup,
+  now set `:disableGrouping="true"` — every Column is offered to the
+  group bar by default (opt-out), so all 8 columns were groupable pre-cleanup,
   which would offer nonsensical grouping keys once #groupBar lands in a
   later task).
 
@@ -387,14 +387,14 @@ $onMount(() => {
       r-model:columnPinning="$data.columnPinning"
       @cell-edit-commit="onCommit"
     >
-      <Column field="id"         header="#"         :sortable="true" :groupable="false" pinned="right" />
+      <Column field="id"         header="#"         :sortable="true" :disableGrouping="true" pinned="right" />
       <Column field="customer"   header="Customer"  :sortable="true" :filterable="true" :editable="true" editor="custom" />
       <Column field="category"   header="Category"  :sortable="true" :filterable="true" :editable="true" editor="custom" />
-      <Column field="amount"     header="Amount"    :sortable="true" :groupable="false" :filterable="true" :editable="true" editor="custom" />
-      <Column field="units"      header="Units"     :sortable="true" :groupable="false" />
+      <Column field="amount"     header="Amount"    :sortable="true" :disableGrouping="true" :filterable="true" :editable="true" editor="custom" />
+      <Column field="units"      header="Units"     :sortable="true" :disableGrouping="true" />
       <Column field="status"     header="Status"    :sortable="true" :filterable="true" :editable="true" editor="custom" />
-      <Column field="active"     header="Active"    :sortable="true" :groupable="false" :editable="true" editor="checkbox" />
-      <Column field="orderedAt"  header="Ordered"   :sortable="true" :groupable="false" :editable="true" editor="custom" />
+      <Column field="active"     header="Active"    :sortable="true" :disableGrouping="true" :editable="true" editor="checkbox" />
+      <Column field="orderedAt"  header="Ordered"   :sortable="true" :disableGrouping="true" :editable="true" editor="custom" />
 
       <!-- The #editor scoped slot (Task 4), dispatched by columnId to the five
            EditorText/Number/Select/Checkbox/Date drop-ins (mirrors

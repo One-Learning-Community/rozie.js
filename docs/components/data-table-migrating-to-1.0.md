@@ -21,6 +21,8 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `setRowsPerPage(` | `setPageSize(` | Handle method, every target. |
 | `colId` (typed wrappers and docs only) | `columnId` | Parameter name only; call sites need no change. |
 | `maxHeight="400px"` | `style="--rozie-data-table-max-height: 400px"` on a wrapper element | Not on `<DataTable>` itself; see "The `maxHeight` prop is removed" below. |
+| `<Column :expandable="true">` / `expandable: true` in a `columns` entry | (delete it) | Per-column only; the table-level `expandable` prop stays. |
+| `:groupable="false"` on a `<Column>` | `:disableGrouping="true"` | Per-column only; the table-level `groupable` prop stays. In a `columns` entry: `groupable: false` becomes `disableGrouping: true`. |
 
 ## Behavior changes
 
@@ -212,3 +214,45 @@ React:
 ```
 
 Angular: `<div style="--rozie-data-table-max-height: 400px"><rozie-data-table [data]="rows" [virtual]="true" /></div>`. Lit: put the same `style` on a wrapper, or on `<rozie-data-table>` itself.
+
+### Column `expandable` is removed
+
+**What changed.** The per-column `expandable` option (on `<Column>` and in a `columns` entry) is gone.
+
+**Why.** It did nothing. The expander chevron is its own leading column, switched on by the table-level `expandable` prop.
+
+**Who is affected.** Anyone who set it on a column. Delete it; nothing changes. In development builds an `expandable` key in a `columns` entry logs an unknown-key warning.
+
+```vue
+<!-- before -->
+<Column field="name" header="Name" :expandable="true" />
+<!-- after -->
+<Column field="name" header="Name" />
+```
+
+### Column `groupable` is renamed to `disableGrouping`
+
+**What changed.** The per-column `groupable` option (default `true`) is now `disableGrouping` (default `false`). It still only controls whether the column is offered to the `#groupBar` slot. The table-level `groupable` prop (turns the `#groupBar` host on) is unchanged.
+
+**Why.** Boolean options default to `false`, and opt-outs are named `disableX`.
+
+**Who is affected.** Anyone who wrote `groupable: false` / `:groupable="false"` on a column. `groupable` / `:groupable="true"` on a column can be dropped, since that was the default.
+
+```vue
+<!-- before -->
+<Column field="amount" header="Amount" :groupable="false" />
+<!-- after -->
+<Column field="amount" header="Amount" :disableGrouping="true" />
+```
+
+React: `groupable={false}` becomes `disableGrouping`. In a `columns` array: `{ field: 'amount', groupable: false }` becomes `{ field: 'amount', disableGrouping: true }`. Lit's attribute is `disablegrouping`.
+
+### Unknown column options warn in development
+
+**What changed.** A key in a `columns` entry that the table does not recognise now logs one `console.warn` naming the column and the key, in development builds. Production builds are silent. The key is still ignored.
+
+**Why.** A typo such as `feild` was silently dropped, which looked like a broken column.
+
+**Who is affected.** Anyone with a stray or retired key in a `columns` entry (including `expandable` and `groupable`). Remove or fix the key.
+
+Also: `width` is numeric px (`120` or `'120px'`); the docs no longer call it a CSS length (other lengths were never applied). And `editor` gains a `'date'` kind, a native date input that commits `YYYY-MM-DD`.

@@ -1,5 +1,9 @@
+import { toIsoDateString } from './helpers/dateValue'
 const inRowEdit = () => $data.editingRowIndex != null
 const editorValueFor = (colId) => (inRowEdit() ? ($data.rowDraft ? $data.rowDraft[colId] : null) : $data.draftValue)
+// Built-in 'date' editor: the native <input type="date"> only renders ISO YYYY-MM-DD, so coerce the
+// draft (a Date, ISO datetime, epoch number...) the same way the EditorDate drop-in does.
+const editorDateValueFor = (colId) => toIsoDateString(editorValueFor(colId))
 const editorCheckedFor = (colId) => !!(inRowEdit() ? ($data.rowDraft ? $data.rowDraft[colId] : null) : $data.draftValue)
 
 // #editor custom-slot callbacks (req-2/6): the consumer's slot calls commit(value)/cancel().
@@ -470,4 +474,4 @@ const editRow = (rowIndex) => {
   openEditorAtAbs(absRow, 0, true)
 }
 
-export { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, editRow, consumePendingEditOpen }
+export { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, editRow, consumePendingEditOpen }

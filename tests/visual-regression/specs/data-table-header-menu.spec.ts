@@ -26,7 +26,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * ANGULAR — the vendored `@rozie-ui/popover/Popover` specifier must resolve
  * via tsconfig paths + AOT prebuild (the cell must NOT mount empty).
  *
- * `Units` is the column driving Pin/Hide (plain: sortable, `:groupable="false"`,
+ * `Units` is the column driving Pin/Hide (plain: sortable, `:disableGrouping="true"`,
  * no filter/editor — isolates pin/hide behavior from filter/edit state).
  * `Customer` drives the filter + pin-alignment coverage (FilterText drop-in,
  * `r-default` branch of the #filter `r-match`).

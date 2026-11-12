@@ -14,13 +14,13 @@ A `<Column>` declares one column of the table. It is **renderless** — it draws
 | `sortable` | `Boolean` | `false` | Whether this column participates in click-to-sort. |
 | `filterable` | `Boolean` | `false` | Whether this column shows a per-column filter input. |
 | `pinned` | `String` | `''` | Initial pin side (`''` \| `'left'` \| `'right'`). Applied once as the table's starting `columnPinning` state, so `column.getIsPinned()` reports it and the column renders in the corresponding sticky rail. Because table-core orders visible cells `[left-pinned, center, right-pinned]`, pinning also **reorders** the column. A consumer who has already pinned something — an initial `r-model:columnPinning` value or an interactive pin — owns the slice, and this declaration is ignored; likewise an interactive unpin is never re-applied. |
-| `width` | `String \| Number` | `''` | Optional fixed/initial column width (CSS length or px number). |
-| `groupable` | `Boolean` | `true` | Whether this column is offered to the headless `#groupBar` as a grouping target (opt-out via `:groupable="false"`). Grouping is engaged via the parent's `grouping` model, not this flag. |
+| `width` | `String \| Number` | `''` | Optional fixed/initial column width in **px** (a number, or a `'120px'` string). Other CSS lengths (`rem`, `%`, `auto`) are ignored; sizing, pinning and column windowing all run on numeric px. |
+| `disableGrouping` | `Boolean` | `false` | Opts this column out of the headless `#groupBar` grouping-target list. Grouping is engaged via the parent's `grouping` model, not this flag. |
 | `aggregationFn` | `String \| Function` | `null` | The aggregation for this column's group-header value: a built-in name (`'sum'` \| `'min'` \| `'max'` \| `'extent'` \| `'mean'` \| `'median'` \| `'unique'` \| `'uniqueCount'` \| `'count'`) or a custom `(columnId, leafRows, childRows) => any`. A custom fn is defensively wrapped (a throw cannot crash the table). Null → no aggregation (placeholder cell). |
 | `filterFn` | `String \| Function` | `null` | The filter rule for this column: a built-in name (`'includesString'` \| `'includesStringSensitive'` \| `'equalsString'` \| `'arrIncludes'` \| `'arrIncludesAll'` \| `'arrIncludesSome'` \| `'equals'` \| `'weakEquals'` \| `'inNumberRange'`) or a function `(value, filterValue, row) => boolean`, where `row` is the original data object. `null` → table-core's `'auto'` rule. Changes *how* the column matches, not whether it filters (that is `filterable`). See [Custom filter and sort rules](/components/data-table-sort-filter-paginate#custom-filter-and-sort-rules). |
 | `sortingFn` | `String \| Function` | `null` | The sort rule for this column: a built-in name (`'alphanumeric'` \| `'alphanumericCaseSensitive'` \| `'text'` \| `'textCaseSensitive'` \| `'datetime'` \| `'basic'`) or an ascending comparator `(a, b, rowA, rowB) => number` over the cell values, with the original data objects as `rowA` / `rowB`. `null` → table-core's `'auto'` rule. |
 | `editable` | `Boolean` | `false` | Whether this column's cells can be edited (and their committed values written back through the `data` model). See [Editing](/components/data-table-editing). Bare `<Column editable />` only coerces to `true` on Vue + Lit; bind `:editable="true"` elsewhere. |
-| `editor` | `String` | `'text'` | The built-in editor when `editable`: `'text'` \| `'number'` \| `'select'` \| `'checkbox'` \| `'custom'`. `'custom'` ships no built-in editor — the `#editor` scoped slot (or a [drop-in editor component](/components/data-table-editing#drop-in-editor-components)) renders it. |
+| `editor` | `String` | `'text'` | The built-in editor when `editable`: `'text'` \| `'number'` \| `'select'` \| `'checkbox'` \| `'date'` \| `'custom'`. `'date'` is a native date input that commits an ISO `YYYY-MM-DD` string. `'custom'` ships no built-in editor — the `#editor` scoped slot (or a [drop-in editor component](/components/data-table-editing#drop-in-editor-components)) renders it. |
 | `editorOptions` | `Array` | `[]` | For `editor="select"`: the `[{ value, label }]` dropdown options. Ignored for the other editor types. |
 | `validate` | `Function` | `null` | A synchronous per-column validator `(value, row) => true \| string`: return `true`/falsy to accept, a string to reject with that message (the editor stays open and the error is announced via aria-live). Defensively wrapped — a thrown error coerces to a generic message. |
 
@@ -39,13 +39,13 @@ Because a bare boolean attribute on a child component (`<Column sortable />`) on
 
 ### Two `<Column>` details worth knowing up front
 
-**`groupable` defaults to `true`** — the one boolean in this library that does. Everywhere else
-a boolean prop defaults `false` and you opt in; here you opt *out* with `:groupable="false"`.
-The default is deliberate and is not going to be flipped quietly: `groupable` only controls
-whether a column is *offered* to the headless `#groupBar` as a grouping target, and a
-`false` default would mean the group bar starts empty on every table, so the feature would
-look broken until every column was individually opted in. Whether grouping is actually
-engaged is driven by the parent's `grouping` model, never by this flag.
+**`disableGrouping` is an opt-out.** Every column is offered to the headless `#groupBar` as a
+grouping target by default, so the group bar is populated on every table without per-column
+setup; set `:disableGrouping="true"` (or `disableGrouping: true` in a `:columns` entry) on a
+column that makes no sense as a grouping key. It only controls whether a column is *offered*;
+whether grouping is actually engaged is driven by the parent's `grouping` model, never by this
+flag. The table-level `groupable` prop (which turns the `#groupBar` host on) is a separate,
+unchanged opt-in.
 
 **On the Lit target, `<rozie-column id="…">` is also the element's DOM `id`.** `id` is a
 reflected property inherited from `HTMLElement`, and the column id reflects onto it — so two

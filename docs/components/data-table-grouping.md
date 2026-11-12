@@ -4,8 +4,8 @@ Grouping is driven by the two-way `grouping` slice — an ordered `string[]` of 
 
 ```rozie
 <DataTable :data="$data.rows" r-model:grouping="$data.grouping">
-  <Column field="region" header="Region" groupable />
-  <Column field="category" header="Category" groupable />
+  <Column field="region" header="Region" />
+  <Column field="category" header="Category" />
   <Column field="revenue" header="Revenue" aggregationFn="sum" />
 </DataTable>
 ```
@@ -14,7 +14,7 @@ Grouping is driven by the two-way `grouping` slice — an ordered `string[]` of 
 
 **Collapsible group headers.** Group-header rows ride the expand model, so they collapse/expand like any other expandable row. When grouping is active and `expanded` is untouched, group subtrees **auto-expand** (the `expanded` default of `null` keeps that path reachable).
 
-**Per-column opt-out.** Every column is `groupable` by default; opt one out with `:groupable="false"` so the headless `#groupBar` does not offer it as a grouping target. The flag gates only the group-bar surface — grouping itself is driven by the `grouping` model. `groupableColumns` offers every groupable **leaf** column in declaration order, including leaves nested under a multi-level group header; a group header itself is never offered, since it carries no accessor and cannot be a grouping key.
+**Per-column opt-out.** Every column is offered by default; opt one out with `:disableGrouping="true"` (config entries: `disableGrouping: true`) so the headless `#groupBar` does not offer it as a grouping target. The flag gates only the group-bar surface — grouping itself is driven by the `grouping` model. `groupableColumns` offers every groupable **leaf** column in declaration order, including leaves nested under a multi-level group header; a group header itself is never offered, since it carries no accessor and cannot be a grouping key.
 
 **Member count.** A group header shows the number of underlying **records**, e.g. `North (40)`. Nested sub-groups are not counted — under multi-level grouping a region with 2 categories and 40 records reads `North (40)`, not `North (42)`.
 
