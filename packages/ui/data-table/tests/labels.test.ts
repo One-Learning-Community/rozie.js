@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LABELS, resolveLabels } from '../src/helpers/labels'
 
 // Surface freeze §5: one `labels` prop, merged over English defaults. The defaults below are
@@ -71,7 +71,7 @@ describe('resolveLabels', () => {
     const l = resolveLabels({ prev: 'Anterior', next: null as any, pageStatus })
     expect(l.prev).toBe('Anterior')
     expect(l.next).toBe('Next')
-    expect(l.pageStatus).toBe(pageStatus)
+    expect(l.pageStatus(2, 5)).toBe('Página 2 de 5')
     expect(l.columns).toBe('Columns')
   })
 
@@ -81,5 +81,50 @@ describe('resolveLabels', () => {
     ;(l as any).prev = 'X'
     expect(DEFAULT_LABELS.prev).toBe('Prev')
     expect(input).toEqual({ prev: 'Anterior' })
+  })
+})
+
+// The 39 spec §5 keys (the DataTableLabels interface in DataTable.rozie lists the same set).
+const SPEC_KEYS = [
+  'search', 'columns', 'toggleColumns', 'columnOptions', 'pinStart', 'pinEnd', 'unpin', 'hideColumn',
+  'resizeColumn', 'filterColumn', 'selectRow', 'selectAllRows', 'expandRow', 'collapseRow',
+  'expandGroup', 'collapseGroup', 'pagination', 'prev', 'next', 'rowsPerPage', 'pageStatus', 'sorted',
+  'sortCleared', 'filterResults', 'cellsChanged', 'noCellsChanged', 'invalidValue', 'rangeSelected',
+  'empty', 'groupBy', 'activeGrouping', 'groupDropHint', 'groupToken', 'removeGrouping',
+  'clearGrouping', 'filterAll', 'rangeMin', 'rangeMax', 'loading',
+]
+
+describe('DEFAULT_LABELS key set', () => {
+  it('is exactly the spec §5 keys', () => {
+    expect(Object.keys(DEFAULT_LABELS).sort()).toEqual([...SPEC_KEYS].sort())
+  })
+})
+
+describe('resolveLabels guards consumer values', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('keeps the default when a value has the wrong type, and warns', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const l = resolveLabels({ pageStatus: 'Página' as any, prev: (() => 'x') as any })
+    expect(l.pageStatus(2, 5)).toBe('Page 2 of 5')
+    expect(l.prev).toBe('Prev')
+    expect(warn).toHaveBeenCalled()
+    expect(warn.mock.calls.some((c) => String(c[0]).includes('labels.pageStatus'))).toBe(true)
+  })
+
+  it('falls back to English when a consumer function throws, and warns once per key', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const l = resolveLabels({ sorted: () => { throw new Error('boom') } })
+    expect(l.sorted('Price', true)).toBe('Sorted by Price, descending')
+    expect(l.sorted('Price', false)).toBe('Sorted by Price, ascending')
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('labels.sorted')).length).toBe(1)
+  })
+
+  it('falls back to English when a consumer function returns a non-string', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const l = resolveLabels({ filterResults: (() => undefined) as any, rangeSelected: (() => 6) as any })
+    expect(l.filterResults(7)).toBe('7 results')
+    expect(l.rangeSelected(2, 3)).toBe('2 rows by 3 columns selected, 6 cells')
+    expect(warn).toHaveBeenCalled()
   })
 })

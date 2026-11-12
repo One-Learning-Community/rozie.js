@@ -340,7 +340,7 @@ interface DataTableProps {
   /**
    * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
    * @example
-   * <DataTable data={rows} labels={{ prev: 'Anterior', next: 'Siguiente' }} />
+   * <DataTable data={rows} labels={labels} />
    */
   labels?: (DataTableLabelsInput) | null;
   /**
@@ -603,6 +603,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const rowDraftSync = useRef<Record<string, any>>({});
   const rangeActive = useRef(false);
   const reportedActiveCell = useRef<any>(null);
+  const labelsLastResolved = useRef<any>(null);
+  const labelsLastInput = useRef<any>(undefined);
   const selectAllBox = useRef<any>(null);
   const rangeCommitIntent = useRef(false);
   const fillDragMove = useRef<any>(null);
@@ -1069,8 +1071,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // exactly as before, both for the plain table AND the expandable-rows feature).
   // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
+
   function labelsFor() {
-    return resolveLabels(props.labels);
+    const input = props.labels;
+    if (labelsLastResolved.current === null || input !== labelsLastInput.current) {
+      labelsLastInput.current = input;
+      labelsLastResolved.current = resolveLabels(input);
+    }
+    return labelsLastResolved.current;
   }
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
   // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so

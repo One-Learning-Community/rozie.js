@@ -1,4 +1,5 @@
 // labels.ts — the table's built-in text (surface freeze §5). Pure, sigil-free.
+import { isProductionEnv } from './columnDefUtils'
 //
 // DEFAULT_LABELS is the English text the table renders on its own. The public type is
 // `DataTableLabels` (declared in DataTable.rozie's <types> block so every leaf exports it); this
@@ -72,15 +73,50 @@ const DEFAULT_LABELS = {
 
 type ResolvedLabels = typeof DEFAULT_LABELS
 
+// Dev-only warnings, latched per key (and per reason) so a re-render cannot flood the console.
+const warnedLabels: Record<string, boolean> = Object.create(null)
+const warnLabel = (key: string, reason: string, latch: string): void => {
+  if (isProductionEnv()) return
+  if (warnedLabels[latch]) return
+  warnedLabels[latch] = true
+  console.warn('[rozie-data-table] labels.' + key + ' ' + reason + '; the English default is used.')
+}
+
+// Wrap a consumer label function: a throw or a non-string return falls back to the English
+// default for that call (with one dev warning per key and reason), so a broken translation can
+// never abort a render or an announcement.
+const guardLabelFn = (key: string, fn: (...args: any[]) => any, fallback: (...args: any[]) => string) =>
+  (...args: any[]): string => {
+    let out: any
+    try {
+      out = fn(...args)
+    } catch (err) {
+      warnLabel(key, 'threw (' + String(err) + ')', key + '\u0000throw')
+      return fallback(...args)
+    }
+    if (typeof out === 'string') return out
+    warnLabel(key, 'returned ' + (out === null ? 'null' : typeof out) + ' instead of a string', key + '\u0000return')
+    return fallback(...args)
+  }
+
 // Merge a consumer's partial `labels` over the defaults. A key that is missing, `null` or
-// `undefined` keeps the English default; anything else wins as given. Returns a fresh object
-// (never the defaults, never the input) so a caller cannot mutate either.
+// `undefined` keeps the English default silently. A value whose type differs from the default's
+// (a string where a function is expected, or the reverse) also keeps the default, with a dev
+// warning. Consumer functions are wrapped by guardLabelFn. Unknown keys are dropped. Returns a
+// fresh object (never the defaults, never the input) so a caller cannot mutate either.
 const resolveLabels = (partial: any): ResolvedLabels => {
   const out: any = {}
   const src = partial != null && typeof partial === 'object' ? partial : null
   for (const key of Object.keys(DEFAULT_LABELS)) {
+    const def = (DEFAULT_LABELS as any)[key]
     const v = src ? src[key] : undefined
-    out[key] = v != null ? v : (DEFAULT_LABELS as any)[key]
+    if (v == null) { out[key] = def; continue }
+    if (typeof v !== typeof def) {
+      warnLabel(key, 'should be a ' + typeof def + ' but is a ' + typeof v, key + '\u0000type')
+      out[key] = def
+      continue
+    }
+    out[key] = typeof def === 'function' ? guardLabelFn(key, v, def) : v
   }
   return out as ResolvedLabels
 }

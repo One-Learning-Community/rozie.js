@@ -780,7 +780,7 @@ interface DataTableProps {
   /**
    * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
    * @example
-   * <DataTable data={rows} labels={{ prev: 'Anterior', next: 'Siguiente' }} />
+   * <DataTable data={rows} labels={labels} />
    */
   labels?: (DataTableLabelsInput) | null;
   /**
@@ -1838,8 +1838,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
+  let labelsLastInput: any = undefined;
+  let labelsLastResolved: any = null;
   function labelsFor() {
-    return resolveLabels(local.labels);
+    const input = local.labels;
+    if (labelsLastResolved === null || input !== labelsLastInput) {
+      labelsLastInput = input;
+      labelsLastResolved = resolveLabels(input);
+    }
+    return labelsLastResolved;
   }
 
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
