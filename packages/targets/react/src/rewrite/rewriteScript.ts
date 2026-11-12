@@ -119,6 +119,13 @@ function refLowersToNonNull(
 export interface RewriteScriptResult {
   rewrittenProgram: File;
   diagnostics: Diagnostic[];
+  /**
+   * `onX` handler-prop names a `<script>` `$emit('x', …)` was lowered to read
+   * through `_onXRef.current`. The emitter declares one
+   * `const _onXRef = useRef(props.onX); _onXRef.current = props.onX;` pair per
+   * name so the call always reaches the consumer's LATEST handler.
+   */
+  emitRefPropNames: Set<string>;
 }
 
 /** Convert an event name (`'search'` / `'value-change'`) to a `props.onX` field name (`onSearch` / `onValueChange`). */
@@ -892,6 +899,7 @@ function detectCoveredArrayMutation(
  */
 export function rewriteRozieIdentifiers(program: File, ir: IRComponent): RewriteScriptResult {
   const diagnostics: Diagnostic[] = [];
+  const emitRefPropNames = new Set<string>();
 
   const modelProps = new Set(ir.props.filter((p) => p.isModel).map((p) => p.name));
   const nonModelProps = new Set(ir.props.filter((p) => !p.isModel).map((p) => p.name));
@@ -1482,7 +1490,20 @@ export function rewriteRozieIdentifiers(program: File, ir: IRComponent): Rewrite
       // match, so the lint rule warns "missing dependency: props". Workaround:
       // emit a logical-AND guard `props.onClose && props.onClose(...)` which
       // uses MemberExpression on both sides — matches deps[] entry exactly.
-      const memberExpr = t.memberExpression(t.identifier('props'), t.identifier(propName));
+      //
+      // The handler is read through a ref synced every render
+      // (`_onXRef.current`), not from the `props` of the render that created
+      // the closure: a `<script>` helper can outlive its render (handed to a
+      // third-party store in a `$watch` / `$onMount`), and an event must reach
+      // the consumer's CURRENT handler, as it does on the other five targets
+      // and on the React model setter (`useControllableState` keeps
+      // `onValueChange` in a ref the same way). A ref is stable, so it stays out
+      // of every dependency array.
+      emitRefPropNames.add(propName);
+      const memberExpr = t.memberExpression(
+        t.identifier(`_${propName}Ref`),
+        t.identifier('current'),
+      );
       const replacement = t.logicalExpression(
         '&&',
         memberExpr,
@@ -1492,5 +1513,5 @@ export function rewriteRozieIdentifiers(program: File, ir: IRComponent): Rewrite
     },
   });
 
-  return { rewrittenProgram: program, diagnostics };
+  return { rewrittenProgram: program, diagnostics, emitRefPropNames };
 }

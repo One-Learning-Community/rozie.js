@@ -255,13 +255,17 @@ $onUpdate(() => {
     expect(mount.body).toContain('_onPingRef.current && _onPingRef.current();');
     expect(mount.body).not.toContain('props.onPing');
 
-    // GUARD-5 — the update half. Green pre-fix AND post-fix. The union lands in
+    // GUARD-5 — the update half. The mount-read union lands in
     // `mountReadablePropNames`, which `memberNamesForHook` gates on
-    // `lh.phase === 'mount'`, so an `$onUpdate` hook is byte-unchanged.
+    // `lh.phase === 'mount'`, so the `$onUpdate` prop READ stays `props.live`.
+    // `$emit` itself reads the synced handler ref in EVERY phase (the
+    // latest-handler lowering, emit-latest-handler.test.tsx), so the update
+    // body calls `_onTickRef.current` and its deps stay `props.live`-only.
     const update = extractEffects(code).find((e) => e.deps.includes('props.live'));
     expect(update, 'expected an $onUpdate effect depending on props.live').toBeDefined();
-    expect(update!.body).toContain('props.onTick && props.onTick();');
-    expect(code).not.toContain('_onTickRef');
+    expect(update!.body).toContain('touch(props.live);');
+    expect(update!.body).toContain('_onTickRef.current && _onTickRef.current();');
+    expect(update!.deps).not.toContain('onTick');
   });
 
   // Quick 260803-swj seam 2, follow-up — a lifecycle hook whose SETUP body has

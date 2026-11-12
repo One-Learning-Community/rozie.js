@@ -44,15 +44,16 @@ export default function Modal(_props: ModalProps): JSX.Element {
     defaultValue: props.defaultOpen ?? false,
     onValueChange: props.onOpenChange,
   });
+  const _onCloseRef = useRef(props.onClose);
+  _onCloseRef.current = props.onClose;
   const backdropEl = useRef<HTMLDivElement | null>(null);
   const dialogEl = useRef<HTMLDivElement | null>(null);
   const _watch0First = useRef(true);
 
-  const { onClose: _rozieProp_onClose } = props;
-    const close = useCallback(() => {
+  const close = useCallback(() => {
     setOpen(false);
-    _rozieProp_onClose && _rozieProp_onClose();
-  }, [_rozieProp_onClose, setOpen]);
+    _onCloseRef.current && _onCloseRef.current();
+  }, [setOpen]);
   // Body-scroll-lock state lives outside reactive data because it tracks DOM
   // rather than UI; managed entirely via lifecycle and listeners.
   const lockScroll = useCallback(() => {

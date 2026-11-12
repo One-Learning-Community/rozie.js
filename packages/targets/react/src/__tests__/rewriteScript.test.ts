@@ -195,13 +195,13 @@ const bump = () => { let tmp = 0; tmp++; $data.count = tmp }
     expect(code).toMatch(/setCount\s*\(\s*tmp\s*\)/);
   });
 
-  it('SearchInput: $emit("search", q) → props.onSearch && props.onSearch(q) (Plan 04-04 lint fix)', () => {
-    // Plan 04-04 changed $emit emission from optional chain to logical-AND
-    // guard so eslint-plugin-react-hooks v5 narrows the deps[] entry
-    // structurally (MemberExpression on both sides). See rewriteScript.ts.
+  it('SearchInput: $emit("search", q) → _onSearchRef.current && _onSearchRef.current(q) (latest handler)', () => {
+    // $emit reads the handler through a ref synced every render, so a closure
+    // that outlives its render still reaches the consumer's latest handler
+    // (emit-latest-handler.test.tsx). Logical-AND guard kept (Plan 04-04).
     const { code } = rewriteAndGenerate('SearchInput');
-    expect(code).toMatch(/props\.onSearch\s*&&\s*props\.onSearch\(/);
-    expect(code).toMatch(/props\.onClear\s*&&\s*props\.onClear\(\s*\)/);
+    expect(code).toMatch(/_onSearchRef\.current\s*&&\s*_onSearchRef\.current\(/);
+    expect(code).toMatch(/_onClearRef\.current\s*&&\s*_onClearRef\.current\(\s*\)/);
     expect(code).not.toContain('$emit');
   });
 
@@ -212,12 +212,9 @@ const bump = () => { let tmp = 0; tmp++; $data.count = tmp }
     expect(code).not.toContain('$refs.');
   });
 
-  it('Modal: $emit("close") → props.onClose && props.onClose() (Plan 04-04 lint fix)', () => {
-    // Plan 04-04 changed $emit emission from `props.onX?.()` to
-    // `props.onX && props.onX()` to satisfy eslint-plugin-react-hooks v5
-    // exhaustive-deps narrowing (see rewriteScript.ts $emit handler).
+  it('Modal: $emit("close") → _onCloseRef.current && _onCloseRef.current() (latest handler)', () => {
     const { code } = rewriteAndGenerate('Modal');
-    expect(code).toMatch(/props\.onClose\s*&&\s*props\.onClose\(\s*\)/);
+    expect(code).toMatch(/_onCloseRef\.current\s*&&\s*_onCloseRef\.current\(\s*\)/);
     expect(code).not.toContain('$emit');
   });
 

@@ -11,6 +11,12 @@
 // destructure at the top of the user-arrows section (stripping the per-helper
 // prefix for the hoisted names). Single-emit-site components stay byte-identical
 // (no hoist when nothing is shared).
+//
+// `$emit` no longer reaches this path: it lowers to a synced handler ref
+// (`_onOpenChangeRef.current`, emit-latest-handler.test.tsx), declared once per
+// event no matter how many helpers emit it. The `_rozieProp_*` destructure is
+// still minted for a function PROP the author calls (`$props.notify(x)` →
+// `props.notify(x)`), so the dedupe is guarded below with that shape too.
 
 import type { IRComponent } from '@rozie/core';
 import { createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
@@ -38,6 +44,12 @@ function emit(ir: IRComponent): string {
   };
   const { hookSection, userArrowsSection } = emitScript(ir, collectors);
   return `${hookSection}\n${userArrowsSection}`;
+}
+
+/** Count `const _<name>Ref = useRef(props.<name>)` declarations. */
+function countRefDecls(code: string, propName: string): number {
+  const m = code.match(new RegExp(`const _${propName}Ref = useRef\\(props\\.${propName}\\)`, 'g'));
+  return m ? m.length : 0;
 }
 
 /** Count occurrences of a destructured `_rozieProp_<name>` declarator. */
@@ -98,17 +110,29 @@ describe('emitScript — ITEM-1 multi-emit-site _rozieProp_* dedupe', () => {
     const code = emit(lowerInline(MULTI_EMIT_SRC));
     // Both helpers are wrapped in useCallback (escaping via <listeners>).
     expect(code).toContain('useCallback');
-    // The renamed prop local must be destructured EXACTLY ONCE — not once per
-    // helper (which would be TS2451).
-    expect(countDestructureDecls(code, 'onOpenChange')).toBe(1);
-    // And the renamed local is actually used (sanity — the body references it).
-    expect(code).toContain('_rozieProp_onOpenChange');
+    // The handler ref is declared EXACTLY ONCE — not once per helper (which
+    // would be TS2451) — and no per-helper destructure is minted for it.
+    expect(countRefDecls(code, 'onOpenChange')).toBe(1);
+    expect(code).toContain('_onOpenChangeRef.current && _onOpenChangeRef.current(');
+    expect(countDestructureDecls(code, 'onOpenChange')).toBe(0);
   });
 
-  it('single-emit-site components keep the per-helper destructure (one occurrence, byte-identical path)', () => {
+  it('a function prop called from 2+ escaping helpers is destructured EXACTLY ONCE', () => {
+    const src = MULTI_EMIT_SRC.replace(
+      '<data>',
+      '<props>{ notify: { type: Function, default: null } }</props>\n<data>',
+    ).replace(/\$emit\('open-change', /g, '$props.notify(');
+    const code = emit(lowerInline(src));
+    expect(code).toContain('useCallback');
+    expect(countDestructureDecls(code, 'notify')).toBe(1);
+    expect(code).toContain('_rozieProp_notify');
+  });
+
+  it('single-emit-site components declare the handler ref once', () => {
     const code = emit(lowerInline(SINGLE_EMIT_SRC));
     expect(code).toContain('useCallback');
-    expect(countDestructureDecls(code, 'onOpenChange')).toBe(1);
+    expect(countRefDecls(code, 'onOpenChange')).toBe(1);
+    expect(countDestructureDecls(code, 'onOpenChange')).toBe(0);
   });
 });
 
@@ -172,13 +196,11 @@ $expose({ open, close, toggle });
     const code = emit(lowerInline(LISTBOX_SHAPED_SRC));
     // `close` and `toggle` are escaping (useCallback-wrapped); `open` is not.
     expect(code).toContain('useCallback');
-    // `open`, being non-escaping, calls `props.onOpenChange` directly (never
-    // destructured) — no conflicting binding with the escaping helpers' local.
+    // Every emitting function — escaping or not — reads the one shared
+    // handler ref; no destructured local, so no duplicate binding is possible.
     expect(code).toMatch(/function open\(\)/);
-    expect(code).toMatch(/props\.onOpenChange/);
-    // Exactly one destructured local for the shared prop across the escaping
-    // helper(s) — never 2+ (the TS2451 shape this item's premise describes).
-    expect(countDestructureDecls(code, 'onOpenChange')).toBe(1);
+    expect(countRefDecls(code, 'onOpenChange')).toBe(1);
+    expect(countDestructureDecls(code, 'onOpenChange')).toBe(0);
   });
 
   it('3 escaping helpers (referenced from 3 distinct <listeners> entries) sharing an emit target hoist to exactly ONE destructure', () => {
@@ -210,6 +232,7 @@ const togglePopup = () => {
 `;
     const code = emit(lowerInline(src));
     expect(code).toContain('useCallback');
-    expect(countDestructureDecls(code, 'onOpenChange')).toBe(1);
+    expect(countRefDecls(code, 'onOpenChange')).toBe(1);
+    expect(countDestructureDecls(code, 'onOpenChange')).toBe(0);
   });
 });

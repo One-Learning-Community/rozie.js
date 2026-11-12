@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { clsx, rozieDisplay, useControllableState } from '@rozie/runtime-react';
 import './TodoList.css';
@@ -36,11 +36,16 @@ export default function TodoList(_props: TodoListProps): JSX.Element {
     defaultValue: props.defaultItems ?? (() => [])(),
     onValueChange: props.onItemsChange,
   });
+  const _onAddRef = useRef(props.onAdd);
+  _onAddRef.current = props.onAdd;
+  const _onRemoveRef = useRef(props.onRemove);
+  _onRemoveRef.current = props.onRemove;
+  const _onToggleRef = useRef(props.onToggle);
+  _onToggleRef.current = props.onToggle;
   const [draft, setDraft] = useState('');
   const remaining = useMemo(() => items.filter((i: any) => !i.done).length, [items]);
 
-  const { onAdd: _rozieProp_onAdd } = props;
-    const add = useCallback(() => {
+  const add = useCallback(() => {
     const text = draft.trim();
     if (!text) return;
     setItems(prev => [...prev, {
@@ -49,26 +54,24 @@ export default function TodoList(_props: TodoListProps): JSX.Element {
       done: false
     }]);
     setDraft('');
-    _rozieProp_onAdd && _rozieProp_onAdd(text);
-  }, [_rozieProp_onAdd, draft, setItems]);
-  const { onToggle: _rozieProp_onToggle } = props;
-    const toggle = useCallback((id: any) => {
+    _onAddRef.current && _onAddRef.current(text);
+  }, [draft, setItems]);
+  const toggle = useCallback((id: any) => {
     setItems(prev => prev.map((i: any) => i.id === id ? {
       ...i,
       done: !i.done
     } : i));
-    _rozieProp_onToggle && _rozieProp_onToggle(id);
-  }, [_rozieProp_onToggle, setItems]);
+    _onToggleRef.current && _onToggleRef.current(id);
+  }, [setItems]);
   // Internal method renamed from `remove` to `removeItem` to avoid colliding
   // with `HTMLElement.prototype.remove()` on the Lit target — Lit emits user
   // methods as class fields and the resulting `remove(id)` signature is
   // incompatible with the inherited `remove(): void`. Public API is unchanged:
   // the slot param is still `:remove`, the emitted event is still `'remove'`.
-  const { onRemove: _rozieProp_onRemove } = props;
-    const removeItem = useCallback((id: any) => {
+  const removeItem = useCallback((id: any) => {
     setItems(prev => prev.filter((i: any) => i.id !== id));
-    _rozieProp_onRemove && _rozieProp_onRemove(id);
-  }, [_rozieProp_onRemove, setItems]);
+    _onRemoveRef.current && _onRemoveRef.current(id);
+  }, [setItems]);
 
   return (
     <>

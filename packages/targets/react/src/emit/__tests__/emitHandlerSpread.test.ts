@@ -53,9 +53,10 @@ function commit(next) {
     expect(code).toContain('onChange?: (...args: any[]) => void;');
     expect(code).toContain('onComplete?: (...args: any[]) => void;');
 
-    // Non-regression: $emit still lowers to the direct props.onX(...) call.
-    expect(code).toContain('props.onChange && props.onChange(next)');
-    expect(code).toContain('props.onComplete && props.onComplete(next)');
+    // $emit lowers to the synced handler ref (latest handler; see
+    // emit-latest-handler.test.tsx).
+    expect(code).toContain('_onChangeRef.current && _onChangeRef.current(next)');
+    expect(code).toContain('_onCompleteRef.current && _onCompleteRef.current(next)');
   });
 
   it('a call-getter-free $emit-only component (zero props) stays syntactically valid', () => {

@@ -24,19 +24,21 @@ export default function SearchInput(_props: SearchInputProps): JSX.Element {
   })();
   const _autofocusRef = useRef(props.autofocus);
   _autofocusRef.current = props.autofocus;
+  const _onClearRef = useRef(props.onClear);
+  _onClearRef.current = props.onClear;
+  const _onSearchRef = useRef(props.onSearch);
+  _onSearchRef.current = props.onSearch;
   const [query, setQuery] = useState('');
   const inputEl = useRef<HTMLInputElement | null>(null);
   const isValid = useMemo(() => query.length >= props.minLength, [props.minLength, query]);
 
-  const { onSearch: _rozieProp_onSearch } = props;
-    const onSearch = useCallback(() => {
-    if (isValid) _rozieProp_onSearch && _rozieProp_onSearch(query);
-  }, [_rozieProp_onSearch, isValid, query]);
-  const { onClear: _rozieProp_onClear } = props;
-    const clear = useCallback(() => {
+  const onSearch = useCallback(() => {
+    if (isValid) _onSearchRef.current && _onSearchRef.current(query);
+  }, [isValid, query]);
+  const clear = useCallback(() => {
     setQuery('');
-    _rozieProp_onClear && _rozieProp_onClear();
-  }, [_rozieProp_onClear]);
+    _onClearRef.current && _onClearRef.current();
+  }, []);
 
   useEffect(() => {
     if (_autofocusRef.current) inputEl.current?.focus();

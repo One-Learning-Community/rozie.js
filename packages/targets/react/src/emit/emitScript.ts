@@ -3910,8 +3910,15 @@ export function emitScript(
     // name emits exactly one `const _<X>Ref = useRef(props.<X>)` pair (a Set
     // dedupes a name that is both watch-sourced and mount-read). Alphabetical
     // ordering keeps the emit deterministic for snapshot stability.
+    // `$emit` handler refs (`rewriteScript` — the latest-handler lowering) join
+    // the same union, so a handler that is also read directly in the mount body
+    // still emits one pair.
     const sortedNonModelRefs = [
-      ...new Set([...actuallyRewrittenNonModelProps, ...mountOnlyRewrittenNonModelProps]),
+      ...new Set([
+        ...actuallyRewrittenNonModelProps,
+        ...mountOnlyRewrittenNonModelProps,
+        ...rewriteResult.emitRefPropNames,
+      ]),
     ].sort();
     for (const name of sortedNonModelRefs) {
       collectors.react.add('useRef');
