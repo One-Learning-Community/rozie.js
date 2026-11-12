@@ -603,10 +603,20 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
   // so this is the ONLY place `key=` is emitted for this element; guarded on
   // `pendingKey === null` so the (mutually-exclusive, per the IR contract)
   // r-for loop-key path is never double-emitted.
+  //
+  // A STATIC `key="x"` (any element) has no IR channel — `isConsumedAttribute`
+  // drops it with the bound forms — so it is emitted here too, as the literal
+  // string, under the same r-for guard. Without this it vanished entirely.
+  const staticKeyAttr =
+    pendingKey === null && !node.remountKeyExpression
+      ? node.attributes.find((a) => a.kind === 'static' && a.name === 'key')
+      : undefined;
   const remountKeyJsx =
     pendingKey === null && node.remountKeyExpression
       ? `key={${rewriteTemplateExpression(node.remountKeyExpression, ctx.ir)}}`
-      : null;
+      : staticKeyAttr && staticKeyAttr.kind === 'static'
+        ? `key=${JSON.stringify(staticKeyAttr.value)}`
+        : null;
 
   const scopeAttrJsx = scopeAttrForElement(node, ctx);
   // Phase 71 (r-keynav), extended Phase 77 (multi-root) — root
