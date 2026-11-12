@@ -1,0 +1,32 @@
+{
+  // Strict-TS CONSUMER gate (spec §9): compiles each fixture against the PUBLISHED
+  // type entry of every leaf (`dist/`, what `exports["."].types` points at), never
+  // the leaf src. `paths` stands in for a consumer's node_modules; the framework
+  // packages resolve from the React leaf's own node_modules so the fixture sees the
+  // same @types/react instance the leaf's .d.ts does. Run by
+  // `@rozie-ui/data-table#typecheck` (turbo builds the six leaves first).
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "paths": {
+      "@rozie-ui/data-table-react": ["../../packages/react/dist/index.d.mts"],
+      "@rozie-ui/data-table-solid": ["../../packages/solid/dist/index.d.mts"],
+      "@rozie-ui/data-table-lit": ["../../packages/lit/dist/index.d.mts"],
+      "@rozie-ui/data-table-vue": ["../../packages/vue/dist/index.d.ts"],
+      "@rozie-ui/data-table-svelte": ["../../packages/svelte/dist/index.d.ts"],
+      "@rozie-ui/data-table-angular": ["../../packages/angular/dist/index.d.ts"],
+      "react": ["../../packages/react/node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["../../packages/react/node_modules/@types/react/jsx-runtime.d.ts"]
+    }
+  },
+  "include": ["*.ts", "*.tsx"]
+}

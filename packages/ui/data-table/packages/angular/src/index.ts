@@ -12,3 +12,6 @@ export { FilterSelect } from './FilterSelect';
 export { GroupBar } from './GroupBar';
 export { DetailPanel } from './DetailPanel';
 export type * from './DataTable';
+export type * from './FilterNumberRange';
+export type * from './FilterSelect';
+export type * from './GroupBar';

@@ -151,6 +151,73 @@ export interface DataTablePagerSlotContext {
   setPage(i: number): void;
   setPageSize(n: number): void;
 }
+/** The `#groupBar` slot context. `grouping` is the active grouping (column ids, outermost first); `groupableColumns` the columns that may be grouped. Pass `labels` to `<GroupBar>`. */
+export interface DataTableGroupBarSlotContext {
+  grouping: string[];
+  groupableColumns: DataTableGroupableColumn[];
+  applyGrouping: (cols: string[]) => void;
+  clearGrouping: () => void;
+  labels: DataTableLabels;
+}
+/** The `#selectAll` slot context (the header checkbox of `selectionMode="multiple"`). */
+export interface DataTableSelectAllSlotContext {
+  checked: boolean;
+  indeterminate: boolean;
+  toggle: (event: any) => void;
+}
+/** The `#placeholder` slot context: a not-yet-loaded row under `lazy` virtualization. `index` is the absolute display-order index. */
+export interface DataTablePlaceholderSlotContext {
+  index: number;
+  columnId: string;
+}
+/** The `#selectCell` slot context (a row's selection checkbox). `row` is the original data object. */
+export interface DataTableSelectCellSlotContext {
+  row: any;
+  checked: boolean;
+  toggle: (event: any) => void;
+}
+/** The `#detail` slot context (the expanded detail row). `row` is the original data object. */
+export interface DataTableDetailSlotContext {
+  row: any;
+}
+/** The `#colHeader` (and `#colHeader-<columnId>`) slot context. */
+export interface DataTableColHeaderSlotContext {
+  columnId: string;
+  column: TableColumn<any, unknown>;
+  label: string;
+}
+/** The `#filter` (and `#filter-<columnId>`) slot context. `uniqueValues` / `minMax` are the column's faceted values; `setFilter` writes the column filter. */
+export interface DataTableFilterSlotContext {
+  columnId: string;
+  value: any;
+  uniqueValues: any[];
+  minMax: [number, number] | null;
+  columnLabel: string;
+  setFilter: (columnId: string, value: any) => void;
+  labels: DataTableLabels;
+}
+/** The `#cell` (and `#cell-<columnId>`) slot context. `row` is the original data object. */
+export interface DataTableCellSlotContext {
+  columnId: string;
+  column: TableColumn<any, unknown>;
+  row: any;
+  value: any;
+}
+/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. */
+export interface DataTableEditorSlotContext {
+  columnId: string;
+  column: TableColumn<any, unknown>;
+  row: any;
+  value: any;
+  commit: (value: any, options?: {
+    toRange?: boolean;
+  }) => void;
+  cancel: () => void;
+  columnLabel: string;
+  autofocus: boolean;
+  rangeSize: number;
+  labels: DataTableLabels;
+}
 /** The write a `cellsChanged` / `noCellsChanged` announcement reports: `paste` (Ctrl+V), `cut` (Ctrl+X), `clear` (Delete on a range), `fill` (dragging the fill handle) or `update` (a range fill: Ctrl/Cmd+Enter from an editor, `commit(value, { toRange: true })`, or Space on a checkbox cell with a range). */
 export type DataTableCellsChangedOp = 'paste' | 'cut' | 'clear' | 'fill' | 'update';
 /** Every piece of text the table renders on its own. Pass any subset as the `labels` prop; missing keys keep the English default. Static text is a string; text with a number or a name is a function, so a translation can change the word order. */
@@ -729,11 +796,11 @@ interface EditorSlotCtx { columnId: string; column: TableColumn<any, unknown>; r
 
 interface DataTableProps {
   /**
-   * The row data — `model: true`, so a committed cell/row edit writes a **fresh** array back through the two-way `data` binding (uncontrolled fallback `dataDefault`). A stable reference per Rozie's setup-once model — fed directly into table-core (never map/cloned in the watcher).
+   * The row data — `model: true`, so a committed cell/row edit writes a **fresh** array back through the two-way `data` binding; a one-way `:data` stays uncontrolled (edits are kept internally). On React and Solid the uncontrolled form is `defaultData` with no `data` prop. A stable reference per Rozie's setup-once model — fed directly into table-core (never map/cloned in the watcher).
    * @example
    * <DataTable data={rows()} onDataChange={setRows} columns={cols} />
    */
-  data: any[];
+  data?: any[];
   defaultData?: any[];
   onDataChange?: (data: any[]) => void;
   /**
@@ -1001,7 +1068,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   onMount(() => { local.ref?.({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, cancelEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState }); });
 
   const __ctx_data_table_columns = rozieContext("data-table:columns");
-  const [data, setData] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'data', []);
+  const [data, setData] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'data', (() => [])());
   const [sorting, setSorting] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'sorting', (() => [])());
   const [globalFilter, setGlobalFilter] = createControllableSignal<string>(_props as unknown as Record<string, unknown>, 'globalFilter', '');
   const [columnFilters, setColumnFilters] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'columnFilters', (() => [])());

@@ -1,0 +1,111 @@
+/**
+ * Strict-TS consumer of @rozie-ui/data-table-react (spec §9): every public type is
+ * importable from the package root, the uncontrolled `defaultData` form typechecks
+ * without `data`, and each public slot-context type is the type the render prop is
+ * really called with.
+ */
+import {
+  DataTable,
+  type DataTableProps,
+  type DataTableHandle,
+  type ColumnProps,
+  type EditorTextProps,
+  type EditorNumberProps,
+  type EditorSelectProps,
+  type EditorCheckboxProps,
+  type EditorDateProps,
+  type FilterTextProps,
+  type FilterNumberRangeProps,
+  type FilterSelectProps,
+  type GroupBarProps,
+  type DetailPanelProps,
+  type DataTableToolbarSlotContext,
+  type DataTableGroupBarSlotContext,
+  type DataTableSelectAllSlotContext,
+  type DataTablePlaceholderSlotContext,
+  type DataTableSelectCellSlotContext,
+  type DataTableDetailSlotContext,
+  type DataTablePagerSlotContext,
+  type DataTableColHeaderSlotContext,
+  type DataTableFilterSlotContext,
+  type DataTableCellSlotContext,
+  type DataTableEditorSlotContext,
+  type DataTableActiveCell,
+  type DataTableCellPosition,
+  type DataTableRange,
+  type DataTableGroupableColumn,
+  type DataTableCellChange,
+  type DataTableCellEditCommitPayload,
+  type DataTableRowEditCommitPayload,
+  type DataTableSearchChangePayload,
+  type DataTableColumnFilterChangePayload,
+  type DataTableHistoryChangePayload,
+  type DataTableViewState,
+  type DataTableRangeChangePayload,
+  type DataTableRowActivatePayload,
+  type DataTableVisibleRangeChangePayload,
+  type DataTableCellsChangedOp,
+  type DataTableLabels,
+  type DataTableLabelsInput,
+  type DataTableRowClass,
+  type GroupBarLabels,
+  type FilterSelectLabels,
+  type FilterNumberRangeLabels,
+} from '@rozie-ui/data-table-react';
+import type { CtxOf, Expect, Same } from './assert';
+
+const rows = [{ id: 1, name: 'Ada' }];
+const cols = [{ field: 'name', header: 'Name' }];
+
+// The uncontrolled form: `defaultData` alone, no `data`.
+export const uncontrolled = <DataTable defaultData={rows} columns={cols} />;
+// The controlled form still typechecks.
+export const controlled = <DataTable data={rows} onDataChange={() => {}} columns={cols} />;
+
+const labels: DataTableLabelsInput = { search: 'Suchen', pageStatus: (p, n) => `${p}/${n}` };
+const op: DataTableCellsChangedOp = 'paste';
+const rowClass: DataTableRowClass = (_row, i) => (i % 2 ? 'odd' : undefined);
+const onActive = (cell: DataTableActiveCell) => cell.isHeader;
+const onSearch = (p: DataTableSearchChangePayload) => p.globalFilter;
+const onColumnFilter = (p: DataTableColumnFilterChangePayload) => p.columnFilters;
+export const full = (
+  <DataTable
+    defaultData={rows}
+    labels={labels}
+    rowClass={rowClass}
+    onActiveCellChange={onActive}
+    onSearchChange={onSearch}
+    onColumnFilterChange={onColumnFilter}
+    renderCell={(ctx: DataTableCellSlotContext) => String(ctx.value)}
+    renderToolbar={(ctx: DataTableToolbarSlotContext) => ctx.globalFilter}
+    renderPager={(ctx: DataTablePagerSlotContext) => ctx.pageIndex}
+  />
+);
+
+type P = DataTableProps;
+export type SlotContextsMatch = [
+  Expect<Same<DataTableToolbarSlotContext, CtxOf<NonNullable<P['renderToolbar']>>>>,
+  Expect<Same<DataTableGroupBarSlotContext, CtxOf<NonNullable<P['renderGroupBar']>>>>,
+  Expect<Same<DataTableSelectAllSlotContext, CtxOf<NonNullable<P['renderSelectAll']>>>>,
+  Expect<Same<DataTablePlaceholderSlotContext, CtxOf<NonNullable<P['renderPlaceholder']>>>>,
+  Expect<Same<DataTableSelectCellSlotContext, CtxOf<NonNullable<P['renderSelectCell']>>>>,
+  Expect<Same<DataTableDetailSlotContext, CtxOf<NonNullable<P['renderDetail']>>>>,
+  Expect<Same<DataTablePagerSlotContext, CtxOf<NonNullable<P['renderPager']>>>>,
+  Expect<Same<DataTableColHeaderSlotContext, CtxOf<NonNullable<P['renderColHeader']>>>>,
+  Expect<Same<DataTableFilterSlotContext, CtxOf<NonNullable<P['renderFilter']>>>>,
+  Expect<Same<DataTableCellSlotContext, CtxOf<NonNullable<P['renderCell']>>>>,
+  Expect<Same<DataTableEditorSlotContext, CtxOf<NonNullable<P['renderEditor']>>>>,
+  // `data` is optional.
+  Expect<Same<undefined extends P['data'] ? true : false, true>>,
+];
+
+export type Named = [
+  DataTableHandle, ColumnProps, EditorTextProps, EditorNumberProps, EditorSelectProps,
+  EditorCheckboxProps, EditorDateProps, FilterTextProps, FilterNumberRangeProps, FilterSelectProps,
+  GroupBarProps, DetailPanelProps, DataTableCellPosition, DataTableRange, DataTableGroupableColumn,
+  DataTableCellChange, DataTableCellEditCommitPayload, DataTableRowEditCommitPayload,
+  DataTableHistoryChangePayload, DataTableViewState, DataTableRangeChangePayload,
+  DataTableRowActivatePayload, DataTableVisibleRangeChangePayload, DataTableLabels,
+  GroupBarLabels, FilterSelectLabels, FilterNumberRangeLabels,
+];
+export { op };

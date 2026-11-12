@@ -460,6 +460,19 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
   tableRef.value.cancelEditing()
   ```
 
+- Every leaf's package root now exports the table's public types, so you can name every type that appears in a prop, event, slot or handle signature without reaching into internal files:
+  - **Slot contexts** (all six targets): `DataTableToolbarSlotContext`, `DataTableGroupBarSlotContext`, `DataTableSelectAllSlotContext`, `DataTablePlaceholderSlotContext`, `DataTableSelectCellSlotContext`, `DataTableDetailSlotContext`, `DataTablePagerSlotContext`, `DataTableColHeaderSlotContext`, `DataTableFilterSlotContext`, `DataTableCellSlotContext`, `DataTableEditorSlotContext`. Each is the exact shape the slot (React render prop, Solid `…Slot` prop, Svelte snippet, Vue scoped slot) is called with.
+  - **Payloads and values** (all six targets): `DataTableActiveCell`, `DataTableCellPosition`, `DataTableRange`, `DataTableGroupableColumn`, `DataTableCellChange`, `DataTableCellEditCommitPayload`, `DataTableRowEditCommitPayload`, `DataTableSearchChangePayload`, `DataTableColumnFilterChangePayload`, `DataTableHistoryChangePayload`, `DataTableViewState`, `DataTableRangeChangePayload`, `DataTableRowActivatePayload`, `DataTableVisibleRangeChangePayload`, `DataTableCellsChangedOp`, `DataTableLabels`, `DataTableLabelsInput`, `DataTableRowClass`.
+  - **Drop-in label types** (all six targets, newly reachable from the root): `GroupBarLabels`, `FilterSelectLabels`, `FilterNumberRangeLabels`.
+  - **Props types** (React, Vue, Svelte, Solid): `DataTableProps`, `ColumnProps`, `EditorTextProps`, `EditorNumberProps`, `EditorSelectProps`, `EditorCheckboxProps`, `EditorDateProps`, `FilterTextProps`, `FilterNumberRangeProps`, `FilterSelectProps`, `GroupBarProps`, `DetailPanelProps`. Each is derived from the component itself, so it always matches what the component accepts. Angular (class inputs) and Lit (element properties) have no props type to export.
+  - Unchanged: `DataTableHandle` (React, Vue, Solid) and `RozieDataTableEventMap` (Lit).
+
+  ```tsx
+  import { DataTable, type DataTableProps, type DataTableCellSlotContext } from '@rozie-ui/data-table-react';
+
+  const renderCell = (ctx: DataTableCellSlotContext) => <b>{String(ctx.value)}</b>;
+  ```
+
 ## Changed
 
 ### The rows-per-page list includes the current page size
@@ -497,3 +510,16 @@ The table now re-sorts, re-filters and re-groups when one of these rules changes
 ### React: event handlers changed after mount are called
 
 Fixed on React: the table called the event handlers it was given when its data or columns last changed. A handler added or replaced later (`onSearchChange`, `onPageChange`, `onActiveCellChange`, and every other `on…` event prop) was not called until the next data or column change, and an inline arrow function that reads your component's state saw the old state. The table now always calls the current handler, as the other five targets do. No code change is needed.
+
+### `data` is optional; React's `defaultData` works on its own
+
+`data` was a required prop, so on React (and Solid) the uncontrolled form `<DataTable defaultData={rows} columns={cols} />` failed to typecheck: TypeScript asked for `data` too. `data` is now optional on every target and defaults to `[]`. On React and Solid, pass `defaultData` alone for an uncontrolled table; on Vue, Svelte, Angular and Lit, a one-way `:data` (no `r-model`) is the uncontrolled form, as before. The docs used the internal name `dataDefault` for this; they now say `defaultData`, which is the prop React and Solid actually take.
+
+```tsx
+// React — now typechecks
+<DataTable defaultData={rows} columns={cols} />
+```
+
+### React: one type surface
+
+The React package shipped extra `.d.ts` files next to each `.tsx` in `src/` (for example `src/DataTable.d.ts`). TypeScript never read them — it resolves the `.tsx` first, and the published `dist` types come from the `.tsx` — and they had drifted (they declared `data` optional while the real props required it). They are gone. The package root (`dist`) is the only type surface; import every type from `@rozie-ui/data-table-react`.

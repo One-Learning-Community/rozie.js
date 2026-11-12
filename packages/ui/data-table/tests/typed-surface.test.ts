@@ -8,7 +8,7 @@
  * Asserts the COMPILED output of DataTable.rozie (the emitters own the lowering).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, createDefaultRegistry, lowerToIR, ProducerResolver, parse } from '@rozie/core';
@@ -313,5 +313,38 @@ describe('DataTable #toolbar / #pager slot contexts (1.0 surface freeze §4)', (
     const [toolbar, pager] = SLOT_TOKENS[target];
     expect(code, `${target} toolbar slot`).toContain(toolbar);
     expect(code, `${target} pager slot`).toContain(pager);
+  });
+});
+
+describe('DataTable public type exports (1.0 surface freeze §9)', () => {
+  const SLOT_CONTEXTS = ['Toolbar', 'GroupBar', 'SelectAll', 'Placeholder', 'SelectCell', 'Detail', 'Pager', 'ColHeader', 'Filter', 'Cell', 'Editor']
+    .map((s) => `DataTable${s}SlotContext`);
+  const COMPONENTS = ['DataTable', 'Column', 'EditorText', 'EditorNumber', 'EditorSelect', 'EditorCheckbox', 'EditorDate', 'FilterText', 'FilterNumberRange', 'FilterSelect', 'GroupBar', 'DetailPanel'];
+  const leafIndex = (t: Target) => readFileSync(resolve(ROOT, 'packages', t, 'src', 'index.ts'), 'utf8');
+
+  it('declares a public context type for every slot that has params', () => {
+    const { ast } = parse(source, { filename: FILENAME });
+    const { ir } = lowerToIR(ast, { modifierRegistry: createDefaultRegistry(), filename: FILENAME, resolver });
+    expect(ir.types?.exportedNames).toEqual(expect.arrayContaining(SLOT_CONTEXTS));
+  });
+
+  it.each(['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const)('%s: the barrel re-exports the drop-in label types', (t) => {
+    const index = leafIndex(t);
+    const ext = t === 'vue' ? '.vue' : t === 'svelte' ? '.svelte' : '';
+    for (const c of ['GroupBar', 'FilterSelect', 'FilterNumberRange']) expect(index).toContain(`export type * from './${c}${ext}';`);
+  });
+
+  it.each(['react', 'vue', 'svelte', 'solid'] as const)('%s: the barrel exports <Component>Props for every component', (t) => {
+    const index = leafIndex(t);
+    for (const c of COMPONENTS) expect(index, c).toMatch(new RegExp(`export type ${c}Props = `));
+  });
+
+  it('react: no .d.ts sidecar ships next to the .tsx (one type surface)', () => {
+    const files = readdirSync(resolve(ROOT, 'packages', 'react', 'src')).filter((f) => f.endsWith('.d.ts'));
+    expect(files).toEqual([]);
+  });
+
+  it.each(['react', 'solid'] as const)('%s: data is optional so defaultData alone typechecks', (t) => {
+    expect(emit(t)).toMatch(/\n {2}data\?: any\[\];/);
   });
 });

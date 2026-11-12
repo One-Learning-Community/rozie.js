@@ -54,7 +54,7 @@
  *   3. for each of the 6 targets, for each component: compile() (with the same
  *      resolver + resolverRoot) → write leaf src/<file>
  *        (+ run the req-1 adapter-import check on the emitted code)
- *        (React only: also write <Component>.css / .global.css / .d.ts sidecars)
+ *        (React only: also write <Component>.css / .global.css sidecars)
  *   4. copy src/themes/ → each leaf src/themes/ (+ src/helpers/ → each leaf src/helpers/,
  *      D-22 — the pure-helper modules a hoisted `.rzts`-partial import resolves against)
  *   5. render each leaf README from the IR + the hand-kept event/handle manifests
@@ -342,6 +342,27 @@ function assertNoAdapterImport(target, componentName, code) {
   }
 }
 
+/**
+ * `<Component>Props` for every component, on the targets whose components HAVE a props
+ * type (1.0 surface freeze §9). The emitters keep the props interface module-private, so
+ * the barrel derives each one from the component itself — it cannot drift from what the
+ * component accepts. Angular (class inputs) and Lit (element properties) have no props
+ * type to name, so they get none.
+ */
+function propsTypeAliases(target, bx) {
+  const derive = {
+    react: { imp: "import type { ComponentPropsWithoutRef } from 'react';", of: (m) => `ComponentPropsWithoutRef<typeof import('${m}').default>` },
+    solid: { imp: "import type { ComponentProps } from 'solid-js';", of: (m) => `ComponentProps<typeof import('${m}').default>` },
+    svelte: { imp: "import type { ComponentProps } from 'svelte';", of: (m) => `ComponentProps<typeof import('${m}').default>` },
+    vue: { imp: '', of: (m) => `InstanceType<typeof import('${m}').default>['$props']` },
+  }[target];
+  if (!derive) return '';
+  const lines = COMPONENTS.map(
+    (n) => `/** The props \`<${n}>\` accepts. */\nexport type ${n}Props = ${derive.of(`./${n}${bx}`)};\n`,
+  ).join('');
+  return `\n${derive.imp ? `${derive.imp}\n` : ''}${lines}`;
+}
+
 function main() {
   // Read every component source once. Keyed by component name. Popover is NOT a
   // component here (Option A — it resolves from the published package), so there
@@ -392,6 +413,16 @@ function main() {
     }
   }
 
+  // Which non-PARENT components declare a `<types>` block (their names go on the barrel).
+  const childHasTypes = Object.fromEntries(
+    COMPONENTS.filter((n) => n !== PARENT).map((n) => {
+      const filename = resolve(ROOT, 'src', `${n}.rozie`);
+      const { ast: childAst } = parse(sources[n], { filename });
+      const { ir: childIr } = lowerToIR(childAst, { modifierRegistry: createDefaultRegistry(), filename, resolver });
+      return [n, Boolean(childIr.types?.exportedNames?.length)];
+    }),
+  );
+
   // F-01: fail fast if the duplicated :host wiring and base.css disagree.
   assertHostWiringMatchesBaseCss();
 
@@ -439,7 +470,13 @@ function main() {
         } else if (existsSync(globalCssPath)) {
           rmSync(globalCssPath);
         }
-        if (r.types) writeFileSync(resolve(leafSrc, `${componentName}.d.ts`), r.types);
+        // No `.d.ts` sidecar (1.0 surface freeze §9): it sat next to the `.tsx`, which
+        // TypeScript resolves first, so it never reached `dist` and only drifted from it
+        // (e.g. `data` optional there, required in the real props). One type surface —
+        // the `.tsx` — and the barrel below exports its props and slot types. Remove any
+        // sidecar an older codegen left behind.
+        const sidecarPath = resolve(leafSrc, `${componentName}.d.ts`);
+        if (existsSync(sidecarPath)) rmSync(sidecarPath);
       }
     }
 
@@ -474,6 +511,11 @@ function main() {
             .map((m) => m.name)
             .join(', ')} }. */\n` + `export type { DataTableHandle } from './DataTable';\n`
         : '';
+    // Public types of the drop-in components (`GroupBarLabels`, …): every component whose
+    // source declares `<types>` gets its own `export type *` line on every target.
+    const childTypeExports = COMPONENTS.filter((n) => n !== PARENT && childHasTypes[n])
+      .map((n) => `export type * from './${n}${bx}';\n`)
+      .join('');
     const barrel =
       reexport(PARENT) +
       // Back-compat package default = DataTable (every target's DataTable leaf has
@@ -489,7 +531,9 @@ function main() {
       typedSurfaceBarrelLines(target, ir, 'DataTable') +
       ((target === 'angular' || target === 'svelte') && ir.types?.exportedNames?.length
         ? `export type * from './DataTable${bx}';\n`
-        : '');
+        : '') +
+      childTypeExports +
+      propsTypeAliases(target, bx);
     writeFileSync(resolve(leafSrc, 'index.ts'), barrel);
 
     // (4) vendor the design-token presets, plus the D-22 pure-helper modules (when present)
@@ -510,7 +554,7 @@ function main() {
     // (6) vendor the repo LICENSE into each published leaf.
     cpSync(resolve(REPO_ROOT, 'LICENSE'), resolve(ROOT, 'packages', cfg.dir, 'LICENSE'));
 
-    const sidecars = target === 'react' ? ' (+ .css/.global.css/.d.ts)' : '';
+    const sidecars = target === 'react' ? ' (+ .css/.global.css)' : '';
     const files = COMPONENTS.map((n) => `${n}.${cfg.ext}`).join(', ');
     console.log(
       `codegen: ${target.padEnd(8)} → ${cfg.dir}/src/{${files}}${sidecars}  ✓ (+ themes/, helpers/)`,

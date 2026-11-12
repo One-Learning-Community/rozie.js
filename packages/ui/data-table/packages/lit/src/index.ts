@@ -13,3 +13,6 @@ export { default as GroupBar } from './GroupBar';
 export { default as DetailPanel } from './DetailPanel';
 export type { RozieDataTableEventMap } from './DataTable';
 export type * from './DataTable';
+export type * from './FilterNumberRange';
+export type * from './FilterSelect';
+export type * from './GroupBar';

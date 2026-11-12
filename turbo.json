@@ -14,6 +14,19 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/examples/**", "$TURBO_ROOT$/packages/ui/*/src/**", "!$TURBO_ROOT$/examples/**/node_modules/**", "!$TURBO_ROOT$/examples/**/dist/**", "!$TURBO_ROOT$/examples/**/.turbo/**"],
       "outputs": ["dist/**", "src/**/*.d.rozie.ts", "app/**/*.d.rozie.ts"]
     },
+    "@rozie-ui/data-table#typecheck": {
+      "dependsOn": [
+        "^build",
+        "sync",
+        "@rozie-ui/data-table-react#build",
+        "@rozie-ui/data-table-vue#build",
+        "@rozie-ui/data-table-svelte#build",
+        "@rozie-ui/data-table-angular#build",
+        "@rozie-ui/data-table-solid#build",
+        "@rozie-ui/data-table-lit#build"
+      ],
+      "outputs": []
+    },
     "@rozie/runtime-svelte#build": {
       "dependsOn": ["^build"],
       "outputs": []

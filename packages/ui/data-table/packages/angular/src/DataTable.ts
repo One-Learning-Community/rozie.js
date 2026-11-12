@@ -152,6 +152,73 @@ export interface DataTablePagerSlotContext {
   setPage(i: number): void;
   setPageSize(n: number): void;
 }
+/** The `#groupBar` slot context. `grouping` is the active grouping (column ids, outermost first); `groupableColumns` the columns that may be grouped. Pass `labels` to `<GroupBar>`. */
+export interface DataTableGroupBarSlotContext {
+  grouping: string[];
+  groupableColumns: DataTableGroupableColumn[];
+  applyGrouping: (cols: string[]) => void;
+  clearGrouping: () => void;
+  labels: DataTableLabels;
+}
+/** The `#selectAll` slot context (the header checkbox of `selectionMode="multiple"`). */
+export interface DataTableSelectAllSlotContext {
+  checked: boolean;
+  indeterminate: boolean;
+  toggle: (event: any) => void;
+}
+/** The `#placeholder` slot context: a not-yet-loaded row under `lazy` virtualization. `index` is the absolute display-order index. */
+export interface DataTablePlaceholderSlotContext {
+  index: number;
+  columnId: string;
+}
+/** The `#selectCell` slot context (a row's selection checkbox). `row` is the original data object. */
+export interface DataTableSelectCellSlotContext {
+  row: any;
+  checked: boolean;
+  toggle: (event: any) => void;
+}
+/** The `#detail` slot context (the expanded detail row). `row` is the original data object. */
+export interface DataTableDetailSlotContext {
+  row: any;
+}
+/** The `#colHeader` (and `#colHeader-<columnId>`) slot context. */
+export interface DataTableColHeaderSlotContext {
+  columnId: string;
+  column: TableColumn<any, unknown>;
+  label: string;
+}
+/** The `#filter` (and `#filter-<columnId>`) slot context. `uniqueValues` / `minMax` are the column's faceted values; `setFilter` writes the column filter. */
+export interface DataTableFilterSlotContext {
+  columnId: string;
+  value: any;
+  uniqueValues: any[];
+  minMax: [number, number] | null;
+  columnLabel: string;
+  setFilter: (columnId: string, value: any) => void;
+  labels: DataTableLabels;
+}
+/** The `#cell` (and `#cell-<columnId>`) slot context. `row` is the original data object. */
+export interface DataTableCellSlotContext {
+  columnId: string;
+  column: TableColumn<any, unknown>;
+  row: any;
+  value: any;
+}
+/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. */
+export interface DataTableEditorSlotContext {
+  columnId: string;
+  column: TableColumn<any, unknown>;
+  row: any;
+  value: any;
+  commit: (value: any, options?: {
+    toRange?: boolean;
+  }) => void;
+  cancel: () => void;
+  columnLabel: string;
+  autofocus: boolean;
+  rangeSize: number;
+  labels: DataTableLabels;
+}
 /** The write a `cellsChanged` / `noCellsChanged` announcement reports: `paste` (Ctrl+V), `cut` (Ctrl+X), `clear` (Delete on a range), `fill` (dragging the fill handle) or `update` (a range fill: Ctrl/Cmd+Enter from an editor, `commit(value, { toRange: true })`, or Space on a checkbox cell with a range). */
 export type DataTableCellsChangedOp = 'paste' | 'cut' | 'clear' | 'fill' | 'update';
 /** Every piece of text the table renders on its own. Pass any subset as the `labels` prop; missing keys keep the English default. Static text is a string; text with a number or a name is a function, so a translation can change the word order. */
@@ -1486,13 +1553,13 @@ interface EditorCtx {
 })
 export class DataTable {
   /**
-   * The row data — `model: true`, so a committed cell/row edit writes a **fresh** array back through the two-way `data` binding (uncontrolled fallback `dataDefault`). A stable reference per Rozie's setup-once model — fed directly into table-core (never map/cloned in the watcher).
+   * The row data — `model: true`, so a committed cell/row edit writes a **fresh** array back through the two-way `data` binding; a one-way `:data` stays uncontrolled (edits are kept internally). On React and Solid the uncontrolled form is `defaultData` with no `data` prop. A stable reference per Rozie's setup-once model — fed directly into table-core (never map/cloned in the watcher).
    * @example
    * <rozie-data-table [(data)]="rows" [columns]="cols" />
    */
-  readonly __rozieModelIn_data = input.required<any[]>({ alias: 'data' });
+  readonly __rozieModelIn_data = input<any[] | undefined>(undefined, { alias: 'data' });
   dataChange = output<any[]>();
-  data = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_data, this.dataChange, undefined as unknown as any[], { signal, computed, untracked });
+  data = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_data, this.dataChange, (() => [])(), { signal, computed, untracked });
   /**
    * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */

@@ -71,7 +71,7 @@ Each slice is an independent, optional two-way `r-model` with its own uncontroll
 
 | Model (`r-model:`) | Shape | Change event | Description |
 | --- | --- | --- | --- |
-| `data` | `TData[]` | *(none — see note above)* | The row data. Two-way so committed cell/row edits flow back (uncontrolled fallback `dataDefault`). Always written as a fresh array, never mutated in place. |
+| `data` | `TData[]` | *(none — see note above)* | The row data. Two-way so committed cell/row edits flow back. Optional (defaults to `[]`): a one-way `:data` stays uncontrolled, and on React and Solid the uncontrolled form is `defaultData` with no `data` prop. Always written as a fresh array, never mutated in place. |
 | `sorting` | `[{ id, desc }]` | `sort-change` | The sort state (header click; shift-click adds a secondary sort). |
 | `globalFilter` | `string` | `search-change` | The global search string — narrows all columns. |
 | `columnFilters` | `[{ id, value }]` | `column-filter-change` | Per-column filter values (gated by each column's `filterable`). |

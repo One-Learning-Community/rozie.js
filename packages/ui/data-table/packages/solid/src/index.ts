@@ -15,3 +15,32 @@ export { default as DetailPanel } from './DetailPanel';
 /** The `$expose` imperative handle received via `ref` — { sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, cancelEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState }. */
 export type { DataTableHandle } from './DataTable';
 export type * from './DataTable';
+export type * from './FilterNumberRange';
+export type * from './FilterSelect';
+export type * from './GroupBar';
+
+import type { ComponentProps } from 'solid-js';
+/** The props `<DataTable>` accepts. */
+export type DataTableProps = ComponentProps<typeof import('./DataTable').default>;
+/** The props `<Column>` accepts. */
+export type ColumnProps = ComponentProps<typeof import('./Column').default>;
+/** The props `<EditorText>` accepts. */
+export type EditorTextProps = ComponentProps<typeof import('./EditorText').default>;
+/** The props `<EditorNumber>` accepts. */
+export type EditorNumberProps = ComponentProps<typeof import('./EditorNumber').default>;
+/** The props `<EditorSelect>` accepts. */
+export type EditorSelectProps = ComponentProps<typeof import('./EditorSelect').default>;
+/** The props `<EditorCheckbox>` accepts. */
+export type EditorCheckboxProps = ComponentProps<typeof import('./EditorCheckbox').default>;
+/** The props `<EditorDate>` accepts. */
+export type EditorDateProps = ComponentProps<typeof import('./EditorDate').default>;
+/** The props `<FilterText>` accepts. */
+export type FilterTextProps = ComponentProps<typeof import('./FilterText').default>;
+/** The props `<FilterNumberRange>` accepts. */
+export type FilterNumberRangeProps = ComponentProps<typeof import('./FilterNumberRange').default>;
+/** The props `<FilterSelect>` accepts. */
+export type FilterSelectProps = ComponentProps<typeof import('./FilterSelect').default>;
+/** The props `<GroupBar>` accepts. */
+export type GroupBarProps = ComponentProps<typeof import('./GroupBar').default>;
+/** The props `<DetailPanel>` accepts. */
+export type DetailPanelProps = ComponentProps<typeof import('./DetailPanel').default>;
