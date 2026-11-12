@@ -387,7 +387,7 @@ export function Demo() {
       ref={tbl}
       data={rows}
       columnFilters={columnFilters}
-      onFilterChange={(p) => p.columnFilters && setColumnFilters(p.columnFilters)}
+      onColumnFilterChange={(p) => setColumnFilters(p.columnFilters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={({ columnId, uniqueValues, minMax }) =>
         columnId === 'category' ? (
@@ -474,7 +474,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters}
-      onFilterChange={(p) => p.columnFilters && setColumnFilters(p.columnFilters)}
+      onColumnFilterChange={(p) => setColumnFilters(p.columnFilters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={(scope) => {
         switch (scope.columnId) {
@@ -1848,9 +1848,9 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onFilterChange={(...args: unknown[]) => {
-        const p = args[0] as { columnFilters?: { id: string; value: unknown }[] };
-        if (p.columnFilters) setColumnFilters(p.columnFilters);
+      onColumnFilterChange={(...args: unknown[]) => {
+        const p = args[0] as { columnFilters: { id: string; value: unknown }[] };
+        setColumnFilters(p.columnFilters);
       }}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={({ columnId, uniqueValues, minMax }) =>
@@ -1932,9 +1932,9 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onFilterChange={(...args: unknown[]) => {
-        const p = args[0] as { columnFilters?: { id: string; value: unknown }[] };
-        if (p.columnFilters) setColumnFilters(p.columnFilters);
+      onColumnFilterChange={(...args: unknown[]) => {
+        const p = args[0] as { columnFilters: { id: string; value: unknown }[] };
+        setColumnFilters(p.columnFilters);
       }}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={(scope) => (
@@ -2032,7 +2032,7 @@ export function Demo() {
 import type { DataTable } from '@rozie-ui/data-table-lit';
 
 // <rozie-data-table> is a custom element. Set \`data\`/\`columns\` as properties
-// and listen for the change events (\`sort-change\`, \`filter-change\`, …).
+// and listen for the change events (\`sort-change\`, \`search-change\`, \`column-filter-change\`, …).
 const el = document.querySelector<DataTable>('rozie-data-table');
 if (el) {
   el.data = ${ROWS};
@@ -2269,7 +2269,7 @@ render(html\`
   <rozie-data-table
     .data=\${rows}
     .columnFilters=\${columnFilters}
-    @filter-change=\${(e: CustomEvent) => { columnFilters = e.detail.columnFilters; }}
+    @column-filter-change=\${(e: CustomEvent) => { columnFilters = e.detail.columnFilters; }}
     .filter=\${({ columnId, value, setFilter, uniqueValues, minMax }) => {
       const p = { columnId, value, setFilter, uniqueValues, minMax };
       switch (columnId) {

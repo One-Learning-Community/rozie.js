@@ -54,8 +54,8 @@ Each slice is an independent, optional two-way `r-model` with its own uncontroll
 | --- | --- | --- | --- |
 | `data` | `TData[]` | *(none — see note above)* | The row data. Two-way so committed cell/row edits flow back (uncontrolled fallback `dataDefault`). Always written as a fresh array, never mutated in place. |
 | `sorting` | `[{ id, desc }]` | `sort-change` | The sort state (header click; shift-click adds a secondary sort). |
-| `globalFilter` | `string` | `filter-change` | The global search string — narrows all columns. |
-| `columnFilters` | `[{ id, value }]` | `filter-change` | Per-column filter values (gated by each column's `filterable`). |
+| `globalFilter` | `string` | `search-change` | The global search string — narrows all columns. |
+| `columnFilters` | `[{ id, value }]` | `column-filter-change` | Per-column filter values (gated by each column's `filterable`). |
 | `pagination` | `{ pageIndex, pageSize }` | `page-change` | The current page index + size. |
 | `rowSelection` | `{ [rowId]: true }` | `selection-change` | The selected-row set (checkbox-only). |
 | `expanded` | `{ [rowId]: true } \| true` | `expand-change` | The expanded-row set (multi-expand; the `true` literal = all rows expanded). |
@@ -83,12 +83,13 @@ To turn an absolute index into a position on the current page (for example, to i
 
 ## Events
 
-Every change event fires **regardless** of whether the matching `r-model` slice is bound (the uncontrolled-fallback contract), so you can observe transitions without two-way binding. The payload is the fresh slice value (`filter-change` carries `{ globalFilter }` or `{ columnFilters }` depending on which filter changed).
+Every change event fires **regardless** of whether the matching `r-model` slice is bound (the uncontrolled-fallback contract), so you can observe transitions without two-way binding. The payload is the fresh slice value (`search-change` carries `{ globalFilter }`; `column-filter-change` carries `{ columnFilters }`). These hand-authored events are the notification channel; `update:globalFilter` / `onGlobalFilterChange` and friends are binding plumbing.
 
 | Event | Description |
 | --- | --- |
 | `sort-change` | Fired when the sort state changes (header click / shift-click multi-sort / a `sortColumn`/`clearSorting` call). Payload: the fresh `SortingState` `[{ id, desc }]`. |
-| `filter-change` | Fired when a filter changes. Payload `{ globalFilter }` for the global search box or `{ columnFilters }` for a per-column filter — both surface through this one event. |
+| `search-change` | Fired when the global search string changes. Payload `{ globalFilter }`. |
+| `column-filter-change` | Fired when the per-column filters change. Payload `{ columnFilters }`. |
 | `page-change` | Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setRowsPerPage` call). Payload: the fresh `{ pageIndex, pageSize }`. |
 | `selection-change` | Fired when the row selection changes (a row/select-all checkbox toggle or a `toggleAllRows`/`clearSelection` call). Payload: the fresh `RowSelectionState`. |
 | `expand-change` | Fired when the expanded-row set changes (an expander chevron toggle — click / Enter / Space — or a `toggleRowExpanded`/`expandAll`/`collapseAll` call). Fires exactly once per change. Payload: the fresh `ExpandedState` (`{ [rowId]: true }`, or the `true` literal after `expandAll` — pass through verbatim, never `Object.keys` without a `=== true` guard). Named `expand-change` (not `expanded-change`) so it does not collide with the `expanded` model's `onExpandedChange` callback on the React/Solid Props interface. |

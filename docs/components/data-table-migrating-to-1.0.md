@@ -15,6 +15,9 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `activecell-change` | `active-cell-change` | Vue `@…`, Angular `(…)`, Lit `addEventListener('…')`. Grid mode only. |
 | `onActivecellChange` | `onActiveCellChange` | React and Solid. Svelte's `onactivecellchange` is unchanged. |
 | `DataTableActiveCellChangePayload` | `DataTableActiveCell` | Same fields; `isHeader` is now always present. |
+| `filter-change` | `search-change` and `column-filter-change` | Split by payload. See "`filter-change` is split" below. |
+| `onFilterChange` | `onSearchChange` and `onColumnFilterChange` | React and Solid. Svelte `onfilterchange` becomes `onsearchchange` and `oncolumnfilterchange`. |
+| `DataTableFilterChangePayload` | `DataTableSearchChangePayload` and `DataTableColumnFilterChangePayload` | |
 
 ## Behavior changes
 
@@ -103,3 +106,31 @@ React:
 ```
 
 Per target: Vue `@active-cell-change`, React/Solid `onActiveCellChange`, Svelte `onactivecellchange`, Angular `(active-cell-change)`, Lit `active-cell-change`.
+
+### `filter-change` is split into `search-change` and `column-filter-change`
+
+**What changed.** `filter-change` carried `{ globalFilter }` for the search box or `{ columnFilters }` for a column filter. It is replaced by two events: `search-change` with `{ globalFilter: string }`, and `column-filter-change` with `{ columnFilters: ColumnFiltersState }`. There is no alias.
+
+**Why.** Every handler had to branch on `'globalFilter' in payload`. Two events give each handler one exact payload type. The global event is called `search-change`, not `global-filter-change`, because `global-filter-change` would collide with the `globalFilter` two-way binding channel on React, Solid, Lit and Angular. `search-change` and `column-filter-change` are the notification events; `update:globalFilter` / `onGlobalFilterChange` are binding plumbing.
+
+**Who is affected.** Anyone listening for `filter-change`. Each write fires its event once. When one action changes both (a reset that clears search and column filters), you get one `search-change` and one `column-filter-change`.
+
+**Before:**
+
+```vue
+<DataTable @filter-change="(p) => 'globalFilter' in p ? (q = p.globalFilter) : (filters = p.columnFilters)" />
+```
+
+**After:**
+
+```vue
+<DataTable @search-change="(p) => (q = p.globalFilter)" @column-filter-change="(p) => (filters = p.columnFilters)" />
+```
+
+React:
+
+```tsx
+<DataTable onSearchChange={(p) => setQ(p.globalFilter)} onColumnFilterChange={(p) => setFilters(p.columnFilters)} />
+```
+
+Per target: Vue `@search-change` / `@column-filter-change`, React/Solid `onSearchChange` / `onColumnFilterChange`, Svelte `onsearchchange` / `oncolumnfilterchange`, Angular `(search-change)` / `(column-filter-change)`, Lit `search-change` / `column-filter-change`.

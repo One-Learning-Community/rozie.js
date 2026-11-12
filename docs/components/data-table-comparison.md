@@ -39,7 +39,7 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Headless row model | ✅ | ✅ | ✅ | ✅ | ⚠️ | ❌ | ✅ (`table-core`) |
 | Sorting (multi-sort) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ shift-click |
-| Global + per-column filtering | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `filter-change` |
+| Global + per-column filtering | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `search-change` / `column-filter-change` |
 | Custom per-column filter / sort rules | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ `filterFn` / `sortingFn` (built-in name or function) |
 | Pagination | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `page-change` |
 | Row selection | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ `selectionMode` |

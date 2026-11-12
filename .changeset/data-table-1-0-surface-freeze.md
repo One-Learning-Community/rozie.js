@@ -83,6 +83,35 @@ React:
 <DataTable interactionMode="grid" onActiveCellChange={(c: DataTableActiveCell) => onMove(c)} />
 ```
 
+### `filter-change` is split into `search-change` and `column-filter-change`
+
+The single `filter-change` event is gone. `search-change` fires when the global search string changes, with payload `{ globalFilter: string }` (type `DataTableSearchChangePayload`). `column-filter-change` fires when the per-column filters change, with payload `{ columnFilters: ColumnFiltersState }` (type `DataTableColumnFilterChangePayload`). `DataTableFilterChangePayload` is removed. There is no alias: `filter-change` never fires.
+
+**Why:** the old payload had two optional keys and exactly one was ever set, so every handler had to branch on `'globalFilter' in payload`. Two events give two exact payload types. The global event is `search-change`, not `global-filter-change`, because `global-filter-change` already names the `globalFilter` two-way binding channel (`onGlobalFilterChange` on React and Solid, the `global-filter-change` event on Lit, the `globalFilterChange` output on Angular). The same convention gives `sort-change` for `sorting` and `expand-change` for `expanded`.
+
+**Who is affected:** anyone listening for `filter-change`, and TypeScript code that imports `DataTableFilterChangePayload`. Each write fires its event once; an action that changes both (a reset that clears search and column filters) fires one of each.
+
+| Target | Before | After (search) | After (column filters) |
+| --- | --- | --- | --- |
+| Vue | `@filter-change` | `@search-change` | `@column-filter-change` |
+| React | `onFilterChange` | `onSearchChange` | `onColumnFilterChange` |
+| Solid | `onFilterChange` | `onSearchChange` | `onColumnFilterChange` |
+| Svelte | `onfilterchange` | `onsearchchange` | `oncolumnfilterchange` |
+| Angular | `(filter-change)` | `(search-change)` | `(column-filter-change)` |
+| Lit | `filter-change` | `search-change` | `column-filter-change` |
+
+Before (Vue template):
+
+```vue
+<DataTable @filter-change="(p) => 'globalFilter' in p ? (q = p.globalFilter) : (filters = p.columnFilters)" />
+```
+
+After:
+
+```vue
+<DataTable @search-change="(p) => (q = p.globalFilter)" @column-filter-change="(p) => (filters = p.columnFilters)" />
+```
+
 ## Added
 
 ## Changed

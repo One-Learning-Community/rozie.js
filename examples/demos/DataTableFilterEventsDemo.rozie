@@ -1,0 +1,63 @@
+<!--
+  DataTableFilterEventsDemo.rozie — 1.0 surface freeze §3 fixture.
+
+  The global search box fires `search-change` ({ globalFilter }) and a per-column filter
+  fires `column-filter-change` ({ columnFilters }); neither fires the other. Counters and the
+  last payloads are read back by data-table-filter-events.spec.ts. Static data, no clock.
+-->
+
+<rozie name="DataTableFilterEventsDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+  Column: '../../packages/ui/data-table/src/Column.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [
+    { id: 1, name: 'Alpha', city: 'Paris' },
+    { id: 2, name: 'Beta', city: 'Berlin' },
+    { id: 3, name: 'Gamma', city: 'Paris' },
+  ],
+  searchCount: 0,
+  columnCount: 0,
+  lastSearch: '',
+  lastColumn: '',
+}
+</data>
+
+<script>
+const onSearchChange = (payload) => {
+  $data.searchCount = $data.searchCount + 1
+  $data.lastSearch = JSON.stringify(payload)
+}
+const onColumnFilterChange = (payload) => {
+  $data.columnCount = $data.columnCount + 1
+  $data.lastColumn = JSON.stringify(payload)
+}
+</script>
+
+<template>
+<div class="dt-filter-events-demo">
+  <div class="controls">
+    <span data-testid="search-count">{{ $data.searchCount }}</span>
+    <span data-testid="column-count">{{ $data.columnCount }}</span>
+    <span data-testid="last-search">{{ $data.lastSearch }}</span>
+    <span data-testid="last-column">{{ $data.lastColumn }}</span>
+  </div>
+  <DataTable :data="$data.rows" @search-change="onSearchChange" @column-filter-change="onColumnFilterChange">
+    <Column field="name" header="Name" :filterable="true" />
+    <Column field="city" header="City" />
+  </DataTable>
+</div>
+</template>
+
+<style>
+.dt-filter-events-demo { font-family: system-ui, sans-serif; padding: 1rem; width: 460px; }
+.controls { display: flex; gap: 0.75rem; margin-bottom: 0.75rem; font-size: 0.8125rem; }
+</style>
+
+</rozie>

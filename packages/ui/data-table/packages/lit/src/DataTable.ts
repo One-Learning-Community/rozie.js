@@ -92,10 +92,13 @@ export interface DataTableRowEditCommitPayload {
   rowId: string;
   changes: DataTableCellChange[];
 }
-/** The `filter-change` payload: `globalFilter` for the search box, `columnFilters` for a per-column filter. Exactly one key is set. */
-export interface DataTableFilterChangePayload {
-  globalFilter?: string;
-  columnFilters?: ColumnFiltersState;
+/** The `search-change` payload: the fresh global search string. */
+export interface DataTableSearchChangePayload {
+  globalFilter: string;
+}
+/** The `column-filter-change` payload: the fresh per-column filter state. */
+export interface DataTableColumnFilterChangePayload {
+  columnFilters: ColumnFiltersState;
 }
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
@@ -122,11 +125,12 @@ export interface DataTableVisibleRangeChangePayload {
   end: number;
 }
 
-export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'active-cell-change' | 'cell-edit-commit' | 'expand-change' | 'filter-change' | 'group-change' | 'history-change' | 'page-change' | 'pin-change' | 'range-change' | 'reorder-change' | 'resize-change' | 'row-activate' | 'row-edit-commit' | 'selection-change' | 'sort-change' | 'visibility-change' | 'view-state-change' | 'visible-range-change' | 'data-change' | 'sorting-change' | 'global-filter-change' | 'column-filters-change' | 'pagination-change' | 'expanded-change' | 'grouping-change' | 'row-selection-change' | 'column-visibility-change' | 'column-sizing-change' | 'column-order-change' | 'column-pinning-change'> {
+export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'active-cell-change' | 'cell-edit-commit' | 'expand-change' | 'search-change' | 'column-filter-change' | 'group-change' | 'history-change' | 'page-change' | 'pin-change' | 'range-change' | 'reorder-change' | 'resize-change' | 'row-activate' | 'row-edit-commit' | 'selection-change' | 'sort-change' | 'visibility-change' | 'view-state-change' | 'visible-range-change' | 'data-change' | 'sorting-change' | 'global-filter-change' | 'column-filters-change' | 'pagination-change' | 'expanded-change' | 'grouping-change' | 'row-selection-change' | 'column-visibility-change' | 'column-sizing-change' | 'column-order-change' | 'column-pinning-change'> {
   'active-cell-change': CustomEvent<DataTableActiveCell>;
   'cell-edit-commit': CustomEvent<DataTableCellEditCommitPayload>;
   'expand-change': CustomEvent<ExpandedState>;
-  'filter-change': CustomEvent<DataTableFilterChangePayload>;
+  'search-change': CustomEvent<DataTableSearchChangePayload>;
+  'column-filter-change': CustomEvent<DataTableColumnFilterChangePayload>;
   'group-change': CustomEvent<GroupingState>;
   'history-change': CustomEvent<DataTableHistoryChangePayload>;
   'page-change': CustomEvent<PaginationState>;
@@ -747,12 +751,12 @@ export default class DataTable extends SignalWatcher(LitElement) {
   @property({ type: Array, attribute: 'sorting' }) _sorting_attr: any[] = [];
   private _sortingControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'sorting-change', defaultValue: [], initialControlledValue: undefined });
   /**
-   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Surfaces through `filter-change`. Two-way: fires `filter-change` regardless of binding.
+   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.
    */
   @property({ type: String, attribute: 'global-filter' }) _globalFilter_attr: string = '';
   private _globalFilterControllable = createLitControllableProperty<string>({ host: this, eventName: 'global-filter-change', defaultValue: '', initialControlledValue: undefined });
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
    */
   @property({ type: Array, attribute: 'column-filters' }) _columnFilters_attr: any[] = [];
   private _columnFiltersControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'column-filters-change', defaultValue: [], initialControlledValue: undefined });
@@ -2838,13 +2842,13 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
 
   // ── globalFilter slice: STATIC-KEY fresh-value echo-guarded write funnel (A4) ──────
   // A fresh string (primitive) to the uncontrolled default + the two-way model + fires
-  // `filter-change` REGARDLESS of binding.
+  // `search-change` REGARDLESS of binding.
   writeGlobalFilter = (next: any) => {
   if (this.programmatic) return;
   this.programmatic++;
   this._globalFilterDefault.value = next;
   this._globalFilterControllable.write(next);
-  this.dispatchEvent(new CustomEvent<DataTableFilterChangePayload>("filter-change", {
+  this.dispatchEvent(new CustomEvent<DataTableSearchChangePayload>("search-change", {
     detail: {
       globalFilter: next
     },
@@ -2856,14 +2860,13 @@ ${this.groupable ? html`<div class="rdt-group-bar-host" data-rozie-s-d5dcab4c>
 
   // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
   // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-  // in-place push) + fire `filter-change`. globalFilter + columnFilters both surface
-  // through `filter-change` (per the plan: filter-change fires regardless of binding).
+  // in-place push) + fire `column-filter-change` (regardless of binding).
   writeColumnFilters = (next: any) => {
   if (this.programmatic) return;
   this.programmatic++;
   this._columnFiltersDefault.value = next;
   this._columnFiltersControllable.write(next);
-  this.dispatchEvent(new CustomEvent<DataTableFilterChangePayload>("filter-change", {
+  this.dispatchEvent(new CustomEvent<DataTableColumnFilterChangePayload>("column-filter-change", {
     detail: {
       columnFilters: next
     },

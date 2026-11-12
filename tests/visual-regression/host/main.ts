@@ -1162,6 +1162,8 @@ export const EXAMPLES = [
   // row-activate.index is the ABSOLUTE display-order index on page 2+ in table mode too.
   // Behavioral-only (data-table-grid-absindex.spec.ts); not in matrix.spec.ts EXAMPLES.
   'DataTableTableAbsIndex',
+  // 1.0 surface freeze §3 — search-change / column-filter-change fixture (data-table-filter-events.spec.ts).
+  'DataTableFilterEvents',
   // Phase 63 Wave-8 (C2 LOCKED: land + treegrid semantics) — the treegrid RED-first
   // fixture (loader → examples/demos/DataTableGroupTreegridDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). A grid (interactionMode=
@@ -1927,6 +1929,7 @@ export const LIT_TAGS: Record<Example, string> = {
   // 1.0 surface freeze §1 — '-demo' appended on Lit →
   // 'rozie-data-table-table-abs-index-demo' = kebab of DataTableTableAbsIndexDemo.
   DataTableTableAbsIndex: 'rozie-data-table-table-abs-index',
+  DataTableFilterEvents: 'rozie-data-table-filter-events',
   // Phase 63 wave-8 treegrid — '-demo' appended on Lit →
   // 'rozie-data-table-group-treegrid-demo' = kebab of DataTableGroupTreegridDemo.
   DataTableGroupTreegrid: 'rozie-data-table-group-treegrid',

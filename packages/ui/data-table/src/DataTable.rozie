@@ -124,8 +124,10 @@ export interface DataTableCellChange { columnId: string; oldValue: any; newValue
 export interface DataTableCellEditCommitPayload { rowId: string; columnId: string; oldValue: any; newValue: any }
 /** The `row-edit-commit` payload: the row and every cell the save changed. */
 export interface DataTableRowEditCommitPayload { rowId: string; changes: DataTableCellChange[] }
-/** The `filter-change` payload: `globalFilter` for the search box, `columnFilters` for a per-column filter. Exactly one key is set. */
-export interface DataTableFilterChangePayload { globalFilter?: string; columnFilters?: ColumnFiltersState }
+/** The `search-change` payload: the fresh global search string. */
+export interface DataTableSearchChangePayload { globalFilter: string }
+/** The `column-filter-change` payload: the fresh per-column filter state. */
+export interface DataTableColumnFilterChangePayload { columnFilters: ColumnFiltersState }
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload { canUndo: boolean; canRedo: boolean }
 /** The held-view state (`holdView`): whether the view is held right now, and how many rows the held view disagrees with. */
@@ -211,27 +213,27 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
 
   // globalFilter (string) — feeds getFilteredRowModel(); narrows ALL columns.
   // Uncontrolled fallback $data.globalFilterDefault. onGlobalFilterChange funnels a
-  // fresh value through writeGlobalFilter → filter-change (regardless of binding).
+  // fresh value through writeGlobalFilter → search-change (regardless of binding).
   globalFilter: {
     type: String,
     default: '',
     model: true,
     docs: {
       description:
-        'The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Surfaces through `filter-change`. Two-way: fires `filter-change` regardless of binding.',
+        'The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.',
     },
   },
 
   // columnFilters (ColumnFiltersState = [{ id, value }]) — per-column narrowing.
   // Each <Column> may opt in via its `filterable` flag (read from the resolved
-  // ColumnDef). Whole-array-replace on write (never in-place). filter-change fires.
+  // ColumnDef). Whole-array-replace on write (never in-place). column-filter-change fires.
   columnFilters: {
     type: Array,
     default: () => [],
     model: true,
     docs: {
       description:
-        '`ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column\'s `filterable`). Two-way: whole-array replace on write, fires `filter-change`.',
+        '`ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column\'s `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.',
     },
   },
 
@@ -797,7 +799,8 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
   'active-cell-change':   { payload: 'DataTableActiveCell', docs: { description: 'Fired (grid interaction mode only) whenever the active cell moves: by keyboard navigation, a click on a cell, Tab into the grid or a `focusCell` call, when it follows its record to a new position after a re-sort, filter change or table write, or when it parks on the column header because its record left the view. Never fired when the cell did not change.' } },
   'cell-edit-commit':     { payload: 'DataTableCellEditCommitPayload', docs: { description: 'Fired once per committed, validated cell edit (including each cell of a paste or fill).' } },
   'expand-change':        { payload: 'ExpandedState', docs: { description: 'Fired when the expanded-row set changes. The payload is the `true` expand-all literal or a `{ [rowId]: true }` object.' } },
-  'filter-change':        { payload: 'DataTableFilterChangePayload', docs: { description: 'Fired when a filter changes: `{ globalFilter }` for the search box, `{ columnFilters }` for a per-column filter.' } },
+  'search-change':        { payload: 'DataTableSearchChangePayload', docs: { description: 'Fired when the global search string changes (the toolbar search box, or a `globalFilter` write). Payload `{ globalFilter }`.' } },
+  'column-filter-change': { payload: 'DataTableColumnFilterChangePayload', docs: { description: 'Fired when the per-column filters change. Payload `{ columnFilters }`.' } },
   'group-change':         { payload: 'GroupingState', docs: { description: 'Fired when the grouping changes. The payload is the ordered array of grouped column ids.' } },
   'history-change':       { payload: 'DataTableHistoryChangePayload', docs: { description: 'Fired when undo/redo availability changes. Only meaningful when `undoable` is on.' } },
   'page-change':          { payload: 'PaginationState', docs: { description: 'Fired when the page index or page size changes.' } },

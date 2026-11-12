@@ -90,10 +90,13 @@ export interface DataTableRowEditCommitPayload {
   rowId: string;
   changes: DataTableCellChange[];
 }
-/** The `filter-change` payload: `globalFilter` for the search box, `columnFilters` for a per-column filter. Exactly one key is set. */
-export interface DataTableFilterChangePayload {
-  globalFilter?: string;
-  columnFilters?: ColumnFiltersState;
+/** The `search-change` payload: the fresh global search string. */
+export interface DataTableSearchChangePayload {
+  globalFilter: string;
+}
+/** The `column-filter-change` payload: the fresh per-column filter state. */
+export interface DataTableColumnFilterChangePayload {
+  columnFilters: ColumnFiltersState;
 }
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
@@ -605,13 +608,13 @@ interface DataTableProps {
   defaultSorting?: any[];
   onSortingChange?: (sorting: any[]) => void;
   /**
-   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Surfaces through `filter-change`. Two-way: fires `filter-change` regardless of binding.
+   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.
    */
   globalFilter?: string;
   defaultGlobalFilter?: string;
   onGlobalFilterChange?: (globalFilter: string) => void;
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
    */
   columnFilters?: any[];
   defaultColumnFilters?: any[];
@@ -739,7 +742,8 @@ interface DataTableProps {
   onActiveCellChange?: (payload: DataTableActiveCell) => void;
   onCellEditCommit?: (payload: DataTableCellEditCommitPayload) => void;
   onExpandChange?: (payload: ExpandedState) => void;
-  onFilterChange?: (payload: DataTableFilterChangePayload) => void;
+  onSearchChange?: (payload: DataTableSearchChangePayload) => void;
+  onColumnFilterChange?: (payload: DataTableColumnFilterChangePayload) => void;
   onGroupChange?: (payload: GroupingState) => void;
   onHistoryChange?: (payload: DataTableHistoryChangePayload) => void;
   onPageChange?: (payload: PaginationState) => void;
@@ -814,7 +818,7 @@ export interface DataTableHandle {
 
 export default function DataTable(_props: DataTableProps): JSX.Element {
   const _merged = mergeProps({ columns: (() => [])() as any[], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false, maxHeight: '' }, _props);
-  const [local, attrs] = splitProps(_merged, ['data', 'columns', 'selectionMode', 'sorting', 'globalFilter', 'columnFilters', 'pagination', 'manual', 'rowCount', 'pageCount', 'expandable', 'expanded', 'getRowId', 'getSubRows', 'groupable', 'grouping', 'rowSelection', 'columnVisibility', 'columnSizing', 'columnOrder', 'columnPinning', 'stickyHeader', 'columnLines', 'interactionMode', 'singleClickEdit', 'undoable', 'undoLimit', 'holdView', 'virtual', 'estimateRowHeight', 'autoMeasure', 'maxHeight', 'children', 'ref', 'onActiveCellChange', 'onCellEditCommit', 'onExpandChange', 'onFilterChange', 'onGroupChange', 'onHistoryChange', 'onPageChange', 'onPinChange', 'onRangeChange', 'onReorderChange', 'onResizeChange', 'onRowActivate', 'onRowEditCommit', 'onSelectionChange', 'onSortChange', 'onVisibilityChange', 'onViewStateChange', 'onVisibleRangeChange', 'groupBarSlot', 'selectAllSlot', 'placeholderSlot', 'selectCellSlot', 'detailSlot', 'colHeaderSlot', 'filterSlot', 'cellSlot', 'editorSlot', 'slots']);
+  const [local, attrs] = splitProps(_merged, ['data', 'columns', 'selectionMode', 'sorting', 'globalFilter', 'columnFilters', 'pagination', 'manual', 'rowCount', 'pageCount', 'expandable', 'expanded', 'getRowId', 'getSubRows', 'groupable', 'grouping', 'rowSelection', 'columnVisibility', 'columnSizing', 'columnOrder', 'columnPinning', 'stickyHeader', 'columnLines', 'interactionMode', 'singleClickEdit', 'undoable', 'undoLimit', 'holdView', 'virtual', 'estimateRowHeight', 'autoMeasure', 'maxHeight', 'children', 'ref', 'onActiveCellChange', 'onCellEditCommit', 'onExpandChange', 'onSearchChange', 'onColumnFilterChange', 'onGroupChange', 'onHistoryChange', 'onPageChange', 'onPinChange', 'onRangeChange', 'onReorderChange', 'onResizeChange', 'onRowActivate', 'onRowEditCommit', 'onSelectionChange', 'onSortChange', 'onVisibilityChange', 'onViewStateChange', 'onVisibleRangeChange', 'groupBarSlot', 'selectAllSlot', 'placeholderSlot', 'selectCellSlot', 'detailSlot', 'colHeaderSlot', 'filterSlot', 'cellSlot', 'editorSlot', 'slots']);
   const resolved = () => local.children;
   onMount(() => { local.ref?.({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setRowsPerPage, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState }); });
 
@@ -2145,13 +2149,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   // ── globalFilter slice: STATIC-KEY fresh-value echo-guarded write funnel (A4) ──────
   // A fresh string (primitive) to the uncontrolled default + the two-way model + fires
-  // `filter-change` REGARDLESS of binding.
+  // `search-change` REGARDLESS of binding.
   function writeGlobalFilter(next: any) {
     if (programmatic) return;
     programmatic++;
     setGlobalFilterDefault(next);
     setGlobalFilter(next);
-    _props.onFilterChange?.({
+    _props.onSearchChange?.({
       globalFilter: next
     });
     programmatic--;
@@ -2159,14 +2163,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
   // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-  // in-place push) + fire `filter-change`. globalFilter + columnFilters both surface
-  // through `filter-change` (per the plan: filter-change fires regardless of binding).
+  // in-place push) + fire `column-filter-change` (regardless of binding).
   function writeColumnFilters(next: any) {
     if (programmatic) return;
     programmatic++;
     setColumnFiltersDefault(next);
     setColumnFilters(next);
-    _props.onFilterChange?.({
+    _props.onColumnFilterChange?.({
       columnFilters: next
     });
     programmatic--;

@@ -44,10 +44,13 @@ export interface DataTableRowEditCommitPayload {
   rowId: string;
   changes: DataTableCellChange[];
 }
-/** The `filter-change` payload: `globalFilter` for the search box, `columnFilters` for a per-column filter. Exactly one key is set. */
-export interface DataTableFilterChangePayload {
-  globalFilter?: string;
-  columnFilters?: ColumnFiltersState;
+/** The `search-change` payload: the fresh global search string. */
+export interface DataTableSearchChangePayload {
+  globalFilter: string;
+}
+/** The `column-filter-change` payload: the fresh per-column filter state. */
+export interface DataTableColumnFilterChangePayload {
+  columnFilters: ColumnFiltersState;
 }
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
@@ -98,13 +101,13 @@ export interface DataTableProps {
   defaultSorting?: unknown[];
   onSortingChange?: (next: unknown[]) => void;
   /**
-   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Surfaces through `filter-change`. Two-way: fires `filter-change` regardless of binding.
+   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.
    */
   globalFilter?: string;
   defaultGlobalFilter?: string;
   onGlobalFilterChange?: (next: string) => void;
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
    */
   columnFilters?: unknown[];
   defaultColumnFilters?: unknown[];
@@ -232,7 +235,8 @@ export interface DataTableProps {
   onActiveCellChange?: (payload: DataTableActiveCell) => void;
   onCellEditCommit?: (payload: DataTableCellEditCommitPayload) => void;
   onExpandChange?: (payload: ExpandedState) => void;
-  onFilterChange?: (payload: DataTableFilterChangePayload) => void;
+  onSearchChange?: (payload: DataTableSearchChangePayload) => void;
+  onColumnFilterChange?: (payload: DataTableColumnFilterChangePayload) => void;
   onGroupChange?: (payload: GroupingState) => void;
   onHistoryChange?: (payload: DataTableHistoryChangePayload) => void;
   onPageChange?: (payload: PaginationState) => void;

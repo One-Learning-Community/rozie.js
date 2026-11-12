@@ -91,10 +91,13 @@ export interface DataTableRowEditCommitPayload {
   rowId: string;
   changes: DataTableCellChange[];
 }
-/** The `filter-change` payload: `globalFilter` for the search box, `columnFilters` for a per-column filter. Exactly one key is set. */
-export interface DataTableFilterChangePayload {
-  globalFilter?: string;
-  columnFilters?: ColumnFiltersState;
+/** The `search-change` payload: the fresh global search string. */
+export interface DataTableSearchChangePayload {
+  globalFilter: string;
+}
+/** The `column-filter-change` payload: the fresh per-column filter state. */
+export interface DataTableColumnFilterChangePayload {
+  columnFilters: ColumnFiltersState;
 }
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
@@ -1272,13 +1275,13 @@ export class DataTable {
   sortingChange = output<any[]>();
   sorting = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_sorting, this.sortingChange, (() => [])(), { signal, computed, untracked });
   /**
-   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Surfaces through `filter-change`. Two-way: fires `filter-change` regardless of binding.
+   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.
    */
   readonly __rozieModelIn_globalFilter = input<string | undefined>(undefined, { alias: 'globalFilter' });
   globalFilterChange = output<string>();
   globalFilter = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_globalFilter, this.globalFilterChange, '', { signal, computed, untracked });
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
    */
   readonly __rozieModelIn_columnFilters = input<any[] | undefined>(undefined, { alias: 'columnFilters' });
   columnFiltersChange = output<any[]>();
@@ -1462,7 +1465,8 @@ export class DataTable {
   activeCellChange = output<DataTableActiveCell>({ alias: 'active-cell-change' });
   cellEditCommit = output<DataTableCellEditCommitPayload>({ alias: 'cell-edit-commit' });
   expandChange = output<ExpandedState>({ alias: 'expand-change' });
-  filterChange = output<DataTableFilterChangePayload>({ alias: 'filter-change' });
+  searchChange = output<DataTableSearchChangePayload>({ alias: 'search-change' });
+  columnFilterChange = output<DataTableColumnFilterChangePayload>({ alias: 'column-filter-change' });
   groupChange = output<GroupingState>({ alias: 'group-change' });
   historyChange = output<DataTableHistoryChangePayload>({ alias: 'history-change' });
   pageChange = output<PaginationState>({ alias: 'page-change' });
@@ -2852,27 +2856,26 @@ export class DataTable {
   };
   // ── globalFilter slice: STATIC-KEY fresh-value echo-guarded write funnel (A4) ──────
   // A fresh string (primitive) to the uncontrolled default + the two-way model + fires
-  // `filter-change` REGARDLESS of binding.
+  // `search-change` REGARDLESS of binding.
   writeGlobalFilter = (next: any) => {
     if (this.programmatic) return;
     this.programmatic++;
     this.globalFilterDefault.set(next);
     this.globalFilter.set(next);
-    this.filterChange.emit({
+    this.searchChange.emit({
       globalFilter: next
     });
     this.programmatic--;
   };
   // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
   // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-  // in-place push) + fire `filter-change`. globalFilter + columnFilters both surface
-  // through `filter-change` (per the plan: filter-change fires regardless of binding).
+  // in-place push) + fire `column-filter-change` (regardless of binding).
   writeColumnFilters = (next: any) => {
     if (this.programmatic) return;
     this.programmatic++;
     this.columnFiltersDefault.set(next);
     this.columnFilters.set(next);
-    this.filterChange.emit({
+    this.columnFilterChange.emit({
       columnFilters: next
     });
     this.programmatic--;

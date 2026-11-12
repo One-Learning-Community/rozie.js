@@ -41,10 +41,13 @@ export interface DataTableRowEditCommitPayload {
   rowId: string;
   changes: DataTableCellChange[];
 }
-/** The `filter-change` payload: `globalFilter` for the search box, `columnFilters` for a per-column filter. Exactly one key is set. */
-export interface DataTableFilterChangePayload {
-  globalFilter?: string;
-  columnFilters?: ColumnFiltersState;
+/** The `search-change` payload: the fresh global search string. */
+export interface DataTableSearchChangePayload {
+  globalFilter: string;
+}
+/** The `column-filter-change` payload: the fresh per-column filter state. */
+export interface DataTableColumnFilterChangePayload {
+  columnFilters: ColumnFiltersState;
 }
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
@@ -98,11 +101,11 @@ interface Props {
    */
   sorting?: any[];
   /**
-   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Surfaces through `filter-change`. Two-way: fires `filter-change` regardless of binding.
+   * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.
    */
   globalFilter?: string;
   /**
-   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `filter-change`.
+   * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-filter-change`.
    */
   columnFilters?: any[];
   /**
@@ -227,7 +230,8 @@ interface Props {
   onactivecellchange?: (payload: DataTableActiveCell) => void;
   oncelleditcommit?: (payload: DataTableCellEditCommitPayload) => void;
   onexpandchange?: (payload: ExpandedState) => void;
-  onfilterchange?: (payload: DataTableFilterChangePayload) => void;
+  onsearchchange?: (payload: DataTableSearchChangePayload) => void;
+  oncolumnfilterchange?: (payload: DataTableColumnFilterChangePayload) => void;
   ongroupchange?: (payload: GroupingState) => void;
   onhistorychange?: (payload: DataTableHistoryChangePayload) => void;
   onpagechange?: (payload: PaginationState) => void;
@@ -299,7 +303,8 @@ let {
   onactivecellchange,
   oncelleditcommit,
   onexpandchange,
-  onfilterchange,
+  onsearchchange,
+  oncolumnfilterchange,
   ongroupchange,
   onhistorychange,
   onpagechange,
@@ -1138,27 +1143,26 @@ const writeGrouping = (next: any) => {
 };
 // ── globalFilter slice: STATIC-KEY fresh-value echo-guarded write funnel (A4) ──────
 // A fresh string (primitive) to the uncontrolled default + the two-way model + fires
-// `filter-change` REGARDLESS of binding.
+// `search-change` REGARDLESS of binding.
 const writeGlobalFilter = (next: any) => {
   if (programmatic) return;
   programmatic++;
   globalFilterDefault = next;
   globalFilter = next;
-  onfilterchange?.({
+  onsearchchange?.({
     globalFilter: next
   });
   programmatic--;
 };
 // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
 // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-// in-place push) + fire `filter-change`. globalFilter + columnFilters both surface
-// through `filter-change` (per the plan: filter-change fires regardless of binding).
+// in-place push) + fire `column-filter-change` (regardless of binding).
 const writeColumnFilters = (next: any) => {
   if (programmatic) return;
   programmatic++;
   columnFiltersDefault = next;
   columnFilters = next;
-  onfilterchange?.({
+  oncolumnfilterchange?.({
     columnFilters: next
   });
   programmatic--;

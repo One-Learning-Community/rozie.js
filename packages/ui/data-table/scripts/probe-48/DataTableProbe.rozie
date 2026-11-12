@@ -182,7 +182,7 @@ const writeGlobalFilter = (next) => {
   programmatic++
   $data.globalFilterDefault = next
   $model.globalFilter = next
-  $emit('filter-change', next)
+  $emit('search-change', { globalFilter: next })
   programmatic--
 }
 const writePagination = (next) => {

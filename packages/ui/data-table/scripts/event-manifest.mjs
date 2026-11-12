@@ -14,8 +14,10 @@
 export const eventManifest = {
   'sort-change':
     'Fired when the sort state changes (header click / shift-click multi-sort / a `sortColumn`/`clearSorting` call). Payload is the fresh `SortingState` array `[{ id, desc }]`.',
-  'filter-change':
-    'Fired when a filter changes. Payload is `{ globalFilter }` for the global search box or `{ columnFilters }` (the fresh `ColumnFiltersState` `[{ id, value }]`) for a per-column filter — both surface through this one event.',
+  'search-change':
+    'Fired when the global search string changes (the toolbar search box, or a `globalFilter` write). Payload is `{ globalFilter }`. Named `search-change` (not `global-filter-change`): the `globalFilter` model owns that name on Lit and `onGlobalFilterChange` on React/Solid, so the notification event stems off a distinct name.',
+  'column-filter-change':
+    'Fired when the per-column filters change. Payload is `{ columnFilters }` (the fresh `ColumnFiltersState` `[{ id, value }]`).',
   'page-change':
     'Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setRowsPerPage` call). Payload is the fresh `{ pageIndex, pageSize }` object.',
   'selection-change':

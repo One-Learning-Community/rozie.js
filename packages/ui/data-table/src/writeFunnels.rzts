@@ -67,26 +67,25 @@ const writeGrouping = (next) => {
 
 // ── globalFilter slice: STATIC-KEY fresh-value echo-guarded write funnel (A4) ──────
 // A fresh string (primitive) to the uncontrolled default + the two-way model + fires
-// `filter-change` REGARDLESS of binding.
+// `search-change` REGARDLESS of binding.
 const writeGlobalFilter = (next) => {
   if (programmatic) return
   programmatic++
   $data.globalFilterDefault = next
   $model.globalFilter = next
-  $emit('filter-change', { globalFilter: next })
+  $emit('search-change', { globalFilter: next })
   programmatic--
 }
 
 // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
 // table-core hands ColumnFiltersState = [{ id, value }]; write a FRESH array (never
-// in-place push) + fire `filter-change`. globalFilter + columnFilters both surface
-// through `filter-change` (per the plan: filter-change fires regardless of binding).
+// in-place push) + fire `column-filter-change` (regardless of binding).
 const writeColumnFilters = (next) => {
   if (programmatic) return
   programmatic++
   $data.columnFiltersDefault = next
   $model.columnFilters = next
-  $emit('filter-change', { columnFilters: next })
+  $emit('column-filter-change', { columnFilters: next })
   programmatic--
 }
 
