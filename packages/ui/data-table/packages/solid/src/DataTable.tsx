@@ -5090,10 +5090,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // against that key so a focus that lands on the cell the consumer was ALREADY told about (the
   // mousedown→focusin pair, a re-Tab onto the same cell, focusCell's own synchronous re-seat)
   // never emits a second time.
-  function activeCellKey(isHeader: any, absRow: any, col: any, level = null) {
+  function activeCellKey(isHeader: any, absRow: any, col: any, level: number | null = null) {
     return isHeader ? 'h' + (level == null ? headerLeafLevel() : level) + ':' + col : absRow + ':' + col;
   }
-  function emitActiveCellChange(isHeader: any, absRow: any, col: any, level = null) {
+  function emitActiveCellChange(isHeader: any, absRow: any, col: any, level: number | null = null) {
     reportedActiveCell = activeCellKey(isHeader, absRow, col, level);
     _props.onActiveCellChange?.(isHeader ? {
       rowIndex: null,

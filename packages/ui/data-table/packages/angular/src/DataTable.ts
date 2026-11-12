@@ -5671,8 +5671,8 @@ export class DataTable {
   // against that key so a focus that lands on the cell the consumer was ALREADY told about (the
   // mousedown→focusin pair, a re-Tab onto the same cell, focusCell's own synchronous re-seat)
   // never emits a second time.
-  activeCellKey = (isHeader: any, absRow: any, col: any, level: any = null) => isHeader ? 'h' + (level == null ? this.headerLeafLevel() : level) + ':' + col : absRow + ':' + col;
-  emitActiveCellChange = (isHeader: any, absRow: any, col: any, level: any = null) => {
+  activeCellKey = (isHeader: any, absRow: any, col: any, level: number | null = null) => isHeader ? 'h' + (level == null ? this.headerLeafLevel() : level) + ':' + col : absRow + ':' + col;
+  emitActiveCellChange = (isHeader: any, absRow: any, col: any, level: number | null = null) => {
     this.reportedActiveCell = this.activeCellKey(isHeader, absRow, col, level);
     this.activeCellChange.emit(isHeader ? {
       rowIndex: null,

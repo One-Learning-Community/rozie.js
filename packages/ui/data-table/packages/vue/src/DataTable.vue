@@ -4171,8 +4171,8 @@ const pageOfAbsRow = (absRow: any) => {
 // against that key so a focus that lands on the cell the consumer was ALREADY told about (the
 // mousedown→focusin pair, a re-Tab onto the same cell, focusCell's own synchronous re-seat)
 // never emits a second time.
-const activeCellKey = (isHeader: any, absRow: any, col: any, level = null) => isHeader ? 'h' + (level == null ? headerLeafLevel() : level) + ':' + col : absRow + ':' + col;
-const emitActiveCellChange = (isHeader: any, absRow: any, col: any, level = null) => {
+const activeCellKey = (isHeader: any, absRow: any, col: any, level: number | null = null) => isHeader ? 'h' + (level == null ? headerLeafLevel() : level) + ':' + col : absRow + ':' + col;
+const emitActiveCellChange = (isHeader: any, absRow: any, col: any, level: number | null = null) => {
   reportedActiveCell = activeCellKey(isHeader, absRow, col, level);
   emit('active-cell-change', isHeader ? {
     rowIndex: null,
