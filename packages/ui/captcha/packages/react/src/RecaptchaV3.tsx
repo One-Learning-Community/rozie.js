@@ -65,6 +65,8 @@ const RecaptchaV3 = forwardRef<RecaptchaV3Handle, RecaptchaV3Props>(function Rec
   _executeOnMountRef.current = props.executeOnMount;
   const _onErrorRef = useRef(props.onError);
   _onErrorRef.current = props.onError;
+  const _onVerifyRef = useRef(props.onVerify);
+  _onVerifyRef.current = props.onVerify;
   const _sitekeyRef = useRef(props.sitekey);
   _sitekeyRef.current = props.sitekey;
 
@@ -88,13 +90,13 @@ const RecaptchaV3 = forwardRef<RecaptchaV3Handle, RecaptchaV3Props>(function Rec
     })).then((tok: any) => {
       if (disposed.current) return tok;
       setToken(tok);
-      props.onVerify && props.onVerify({
+      _onVerifyRef.current && _onVerifyRef.current({
         token: tok,
         action: a
       });
       return tok;
     }).catch((err: any) => {
-      if (!disposed.current) props.onError && props.onError({
+      if (!disposed.current) _onErrorRef.current && _onErrorRef.current({
         error: err
       });
       throw err;

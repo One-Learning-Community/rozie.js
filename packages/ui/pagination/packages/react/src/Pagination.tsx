@@ -98,6 +98,8 @@ const Pagination = forwardRef<PaginationHandle, PaginationProps>(function Pagina
     defaultValue: props.defaultModelValue ?? 1,
     onValueChange: props.onModelValueChange,
   });
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
   const nav = useRef<HTMLElement | null>(null);
 
   // ---- derived view (ONE plain function, uniform x6) ---------------------
@@ -155,8 +157,7 @@ const Pagination = forwardRef<PaginationHandle, PaginationProps>(function Pagina
   // Clamp to [1, totalPages], write the model, and emit `change` with the new
   // page. NOT named `setModelValue` (that collides with React's generated model
   // setter → ROZ524) — `goToPage` is collision-safe across all six leaves.
-  const { onChange: _rozieProp_onChange } = props;
-    const goToPage = useCallback((page: any) => {
+  const goToPage = useCallback((page: any) => {
     if (props.disabled) return;
     const tp = effectivePages();
     let target = typeof page === 'number' ? Math.floor(page) : 1;
@@ -164,10 +165,10 @@ const Pagination = forwardRef<PaginationHandle, PaginationProps>(function Pagina
     if (target > tp) target = tp;
     if (target === currentPage()) return;
     setModelValue(target);
-    _rozieProp_onChange && _rozieProp_onChange({
+    _onChangeRef.current && _onChangeRef.current({
       page: target
     });
-  }, [_rozieProp_onChange, currentPage, effectivePages, props.disabled, setModelValue]);
+  }, [currentPage, effectivePages, props.disabled, setModelValue]);
   const goNext = useCallback(() => {
     if (canNext()) goToPage(currentPage() + 1);
   }, [canNext, currentPage, goToPage]);

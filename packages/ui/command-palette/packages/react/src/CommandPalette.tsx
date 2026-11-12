@@ -273,6 +273,14 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
     defaultValue: props.defaultQuery ?? '',
     onValueChange: props.onQueryChange,
   });
+  const _onActionSelectRef = useRef(props.onActionSelect);
+  _onActionSelectRef.current = props.onActionSelect;
+  const _onBackRef = useRef(props.onBack);
+  _onBackRef.current = props.onBack;
+  const _onNavigateRef = useRef(props.onNavigate);
+  _onNavigateRef.current = props.onNavigate;
+  const _onSelectRef = useRef(props.onSelect);
+  _onSelectRef.current = props.onSelect;
   const _openRef = useRef(open);
   _openRef.current = open;
   const [activeValue, setActiveValue] = useState<any>(null);
@@ -288,7 +296,6 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
   const combobox = useRef<ComboboxHandle | null>(null);
   const _watch0First = useRef(true);
 
-  const { onBack: _rozieProp_onBack } = props;
   // ---- args-surface opening-Enter guard (finding 2) -----------------------
   // openArgsSurface flips $data.activeSurface to 'args' SYNCHRONOUSLY from inside
   // onComboboxChange, which itself runs from the vendored <Combobox>'s Enter
@@ -776,7 +783,7 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
     setActiveValue(null);
     combobox.current?.clear();
     focusInput();
-    props.onNavigate && props.onNavigate({
+    _onNavigateRef.current && _onNavigateRef.current({
       item,
       depth: nextStack.length
     });
@@ -813,8 +820,8 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
     combobox.current?.seedQuery(q);
     setActiveValue(null);
     reopenComboboxPopup();
-    _rozieProp_onBack && _rozieProp_onBack();
-  }, [_rozieProp_onBack, closeAnySurface, levelStack, reopenComboboxPopup, setQuery]);
+    _onBackRef.current && _onBackRef.current();
+  }, [closeAnySurface, levelStack, reopenComboboxPopup, setQuery]);
   // jumpToLevel(targetDepth): the breadcrumb ANCESTOR click-to-jump affordance
   // (260715-uz1). A breadcrumb index `ei` maps directly onto a target stack
   // depth (breadcrumbStack() index 0 = root/depth 0, index k = the k-th pushed
@@ -847,7 +854,7 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
       const popped = popFrame(stack);
       stack = popped.stack;
       restoreQuery = popped.restoreQuery == null ? '' : popped.restoreQuery;
-      _rozieProp_onBack && _rozieProp_onBack();
+      _onBackRef.current && _onBackRef.current();
     }
     setLevelStack(stack);
     requestToken.current = nextRequestToken(requestToken.current);
@@ -856,7 +863,7 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
     combobox.current?.seedQuery(q);
     setActiveValue(null);
     reopenComboboxPopup();
-  }, [_rozieProp_onBack, closeAnySurface, levelStack, reopenComboboxPopup, setQuery]);
+  }, [closeAnySurface, levelStack, reopenComboboxPopup, setQuery]);
   // openTo(path): the ⌘P deep-link (LVL-RENDER, LVL-STACK) — opens the palette,
   // resets to root, then drills through `path` (an array of item ids) one hop
   // at a time: resolve the CURRENT level's items, find the item whose `id`
@@ -928,8 +935,7 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
   // `path` is the id breadcrumb of levels navigated through to reach it
   // (levelStack item ids, root excluded — root carries no item). This mirrors
   // `navigate`'s `{ item, depth }` shape.
-  const { onSelect: _rozieProp_onSelect } = props;
-    const onComboboxChange = useCallback((e: any) => {
+  const onComboboxChange = useCallback((e: any) => {
     // Inert guard (ARGS-SURFACE): the result list stays visibly open (dimmed +
     // aria-hidden) while the args surface owns focus — a stray commit from the
     // combobox (e.g. a residual pointer event) must never fire a leaf @select
@@ -951,14 +957,14 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
       return;
     }
     const path = levelStack.map((f: any) => f.item ? f.item.id : null);
-    _rozieProp_onSelect && _rozieProp_onSelect({
+    _onSelectRef.current && _onSelectRef.current({
       item,
       path
     });
     // Clear the internal selection so re-selecting the same command re-fires.
     setActiveValue(null);
     if (props.closeOnSelect) closePalette();
-  }, [_rozieProp_onSelect, activeSurface, closePalette, levelStack, openArgsSurface, props.closeOnSelect, pushLevel]);
+  }, [activeSurface, closePalette, levelStack, openArgsSurface, props.closeOnSelect, pushLevel]);
   // Combobox's `@search` fires `{ query }` as the user types in its combobox input.
   // Pipe it into command-palette's own two-way `query` model — `filteredItems()`
   // then re-ranks via scoreCommands (keyword-aware, fuzzy). Capture the fresh value
@@ -1428,7 +1434,7 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
     const item = state.item;
     const path = levelStack.map((f: any) => f.item ? f.item.id : null);
     const args = buildArgsPayload(argList, values);
-    props.onSelect && props.onSelect({
+    _onSelectRef.current && _onSelectRef.current({
       item,
       path,
       args
@@ -1479,18 +1485,17 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
   // item into a LOCAL first (React stale-read guard — closeActionMenu clears
   // $data.actionAnchor right after), fires the public `action-select` event,
   // ALWAYS closes the menu, then closes the palette too IFF closeOnAction.
-  const { onActionSelect: _rozieProp_onActionSelect } = props;
-    const selectAction = useCallback((action: any) => {
+  const selectAction = useCallback((action: any) => {
     if (!action || action.disabled) return;
     const anchor = actionAnchor;
     const item = anchor ? anchor.item : null;
-    _rozieProp_onActionSelect && _rozieProp_onActionSelect({
+    _onActionSelectRef.current && _onActionSelectRef.current({
       item,
       action
     });
     closeActionMenu();
     if (props.closeOnAction) closePalette();
-  }, [_rozieProp_onActionSelect, actionAnchor, closeActionMenu, closePalette, props.closeOnAction]);
+  }, [actionAnchor, closeActionMenu, closePalette, props.closeOnAction]);
   // onActionMenuKeydown(e): the flyout's OWN keydown — focus is inside the
   // menu while this fires, so the vendored combobox never sees these keys.
   // Escape is DELIBERATELY not handled here — it bubbles up to onPanelKeydown's
@@ -1740,9 +1745,9 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
           {(argsState ? argsState.argList : []).map((arg, argIdx) => <span key={arg.id} className={"rozie-command-palette-args-field"} data-rozie-s-768cad96="">
             {(props.renderArgsField ?? props.slots?.['argsField']) ? ((props.renderArgsField ?? props.slots?.['argsField']) as Function)({ item: argsState ? argsState.item : null, arg, value: argsState ? argsState.values[arg.id] : '', setValue: setArgValueFor(arg.id) }) : <input type="text" className={"rozie-command-palette-args-input"} data-testid="command-palette-args-input" value={argsState ? argsState.values[arg.id] : ''} placeholder={rozieAttr(arg.placeholder || arg.id)} aria-label={rozieAttr(arg.placeholder || arg.id)} onInput={($event) => { onArgFieldInput(arg.id, $event); }} data-rozie-s-768cad96="" />}
           </span>)}
-        </div>}{(currentStatus() === 'loading') ? <div className={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
+        </div>}{(currentStatus() === 'loading') ? <div key={"rozie-if-0"} className={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
           {(props.renderLoading ?? props.slots?.['loading']) ? ((props.renderLoading ?? props.slots?.['loading']) as Function)({ query }) : "Loading…"}
-        </div> : !!(currentStatus() === 'error') && <div className={"rozie-command-palette-error"} data-rozie-s-768cad96="">
+        </div> : !!(currentStatus() === 'error') && <div key={"rozie-if-1"} className={"rozie-command-palette-error"} data-rozie-s-768cad96="">
           {(props.renderError ?? props.slots?.['error'])?.({ query, error: currentError(), retry: retryCurrentLevel })}
         </div>}{!!((props.renderFooter ?? props.slots?.['footer'])) && <div className={"rozie-command-palette-footer"} data-rozie-s-768cad96="">
           {(props.renderFooter ?? props.slots?.['footer'])?.()}
@@ -1795,9 +1800,9 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
           {(argsState ? argsState.argList : []).map((arg, argIdx) => <span key={arg.id} className={"rozie-command-palette-args-field"} data-rozie-s-768cad96="">
             {(props.renderArgsField ?? props.slots?.['argsField']) ? ((props.renderArgsField ?? props.slots?.['argsField']) as Function)({ item: argsState ? argsState.item : null, arg, value: argsState ? argsState.values[arg.id] : '', setValue: setArgValueFor(arg.id) }) : <input type="text" className={"rozie-command-palette-args-input"} data-testid="command-palette-args-input" value={argsState ? argsState.values[arg.id] : ''} placeholder={rozieAttr(arg.placeholder || arg.id)} aria-label={rozieAttr(arg.placeholder || arg.id)} onInput={($event) => { onArgFieldInput(arg.id, $event); }} data-rozie-s-768cad96="" />}
           </span>)}
-        </div>}{(currentStatus() === 'loading') ? <div className={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
+        </div>}{(currentStatus() === 'loading') ? <div key={"rozie-if-0"} className={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
           {(props.renderLoading ?? props.slots?.['loading']) ? ((props.renderLoading ?? props.slots?.['loading']) as Function)({ query }) : "Loading…"}
-        </div> : !!(currentStatus() === 'error') && <div className={"rozie-command-palette-error"} data-rozie-s-768cad96="">
+        </div> : !!(currentStatus() === 'error') && <div key={"rozie-if-1"} className={"rozie-command-palette-error"} data-rozie-s-768cad96="">
           {(props.renderError ?? props.slots?.['error'])?.({ query, error: currentError(), retry: retryCurrentLevel })}
         </div>}{!!((props.renderFooter ?? props.slots?.['footer'])) && <div className={"rozie-command-palette-footer"} data-rozie-s-768cad96="">
           {(props.renderFooter ?? props.slots?.['footer'])?.()}

@@ -85,6 +85,12 @@ const Tags = forwardRef<TagsHandle, TagsProps>(function Tags(_props: TagsProps, 
     defaultValue: props.defaultModelValue ?? (() => [])(),
     onValueChange: props.onModelValueChange,
   });
+  const _onAddRef = useRef(props.onAdd);
+  _onAddRef.current = props.onAdd;
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
+  const _onRemoveRef = useRef(props.onRemove);
+  _onRemoveRef.current = props.onRemove;
   const [draft, setDraft] = useState('');
   const root = useRef<HTMLDivElement | null>(null);
 
@@ -115,7 +121,7 @@ const Tags = forwardRef<TagsHandle, TagsProps>(function Tags(_props: TagsProps, 
   // Write the model and emit change. Every committed-list mutation funnels here.
   function commitTokens(next: any) {
     setModelValue(next);
-    props.onChange && props.onChange({
+    _onChangeRef.current && _onChangeRef.current({
       value: next
     });
   }
@@ -184,7 +190,7 @@ const Tags = forwardRef<TagsHandle, TagsProps>(function Tags(_props: TagsProps, 
     }
     if (added.length > 0) commitTokens(next);
     for (let i = 0; i < added.length; i++) {
-      props.onAdd && props.onAdd({
+      _onAddRef.current && _onAddRef.current({
         value: added[i],
         tokens: snapshots[i]
       });
@@ -202,20 +208,19 @@ const Tags = forwardRef<TagsHandle, TagsProps>(function Tags(_props: TagsProps, 
   }
 
   // Remove the token at `idx`, commit, and emit remove.
-  const { onRemove: _rozieProp_onRemove } = props;
-    const removeAt = useCallback((idx: any) => {
+  const removeAt = useCallback((idx: any) => {
     if (!canEdit()) return;
     const cur = tokens();
     if (idx < 0 || idx >= cur.length) return;
     const removed = cur[idx];
     const next = cur.slice(0, idx).concat(cur.slice(idx + 1));
     commitTokens(next);
-    _rozieProp_onRemove && _rozieProp_onRemove({
+    _onRemoveRef.current && _onRemoveRef.current({
       value: removed,
       index: idx,
       tokens: next
     });
-  }, [_rozieProp_onRemove, canEdit, commitTokens, tokens]);
+  }, [canEdit, commitTokens, tokens]);
   // ---- focus (container ref, post-mount only) ----------------------------
   // Read $refs.root only here / in $onMount / in $expose verbs (post-mount →
   // ROZ123-safe). querySelector reaches the input inside Lit's shadow root too.

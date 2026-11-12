@@ -89,6 +89,8 @@ const NumberField = forwardRef<NumberFieldHandle, NumberFieldProps>(function Num
     defaultValue: props.defaultModelValue ?? null,
     onValueChange: props.onModelValueChange,
   });
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
@@ -183,7 +185,7 @@ const NumberField = forwardRef<NumberFieldHandle, NumberFieldProps>(function Num
     setModelValue(next);
     // Keep the edit buffer in sync so a focused field reflects a programmatic step.
     setText(next === null ? '' : String(next));
-    props.onChange && props.onChange({
+    _onChangeRef.current && _onChangeRef.current({
       value: next
     });
   }

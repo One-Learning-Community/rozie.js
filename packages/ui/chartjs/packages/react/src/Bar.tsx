@@ -126,6 +126,12 @@ const Bar = forwardRef<BarHandle, BarProps>(function Bar(_props: BarProps, ref):
   const canvasEl$local = useRef<any>(null);
   const _destroyDelayRef = useRef(props.destroyDelay);
   _destroyDelayRef.current = props.destroyDelay;
+  const _onClickRef = useRef(props.onClick);
+  _onClickRef.current = props.onClick;
+  const _onDatasetClickRef = useRef(props.onDatasetClick);
+  _onDatasetClickRef.current = props.onDatasetClick;
+  const _onHoverRef = useRef(props.onHover);
+  _onHoverRef.current = props.onHover;
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
   const _watch1First = useRef(true);
   const _watch2First = useRef(true);
@@ -158,7 +164,7 @@ const Bar = forwardRef<BarHandle, BarProps>(function Bar(_props: BarProps, ref):
     const nearest = chart.getElementsAtEventForMode(e, 'nearest', {
       intersect: true
     }, false);
-    props.onClick && props.onClick({
+    _onClickRef.current && _onClickRef.current({
       event: e,
       elements: nearest,
       chart
@@ -167,7 +173,7 @@ const Bar = forwardRef<BarHandle, BarProps>(function Bar(_props: BarProps, ref):
       intersect: true
     }, false);
     if (dataset.length) {
-      props.onDatasetClick && props.onDatasetClick({
+      _onDatasetClickRef.current && _onDatasetClickRef.current({
         event: e,
         elements: dataset,
         datasetIndex: dataset[0].datasetIndex,
@@ -178,7 +184,7 @@ const Bar = forwardRef<BarHandle, BarProps>(function Bar(_props: BarProps, ref):
   function composedOnHover(e: any, activeEls: any, chart: any) {
     const userOnHover = props.options?.onHover;
     if (typeof userOnHover === 'function') userOnHover(e, activeEls, chart);
-    props.onHover && props.onHover({
+    _onHoverRef.current && _onHoverRef.current({
       event: e,
       elements: activeEls,
       chart

@@ -140,6 +140,10 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
     defaultValue: props.defaultValue ?? '',
     onValueChange: props.onValueChange,
   });
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
+  const _onRangeCompleteRef = useRef(props.onRangeComplete);
+  _onRangeCompleteRef.current = props.onRangeComplete;
   const [viewIso, setViewIso] = useState('');
   const [hoverIso, setHoverIso] = useState('');
   const [viewMode, setViewMode] = useState('days');
@@ -149,7 +153,6 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
   const [activeYear, setActiveYear] = useState(0);
   const root = useRef<HTMLDivElement | null>(null);
 
-  const { onChange: _rozieProp_onChange } = props;
   // ---- today (deterministic per-render read) -----------------------------
   // Today's ISO, computed from the local clock. A plain function so each call is
   // fresh (a date picker open across midnight should follow the wall clock).
@@ -600,7 +603,7 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
     if (iso === selected()) return;
     setValue(iso);
     setViewIso(iso);
-    props.onChange && props.onChange({
+    _onChangeRef.current && _onChangeRef.current({
       value: iso
     });
   }
@@ -630,7 +633,7 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
         end: ''
       });
       setViewIso(iso);
-      props.onChange && props.onChange({
+      _onChangeRef.current && _onChangeRef.current({
         value: {
           start: iso,
           end: ''
@@ -645,10 +648,10 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
       setValue(next);
       setViewIso(iso);
       setHoverIso('');
-      props.onChange && props.onChange({
+      _onChangeRef.current && _onChangeRef.current({
         value: next
       });
-      props.onRangeComplete && props.onRangeComplete({
+      _onRangeCompleteRef.current && _onRangeCompleteRef.current({
         value: next
       });
     }
@@ -926,7 +929,7 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
             end: ''
           });
           setHoverIso('');
-          _rozieProp_onChange && _rozieProp_onChange({
+          _onChangeRef.current && _onChangeRef.current({
             value: {
               start: '',
               end: ''
@@ -935,7 +938,7 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
         }
       }
     }
-  }, [_rozieProp_onChange, onDaySelect, props.disabled, props.selectionMode, readRange, setValue]);
+  }, [onDaySelect, props.disabled, props.selectionMode, readRange, setValue]);
   // ---- drill grid (months / years 12-cell r-keynav roots, 77-07) ---------
   // Both drills are 3-column grids — the VERIFIED shared column count (a hand-
   // rolled constant AND the CSS custom property default were both already 3;
@@ -1024,19 +1027,18 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
   // `presetRanges` prop docs), and silently refusing to honor a preset the
   // consumer explicitly configured would be worse than applying it as
   // supplied. Filed as a new explicit re-defer (quick task 260807-6p8 SUMMARY).
-  const { onRangeComplete: _rozieProp_onRangeComplete } = props;
-    const applyPreset = useCallback((range: any) => {
+  const applyPreset = useCallback((range: any) => {
     if (props.disabled) return;
     const next = normalizeRange(range);
     setValue(next);
     setHoverIso('');
-    _rozieProp_onChange && _rozieProp_onChange({
+    _onChangeRef.current && _onChangeRef.current({
       value: next
     });
-    _rozieProp_onRangeComplete && _rozieProp_onRangeComplete({
+    _onRangeCompleteRef.current && _onRangeCompleteRef.current({
       value: next
     });
-  }, [_rozieProp_onChange, _rozieProp_onRangeComplete, props.disabled, setValue]);
+  }, [props.disabled, setValue]);
   // Whether a preset matches the current value (ordered endpoint equality), used
   // for aria-pressed / is-active. An empty range never reads active.
   function isPresetActive(range: any) {
@@ -1115,7 +1117,7 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
         end: ''
       });
       setHoverIso('');
-      _rozieProp_onChange && _rozieProp_onChange({
+      _onChangeRef.current && _onChangeRef.current({
         value: {
           start: '',
           end: ''
@@ -1124,11 +1126,11 @@ const DatePicker = forwardRef<DatePickerHandle, DatePickerProps>(function DatePi
     } else {
       if (selected() === '') return;
       setValue('');
-      _rozieProp_onChange && _rozieProp_onChange({
+      _onChangeRef.current && _onChangeRef.current({
         value: ''
       });
     }
-  }, [_rozieProp_onChange, props.disabled, props.selectionMode, readRange, selected, setValue]);
+  }, [props.disabled, props.selectionMode, readRange, selected, setValue]);
 
   const _seedActiveDayRef = useRef(seedActiveDay);
   _seedActiveDayRef.current = seedActiveDay;

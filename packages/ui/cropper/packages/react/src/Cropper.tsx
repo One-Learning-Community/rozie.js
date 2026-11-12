@@ -181,6 +181,18 @@ const Cropper = forwardRef<CropperHandle, CropperProps>(function Cropper(_props:
     defaultValue: props.defaultData ?? undefined,
     onValueChange: props.onDataChange,
   });
+  const _onCropRef = useRef(props.onCrop);
+  _onCropRef.current = props.onCrop;
+  const _onCropendRef = useRef(props.onCropend);
+  _onCropendRef.current = props.onCropend;
+  const _onCropmoveRef = useRef(props.onCropmove);
+  _onCropmoveRef.current = props.onCropmove;
+  const _onCropstartRef = useRef(props.onCropstart);
+  _onCropstartRef.current = props.onCropstart;
+  const _onReadyRef = useRef(props.onReady);
+  _onReadyRef.current = props.onReady;
+  const _onZoomRef = useRef(props.onZoom);
+  _onZoomRef.current = props.onZoom;
   const imageEl = useRef<HTMLImageElement | null>(null);
   const _watch0First = useRef(true);
   const _watch1First = useRef(true);
@@ -218,8 +230,7 @@ const Cropper = forwardRef<CropperHandle, CropperProps>(function Cropper(_props:
   // the event-callback `e` params (CustomEvent) would otherwise fail the strict
   // react/solid/lit tsc against Cropper's Options callback types (the MapLibre
   // mapOptions idiom). restoreData re-applies the crop box if we ever rebuild.
-  const { onCrop: _rozieProp_onCrop, onCropend: _rozieProp_onCropend, onCropmove: _rozieProp_onCropmove, onCropstart: _rozieProp_onCropstart, onReady: _rozieProp_onReady, onZoom: _rozieProp_onZoom } = props;
-    const buildCropper = useCallback((restoreData: any) => {
+  const buildCropper = useCallback((restoreData: any) => {
     let cfg: any = null;
     cfg = {
       ...props.options,
@@ -254,15 +265,15 @@ const Cropper = forwardRef<CropperHandle, CropperProps>(function Cropper(_props:
         // then open the gate so genuine post-init user crops drive the model.
         setData(instance.current.getData());
         cropReady.current = true;
-        _rozieProp_onReady && _rozieProp_onReady();
+        _onReadyRef.current && _onReadyRef.current();
       },
-      cropstart: (e: any) => _rozieProp_onCropstart && _rozieProp_onCropstart({
+      cropstart: (e: any) => _onCropstartRef.current && _onCropstartRef.current({
         action: e.detail && e.detail.action
       }),
-      cropmove: (e: any) => _rozieProp_onCropmove && _rozieProp_onCropmove({
+      cropmove: (e: any) => _onCropmoveRef.current && _onCropmoveRef.current({
         action: e.detail && e.detail.action
       }),
-      cropend: (e: any) => _rozieProp_onCropend && _rozieProp_onCropend({
+      cropend: (e: any) => _onCropendRef.current && _onCropendRef.current({
         action: e.detail && e.detail.action
       }),
       // continuous crop → emit + drive the two-way model (guarded reverse $watch).
@@ -272,16 +283,16 @@ const Cropper = forwardRef<CropperHandle, CropperProps>(function Cropper(_props:
         // pre-init `crop` and (b) on unified-model targets clobber the consumer's
         // initial `:data`. Genuine user crops fire after `cropReady`.
         if (!cropReady.current) return;
-        _rozieProp_onCrop && _rozieProp_onCrop(e.detail);
+        _onCropRef.current && _onCropRef.current(e.detail);
         if (e.detail) setData(e.detail);
       },
-      zoom: (e: any) => _rozieProp_onZoom && _rozieProp_onZoom({
+      zoom: (e: any) => _onZoomRef.current && _onZoomRef.current({
         ratio: e.detail && e.detail.ratio,
         oldRatio: e.detail && e.detail.oldRatio
       })
     };
     instance.current = new CropperEngine(imgEl.current, cfg);
-  }, [_rozieProp_onCrop, _rozieProp_onCropend, _rozieProp_onCropmove, _rozieProp_onCropstart, _rozieProp_onReady, _rozieProp_onZoom, data, props.aspectRatio, props.autoCrop, props.autoCropArea, props.background, props.center, props.cropBoxMovable, props.cropBoxResizable, props.disabled, props.dragMode, props.guides, props.movable, props.options, props.preview, props.responsive, props.rotatable, props.scalable, props.viewMode, props.zoomOnWheel, props.zoomable, setData]);
+  }, [data, props.aspectRatio, props.autoCrop, props.autoCropArea, props.background, props.center, props.cropBoxMovable, props.cropBoxResizable, props.disabled, props.dragMode, props.guides, props.movable, props.options, props.preview, props.responsive, props.rotatable, props.scalable, props.viewMode, props.zoomOnWheel, props.zoomable, setData]);
   // ─── imperative handle (Phase 21 $expose) ───────────────────────────────────
   // 27 verbs, all collision-clear across the three classes documented at the top:
   // no bare `crop`/`zoom` (event⇄verb ROZ121 — exposed as showCropBox/zoomTo/zoomBy),

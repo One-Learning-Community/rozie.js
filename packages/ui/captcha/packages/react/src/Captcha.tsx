@@ -79,6 +79,10 @@ const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(_props:
   });
   const _onErrorRef = useRef(props.onError);
   _onErrorRef.current = props.onError;
+  const _onExpireRef = useRef(props.onExpire);
+  _onExpireRef.current = props.onExpire;
+  const _onVerifyRef = useRef(props.onVerify);
+  _onVerifyRef.current = props.onVerify;
   const _providerRef = useRef(props.provider);
   _providerRef.current = props.provider;
   const widgetEl = useRef<HTMLDivElement | null>(null);
@@ -90,8 +94,7 @@ const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(_props:
   // `expired-callback` / `error-callback` keys are the common option names each
   // provider's render() accepts. `tabindex` is omitted unless set; `options`
   // (the escape hatch) is merged last so a consumer can override any key.
-  const { onError: _rozieProp_onError, onExpire: _rozieProp_onExpire, onVerify: _rozieProp_onVerify } = props;
-    const buildConfig = useCallback(() => ({
+  const buildConfig = useCallback(() => ({
     sitekey: props.sitekey,
     theme: props.theme,
     size: props.size,
@@ -104,25 +107,25 @@ const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(_props:
     // never populates). Vue-only footgun (React/Solid lower to a setToken call).
     callback: (response: any) => {
       setToken(response);
-      _rozieProp_onVerify && _rozieProp_onVerify({
+      _onVerifyRef.current && _onVerifyRef.current({
         token: response,
         provider: props.provider
       });
     },
     'expired-callback': () => {
       setToken('');
-      _rozieProp_onExpire && _rozieProp_onExpire({
+      _onExpireRef.current && _onExpireRef.current({
         provider: props.provider
       });
     },
     'error-callback': () => {
       setToken('');
-      _rozieProp_onError && _rozieProp_onError({
+      _onErrorRef.current && _onErrorRef.current({
         provider: props.provider
       });
     },
     ...props.options
-  }), [_rozieProp_onError, _rozieProp_onExpire, _rozieProp_onVerify, props.options, props.provider, props.sitekey, props.size, props.tabindex, props.theme, setToken]);
+  }), [props.options, props.provider, props.sitekey, props.size, props.tabindex, props.theme, setToken]);
   // Imperative handle. Each guards on a live widget (null before render / after
   // teardown). reset clears the two-way token to match the cleared widget.
   function reset() {

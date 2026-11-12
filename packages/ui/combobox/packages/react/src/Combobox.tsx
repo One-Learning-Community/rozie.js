@@ -307,6 +307,12 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
   });
   const _idBaseRef = useRef(props.idBase);
   _idBaseRef.current = props.idBase;
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
+  const _onCreateRef = useRef(props.onCreate);
+  _onCreateRef.current = props.onCreate;
+  const _onSearchRef = useRef(props.onSearch);
+  _onSearchRef.current = props.onSearch;
   const _virtualRef = useRef(props.virtual);
   _virtualRef.current = props.virtual;
   const [inputText, setInputText] = useState('');
@@ -1410,8 +1416,7 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
   // `opt` is a filtered-row wrapper ({ value, label, disabled, _i, option }). Fire
   // `@change` with BOTH the committed value AND the raw source `option` (CP reads
   // `e.option`). `effectiveCloseOnSelect()` gates the popup close.
-  const { onChange: _rozieProp_onChange, onCreate: _rozieProp_onCreate } = props;
-    const selectOption = useCallback((opt: any) => {
+  const selectOption = useCallback((opt: any) => {
     if (!opt) return;
     if (opt.isMore) {
       expandGroup(opt.group);
@@ -1430,7 +1435,7 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
       // it, but this guard is cheap insurance against a stale reference).
       if (!nq || nq === createdQuery) return;
       setCreatedQuery(nq);
-      _rozieProp_onCreate && _rozieProp_onCreate({
+      _onCreateRef.current && _onCreateRef.current({
         query: q
       });
       // D-20: after `create` fires, local UI state behaves like a pick — the
@@ -1461,7 +1466,7 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
       if (!opt.isRemoval) clearQuery(null);
       if (effectiveCloseOnSelect()) setIsOpen(false);
       setActiveIndex(-1);
-      _rozieProp_onChange && _rozieProp_onChange({
+      _onChangeRef.current && _onChangeRef.current({
         value: next,
         option: opt.option,
         selected: !wasSelected
@@ -1473,12 +1478,12 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
     if (effectiveCloseOnSelect()) setIsOpen(false);
     setActiveIndex(-1);
     // D-15: `selected` is additive and always `true` in single-select.
-    _rozieProp_onChange && _rozieProp_onChange({
+    _onChangeRef.current && _onChangeRef.current({
       value: opt.value,
       option: opt.option,
       selected: true
     });
-  }, [_rozieProp_onChange, _rozieProp_onCreate, clearQuery, createdQuery, effectiveCloseOnSelect, expandGroup, inputText, normalizedQuery, props.multiple, selectedValues, setValue]);
+  }, [clearQuery, createdQuery, effectiveCloseOnSelect, expandGroup, inputText, normalizedQuery, props.multiple, selectedValues, setValue]);
   // removeChipValue(v): routes chip removal through the EXACT SAME toggle path
   // selectOption() uses for a re-select — a synthetic wrapper row is enough,
   // since the `multiple` branch above only reads `opt.value`/`opt.option`/
@@ -1626,7 +1631,7 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
     if (committed.length > 0) setValue(next);
     setActiveIndex(-1);
     for (let i = 0; i < committed.length; i++) {
-      props.onChange && props.onChange({
+      _onChangeRef.current && _onChangeRef.current({
         value: snapshots[i],
         option: null,
         selected: true,
@@ -1656,7 +1661,7 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
     setCreatedQuery(null);
     setIsOpen(true);
     setActiveIndex(0);
-    props.onSearch && props.onSearch({
+    _onSearchRef.current && _onSearchRef.current({
       query: q
     });
   }
@@ -1672,7 +1677,7 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
     const had = inputText !== '' || !!(el && typeof el.value === 'string' && el.value !== '');
     setInputText('');
     syncInputText(el, '');
-    if (had) props.onSearch && props.onSearch({
+    if (had) _onSearchRef.current && _onSearchRef.current({
       query: ''
     });
   }
@@ -2014,7 +2019,7 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
     setValue(empty);
     clearQuery(null);
     setActiveIndex(-1);
-    props.onChange && props.onChange({
+    _onChangeRef.current && _onChangeRef.current({
       value: empty,
       option: null,
       selected: false

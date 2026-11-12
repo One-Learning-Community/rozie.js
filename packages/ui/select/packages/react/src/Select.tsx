@@ -257,6 +257,10 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
   });
   const _idBaseRef = useRef(props.idBase);
   _idBaseRef.current = props.idBase;
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
+  const _onOpenChangeRef = useRef(props.onOpenChange);
+  _onOpenChangeRef.current = props.onOpenChange;
   const _virtualRef = useRef(props.virtual);
   _virtualRef.current = props.virtual;
   const [autoId, setAutoId] = useState('');
@@ -378,20 +382,19 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
   function optionId(index: any) {
     return idRoot() + '-opt-' + index;
   }
-  const { onOpenChange: _rozieProp_onOpenChange } = props;
-    const close = useCallback(() => {
+  const close = useCallback(() => {
     if (!open$local) return;
     setOpen$local(false);
     setActiveIndex(-1);
-    _rozieProp_onOpenChange && _rozieProp_onOpenChange({
+    _onOpenChangeRef.current && _onOpenChangeRef.current({
       open: false
     });
-  }, [_rozieProp_onOpenChange, open$local]);
+  }, [open$local]);
   function clear() {
     const empty = props.multiple ? [] : null;
     setValue(empty);
     setQuery('');
-    props.onChange && props.onChange({
+    _onChangeRef.current && _onChangeRef.current({
       value: empty,
       option: null
     });
@@ -474,8 +477,7 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
   // Commit an option. Single-select replaces the value; multi-select toggles membership —
   // picking a selected option takes out the model value(s) that select it, every
   // occurrence (a model may hold a value more than once; see chipRows()).
-  const { onChange: _rozieProp_onChange } = props;
-    const select = useCallback((opt: any) => {
+  const select = useCallback((opt: any) => {
     if (disabledOf(opt)) return;
     const v = valueOf(opt);
     if (props.multiple) {
@@ -485,13 +487,13 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
       // React/Solid/Lit/Angular change detectors.
       const next = toggleIn(arr, v, hasIdenticalOption);
       setValue(next);
-      _rozieProp_onChange && _rozieProp_onChange({
+      _onChangeRef.current && _onChangeRef.current({
         value: next,
         option: opt
       });
     } else {
       setValue(v);
-      _rozieProp_onChange && _rozieProp_onChange({
+      _onChangeRef.current && _onChangeRef.current({
         value: v,
         option: opt
       });
@@ -500,7 +502,7 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
         focusControl();
       }
     }
-  }, [_rozieProp_onChange, close, disabledOf, focusControl, hasIdenticalOption, props.closeOnSelect, props.multiple, setValue, value, valueOf]);
+  }, [close, disabledOf, focusControl, hasIdenticalOption, props.closeOnSelect, props.multiple, setValue, value, valueOf]);
   function groupOfOption(opt: any) {
     return opt !== null && typeof opt === 'object' && 'group' in opt && opt.group != null ? String(opt.group) : null;
   }
@@ -710,7 +712,7 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
     if (open$local) return;
     setOpen$local(true);
     setActiveIndex(resolveInitialActive());
-    props.onOpenChange && props.onOpenChange({
+    _onOpenChangeRef.current && _onOpenChangeRef.current({
       open: true
     });
   }
@@ -1777,7 +1779,7 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
     if (props.disabled) return;
     const next = selectedValues().filter((x: any, j: any) => !row.members.includes(j)); // fresh array every commit
     setValue(next);
-    props.onChange && props.onChange({
+    _onChangeRef.current && _onChangeRef.current({
       value: next,
       option: null
     });
@@ -2050,7 +2052,7 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
             {!!(props.multiple) && (chipRows().map((row, idx) => <span key={row.key} className={"rozie-select-chip"} data-rozie-s-6e3ebfa6="">
               {(props.renderChip ?? props.slots?.['chip']) ? ((props.renderChip ?? props.slots?.['chip']) as Function)({ option: row.option, remove: () => onChipRemove(row), index: idx }) : <><span className={"rozie-select-chip__label"} data-rozie-s-6e3ebfa6="">{rozieDisplay(row.label)}</span><button type="button" className={"rozie-select-chip__remove"} tabIndex={-1} disabled={!!props.disabled} aria-label={rozieAttr(chipRemoveLabel(row))} onMouseDown={($event) => { $event.preventDefault(); noop(); }} onClick={($event) => { onChipRemove(row); }} data-rozie-s-6e3ebfa6="">×</button></>}
             </span>))}<div ref={triggerEl} className={"rozie-select-trigger"} role="combobox" aria-haspopup="listbox" tabIndex={triggerTabindex()} aria-hidden={(nativeActive() ? true : undefined) ?? undefined} aria-expanded={!!popupVisible()} aria-controls={rozieAttr(idRoot() + '-list')} aria-activedescendant={rozieAttr(popupVisible() && activeIndex < visibleOptions().length ? activeDescendant : undefined)} aria-label={rozieAttr(props.ariaLabel)} aria-disabled={!!props.disabled} onKeyDown={($event) => { onTriggerKeyDown($event); }} data-rozie-s-6e3ebfa6="">
-              {!!(!props.multiple) && ((props.renderSelected ?? props.slots?.['selected']) ? ((props.renderSelected ?? props.slots?.['selected']) as Function)({ selected: selectedLabel(), value }) : ((selectedLabel()) ? <span className={"rozie-select-selected"} data-rozie-s-6e3ebfa6="">{rozieDisplay(selectedLabel())}</span> : <span className={"rozie-select-placeholder"} data-rozie-s-6e3ebfa6="">{props.placeholder}</span>))}{!!(props.multiple && selectedValues().length === 0) && <span className={"rozie-select-placeholder"} data-rozie-s-6e3ebfa6="">{props.placeholder}</span>}</div>
+              {!!(!props.multiple) && ((props.renderSelected ?? props.slots?.['selected']) ? ((props.renderSelected ?? props.slots?.['selected']) as Function)({ selected: selectedLabel(), value }) : ((selectedLabel()) ? <span key={"rozie-if-0"} className={"rozie-select-selected"} data-rozie-s-6e3ebfa6="">{rozieDisplay(selectedLabel())}</span> : <span key={"rozie-if-1"} className={"rozie-select-placeholder"} data-rozie-s-6e3ebfa6="">{props.placeholder}</span>))}{!!(props.multiple && selectedValues().length === 0) && <span className={"rozie-select-placeholder"} data-rozie-s-6e3ebfa6="">{props.placeholder}</span>}</div>
             {!!(props.clearable && hasValue() && !props.disabled) && <button type="button" className={"rozie-select-clear"} tabIndex={-1} aria-label={props.clearLabel} onMouseDown={($event) => { $event.preventDefault(); noop(); }} onClick={($event) => { onClearClick(); }} data-rozie-s-6e3ebfa6="">×</button>}<span className={"rozie-select-arrow"} aria-hidden="true" data-rozie-s-6e3ebfa6="">▾</span>
             
             {!!(nativeActive()) && <select className={"rozie-select-native"} disabled={!!props.disabled} aria-label={rozieAttr(props.ariaLabel ? props.ariaLabel : undefined)} onChange={($event) => { onNativeChange($event); }} data-rozie-s-6e3ebfa6="">

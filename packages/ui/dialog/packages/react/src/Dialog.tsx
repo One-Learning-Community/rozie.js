@@ -85,6 +85,8 @@ const Dialog = forwardRef<DialogHandle, DialogProps>(function Dialog(_props: Dia
     defaultValue: props.defaultOpen ?? false,
     onValueChange: props.onOpenChange,
   });
+  const _onCloseRef = useRef(props.onClose);
+  _onCloseRef.current = props.onClose;
   const _openRef = useRef(open);
   _openRef.current = open;
   const panelEl = useRef<HTMLDivElement | null>(null);
@@ -193,7 +195,7 @@ const Dialog = forwardRef<DialogHandle, DialogProps>(function Dialog(_props: Dia
   // ---- close funnel (single $emit site) ----------------------------------
   function closeWith(reason: any) {
     setOpen(false);
-    props.onClose && props.onClose({
+    _onCloseRef.current && _onCloseRef.current({
       reason
     });
   }

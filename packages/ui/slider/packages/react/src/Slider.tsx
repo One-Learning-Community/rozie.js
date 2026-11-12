@@ -99,6 +99,8 @@ const Slider = forwardRef<SliderHandle, SliderProps>(function Slider(_props: Sli
     defaultValue: props.defaultValue ?? null,
     onValueChange: props.onValueChange,
   });
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
   const inputEl = useRef<HTMLInputElement | null>(null);
   const fillStyle = useMemo(() => {
     let start, end;
@@ -217,7 +219,7 @@ const Slider = forwardRef<SliderHandle, SliderProps>(function Slider(_props: Sli
   // The SOLE `$emit('change')` site, called from every commit path so the React
   // prop-destructure for `onChange` hoists exactly once.
   function fireChange(value: any) {
-    return props.onChange && props.onChange({
+    return _onChangeRef.current && _onChangeRef.current({
       value
     });
   }

@@ -70,6 +70,8 @@ const Resizable = forwardRef<ResizableHandle, ResizableProps>(function Resizable
     defaultValue: props.defaultSize ?? 50,
     onValueChange: props.onSizeChange,
   });
+  const _onResizeRef = useRef(props.onResize);
+  _onResizeRef.current = props.onResize;
   const [dragging, setDragging] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
 
@@ -99,7 +101,7 @@ const Resizable = forwardRef<ResizableHandle, ResizableProps>(function Resizable
   function commitSize(raw: any) {
     const next = clampPercent(raw, props.min, props.max);
     setSize(next);
-    props.onResize && props.onResize({
+    _onResizeRef.current && _onResizeRef.current({
       size: next
     });
   }

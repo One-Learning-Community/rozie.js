@@ -128,6 +128,22 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
   });
   const _autoFitRef = useRef(props.autoFit);
   _autoFitRef.current = props.autoFit;
+  const _onErrorRef = useRef(props.onError);
+  _onErrorRef.current = props.onError;
+  const _onFindresultRef = useRef(props.onFindresult);
+  _onFindresultRef.current = props.onFindresult;
+  const _onLoadRef = useRef(props.onLoad);
+  _onLoadRef.current = props.onLoad;
+  const _onPagechangeRef = useRef(props.onPagechange);
+  _onPagechangeRef.current = props.onPagechange;
+  const _onPagerenderedRef = useRef(props.onPagerendered);
+  _onPagerenderedRef.current = props.onPagerendered;
+  const _onPagesrenderedRef = useRef(props.onPagesrendered);
+  _onPagesrenderedRef.current = props.onPagesrendered;
+  const _onPasswordrequestRef = useRef(props.onPasswordrequest);
+  _onPasswordrequestRef.current = props.onPasswordrequest;
+  const _onProgressRef = useRef(props.onProgress);
+  _onProgressRef.current = props.onProgress;
   const _rotationRef = useRef(props.rotation);
   _rotationRef.current = props.rotation;
   const _scaleRef = useRef(props.scale);
@@ -283,7 +299,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
     // stable across zoom/rotation/mode changes (renderView() rebuilds every page
     // from scratch on those) — re-acquire via getPageElement() each time this
     // fires for a given pageNumber, don't cache the node.
-    props.onPagerendered && props.onPagerendered({
+    _onPagerenderedRef.current && _onPagerenderedRef.current({
       pageNumber: pageNum,
       viewport,
       scale: zoom,
@@ -357,12 +373,12 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
       try {
         await renderPage(instance.current, n, containerEl.current);
       } catch (e: any) {
-        if (token === renderToken.current) props.onError && props.onError(e);
+        if (token === renderToken.current) _onErrorRef.current && _onErrorRef.current(e);
       }
     }
     if (token !== renderToken.current) return;
     if (props.renderAllPages) setupScrollSpy();
-    props.onPagesrendered && props.onPagesrendered();
+    _onPagesrenderedRef.current && _onPagesrenderedRef.current();
   }
 
   // ─── load the document ───────────────────────────────────────────────────────
@@ -385,13 +401,13 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
     try {
       loadingTask.current = pdfjsLib.current.getDocument(buildSource());
       loadingTask.current.onPassword = (_updatePassword: any, reason: any) => {
-        props.onPasswordrequest && props.onPasswordrequest({
+        _onPasswordrequestRef.current && _onPasswordrequestRef.current({
           reason
         });
       };
       // download progress in bytes; `total` may be 0/undefined when the server sends
       // no Content-Length header — pass the raw pdfjs onProgress payload through as-is.
-      loadingTask.current.onProgress = (p: any) => props.onProgress && props.onProgress({
+      loadingTask.current.onProgress = (p: any) => _onProgressRef.current && _onProgressRef.current({
         loaded: p && p.loaded,
         total: p && p.total
       });
@@ -400,13 +416,13 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
       if (token !== renderToken.current) return;
       instance.current = pdf;
       if (current > pdf.numPages) setCurrent(pdf.numPages);
-      props.onLoad && props.onLoad({
+      _onLoadRef.current && _onLoadRef.current({
         numPages: pdf.numPages
       });
       await renderView();
     } catch (e: any) {
       // a destroyed task rejects its promise — suppress the abort for stale loads.
-      if (token === renderToken.current) props.onError && props.onError(e);
+      if (token === renderToken.current) _onErrorRef.current && _onErrorRef.current(e);
     }
   }
   const applyFit = useCallback(async (mode: any) => {
@@ -532,7 +548,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
     findIndex.current = -1;
     if (!instance.current || !q) {
       renderView();
-      props.onFindresult && props.onFindresult({
+      _onFindresultRef.current && _onFindresultRef.current({
         query: q,
         matches: 0,
         current: 0
@@ -563,7 +579,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
     } else {
       renderView();
     }
-    props.onFindresult && props.onFindresult({
+    _onFindresultRef.current && _onFindresultRef.current({
       query: q,
       matches: findMatches.current.length,
       current: findMatches.current.length ? 1 : 0
@@ -575,7 +591,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
     findIndex.current = (findIndex.current + 1) % findMatches.current.length;
     const target = findMatches.current[findIndex.current].page;
     if (target !== current) goToPage(target);
-    props.onFindresult && props.onFindresult({
+    _onFindresultRef.current && _onFindresultRef.current({
       query: findQuery.current,
       matches: findMatches.current.length,
       current: findIndex.current + 1
@@ -586,7 +602,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
     findIndex.current = (findIndex.current - 1 + findMatches.current.length) % findMatches.current.length;
     const target = findMatches.current[findIndex.current].page;
     if (target !== current) goToPage(target);
-    props.onFindresult && props.onFindresult({
+    _onFindresultRef.current && _onFindresultRef.current({
       query: findQuery.current,
       matches: findMatches.current.length,
       current: findIndex.current + 1
@@ -597,7 +613,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
     findMatches.current = [];
     findIndex.current = -1;
     renderView();
-    props.onFindresult && props.onFindresult({
+    _onFindresultRef.current && _onFindresultRef.current({
       query: '',
       matches: 0,
       current: 0
@@ -692,7 +708,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer
     if (_watch7First.current) { _watch7First.current = false; return; }
     const v = current;
     setPage(v);
-    props.onPagechange && props.onPagechange({
+    _onPagechangeRef.current && _onPagechangeRef.current({
       page: v
     });
     if (!props.renderAllPages) renderView();

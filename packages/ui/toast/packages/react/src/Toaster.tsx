@@ -109,6 +109,8 @@ const Toaster = forwardRef<ToasterHandle, ToasterProps>(function Toaster(_props:
   const hovering = useRef(false);
   const focusedWithin = useRef(false);
   const swipeGesture = useRef<any>(null);
+  const _onDismissedRef = useRef(props.onDismissed);
+  _onDismissedRef.current = props.onDismissed;
   const [toasts, setToasts] = useState<any[]>([]);
   const [seq, setSeq] = useState(0);
   const [swipe, setSwipe] = useState<any>(null);
@@ -346,14 +348,13 @@ const Toaster = forwardRef<ToasterHandle, ToasterProps>(function Toaster(_props:
   // already gone) is a no-op, so a stray timeout firing mid-exit never
   // double-emits. `extra` (swipe only) carries `{ swipeExitSign }` so the
   // template can apply the direction-matched swipe-exit animation.
-  const { onDismissed: _rozieProp_onDismissed } = props;
-    const dismissBegin = useCallback((id: any, reason: any, extra?: {
+  const dismissBegin = useCallback((id: any, reason: any, extra?: {
     swipeExitSign?: number;
   }) => {
     const entry = toasts.find((t: any) => t.id === id);
     if (!entry || entry.exiting) return;
     clearTimer(id);
-    _rozieProp_onDismissed && _rozieProp_onDismissed({
+    _onDismissedRef.current && _onDismissedRef.current({
       toast: entry,
       reason
     });
@@ -367,7 +368,7 @@ const Toaster = forwardRef<ToasterHandle, ToasterProps>(function Toaster(_props:
     } else {
       exitFailsafes.current[id] = window.setTimeout(() => removeToast(id), EXIT_FAILSAFE_MS);
     }
-  }, [_rozieProp_onDismissed, clearTimer, removeToast, toasts]);
+  }, [clearTimer, removeToast, toasts]);
   // The default toast's action button: run the consumer's callback with the toast's id and
   // data, then dismiss with reason 'action'. Read before dismissing — the entry is replaced
   // (exiting: true) by dismissBegin. try/finally: dismissBegin MUST run even if onClick

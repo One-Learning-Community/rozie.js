@@ -401,12 +401,18 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
   _onConnectionRemovedRef.current = props.onConnectionRemoved;
   const _onContextMenuRef = useRef(props.onContextMenu);
   _onContextMenuRef.current = props.onContextMenu;
+  const _onEdgeClickRef = useRef(props.onEdgeClick);
+  _onEdgeClickRef.current = props.onEdgeClick;
+  const _onEdgeSelectedRef = useRef(props.onEdgeSelected);
+  _onEdgeSelectedRef.current = props.onEdgeSelected;
   const _onNodeActionRef = useRef(props.onNodeAction);
   _onNodeActionRef.current = props.onNodeAction;
   const _onNodeMovedRef = useRef(props.onNodeMoved);
   _onNodeMovedRef.current = props.onNodeMoved;
   const _onNodePickedRef = useRef(props.onNodePicked);
   _onNodePickedRef.current = props.onNodePicked;
+  const _onSelectionChangeRef = useRef(props.onSelectionChange);
+  _onSelectionChangeRef.current = props.onSelectionChange;
   const _onTranslatedRef = useRef(props.onTranslated);
   _onTranslatedRef.current = props.onTranslated;
   const _pannableRef = useRef(props.pannable);
@@ -1181,8 +1187,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
     selectedConnId.current = null;
     selectedPathEl.current = null;
   }, []);
-  const { onEdgeClick: _rozieProp_onEdgeClick, onEdgeSelected: _rozieProp_onEdgeSelected } = props;
-    const selectEdge = useCallback((id: any, pathEl: any) => {
+  const selectEdge = useCallback((id: any, pathEl: any) => {
     if (id == null) return;
     clearEdgeSelection();
     selectedConnId.current = id;
@@ -1196,13 +1201,13 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
     Promise.resolve().then(() => {
       edgeClickGuard.current = false;
     });
-    _rozieProp_onEdgeClick && _rozieProp_onEdgeClick({
+    _onEdgeClickRef.current && _onEdgeClickRef.current({
       id
     });
-    _rozieProp_onEdgeSelected && _rozieProp_onEdgeSelected({
+    _onEdgeSelectedRef.current && _onEdgeSelectedRef.current({
       id
     });
-  }, [_rozieProp_onEdgeClick, _rozieProp_onEdgeSelected, clearEdgeSelection]);
+  }, [clearEdgeSelection]);
   // CASCADING DELETE (the PUBLIC controlled-graph node delete — Win 1). Distinct from
   // the engine-only `removeNode` $expose verb: `removeNode` operates directly on the
   // editor and is NOT written back to the model (the provenance-tracked imperative
@@ -1347,7 +1352,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
     const key = [...ids].map((x: any) => String(x)).sort().join(' ');
     if (key === lastSelectionIds.current) return;
     lastSelectionIds.current = key;
-    props.onSelectionChange && props.onSelectionChange({
+    _onSelectionChangeRef.current && _onSelectionChangeRef.current({
       ids
     });
     // the selected set changed → repaint the minimap (selected nodes are highlighted).

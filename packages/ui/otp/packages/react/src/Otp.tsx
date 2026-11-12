@@ -76,6 +76,10 @@ const Otp = forwardRef<OtpHandle, OtpProps>(function Otp(_props: OtpProps, ref):
   });
   const _autoFocusRef = useRef(props.autoFocus);
   _autoFocusRef.current = props.autoFocus;
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
+  const _onCompleteRef = useRef(props.onComplete);
+  _onCompleteRef.current = props.onComplete;
   const root = useRef<HTMLDivElement | null>(null);
 
   // ---- derived view (plain functions, uniform ×6) ------------------------
@@ -135,10 +139,10 @@ const Otp = forwardRef<OtpHandle, OtpProps>(function Otp(_props: OtpProps, ref):
     const next = String(raw).slice(0, props.length);
     const emits = planEmits(prev, next, props.length);
     setValue(next);
-    if (emits.change) props.onChange && props.onChange({
+    if (emits.change) _onChangeRef.current && _onChangeRef.current({
       value: next
     });
-    if (emits.complete) props.onComplete && props.onComplete({
+    if (emits.complete) _onCompleteRef.current && _onCompleteRef.current({
       value: next
     });
   }

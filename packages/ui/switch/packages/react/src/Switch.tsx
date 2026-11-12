@@ -54,6 +54,8 @@ const Switch = forwardRef<SwitchHandle, SwitchProps>(function Switch(_props: Swi
     defaultValue: props.defaultModelValue ?? false,
     onValueChange: props.onModelValueChange,
   });
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
   const control = useRef<HTMLButtonElement | null>(null);
 
   // ---- derived view (plain function, uniform ×6) -----------------------------
@@ -72,7 +74,7 @@ const Switch = forwardRef<SwitchHandle, SwitchProps>(function Switch(_props: Swi
   function commitValue(next: any) {
     const v = next === true;
     setModelValue(v);
-    props.onChange && props.onChange({
+    _onChangeRef.current && _onChangeRef.current({
       checked: v
     });
   }

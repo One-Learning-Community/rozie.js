@@ -154,6 +154,10 @@ const TextField = forwardRef<TextFieldHandle, TextFieldProps>(function TextField
     defaultValue: props.defaultModelValue ?? '',
     onValueChange: props.onModelValueChange,
   });
+  const _onChangeRef = useRef(props.onChange);
+  _onChangeRef.current = props.onChange;
+  const _onEnterRef = useRef(props.onEnter);
+  _onEnterRef.current = props.onEnter;
   const [autoId, setAutoId] = useState('');
   const textareaEl = useRef<HTMLTextAreaElement | null>(null);
   const inputEl = useRef<HTMLInputElement | null>(null);
@@ -292,24 +296,22 @@ const TextField = forwardRef<TextFieldHandle, TextFieldProps>(function TextField
   // programmatic write never fires it. The template stops the native event so it
   // can't bubble out alongside this component's own `change` (Angular has no
   // shadow boundary to contain it).
-  const { onChange: _rozieProp_onChange } = props;
-    const onChange = useCallback((e: any) => {
-    _rozieProp_onChange && _rozieProp_onChange({
+  const onChange = useCallback((e: any) => {
+    _onChangeRef.current && _onChangeRef.current({
       value: e && e.target ? e.target.value : currentText()
     });
-  }, [_rozieProp_onChange, currentText]);
+  }, [currentText]);
   // Enter that confirms an IME composition is not a commit. React's synthetic
   // event has no `isComposing`, so read the native event; Safari reports the
   // confirming Enter with keyCode 229 and `isComposing` false.
-  const { onEnter: _rozieProp_onEnter } = props;
-    const onKeydown = useCallback((e: any) => {
+  const onKeydown = useCallback((e: any) => {
     if (!e || e.key !== 'Enter' || e.repeat) return;
     const ne = e.nativeEvent ?? e;
     if (ne.isComposing || ne.keyCode === 229) return;
-    _rozieProp_onEnter && _rozieProp_onEnter({
+    _onEnterRef.current && _onEnterRef.current({
       value: e.target ? e.target.value : currentText()
     });
-  }, [_rozieProp_onEnter, currentText]);
+  }, [currentText]);
   // ---- lifecycle -------------------------------------------------------------
   // A form reset puts the control back to its default value without an input
   // event. Vue, Svelte, Angular and Solid set the value as a property only, so

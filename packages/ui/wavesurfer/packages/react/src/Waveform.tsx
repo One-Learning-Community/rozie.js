@@ -220,6 +220,36 @@ const Waveform = forwardRef<WaveformHandle, WaveformProps>(function Waveform(_pr
     defaultValue: props.defaultCurrentTime ?? undefined,
     onValueChange: props.onCurrentTimeChange,
   });
+  const _onErrorRef = useRef(props.onError);
+  _onErrorRef.current = props.onError;
+  const _onFinishedRef = useRef(props.onFinished);
+  _onFinishedRef.current = props.onFinished;
+  const _onInteractionRef = useRef(props.onInteraction);
+  _onInteractionRef.current = props.onInteraction;
+  const _onLoadingRef = useRef(props.onLoading);
+  _onLoadingRef.current = props.onLoading;
+  const _onPausedRef = useRef(props.onPaused);
+  _onPausedRef.current = props.onPaused;
+  const _onPlayingRef = useRef(props.onPlaying);
+  _onPlayingRef.current = props.onPlaying;
+  const _onReadyRef = useRef(props.onReady);
+  _onReadyRef.current = props.onReady;
+  const _onRegionClickedRef = useRef(props.onRegionClicked);
+  _onRegionClickedRef.current = props.onRegionClicked;
+  const _onRegionCreatedRef = useRef(props.onRegionCreated);
+  _onRegionCreatedRef.current = props.onRegionCreated;
+  const _onRegionInRef = useRef(props.onRegionIn);
+  _onRegionInRef.current = props.onRegionIn;
+  const _onRegionOutRef = useRef(props.onRegionOut);
+  _onRegionOutRef.current = props.onRegionOut;
+  const _onRegionRemovedRef = useRef(props.onRegionRemoved);
+  _onRegionRemovedRef.current = props.onRegionRemoved;
+  const _onRegionUpdatedRef = useRef(props.onRegionUpdated);
+  _onRegionUpdatedRef.current = props.onRegionUpdated;
+  const _onSeekingRef = useRef(props.onSeeking);
+  _onSeekingRef.current = props.onSeeking;
+  const _onTimeupdateRef = useRef(props.onTimeupdate);
+  _onTimeupdateRef.current = props.onTimeupdate;
   const container = useRef<HTMLDivElement | null>(null);
   const _watch0First = useRef(true);
   const _watch1First = useRef(true);
@@ -348,30 +378,30 @@ const Waveform = forwardRef<WaveformHandle, WaveformProps>(function Waveform(_pr
   function wireRegionsPluginEvents(plugin: any) {
     plugin.on('region-created', (region: any) => {
       if (reconciling.current) return;
-      props.onRegionCreated && props.onRegionCreated(serializeRegion(region));
+      _onRegionCreatedRef.current && _onRegionCreatedRef.current(serializeRegion(region));
       writeBackRegions();
     });
     plugin.on('region-updated', (region: any) => {
       if (reconciling.current) return;
-      props.onRegionUpdated && props.onRegionUpdated(serializeRegion(region));
+      _onRegionUpdatedRef.current && _onRegionUpdatedRef.current(serializeRegion(region));
       writeBackRegions();
     });
     plugin.on('region-removed', (region: any) => {
       if (reconciling.current) return;
-      props.onRegionRemoved && props.onRegionRemoved(serializeRegion(region));
+      _onRegionRemovedRef.current && _onRegionRemovedRef.current(serializeRegion(region));
       writeBackRegions();
     });
     plugin.on('region-clicked', (region: any) => {
-      props.onRegionClicked && props.onRegionClicked(serializeRegion(region));
+      _onRegionClickedRef.current && _onRegionClickedRef.current(serializeRegion(region));
     });
     // Playback entered/left a region — pure notifications (no writeback), so they
     // fire regardless of the reconcile guard. The events for active-segment
     // highlighting, transcript/karaoke sync, and loop-a-region.
     plugin.on('region-in', (region: any) => {
-      props.onRegionIn && props.onRegionIn(serializeRegion(region));
+      _onRegionInRef.current && _onRegionInRef.current(serializeRegion(region));
     });
     plugin.on('region-out', (region: any) => {
-      props.onRegionOut && props.onRegionOut(serializeRegion(region));
+      _onRegionOutRef.current && _onRegionOutRef.current(serializeRegion(region));
     });
   }
 
@@ -396,8 +426,7 @@ const Waveform = forwardRef<WaveformHandle, WaveformProps>(function Waveform(_pr
   // Build the engine. The whole config object is untyped (ws is `any`) so the
   // constructor's options + event-callback params are unchecked against wavesurfer's
   // strict types (the Cropper buildCropper idiom).
-  const { onError: _rozieProp_onError, onFinished: _rozieProp_onFinished, onInteraction: _rozieProp_onInteraction, onLoading: _rozieProp_onLoading, onPaused: _rozieProp_onPaused, onPlaying: _rozieProp_onPlaying, onReady: _rozieProp_onReady, onSeeking: _rozieProp_onSeeking, onTimeupdate: _rozieProp_onTimeupdate } = props;
-    const buildWaveSurfer = useCallback(() => {
+  const buildWaveSurfer = useCallback(() => {
     let plugins = [];
     plugins = [];
     if (props.timeline) {
@@ -463,27 +492,27 @@ const Waveform = forwardRef<WaveformHandle, WaveformProps>(function Waveform(_pr
         }
         reconcileRegions(regions);
       }
-      _rozieProp_onReady && _rozieProp_onReady(duration);
+      _onReadyRef.current && _onReadyRef.current(duration);
     });
-    ws.current.on('play', () => _rozieProp_onPlaying && _rozieProp_onPlaying());
-    ws.current.on('pause', () => _rozieProp_onPaused && _rozieProp_onPaused());
-    ws.current.on('finish', () => _rozieProp_onFinished && _rozieProp_onFinished());
+    ws.current.on('play', () => _onPlayingRef.current && _onPlayingRef.current());
+    ws.current.on('pause', () => _onPausedRef.current && _onPausedRef.current());
+    ws.current.on('finish', () => _onFinishedRef.current && _onFinishedRef.current());
     ws.current.on('timeupdate', (t: any) => {
       // Echo the live position into the two-way model, then emit. The reverse
       // $watch below is value-equality-guarded, so this write does not loop.
       setCurrentTime(t);
-      _rozieProp_onTimeupdate && _rozieProp_onTimeupdate(t);
+      _onTimeupdateRef.current && _onTimeupdateRef.current(t);
     });
-    ws.current.on('seeking', (t: any) => _rozieProp_onSeeking && _rozieProp_onSeeking(t));
-    ws.current.on('interaction', (t: any) => _rozieProp_onInteraction && _rozieProp_onInteraction(t));
-    ws.current.on('loading', (percent: any) => _rozieProp_onLoading && _rozieProp_onLoading(percent));
-    ws.current.on('error', (err: any) => _rozieProp_onError && _rozieProp_onError(err));
+    ws.current.on('seeking', (t: any) => _onSeekingRef.current && _onSeekingRef.current(t));
+    ws.current.on('interaction', (t: any) => _onInteractionRef.current && _onInteractionRef.current(t));
+    ws.current.on('loading', (percent: any) => _onLoadingRef.current && _onLoadingRef.current(percent));
+    ws.current.on('error', (err: any) => _onErrorRef.current && _onErrorRef.current(err));
 
     // ── regions plugin events ───────────────────────────────────────────────────
     // Shared with the lazy ensureRegionsPlugin() path so construction-time and
     // lazy registration wire identical listener behavior through one function.
     if (regionsPlugin.current) wireRegionsPluginEvents(regionsPlugin.current);
-  }, [_rozieProp_onError, _rozieProp_onFinished, _rozieProp_onInteraction, _rozieProp_onLoading, _rozieProp_onPaused, _rozieProp_onPlaying, _rozieProp_onReady, _rozieProp_onSeeking, _rozieProp_onTimeupdate, ensureRegionsPlugin, props.autoplay, props.barGap, props.barRadius, props.barWidth, props.cursorColor, props.cursorWidth, props.disableDragToSeek, props.disableInteraction, props.dragToCreateRegions, props.duration, props.height, props.hideScrollbar, props.hover, props.hoverColor, props.minPxPerSec, props.normalizeAmplitude, props.options, props.peaks, props.progressColor, props.regionColor, props.src, props.timeline, props.waveColor, reconcileRegions, regions, setCurrentTime, wireRegionsPluginEvents]);
+  }, [ensureRegionsPlugin, props.autoplay, props.barGap, props.barRadius, props.barWidth, props.cursorColor, props.cursorWidth, props.disableDragToSeek, props.disableInteraction, props.dragToCreateRegions, props.duration, props.height, props.hideScrollbar, props.hover, props.hoverColor, props.minPxPerSec, props.normalizeAmplitude, props.options, props.peaks, props.progressColor, props.regionColor, props.src, props.timeline, props.waveColor, reconcileRegions, regions, setCurrentTime, wireRegionsPluginEvents]);
   // ─── imperative handle (Phase 21 $expose) ────────────────────────────────────
   // Collision-clear across all six targets: canonical media verbs play/pause/
   // playPause kept (the emits were renamed playing/paused/finished to dodge ROZ121);

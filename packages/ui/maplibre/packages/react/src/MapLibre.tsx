@@ -349,6 +349,10 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
   _onIdleRef.current = props.onIdle;
   const _onLoadRef = useRef(props.onLoad);
   _onLoadRef.current = props.onLoad;
+  const _onMouseenterRef = useRef(props.onMouseenter);
+  _onMouseenterRef.current = props.onMouseenter;
+  const _onMouseleaveRef = useRef(props.onMouseleave);
+  _onMouseleaveRef.current = props.onMouseleave;
   const _onMousemoveRef = useRef(props.onMousemove);
   _onMousemoveRef.current = props.onMousemove;
   const _onMoveRef = useRef(props.onMove);
@@ -711,8 +715,7 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     }
   }, [props.renderPopup]);
   // ─── layer-scoped feature mouseenter/mouseleave (needs a layer id) ────────
-  const { onMouseenter: _rozieProp_onMouseenter, onMouseleave: _rozieProp_onMouseleave } = props;
-    const reconcileInteractive = useCallback((ids: any) => {
+  const reconcileInteractive = useCallback((ids: any) => {
     if (!instance.current) return;
     const want = (Array.isArray(ids) ? ids : []).filter(Boolean);
     for (const [id, l] of featureListeners as any) {
@@ -724,8 +727,8 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     }
     for (const id of want as any) {
       if (featureListeners.has(id)) continue;
-      const enter = (e: any) => _rozieProp_onMouseenter && _rozieProp_onMouseenter(payload(e));
-      const leave = (e: any) => _rozieProp_onMouseleave && _rozieProp_onMouseleave(payload(e));
+      const enter = (e: any) => _onMouseenterRef.current && _onMouseenterRef.current(payload(e));
+      const leave = (e: any) => _onMouseleaveRef.current && _onMouseleaveRef.current(payload(e));
       instance.current.on('mouseenter', id, enter);
       instance.current.on('mouseleave', id, leave);
       featureListeners.set(id, {
@@ -733,7 +736,7 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
         leave
       });
     }
-  }, [_rozieProp_onMouseenter, _rozieProp_onMouseleave, payload]);
+  }, [payload]);
   // ─── imperative handle (Phase 21 $expose) ───────────────────────────────────
   // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
   // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
