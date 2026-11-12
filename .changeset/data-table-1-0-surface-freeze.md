@@ -388,3 +388,11 @@ Fixed on all six targets: the table caches sort order, filter results, group tot
 - Changing a column's `field` while keeping its `id` left the old field's values on screen, and sorting, filtering and grouping kept using them too.
 
 The table now re-sorts, re-filters and re-groups when one of these rules changes, and rebuilds every row when a column's `field` changes. A rule change counts as a view change, like a new sort or filter: it releases a held view (`holdView`) and returns to page 1. A custom function is compared by its source text, the same way `<Column>` already compares props. So passing an inline arrow function does not rebuild the table on every render, but a closure whose captured value changes without its source changing is not picked up (see [Columns](/components/data-table-columns)).
+
+### React: event handlers changed after mount are called
+
+Fixed on React: the table called the event handlers it was given when its data or columns last changed. A handler added or replaced later (`onSearchChange`, `onPageChange`, `onActiveCellChange`, and every other `on…` event prop) was not called until the next data or column change, and an inline arrow function that reads your component's state saw the old state. The table now always calls the current handler, as the other five targets do. No code change is needed.
+
+### React: tables in different `r-if` branches are separate tables
+
+Fixed for a Rozie component compiled to React: two `<DataTable>`s in the branches of one `r-if` / `r-else` chain in its template were one table instance, so switching branches kept the first table's page, sort, filter, selection and scroll position. Each branch now mounts its own table, as on the other five targets. (In hand-written React JSX, `cond ? <DataTable … /> : <DataTable … />` is still one instance by React's rules; give each a different `key`.)
