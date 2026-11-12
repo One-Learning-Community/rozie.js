@@ -79,7 +79,7 @@
 <script>
 const onSearchChange = (payload) => {
   $data.searchCount = $data.searchCount + 1
-  $data.lastSearch = payload ? payload.globalFilter : ''
+  $data.lastSearch = typeof payload === 'string' ? payload : ''
 }
 const onCustomSearch = (apply, evt) => {
   apply(evt && evt.target ? evt.target.value : '')

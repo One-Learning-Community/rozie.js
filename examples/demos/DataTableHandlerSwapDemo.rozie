@@ -35,8 +35,8 @@
 
 <script>
 const flipMode = () => { $data.mode = $data.mode === 'a' ? 'b' : 'a' }
-const searchA = (p) => { $data.hitsSearchA = $data.hitsSearchA + 1; $data.lastSearch = $data.mode + ':' + p.globalFilter }
-const searchB = (p) => { $data.hitsSearchB = $data.hitsSearchB + 1; $data.lastSearch = $data.mode + ':' + p.globalFilter }
+const searchA = (p) => { $data.hitsSearchA = $data.hitsSearchA + 1; $data.lastSearch = $data.mode + ':' + p }
+const searchB = (p) => { $data.hitsSearchB = $data.hitsSearchB + 1; $data.lastSearch = $data.mode + ':' + p }
 const pageA = (p) => { $data.hitsPageA = $data.hitsPageA + 1; $data.lastPage = $data.mode + ':' + p.pageIndex }
 const pageB = (p) => { $data.hitsPageB = $data.hitsPageB + 1; $data.lastPage = $data.mode + ':' + p.pageIndex }
 const cellA = (c) => { $data.hitsCellA = $data.hitsCellA + 1; $data.lastCell = $data.mode + ':' + (c ? c.rowIndex : 'none') }

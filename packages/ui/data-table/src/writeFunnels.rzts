@@ -73,7 +73,7 @@ const writeGlobalFilter = (next) => {
   programmatic++
   $data.globalFilterDefault = next
   $model.globalFilter = next
-  $emit('search-change', { globalFilter: next })
+  $emit('search-change', next)
   programmatic--
 }
 
@@ -85,7 +85,7 @@ const writeColumnFilters = (next) => {
   programmatic++
   $data.columnFiltersDefault = next
   $model.columnFilters = next
-  $emit('column-filter-change', { columnFilters: next })
+  $emit('column-filter-change', next)
   programmatic--
 }
 

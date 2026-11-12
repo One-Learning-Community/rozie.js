@@ -30,13 +30,13 @@ for (const target of TARGETS) {
 
     await search.fill('Paris');
     await expect.poll(async () => searchCount.textContent(), { timeout: 10_000 }).toBe('1');
-    await expect(page.getByTestId('last-search')).toHaveText('{"globalFilter":"Paris"}');
+    await expect(page.getByTestId('last-search')).toHaveText('"Paris"');
     expect(await columnCount.textContent()).toBe('0');
 
     const colFilter = mount.locator('input.rdt-col-filter').first();
     await colFilter.fill('Gam');
     await expect.poll(async () => columnCount.textContent(), { timeout: 10_000 }).toBe('1');
-    await expect(page.getByTestId('last-column')).toHaveText('{"columnFilters":[{"id":"name","value":"Gam"}]}');
+    await expect(page.getByTestId('last-column')).toHaveText('[{"id":"name","value":"Gam"}]');
     expect(await searchCount.textContent()).toBe('1');
   });
 }
