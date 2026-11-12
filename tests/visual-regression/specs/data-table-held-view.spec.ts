@@ -241,7 +241,8 @@ async function visibleIds(page: Page, scopeTestId = 'grid-table'): Promise<strin
     if (!scope) return [];
     const grid = findFirst(scope, 'table[role="grid"]');
     if (!grid) return [];
-    return Array.from(grid.querySelectorAll('tbody tr')).map((tr) => {
+    // `.rdt-empty` is the 1.0 empty-state row ("No rows"), not a record row.
+    return Array.from(grid.querySelectorAll('tbody tr:not(.rdt-empty)')).map((tr) => {
       const c = tr.querySelector('td,[role="gridcell"]');
       return ((c && c.textContent) || '').trim();
     });
@@ -451,7 +452,7 @@ async function tableModeState(
     const scope = findFirst(document, `[data-testid="${scopeId}"]`);
     const tbl = scope ? findFirst(scope, 'table') : null;
     if (!tbl) return { ids: [], editor: null };
-    const ids = Array.from(tbl.querySelectorAll('tbody tr')).map((tr) => {
+    const ids = Array.from(tbl.querySelectorAll('tbody tr:not(.rdt-empty)')).map((tr) => {
       const c = tr.querySelector('td');
       return ((c && c.textContent) || '').trim();
     });

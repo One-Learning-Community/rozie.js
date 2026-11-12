@@ -114,9 +114,12 @@ for (const target of TARGETS) {
 
     // ── B6 core: filter the body down to ZERO rows via the bound global filter. ──
     await page.getByTestId('filter-empty').click();
+    // No record row is left; the 1.0 empty-state row (`.rdt-empty`, one spanning cell
+    // reading labels.empty) is the body's only row, and it carries no tab-stop.
     await expect
-      .poll(async () => gridContainer.locator('tbody [role="row"]').count(), { timeout: 10_000 })
+      .poll(async () => gridContainer.locator('tbody [role="row"]:not(.rdt-empty)').count(), { timeout: 10_000 })
       .toBe(0);
+    await expect(gridContainer.locator('tbody tr.rdt-empty')).toHaveCount(1);
 
     // The grid is NOT a keyboard trap: exactly ONE tab-stop remains — and it is a HEADER
     // cell (the roving tabindex fell back to the header so the grid stays reachable).
