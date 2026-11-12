@@ -247,7 +247,7 @@ export function emitListenerNative(
     // invoked with the event through that cast (previously a function
     // expression was emitted as a no-op `(e => fn(e));` statement); anything
     // else runs as a statement with `$event` in scope.
-    const userHandlerCode = rewriteTemplateExpression(listener.handler, ir);
+    const userHandlerCode = rewriteTemplateExpression(listener.handler, ir, { emitViaRef: true });
     const invocation =
       classifyListenerHandler(listener.handler) === 'callable'
         ? `((${userHandlerCode}) as ((...args: any[]) => any))($event);`

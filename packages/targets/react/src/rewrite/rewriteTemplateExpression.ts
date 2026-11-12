@@ -76,7 +76,23 @@ function toReactEventPropName(eventName: string): string {
  * Render a Babel Expression as a JSX-context string.
  * IR is consulted for prop/data/ref/computed/slot name lookups.
  */
-export function rewriteTemplateExpression(expr: t.Expression, ir: IRComponent): string {
+export interface RewriteTemplateExpressionOptions {
+  /**
+   * Lower `$emit('x', …)` to `_onXRef.current?.(…)` (the synced handler ref
+   * `emitScript` declares for every name `collectListenerEmitPropNames`
+   * returns) instead of `props.onX?.(…)`. Set by the `<listeners>` emitters:
+   * their handler lives in an effect that only re-subscribes when its own deps
+   * change, so `props` there is the subscribing render's. JSX handlers are
+   * rebuilt every render and keep the `props` form.
+   */
+  emitViaRef?: boolean;
+}
+
+export function rewriteTemplateExpression(
+  expr: t.Expression,
+  ir: IRComponent,
+  options: RewriteTemplateExpressionOptions = {},
+): string {
   const cloned = t.cloneNode(expr, true, false);
 
   const modelProps = new Set(ir.props.filter((p) => p.isModel).map((p) => p.name));
@@ -340,7 +356,9 @@ export function rewriteTemplateExpression(expr: t.Expression, ir: IRComponent): 
         t.Expression | t.SpreadElement | t.ArgumentPlaceholder
       >;
       const replacement = t.optionalCallExpression(
-        t.memberExpression(t.identifier('props'), t.identifier(propName)),
+        options.emitViaRef === true
+          ? t.memberExpression(t.identifier(`_${propName}Ref`), t.identifier('current'))
+          : t.memberExpression(t.identifier('props'), t.identifier(propName)),
         restArgs,
         true,
       );
@@ -354,4 +372,26 @@ export function rewriteTemplateExpression(expr: t.Expression, ir: IRComponent): 
       generate(cloned, GEN_OPTS).code
     : generate(stmt.expression, GEN_OPTS).code;
   return flattenInlineCode(raw);
+}
+
+/**
+ * `onX` names an inline `$emit('x', …)` in a `<listeners>`-block handler
+ * lowers to under `emitViaRef` — `emitScript` declares one synced
+ * `_onXRef` per name (the same pair the `<script>` `$emit` uses).
+ */
+export function collectListenerEmitPropNames(ir: IRComponent): Set<string> {
+  const names = new Set<string>();
+  for (const listener of ir.listeners) {
+    if (listener.source !== 'listeners-block') continue;
+    const wrapper = t.file(t.program([t.expressionStatement(t.cloneNode(listener.handler, true, false))]));
+    traverse(wrapper, {
+      CallExpression(path) {
+        const callee = path.node.callee;
+        if (!t.isIdentifier(callee) || callee.name !== '$emit') return;
+        const first = path.node.arguments[0];
+        if (first && t.isStringLiteral(first)) names.add(toReactEventPropName(first.value));
+      },
+    });
+  }
+  return names;
 }

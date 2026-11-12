@@ -57,7 +57,10 @@ import {
   deconflictDeclareThenAssignRef,
   rewriteRozieIdentifiers,
 } from '../rewrite/rewriteScript.js';
-import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
+import {
+  collectListenerEmitPropNames,
+  rewriteTemplateExpression,
+} from '../rewrite/rewriteTemplateExpression.js';
 import { computeEscapingNames } from './computeEscapingNames.js';
 import { computeHelperBodyDeps } from './computeHelperDeps.js';
 import { emitContext } from './emitContext.js';
@@ -3910,14 +3913,23 @@ export function emitScript(
     // name emits exactly one `const _<X>Ref = useRef(props.<X>)` pair (a Set
     // dedupes a name that is both watch-sourced and mount-read). Alphabetical
     // ordering keeps the emit deterministic for snapshot stability.
-    // `$emit` handler refs (`rewriteScript` — the latest-handler lowering) join
-    // the same union, so a handler that is also read directly in the mount body
-    // still emits one pair.
+    // `$emit` handler refs (`rewriteScript` for `<script>`, and
+    // `collectListenerEmitPropNames` for inline `<listeners>` handlers — the
+    // latest-handler lowering) join the same union, so a handler that is also
+    // read directly in the mount body still emits one pair.
+    //
+    // The `_<X>Ref.current = props.<X>` line writes a ref DURING RENDER on
+    // purpose: closures created in an earlier render must see this render's
+    // handler before any effect runs. It is the same idiom `useControllableState`
+    // (@rozie/runtime-react) uses for `onValueChange`; the written value is a
+    // pure function of props, so a discarded concurrent render leaves nothing
+    // wrong behind (the next committed render overwrites it).
     const sortedNonModelRefs = [
       ...new Set([
         ...actuallyRewrittenNonModelProps,
         ...mountOnlyRewrittenNonModelProps,
         ...rewriteResult.emitRefPropNames,
+        ...collectListenerEmitPropNames(ir),
       ]),
     ].sort();
     for (const name of sortedNonModelRefs) {

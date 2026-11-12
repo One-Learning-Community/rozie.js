@@ -100,7 +100,7 @@ export function emitListenerOutsideClick(
   // with the event through a permissive cast (previously a function expression
   // was a no-op statement); anything else runs as a statement with `$event`
   // bound by the arrow param.
-  const handlerCode = rewriteTemplateExpression(listener.handler, ir);
+  const handlerCode = rewriteTemplateExpression(listener.handler, ir, { emitViaRef: true });
   const handlerExpr = /^[A-Za-z_$][\w$]*$/.test(handlerCode)
     ? handlerCode
     : classifyListenerHandler(listener.handler) === 'callable'

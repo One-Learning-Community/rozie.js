@@ -88,7 +88,7 @@ export function emitListenerWrap(
   const diagnostics: Diagnostic[] = [];
   collectors.runtime.add(helperName);
 
-  const userHandlerCode = rewriteTemplateExpression(listener.handler, ir);
+  const userHandlerCode = rewriteTemplateExpression(listener.handler, ir, { emitViaRef: true });
   const handlerIsBareIdentifier = /^[A-Za-z_$][\w$]*$/.test(userHandlerCode);
   const baseName = handlerIsBareIdentifier ? userHandlerCode : `handler${wrapCounter.next}`;
 
