@@ -33,6 +33,18 @@ interface ColumnProps {
    */
   width?: string | number;
   /**
+   * Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir="rtl"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.
+   */
+  align?: string;
+  /**
+   * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value is raised to it. Null → table-core's default minimum (20px).
+   */
+  minWidth?: (number) | null;
+  /**
+   * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value is lowered to it. Null → no maximum.
+   */
+  maxWidth?: (number) | null;
+  /**
    * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
    */
   disableResize?: boolean;
@@ -81,7 +93,7 @@ interface ColumnProps {
 export default function Column(_props: ColumnProps): JSX.Element {
   const registry = useContext(rozieContext("data-table:columns"));
   const __defaultEditorOptions = useState(() => (() => [])())[0];
-  const props: Omit<ColumnProps, 'id' | 'field' | 'header' | 'sortable' | 'filterable' | 'pinned' | 'width' | 'disableResize' | 'disableHiding' | 'disablePinning' | 'disableGrouping' | 'aggregationFn' | 'filterFn' | 'sortingFn' | 'editable' | 'editor' | 'editorOptions' | 'validate'> & { id: string; field: string; header: string; sortable: boolean; filterable: boolean; pinned: string; width: string | number; disableResize: boolean; disableHiding: boolean; disablePinning: boolean; disableGrouping: boolean; aggregationFn: (string | ((...args: any[]) => any)) | null; filterFn: (string | ((...args: any[]) => any)) | null; sortingFn: (string | ((...args: any[]) => any)) | null; editable: boolean; editor: string; editorOptions: any[]; validate: ((...args: any[]) => any) | null } = {
+  const props: Omit<ColumnProps, 'id' | 'field' | 'header' | 'sortable' | 'filterable' | 'pinned' | 'width' | 'align' | 'minWidth' | 'maxWidth' | 'disableResize' | 'disableHiding' | 'disablePinning' | 'disableGrouping' | 'aggregationFn' | 'filterFn' | 'sortingFn' | 'editable' | 'editor' | 'editorOptions' | 'validate'> & { id: string; field: string; header: string; sortable: boolean; filterable: boolean; pinned: string; width: string | number; align: string; minWidth: (number) | null; maxWidth: (number) | null; disableResize: boolean; disableHiding: boolean; disablePinning: boolean; disableGrouping: boolean; aggregationFn: (string | ((...args: any[]) => any)) | null; filterFn: (string | ((...args: any[]) => any)) | null; sortingFn: (string | ((...args: any[]) => any)) | null; editable: boolean; editor: string; editorOptions: any[]; validate: ((...args: any[]) => any) | null } = {
     ..._props,
     id: _props.id ?? '',
     field: _props.field ?? '',
@@ -90,6 +102,9 @@ export default function Column(_props: ColumnProps): JSX.Element {
     filterable: _props.filterable ?? false,
     pinned: _props.pinned ?? '',
     width: _props.width ?? '',
+    align: _props.align ?? '',
+    minWidth: _props.minWidth ?? null,
+    maxWidth: _props.maxWidth ?? null,
     disableResize: _props.disableResize ?? false,
     disableHiding: _props.disableHiding ?? false,
     disablePinning: _props.disablePinning ?? false,
@@ -145,6 +160,10 @@ export default function Column(_props: ColumnProps): JSX.Element {
       filterable: props.filterable,
       pinned: props.pinned,
       width: props.width,
+      // Surface freeze §10 — layout: text alignment and the px size bounds.
+      align: props.align,
+      minWidth: props.minWidth,
+      maxWidth: props.maxWidth,
       // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
       disableResize: props.disableResize,
       disableHiding: props.disableHiding,
@@ -169,7 +188,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
       editorOptions: props.editorOptions,
       validate: props.validate
     };
-  }, [colId, props.aggregationFn, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.pinned, props.sortable, props.sortingFn, props.validate, props.width, sortingTrampoline]);
+  }, [colId, props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width, sortingTrampoline]);
 
   const _buildSpecRef = useRef(buildSpec);
   _buildSpecRef.current = buildSpec;
@@ -200,7 +219,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
     latestFilterFn.current = props.filterFn;
     latestSortingFn.current = props.sortingFn;
     if (reg.current) reg.current.registerColumn(colId(), buildSpec());
-  }, [props.aggregationFn, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.pinned, props.sortable, props.sortingFn, props.validate, props.width]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

@@ -43,6 +43,18 @@ const props = withDefaults(
      */
     width?: string | number;
     /**
+     * Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir="rtl"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.
+     */
+    align?: string;
+    /**
+     * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value is raised to it. Null → table-core's default minimum (20px).
+     */
+    minWidth?: number | null;
+    /**
+     * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value is lowered to it. Null → no maximum.
+     */
+    maxWidth?: number | null;
+    /**
      * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
      */
     disableResize?: boolean;
@@ -87,7 +99,7 @@ const props = withDefaults(
      */
     validate?: ((...args: any[]) => any) | null;
   }>(),
-  { id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', disableResize: false, disableHiding: false, disablePinning: false, disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: () => [], validate: null }
+  { id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', align: '', minWidth: null, maxWidth: null, disableResize: false, disableHiding: false, disablePinning: false, disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: () => [], validate: null }
 );
 
 const registry = inject('data-table:columns');
@@ -135,6 +147,10 @@ const buildSpec = () => {
     filterable: props.filterable,
     pinned: props.pinned,
     width: props.width,
+    // Surface freeze §10 — layout: text alignment and the px size bounds.
+    align: props.align,
+    minWidth: props.minWidth,
+    maxWidth: props.maxWidth,
     // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
     disableResize: props.disableResize,
     disableHiding: props.disableHiding,
@@ -184,7 +200,7 @@ onUpdated(() => {
   reg.registerColumn(colId(), buildSpec());
 });
 
-watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.disableResize, props.disableHiding, props.disablePinning, props.disableGrouping, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
+watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.align, props.minWidth, props.maxWidth, props.disableResize, props.disableHiding, props.disablePinning, props.disableGrouping, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
   latestFilterFn = props.filterFn;
   latestSortingFn = props.sortingFn;
   if (reg) reg.registerColumn(colId(), buildSpec());

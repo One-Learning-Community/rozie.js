@@ -43,6 +43,18 @@ export default class Column extends SignalWatcher(LitElement) {
    */
   @property({ converter: { fromAttribute: rozieNumberOrStringAttr } }) width: string | number = '';
   /**
+   * Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir="rtl"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.
+   */
+  @property({ type: String, reflect: true }) align: string = '';
+  /**
+   * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value is raised to it. Null → table-core's default minimum (20px).
+   */
+  @property({ type: Number, reflect: true, attribute: 'min-width' }) minWidth: number | null = null;
+  /**
+   * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value is lowered to it. Null → no maximum.
+   */
+  @property({ type: Number, reflect: true, attribute: 'max-width' }) maxWidth: number | null = null;
+  /**
    * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
    */
   @property({ type: Boolean, reflect: true, attribute: 'disable-resize' }) disableResize: boolean = false;
@@ -120,7 +132,7 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
   }
 
   updated(changedProperties: Map<string, unknown>): void {
-    if (this.__rozieFirstUpdateDone && (changedProperties.has('id') || changedProperties.has('field') || changedProperties.has('header') || changedProperties.has('sortable') || changedProperties.has('filterable') || changedProperties.has('pinned') || changedProperties.has('width') || changedProperties.has('disableResize') || changedProperties.has('disableHiding') || changedProperties.has('disablePinning') || changedProperties.has('disableGrouping') || changedProperties.has('aggregationFn') || changedProperties.has('filterFn') || changedProperties.has('sortingFn') || changedProperties.has('editable') || changedProperties.has('editor') || changedProperties.has('editorOptions') || changedProperties.has('validate'))) { const __watchVal = (() => [this.id, this.field, this.header, this.sortable, this.filterable, this.pinned, this.width, this.disableResize, this.disableHiding, this.disablePinning, this.disableGrouping, this.aggregationFn, this.filterFn, this.sortingFn, this.editable, this.editor, this.editorOptions, this.validate])(); (() => {
+    if (this.__rozieFirstUpdateDone && (changedProperties.has('id') || changedProperties.has('field') || changedProperties.has('header') || changedProperties.has('sortable') || changedProperties.has('filterable') || changedProperties.has('pinned') || changedProperties.has('width') || changedProperties.has('align') || changedProperties.has('minWidth') || changedProperties.has('maxWidth') || changedProperties.has('disableResize') || changedProperties.has('disableHiding') || changedProperties.has('disablePinning') || changedProperties.has('disableGrouping') || changedProperties.has('aggregationFn') || changedProperties.has('filterFn') || changedProperties.has('sortingFn') || changedProperties.has('editable') || changedProperties.has('editor') || changedProperties.has('editorOptions') || changedProperties.has('validate'))) { const __watchVal = (() => [this.id, this.field, this.header, this.sortable, this.filterable, this.pinned, this.width, this.align, this.minWidth, this.maxWidth, this.disableResize, this.disableHiding, this.disablePinning, this.disableGrouping, this.aggregationFn, this.filterFn, this.sortingFn, this.editable, this.editor, this.editorOptions, this.validate])(); (() => {
       this.latestFilterFn = this.filterFn;
       this.latestSortingFn = this.sortingFn;
       if (this.reg) this.reg.registerColumn(this.colId(), this.buildSpec());
@@ -203,6 +215,10 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     filterable: this.filterable,
     pinned: this.pinned,
     width: this.width,
+    // Surface freeze §10 — layout: text alignment and the px size bounds.
+    align: this.align,
+    minWidth: this.minWidth,
+    maxWidth: this.maxWidth,
     // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
     disableResize: this.disableResize,
     disableHiding: this.disableHiding,

@@ -227,6 +227,9 @@ export const KNOWN_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'sortingFn',
   'pinned',
   'width',
+  'minWidth',
+  'maxWidth',
+  'align',
   'disableResize',
   'disableHiding',
   'disablePinning',
@@ -238,6 +241,25 @@ export const KNOWN_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'validate',
   'columns',
 ])
+
+// Surface freeze §10: a column's `align` and `minWidth` / `maxWidth`, as def fields. Shared by
+// both def builders (config entry and <Column> spec) in columnBuilders.rzts, so the two forms
+// build the same def. `align` ('start' | 'center' | 'end', anything else → '') is read by the
+// header/body cell styles; minWidth / maxWidth (px numbers) become table-core's minSize /
+// maxSize, which clamp getSize() — so the rendered width, pinned offsets, column windowing and
+// a drag-resize all stay inside the bounds. A missing or non-positive bound is left OFF the def
+// (spread), so table-core's own defaults apply.
+const COLUMN_ALIGNS: ReadonlySet<string> = new Set(['start', 'center', 'end'])
+const positivePx = (v: any): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null)
+export const columnLayout = (spec: any): { align: '' | 'start' | 'center' | 'end'; minSize?: number; maxSize?: number } => {
+  const align = spec && typeof spec.align === 'string' && COLUMN_ALIGNS.has(spec.align) ? spec.align : ''
+  const out: { align: '' | 'start' | 'center' | 'end'; minSize?: number; maxSize?: number } = { align }
+  const min = spec ? positivePx(spec.minWidth) : null
+  const max = spec ? positivePx(spec.maxWidth) : null
+  if (min != null) out.minSize = min
+  if (max != null) out.maxSize = max
+  return out
+}
 
 // Production check that survives both a bundler that replaces `process.env.NODE_ENV` and a
 // bare browser where `process` does not exist (ReferenceError → treated as not-production).

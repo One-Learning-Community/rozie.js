@@ -447,6 +447,19 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
   </template>
   ```
 
+- New column options, on `<Column>` and in `columns` entries:
+  - `align` — `'start'` | `'center'` | `'end'`: the text alignment of the column's header and body cells. Logical values, so they follow `dir="rtl"`. Leave it out to keep the stylesheet's alignment.
+  - `minWidth` / `maxWidth` — px numbers bounding the column's width. A drag-resize stops at them, and a `width` or `columnSizing` value outside the bounds is clamped. Like `width`, they are px only.
+
+  ```vue
+  <Column field="amount" header="Amount" align="end" :width="120" :minWidth="80" :maxWidth="200" />
+  ```
+- A `cancelEditing()` handle method closes the open cell or row editor without committing — the same path as Escape: the draft is discarded, the data is not written, no `cell-edit-commit` / `row-edit-commit` fires, and focus returns to the cell. It also drops an `editCell()` / `editRow()` request that is still waiting for its page to load, so the editor does not open afterwards. With nothing open it does nothing. It is the twin of `commitEditing()`.
+
+  ```js
+  tableRef.value.cancelEditing()
+  ```
+
 ## Changed
 
 ### The rows-per-page list includes the current page size

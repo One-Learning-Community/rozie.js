@@ -462,6 +462,18 @@ const commitEditing = () => {
   if ($data.editingRow >= 0) commitEdit(undefined)
 }
 
+// cancelEditing() — programmatic cancel of the open editor ($expose, surface freeze §10): the
+// Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
+// so the draft is discarded, nothing is written, no commit event fires, and focus returns to the
+// cell as after Escape. It also drops an editCell/editRow request parked for a page switch
+// (pendingEditOpen), so a cancel issued while the page changes does not open the editor
+// afterwards. No-op when nothing is open (cancelEdit / cancelRow guard themselves).
+const cancelEditing = () => {
+  pendingEditOpen = null
+  if (inRowEdit()) { cancelRow(); return }
+  cancelEdit()
+}
+
 // editRow(rowIndex) — programmatically enter full-row edit on a body row ($expose, req-6 /
 // D-06), the API twin of the Shift+F2 shortcut. 1.0 surface freeze §1: rowIndex is the ABSOLUTE
 // display-order index (coerced + clamped to the full pre-pagination model); a row on another
@@ -474,4 +486,4 @@ const editRow = (rowIndex) => {
   openEditorAtAbs(absRow, 0, true)
 }
 
-export { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, editRow, consumePendingEditOpen }
+export { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingEditOpen }

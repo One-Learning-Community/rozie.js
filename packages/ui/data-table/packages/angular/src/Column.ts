@@ -46,6 +46,18 @@ export class Column {
    */
   width = input<string | number>('');
   /**
+   * Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir="rtl"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.
+   */
+  align = input<string>('');
+  /**
+   * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value is raised to it. Null → table-core's default minimum (20px).
+   */
+  minWidth = input<(number) | null>(null);
+  /**
+   * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value is lowered to it. Null → no maximum.
+   */
+  maxWidth = input<(number) | null>(null);
+  /**
    * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
    */
   disableResize = input<boolean>(false);
@@ -95,7 +107,7 @@ export class Column {
 
   constructor() {
     this.reg = this.registry;
-    effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.disableResize(), this.disableHiding(), this.disablePinning(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.align(), this.minWidth(), this.maxWidth(), this.disableResize(), this.disableHiding(), this.disablePinning(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
       this.latestFilterFn = this.filterFn();
       this.latestSortingFn = this.sortingFn();
       if (this.reg) this.reg.registerColumn(this.colId(), this.buildSpec());
@@ -171,6 +183,10 @@ export class Column {
       filterable: this.filterable(),
       pinned: this.pinned(),
       width: this.width(),
+      // Surface freeze §10 — layout: text alignment and the px size bounds.
+      align: this.align(),
+      minWidth: this.minWidth(),
+      maxWidth: this.maxWidth(),
       // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
       disableResize: this.disableResize(),
       disableHiding: this.disableHiding(),

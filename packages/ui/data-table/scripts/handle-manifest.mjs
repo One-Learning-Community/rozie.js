@@ -68,6 +68,8 @@ export const handleManifest = {
     'Programmatically open the editor on a cell — `editCell(rowIndex, colIndex)`, addressed by index over the visible model (args coerced to integers + clamped). No-op on a non-editable cell. (Named `editCell`, not `edit`: collision-clean against the verb/event/prop and Lit ROZ137 reserved sets.)',
   commitEditing:
     'Programmatically commit the open editor — `commitEditing()`. Runs the column validator; on success writes the two-way `data` model and fires one `cell-edit-commit`; on a validation failure keeps the editor open. No-op when no cell is editing. (Named `commitEditing`, not `commit`.)',
+  cancelEditing:
+    'Programmatically cancel the open editor — `cancelEditing()`. Closes an open cell editor or full-row editor without committing, the same path as `Escape`: the draft is discarded, the two-way `data` model is not written, no `cell-edit-commit` / `row-edit-commit` fires, and focus returns to the cell. Also drops an `editCell` / `editRow` request still waiting for its page switch, so the editor does not open afterwards. No-op when nothing is open. (Named `cancelEditing`, the twin of `commitEditing`.)',
   editRow:
     'Programmatically enter FULL-ROW edit on a body row — `editRow(rowIndex)`, addressed by index over the visible model (args coerced to integers + clamped). The API twin of the `Shift+F2` shortcut: every editable cell in the row enters edit at once. A later save commits the whole row in one two-way `data` model write + one `row-edit-commit`; `Escape` reverts the row as a unit. No-op on a row with no editable columns. (Named `editRow`, not `edit`/`editColumn`: collision-clean against the verb/event/prop and Lit ROZ137 reserved sets.)',
   getSelectedRange:

@@ -8,6 +8,13 @@
   throwing function (a new function each time, so every target sees the prop change).
   Table B (`basic-b`): always empty, with filled `#empty` and `#loadingIndicator` slots.
   Table C (`basic-c`): row-windowed (`virtual`), to check the empty state and loading there.
+  Table A's Amount column is `align: 'end'` with `minWidth: 80` / `maxWidth: 160`, for the
+  alignment and resize-bound checks.
+  Table D (`basic-d`): a grid with editable columns (pageSize 3, five rows) for
+  `cancelEditing()`. The buttons open a cell or row editor through the handle; pressing F8 while
+  an editor has focus calls `cancelEditing()` from a keydown listener on the wrapper (a button
+  click would blur the editor, and a blur commits). `d-cancel` calls it with nothing open;
+  `d-edit-cancel-parked` asks for an edit on page 2 and cancels in the same handler.
 
   The row-class functions live in the script (Angular templates reject inline arrow
   functions). Read back by data-table-basics.spec.ts. Static data, no clock.
@@ -34,7 +41,7 @@
   cols: [
     { id: 'name', header: 'Name' },
     { id: 'status', header: 'Status' },
-    { id: 'amount', header: 'Amount' },
+    { id: 'amount', header: 'Amount', align: 'end', minWidth: 80, maxWidth: 160, width: 120 },
   ],
   pageConfig: { pageIndex: 0, pageSize: 4 },
   search: '',
@@ -44,6 +51,21 @@
   emptyRows: [],
   loadingB: false,
   vRows: [],
+  editRows: [
+    { id: 1, name: 'Alpha', amount: 120 },
+    { id: 2, name: 'Beta', amount: 40 },
+    { id: 3, name: 'Gamma', amount: 310 },
+    { id: 4, name: 'Delta', amount: 75 },
+    { id: 5, name: 'Epsilon', amount: 18 },
+  ],
+  editCols: [
+    { id: 'name', header: 'Name', editable: true },
+    { id: 'amount', header: 'Amount', editable: true, editor: 'number' },
+  ],
+  editPage: { pageIndex: 0, pageSize: 3 },
+  cellCommits: 0,
+  rowCommits: 0,
+  cancelResult: '',
 }
 </data>
 
@@ -83,6 +105,32 @@ const rcThrow = () => { throw new Error('rowClass boom') }
 const rowClassFns = { string: rcString, array: rcArray, object: rcObject, index: rcIndex, undefined: rcUndefined, throw: rcThrow }
 const rowClassOf = (mode) => (mode ? rowClassFns[mode] : null)
 const useMode = (mode) => { $data.rowClassMode = mode }
+
+// Table D (cancelEditing). Read $refs.tblD live in each handler (the GridNavDemo idiom).
+const onCellCommit = () => { $data.cellCommits = $data.cellCommits + 1 }
+const onRowCommit = () => { $data.rowCommits = $data.rowCommits + 1 }
+const editCellD = () => { const api = $refs.tblD; if (api && api.editCell) api.editCell(0, 0) }
+const editRowD = () => { const api = $refs.tblD; if (api && api.editRow) api.editRow(0) }
+const cancelD = () => {
+  const api = $refs.tblD
+  try {
+    api.cancelEditing()
+    $data.cancelResult = 'ok'
+  } catch (err) {
+    $data.cancelResult = 'threw'
+  }
+}
+const editThenCancelD = () => {
+  const api = $refs.tblD
+  if (!api || !api.editCell) return
+  api.editCell(4, 0)
+  if (api.cancelEditing) api.cancelEditing()
+}
+const onDKeyDown = (e) => {
+  if (e.key !== 'F8') return
+  const api = $refs.tblD
+  if (api && api.cancelEditing) api.cancelEditing()
+}
 </script>
 
 <template>
@@ -103,6 +151,13 @@ const useMode = (mode) => { $data.rowClassMode = mode }
     <button type="button" data-testid="rc-throw" @click="useMode('throw')">rc throw</button>
     <button type="button" data-testid="ctl-loading-b" @click="toggleLoadingB">loading B</button>
     <button type="button" data-testid="ctl-v-empty" @click="vEmpty">virtual empty</button>
+    <button type="button" data-testid="d-edit-cell" @click="editCellD">D edit cell</button>
+    <button type="button" data-testid="d-edit-row" @click="editRowD">D edit row</button>
+    <button type="button" data-testid="d-cancel" @click="cancelD">D cancel</button>
+    <button type="button" data-testid="d-edit-cancel-parked" @click="editThenCancelD">D edit page 2 + cancel</button>
+    <span data-testid="d-cell-commits">{{ $data.cellCommits }}</span>
+    <span data-testid="d-row-commits">{{ $data.rowCommits }}</span>
+    <span data-testid="d-cancel-result">{{ $data.cancelResult }}</span>
   </div>
   <div data-testid="basic-a">
     <DataTable
@@ -124,6 +179,17 @@ const useMode = (mode) => { $data.rowClassMode = mode }
   </div>
   <div data-testid="basic-c" class="virtual-host">
     <DataTable :data="$data.vRows" :columns="$data.cols" :virtual="true" :loading="$data.loading" />
+  </div>
+  <div data-testid="basic-d" @keydown="onDKeyDown">
+    <DataTable
+      ref="tblD"
+      r-model:data="$data.editRows"
+      :columns="$data.editCols"
+      interactionMode="grid"
+      r-model:pagination="$data.editPage"
+      @cell-edit-commit="onCellCommit"
+      @row-edit-commit="onRowCommit"
+    />
   </div>
 </div>
 </template>

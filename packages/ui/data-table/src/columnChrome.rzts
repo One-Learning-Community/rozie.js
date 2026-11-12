@@ -203,6 +203,13 @@ const onPinColumn = (colId, side, evt) => {
   const col = table.getColumn(colId)
   if (col && col.pin) col.pin(side)
 }
+// Surface freeze §10: a column's `align` ('start' | 'center' | 'end', validated by columnLayout
+// at def-build time) as an inline `text-align`, for its header and body cells. '' (no align, or
+// a chrome column) adds nothing, so the stylesheet's alignment applies.
+const alignStyle = (colId) => {
+  const d = defFor(colId)
+  return d && d.align ? 'text-align:' + d.align + ';' : ''
+}
 // Sticky inline style for a pinned header/cell — position:sticky + the computed left or
 // right offset. Returns '' (no sticky) for unpinned columns. Returned as a STRING (the
 // :style binding is value-driven — never an eval'd attr).
@@ -254,7 +261,8 @@ const thStyle = (header, widthPx = null) => {
   const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : headerWidth(header)
   if (w) s += 'width:' + w + ';'
   s += pinStyle(header && header.column ? header.column.id : null, 2)
+  s += alignStyle(header && header.column ? header.column.id : null)
   return s
 }
 
-export { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, thStyle }
+export { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, alignStyle, thStyle }

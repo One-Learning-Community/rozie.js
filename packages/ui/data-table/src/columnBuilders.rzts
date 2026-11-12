@@ -1,7 +1,7 @@
 // D-22 (Phase 87 plan 87-01): isSafeKey/wrapAggregationFn moved to the colocated plain-TS
 // module below — pure, sigil-free, no cross-partial host-symbol calls. Re-exported unchanged
 // from this partial's trailing export list (DataTable.rozie imports them from HERE).
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, KNOWN_COLUMN_KEYS, warnUnknownColumnKeys, chromeOptOuts } from './helpers/columnDefUtils'
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, KNOWN_COLUMN_KEYS, warnUnknownColumnKeys, chromeOptOuts, columnLayout } from './helpers/columnDefUtils'
 import { columnRuleKeys } from './helpers/columnRuleUtils'
 // Build the table-core ColumnDef for ONE config-array entry. A LEAF entry
 // ({ id?, field, header?, … }) maps to an accessor ColumnDef; a GROUP entry
@@ -115,6 +115,8 @@ const buildConfigDef = (c) => {
     // Surface freeze §4: per-column chrome opt-outs, read only by the built-in UI (see
     // chromeOptOuts in helpers/columnDefUtils for why they are not table-core enable flags).
     ...chromeOptOuts(c),
+    // Surface freeze §10: align + minWidth/maxWidth (→ table-core minSize/maxSize).
+    ...columnLayout(c),
     // A-01 — `width` alone is inert; table-core sizes from `size`. Spread so an
     // unusable width leaves `size` ABSENT rather than explicitly undefined, which
     // would override a consumer's `defaultColumn.size`.
@@ -204,6 +206,8 @@ const columnDefs = () => {
       width: spec.width != null ? spec.width : '',
       // Surface freeze §4 — see buildConfigDef; same UI-only opt-outs for the <Column> branch.
       ...chromeOptOuts(spec),
+      // Surface freeze §10 — see buildConfigDef; same layout fields for the <Column> branch.
+      ...columnLayout(spec),
       // A-01 — see buildConfigDef; same mapping for the <Column> registry branch.
       ...(parseWidthToSize(spec.width) != null ? { size: parseWidthToSize(spec.width) } : {}),
       // Editable-cell config (Phase 51) → ColumnDef.meta from the <Column> registry spec.

@@ -32,6 +32,18 @@ export interface ColumnProps {
    */
   width?: string | number;
   /**
+   * Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir="rtl"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.
+   */
+  align?: string;
+  /**
+   * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value is raised to it. Null → table-core's default minimum (20px).
+   */
+  minWidth?: (number) | null;
+  /**
+   * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value is lowered to it. Null → no maximum.
+   */
+  maxWidth?: (number) | null;
+  /**
    * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
    */
   disableResize?: boolean;

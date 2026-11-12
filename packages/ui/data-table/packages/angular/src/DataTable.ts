@@ -5,7 +5,7 @@ import { RozieSlot, rozieAttr as __rozieAttr, rozieClass as __rozieClass, rozieD
 import { Popover } from '@rozie-ui/popover-angular';
 
 import { createLabelsResolver } from './helpers/labels';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
@@ -1491,7 +1491,7 @@ export class DataTable {
   dataChange = output<any[]>();
   data = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_data, this.dataChange, undefined as unknown as any[], { signal, computed, untracked });
   /**
-   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
+   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */
   columns = input<any[]>((() => [])());
   /**
@@ -2973,6 +2973,8 @@ export class DataTable {
       // Surface freeze §4: per-column chrome opt-outs, read only by the built-in UI (see
       // chromeOptOuts in helpers/columnDefUtils for why they are not table-core enable flags).
       ...chromeOptOuts(c),
+      // Surface freeze §10: align + minWidth/maxWidth (→ table-core minSize/maxSize).
+      ...columnLayout(c),
       // A-01 — `width` alone is inert; table-core sizes from `size`. Spread so an
       // unusable width leaves `size` ABSENT rather than explicitly undefined, which
       // would override a consumer's `defaultColumn.size`.
@@ -3066,6 +3068,8 @@ export class DataTable {
         width: spec.width != null ? spec.width : '',
         // Surface freeze §4 — see buildConfigDef; same UI-only opt-outs for the <Column> branch.
         ...chromeOptOuts(spec),
+        // Surface freeze §10 — see buildConfigDef; same layout fields for the <Column> branch.
+        ...columnLayout(spec),
         // A-01 — see buildConfigDef; same mapping for the <Column> registry branch.
         ...(this.parseWidthToSize(spec.width) != null ? {
           size: this.parseWidthToSize(spec.width)
@@ -5250,6 +5254,13 @@ export class DataTable {
     const col = this.table.getColumn(colId);
     if (col && col.pin) col.pin(side);
   };
+  // Surface freeze §10: a column's `align` ('start' | 'center' | 'end', validated by columnLayout
+  // at def-build time) as an inline `text-align`, for its header and body cells. '' (no align, or
+  // a chrome column) adds nothing, so the stylesheet's alignment applies.
+  alignStyle = (colId: any) => {
+    const d = this.defFor(colId);
+    return d && d.align ? 'text-align:' + d.align + ';' : '';
+  };
   // Sticky inline style for a pinned header/cell — position:sticky + the computed left or
   // right offset. Returns '' (no sticky) for unpinned columns. Returned as a STRING (the
   // :style binding is value-driven — never an eval'd attr).
@@ -5301,6 +5312,7 @@ export class DataTable {
     const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : this.headerWidth(header);
     if (w) s += 'width:' + w + ';';
     s += this.pinStyle(header && header.column ? header.column.id : null, 2);
+    s += this.alignStyle(header && header.column ? header.column.id : null);
     return s;
   };
   // ── Filter chrome handlers ─────────────────────────────────────────────────────────
@@ -5440,7 +5452,7 @@ export class DataTable {
   // Only the expander column indents (the tree affordance lives in its dedicated column);
   // data columns stay grid-aligned. depth 0 → unchanged (byte-identical-off).
   bodyCellStyle = (row: any, colId: any) => {
-    const base = this.pinStyle(colId);
+    const base = this.pinStyle(colId) + this.alignStyle(colId);
     if (this.isExpanderColumn(colId) && row && row.depth) {
       // Only the expander column indents (the tree affordance lives here).
       const pad = 'padding-left:' + (0.5 + row.depth * 1.25) + 'rem';
@@ -10139,6 +10151,20 @@ export class DataTable {
       return;
     }
     if (this.editingRow() >= 0) this.commitEdit(undefined);
+  };
+  // cancelEditing() — programmatic cancel of the open editor ($expose, surface freeze §10): the
+  // Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
+  // so the draft is discarded, nothing is written, no commit event fires, and focus returns to the
+  // cell as after Escape. It also drops an editCell/editRow request parked for a page switch
+  // (pendingEditOpen), so a cancel issued while the page changes does not open the editor
+  // afterwards. No-op when nothing is open (cancelEdit / cancelRow guard themselves).
+  cancelEditing: () => void = () => {
+    this.pendingEditOpen = null;
+    if (this.inRowEdit()) {
+      this.cancelRow();
+      return;
+    }
+    this.cancelEdit();
   };
   // editRow(rowIndex) — programmatically enter full-row edit on a body row ($expose, req-6 /
   // D-06), the API twin of the Shift+F2 shortcut. 1.0 surface freeze §1: rowIndex is the ABSOLUTE

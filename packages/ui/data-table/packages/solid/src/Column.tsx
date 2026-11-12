@@ -34,6 +34,18 @@ interface ColumnProps {
    */
   width?: string | number;
   /**
+   * Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir="rtl"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.
+   */
+  align?: string;
+  /**
+   * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value is raised to it. Null → table-core's default minimum (20px).
+   */
+  minWidth?: (number) | null;
+  /**
+   * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value is lowered to it. Null → no maximum.
+   */
+  maxWidth?: (number) | null;
+  /**
    * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
    */
   disableResize?: boolean;
@@ -80,11 +92,11 @@ interface ColumnProps {
 }
 
 export default function Column(_props: ColumnProps): JSX.Element {
-  const _merged = mergeProps({ id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', disableResize: false, disableHiding: false, disablePinning: false, disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: (() => [])() as any[], validate: null }, _props);
-  const [local, attrs] = splitProps(_merged, ['id', 'field', 'header', 'sortable', 'filterable', 'pinned', 'width', 'disableResize', 'disableHiding', 'disablePinning', 'disableGrouping', 'aggregationFn', 'filterFn', 'sortingFn', 'editable', 'editor', 'editorOptions', 'validate']);
+  const _merged = mergeProps({ id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', align: '', minWidth: null, maxWidth: null, disableResize: false, disableHiding: false, disablePinning: false, disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: (() => [])() as any[], validate: null }, _props);
+  const [local, attrs] = splitProps(_merged, ['id', 'field', 'header', 'sortable', 'filterable', 'pinned', 'width', 'align', 'minWidth', 'maxWidth', 'disableResize', 'disableHiding', 'disablePinning', 'disableGrouping', 'aggregationFn', 'filterFn', 'sortingFn', 'editable', 'editor', 'editorOptions', 'validate']);
 
   const registry = useContext(rozieContext("data-table:columns"));
-  createEffect(on(() => (() => [local.id, local.field, local.header, local.sortable, local.filterable, local.pinned, local.width, local.disableResize, local.disableHiding, local.disablePinning, local.disableGrouping, local.aggregationFn, local.filterFn, local.sortingFn, local.editable, local.editor, local.editorOptions, local.validate])(), (v) => untrack(() => (() => {
+  createEffect(on(() => (() => [local.id, local.field, local.header, local.sortable, local.filterable, local.pinned, local.width, local.align, local.minWidth, local.maxWidth, local.disableResize, local.disableHiding, local.disablePinning, local.disableGrouping, local.aggregationFn, local.filterFn, local.sortingFn, local.editable, local.editor, local.editorOptions, local.validate])(), (v) => untrack(() => (() => {
     latestFilterFn = local.filterFn;
     latestSortingFn = local.sortingFn;
     if (reg) reg.registerColumn(colId(), buildSpec());
@@ -163,6 +175,10 @@ export default function Column(_props: ColumnProps): JSX.Element {
       filterable: local.filterable,
       pinned: local.pinned,
       width: local.width,
+      // Surface freeze §10 — layout: text alignment and the px size bounds.
+      align: local.align,
+      minWidth: local.minWidth,
+      maxWidth: local.maxWidth,
       // Surface freeze §4 — UI-only chrome opt-outs, read by the parent's header/Columns menus.
       disableResize: local.disableResize,
       disableHiding: local.disableHiding,

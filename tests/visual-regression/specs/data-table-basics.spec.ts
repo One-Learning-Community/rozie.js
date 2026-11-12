@@ -203,3 +203,94 @@ for (const target of TARGETS) {
   });
 }
 
+// ── Column align / minWidth / maxWidth and cancelEditing() (surface freeze §10) ──────────────
+const tableD = (page: Page) => page.getByTestId('basic-d');
+const editors = (page: Page) => tableD(page).locator('[data-editing-cell]');
+const firstNameCell = (page: Page) => tableD(page).locator('tbody tr.rdt-tr').first().locator('td[data-col="name"]');
+
+async function dragResize(page: Page, colId: string, dx: number) {
+  const handle = tableA(page).locator(`th[data-col="${colId}"] button.rdt-resize-handle`);
+  const hb = await handle.boundingBox();
+  expect(hb, 'resize handle must have a layout box').not.toBeNull();
+  const x = hb!.x + hb!.width / 2;
+  const y = hb!.y + hb!.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const step = dx / 4;
+  for (let i = 1; i <= 4; i++) await page.mouse.move(x + step * i, y, { steps: 2 });
+  await page.mouse.up();
+}
+
+for (const target of TARGETS) {
+  test.describe(`data-table column align / min / max and cancelEditing [${target}]`, () => {
+    runnerFor(target)(`align: 'end' sets text-align on the th and the td [${target}]`, async ({ page }) => {
+      await open(page, target);
+      const th = tableA(page).locator('th[data-col="amount"]');
+      const td = tableA(page).locator('tbody tr.rdt-tr').first().locator('td[data-col="amount"]');
+      await expect.poll(() => th.evaluate((el) => getComputedStyle(el).textAlign)).toBe('end');
+      expect(await td.evaluate((el) => getComputedStyle(el).textAlign)).toBe('end');
+      // A column without align keeps the stylesheet default.
+      const nameTd = tableA(page).locator('tbody tr.rdt-tr').first().locator('td[data-col="name"]');
+      expect(await nameTd.evaluate((el) => getComputedStyle(el).textAlign)).not.toBe('end');
+    });
+
+    runnerFor(target)(`resizing stops at maxWidth and at minWidth [${target}]`, async ({ page }) => {
+      await open(page, target);
+      const th = tableA(page).locator('th[data-col="amount"]');
+      const width = () => th.evaluate((el) => (el as HTMLElement).style.width);
+      await expect.poll(width).toBe('120px');
+      await dragResize(page, 'amount', 300);
+      await expect.poll(width).toBe('160px');
+      await dragResize(page, 'amount', -400);
+      await expect.poll(width).toBe('80px');
+    });
+
+    runnerFor(target)(`cancelEditing() closes a cell editor without committing [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('d-edit-cell').click();
+      await expect(editors(page)).toHaveCount(1);
+      await expect(editors(page).first()).toBeFocused();
+      await page.keyboard.type('XYZ');
+      await page.keyboard.press('F8');
+      await expect(editors(page)).toHaveCount(0);
+      await expect(firstNameCell(page)).toHaveText('Alpha');
+      // Move focus out of the grid: a blur after the cancel must not commit either.
+      await page.mouse.click(2, 2);
+      await page.waitForTimeout(300);
+      await expect(page.getByTestId('d-cell-commits')).toHaveText('0');
+      await expect(firstNameCell(page)).toHaveText('Alpha');
+    });
+
+    runnerFor(target)(`cancelEditing() closes a row editor without committing [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('d-edit-row').click();
+      await expect(editors(page)).toHaveCount(2);
+      await expect(editors(page).first()).toBeFocused();
+      await page.keyboard.type('XYZ');
+      await page.keyboard.press('F8');
+      await expect(editors(page)).toHaveCount(0);
+      await expect(firstNameCell(page)).toHaveText('Alpha');
+      // Move focus out of the grid: a blur after the cancel must not commit either.
+      await page.mouse.click(2, 2);
+      await page.waitForTimeout(300);
+      await expect(page.getByTestId('d-row-commits')).toHaveText('0');
+      await expect(page.getByTestId('d-cell-commits')).toHaveText('0');
+      await expect(firstNameCell(page)).toHaveText('Alpha');
+    });
+
+    runnerFor(target)(`cancelEditing() with nothing open throws nothing [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('d-cancel').click();
+      await expect(page.getByTestId('d-cancel-result')).toHaveText('ok');
+      await expect(editors(page)).toHaveCount(0);
+    });
+
+    runnerFor(target)(`cancelEditing() drops an edit parked for a page switch [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await page.getByTestId('d-edit-cancel-parked').click();
+      await expect(firstNameCell(page)).toHaveText('Delta');
+      await page.waitForTimeout(500);
+      await expect(editors(page)).toHaveCount(0);
+    });
+  });
+}

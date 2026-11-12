@@ -4,7 +4,7 @@ import { Key } from '@solid-primitives/keyed';
 import { __rozieInjectStyle, createControllableSignal, parseInlineStyle, rozieAttr, rozieClass, rozieContext, rozieDisplay, rozieSelectValue } from '@rozie/runtime-solid';
 import Popover from '@rozie-ui/popover-solid';
 import { createLabelsResolver } from './helpers/labels';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
@@ -734,7 +734,7 @@ interface DataTableProps {
   defaultData?: any[];
   onDataChange?: (data: any[]) => void;
   /**
-   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
+   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */
   columns?: any[];
   /**
@@ -978,6 +978,7 @@ export interface DataTableHandle {
   getRowIndexRelativeToPage: (absRow?: number) => number;
   editCell: (rowIndex: number, colIndex: number) => void;
   commitEditing: () => void;
+  cancelEditing: () => void;
   editRow: (rowIndex: number) => void;
   getSelectedRange: () => DataTableRange;
   cut: () => void;
@@ -994,7 +995,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   const _merged = mergeProps({ columns: (() => [])() as any[], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, disableToolbar: false, disableColumnMenu: false, disablePager: false, pageSizeOptions: (() => [10, 25, 50, 100])() as any[], labels: null, loading: false, rowClass: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }, _props);
   const [local, attrs] = splitProps(_merged, ['data', 'columns', 'selectionMode', 'sorting', 'globalFilter', 'columnFilters', 'pagination', 'manual', 'rowCount', 'pageCount', 'disableToolbar', 'disableColumnMenu', 'disablePager', 'pageSizeOptions', 'labels', 'loading', 'rowClass', 'expandable', 'expanded', 'getRowId', 'getSubRows', 'groupable', 'grouping', 'rowSelection', 'columnVisibility', 'columnSizing', 'columnOrder', 'columnPinning', 'stickyHeader', 'columnLines', 'interactionMode', 'singleClickEdit', 'undoable', 'undoLimit', 'holdView', 'virtual', 'estimateRowHeight', 'autoMeasure', 'children', 'ref', 'onActiveCellChange', 'onCellEditCommit', 'onExpandChange', 'onSearchChange', 'onColumnFilterChange', 'onGroupChange', 'onHistoryChange', 'onPageChange', 'onPinChange', 'onRangeChange', 'onReorderChange', 'onResizeChange', 'onRowActivate', 'onRowEditCommit', 'onSelectionChange', 'onSortChange', 'onVisibilityChange', 'onViewStateChange', 'onVisibleRangeChange', 'toolbarSlot', 'groupBarSlot', 'loadingIndicatorSlot', 'selectAllSlot', 'placeholderSlot', 'selectCellSlot', 'detailSlot', 'emptySlot', 'pagerSlot', 'colHeaderSlot', 'filterSlot', 'cellSlot', 'editorSlot', 'slots']);
   const resolved = () => local.children;
-  onMount(() => { local.ref?.({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState }); });
+  onMount(() => { local.ref?.({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, cancelEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState }); });
 
   const __ctx_data_table_columns = rozieContext("data-table:columns");
   const [data, setData] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'data', []);
@@ -2173,6 +2174,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // Surface freeze §4: per-column chrome opt-outs, read only by the built-in UI (see
       // chromeOptOuts in helpers/columnDefUtils for why they are not table-core enable flags).
       ...chromeOptOuts(c),
+      // Surface freeze §10: align + minWidth/maxWidth (→ table-core minSize/maxSize).
+      ...columnLayout(c),
       // A-01 — `width` alone is inert; table-core sizes from `size`. Spread so an
       // unusable width leaves `size` ABSENT rather than explicitly undefined, which
       // would override a consumer's `defaultColumn.size`.
@@ -2264,6 +2267,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         width: spec.width != null ? spec.width : '',
         // Surface freeze §4 — see buildConfigDef; same UI-only opt-outs for the <Column> branch.
         ...chromeOptOuts(spec),
+        // Surface freeze §10 — see buildConfigDef; same layout fields for the <Column> branch.
+        ...columnLayout(spec),
         // A-01 — see buildConfigDef; same mapping for the <Column> registry branch.
         ...(parseWidthToSize(spec.width) != null ? {
           size: parseWidthToSize(spec.width)
@@ -4555,6 +4560,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const col = table.getColumn(colId);
     if (col && col.pin) col.pin(side);
   }
+  // Surface freeze §10: a column's `align` ('start' | 'center' | 'end', validated by columnLayout
+  // at def-build time) as an inline `text-align`, for its header and body cells. '' (no align, or
+  // a chrome column) adds nothing, so the stylesheet's alignment applies.
+  function alignStyle(colId: any) {
+    const d = defFor(colId);
+    return d && d.align ? 'text-align:' + d.align + ';' : '';
+  }
   // Sticky inline style for a pinned header/cell — position:sticky + the computed left or
   // right offset. Returns '' (no sticky) for unpinned columns. Returned as a STRING (the
   // :style binding is value-driven — never an eval'd attr).
@@ -4606,6 +4618,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : headerWidth(header);
     if (w) s += 'width:' + w + ';';
     s += pinStyle(header && header.column ? header.column.id : null, 2);
+    s += alignStyle(header && header.column ? header.column.id : null);
     return s;
   }
 
@@ -4761,7 +4774,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // Only the expander column indents (the tree affordance lives in its dedicated column);
   // data columns stay grid-aligned. depth 0 → unchanged (byte-identical-off).
   function bodyCellStyle(row: any, colId: any) {
-    const base = pinStyle(colId);
+    const base = pinStyle(colId) + alignStyle(colId);
     if (isExpanderColumn(colId) && row && row.depth) {
       // Only the expander column indents (the tree affordance lives here).
       const pad = 'padding-left:' + (0.5 + row.depth * 1.25) + 'rem';
@@ -9650,6 +9663,21 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       return;
     }
     if (editingRow() >= 0) commitEdit(undefined);
+  }
+
+  // cancelEditing() — programmatic cancel of the open editor ($expose, surface freeze §10): the
+  // Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
+  // so the draft is discarded, nothing is written, no commit event fires, and focus returns to the
+  // cell as after Escape. It also drops an editCell/editRow request parked for a page switch
+  // (pendingEditOpen), so a cancel issued while the page changes does not open the editor
+  // afterwards. No-op when nothing is open (cancelEdit / cancelRow guard themselves).
+  function cancelEditing() {
+    pendingEditOpen = null;
+    if (inRowEdit()) {
+      cancelRow();
+      return;
+    }
+    cancelEdit();
   }
 
   // editRow(rowIndex) — programmatically enter full-row edit on a body row ($expose, req-6 /

@@ -137,7 +137,7 @@ const onToggleExpand = (row, evt) => {
 // Only the expander column indents (the tree affordance lives in its dedicated column);
 // data columns stay grid-aligned. depth 0 → unchanged (byte-identical-off).
 const bodyCellStyle = (row, colId) => {
-  const base = pinStyle(colId)
+  const base = pinStyle(colId) + alignStyle(colId)
   if (isExpanderColumn(colId) && row && row.depth) {
     // Only the expander column indents (the tree affordance lives here).
     const pad = 'padding-left:' + (0.5 + row.depth * 1.25) + 'rem'
