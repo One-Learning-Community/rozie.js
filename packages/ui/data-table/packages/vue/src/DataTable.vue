@@ -8,11 +8,11 @@
 <div v-if="!!invalidMsg" class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true">{{ invalidMsg }}</div><div v-if="!!pasteAnnounce" class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true">{{ pasteAnnounce }}</div><div v-if="!!rangeAnnounce" class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true">{{ rangeAnnounce }}</div><div v-if="!!liveAnnounce" class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce }}</div><template v-if="!props.disableToolbar"><slot name="toolbar" :globalFilter="globalFilterValue()" :setGlobalFilter="applyGlobalFilter" :columns="allLeafColumns()" :toggleColumn="onToggleVisibility">
 
 <div class="rdt-toolbar">
-  <input class="rdt-global-filter" type="text" role="searchbox" aria-label="Search table" :value="globalFilterValue()" @input="onGlobalFilterInput($event)" />
+  <input class="rdt-global-filter" type="text" role="searchbox" :aria-label="(labelsFor().search) ?? undefined" :value="globalFilterValue()" @input="onGlobalFilterInput($event)" />
   
   <details v-if="!props.disableColumnMenu && hideableLeafColumns().length" class="rdt-colvis">
-    <summary class="rdt-colvis-summary">Columns</summary>
-    <div class="rdt-colvis-menu" role="group" aria-label="Toggle columns">
+    <summary class="rdt-colvis-summary">{{ labelsFor().columns }}</summary>
+    <div class="rdt-colvis-menu" role="group" :aria-label="(labelsFor().toggleColumns) ?? undefined">
       <label v-for="lc in hideableLeafColumns()" :key="lc.id" class="rdt-colvis-item">
         <input type="checkbox" class="rdt-colvis-checkbox" :checked="lc.visible" @change="onToggleVisibility(lc.id)" />
         <span class="rdt-colvis-label">{{ lc.label }}</span>
@@ -31,7 +31,7 @@
       <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th><th v-for="wh in windowedHeadersFor(hg, hgLevel)" :key="wh.header.id" :class="['rdt-th', { 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': columnPinSide(wh.header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }]" role="columnheader" :data-col="wh.header.column.id" data-grid-cell="" data-row="__header" :data-header-level="hgLevel" :colspan="(wh.span > 1 ? wh.span : undefined) ?? undefined" :data-col-index="headerColIndexOf(hg, wh.header)" :aria-colindex="headerLeafStart(hg, wh.header) + 1" :tabindex="(cellTabindex('__header', headerColIndexOf(hg, wh.header), hgLevel)) ?? undefined" :aria-sort="ariaSortFor(wh.header.column.id)" :style="thStyle(wh.header, wh.width)">
         <span v-if="isSelectColumn(wh.header.column.id)" style="display:contents">
           <slot name="selectAll" :checked="isAllRowsSelected()" :indeterminate="isSomeRowsSelected()" :toggle="onToggleAllRows">
-            <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" aria-label="Select all rows" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" /></slot>
+            <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" :aria-label="(labelsFor().selectAllRows) ?? undefined" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" /></slot>
         </span><span v-else-if="isExpanderColumn(wh.header.column.id)" style="display:contents"></span><span v-else style="display:contents">
           <button v-if="wh.header.column.getCanSort && wh.header.column.getCanSort()" type="button" class="rdt-sort-btn" @click="onHeaderSort(wh.header.column.id, $event)">
             <span class="rdt-header-label">
@@ -47,9 +47,9 @@
               </slot>
             </span>
           </span><Popover v-if="columnHasMenu(wh.header.column.id)" trigger="click" placement="bottom-end" strategy="fixed" :offset="4"><template #anchor>
-              <button type="button" class="rdt-col-menu-trigger" :aria-label="'Column options for ' + headerLabel(wh.header.column.id)">⋯</button>
+              <button type="button" class="rdt-col-menu-trigger" :aria-label="(labelsFor().columnOptions(headerLabel(wh.header.column.id))) ?? undefined">⋯</button>
             </template><div class="rdt-col-menu" role="menu">
-              <button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(wh.header.column.id) === 'left'" @click="onPinColumn(wh.header.column.id, 'left', $event)">Pin left</button><button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(wh.header.column.id) === 'right'" @click="onPinColumn(wh.header.column.id, 'right', $event)">Pin right</button><button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="!columnPinSide(wh.header.column.id)" @click="onPinColumn(wh.header.column.id, false, $event)">Unpin</button><hr v-if="columnCanPin(wh.header.column.id) && columnCanHide(wh.header.column.id)" class="rdt-col-menu-sep" /><button v-if="columnCanHide(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" @click="onHideColumn(wh.header.column.id, $event)">Hide column</button></div></Popover><button v-if="columnCanResize(wh.header.column.id)" type="button" class="rdt-resize-handle" :aria-label="'Resize ' + headerLabel(wh.header.column.id)" @pointerdown="onResizeStart(wh.header.column.id, $event)" @touchstart="onResizeStart(wh.header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button></span></th>
+              <button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(wh.header.column.id) === 'left'" @click="onPinColumn(wh.header.column.id, 'left', $event)">{{ labelsFor().pinStart }}</button><button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(wh.header.column.id) === 'right'" @click="onPinColumn(wh.header.column.id, 'right', $event)">{{ labelsFor().pinEnd }}</button><button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="!columnPinSide(wh.header.column.id)" @click="onPinColumn(wh.header.column.id, false, $event)">{{ labelsFor().unpin }}</button><hr v-if="columnCanPin(wh.header.column.id) && columnCanHide(wh.header.column.id)" class="rdt-col-menu-sep" /><button v-if="columnCanHide(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" @click="onHideColumn(wh.header.column.id, $event)">{{ labelsFor().hideColumn }}</button></div></Popover><button v-if="columnCanResize(wh.header.column.id)" type="button" class="rdt-resize-handle" :aria-label="(labelsFor().resizeColumn(headerLabel(wh.header.column.id))) ?? undefined" @pointerdown="onResizeStart(wh.header.column.id, $event)" @touchstart="onResizeStart(wh.header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button></span></th>
       
       <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadRight() + 'px;padding:0;border:0'"></th></tr>
     
@@ -59,7 +59,7 @@
           <span v-if="columnIsFilterable(wh.header.column.id)" style="display:contents">
             <slot :name="`filter-${wh.header.column.id}`" :columnId="wh.header.column.id" :value="columnFilterValue(wh.header.column.id)" :uniqueValues="getFacetedUniqueValues(wh.header.column.id)" :minMax="getFacetedMinMaxValues(wh.header.column.id)" :columnLabel="headerLabel(wh.header.column.id)" :setFilter="setColumnFilter">
               <slot name="filter" :columnId="wh.header.column.id" :value="columnFilterValue(wh.header.column.id)" :uniqueValues="getFacetedUniqueValues(wh.header.column.id)" :minMax="getFacetedMinMaxValues(wh.header.column.id)" :columnLabel="headerLabel(wh.header.column.id)" :setFilter="setColumnFilter">
-                <input class="rdt-col-filter" type="text" :aria-label="'Filter ' + headerLabel(wh.header.column.id)" :value="columnFilterValue(wh.header.column.id)" @input="onColumnFilterInput(wh.header.column.id, $event)" @click="stopEvent($event)" />
+                <input class="rdt-col-filter" type="text" :aria-label="(labelsFor().filterColumn(headerLabel(wh.header.column.id))) ?? undefined" :value="columnFilterValue(wh.header.column.id)" @input="onColumnFilterInput(wh.header.column.id, $event)" @click="stopEvent($event)" />
               </slot>
             </slot>
           </span></span></th>
@@ -85,12 +85,12 @@
             <span class="rdt-skeleton" aria-hidden="true">&#8203;</span>
           </slot>
         </span><span v-else-if="isExpanderColumn(cell.column.id)" style="display:contents">
-          <button v-if="rowCanExpand(wr.row)" type="button" class="rdt-expander" data-expander="" :aria-expanded="!!rowIsExpanded(wr.row)" :aria-label="rowIsExpanded(wr.row) ? 'Collapse row' : 'Expand row'" @click="onToggleExpand(wr.row, $event)">{{ rowIsExpanded(wr.row) ? '▾' : '▸' }}</button></span><span v-else-if="isSelectColumn(cell.column.id)" style="display:contents">
+          <button v-if="rowCanExpand(wr.row)" type="button" class="rdt-expander" data-expander="" :aria-expanded="!!rowIsExpanded(wr.row)" :aria-label="(rowIsExpanded(wr.row) ? labelsFor().collapseRow : labelsFor().expandRow) ?? undefined" @click="onToggleExpand(wr.row, $event)">{{ rowIsExpanded(wr.row) ? '▾' : '▸' }}</button></span><span v-else-if="isSelectColumn(cell.column.id)" style="display:contents">
           <slot name="selectCell" :row="cellSlotRow(wr.row)" :checked="rowIsSelected(wr.row)" :toggle="e => onToggleRow(wr.row, e)">
-            <input class="rdt-select-row" type="checkbox" aria-label="Select row" :checked="rowIsSelected(wr.row)" @change="onToggleRow(wr.row, $event)" />
+            <input class="rdt-select-row" type="checkbox" :aria-label="(labelsFor().selectRow) ?? undefined" :checked="rowIsSelected(wr.row)" @change="onToggleRow(wr.row, $event)" />
           </slot>
         </span><span v-else-if="cellIsGrouped(cell)" style="display:contents">
-          <button type="button" class="rdt-expander rdt-group-toggle" data-expander="" :aria-expanded="!!rowIsExpanded(wr.row)" :aria-label="rowIsExpanded(wr.row) ? 'Collapse group' : 'Expand group'" @click="onToggleExpand(wr.row, $event)">{{ rowIsExpanded(wr.row) ? '▾' : '▸' }}</button>
+          <button type="button" class="rdt-expander rdt-group-toggle" data-expander="" :aria-expanded="!!rowIsExpanded(wr.row)" :aria-label="(rowIsExpanded(wr.row) ? labelsFor().collapseGroup : labelsFor().expandGroup) ?? undefined" @click="onToggleExpand(wr.row, $event)">{{ rowIsExpanded(wr.row) ? '▾' : '▸' }}</button>
           <span class="rdt-group-value">
             <slot :name="`cell-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="cell.getValue()">
               <slot name="cell" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="cell.getValue()">{{ cell.getValue() }}</slot>
@@ -134,7 +134,7 @@
         <span v-if="isSelectColumn(header.column.id)" style="display:contents">
           <slot name="selectAll" :checked="isAllRowsSelected()" :indeterminate="isSomeRowsSelected()" :toggle="onToggleAllRows">
             
-            <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" aria-label="Select all rows" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" /></slot>
+            <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" :aria-label="(labelsFor().selectAllRows) ?? undefined" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" /></slot>
         </span><span v-else-if="isExpanderColumn(header.column.id)" style="display:contents"></span><span v-else style="display:contents">
           
           <button v-if="header.column.getCanSort && header.column.getCanSort()" type="button" class="rdt-sort-btn" @click="onHeaderSort(header.column.id, $event)">
@@ -152,9 +152,9 @@
               </slot>
             </span>
           </span><Popover v-if="columnHasMenu(header.column.id)" trigger="click" placement="bottom-end" strategy="fixed" :offset="4"><template #anchor>
-              <button type="button" class="rdt-col-menu-trigger" :aria-label="'Column options for ' + headerLabel(header.column.id)">⋯</button>
+              <button type="button" class="rdt-col-menu-trigger" :aria-label="(labelsFor().columnOptions(headerLabel(header.column.id))) ?? undefined">⋯</button>
             </template><div class="rdt-col-menu" role="menu">
-              <button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(header.column.id) === 'left'" @click="onPinColumn(header.column.id, 'left', $event)">Pin left</button><button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(header.column.id) === 'right'" @click="onPinColumn(header.column.id, 'right', $event)">Pin right</button><button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="!columnPinSide(header.column.id)" @click="onPinColumn(header.column.id, false, $event)">Unpin</button><hr v-if="columnCanPin(header.column.id) && columnCanHide(header.column.id)" class="rdt-col-menu-sep" /><button v-if="columnCanHide(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" @click="onHideColumn(header.column.id, $event)">Hide column</button></div></Popover><button v-if="columnCanResize(header.column.id)" type="button" class="rdt-resize-handle" :aria-label="'Resize ' + headerLabel(header.column.id)" @pointerdown="onResizeStart(header.column.id, $event)" @touchstart="onResizeStart(header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button></span></th>
+              <button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(header.column.id) === 'left'" @click="onPinColumn(header.column.id, 'left', $event)">{{ labelsFor().pinStart }}</button><button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(header.column.id) === 'right'" @click="onPinColumn(header.column.id, 'right', $event)">{{ labelsFor().pinEnd }}</button><button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="!columnPinSide(header.column.id)" @click="onPinColumn(header.column.id, false, $event)">{{ labelsFor().unpin }}</button><hr v-if="columnCanPin(header.column.id) && columnCanHide(header.column.id)" class="rdt-col-menu-sep" /><button v-if="columnCanHide(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" @click="onHideColumn(header.column.id, $event)">{{ labelsFor().hideColumn }}</button></div></Popover><button v-if="columnCanResize(header.column.id)" type="button" class="rdt-resize-handle" :aria-label="(labelsFor().resizeColumn(headerLabel(header.column.id))) ?? undefined" @pointerdown="onResizeStart(header.column.id, $event)" @touchstart="onResizeStart(header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button></span></th>
     </tr>
     
     <tr v-if="hasAnyFilterableColumn()" class="rdt-filter-row">
@@ -163,7 +163,7 @@
           <span v-if="columnIsFilterable(header.column.id)" style="display:contents">
             <slot :name="`filter-${header.column.id}`" :columnId="header.column.id" :value="columnFilterValue(header.column.id)" :uniqueValues="getFacetedUniqueValues(header.column.id)" :minMax="getFacetedMinMaxValues(header.column.id)" :columnLabel="headerLabel(header.column.id)" :setFilter="setColumnFilter">
               <slot name="filter" :columnId="header.column.id" :value="columnFilterValue(header.column.id)" :uniqueValues="getFacetedUniqueValues(header.column.id)" :minMax="getFacetedMinMaxValues(header.column.id)" :columnLabel="headerLabel(header.column.id)" :setFilter="setColumnFilter">
-                <input class="rdt-col-filter" type="text" :aria-label="'Filter ' + headerLabel(header.column.id)" :value="columnFilterValue(header.column.id)" @input="onColumnFilterInput(header.column.id, $event)" @click="stopEvent($event)" />
+                <input class="rdt-col-filter" type="text" :aria-label="(labelsFor().filterColumn(headerLabel(header.column.id))) ?? undefined" :value="columnFilterValue(header.column.id)" @input="onColumnFilterInput(header.column.id, $event)" @click="stopEvent($event)" />
               </slot>
             </slot>
           </span></span></th>
@@ -176,12 +176,12 @@
       <td v-for="cell in visibleCellsFor(row)" :key="cell.id" :class="['rdt-td', { 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(rowIndexOf(row), colIndexOf(row, cell)), 'rdt-cell-active': isActiveCell(String(rowIndexOf(row)), colIndexOf(row, cell)) }]" :role="cellRole()" :data-col="cell.column.id" data-grid-cell="" :data-row="rowIndexOf(row)" :data-col-index="colIndexOf(row, cell)" :tabindex="(cellTabindex(String(rowIndexOf(row)), colIndexOf(row, cell))) ?? undefined" :style="bodyCellStyle(row, cell.column.id)" :aria-invalid="(cellAriaInvalid(rowIndexOf(row), colIndexOf(row, cell))) ?? undefined" :aria-colindex="colIndexOf(row, cell) + 1" :aria-selected="(inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : undefined) ?? undefined" :data-in-range="inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : undefined" :data-agg-cell="cellIsAggregated(cell) ? cell.column.id : undefined">
         
         <span v-if="isExpanderColumn(cell.column.id)" style="display:contents">
-          <button v-if="rowCanExpand(row)" type="button" class="rdt-expander" data-expander="" :aria-expanded="!!rowIsExpanded(row)" :aria-label="rowIsExpanded(row) ? 'Collapse row' : 'Expand row'" @click="onToggleExpand(row, $event)">{{ rowIsExpanded(row) ? '▾' : '▸' }}</button></span><span v-else-if="isSelectColumn(cell.column.id)" style="display:contents">
+          <button v-if="rowCanExpand(row)" type="button" class="rdt-expander" data-expander="" :aria-expanded="!!rowIsExpanded(row)" :aria-label="(rowIsExpanded(row) ? labelsFor().collapseRow : labelsFor().expandRow) ?? undefined" @click="onToggleExpand(row, $event)">{{ rowIsExpanded(row) ? '▾' : '▸' }}</button></span><span v-else-if="isSelectColumn(cell.column.id)" style="display:contents">
           <slot name="selectCell" :row="cellSlotRow(row)" :checked="rowIsSelected(row)" :toggle="e => onToggleRow(row, e)">
-            <input class="rdt-select-row" type="checkbox" aria-label="Select row" :checked="rowIsSelected(row)" @change="onToggleRow(row, $event)" />
+            <input class="rdt-select-row" type="checkbox" :aria-label="(labelsFor().selectRow) ?? undefined" :checked="rowIsSelected(row)" @change="onToggleRow(row, $event)" />
           </slot>
         </span><span v-else-if="cellIsGrouped(cell)" style="display:contents">
-          <button type="button" class="rdt-expander rdt-group-toggle" data-expander="" :aria-expanded="!!rowIsExpanded(row)" :aria-label="rowIsExpanded(row) ? 'Collapse group' : 'Expand group'" @click="onToggleExpand(row, $event)">{{ rowIsExpanded(row) ? '▾' : '▸' }}</button>
+          <button type="button" class="rdt-expander rdt-group-toggle" data-expander="" :aria-expanded="!!rowIsExpanded(row)" :aria-label="(rowIsExpanded(row) ? labelsFor().collapseGroup : labelsFor().expandGroup) ?? undefined" @click="onToggleExpand(row, $event)">{{ rowIsExpanded(row) ? '▾' : '▸' }}</button>
           <span class="rdt-group-value">
             <slot :name="`cell-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="cell.getValue()">
               <slot name="cell" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="cell.getValue()">{{ cell.getValue() }}</slot>
@@ -211,13 +211,13 @@
     </tr></template>
   </tbody>
 </table><template v-if="!props.disablePager && !rowsWindowed()"><slot name="pager" :pageIndex="pageIndex()" :pageCount="displayPageCount()" :pageSize="pageSize()" :pageSizeOptions="pageSizeOptionsList()" :canPrev="canPrevPage()" :canNext="canNextPage()" :prev="onPrevPage" :next="onNextPage" :setPage="setPage" :setPageSize="applyPageSize">
-<div class="rdt-pagination" role="group" aria-label="Pagination">
-  <button type="button" class="rdt-page-btn rdt-page-prev" :disabled="!canPrevPage()" @click="onPrevPage()">Prev</button>
+<div class="rdt-pagination" role="group" :aria-label="(labelsFor().pagination) ?? undefined">
+  <button type="button" class="rdt-page-btn rdt-page-prev" :disabled="!canPrevPage()" @click="onPrevPage()">{{ labelsFor().prev }}</button>
   <span class="rdt-page-status" aria-live="polite">
-    {{ 'Page ' + (pageIndex() + 1) + ' of ' + displayPageCount() }}
+    {{ labelsFor().pageStatus(pageIndex() + 1, displayPageCount()) }}
   </span>
-  <button type="button" class="rdt-page-btn rdt-page-next" :disabled="!canNextPage()" @click="onNextPage()">Next</button>
-  <select class="rdt-page-size" aria-label="Rows per page" :value="pageSize()" @change="onPageSizeChange($event)">
+  <button type="button" class="rdt-page-btn rdt-page-next" :disabled="!canNextPage()" @click="onNextPage()">{{ labelsFor().next }}</button>
+  <select class="rdt-page-size" :aria-label="(labelsFor().rowsPerPage) ?? undefined" :value="pageSize()" @change="onPageSizeChange($event)">
     
     <option v-for="n in pageSizeOptionsList()" :key="'size-' + n" :value="n">{{ n }}</option>
   </select>
@@ -326,6 +326,91 @@ export interface DataTablePagerSlotContext {
   setPage(i: number): void;
   setPageSize(n: number): void;
 }
+/** The write a `cellsChanged` / `noCellsChanged` announcement reports: `paste` (Ctrl+V), `cut` (Ctrl+X), `clear` (Delete on a range), `fill` (dragging the fill handle) or `update` (a range fill: Ctrl/Cmd+Enter from an editor, `commit(value, { toRange: true })`, or Space on a checkbox cell with a range). */
+export type DataTableCellsChangedOp = 'paste' | 'cut' | 'clear' | 'fill' | 'update';
+/** Every piece of text the table renders on its own. Pass any subset as the `labels` prop; missing keys keep the English default. Static text is a string; text with a number or a name is a function, so a translation can change the word order. */
+export interface DataTableLabels {
+  /** Search box `aria-label`. Default `Search table`. */
+  search: string;
+  /** Columns menu button. Default `Columns`. */
+  columns: string;
+  /** Columns menu `aria-label`. Default `Toggle columns`. */
+  toggleColumns: string;
+  /** Header ⋯ button `aria-label`. Default `Column options for {label}`. */
+  columnOptions: (label: string) => string;
+  /** Header menu item that pins a column to the start. Default `Pin left`. */
+  pinStart: string;
+  /** Header menu item that pins a column to the end. Default `Pin right`. */
+  pinEnd: string;
+  /** Header menu item. Default `Unpin`. */
+  unpin: string;
+  /** Header menu item. Default `Hide column`. */
+  hideColumn: string;
+  /** Resize handle `aria-label`. Default `Resize {label}`. */
+  resizeColumn: (label: string) => string;
+  /** Header filter input `aria-label`. Default `Filter {label}`. */
+  filterColumn: (label: string) => string;
+  /** Row checkbox `aria-label`. Default `Select row`. */
+  selectRow: string;
+  /** Header checkbox `aria-label`. Default `Select all rows`. */
+  selectAllRows: string;
+  /** Row expander `aria-label` (collapsed). Default `Expand row`. */
+  expandRow: string;
+  /** Row expander `aria-label` (expanded). Default `Collapse row`. */
+  collapseRow: string;
+  /** Group row toggle `aria-label` (collapsed). Default `Expand group`. */
+  expandGroup: string;
+  /** Group row toggle `aria-label` (expanded). Default `Collapse group`. */
+  collapseGroup: string;
+  /** Pager `aria-label`. Default `Pagination`. */
+  pagination: string;
+  /** Previous-page button. Default `Prev`. */
+  prev: string;
+  /** Next-page button. Default `Next`. */
+  next: string;
+  /** Rows-per-page select `aria-label`. Default `Rows per page`. */
+  rowsPerPage: string;
+  /** Pager status; `page` is 1-based. Default `Page {page} of {pageCount}`. */
+  pageStatus: (page: number, pageCount: number) => string;
+  /** Announced after a sort. Default `Sorted by {label}, ascending` / `descending`. */
+  sorted: (label: string, desc: boolean) => string;
+  /** Announced when sorting is cleared. Default `Sorting cleared`. */
+  sortCleared: string;
+  /** Announced after a filter or search change. Default `{count} results`. */
+  filterResults: (count: number) => string;
+  /** Announced after a paste, cut, clear, fill or column update. Default `{applied} of {total} cells pasted` (`cut`, `cleared`, `filled`, `updated`). */
+  cellsChanged: (applied: number, total: number, op: DataTableCellsChangedOp) => string;
+  /** Announced when no cell could be written. Default `No cells pasted — {total} cells were invalid or read-only`. */
+  noCellsChanged: (total: number, op: DataTableCellsChangedOp) => string;
+  /** Validation message when a validator throws or returns a non-string rejection. Default `Invalid value`. */
+  invalidValue: string;
+  /** Announced when the cell range changes. Default `1 cell selected` / `{rows} rows by {cols} columns selected, {rows*cols} cells`. */
+  rangeSelected: (rows: number, cols: number) => string;
+  /** Empty-table text. Default `No rows`. */
+  empty: string;
+  /** GroupBar column chip `aria-label`. Default `Group by {label}`. */
+  groupBy: (label: string) => string;
+  /** GroupBar active-grouping region `aria-label`. Default `Active grouping`. */
+  activeGrouping: string;
+  /** GroupBar empty drop zone. Default `Drag columns here to group`. */
+  groupDropHint: string;
+  /** GroupBar token `aria-label`. Default `{label} grouping, position {position} of {count}. Alt+Arrow to reorder, Delete to remove.` */
+  groupToken: (label: string, position: number, count: number) => string;
+  /** GroupBar token remove button `aria-label`. Default `Remove {label} grouping`. */
+  removeGrouping: (label: string) => string;
+  /** GroupBar clear button. Default `Clear`. */
+  clearGrouping: string;
+  /** FilterSelect empty option. Default `All`. */
+  filterAll: string;
+  /** FilterNumberRange minimum input `aria-label`. Default `{label} min`. */
+  rangeMin: (label: string) => string;
+  /** FilterNumberRange maximum input `aria-label`. Default `{label} max`. */
+  rangeMax: (label: string) => string;
+  /** Loading text. Default `Loading…`. */
+  loading: string;
+}
+/** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
+export type DataTableLabelsInput = Partial<DataTableLabels>;
 
 export interface DataTableHandle {
   sortColumn: (columnId: string, desc?: boolean) => void;
@@ -374,6 +459,7 @@ import Popover from '@rozie-ui/popover-vue';
 
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, onUpdated, provide, ref, watch } from 'vue';
 
+import { resolveLabels } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -455,6 +541,12 @@ const props = withDefaults(
      */
     pageSizeOptions?: any[];
     /**
+     * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
+     * @example
+     * <DataTable :data="rows" :labels="{ prev: 'Anterior', next: 'Siguiente' }" />
+     */
+    labels?: DataTableLabelsInput | null;
+    /**
      * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
      */
     expandable?: boolean;
@@ -511,7 +603,7 @@ const props = withDefaults(
      */
     autoMeasure?: boolean;
   }>(),
-  { columns: () => [], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, disableToolbar: false, disableColumnMenu: false, disablePager: false, pageSizeOptions: () => [10, 25, 50, 100], expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }
+  { columns: () => [], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, disableToolbar: false, disableColumnMenu: false, disablePager: false, pageSizeOptions: () => [10, 25, 50, 100], labels: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }
 );
 
 const __rozieVm = getCurrentInstance()!;
@@ -1024,6 +1116,9 @@ const syncHoldActive = (st: any) => {
 // non-grouping path → byte-identical-off (the `expanded` slice resolves to $data.expandedDefault
 // exactly as before, both for the plain table AND the expandable-rows feature).
 let expandedTouched = false;
+// Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
+// the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
+const labelsFor = () => resolveLabels(props.labels);
 // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
 // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
 // the expanded auto-default below tracks the live grouping state on every target.
@@ -3127,13 +3222,13 @@ const buildSortFilterAnnounce = () => {
   announceState.globalFilter = nextGlobalFilter;
   if (sortChanged) {
     const active = nextSorting && nextSorting.length ? nextSorting[0] : null;
-    if (!active) return 'Sorting cleared';
+    if (!active) return labelsFor().sortCleared;
     const rawLabel = headerLabel(active.id);
     const label = typeof rawLabel === 'string' && rawLabel ? rawLabel : active.id;
-    return 'Sorted by ' + label + ', ' + (active.desc ? 'descending' : 'ascending');
+    return labelsFor().sorted(label, !!active.desc);
   }
   if (filterChanged) {
-    return totalRowCount() + ' results';
+    return labelsFor().filterResults(totalRowCount());
   }
   return '';
 };
@@ -5939,10 +6034,7 @@ const rangeSummary = (anchor: any, focus: any) => {
   if (!anchor || !focus) return '';
   const rows = Math.abs(focus.rowIndex - anchor.rowIndex) + 1;
   const cols = Math.abs(focus.colIndex - anchor.colIndex) + 1;
-  if (rows === 1 && cols === 1) return '1 cell selected';
-  const rowPart = rows + (rows === 1 ? ' row' : ' rows');
-  const colPart = cols + (cols === 1 ? ' column' : ' columns');
-  return rowPart + ' by ' + colPart + ' selected, ' + rows * cols + ' cells';
+  return labelsFor().rangeSelected(rows, cols);
 };
 // 1.0 surface freeze §1: callers pass the PAGE-RELATIVE stored corners; the payload carries the
 // ABSOLUTE display-order row index (the same space getSelectedRange reports).
@@ -6275,13 +6367,14 @@ const copyRange = () => {
 // running fresh array (replaceRowValue) and record the committed cell. After the walk: ONE
 // writeData (the single r-model:data write), ONE cell-edit-commit per COMMITTED cell, and the
 // N-of-M aria-live announce. Returns { wrote, total }.
-// B-09 — `verb` names the OPERATION in the aria-live summary. This funnel serves paste, cut,
-// range-delete AND fill, so hardcoding "pasted" made a Cut announce "3 of 3 cells pasted" and a
-// Delete announce the same — actively wrong for a screen-reader user, who has no other signal
-// that the destructive operation they invoked actually happened. Defaults to 'pasted' so the
-// paste path's wording is unchanged.
-const applyGridToRange = (grid: any, originRow: any, originCol: any, verb: any) => {
-  const opVerb = typeof verb === 'string' && verb !== '' ? verb : 'pasted';
+// B-09 — `op` names the OPERATION in the aria-live summary. This funnel serves paste, cut,
+// range-delete, fill AND the column update, so hardcoding "pasted" made a Cut announce "3 of 3
+// cells pasted" and a Delete announce the same — actively wrong for a screen-reader user, who has
+// no other signal that the destructive operation they invoked actually happened. `op` is one of
+// 'paste' | 'cut' | 'clear' | 'fill' | 'update' (DataTableCellsChangedOp) and is handed to
+// labels.cellsChanged / labels.noCellsChanged (surface freeze §5); defaults to 'paste'.
+const applyGridToRange = (grid: any, originRow: any, originCol: any, op: any) => {
+  const opName = op || 'paste';
   const maxRow = bodyRowCount() - 1;
   const maxCol = visibleColCount() - 1;
   if (maxRow < 0 || maxCol < 0) return {
@@ -6388,7 +6481,7 @@ const applyGridToRange = (grid: any, originRow: any, originCol: any, verb: any) 
   // WR-02: announce the N-of-M summary only when at least one cell was written. When the paste
   // targeted real cells but every one was skipped (validation-failed / non-editable), announce a
   // distinct validation-failed message instead of a misleading "0 of M cells pasted".
-  if (applied > 0) announce(applied + ' of ' + total + ' cells ' + opVerb);else if (total > 0) announce('No cells ' + opVerb + ' — ' + total + ' cells were invalid or read-only');
+  if (applied > 0) announce(labelsFor().cellsChanged(applied, total, opName));else if (total > 0) announce(labelsFor().noCellsChanged(total, opName));
   // `wrote` stays the ANNOUNCED count (targets satisfied), not the written one, so every
   // existing caller and assertion keeps its meaning; `changed` is the new, narrower number.
   return {
@@ -6453,7 +6546,7 @@ const pasteRange = () => {
       // C3: tile the clipboard block to fill the destination range (single→range fill,
       // smaller-tiles-into-larger); a clipboard larger than the box pastes its full block.
       const tiled = tileGridToBox(grid, destBox);
-      applyGridToRange(tiled, anchorRow, anchorCol, 'pasted');
+      applyGridToRange(tiled, anchorRow, anchorCol, 'paste');
     } catch (err: any) {
       console.error('[rozie-data-table] paste failed: a row accessor, the data model setter or other ' + 'consumer code threw. The paste was abandoned.', err);
     }
@@ -6515,7 +6608,7 @@ const clearActiveRange = () => {
     for (let c = c0; c <= c1; c++) cols.push('');
     grid.push(cols);
   }
-  applyGridToRange(grid, r0, c0, 'cleared');
+  applyGridToRange(grid, r0, c0, 'clear');
 };
 // fillRange(sourceBox): drag-fill (D-04 — VALUE-COPY ONLY, no series detection). B7: the fill
 // SOURCE is the PRE-DRAG rectangle (`sourceBox`, captured at pointerdown before the drag grew
@@ -6569,7 +6662,7 @@ const fillRange = (sourceBox: any, endCell: any) => {
     }
     grid.push(cols);
   }
-  applyGridToRange(grid, box.r0, box.c0, 'filled');
+  applyGridToRange(grid, box.r0, box.c0, 'fill');
 };
 // ══ Range fill (Ctrl/Cmd+Enter from an editor; Space on a checkbox range) ════════════════
 // rangeSize(): how many cells a range fill would write — the range's rows in the ACTIVE
@@ -6585,7 +6678,7 @@ const fillActiveColumn = (value: any) => {
   const t = fillTargets();
   const grid = [];
   for (let i = 0; i < t.size; i++) grid.push([value]);
-  return applyGridToRange(grid, t.top, t.col, 'updated');
+  return applyGridToRange(grid, t.top, t.col, 'update');
 };
 // onFillHandlePointerDown: begin a fill-handle drag (req-8 / D-04). The handle sits on the
 // range's bottom-right cell; a pointer drag extends the range (reusing setRangeFocus off the
@@ -6975,11 +7068,11 @@ const runValidator = (colId: any, value: any, row: any) => {
   try {
     r = v(value, row);
   } catch (err: any) {
-    return 'Invalid value';
+    return labelsFor().invalidValue;
   }
   if (r === true) return true;
   if (typeof r === 'string') return r;
-  return 'Invalid value';
+  return labelsFor().invalidValue;
 };
 // setInvalid: record the current validation error (drives the aria-live region +
 // :aria-invalid wired in Task 3). Empty string clears it.

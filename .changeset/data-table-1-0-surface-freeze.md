@@ -354,6 +354,70 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
     </template>
   </DataTable>
   ```
+- A `labels` prop replaces the text the table renders on its own: the search box, the Columns menu, header menu items, button and checkbox names, the pager, and the screen-reader announcements. Pass any subset; keys you leave out (or set to `null`) keep the English default. Text that carries a number or a name is a function, so a translation can change the word order. Swapping the `labels` object updates the text in place, without remounting the table. Text inside your own slots (a filled `#toolbar` or `#pager`, `#cell`, …) is yours and is not touched. There are no bundled locale packs.
+
+  The types `DataTableLabels` (every key), `DataTableLabelsInput` (`Partial<DataTableLabels>`, the prop's type) and `DataTableCellsChangedOp` are exported from every package. Define the object in your script and bind it: Angular templates reject inline arrow functions.
+
+  ```vue
+  <script setup>
+  const labels = {
+    search: 'Buscar en la tabla',
+    columns: 'Columnas',
+    prev: 'Anterior',
+    next: 'Siguiente',
+    pageStatus: (page, pageCount) => `Página ${page} de ${pageCount}`,
+    sorted: (label, desc) => `Ordenado por ${label}, ${desc ? 'descendente' : 'ascendente'}`,
+  }
+  </script>
+
+  <template>
+    <DataTable :data="rows" :labels="labels" />
+  </template>
+  ```
+
+  On React it is the `labels` prop: `<DataTable data={rows} labels={labels} />`.
+
+  The keys, with their English defaults:
+
+  | Key | Type | English default |
+  | --- | --- | --- |
+  | `search` | string | `Search table` (search box name) |
+  | `columns` | string | `Columns` (Columns menu button) |
+  | `toggleColumns` | string | `Toggle columns` (Columns menu name) |
+  | `columnOptions` | `(label) => string` | `Column options for {label}` (header ⋯ button) |
+  | `pinStart` | string | `Pin left` |
+  | `pinEnd` | string | `Pin right` |
+  | `unpin` | string | `Unpin` |
+  | `hideColumn` | string | `Hide column` |
+  | `resizeColumn` | `(label) => string` | `Resize {label}` |
+  | `filterColumn` | `(label) => string` | `Filter {label}` |
+  | `selectRow` | string | `Select row` |
+  | `selectAllRows` | string | `Select all rows` |
+  | `expandRow` / `collapseRow` | string | `Expand row` / `Collapse row` |
+  | `expandGroup` / `collapseGroup` | string | `Expand group` / `Collapse group` |
+  | `pagination` | string | `Pagination` (pager name) |
+  | `prev` / `next` | string | `Prev` / `Next` |
+  | `rowsPerPage` | string | `Rows per page` |
+  | `pageStatus` | `(page, pageCount) => string` | `Page {page} of {pageCount}` (`page` is 1-based) |
+  | `sorted` | `(label, desc) => string` | `Sorted by {label}, ascending` / `descending` |
+  | `sortCleared` | string | `Sorting cleared` |
+  | `filterResults` | `(count) => string` | `{count} results` |
+  | `cellsChanged` | `(applied, total, op) => string` | `{applied} of {total} cells pasted` (`cut`, `cleared`, `filled`, `updated`) |
+  | `noCellsChanged` | `(total, op) => string` | `No cells pasted — {total} cells were invalid or read-only` (same verbs) |
+  | `invalidValue` | string | `Invalid value` (when a validator throws or rejects without a message) |
+  | `rangeSelected` | `(rows, cols) => string` | `1 cell selected` / `{rows} rows by {cols} columns selected, {rows*cols} cells` (singular `row` / `column` for 1) |
+  | `empty` | string | `No rows` |
+  | `groupBy` | `(label) => string` | `Group by {label}` (GroupBar column chip) |
+  | `activeGrouping` | string | `Active grouping` (GroupBar) |
+  | `groupDropHint` | string | `Drag columns here to group` (GroupBar) |
+  | `groupToken` | `(label, position, count) => string` | `{label} grouping, position {position} of {count}. Alt+Arrow to reorder, Delete to remove.` (GroupBar) |
+  | `removeGrouping` | `(label) => string` | `Remove {label} grouping` (GroupBar) |
+  | `clearGrouping` | string | `Clear` (GroupBar) |
+  | `filterAll` | string | `All` (FilterSelect empty option) |
+  | `rangeMin` / `rangeMax` | `(label) => string` | `{label} min` / `{label} max` (FilterNumberRange) |
+  | `loading` | string | `Loading…` |
+
+  `op` (type `DataTableCellsChangedOp`) is `'paste'` (Ctrl+V), `'cut'` (Ctrl+X), `'clear'` (Delete on a range), `'fill'` (dragging the fill handle) or `'update'` (a range fill: Ctrl/Cmd+Enter from an editor, an editor's `commit(value, { toRange: true })`, or Space on a checkbox cell with a range selected). `pinStart` / `pinEnd` are named for the start/end pinning planned after 1.0, so the key names will not change then.
 
 ## Changed
 

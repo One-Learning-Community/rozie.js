@@ -1,0 +1,105 @@
+<!--
+  DataTableLabelsDemo.rozie — 1.0 surface freeze §5 fixture (the `labels` prop).
+
+  One table bound to `:labels="$data.labels"`. It mounts with `labels` null (the English
+  defaults). `ctl-es` swaps in a Spanish object, `ctl-alt` a second, different object, and
+  `ctl-none` goes back to null. The objects are partial: keys they leave out keep English.
+  The swap must update the text in place (no remount) — the spec captures a DOM node before a
+  swap and checks it is still connected after.
+
+  `call-sort-score` / `call-clear-sort` drive the sort through the handle so the sort/filter
+  live region speaks (`labels.sorted` / `labels.sortCleared`).
+  The label objects live in the script (Angular templates reject inline arrow functions).
+  Read back by data-table-labels.spec.ts. Static data, no clock.
+-->
+
+<rozie name="DataTableLabelsDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [
+    { id: 1, name: 'Alpha', score: 12 },
+    { id: 2, name: 'Beta', score: 7 },
+    { id: 3, name: 'Gamma', score: 31 },
+    { id: 4, name: 'Delta', score: 4 },
+    { id: 5, name: 'Epsilon', score: 18 },
+    { id: 6, name: 'Zeta', score: 22 },
+    { id: 7, name: 'Eta', score: 9 },
+    { id: 8, name: 'Theta', score: 15 },
+    { id: 9, name: 'Iota', score: 27 },
+    { id: 10, name: 'Kappa', score: 3 },
+    { id: 11, name: 'Lambda', score: 11 },
+    { id: 12, name: 'Mu', score: 20 },
+  ],
+  cols: [
+    { id: 'name', header: 'Name' },
+    { id: 'score', header: 'Score' },
+  ],
+  labels: null,
+}
+</data>
+
+<script>
+const spanish = {
+  search: 'Buscar en la tabla',
+  columns: 'Columnas',
+  toggleColumns: 'Mostrar columnas',
+  columnOptions: (label) => 'Opciones de ' + label,
+  resizeColumn: (label) => 'Redimensionar ' + label,
+  hideColumn: 'Ocultar columna',
+  selectRow: 'Seleccionar fila',
+  selectAllRows: 'Seleccionar todas las filas',
+  pagination: 'Paginación',
+  prev: 'Anterior',
+  next: 'Siguiente',
+  rowsPerPage: 'Filas por página',
+  pageStatus: (page, pageCount) => 'Página ' + page + ' de ' + pageCount,
+  sorted: (label, desc) => 'Ordenado por ' + label + (desc ? ', descendente' : ', ascendente'),
+  sortCleared: 'Orden quitado',
+}
+const second = {
+  search: 'Filter rows',
+  columns: 'Fields',
+  prev: 'Back',
+  next: 'Forward',
+  pageStatus: (page, pageCount) => page + '/' + pageCount,
+  sorted: (label, desc) => label + (desc ? ' high to low' : ' low to high'),
+}
+const useSpanish = () => { $data.labels = spanish }
+const useSecond = () => { $data.labels = second }
+const useNone = () => { $data.labels = null }
+const callSortScore = () => { $refs.tbl.sortColumn('score', true) }
+const callClearSort = () => { $refs.tbl.clearSorting() }
+</script>
+
+<template>
+<div class="dt-labels-demo">
+  <div class="controls">
+    <button type="button" data-testid="ctl-es" @click="useSpanish">Spanish</button>
+    <button type="button" data-testid="ctl-alt" @click="useSecond">Second</button>
+    <button type="button" data-testid="ctl-none" @click="useNone">None</button>
+    <button type="button" data-testid="call-sort-score" @click="callSortScore">sort score desc</button>
+    <button type="button" data-testid="call-clear-sort" @click="callClearSort">clear sort</button>
+  </div>
+  <DataTable
+    ref="tbl"
+    :data="$data.rows"
+    :columns="$data.cols"
+    selectionMode="multiple"
+    :labels="$data.labels"
+  />
+</div>
+</template>
+
+<style>
+.dt-labels-demo { font-family: system-ui, sans-serif; padding: 1rem; width: 560px; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; font-size: 0.8125rem; }
+</style>
+
+</rozie>

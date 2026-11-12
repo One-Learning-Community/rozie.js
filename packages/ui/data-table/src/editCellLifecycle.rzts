@@ -88,11 +88,11 @@ const runValidator = (colId, value, row) => {
   try {
     r = v(value, row)
   } catch (err) {
-    return 'Invalid value'
+    return labelsFor().invalidValue
   }
   if (r === true) return true
   if (typeof r === 'string') return r
-  return 'Invalid value'
+  return labelsFor().invalidValue
 }
 
 // setInvalid: record the current validation error (drives the aria-live region +

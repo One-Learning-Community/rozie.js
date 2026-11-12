@@ -101,6 +101,91 @@ export interface DataTablePagerSlotContext {
   setPage(i: number): void;
   setPageSize(n: number): void;
 }
+/** The write a `cellsChanged` / `noCellsChanged` announcement reports: `paste` (Ctrl+V), `cut` (Ctrl+X), `clear` (Delete on a range), `fill` (dragging the fill handle) or `update` (a range fill: Ctrl/Cmd+Enter from an editor, `commit(value, { toRange: true })`, or Space on a checkbox cell with a range). */
+export type DataTableCellsChangedOp = 'paste' | 'cut' | 'clear' | 'fill' | 'update';
+/** Every piece of text the table renders on its own. Pass any subset as the `labels` prop; missing keys keep the English default. Static text is a string; text with a number or a name is a function, so a translation can change the word order. */
+export interface DataTableLabels {
+  /** Search box `aria-label`. Default `Search table`. */
+  search: string;
+  /** Columns menu button. Default `Columns`. */
+  columns: string;
+  /** Columns menu `aria-label`. Default `Toggle columns`. */
+  toggleColumns: string;
+  /** Header ⋯ button `aria-label`. Default `Column options for {label}`. */
+  columnOptions: (label: string) => string;
+  /** Header menu item that pins a column to the start. Default `Pin left`. */
+  pinStart: string;
+  /** Header menu item that pins a column to the end. Default `Pin right`. */
+  pinEnd: string;
+  /** Header menu item. Default `Unpin`. */
+  unpin: string;
+  /** Header menu item. Default `Hide column`. */
+  hideColumn: string;
+  /** Resize handle `aria-label`. Default `Resize {label}`. */
+  resizeColumn: (label: string) => string;
+  /** Header filter input `aria-label`. Default `Filter {label}`. */
+  filterColumn: (label: string) => string;
+  /** Row checkbox `aria-label`. Default `Select row`. */
+  selectRow: string;
+  /** Header checkbox `aria-label`. Default `Select all rows`. */
+  selectAllRows: string;
+  /** Row expander `aria-label` (collapsed). Default `Expand row`. */
+  expandRow: string;
+  /** Row expander `aria-label` (expanded). Default `Collapse row`. */
+  collapseRow: string;
+  /** Group row toggle `aria-label` (collapsed). Default `Expand group`. */
+  expandGroup: string;
+  /** Group row toggle `aria-label` (expanded). Default `Collapse group`. */
+  collapseGroup: string;
+  /** Pager `aria-label`. Default `Pagination`. */
+  pagination: string;
+  /** Previous-page button. Default `Prev`. */
+  prev: string;
+  /** Next-page button. Default `Next`. */
+  next: string;
+  /** Rows-per-page select `aria-label`. Default `Rows per page`. */
+  rowsPerPage: string;
+  /** Pager status; `page` is 1-based. Default `Page {page} of {pageCount}`. */
+  pageStatus: (page: number, pageCount: number) => string;
+  /** Announced after a sort. Default `Sorted by {label}, ascending` / `descending`. */
+  sorted: (label: string, desc: boolean) => string;
+  /** Announced when sorting is cleared. Default `Sorting cleared`. */
+  sortCleared: string;
+  /** Announced after a filter or search change. Default `{count} results`. */
+  filterResults: (count: number) => string;
+  /** Announced after a paste, cut, clear, fill or column update. Default `{applied} of {total} cells pasted` (`cut`, `cleared`, `filled`, `updated`). */
+  cellsChanged: (applied: number, total: number, op: DataTableCellsChangedOp) => string;
+  /** Announced when no cell could be written. Default `No cells pasted — {total} cells were invalid or read-only`. */
+  noCellsChanged: (total: number, op: DataTableCellsChangedOp) => string;
+  /** Validation message when a validator throws or returns a non-string rejection. Default `Invalid value`. */
+  invalidValue: string;
+  /** Announced when the cell range changes. Default `1 cell selected` / `{rows} rows by {cols} columns selected, {rows*cols} cells`. */
+  rangeSelected: (rows: number, cols: number) => string;
+  /** Empty-table text. Default `No rows`. */
+  empty: string;
+  /** GroupBar column chip `aria-label`. Default `Group by {label}`. */
+  groupBy: (label: string) => string;
+  /** GroupBar active-grouping region `aria-label`. Default `Active grouping`. */
+  activeGrouping: string;
+  /** GroupBar empty drop zone. Default `Drag columns here to group`. */
+  groupDropHint: string;
+  /** GroupBar token `aria-label`. Default `{label} grouping, position {position} of {count}. Alt+Arrow to reorder, Delete to remove.` */
+  groupToken: (label: string, position: number, count: number) => string;
+  /** GroupBar token remove button `aria-label`. Default `Remove {label} grouping`. */
+  removeGrouping: (label: string) => string;
+  /** GroupBar clear button. Default `Clear`. */
+  clearGrouping: string;
+  /** FilterSelect empty option. Default `All`. */
+  filterAll: string;
+  /** FilterNumberRange minimum input `aria-label`. Default `{label} min`. */
+  rangeMin: (label: string) => string;
+  /** FilterNumberRange maximum input `aria-label`. Default `{label} max`. */
+  rangeMax: (label: string) => string;
+  /** Loading text. Default `Loading…`. */
+  loading: string;
+}
+/** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
+export type DataTableLabelsInput = Partial<DataTableLabels>;
 
 export interface DataTableProps {
   /**
@@ -173,6 +258,12 @@ export interface DataTableProps {
    * <DataTable data={rows} pageSizeOptions={[5, 20, 50]} />
    */
   pageSizeOptions?: unknown[];
+  /**
+   * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
+   * @example
+   * <DataTable data={rows} labels={{ prev: 'Anterior', next: 'Siguiente' }} />
+   */
+  labels?: (DataTableLabelsInput) | null;
   /**
    * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
    */

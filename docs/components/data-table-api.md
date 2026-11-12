@@ -195,6 +195,21 @@ All slots live on the parent `<DataTable>` (a `<Column>` carries metadata only).
 | `editor` | `columnId, column, row, value, commit, cancel, autofocus` | Custom cell editor (a column with `editor="custom"`, or to override the built-in editor). `value` is the current draft; `commit(newValue)` validates + commits (fires `cell-edit-commit`); `cancel()` closes without saving; `column` is an opaque passthrough; `autofocus` tells the editor whether the host wants it to take initial focus (drive your input's `autofocus`/`focus()` from it). `row` is the data record — a group-header row can never enter edit, so this slot never renders on one (0.3.2). Pair it with the [drop-in editor components](/components/data-table-editing#drop-in-editor-components). The React render-prop edge (documented divergence). |
 | `editor-<columnId>` | `columnId, column, row, value, commit, cancel, autofocus` | **Family fill** — a static per-column override of `editor`. **Requires the column to declare `editor="custom"`**, the same gate as `editor` itself. See [Per-column slot families](/components/data-table-columns#per-column-slot-families). |
 
+## Labels (translating the built-in text)
+
+The `labels` prop replaces the text the table renders on its own: the search box, the Columns menu, header menu items, button and checkbox names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels`; keys you leave out (or set to `null`) keep the English default. Text with a number or a name is a function, so a translation can change the word order. Swapping the object updates the text in place without remounting. Text inside your own slots is yours.
+
+```ts
+const labels = {
+  prev: 'Anterior',
+  next: 'Siguiente',
+  pageStatus: (page, pageCount) => `Página ${page} de ${pageCount}`,
+  sorted: (label, desc) => `Ordenado por ${label}, ${desc ? 'descendente' : 'ascendente'}`,
+}
+```
+
+Bind it with `:labels="labels"` (`labels={labels}` on React). Define the object in your script: Angular templates reject inline arrow functions. Every key is documented on the exported `DataTableLabels` type; the prop's type is `DataTableLabelsInput` (`Partial<DataTableLabels>`).
+
 ## See also
 
 - [Columns](/components/data-table-columns) — the `<Column>` attribute reference and cell/header rendering.

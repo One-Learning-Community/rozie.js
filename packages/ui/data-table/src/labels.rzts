@@ -1,0 +1,11 @@
+// ── Built-in text (1.0 surface freeze §5) ──────────────────────────────────────────────────
+// labelsFor(): the `labels` prop merged over the English defaults (helpers/labels.ts). Every
+// string the table renders on its own — template text, aria-labels and the live-region
+// announcements — reads through here. It re-reads `$props.labels` on each call (no cache), so a
+// swapped labels object takes effect on the next render or announcement without a remount, and
+// the template reads register the prop as a dependency on every target.
+import { resolveLabels } from './helpers/labels'
+
+const labelsFor = () => resolveLabels($props.labels)
+
+export { labelsFor }

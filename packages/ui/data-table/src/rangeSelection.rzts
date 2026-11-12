@@ -60,10 +60,7 @@ const rangeSummary = (anchor, focus) => {
   if (!anchor || !focus) return ''
   const rows = Math.abs(focus.rowIndex - anchor.rowIndex) + 1
   const cols = Math.abs(focus.colIndex - anchor.colIndex) + 1
-  if (rows === 1 && cols === 1) return '1 cell selected'
-  const rowPart = rows + (rows === 1 ? ' row' : ' rows')
-  const colPart = cols + (cols === 1 ? ' column' : ' columns')
-  return rowPart + ' by ' + colPart + ' selected, ' + (rows * cols) + ' cells'
+  return labelsFor().rangeSelected(rows, cols)
 }
 // 1.0 surface freeze §1: callers pass the PAGE-RELATIVE stored corners; the payload carries the
 // ABSOLUTE display-order row index (the same space getSelectedRange reports).

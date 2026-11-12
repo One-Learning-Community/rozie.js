@@ -142,6 +142,91 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
 export interface DataTableToolbarSlotContext { globalFilter: string; setGlobalFilter(v: string): void; columns: Array<{ id: string; label: string; visible: boolean; hideable: boolean }>; toggleColumn(columnId: string): void }
 /** The `#pager` slot context. `pageIndex` is 0-based. `pageSizeOptions` is the rows-per-page list the built-in select offers (the current size included). `prev`/`next`/`setPage`/`setPageSize` act like the built-in pager controls. */
 export interface DataTablePagerSlotContext { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev(): void; next(): void; setPage(i: number): void; setPageSize(n: number): void }
+/** The write a `cellsChanged` / `noCellsChanged` announcement reports: `paste` (Ctrl+V), `cut` (Ctrl+X), `clear` (Delete on a range), `fill` (dragging the fill handle) or `update` (a range fill: Ctrl/Cmd+Enter from an editor, `commit(value, { toRange: true })`, or Space on a checkbox cell with a range). */
+export type DataTableCellsChangedOp = 'paste' | 'cut' | 'clear' | 'fill' | 'update'
+/** Every piece of text the table renders on its own. Pass any subset as the `labels` prop; missing keys keep the English default. Static text is a string; text with a number or a name is a function, so a translation can change the word order. */
+export interface DataTableLabels {
+  /** Search box `aria-label`. Default `Search table`. */
+  search: string
+  /** Columns menu button. Default `Columns`. */
+  columns: string
+  /** Columns menu `aria-label`. Default `Toggle columns`. */
+  toggleColumns: string
+  /** Header ⋯ button `aria-label`. Default `Column options for {label}`. */
+  columnOptions: (label: string) => string
+  /** Header menu item that pins a column to the start. Default `Pin left`. */
+  pinStart: string
+  /** Header menu item that pins a column to the end. Default `Pin right`. */
+  pinEnd: string
+  /** Header menu item. Default `Unpin`. */
+  unpin: string
+  /** Header menu item. Default `Hide column`. */
+  hideColumn: string
+  /** Resize handle `aria-label`. Default `Resize {label}`. */
+  resizeColumn: (label: string) => string
+  /** Header filter input `aria-label`. Default `Filter {label}`. */
+  filterColumn: (label: string) => string
+  /** Row checkbox `aria-label`. Default `Select row`. */
+  selectRow: string
+  /** Header checkbox `aria-label`. Default `Select all rows`. */
+  selectAllRows: string
+  /** Row expander `aria-label` (collapsed). Default `Expand row`. */
+  expandRow: string
+  /** Row expander `aria-label` (expanded). Default `Collapse row`. */
+  collapseRow: string
+  /** Group row toggle `aria-label` (collapsed). Default `Expand group`. */
+  expandGroup: string
+  /** Group row toggle `aria-label` (expanded). Default `Collapse group`. */
+  collapseGroup: string
+  /** Pager `aria-label`. Default `Pagination`. */
+  pagination: string
+  /** Previous-page button. Default `Prev`. */
+  prev: string
+  /** Next-page button. Default `Next`. */
+  next: string
+  /** Rows-per-page select `aria-label`. Default `Rows per page`. */
+  rowsPerPage: string
+  /** Pager status; `page` is 1-based. Default `Page {page} of {pageCount}`. */
+  pageStatus: (page: number, pageCount: number) => string
+  /** Announced after a sort. Default `Sorted by {label}, ascending` / `descending`. */
+  sorted: (label: string, desc: boolean) => string
+  /** Announced when sorting is cleared. Default `Sorting cleared`. */
+  sortCleared: string
+  /** Announced after a filter or search change. Default `{count} results`. */
+  filterResults: (count: number) => string
+  /** Announced after a paste, cut, clear, fill or column update. Default `{applied} of {total} cells pasted` (`cut`, `cleared`, `filled`, `updated`). */
+  cellsChanged: (applied: number, total: number, op: DataTableCellsChangedOp) => string
+  /** Announced when no cell could be written. Default `No cells pasted — {total} cells were invalid or read-only`. */
+  noCellsChanged: (total: number, op: DataTableCellsChangedOp) => string
+  /** Validation message when a validator throws or returns a non-string rejection. Default `Invalid value`. */
+  invalidValue: string
+  /** Announced when the cell range changes. Default `1 cell selected` / `{rows} rows by {cols} columns selected, {rows*cols} cells`. */
+  rangeSelected: (rows: number, cols: number) => string
+  /** Empty-table text. Default `No rows`. */
+  empty: string
+  /** GroupBar column chip `aria-label`. Default `Group by {label}`. */
+  groupBy: (label: string) => string
+  /** GroupBar active-grouping region `aria-label`. Default `Active grouping`. */
+  activeGrouping: string
+  /** GroupBar empty drop zone. Default `Drag columns here to group`. */
+  groupDropHint: string
+  /** GroupBar token `aria-label`. Default `{label} grouping, position {position} of {count}. Alt+Arrow to reorder, Delete to remove.` */
+  groupToken: (label: string, position: number, count: number) => string
+  /** GroupBar token remove button `aria-label`. Default `Remove {label} grouping`. */
+  removeGrouping: (label: string) => string
+  /** GroupBar clear button. Default `Clear`. */
+  clearGrouping: string
+  /** FilterSelect empty option. Default `All`. */
+  filterAll: string
+  /** FilterNumberRange minimum input `aria-label`. Default `{label} min`. */
+  rangeMin: (label: string) => string
+  /** FilterNumberRange maximum input `aria-label`. Default `{label} max`. */
+  rangeMax: (label: string) => string
+  /** Loading text. Default `Loading…`. */
+  loading: string
+}
+/** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
+export type DataTableLabelsInput = Partial<DataTableLabels>
 </types>
 
 <props>
@@ -326,6 +411,15 @@ export interface DataTablePagerSlotContext { pageIndex: number; pageCount: numbe
       description:
         'The choices in the rows-per-page select, as positive whole numbers. Default `[10, 25, 50, 100]`. If the current page size is not in the list it is added, and the list is shown in ascending order.',
       example: '<DataTable :data="rows" :pageSizeOptions="[5, 20, 50]" />',
+    },
+  },
+  labels: {
+    type: DataTableLabelsInput,
+    default: null,
+    docs: {
+      description:
+        'Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).',
+      example: '<DataTable :data="rows" :labels="{ prev: \'Anterior\', next: \'Siguiente\' }" />',
     },
   },
 
@@ -1175,6 +1269,10 @@ const syncHoldActive = (st) => {
 // exactly as before, both for the plain table AND the expandable-rows feature).
 let expandedTouched = false
 
+// Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
+// the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
+import { labelsFor } from './labels.rzts'
+
 import { groupingActiveDefault, seedColumnPinning, currentState, currentData } from './stateAssembly.rzts'
 
 import { isSafeKey, wrapAggregationFn, columnDefs, defIndex, SELECT_COL_ID, EXPANDER_COL_ID, selectionEnabled, tableColumns } from './columnBuilders.rzts'
@@ -1268,13 +1366,13 @@ const buildSortFilterAnnounce = () => {
   announceState.globalFilter = nextGlobalFilter
   if (sortChanged) {
     const active = (nextSorting && nextSorting.length) ? nextSorting[0] : null
-    if (!active) return 'Sorting cleared'
+    if (!active) return labelsFor().sortCleared
     const rawLabel = headerLabel(active.id)
     const label = (typeof rawLabel === 'string' && rawLabel) ? rawLabel : active.id
-    return 'Sorted by ' + label + ', ' + (active.desc ? 'descending' : 'ascending')
+    return labelsFor().sorted(label, !!active.desc)
   }
   if (filterChanged) {
-    return totalRowCount() + ' results'
+    return labelsFor().filterResults(totalRowCount())
   }
   return ''
 }
@@ -2559,7 +2657,7 @@ $expose({
     class="rdt-global-filter"
     type="text"
     role="searchbox"
-    aria-label="Search table"
+    :aria-label="labelsFor().search"
     :value="globalFilterValue()"
     @input="onGlobalFilterInput($event)"
   />
@@ -2567,8 +2665,8 @@ $expose({
        (keyboard-reachable, no JS open-state) with one checkbox per leaf column. Toggling
        a checkbox drives table-core's column.toggleVisibility → visibility-change. -->
   <details class="rdt-colvis" r-if="!$props.disableColumnMenu && hideableLeafColumns().length">
-    <summary class="rdt-colvis-summary">Columns</summary>
-    <div class="rdt-colvis-menu" role="group" aria-label="Toggle columns">
+    <summary class="rdt-colvis-summary">{{ labelsFor().columns }}</summary>
+    <div class="rdt-colvis-menu" role="group" :aria-label="labelsFor().toggleColumns">
       <label
         class="rdt-colvis-item"
         r-for="lc in hideableLeafColumns()"
@@ -2692,7 +2790,7 @@ $expose({
               r-if="$props.selectionMode === 'multiple'"
               class="rdt-select-all"
               type="checkbox"
-              aria-label="Select all rows"
+              :aria-label="labelsFor().selectAllRows"
               :checked="isAllRowsSelected()"
               @change="onToggleAllRows($event)"
             />
@@ -2782,7 +2880,7 @@ $expose({
               <button
                 type="button"
                 class="rdt-col-menu-trigger"
-                :aria-label="'Column options for ' + headerLabel(wh.header.column.id)"
+                :aria-label="labelsFor().columnOptions(headerLabel(wh.header.column.id))"
               >⋯</button>
             </template>
             <div class="rdt-col-menu" role="menu">
@@ -2793,7 +2891,7 @@ $expose({
                 class="rdt-col-menu-item"
                 :aria-pressed="columnPinSide(wh.header.column.id) === 'left'"
                 @click="onPinColumn(wh.header.column.id, 'left', $event)"
-              >Pin left</button>
+              >{{ labelsFor().pinStart }}</button>
               <button
                 r-if="columnCanPin(wh.header.column.id)"
                 type="button"
@@ -2801,7 +2899,7 @@ $expose({
                 class="rdt-col-menu-item"
                 :aria-pressed="columnPinSide(wh.header.column.id) === 'right'"
                 @click="onPinColumn(wh.header.column.id, 'right', $event)"
-              >Pin right</button>
+              >{{ labelsFor().pinEnd }}</button>
               <button
                 r-if="columnCanPin(wh.header.column.id)"
                 type="button"
@@ -2809,7 +2907,7 @@ $expose({
                 class="rdt-col-menu-item"
                 :aria-pressed="!columnPinSide(wh.header.column.id)"
                 @click="onPinColumn(wh.header.column.id, false, $event)"
-              >Unpin</button>
+              >{{ labelsFor().unpin }}</button>
               <hr class="rdt-col-menu-sep" r-if="columnCanPin(wh.header.column.id) && columnCanHide(wh.header.column.id)" />
               <button
                 r-if="columnCanHide(wh.header.column.id)"
@@ -2817,14 +2915,14 @@ $expose({
                 role="menuitem"
                 class="rdt-col-menu-item"
                 @click="onHideColumn(wh.header.column.id, $event)"
-              >Hide column</button>
+              >{{ labelsFor().hideColumn }}</button>
             </div>
           </Popover>
           <button
             r-if="columnCanResize(wh.header.column.id)"
             type="button"
             class="rdt-resize-handle"
-            :aria-label="'Resize ' + headerLabel(wh.header.column.id)"
+            :aria-label="labelsFor().resizeColumn(headerLabel(wh.header.column.id))"
             @pointerdown="onResizeStart(wh.header.column.id, $event)"
             @touchstart="onResizeStart(wh.header.column.id, $event)"
           ><span class="rdt-resize-grip" aria-hidden="true"></span></button>
@@ -2898,7 +2996,7 @@ $expose({
                 <input
                   class="rdt-col-filter"
                   type="text"
-                  :aria-label="'Filter ' + headerLabel(wh.header.column.id)"
+                  :aria-label="labelsFor().filterColumn(headerLabel(wh.header.column.id))"
                   :value="columnFilterValue(wh.header.column.id)"
                   @input="onColumnFilterInput(wh.header.column.id, $event)"
                   @click="stopEvent($event)"
@@ -3008,7 +3106,7 @@ $expose({
             class="rdt-expander"
             data-expander
             :aria-expanded="!!rowIsExpanded(wr.row)"
-            :aria-label="rowIsExpanded(wr.row) ? 'Collapse row' : 'Expand row'"
+            :aria-label="rowIsExpanded(wr.row) ? labelsFor().collapseRow : labelsFor().expandRow"
             @click="onToggleExpand(wr.row, $event)"
           >{{ rowIsExpanded(wr.row) ? '▾' : '▸' }}</button>
         </span>
@@ -3023,7 +3121,7 @@ $expose({
             <input
               class="rdt-select-row"
               type="checkbox"
-              aria-label="Select row"
+              :aria-label="labelsFor().selectRow"
               :checked="rowIsSelected(wr.row)"
               @change="onToggleRow(wr.row, $event)"
             />
@@ -3039,7 +3137,7 @@ $expose({
             class="rdt-expander rdt-group-toggle"
             data-expander
             :aria-expanded="!!rowIsExpanded(wr.row)"
-            :aria-label="rowIsExpanded(wr.row) ? 'Collapse group' : 'Expand group'"
+            :aria-label="rowIsExpanded(wr.row) ? labelsFor().collapseGroup : labelsFor().expandGroup"
             @click="onToggleExpand(wr.row, $event)"
           >{{ rowIsExpanded(wr.row) ? '▾' : '▸' }}</button>
           <span class="rdt-group-value">
@@ -3318,7 +3416,7 @@ $expose({
               r-if="$props.selectionMode === 'multiple'"
               class="rdt-select-all"
               type="checkbox"
-              aria-label="Select all rows"
+              :aria-label="labelsFor().selectAllRows"
               :checked="isAllRowsSelected()"
               @change="onToggleAllRows($event)"
             />
@@ -3403,7 +3501,7 @@ $expose({
               <button
                 type="button"
                 class="rdt-col-menu-trigger"
-                :aria-label="'Column options for ' + headerLabel(header.column.id)"
+                :aria-label="labelsFor().columnOptions(headerLabel(header.column.id))"
               >⋯</button>
             </template>
             <div class="rdt-col-menu" role="menu">
@@ -3414,7 +3512,7 @@ $expose({
                 class="rdt-col-menu-item"
                 :aria-pressed="columnPinSide(header.column.id) === 'left'"
                 @click="onPinColumn(header.column.id, 'left', $event)"
-              >Pin left</button>
+              >{{ labelsFor().pinStart }}</button>
               <button
                 r-if="columnCanPin(header.column.id)"
                 type="button"
@@ -3422,7 +3520,7 @@ $expose({
                 class="rdt-col-menu-item"
                 :aria-pressed="columnPinSide(header.column.id) === 'right'"
                 @click="onPinColumn(header.column.id, 'right', $event)"
-              >Pin right</button>
+              >{{ labelsFor().pinEnd }}</button>
               <button
                 r-if="columnCanPin(header.column.id)"
                 type="button"
@@ -3430,7 +3528,7 @@ $expose({
                 class="rdt-col-menu-item"
                 :aria-pressed="!columnPinSide(header.column.id)"
                 @click="onPinColumn(header.column.id, false, $event)"
-              >Unpin</button>
+              >{{ labelsFor().unpin }}</button>
               <hr class="rdt-col-menu-sep" r-if="columnCanPin(header.column.id) && columnCanHide(header.column.id)" />
               <button
                 r-if="columnCanHide(header.column.id)"
@@ -3438,7 +3536,7 @@ $expose({
                 role="menuitem"
                 class="rdt-col-menu-item"
                 @click="onHideColumn(header.column.id, $event)"
-              >Hide column</button>
+              >{{ labelsFor().hideColumn }}</button>
             </div>
           </Popover>
           <!-- Resize handle (req-9) — a keyboard-reachable button positioned at the
@@ -3450,7 +3548,7 @@ $expose({
             r-if="columnCanResize(header.column.id)"
             type="button"
             class="rdt-resize-handle"
-            :aria-label="'Resize ' + headerLabel(header.column.id)"
+            :aria-label="labelsFor().resizeColumn(headerLabel(header.column.id))"
             @pointerdown="onResizeStart(header.column.id, $event)"
             @touchstart="onResizeStart(header.column.id, $event)"
           ><span class="rdt-resize-grip" aria-hidden="true"></span></button>
@@ -3496,7 +3594,7 @@ $expose({
                 <input
                   class="rdt-col-filter"
                   type="text"
-                  :aria-label="'Filter ' + headerLabel(header.column.id)"
+                  :aria-label="labelsFor().filterColumn(headerLabel(header.column.id))"
                   :value="columnFilterValue(header.column.id)"
                   @input="onColumnFilterInput(header.column.id, $event)"
                   @click="stopEvent($event)"
@@ -3556,7 +3654,7 @@ $expose({
             class="rdt-expander"
             data-expander
             :aria-expanded="!!rowIsExpanded(row)"
-            :aria-label="rowIsExpanded(row) ? 'Collapse row' : 'Expand row'"
+            :aria-label="rowIsExpanded(row) ? labelsFor().collapseRow : labelsFor().expandRow"
             @click="onToggleExpand(row, $event)"
           >{{ rowIsExpanded(row) ? '▾' : '▸' }}</button>
         </span>
@@ -3580,7 +3678,7 @@ $expose({
             <input
               class="rdt-select-row"
               type="checkbox"
-              aria-label="Select row"
+              :aria-label="labelsFor().selectRow"
               :checked="rowIsSelected(row)"
               @change="onToggleRow(row, $event)"
             />
@@ -3599,7 +3697,7 @@ $expose({
             class="rdt-expander rdt-group-toggle"
             data-expander
             :aria-expanded="!!rowIsExpanded(row)"
-            :aria-label="rowIsExpanded(row) ? 'Collapse group' : 'Expand group'"
+            :aria-label="rowIsExpanded(row) ? labelsFor().collapseGroup : labelsFor().expandGroup"
             @click="onToggleExpand(row, $event)"
           >{{ rowIsExpanded(row) ? '▾' : '▸' }}</button>
           <span class="rdt-group-value">
@@ -3819,25 +3917,25 @@ $expose({
   :setPageSize="applyPageSize"
   :param-types="{ pageIndex: 'number', pageCount: 'number', pageSize: 'number', pageSizeOptions: 'number[]', canPrev: 'boolean', canNext: 'boolean', prev: '() => void', next: '() => void', setPage: '(index: number) => void', setPageSize: '(size: number) => void' }"
 >
-<div class="rdt-pagination" role="group" aria-label="Pagination">
+<div class="rdt-pagination" role="group" :aria-label="labelsFor().pagination">
   <button
     type="button"
     class="rdt-page-btn rdt-page-prev"
     :disabled="!canPrevPage()"
     @click="onPrevPage()"
-  >Prev</button>
+  >{{ labelsFor().prev }}</button>
   <span class="rdt-page-status" aria-live="polite">
-    {{ 'Page ' + (pageIndex() + 1) + ' of ' + displayPageCount() }}
+    {{ labelsFor().pageStatus(pageIndex() + 1, displayPageCount()) }}
   </span>
   <button
     type="button"
     class="rdt-page-btn rdt-page-next"
     :disabled="!canNextPage()"
     @click="onNextPage()"
-  >Next</button>
+  >{{ labelsFor().next }}</button>
   <select
     class="rdt-page-size"
-    aria-label="Rows per page"
+    :aria-label="labelsFor().rowsPerPage"
     :value="pageSize()"
     @change="onPageSizeChange($event)"
   >

@@ -5,6 +5,7 @@ import { RozieSlotDistributor, createLitControllableProperty, rozieAttr, rozieDi
 import { ContextProvider, createContext } from '@lit/context';
 import { repeat } from 'lit/directives/repeat.js';
 import '@rozie-ui/popover-lit';
+import { resolveLabels } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -151,6 +152,91 @@ export interface DataTablePagerSlotContext {
   setPage(i: number): void;
   setPageSize(n: number): void;
 }
+/** The write a `cellsChanged` / `noCellsChanged` announcement reports: `paste` (Ctrl+V), `cut` (Ctrl+X), `clear` (Delete on a range), `fill` (dragging the fill handle) or `update` (a range fill: Ctrl/Cmd+Enter from an editor, `commit(value, { toRange: true })`, or Space on a checkbox cell with a range). */
+export type DataTableCellsChangedOp = 'paste' | 'cut' | 'clear' | 'fill' | 'update';
+/** Every piece of text the table renders on its own. Pass any subset as the `labels` prop; missing keys keep the English default. Static text is a string; text with a number or a name is a function, so a translation can change the word order. */
+export interface DataTableLabels {
+  /** Search box `aria-label`. Default `Search table`. */
+  search: string;
+  /** Columns menu button. Default `Columns`. */
+  columns: string;
+  /** Columns menu `aria-label`. Default `Toggle columns`. */
+  toggleColumns: string;
+  /** Header ⋯ button `aria-label`. Default `Column options for {label}`. */
+  columnOptions: (label: string) => string;
+  /** Header menu item that pins a column to the start. Default `Pin left`. */
+  pinStart: string;
+  /** Header menu item that pins a column to the end. Default `Pin right`. */
+  pinEnd: string;
+  /** Header menu item. Default `Unpin`. */
+  unpin: string;
+  /** Header menu item. Default `Hide column`. */
+  hideColumn: string;
+  /** Resize handle `aria-label`. Default `Resize {label}`. */
+  resizeColumn: (label: string) => string;
+  /** Header filter input `aria-label`. Default `Filter {label}`. */
+  filterColumn: (label: string) => string;
+  /** Row checkbox `aria-label`. Default `Select row`. */
+  selectRow: string;
+  /** Header checkbox `aria-label`. Default `Select all rows`. */
+  selectAllRows: string;
+  /** Row expander `aria-label` (collapsed). Default `Expand row`. */
+  expandRow: string;
+  /** Row expander `aria-label` (expanded). Default `Collapse row`. */
+  collapseRow: string;
+  /** Group row toggle `aria-label` (collapsed). Default `Expand group`. */
+  expandGroup: string;
+  /** Group row toggle `aria-label` (expanded). Default `Collapse group`. */
+  collapseGroup: string;
+  /** Pager `aria-label`. Default `Pagination`. */
+  pagination: string;
+  /** Previous-page button. Default `Prev`. */
+  prev: string;
+  /** Next-page button. Default `Next`. */
+  next: string;
+  /** Rows-per-page select `aria-label`. Default `Rows per page`. */
+  rowsPerPage: string;
+  /** Pager status; `page` is 1-based. Default `Page {page} of {pageCount}`. */
+  pageStatus: (page: number, pageCount: number) => string;
+  /** Announced after a sort. Default `Sorted by {label}, ascending` / `descending`. */
+  sorted: (label: string, desc: boolean) => string;
+  /** Announced when sorting is cleared. Default `Sorting cleared`. */
+  sortCleared: string;
+  /** Announced after a filter or search change. Default `{count} results`. */
+  filterResults: (count: number) => string;
+  /** Announced after a paste, cut, clear, fill or column update. Default `{applied} of {total} cells pasted` (`cut`, `cleared`, `filled`, `updated`). */
+  cellsChanged: (applied: number, total: number, op: DataTableCellsChangedOp) => string;
+  /** Announced when no cell could be written. Default `No cells pasted — {total} cells were invalid or read-only`. */
+  noCellsChanged: (total: number, op: DataTableCellsChangedOp) => string;
+  /** Validation message when a validator throws or returns a non-string rejection. Default `Invalid value`. */
+  invalidValue: string;
+  /** Announced when the cell range changes. Default `1 cell selected` / `{rows} rows by {cols} columns selected, {rows*cols} cells`. */
+  rangeSelected: (rows: number, cols: number) => string;
+  /** Empty-table text. Default `No rows`. */
+  empty: string;
+  /** GroupBar column chip `aria-label`. Default `Group by {label}`. */
+  groupBy: (label: string) => string;
+  /** GroupBar active-grouping region `aria-label`. Default `Active grouping`. */
+  activeGrouping: string;
+  /** GroupBar empty drop zone. Default `Drag columns here to group`. */
+  groupDropHint: string;
+  /** GroupBar token `aria-label`. Default `{label} grouping, position {position} of {count}. Alt+Arrow to reorder, Delete to remove.` */
+  groupToken: (label: string, position: number, count: number) => string;
+  /** GroupBar token remove button `aria-label`. Default `Remove {label} grouping`. */
+  removeGrouping: (label: string) => string;
+  /** GroupBar clear button. Default `Clear`. */
+  clearGrouping: string;
+  /** FilterSelect empty option. Default `All`. */
+  filterAll: string;
+  /** FilterNumberRange minimum input `aria-label`. Default `{label} min`. */
+  rangeMin: (label: string) => string;
+  /** FilterNumberRange maximum input `aria-label`. Default `{label} max`. */
+  rangeMax: (label: string) => string;
+  /** Loading text. Default `Loading…`. */
+  loading: string;
+}
+/** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
+export type DataTableLabelsInput = Partial<DataTableLabels>;
 
 export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'active-cell-change' | 'cell-edit-commit' | 'expand-change' | 'search-change' | 'column-filter-change' | 'group-change' | 'history-change' | 'page-change' | 'pin-change' | 'range-change' | 'reorder-change' | 'resize-change' | 'row-activate' | 'row-edit-commit' | 'selection-change' | 'sort-change' | 'visibility-change' | 'view-state-change' | 'visible-range-change' | 'data-change' | 'sorting-change' | 'global-filter-change' | 'column-filters-change' | 'pagination-change' | 'expanded-change' | 'grouping-change' | 'row-selection-change' | 'column-visibility-change' | 'column-sizing-change' | 'column-order-change' | 'column-pinning-change'> {
   'active-cell-change': CustomEvent<DataTableActiveCell>;
@@ -853,6 +939,12 @@ export default class DataTable extends SignalWatcher(LitElement) {
    * <rozie-data-table .data=${rows} .pageSizeOptions=${[5, 20, 50]}></rozie-data-table>
    */
   @property({ type: Array, attribute: 'page-size-options' }) pageSizeOptions: any[] = [10, 25, 50, 100];
+  /**
+   * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
+   * @example
+   * <rozie-data-table .data=${rows} .labels=${{ prev: 'Anterior', next: 'Siguiente' }}></rozie-data-table>
+   */
+  @property({ type: Object }) labels: DataTableLabelsInput | null = null;
   /**
    * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
    */
@@ -1920,11 +2012,11 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
 ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._invalidMsg.value}</div>` : nothing}${!!this._pasteAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._pasteAnnounce.value}</div>` : nothing}${!!this._rangeAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._rangeAnnounce.value}</div>` : nothing}${!!this._liveAnnounce.value ? html`<div class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c>${this._liveAnnounce.value}</div>` : nothing}${!this.disableToolbar ? html`${this.rozieSlots?.['toolbar'] !== undefined ? this.rozieSlots?.['toolbar']!({globalFilter: this.globalFilterValue(), setGlobalFilter: this.applyGlobalFilter, columns: this.allLeafColumns(), toggleColumn: this.onToggleVisibility}) : this.toolbar !== undefined ? this.toolbar({globalFilter: this.globalFilterValue(), setGlobalFilter: this.applyGlobalFilter, columns: this.allLeafColumns(), toggleColumn: this.onToggleVisibility}) : html`<slot name="toolbar" data-rozie-params=${(() => { try { return JSON.stringify({globalFilter: this.globalFilterValue(), columns: this.allLeafColumns()}); } catch { return '{}'; } })()} @rozie-toolbar-set-global-filter=${($event: CustomEvent) => ((this.applyGlobalFilter) as (...args: any[]) => any)($event.detail)} @rozie-toolbar-toggle-column=${($event: CustomEvent) => ((this.onToggleVisibility) as (...args: any[]) => any)($event.detail)}>
 
 <div class="rdt-toolbar" data-rozie-s-d5dcab4c>
-  <input class="rdt-global-filter" type="text" role="searchbox" aria-label="Search table" .value=${this.globalFilterValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onGlobalFilterInput($event); }} data-rozie-s-d5dcab4c />
+  <input class="rdt-global-filter" type="text" role="searchbox" aria-label=${rozieAttr(this.labelsFor().search)} .value=${this.globalFilterValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onGlobalFilterInput($event); }} data-rozie-s-d5dcab4c />
   
   ${!this.disableColumnMenu && this.hideableLeafColumns().length ? html`<details class="rdt-colvis" data-rozie-s-d5dcab4c>
-    <summary class="rdt-colvis-summary" data-rozie-s-d5dcab4c>Columns</summary>
-    <div class="rdt-colvis-menu" role="group" aria-label="Toggle columns" data-rozie-s-d5dcab4c>
+    <summary class="rdt-colvis-summary" data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().columns)}</summary>
+    <div class="rdt-colvis-menu" role="group" aria-label=${rozieAttr(this.labelsFor().toggleColumns)} data-rozie-s-d5dcab4c>
       ${repeat<any>(this.hideableLeafColumns(), (lc, _idx) => lc.id, (lc, _idx) => html`<label class="rdt-colvis-item" data-rozie-s-d5dcab4c>
         <input class="rdt-colvis-checkbox" type="checkbox" ?checked=${lc.visible} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleVisibility(lc.id); }} data-rozie-s-d5dcab4c />
         <span class="rdt-colvis-label" data-rozie-s-d5dcab4c>${rozieDisplay(lc.label)}</span>
@@ -1943,7 +2035,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
       ${this.colsWindowed() ? html`<th class="rdt-col-spacer" aria-hidden="true" style=${rozieStyle('width:' + this.colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c></th>` : nothing}${repeat<any>(this.windowedHeadersFor(hg, hgLevel), (wh, _idx) => wh.header.id, (wh, _idx) => html`<th class="${Object.entries({ "rdt-th": true, 'rdt-select-th': this.isSelectColumn(wh.header.column.id), 'rdt-expander-th': this.isExpanderColumn(wh.header.column.id), 'rdt-pinned': this.columnPinSide(wh.header.column.id) !== '', 'rdt-th-resizing': this.columnIsResizing(wh.header.column.id), 'rdt-cell-active': this.isActiveCell('__header', this.headerColIndexOf(hg, wh.header), hgLevel) }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role="columnheader" data-col=${rozieAttr(wh.header.column.id)} data-grid-cell="" data-row="__header" data-header-level=${rozieAttr(hgLevel)} colspan=${rozieAttr(wh.span > 1 ? wh.span : null)} data-col-index=${rozieAttr(this.headerColIndexOf(hg, wh.header))} aria-colindex=${rozieAttr(this.headerLeafStart(hg, wh.header) + 1)} tabindex=${rozieAttr(this.cellTabindex('__header', this.headerColIndexOf(hg, wh.header), hgLevel))} aria-sort=${rozieAttr(this.ariaSortFor(wh.header.column.id))} style=${rozieStyle(this.thStyle(wh.header, wh.width))} data-rozie-s-d5dcab4c>
         ${this.isSelectColumn(wh.header.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
           ${this.rozieSlots?.['selectAll'] !== undefined ? this.rozieSlots?.['selectAll']!({checked: this.isAllRowsSelected(), indeterminate: this.isSomeRowsSelected(), toggle: this.onToggleAllRows}) : this.selectAll !== undefined ? this.selectAll({checked: this.isAllRowsSelected(), indeterminate: this.isSomeRowsSelected(), toggle: this.onToggleAllRows}) : html`<slot name="selectAll" data-rozie-params=${(() => { try { return JSON.stringify({checked: this.isAllRowsSelected(), indeterminate: this.isSomeRowsSelected()}); } catch { return '{}'; } })()} @rozie-select-all-toggle=${($event: CustomEvent) => ((this.onToggleAllRows) as (...args: any[]) => any)($event.detail)}>
-            ${this.selectionMode === 'multiple' ? html`<input class="rdt-select-all" type="checkbox" aria-label="Select all rows" ?checked=${this.isAllRowsSelected()} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleAllRows($event); }} data-rozie-s-d5dcab4c />` : nothing}</slot>`}
+            ${this.selectionMode === 'multiple' ? html`<input class="rdt-select-all" type="checkbox" aria-label=${rozieAttr(this.labelsFor().selectAllRows)} ?checked=${this.isAllRowsSelected()} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleAllRows($event); }} data-rozie-s-d5dcab4c />` : nothing}</slot>`}
         </span>` : this.isExpanderColumn(wh.header.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c></span>` : html`<span style="display:contents" data-rozie-s-d5dcab4c>
           ${wh.header.column.getCanSort && wh.header.column.getCanSort() ? html`<button class="rdt-sort-btn" type="button" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onHeaderSort(wh.header.column.id, $event); }} data-rozie-s-d5dcab4c>
             <span class="rdt-header-label" data-rozie-s-d5dcab4c>
@@ -1958,8 +2050,8 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
                 ${this.rozieSlots?.['colHeader'] !== undefined ? this.rozieSlots?.['colHeader']!({columnId: wh.header.column.id, column: wh.header.column, label: this.headerLabel(wh.header.column.id)}) : this.colHeader !== undefined ? this.colHeader({columnId: wh.header.column.id, column: wh.header.column, label: this.headerLabel(wh.header.column.id)}) : html`<slot name="colHeader" data-rozie-params=${(() => { try { return JSON.stringify({columnId: wh.header.column.id, column: wh.header.column, label: this.headerLabel(wh.header.column.id)}); } catch { return '{}'; } })()}>${rozieDisplay(this.headerLabel(wh.header.column.id))}</slot>`}
               </slot>`}
             </span>
-          </span>`}${this.columnHasMenu(wh.header.column.id) ? html`<rozie-popover trigger="click" placement="bottom-end" strategy="fixed" .offset=${4} data-rozie-s-d5dcab4c><button class="rdt-col-menu-trigger" type="button" aria-label=${rozieAttr('Column options for ' + this.headerLabel(wh.header.column.id))} data-rozie-s-d5dcab4c slot="anchor">⋯</button><div class="rdt-col-menu" role="menu" data-rozie-s-d5dcab4c>
-              ${this.columnCanPin(wh.header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${this.columnPinSide(wh.header.column.id) === 'left'} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(wh.header.column.id, 'left', $event); }} data-rozie-s-d5dcab4c>Pin left</button>` : nothing}${this.columnCanPin(wh.header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${this.columnPinSide(wh.header.column.id) === 'right'} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(wh.header.column.id, 'right', $event); }} data-rozie-s-d5dcab4c>Pin right</button>` : nothing}${this.columnCanPin(wh.header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${!this.columnPinSide(wh.header.column.id)} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(wh.header.column.id, false, $event); }} data-rozie-s-d5dcab4c>Unpin</button>` : nothing}${this.columnCanPin(wh.header.column.id) && this.columnCanHide(wh.header.column.id) ? html`<hr class="rdt-col-menu-sep" data-rozie-s-d5dcab4c />` : nothing}${this.columnCanHide(wh.header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onHideColumn(wh.header.column.id, $event); }} data-rozie-s-d5dcab4c>Hide column</button>` : nothing}</div></rozie-popover>` : nothing}${this.columnCanResize(wh.header.column.id) ? html`<button class="rdt-resize-handle" type="button" aria-label=${rozieAttr('Resize ' + this.headerLabel(wh.header.column.id))} @pointerdown=${($event: PointerEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onResizeStart(wh.header.column.id, $event); }} @touchstart=${($event: TouchEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onResizeStart(wh.header.column.id, $event); }} data-rozie-s-d5dcab4c><span class="rdt-resize-grip" aria-hidden="true" data-rozie-s-d5dcab4c></span></button>` : nothing}</span>`}</th>`)}
+          </span>`}${this.columnHasMenu(wh.header.column.id) ? html`<rozie-popover trigger="click" placement="bottom-end" strategy="fixed" .offset=${4} data-rozie-s-d5dcab4c><button class="rdt-col-menu-trigger" type="button" aria-label=${rozieAttr(this.labelsFor().columnOptions(this.headerLabel(wh.header.column.id)))} data-rozie-s-d5dcab4c slot="anchor">⋯</button><div class="rdt-col-menu" role="menu" data-rozie-s-d5dcab4c>
+              ${this.columnCanPin(wh.header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${this.columnPinSide(wh.header.column.id) === 'left'} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(wh.header.column.id, 'left', $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().pinStart)}</button>` : nothing}${this.columnCanPin(wh.header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${this.columnPinSide(wh.header.column.id) === 'right'} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(wh.header.column.id, 'right', $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().pinEnd)}</button>` : nothing}${this.columnCanPin(wh.header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${!this.columnPinSide(wh.header.column.id)} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(wh.header.column.id, false, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().unpin)}</button>` : nothing}${this.columnCanPin(wh.header.column.id) && this.columnCanHide(wh.header.column.id) ? html`<hr class="rdt-col-menu-sep" data-rozie-s-d5dcab4c />` : nothing}${this.columnCanHide(wh.header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onHideColumn(wh.header.column.id, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().hideColumn)}</button>` : nothing}</div></rozie-popover>` : nothing}${this.columnCanResize(wh.header.column.id) ? html`<button class="rdt-resize-handle" type="button" aria-label=${rozieAttr(this.labelsFor().resizeColumn(this.headerLabel(wh.header.column.id)))} @pointerdown=${($event: PointerEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onResizeStart(wh.header.column.id, $event); }} @touchstart=${($event: TouchEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onResizeStart(wh.header.column.id, $event); }} data-rozie-s-d5dcab4c><span class="rdt-resize-grip" aria-hidden="true" data-rozie-s-d5dcab4c></span></button>` : nothing}</span>`}</th>`)}
       
       ${this.colsWindowed() ? html`<th class="rdt-col-spacer" aria-hidden="true" style=${rozieStyle('width:' + this.colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c></th>` : nothing}</tr>`)}
     
@@ -1969,7 +2061,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
           ${this.columnIsFilterable(wh.header.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
             ${this.rozieSlots?.[`filter-${wh.header.column.id}`] !== undefined ? this.rozieSlots?.[`filter-${wh.header.column.id}`]!({columnId: wh.header.column.id, value: this.columnFilterValue(wh.header.column.id), uniqueValues: this.getFacetedUniqueValues(wh.header.column.id), minMax: this.getFacetedMinMaxValues(wh.header.column.id), columnLabel: this.headerLabel(wh.header.column.id), setFilter: this.setColumnFilter}) : html`<slot name="${`filter-${wh.header.column.id}`}" data-rozie-params=${(() => { try { return JSON.stringify({columnId: wh.header.column.id, value: this.columnFilterValue(wh.header.column.id), uniqueValues: this.getFacetedUniqueValues(wh.header.column.id), minMax: this.getFacetedMinMaxValues(wh.header.column.id), columnLabel: this.headerLabel(wh.header.column.id)}); } catch { return '{}'; } })()} @rozie-default-set-filter=${($event: CustomEvent) => ((this.setColumnFilter) as (...args: any[]) => any)($event.detail)}>
               ${this.rozieSlots?.['filter'] !== undefined ? this.rozieSlots?.['filter']!({columnId: wh.header.column.id, value: this.columnFilterValue(wh.header.column.id), uniqueValues: this.getFacetedUniqueValues(wh.header.column.id), minMax: this.getFacetedMinMaxValues(wh.header.column.id), columnLabel: this.headerLabel(wh.header.column.id), setFilter: this.setColumnFilter}) : this.filter !== undefined ? this.filter({columnId: wh.header.column.id, value: this.columnFilterValue(wh.header.column.id), uniqueValues: this.getFacetedUniqueValues(wh.header.column.id), minMax: this.getFacetedMinMaxValues(wh.header.column.id), columnLabel: this.headerLabel(wh.header.column.id), setFilter: this.setColumnFilter}) : html`<slot name="filter" data-rozie-params=${(() => { try { return JSON.stringify({columnId: wh.header.column.id, value: this.columnFilterValue(wh.header.column.id), uniqueValues: this.getFacetedUniqueValues(wh.header.column.id), minMax: this.getFacetedMinMaxValues(wh.header.column.id), columnLabel: this.headerLabel(wh.header.column.id)}); } catch { return '{}'; } })()} @rozie-filter-set-filter=${($event: CustomEvent) => ((this.setColumnFilter) as (...args: any[]) => any)($event.detail)}>
-                <input class="rdt-col-filter" type="text" aria-label=${rozieAttr('Filter ' + this.headerLabel(wh.header.column.id))} .value=${this.columnFilterValue(wh.header.column.id)} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onColumnFilterInput(wh.header.column.id, $event); }} @click=${($event: MouseEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.stopEvent($event); }} data-rozie-s-d5dcab4c />
+                <input class="rdt-col-filter" type="text" aria-label=${rozieAttr(this.labelsFor().filterColumn(this.headerLabel(wh.header.column.id)))} .value=${this.columnFilterValue(wh.header.column.id)} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onColumnFilterInput(wh.header.column.id, $event); }} @click=${($event: MouseEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.stopEvent($event); }} data-rozie-s-d5dcab4c />
               </slot>`}
             </slot>`}
           </span>` : nothing}</span>`}</th>`)}
@@ -1995,12 +2087,12 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
             <span class="rdt-skeleton" aria-hidden="true" data-rozie-s-d5dcab4c>&#8203;</span>
           </slot>`}
         </span>` : this.isExpanderColumn(cell.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
-          ${this.rowCanExpand(wr.row) ? html`<button class="rdt-expander" type="button" data-expander="" aria-expanded=${!!this.rowIsExpanded(wr.row)} aria-label=${rozieAttr(this.rowIsExpanded(wr.row) ? 'Collapse row' : 'Expand row')} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onToggleExpand(wr.row, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.rowIsExpanded(wr.row) ? '▾' : '▸')}</button>` : nothing}</span>` : this.isSelectColumn(cell.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
+          ${this.rowCanExpand(wr.row) ? html`<button class="rdt-expander" type="button" data-expander="" aria-expanded=${!!this.rowIsExpanded(wr.row)} aria-label=${rozieAttr(this.rowIsExpanded(wr.row) ? this.labelsFor().collapseRow : this.labelsFor().expandRow)} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onToggleExpand(wr.row, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.rowIsExpanded(wr.row) ? '▾' : '▸')}</button>` : nothing}</span>` : this.isSelectColumn(cell.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
           ${this.rozieSlots?.['selectCell'] !== undefined ? this.rozieSlots?.['selectCell']!({row: this.cellSlotRow(wr.row), checked: this.rowIsSelected(wr.row), toggle: e => this.onToggleRow(wr.row, e)}) : this.selectCell !== undefined ? this.selectCell({row: this.cellSlotRow(wr.row), checked: this.rowIsSelected(wr.row), toggle: e => this.onToggleRow(wr.row, e)}) : html`<slot name="selectCell" data-rozie-params=${(() => { try { return JSON.stringify({row: this.cellSlotRow(wr.row), checked: this.rowIsSelected(wr.row)}); } catch { return '{}'; } })()} @rozie-select-cell-toggle=${($event: CustomEvent) => ((e => this.onToggleRow(wr.row, e)) as (...args: any[]) => any)($event.detail)}>
-            <input class="rdt-select-row" type="checkbox" aria-label="Select row" ?checked=${this.rowIsSelected(wr.row)} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleRow(wr.row, $event); }} data-rozie-s-d5dcab4c />
+            <input class="rdt-select-row" type="checkbox" aria-label=${rozieAttr(this.labelsFor().selectRow)} ?checked=${this.rowIsSelected(wr.row)} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleRow(wr.row, $event); }} data-rozie-s-d5dcab4c />
           </slot>`}
         </span>` : this.cellIsGrouped(cell) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
-          <button class="rdt-expander rdt-group-toggle" type="button" data-expander="" aria-expanded=${!!this.rowIsExpanded(wr.row)} aria-label=${rozieAttr(this.rowIsExpanded(wr.row) ? 'Collapse group' : 'Expand group')} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onToggleExpand(wr.row, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.rowIsExpanded(wr.row) ? '▾' : '▸')}</button>
+          <button class="rdt-expander rdt-group-toggle" type="button" data-expander="" aria-expanded=${!!this.rowIsExpanded(wr.row)} aria-label=${rozieAttr(this.rowIsExpanded(wr.row) ? this.labelsFor().collapseGroup : this.labelsFor().expandGroup)} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onToggleExpand(wr.row, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.rowIsExpanded(wr.row) ? '▾' : '▸')}</button>
           <span class="rdt-group-value" data-rozie-s-d5dcab4c>
             ${this.rozieSlots?.[`cell-${cell.column.id}`] !== undefined ? this.rozieSlots?.[`cell-${cell.column.id}`]!({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(wr.row), value: cell.getValue()}) : html`<slot name="${`cell-${cell.column.id}`}" data-rozie-params=${(() => { try { return JSON.stringify({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(wr.row), value: cell.getValue()}); } catch { return '{}'; } })()}>
               ${this.rozieSlots?.['cell'] !== undefined ? this.rozieSlots?.['cell']!({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(wr.row), value: cell.getValue()}) : this.cell !== undefined ? this.cell({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(wr.row), value: cell.getValue()}) : html`<slot name="cell" data-rozie-params=${(() => { try { return JSON.stringify({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(wr.row), value: cell.getValue()}); } catch { return '{}'; } })()}>${rozieDisplay(cell.getValue())}</slot>`}
@@ -2044,7 +2136,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
         ${this.isSelectColumn(header.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
           ${this.rozieSlots?.['selectAll'] !== undefined ? this.rozieSlots?.['selectAll']!({checked: this.isAllRowsSelected(), indeterminate: this.isSomeRowsSelected(), toggle: this.onToggleAllRows}) : this.selectAll !== undefined ? this.selectAll({checked: this.isAllRowsSelected(), indeterminate: this.isSomeRowsSelected(), toggle: this.onToggleAllRows}) : html`<slot name="selectAll" data-rozie-params=${(() => { try { return JSON.stringify({checked: this.isAllRowsSelected(), indeterminate: this.isSomeRowsSelected()}); } catch { return '{}'; } })()} @rozie-select-all-toggle=${($event: CustomEvent) => ((this.onToggleAllRows) as (...args: any[]) => any)($event.detail)}>
             
-            ${this.selectionMode === 'multiple' ? html`<input class="rdt-select-all" type="checkbox" aria-label="Select all rows" ?checked=${this.isAllRowsSelected()} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleAllRows($event); }} data-rozie-s-d5dcab4c />` : nothing}</slot>`}
+            ${this.selectionMode === 'multiple' ? html`<input class="rdt-select-all" type="checkbox" aria-label=${rozieAttr(this.labelsFor().selectAllRows)} ?checked=${this.isAllRowsSelected()} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleAllRows($event); }} data-rozie-s-d5dcab4c />` : nothing}</slot>`}
         </span>` : this.isExpanderColumn(header.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c></span>` : html`<span style="display:contents" data-rozie-s-d5dcab4c>
           
           ${header.column.getCanSort && header.column.getCanSort() ? html`<button class="rdt-sort-btn" type="button" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onHeaderSort(header.column.id, $event); }} data-rozie-s-d5dcab4c>
@@ -2061,8 +2153,8 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
                 ${this.rozieSlots?.['colHeader'] !== undefined ? this.rozieSlots?.['colHeader']!({columnId: header.column.id, column: header.column, label: this.headerLabel(header.column.id)}) : this.colHeader !== undefined ? this.colHeader({columnId: header.column.id, column: header.column, label: this.headerLabel(header.column.id)}) : html`<slot name="colHeader" data-rozie-params=${(() => { try { return JSON.stringify({columnId: header.column.id, column: header.column, label: this.headerLabel(header.column.id)}); } catch { return '{}'; } })()}>${rozieDisplay(this.headerLabel(header.column.id))}</slot>`}
               </slot>`}
             </span>
-          </span>`}${this.columnHasMenu(header.column.id) ? html`<rozie-popover trigger="click" placement="bottom-end" strategy="fixed" .offset=${4} data-rozie-s-d5dcab4c><button class="rdt-col-menu-trigger" type="button" aria-label=${rozieAttr('Column options for ' + this.headerLabel(header.column.id))} data-rozie-s-d5dcab4c slot="anchor">⋯</button><div class="rdt-col-menu" role="menu" data-rozie-s-d5dcab4c>
-              ${this.columnCanPin(header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${this.columnPinSide(header.column.id) === 'left'} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(header.column.id, 'left', $event); }} data-rozie-s-d5dcab4c>Pin left</button>` : nothing}${this.columnCanPin(header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${this.columnPinSide(header.column.id) === 'right'} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(header.column.id, 'right', $event); }} data-rozie-s-d5dcab4c>Pin right</button>` : nothing}${this.columnCanPin(header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${!this.columnPinSide(header.column.id)} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(header.column.id, false, $event); }} data-rozie-s-d5dcab4c>Unpin</button>` : nothing}${this.columnCanPin(header.column.id) && this.columnCanHide(header.column.id) ? html`<hr class="rdt-col-menu-sep" data-rozie-s-d5dcab4c />` : nothing}${this.columnCanHide(header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onHideColumn(header.column.id, $event); }} data-rozie-s-d5dcab4c>Hide column</button>` : nothing}</div></rozie-popover>` : nothing}${this.columnCanResize(header.column.id) ? html`<button class="rdt-resize-handle" type="button" aria-label=${rozieAttr('Resize ' + this.headerLabel(header.column.id))} @pointerdown=${($event: PointerEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onResizeStart(header.column.id, $event); }} @touchstart=${($event: TouchEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onResizeStart(header.column.id, $event); }} data-rozie-s-d5dcab4c><span class="rdt-resize-grip" aria-hidden="true" data-rozie-s-d5dcab4c></span></button>` : nothing}</span>`}</th>`)}
+          </span>`}${this.columnHasMenu(header.column.id) ? html`<rozie-popover trigger="click" placement="bottom-end" strategy="fixed" .offset=${4} data-rozie-s-d5dcab4c><button class="rdt-col-menu-trigger" type="button" aria-label=${rozieAttr(this.labelsFor().columnOptions(this.headerLabel(header.column.id)))} data-rozie-s-d5dcab4c slot="anchor">⋯</button><div class="rdt-col-menu" role="menu" data-rozie-s-d5dcab4c>
+              ${this.columnCanPin(header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${this.columnPinSide(header.column.id) === 'left'} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(header.column.id, 'left', $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().pinStart)}</button>` : nothing}${this.columnCanPin(header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${this.columnPinSide(header.column.id) === 'right'} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(header.column.id, 'right', $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().pinEnd)}</button>` : nothing}${this.columnCanPin(header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" aria-pressed=${!this.columnPinSide(header.column.id)} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPinColumn(header.column.id, false, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().unpin)}</button>` : nothing}${this.columnCanPin(header.column.id) && this.columnCanHide(header.column.id) ? html`<hr class="rdt-col-menu-sep" data-rozie-s-d5dcab4c />` : nothing}${this.columnCanHide(header.column.id) ? html`<button class="rdt-col-menu-item" type="button" role="menuitem" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onHideColumn(header.column.id, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().hideColumn)}</button>` : nothing}</div></rozie-popover>` : nothing}${this.columnCanResize(header.column.id) ? html`<button class="rdt-resize-handle" type="button" aria-label=${rozieAttr(this.labelsFor().resizeColumn(this.headerLabel(header.column.id)))} @pointerdown=${($event: PointerEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onResizeStart(header.column.id, $event); }} @touchstart=${($event: TouchEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onResizeStart(header.column.id, $event); }} data-rozie-s-d5dcab4c><span class="rdt-resize-grip" aria-hidden="true" data-rozie-s-d5dcab4c></span></button>` : nothing}</span>`}</th>`)}
     </tr>`)}
     
     ${this.hasAnyFilterableColumn() ? html`<tr class="rdt-filter-row" data-rozie-s-d5dcab4c>
@@ -2071,7 +2163,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
           ${this.columnIsFilterable(header.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
             ${this.rozieSlots?.[`filter-${header.column.id}`] !== undefined ? this.rozieSlots?.[`filter-${header.column.id}`]!({columnId: header.column.id, value: this.columnFilterValue(header.column.id), uniqueValues: this.getFacetedUniqueValues(header.column.id), minMax: this.getFacetedMinMaxValues(header.column.id), columnLabel: this.headerLabel(header.column.id), setFilter: this.setColumnFilter}) : html`<slot name="${`filter-${header.column.id}`}" data-rozie-params=${(() => { try { return JSON.stringify({columnId: header.column.id, value: this.columnFilterValue(header.column.id), uniqueValues: this.getFacetedUniqueValues(header.column.id), minMax: this.getFacetedMinMaxValues(header.column.id), columnLabel: this.headerLabel(header.column.id)}); } catch { return '{}'; } })()} @rozie-default-set-filter=${($event: CustomEvent) => ((this.setColumnFilter) as (...args: any[]) => any)($event.detail)}>
               ${this.rozieSlots?.['filter'] !== undefined ? this.rozieSlots?.['filter']!({columnId: header.column.id, value: this.columnFilterValue(header.column.id), uniqueValues: this.getFacetedUniqueValues(header.column.id), minMax: this.getFacetedMinMaxValues(header.column.id), columnLabel: this.headerLabel(header.column.id), setFilter: this.setColumnFilter}) : this.filter !== undefined ? this.filter({columnId: header.column.id, value: this.columnFilterValue(header.column.id), uniqueValues: this.getFacetedUniqueValues(header.column.id), minMax: this.getFacetedMinMaxValues(header.column.id), columnLabel: this.headerLabel(header.column.id), setFilter: this.setColumnFilter}) : html`<slot name="filter" data-rozie-params=${(() => { try { return JSON.stringify({columnId: header.column.id, value: this.columnFilterValue(header.column.id), uniqueValues: this.getFacetedUniqueValues(header.column.id), minMax: this.getFacetedMinMaxValues(header.column.id), columnLabel: this.headerLabel(header.column.id)}); } catch { return '{}'; } })()} @rozie-filter-set-filter=${($event: CustomEvent) => ((this.setColumnFilter) as (...args: any[]) => any)($event.detail)}>
-                <input class="rdt-col-filter" type="text" aria-label=${rozieAttr('Filter ' + this.headerLabel(header.column.id))} .value=${this.columnFilterValue(header.column.id)} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onColumnFilterInput(header.column.id, $event); }} @click=${($event: MouseEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.stopEvent($event); }} data-rozie-s-d5dcab4c />
+                <input class="rdt-col-filter" type="text" aria-label=${rozieAttr(this.labelsFor().filterColumn(this.headerLabel(header.column.id)))} .value=${this.columnFilterValue(header.column.id)} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onColumnFilterInput(header.column.id, $event); }} @click=${($event: MouseEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.stopEvent($event); }} data-rozie-s-d5dcab4c />
               </slot>`}
             </slot>`}
           </span>` : nothing}</span>`}</th>`)}
@@ -2084,12 +2176,12 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
       ${repeat<any>(this.visibleCellsFor(row), (cell, _idx) => cell.id, (cell, _idx) => html`<td class="${Object.entries({ "rdt-td": true, 'rdt-select-td': this.isSelectColumn(cell.column.id), 'rdt-expander-td': this.isExpanderColumn(cell.column.id), 'rdt-pinned': this.columnPinSide(cell.column.id) !== '', 'rdt-in-range': this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)), 'rdt-cell-active': this.isActiveCell(String(this.rowIndexOf(row)), this.colIndexOf(row, cell)) }).filter(([, v]) => v).map(([k]) => k).join(' ')}" role=${rozieAttr(this.cellRole())} data-col=${rozieAttr(cell.column.id)} data-grid-cell="" data-row=${rozieAttr(this.rowIndexOf(row))} data-col-index=${rozieAttr(this.colIndexOf(row, cell))} tabindex=${rozieAttr(this.cellTabindex(String(this.rowIndexOf(row)), this.colIndexOf(row, cell)))} style=${rozieStyle(this.bodyCellStyle(row, cell.column.id))} aria-invalid=${rozieAttr(this.cellAriaInvalid(this.rowIndexOf(row), this.colIndexOf(row, cell)))} aria-colindex=${rozieAttr(this.colIndexOf(row, cell) + 1)} aria-selected=${rozieAttr(this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)) ? 'true' : null)} data-in-range=${rozieAttr(this.inRange(this.rowIndexOf(row), this.colIndexOf(row, cell)) ? 'true' : null)} data-agg-cell=${rozieAttr(this.cellIsAggregated(cell) ? cell.column.id : null)} data-rozie-s-d5dcab4c>
         
         ${this.isExpanderColumn(cell.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
-          ${this.rowCanExpand(row) ? html`<button class="rdt-expander" type="button" data-expander="" aria-expanded=${!!this.rowIsExpanded(row)} aria-label=${rozieAttr(this.rowIsExpanded(row) ? 'Collapse row' : 'Expand row')} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onToggleExpand(row, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.rowIsExpanded(row) ? '▾' : '▸')}</button>` : nothing}</span>` : this.isSelectColumn(cell.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
+          ${this.rowCanExpand(row) ? html`<button class="rdt-expander" type="button" data-expander="" aria-expanded=${!!this.rowIsExpanded(row)} aria-label=${rozieAttr(this.rowIsExpanded(row) ? this.labelsFor().collapseRow : this.labelsFor().expandRow)} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onToggleExpand(row, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.rowIsExpanded(row) ? '▾' : '▸')}</button>` : nothing}</span>` : this.isSelectColumn(cell.column.id) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
           ${this.rozieSlots?.['selectCell'] !== undefined ? this.rozieSlots?.['selectCell']!({row: this.cellSlotRow(row), checked: this.rowIsSelected(row), toggle: e => this.onToggleRow(row, e)}) : this.selectCell !== undefined ? this.selectCell({row: this.cellSlotRow(row), checked: this.rowIsSelected(row), toggle: e => this.onToggleRow(row, e)}) : html`<slot name="selectCell" data-rozie-params=${(() => { try { return JSON.stringify({row: this.cellSlotRow(row), checked: this.rowIsSelected(row)}); } catch { return '{}'; } })()} @rozie-select-cell-toggle=${($event: CustomEvent) => ((e => this.onToggleRow(row, e)) as (...args: any[]) => any)($event.detail)}>
-            <input class="rdt-select-row" type="checkbox" aria-label="Select row" ?checked=${this.rowIsSelected(row)} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleRow(row, $event); }} data-rozie-s-d5dcab4c />
+            <input class="rdt-select-row" type="checkbox" aria-label=${rozieAttr(this.labelsFor().selectRow)} ?checked=${this.rowIsSelected(row)} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onToggleRow(row, $event); }} data-rozie-s-d5dcab4c />
           </slot>`}
         </span>` : this.cellIsGrouped(cell) ? html`<span style="display:contents" data-rozie-s-d5dcab4c>
-          <button class="rdt-expander rdt-group-toggle" type="button" data-expander="" aria-expanded=${!!this.rowIsExpanded(row)} aria-label=${rozieAttr(this.rowIsExpanded(row) ? 'Collapse group' : 'Expand group')} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onToggleExpand(row, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.rowIsExpanded(row) ? '▾' : '▸')}</button>
+          <button class="rdt-expander rdt-group-toggle" type="button" data-expander="" aria-expanded=${!!this.rowIsExpanded(row)} aria-label=${rozieAttr(this.rowIsExpanded(row) ? this.labelsFor().collapseGroup : this.labelsFor().expandGroup)} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onToggleExpand(row, $event); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.rowIsExpanded(row) ? '▾' : '▸')}</button>
           <span class="rdt-group-value" data-rozie-s-d5dcab4c>
             ${this.rozieSlots?.[`cell-${cell.column.id}`] !== undefined ? this.rozieSlots?.[`cell-${cell.column.id}`]!({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(row), value: cell.getValue()}) : html`<slot name="${`cell-${cell.column.id}`}" data-rozie-params=${(() => { try { return JSON.stringify({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(row), value: cell.getValue()}); } catch { return '{}'; } })()}>
               ${this.rozieSlots?.['cell'] !== undefined ? this.rozieSlots?.['cell']!({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(row), value: cell.getValue()}) : this.cell !== undefined ? this.cell({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(row), value: cell.getValue()}) : html`<slot name="cell" data-rozie-params=${(() => { try { return JSON.stringify({columnId: cell.column.id, column: cell.column, row: this.cellSlotRow(row), value: cell.getValue()}); } catch { return '{}'; } })()}>${rozieDisplay(cell.getValue())}</slot>`}
@@ -2119,13 +2211,13 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     </tr>` : nothing}`)}
   </tbody>
 </table>`}${!this.disablePager && !this.rowsWindowed() ? html`${this.rozieSlots?.['pager'] !== undefined ? this.rozieSlots?.['pager']!({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage(), prev: this.onPrevPage, next: this.onNextPage, setPage: this.setPage, setPageSize: this.applyPageSize}) : this.pager !== undefined ? this.pager({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage(), prev: this.onPrevPage, next: this.onNextPage, setPage: this.setPage, setPageSize: this.applyPageSize}) : html`<slot name="pager" data-rozie-params=${(() => { try { return JSON.stringify({pageIndex: this.pageIndex(), pageCount: this.displayPageCount(), pageSize: this.pageSize(), pageSizeOptions: this.pageSizeOptionsList(), canPrev: this.canPrevPage(), canNext: this.canNextPage()}); } catch { return '{}'; } })()} @rozie-pager-prev=${($event: CustomEvent) => ((this.onPrevPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-next=${($event: CustomEvent) => ((this.onNextPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-set-page=${($event: CustomEvent) => ((this.setPage) as (...args: any[]) => any)($event.detail)} @rozie-pager-set-page-size=${($event: CustomEvent) => ((this.applyPageSize) as (...args: any[]) => any)($event.detail)}>
-<div class="rdt-pagination" role="group" aria-label="Pagination" data-rozie-s-d5dcab4c>
-  <button class="rdt-page-btn rdt-page-prev" type="button" ?disabled=${!this.canPrevPage()} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPrevPage(); }} data-rozie-s-d5dcab4c>Prev</button>
+<div class="rdt-pagination" role="group" aria-label=${rozieAttr(this.labelsFor().pagination)} data-rozie-s-d5dcab4c>
+  <button class="rdt-page-btn rdt-page-prev" type="button" ?disabled=${!this.canPrevPage()} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onPrevPage(); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().prev)}</button>
   <span class="rdt-page-status" aria-live="polite" data-rozie-s-d5dcab4c>
-    ${rozieDisplay('Page ' + (this.pageIndex() + 1) + ' of ' + this.displayPageCount())}
+    ${rozieDisplay(this.labelsFor().pageStatus(this.pageIndex() + 1, this.displayPageCount()))}
   </span>
-  <button class="rdt-page-btn rdt-page-next" type="button" ?disabled=${!this.canNextPage()} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onNextPage(); }} data-rozie-s-d5dcab4c>Next</button>
-  <select class="rdt-page-size" aria-label="Rows per page" .value=${this.pageSize()} @change=${($event: Event & { currentTarget: HTMLSelectElement; target: HTMLSelectElement }) => { this.onPageSizeChange($event); }} data-rozie-s-d5dcab4c>
+  <button class="rdt-page-btn rdt-page-next" type="button" ?disabled=${!this.canNextPage()} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onNextPage(); }} data-rozie-s-d5dcab4c>${rozieDisplay(this.labelsFor().next)}</button>
+  <select class="rdt-page-size" aria-label=${rozieAttr(this.labelsFor().rowsPerPage)} .value=${this.pageSize()} @change=${($event: Event & { currentTarget: HTMLSelectElement; target: HTMLSelectElement }) => { this.onPageSizeChange($event); }} data-rozie-s-d5dcab4c>
     
     ${repeat<any>(this.pageSizeOptionsList(), (n, _idx) => 'size-' + n, (n, _idx) => html`<option value=${rozieAttr(n)} ?selected=${n === this.pageSize()} data-rozie-s-d5dcab4c>${rozieDisplay(n)}</option>`)}
   </select>
@@ -2466,6 +2558,10 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // non-grouping path → byte-identical-off (the `expanded` slice resolves to $data.expandedDefault
   // exactly as before, both for the plain table AND the expandable-rows feature).
   expandedTouched = false;
+
+  // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
+  // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
+  labelsFor = () => resolveLabels(this.labels);
 
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
   // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
@@ -4738,13 +4834,13 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   this.announceState.globalFilter = nextGlobalFilter;
   if (sortChanged) {
     const active = nextSorting && nextSorting.length ? nextSorting[0] : null;
-    if (!active) return 'Sorting cleared';
+    if (!active) return this.labelsFor().sortCleared;
     const rawLabel = this.headerLabel(active.id);
     const label = typeof rawLabel === 'string' && rawLabel ? rawLabel : active.id;
-    return 'Sorted by ' + label + ', ' + (active.desc ? 'descending' : 'ascending');
+    return this.labelsFor().sorted(label, !!active.desc);
   }
   if (filterChanged) {
-    return this.totalRowCount() + ' results';
+    return this.labelsFor().filterResults(this.totalRowCount());
   }
   return '';
 };
@@ -7717,10 +7813,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   if (!anchor || !focus) return '';
   const rows = Math.abs(focus.rowIndex - anchor.rowIndex) + 1;
   const cols = Math.abs(focus.colIndex - anchor.colIndex) + 1;
-  if (rows === 1 && cols === 1) return '1 cell selected';
-  const rowPart = rows + (rows === 1 ? ' row' : ' rows');
-  const colPart = cols + (cols === 1 ? ' column' : ' columns');
-  return rowPart + ' by ' + colPart + ' selected, ' + rows * cols + ' cells';
+  return this.labelsFor().rangeSelected(rows, cols);
 };
 
   // 1.0 surface freeze §1: callers pass the PAGE-RELATIVE stored corners; the payload carries the
@@ -8076,13 +8169,14 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // running fresh array (replaceRowValue) and record the committed cell. After the walk: ONE
   // writeData (the single r-model:data write), ONE cell-edit-commit per COMMITTED cell, and the
   // N-of-M aria-live announce. Returns { wrote, total }.
-  // B-09 — `verb` names the OPERATION in the aria-live summary. This funnel serves paste, cut,
-  // range-delete AND fill, so hardcoding "pasted" made a Cut announce "3 of 3 cells pasted" and a
-  // Delete announce the same — actively wrong for a screen-reader user, who has no other signal
-  // that the destructive operation they invoked actually happened. Defaults to 'pasted' so the
-  // paste path's wording is unchanged.
-  applyGridToRange = (grid: any, originRow: any, originCol: any, verb: any) => {
-  const opVerb = typeof verb === 'string' && verb !== '' ? verb : 'pasted';
+  // B-09 — `op` names the OPERATION in the aria-live summary. This funnel serves paste, cut,
+  // range-delete, fill AND the column update, so hardcoding "pasted" made a Cut announce "3 of 3
+  // cells pasted" and a Delete announce the same — actively wrong for a screen-reader user, who has
+  // no other signal that the destructive operation they invoked actually happened. `op` is one of
+  // 'paste' | 'cut' | 'clear' | 'fill' | 'update' (DataTableCellsChangedOp) and is handed to
+  // labels.cellsChanged / labels.noCellsChanged (surface freeze §5); defaults to 'paste'.
+  applyGridToRange = (grid: any, originRow: any, originCol: any, op: any) => {
+  const opName = op || 'paste';
   const maxRow = this.bodyRowCount() - 1;
   const maxCol = this.visibleColCount() - 1;
   if (maxRow < 0 || maxCol < 0) return {
@@ -8193,7 +8287,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // WR-02: announce the N-of-M summary only when at least one cell was written. When the paste
   // targeted real cells but every one was skipped (validation-failed / non-editable), announce a
   // distinct validation-failed message instead of a misleading "0 of M cells pasted".
-  if (applied > 0) this.announce(applied + ' of ' + total + ' cells ' + opVerb);else if (total > 0) this.announce('No cells ' + opVerb + ' — ' + total + ' cells were invalid or read-only');
+  if (applied > 0) this.announce(this.labelsFor().cellsChanged(applied, total, opName));else if (total > 0) this.announce(this.labelsFor().noCellsChanged(total, opName));
   // `wrote` stays the ANNOUNCED count (targets satisfied), not the written one, so every
   // existing caller and assertion keeps its meaning; `changed` is the new, narrower number.
   return {
@@ -8261,7 +8355,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
       // C3: tile the clipboard block to fill the destination range (single→range fill,
       // smaller-tiles-into-larger); a clipboard larger than the box pastes its full block.
       const tiled = tileGridToBox(grid, destBox);
-      this.applyGridToRange(tiled, anchorRow, anchorCol, 'pasted');
+      this.applyGridToRange(tiled, anchorRow, anchorCol, 'paste');
     } catch (err: any) {
       console.error('[rozie-data-table] paste failed: a row accessor, the data model setter or other ' + 'consumer code threw. The paste was abandoned.', err);
     }
@@ -8325,7 +8419,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     for (let c = c0; c <= c1; c++) cols.push('');
     grid.push(cols);
   }
-  this.applyGridToRange(grid, r0, c0, 'cleared');
+  this.applyGridToRange(grid, r0, c0, 'clear');
 };
 
   // fillRange(sourceBox): drag-fill (D-04 — VALUE-COPY ONLY, no series detection). B7: the fill
@@ -8380,7 +8474,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     }
     grid.push(cols);
   }
-  this.applyGridToRange(grid, box.r0, box.c0, 'filled');
+  this.applyGridToRange(grid, box.r0, box.c0, 'fill');
 };
 
   // ══ Range fill (Ctrl/Cmd+Enter from an editor; Space on a checkbox range) ════════════════
@@ -8399,7 +8493,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   const t = this.fillTargets();
   const grid = [];
   for (let i = 0; i < t.size; i++) grid.push([value]);
-  return this.applyGridToRange(grid, t.top, t.col, 'updated');
+  return this.applyGridToRange(grid, t.top, t.col, 'update');
 };
 
   // onFillHandlePointerDown: begin a fill-handle drag (req-8 / D-04). The handle sits on the
@@ -8812,11 +8906,11 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   try {
     r = v(value, row);
   } catch (err: any) {
-    return 'Invalid value';
+    return this.labelsFor().invalidValue;
   }
   if (r === true) return true;
   if (typeof r === 'string') return r;
-  return 'Invalid value';
+  return this.labelsFor().invalidValue;
 };
 
   // setInvalid: record the current validation error (drives the aria-live region +

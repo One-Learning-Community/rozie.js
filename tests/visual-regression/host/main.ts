@@ -1176,6 +1176,8 @@ export const EXAMPLES = [
   'DataTableChrome',
   // 1.0 surface freeze Task 9b — handlers swapped after mount (data-table-handler-swap.spec.ts).
   'DataTableHandlerSwap',
+  // 1.0 surface freeze §5 — the `labels` prop (data-table-labels.spec.ts).
+  'DataTableLabels',
   // Phase 63 Wave-8 (C2 LOCKED: land + treegrid semantics) — the treegrid RED-first
   // fixture (loader → examples/demos/DataTableGroupTreegridDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). A grid (interactionMode=
@@ -1948,6 +1950,7 @@ export const LIT_TAGS: Record<Example, string> = {
   DataTableGroupAtMount: 'rozie-data-table-group-at-mount',
   DataTableChrome: 'rozie-data-table-chrome',
   DataTableHandlerSwap: 'rozie-data-table-handler-swap',
+  DataTableLabels: 'rozie-data-table-labels',
   // Phase 63 wave-8 treegrid — '-demo' appended on Lit →
   // 'rozie-data-table-group-treegrid-demo' = kebab of DataTableGroupTreegridDemo.
   DataTableGroupTreegrid: 'rozie-data-table-group-treegrid',
@@ -2501,6 +2504,7 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   DataTableGroupCollapsed: {},
   DataTableChrome: {},
   DataTableHandlerSwap: {},
+  DataTableLabels: {},
   EventOptions: {},
   // Phase 49 grid-probe — self-contained ($data only: interactionMode='grid' +
   // the active-cell index pair). No parent-supplied props.

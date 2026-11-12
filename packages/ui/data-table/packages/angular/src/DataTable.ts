@@ -4,6 +4,7 @@ import { RozieSlot, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, ro
 
 import { Popover } from '@rozie-ui/popover-angular';
 
+import { resolveLabels } from './helpers/labels';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
@@ -150,6 +151,91 @@ export interface DataTablePagerSlotContext {
   setPage(i: number): void;
   setPageSize(n: number): void;
 }
+/** The write a `cellsChanged` / `noCellsChanged` announcement reports: `paste` (Ctrl+V), `cut` (Ctrl+X), `clear` (Delete on a range), `fill` (dragging the fill handle) or `update` (a range fill: Ctrl/Cmd+Enter from an editor, `commit(value, { toRange: true })`, or Space on a checkbox cell with a range). */
+export type DataTableCellsChangedOp = 'paste' | 'cut' | 'clear' | 'fill' | 'update';
+/** Every piece of text the table renders on its own. Pass any subset as the `labels` prop; missing keys keep the English default. Static text is a string; text with a number or a name is a function, so a translation can change the word order. */
+export interface DataTableLabels {
+  /** Search box `aria-label`. Default `Search table`. */
+  search: string;
+  /** Columns menu button. Default `Columns`. */
+  columns: string;
+  /** Columns menu `aria-label`. Default `Toggle columns`. */
+  toggleColumns: string;
+  /** Header ⋯ button `aria-label`. Default `Column options for {label}`. */
+  columnOptions: (label: string) => string;
+  /** Header menu item that pins a column to the start. Default `Pin left`. */
+  pinStart: string;
+  /** Header menu item that pins a column to the end. Default `Pin right`. */
+  pinEnd: string;
+  /** Header menu item. Default `Unpin`. */
+  unpin: string;
+  /** Header menu item. Default `Hide column`. */
+  hideColumn: string;
+  /** Resize handle `aria-label`. Default `Resize {label}`. */
+  resizeColumn: (label: string) => string;
+  /** Header filter input `aria-label`. Default `Filter {label}`. */
+  filterColumn: (label: string) => string;
+  /** Row checkbox `aria-label`. Default `Select row`. */
+  selectRow: string;
+  /** Header checkbox `aria-label`. Default `Select all rows`. */
+  selectAllRows: string;
+  /** Row expander `aria-label` (collapsed). Default `Expand row`. */
+  expandRow: string;
+  /** Row expander `aria-label` (expanded). Default `Collapse row`. */
+  collapseRow: string;
+  /** Group row toggle `aria-label` (collapsed). Default `Expand group`. */
+  expandGroup: string;
+  /** Group row toggle `aria-label` (expanded). Default `Collapse group`. */
+  collapseGroup: string;
+  /** Pager `aria-label`. Default `Pagination`. */
+  pagination: string;
+  /** Previous-page button. Default `Prev`. */
+  prev: string;
+  /** Next-page button. Default `Next`. */
+  next: string;
+  /** Rows-per-page select `aria-label`. Default `Rows per page`. */
+  rowsPerPage: string;
+  /** Pager status; `page` is 1-based. Default `Page {page} of {pageCount}`. */
+  pageStatus: (page: number, pageCount: number) => string;
+  /** Announced after a sort. Default `Sorted by {label}, ascending` / `descending`. */
+  sorted: (label: string, desc: boolean) => string;
+  /** Announced when sorting is cleared. Default `Sorting cleared`. */
+  sortCleared: string;
+  /** Announced after a filter or search change. Default `{count} results`. */
+  filterResults: (count: number) => string;
+  /** Announced after a paste, cut, clear, fill or column update. Default `{applied} of {total} cells pasted` (`cut`, `cleared`, `filled`, `updated`). */
+  cellsChanged: (applied: number, total: number, op: DataTableCellsChangedOp) => string;
+  /** Announced when no cell could be written. Default `No cells pasted — {total} cells were invalid or read-only`. */
+  noCellsChanged: (total: number, op: DataTableCellsChangedOp) => string;
+  /** Validation message when a validator throws or returns a non-string rejection. Default `Invalid value`. */
+  invalidValue: string;
+  /** Announced when the cell range changes. Default `1 cell selected` / `{rows} rows by {cols} columns selected, {rows*cols} cells`. */
+  rangeSelected: (rows: number, cols: number) => string;
+  /** Empty-table text. Default `No rows`. */
+  empty: string;
+  /** GroupBar column chip `aria-label`. Default `Group by {label}`. */
+  groupBy: (label: string) => string;
+  /** GroupBar active-grouping region `aria-label`. Default `Active grouping`. */
+  activeGrouping: string;
+  /** GroupBar empty drop zone. Default `Drag columns here to group`. */
+  groupDropHint: string;
+  /** GroupBar token `aria-label`. Default `{label} grouping, position {position} of {count}. Alt+Arrow to reorder, Delete to remove.` */
+  groupToken: (label: string, position: number, count: number) => string;
+  /** GroupBar token remove button `aria-label`. Default `Remove {label} grouping`. */
+  removeGrouping: (label: string) => string;
+  /** GroupBar clear button. Default `Clear`. */
+  clearGrouping: string;
+  /** FilterSelect empty option. Default `All`. */
+  filterAll: string;
+  /** FilterNumberRange minimum input `aria-label`. Default `{label} min`. */
+  rangeMin: (label: string) => string;
+  /** FilterNumberRange maximum input `aria-label`. Default `{label} max`. */
+  rangeMax: (label: string) => string;
+  /** Loading text. Default `Loading…`. */
+  loading: string;
+}
+/** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
+export type DataTableLabelsInput = Partial<DataTableLabels>;
 
 interface DefaultCtx {}
 
@@ -328,12 +414,12 @@ interface EditorCtx {
 
 
     <div class="rdt-toolbar">
-      <input class="rdt-global-filter" type="text" role="searchbox" aria-label="Search table" [value]="globalFilterValue()" (input)="onGlobalFilterInput($event)" />
+      <input class="rdt-global-filter" type="text" role="searchbox" [attr.aria-label]="rozieAttr(labelsFor().search)" [value]="globalFilterValue()" (input)="onGlobalFilterInput($event)" />
       
       @if (!disableColumnMenu() && hideableLeafColumns().length) {
     <details class="rdt-colvis">
-        <summary class="rdt-colvis-summary">Columns</summary>
-        <div class="rdt-colvis-menu" role="group" aria-label="Toggle columns">
+        <summary class="rdt-colvis-summary">{{ rozieDisplay(labelsFor().columns) }}</summary>
+        <div class="rdt-colvis-menu" role="group" [attr.aria-label]="rozieAttr(labelsFor().toggleColumns)">
           @for (lc of hideableLeafColumns(); track lc.id) {
     <label class="rdt-colvis-item">
             <input type="checkbox" class="rdt-colvis-checkbox" [checked]="lc.visible" (change)="onToggleVisibility(lc.id)" />
@@ -375,7 +461,7 @@ interface EditorCtx {
     } @else {
 
                 @if (selectionMode() === 'multiple') {
-    <input class="rdt-select-all" type="checkbox" aria-label="Select all rows" [checked]="isAllRowsSelected()" (change)="onToggleAllRows($event)" />
+    <input class="rdt-select-all" type="checkbox" [attr.aria-label]="rozieAttr(labelsFor().selectAllRows)" [checked]="isAllRowsSelected()" (change)="onToggleAllRows($event)" />
     }
     }
             </span>
@@ -418,21 +504,21 @@ interface EditorCtx {
               </span>
     }@if (columnHasMenu(wh.header.column.id)) {
     <rozie-popover trigger="click" placement="bottom-end" strategy="fixed" [offset]="4"><ng-template #anchor>
-                  <button type="button" class="rdt-col-menu-trigger" [attr.aria-label]="rozieAttr('Column options for ' + headerLabel(wh.header.column.id))">⋯</button>
+                  <button type="button" class="rdt-col-menu-trigger" [attr.aria-label]="rozieAttr(labelsFor().columnOptions(headerLabel(wh.header.column.id)))">⋯</button>
                 </ng-template><ng-template #defaultSlot><div class="rdt-col-menu" role="menu">
                   @if (columnCanPin(wh.header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'left'" (click)="onPinColumn(wh.header.column.id, 'left', $event)">Pin left</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'left'" (click)="onPinColumn(wh.header.column.id, 'left', $event)">{{ rozieDisplay(labelsFor().pinStart) }}</button>
     }@if (columnCanPin(wh.header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'right'" (click)="onPinColumn(wh.header.column.id, 'right', $event)">Pin right</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'right'" (click)="onPinColumn(wh.header.column.id, 'right', $event)">{{ rozieDisplay(labelsFor().pinEnd) }}</button>
     }@if (columnCanPin(wh.header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(wh.header.column.id)" (click)="onPinColumn(wh.header.column.id, false, $event)">Unpin</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(wh.header.column.id)" (click)="onPinColumn(wh.header.column.id, false, $event)">{{ rozieDisplay(labelsFor().unpin) }}</button>
     }@if (columnCanPin(wh.header.column.id) && columnCanHide(wh.header.column.id)) {
     <hr class="rdt-col-menu-sep" />
     }@if (columnCanHide(wh.header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" (click)="onHideColumn(wh.header.column.id, $event)">Hide column</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" (click)="onHideColumn(wh.header.column.id, $event)">{{ rozieDisplay(labelsFor().hideColumn) }}</button>
     }</div></ng-template></rozie-popover>
     }@if (columnCanResize(wh.header.column.id)) {
-    <button type="button" class="rdt-resize-handle" [attr.aria-label]="rozieAttr('Resize ' + headerLabel(wh.header.column.id))" (pointerdown)="onResizeStart(wh.header.column.id, $event)" (touchstart)="onResizeStart(wh.header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
+    <button type="button" class="rdt-resize-handle" [attr.aria-label]="rozieAttr(labelsFor().resizeColumn(headerLabel(wh.header.column.id)))" (pointerdown)="onResizeStart(wh.header.column.id, $event)" (touchstart)="onResizeStart(wh.header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
     }</span>
     }</th>
     }
@@ -464,7 +550,7 @@ interface EditorCtx {
     <ng-container *ngTemplateOutlet="(filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter']); context: { $implicit: { columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter }, columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter }" />
     } @else {
 
-                    <input class="rdt-col-filter" type="text" [attr.aria-label]="rozieAttr('Filter ' + headerLabel(wh.header.column.id))" [value]="columnFilterValue(wh.header.column.id)" (input)="onColumnFilterInput(wh.header.column.id, $event)" (click)="stopEvent($event)" />
+                    <input class="rdt-col-filter" type="text" [attr.aria-label]="rozieAttr(labelsFor().filterColumn(headerLabel(wh.header.column.id)))" [value]="columnFilterValue(wh.header.column.id)" (input)="onColumnFilterInput(wh.header.column.id, $event)" (click)="stopEvent($event)" />
                   
     }
                 
@@ -514,7 +600,7 @@ interface EditorCtx {
     } @else if (isExpanderColumn(cell.column.id)) {
     <span style="display:contents">
               @if (rowCanExpand(wr.row)) {
-    <button type="button" class="rdt-expander" data-expander="" [attr.aria-expanded]="!!rowIsExpanded(wr.row)" [attr.aria-label]="rozieAttr(rowIsExpanded(wr.row) ? 'Collapse row' : 'Expand row')" (click)="onToggleExpand(wr.row, $event)">{{ rozieDisplay(rowIsExpanded(wr.row) ? '▾' : '▸') }}</button>
+    <button type="button" class="rdt-expander" data-expander="" [attr.aria-expanded]="!!rowIsExpanded(wr.row)" [attr.aria-label]="rozieAttr(rowIsExpanded(wr.row) ? labelsFor().collapseRow : labelsFor().expandRow)" (click)="onToggleExpand(wr.row, $event)">{{ rozieDisplay(rowIsExpanded(wr.row) ? '▾' : '▸') }}</button>
     }</span>
     } @else if (isSelectColumn(cell.column.id)) {
     <span style="display:contents">
@@ -522,13 +608,13 @@ interface EditorCtx {
     <ng-container *ngTemplateOutlet="(selectCellTpl ?? __rozieFillMap()['selectCell'] ?? templates()?.['selectCell']); context: _selectCell_ctx(wr, cell)" />
     } @else {
 
-                <input class="rdt-select-row" type="checkbox" aria-label="Select row" [checked]="rowIsSelected(wr.row)" (change)="onToggleRow(wr.row, $event)" />
+                <input class="rdt-select-row" type="checkbox" [attr.aria-label]="rozieAttr(labelsFor().selectRow)" [checked]="rowIsSelected(wr.row)" (change)="onToggleRow(wr.row, $event)" />
               
     }
             </span>
     } @else if (cellIsGrouped(cell)) {
     <span style="display:contents">
-              <button type="button" class="rdt-expander rdt-group-toggle" data-expander="" [attr.aria-expanded]="!!rowIsExpanded(wr.row)" [attr.aria-label]="rozieAttr(rowIsExpanded(wr.row) ? 'Collapse group' : 'Expand group')" (click)="onToggleExpand(wr.row, $event)">{{ rozieDisplay(rowIsExpanded(wr.row) ? '▾' : '▸') }}</button>
+              <button type="button" class="rdt-expander rdt-group-toggle" data-expander="" [attr.aria-expanded]="!!rowIsExpanded(wr.row)" [attr.aria-label]="rozieAttr(rowIsExpanded(wr.row) ? labelsFor().collapseGroup : labelsFor().expandGroup)" (click)="onToggleExpand(wr.row, $event)">{{ rozieDisplay(rowIsExpanded(wr.row) ? '▾' : '▸') }}</button>
               <span class="rdt-group-value">
                 @if ((__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }" />
@@ -634,7 +720,7 @@ interface EditorCtx {
 
                 
                 @if (selectionMode() === 'multiple') {
-    <input class="rdt-select-all" type="checkbox" aria-label="Select all rows" [checked]="isAllRowsSelected()" (change)="onToggleAllRows($event)" />
+    <input class="rdt-select-all" type="checkbox" [attr.aria-label]="rozieAttr(labelsFor().selectAllRows)" [checked]="isAllRowsSelected()" (change)="onToggleAllRows($event)" />
     }
     }
             </span>
@@ -679,21 +765,21 @@ interface EditorCtx {
               </span>
     }@if (columnHasMenu(header.column.id)) {
     <rozie-popover trigger="click" placement="bottom-end" strategy="fixed" [offset]="4"><ng-template #anchor>
-                  <button type="button" class="rdt-col-menu-trigger" [attr.aria-label]="rozieAttr('Column options for ' + headerLabel(header.column.id))">⋯</button>
+                  <button type="button" class="rdt-col-menu-trigger" [attr.aria-label]="rozieAttr(labelsFor().columnOptions(headerLabel(header.column.id)))">⋯</button>
                 </ng-template><ng-template #defaultSlot><div class="rdt-col-menu" role="menu">
                   @if (columnCanPin(header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'left'" (click)="onPinColumn(header.column.id, 'left', $event)">Pin left</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'left'" (click)="onPinColumn(header.column.id, 'left', $event)">{{ rozieDisplay(labelsFor().pinStart) }}</button>
     }@if (columnCanPin(header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'right'" (click)="onPinColumn(header.column.id, 'right', $event)">Pin right</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'right'" (click)="onPinColumn(header.column.id, 'right', $event)">{{ rozieDisplay(labelsFor().pinEnd) }}</button>
     }@if (columnCanPin(header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(header.column.id)" (click)="onPinColumn(header.column.id, false, $event)">Unpin</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(header.column.id)" (click)="onPinColumn(header.column.id, false, $event)">{{ rozieDisplay(labelsFor().unpin) }}</button>
     }@if (columnCanPin(header.column.id) && columnCanHide(header.column.id)) {
     <hr class="rdt-col-menu-sep" />
     }@if (columnCanHide(header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" (click)="onHideColumn(header.column.id, $event)">Hide column</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" (click)="onHideColumn(header.column.id, $event)">{{ rozieDisplay(labelsFor().hideColumn) }}</button>
     }</div></ng-template></rozie-popover>
     }@if (columnCanResize(header.column.id)) {
-    <button type="button" class="rdt-resize-handle" [attr.aria-label]="rozieAttr('Resize ' + headerLabel(header.column.id))" (pointerdown)="onResizeStart(header.column.id, $event)" (touchstart)="onResizeStart(header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
+    <button type="button" class="rdt-resize-handle" [attr.aria-label]="rozieAttr(labelsFor().resizeColumn(headerLabel(header.column.id)))" (pointerdown)="onResizeStart(header.column.id, $event)" (touchstart)="onResizeStart(header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
     }</span>
     }</th>
     }
@@ -720,7 +806,7 @@ interface EditorCtx {
     <ng-container *ngTemplateOutlet="(filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter']); context: { $implicit: { columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter }, columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter }" />
     } @else {
 
-                    <input class="rdt-col-filter" type="text" [attr.aria-label]="rozieAttr('Filter ' + headerLabel(header.column.id))" [value]="columnFilterValue(header.column.id)" (input)="onColumnFilterInput(header.column.id, $event)" (click)="stopEvent($event)" />
+                    <input class="rdt-col-filter" type="text" [attr.aria-label]="rozieAttr(labelsFor().filterColumn(headerLabel(header.column.id)))" [value]="columnFilterValue(header.column.id)" (input)="onColumnFilterInput(header.column.id, $event)" (click)="stopEvent($event)" />
                   
     }
                 
@@ -743,7 +829,7 @@ interface EditorCtx {
             @if (isExpanderColumn(cell.column.id)) {
     <span style="display:contents">
               @if (rowCanExpand(row)) {
-    <button type="button" class="rdt-expander" data-expander="" [attr.aria-expanded]="!!rowIsExpanded(row)" [attr.aria-label]="rozieAttr(rowIsExpanded(row) ? 'Collapse row' : 'Expand row')" (click)="onToggleExpand(row, $event)">{{ rozieDisplay(rowIsExpanded(row) ? '▾' : '▸') }}</button>
+    <button type="button" class="rdt-expander" data-expander="" [attr.aria-expanded]="!!rowIsExpanded(row)" [attr.aria-label]="rozieAttr(rowIsExpanded(row) ? labelsFor().collapseRow : labelsFor().expandRow)" (click)="onToggleExpand(row, $event)">{{ rozieDisplay(rowIsExpanded(row) ? '▾' : '▸') }}</button>
     }</span>
     } @else if (isSelectColumn(cell.column.id)) {
     <span style="display:contents">
@@ -751,13 +837,13 @@ interface EditorCtx {
     <ng-container *ngTemplateOutlet="(selectCellTpl ?? __rozieFillMap()['selectCell'] ?? templates()?.['selectCell']); context: _selectCell_ctx_1(row, cell)" />
     } @else {
 
-                <input class="rdt-select-row" type="checkbox" aria-label="Select row" [checked]="rowIsSelected(row)" (change)="onToggleRow(row, $event)" />
+                <input class="rdt-select-row" type="checkbox" [attr.aria-label]="rozieAttr(labelsFor().selectRow)" [checked]="rowIsSelected(row)" (change)="onToggleRow(row, $event)" />
               
     }
             </span>
     } @else if (cellIsGrouped(cell)) {
     <span style="display:contents">
-              <button type="button" class="rdt-expander rdt-group-toggle" data-expander="" [attr.aria-expanded]="!!rowIsExpanded(row)" [attr.aria-label]="rozieAttr(rowIsExpanded(row) ? 'Collapse group' : 'Expand group')" (click)="onToggleExpand(row, $event)">{{ rozieDisplay(rowIsExpanded(row) ? '▾' : '▸') }}</button>
+              <button type="button" class="rdt-expander rdt-group-toggle" data-expander="" [attr.aria-expanded]="!!rowIsExpanded(row)" [attr.aria-label]="rozieAttr(rowIsExpanded(row) ? labelsFor().collapseGroup : labelsFor().expandGroup)" (click)="onToggleExpand(row, $event)">{{ rozieDisplay(rowIsExpanded(row) ? '▾' : '▸') }}</button>
               <span class="rdt-group-value">
                 @if ((__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }" />
@@ -843,13 +929,13 @@ interface EditorCtx {
     <ng-container *ngTemplateOutlet="(pagerTpl ?? __rozieFillMap()['pager'] ?? templates()?.['pager']); context: { $implicit: { pageIndex: pageIndex(), pageCount: displayPageCount(), pageSize: pageSize(), pageSizeOptions: pageSizeOptionsList(), canPrev: canPrevPage(), canNext: canNextPage(), prev: onPrevPage, next: onNextPage, setPage: setPage, setPageSize: applyPageSize }, pageIndex: pageIndex(), pageCount: displayPageCount(), pageSize: pageSize(), pageSizeOptions: pageSizeOptionsList(), canPrev: canPrevPage(), canNext: canNextPage(), prev: onPrevPage, next: onNextPage, setPage: setPage, setPageSize: applyPageSize }" />
     } @else {
 
-    <div class="rdt-pagination" role="group" aria-label="Pagination">
-      <button type="button" class="rdt-page-btn rdt-page-prev" [disabled]="!canPrevPage()" (click)="onPrevPage()">Prev</button>
+    <div class="rdt-pagination" role="group" [attr.aria-label]="rozieAttr(labelsFor().pagination)">
+      <button type="button" class="rdt-page-btn rdt-page-prev" [disabled]="!canPrevPage()" (click)="onPrevPage()">{{ rozieDisplay(labelsFor().prev) }}</button>
       <span class="rdt-page-status" aria-live="polite">
-        {{ rozieDisplay('Page ' + (pageIndex() + 1) + ' of ' + displayPageCount()) }}
+        {{ rozieDisplay(labelsFor().pageStatus(pageIndex() + 1, displayPageCount())) }}
       </span>
-      <button type="button" class="rdt-page-btn rdt-page-next" [disabled]="!canNextPage()" (click)="onNextPage()">Next</button>
-      <select class="rdt-page-size" aria-label="Rows per page" [value]="pageSize()" (change)="onPageSizeChange($event)">
+      <button type="button" class="rdt-page-btn rdt-page-next" [disabled]="!canNextPage()" (click)="onNextPage()">{{ rozieDisplay(labelsFor().next) }}</button>
+      <select class="rdt-page-size" [attr.aria-label]="rozieAttr(labelsFor().rowsPerPage)" [value]="pageSize()" (change)="onPageSizeChange($event)">
         
         @for (n of pageSizeOptionsList(); track 'size-' + n) {
     <option [attr.value]="rozieAttr(n)" [selected]="n === pageSize()">{{ rozieDisplay(n) }}</option>
@@ -1413,6 +1499,12 @@ export class DataTable {
    * <rozie-data-table [data]="rows" [pageSizeOptions]="[5, 20, 50]" />
    */
   pageSizeOptions = input<any[]>((() => [10, 25, 50, 100])());
+  /**
+   * Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Swapping the object updates the text in place. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).
+   * @example
+   * <rozie-data-table [data]="rows" [labels]="{ prev: 'Anterior', next: 'Siguiente' }" />
+   */
+  labels = input<(DataTableLabelsInput) | null>(null);
   /**
    * Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.
    */
@@ -2523,6 +2615,9 @@ export class DataTable {
   // non-grouping path → byte-identical-off (the `expanded` slice resolves to $data.expandedDefault
   // exactly as before, both for the plain table AND the expandable-rows feature).
   expandedTouched = false;
+  // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
+  // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
+  labelsFor = () => resolveLabels(this.labels());
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
   // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
   // the expanded auto-default below tracks the live grouping state on every target.
@@ -4632,13 +4727,13 @@ export class DataTable {
     this.announceState.globalFilter = nextGlobalFilter;
     if (sortChanged) {
       const active = nextSorting && nextSorting.length ? nextSorting[0] : null;
-      if (!active) return 'Sorting cleared';
+      if (!active) return this.labelsFor().sortCleared;
       const rawLabel = this.headerLabel(active.id);
       const label = typeof rawLabel === 'string' && rawLabel ? rawLabel : active.id;
-      return 'Sorted by ' + label + ', ' + (active.desc ? 'descending' : 'ascending');
+      return this.labelsFor().sorted(label, !!active.desc);
     }
     if (filterChanged) {
-      return this.totalRowCount() + ' results';
+      return this.labelsFor().filterResults(this.totalRowCount());
     }
     return '';
   };
@@ -7449,10 +7544,7 @@ export class DataTable {
     if (!anchor || !focus) return '';
     const rows = Math.abs(focus.rowIndex - anchor.rowIndex) + 1;
     const cols = Math.abs(focus.colIndex - anchor.colIndex) + 1;
-    if (rows === 1 && cols === 1) return '1 cell selected';
-    const rowPart = rows + (rows === 1 ? ' row' : ' rows');
-    const colPart = cols + (cols === 1 ? ' column' : ' columns');
-    return rowPart + ' by ' + colPart + ' selected, ' + rows * cols + ' cells';
+    return this.labelsFor().rangeSelected(rows, cols);
   };
   // 1.0 surface freeze §1: callers pass the PAGE-RELATIVE stored corners; the payload carries the
   // ABSOLUTE display-order row index (the same space getSelectedRange reports).
@@ -7787,13 +7879,14 @@ export class DataTable {
   // running fresh array (replaceRowValue) and record the committed cell. After the walk: ONE
   // writeData (the single r-model:data write), ONE cell-edit-commit per COMMITTED cell, and the
   // N-of-M aria-live announce. Returns { wrote, total }.
-  // B-09 — `verb` names the OPERATION in the aria-live summary. This funnel serves paste, cut,
-  // range-delete AND fill, so hardcoding "pasted" made a Cut announce "3 of 3 cells pasted" and a
-  // Delete announce the same — actively wrong for a screen-reader user, who has no other signal
-  // that the destructive operation they invoked actually happened. Defaults to 'pasted' so the
-  // paste path's wording is unchanged.
-  applyGridToRange = (grid: any, originRow: any, originCol: any, verb: any) => {
-    const opVerb = typeof verb === 'string' && verb !== '' ? verb : 'pasted';
+  // B-09 — `op` names the OPERATION in the aria-live summary. This funnel serves paste, cut,
+  // range-delete, fill AND the column update, so hardcoding "pasted" made a Cut announce "3 of 3
+  // cells pasted" and a Delete announce the same — actively wrong for a screen-reader user, who has
+  // no other signal that the destructive operation they invoked actually happened. `op` is one of
+  // 'paste' | 'cut' | 'clear' | 'fill' | 'update' (DataTableCellsChangedOp) and is handed to
+  // labels.cellsChanged / labels.noCellsChanged (surface freeze §5); defaults to 'paste'.
+  applyGridToRange = (grid: any, originRow: any, originCol: any, op: any) => {
+    const opName = op || 'paste';
     const maxRow = this.bodyRowCount() - 1;
     const maxCol = this.visibleColCount() - 1;
     if (maxRow < 0 || maxCol < 0) return {
@@ -7900,7 +7993,7 @@ export class DataTable {
     // WR-02: announce the N-of-M summary only when at least one cell was written. When the paste
     // targeted real cells but every one was skipped (validation-failed / non-editable), announce a
     // distinct validation-failed message instead of a misleading "0 of M cells pasted".
-    if (applied > 0) this.announce(applied + ' of ' + total + ' cells ' + opVerb);else if (total > 0) this.announce('No cells ' + opVerb + ' — ' + total + ' cells were invalid or read-only');
+    if (applied > 0) this.announce(this.labelsFor().cellsChanged(applied, total, opName));else if (total > 0) this.announce(this.labelsFor().noCellsChanged(total, opName));
     // `wrote` stays the ANNOUNCED count (targets satisfied), not the written one, so every
     // existing caller and assertion keeps its meaning; `changed` is the new, narrower number.
     return {
@@ -7965,7 +8058,7 @@ export class DataTable {
         // C3: tile the clipboard block to fill the destination range (single→range fill,
         // smaller-tiles-into-larger); a clipboard larger than the box pastes its full block.
         const tiled = tileGridToBox(grid, destBox);
-        this.applyGridToRange(tiled, anchorRow, anchorCol, 'pasted');
+        this.applyGridToRange(tiled, anchorRow, anchorCol, 'paste');
       } catch (err: any) {
         console.error('[rozie-data-table] paste failed: a row accessor, the data model setter or other ' + 'consumer code threw. The paste was abandoned.', err);
       }
@@ -8031,7 +8124,7 @@ export class DataTable {
       for (let c = c0; c <= c1; c++) cols.push('');
       grid.push(cols);
     }
-    this.applyGridToRange(grid, r0, c0, 'cleared');
+    this.applyGridToRange(grid, r0, c0, 'clear');
   };
   // fillRange(sourceBox): drag-fill (D-04 — VALUE-COPY ONLY, no series detection). B7: the fill
   // SOURCE is the PRE-DRAG rectangle (`sourceBox`, captured at pointerdown before the drag grew
@@ -8085,7 +8178,7 @@ export class DataTable {
       }
       grid.push(cols);
     }
-    this.applyGridToRange(grid, box.r0, box.c0, 'filled');
+    this.applyGridToRange(grid, box.r0, box.c0, 'fill');
   };
   // ══ Range fill (Ctrl/Cmd+Enter from an editor; Space on a checkbox range) ════════════════
   // rangeSize(): how many cells a range fill would write — the range's rows in the ACTIVE
@@ -8101,7 +8194,7 @@ export class DataTable {
     const t = this.fillTargets();
     const grid = [];
     for (let i = 0; i < t.size; i++) grid.push([value]);
-    return this.applyGridToRange(grid, t.top, t.col, 'updated');
+    return this.applyGridToRange(grid, t.top, t.col, 'update');
   };
   // onFillHandlePointerDown: begin a fill-handle drag (req-8 / D-04). The handle sits on the
   // range's bottom-right cell; a pointer drag extends the range (reusing setRangeFocus off the
@@ -8492,11 +8585,11 @@ export class DataTable {
     try {
       r = v(value, row);
     } catch (err: any) {
-      return 'Invalid value';
+      return this.labelsFor().invalidValue;
     }
     if (r === true) return true;
     if (typeof r === 'string') return r;
-    return 'Invalid value';
+    return this.labelsFor().invalidValue;
   };
   // setInvalid: record the current validation error (drives the aria-live region +
   // :aria-invalid wired in Task 3). Empty string clears it.
