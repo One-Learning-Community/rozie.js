@@ -118,6 +118,59 @@ for (const target of TARGETS) {
       await page.keyboard.press('Escape');
     });
 
+    runnerFor(target)(`the select shows the live size after mount and after a pageSizeOptions change; no option-selected warning [${target}]`, async ({ page }) => {
+      const selectedLogs: string[] = [];
+      page.on('console', (msg) => {
+        if ((msg.type() === 'error' || msg.type() === 'warning') && /selected/i.test(msg.text())) selectedLogs.push(msg.text());
+      });
+      await open(page, target);
+      const select = page.locator('select.rdt-page-size');
+      await expect(select).toHaveValue('10');
+      // The source sets no per-option `selected`; the select's `:value` picks the size. Lit is the
+      // exception by EMITTER design, unchanged from before this wave: the Lit emitter lowers a
+      // select `:value` into `?selected=${opt === value}` on each option (the base build already
+      // emitted `?selected=${10 === this.pageSize()}` for the old static options), so there the
+      // live option carries `selected=""`.
+      await expect(page.locator('select.rdt-page-size option[selected]')).toHaveCount(target === 'lit' ? 1 : 0);
+
+      await page.getByTestId('ctl-custom-sizes').check();
+      await expect.poll(() => optionValues(page)).toEqual(['5', '10', '20']);
+      await expect(select).toHaveValue('10');
+
+      await page.getByTestId('ctl-sizes-b').click();
+      await expect.poll(() => optionValues(page)).toEqual(['10', '15', '30']);
+      await expect(select).toHaveValue('10');
+      await expect(page.locator('tbody tr')).toHaveCount(10);
+
+      await select.selectOption('15');
+      await expect(page.locator('tbody tr')).toHaveCount(15);
+      await expect.poll(() => optionValues(page)).toEqual(['15', '30']);
+      await expect(select).toHaveValue('15');
+      expect(selectedLogs).toEqual([]);
+    });
+
+    runnerFor(target)(`<Column> disableResize + disableHiding apply and toggle at runtime [${target}]`, async ({ page }) => {
+      await open(page, target);
+      await expect(page.getByRole('button', { name: 'Resize City', exact: true })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Column options for City', exact: true })).toHaveCount(1);
+
+      await page.getByTestId('ctl-city-locked').check();
+      await expect(page.getByRole('button', { name: 'Resize City', exact: true })).toHaveCount(0);
+      // disablePinning + disableHiding → no action left → no menu trigger.
+      await expect(page.getByRole('button', { name: 'Column options for City', exact: true })).toHaveCount(0);
+      await page.locator('.rdt-colvis-summary').click();
+      await expect.poll(() => page.locator('.rdt-colvis-label').allTextContents().then((t) => t.map((s) => s.trim())))
+        .toEqual(['Name']);
+      await page.locator('.rdt-colvis-summary').click();
+
+      await page.getByTestId('ctl-city-locked').uncheck();
+      await expect(page.getByRole('button', { name: 'Resize City', exact: true })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Column options for City', exact: true })).toHaveCount(1);
+      await page.locator('.rdt-colvis-summary').click();
+      await expect.poll(() => page.locator('.rdt-colvis-label').allTextContents().then((t) => t.map((s) => s.trim())))
+        .toEqual(['Name', 'City']);
+    });
+
     runnerFor(target)(`the pinColumn / toggleColumnVisibility verbs still act on a disabled column [${target}]`, async ({ page }) => {
       await open(page, target);
       const th = page.locator('thead th[data-col="score"]');

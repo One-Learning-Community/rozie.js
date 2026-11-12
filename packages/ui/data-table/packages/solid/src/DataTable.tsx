@@ -3,10 +3,10 @@ import { Show, createEffect, createSignal, mergeProps, on, onCleanup, onMount, s
 import { Key } from '@solid-primitives/keyed';
 import { __rozieInjectStyle, createControllableSignal, parseInlineStyle, rozieAttr, rozieClass, rozieContext, rozieDisplay, rozieSelectValue } from '@rozie/runtime-solid';
 import Popover from '@rozie-ui/popover-solid';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
-import { pageSizeOptionsWith } from './helpers/pageSizeOptions';
+import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
@@ -2005,13 +2005,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       ...columnRuleKeys(c, id),
       pinned: c.pinned != null ? c.pinned : '',
       width: c.width != null ? c.width : '',
-      // Surface freeze §4: per-column chrome opt-outs. Read only by the built-in UI (resize
-      // handle, Columns menu, header ⋯ menu) — deliberately NOT mapped onto table-core's
-      // enableResizing/enableHiding/enablePinning, which would also block the programmatic
-      // toggleColumnVisibility verb (column.toggleVisibility checks getCanHide()).
-      disableResize: c.disableResize === true,
-      disableHiding: c.disableHiding === true,
-      disablePinning: c.disablePinning === true,
+      // Surface freeze §4: per-column chrome opt-outs, read only by the built-in UI (see
+      // chromeOptOuts in helpers/columnDefUtils for why they are not table-core enable flags).
+      ...chromeOptOuts(c),
       // A-01 — `width` alone is inert; table-core sizes from `size`. Spread so an
       // unusable width leaves `size` ABSENT rather than explicitly undefined, which
       // would override a consumer's `defaultColumn.size`.
@@ -2102,9 +2098,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         pinned: spec.pinned != null ? spec.pinned : '',
         width: spec.width != null ? spec.width : '',
         // Surface freeze §4 — see buildConfigDef; same UI-only opt-outs for the <Column> branch.
-        disableResize: spec.disableResize === true,
-        disableHiding: spec.disableHiding === true,
-        disablePinning: spec.disablePinning === true,
+        ...chromeOptOuts(spec),
         // A-01 — see buildConfigDef; same mapping for the <Column> registry branch.
         ...(parseWidthToSize(spec.width) != null ? {
           size: parseWidthToSize(spec.width)
@@ -4510,7 +4504,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   }
   // Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
   // 10/25/50/100) with the live page size inserted when missing, sorted ascending.
+  // Unusable entries are dropped with a dev-only warning (latched per entry, per instance).
+  const pageSizeOptionsWarned = Object.create(null);
   function pageSizeOptionsList() {
+    warnUnusablePageSizeOptions(local.pageSizeOptions, pageSizeOptionsWarned);
     return pageSizeOptionsWith(local.pageSizeOptions, pageSize());
   }
   function onPageSizeChange(evt: any) {
@@ -9938,7 +9935,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       <button type="button" class={"rdt-page-btn rdt-page-next"} disabled={!canNextPage()} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onNextPage(); }} data-rozie-s-d5dcab4c="">Next</button>
       <select aria-label="Rows per page" class={"rdt-page-size"} ref={(el) => { rozieSelectValue(el as HTMLSelectElement, () => (pageSize())); }} onChange={($event: Event & { currentTarget: HTMLSelectElement; target: Element }) => { onPageSizeChange($event); }} data-rozie-s-d5dcab4c="">
         
-        <Key each={pageSizeOptionsList() as readonly any[]} by={(n) => 'size-' + n}>{(n) => <option value={rozieAttr(n())} selected={n() === pageSize()} data-rozie-s-d5dcab4c="">{rozieDisplay(n())}</option>}</Key>
+        <Key each={pageSizeOptionsList() as readonly any[]} by={(n) => 'size-' + n}>{(n) => <option value={rozieAttr(n())} data-rozie-s-d5dcab4c="">{rozieDisplay(n())}</option>}</Key>
       </select>
     </div></Show>}</div>
     </>

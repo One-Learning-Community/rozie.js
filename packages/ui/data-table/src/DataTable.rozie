@@ -3806,13 +3806,11 @@ $expose({
     @change="onPageSizeChange($event)"
   >
     <!-- Surface freeze §4: options from `pageSizeOptions` (live size inserted when missing).
-         `:selected` as well as the select's `:value`, so the live size is chosen even where
-         the select's value is applied before its looped options exist. -->
+         The select's own `:value` picks the live size; no per-option `selected`. -->
     <option
       r-for="n in pageSizeOptionsList()"
       :key="'size-' + n"
       :value="n"
-      :selected="n === pageSize()"
     >{{ n }}</option>
   </select>
 </div>

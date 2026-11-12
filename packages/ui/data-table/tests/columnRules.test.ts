@@ -4,6 +4,7 @@ import {
   KNOWN_COLUMN_KEYS,
   warnUnknownColumnKeys,
   collectGroupableLeafDefs,
+  chromeOptOuts,
 } from '../src/helpers/columnDefUtils'
 import {
   createTable,
@@ -226,5 +227,30 @@ describe('per-column chrome opt-outs', () => {
       expect(KNOWN_COLUMN_KEYS.has(k), k).toBe(true);
       expect(names, k).toContain(k);
     }
+  });
+});
+
+// Behavioural: chromeOptOuts is the one seam both def builders (config entry and <Column>
+// spec) spread onto the built def (columnBuilders.rzts cannot be imported here: it reads
+// $props/$data). The template's columnCanResize/Hide/Pin read exactly these def fields.
+describe('chromeOptOuts (the def fields the header/Columns menus read)', () => {
+  it('carries each flag set to true onto the def', () => {
+    expect(chromeOptOuts({ id: 'a', disableResize: true, disableHiding: true, disablePinning: true }))
+      .toEqual({ disableResize: true, disableHiding: true, disablePinning: true });
+    expect(chromeOptOuts({ id: 'a', disableHiding: true }))
+      .toEqual({ disableResize: false, disableHiding: true, disablePinning: false });
+  });
+
+  it('defaults every flag to false, and only a real true counts', () => {
+    expect(chromeOptOuts({ id: 'a' })).toEqual({ disableResize: false, disableHiding: false, disablePinning: false });
+    expect(chromeOptOuts(null)).toEqual({ disableResize: false, disableHiding: false, disablePinning: false });
+    expect(chromeOptOuts({ disableResize: 'true', disableHiding: 1, disablePinning: undefined }))
+      .toEqual({ disableResize: false, disableHiding: false, disablePinning: false });
+  });
+
+  it('both builders in columnBuilders.rzts spread it', () => {
+    const src = readFileSync(new URL('../src/columnBuilders.rzts', import.meta.url), 'utf8');
+    expect(src).toContain('...chromeOptOuts(c),');
+    expect(src).toContain('...chromeOptOuts(spec),');
   });
 });

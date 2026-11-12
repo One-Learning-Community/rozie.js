@@ -4,10 +4,10 @@ import { RozieSlot, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, ro
 
 import { Popover } from '@rozie-ui/popover-angular';
 
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
-import { pageSizeOptionsWith } from './helpers/pageSizeOptions';
+import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
@@ -2734,13 +2734,9 @@ export class DataTable {
       ...columnRuleKeys(c, id),
       pinned: c.pinned != null ? c.pinned : '',
       width: c.width != null ? c.width : '',
-      // Surface freeze §4: per-column chrome opt-outs. Read only by the built-in UI (resize
-      // handle, Columns menu, header ⋯ menu) — deliberately NOT mapped onto table-core's
-      // enableResizing/enableHiding/enablePinning, which would also block the programmatic
-      // toggleColumnVisibility verb (column.toggleVisibility checks getCanHide()).
-      disableResize: c.disableResize === true,
-      disableHiding: c.disableHiding === true,
-      disablePinning: c.disablePinning === true,
+      // Surface freeze §4: per-column chrome opt-outs, read only by the built-in UI (see
+      // chromeOptOuts in helpers/columnDefUtils for why they are not table-core enable flags).
+      ...chromeOptOuts(c),
       // A-01 — `width` alone is inert; table-core sizes from `size`. Spread so an
       // unusable width leaves `size` ABSENT rather than explicitly undefined, which
       // would override a consumer's `defaultColumn.size`.
@@ -2833,9 +2829,7 @@ export class DataTable {
         pinned: spec.pinned != null ? spec.pinned : '',
         width: spec.width != null ? spec.width : '',
         // Surface freeze §4 — see buildConfigDef; same UI-only opt-outs for the <Column> branch.
-        disableResize: spec.disableResize === true,
-        disableHiding: spec.disableHiding === true,
-        disablePinning: spec.disablePinning === true,
+        ...chromeOptOuts(spec),
         // A-01 — see buildConfigDef; same mapping for the <Column> registry branch.
         ...(this.parseWidthToSize(spec.width) != null ? {
           size: this.parseWidthToSize(spec.width)
@@ -5128,7 +5122,13 @@ export class DataTable {
   };
   // Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
   // 10/25/50/100) with the live page size inserted when missing, sorted ascending.
-  pageSizeOptionsList = () => pageSizeOptionsWith(this.pageSizeOptions(), this.pageSize());
+  // Unusable entries are dropped with a dev-only warning (latched per entry, per instance).
+  pageSizeOptionsWarned = Object.create(null);
+  pageSizeOptionsList = () => {
+    const __pageSizeOptions = this.pageSizeOptions();
+    warnUnusablePageSizeOptions(__pageSizeOptions, this.pageSizeOptionsWarned);
+    return pageSizeOptionsWith(__pageSizeOptions, this.pageSize());
+  };
   onPageSizeChange = (evt: any) => {
     if (!this.table) return;
     const v = evt && evt.target ? evt.target.value : '';

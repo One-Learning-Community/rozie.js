@@ -243,13 +243,23 @@ export const KNOWN_COLUMN_KEYS: ReadonlySet<string> = new Set([
 // bare browser where `process` does not exist (ReferenceError → treated as not-production).
 // Module-scoped ambient so consumer tsc (no @types/node) accepts the bundler-replaced read.
 declare const process: any
-const isProductionEnv = (): boolean => {
+export const isProductionEnv = (): boolean => {
   try {
     return process.env.NODE_ENV === 'production'
   } catch (_e) {
     return false
   }
 }
+
+// Surface freeze §4: the per-column chrome opt-outs, normalised to booleans. Shared by both
+// def builders (config entry and <Column> spec) in columnBuilders.rzts. UI-only — never mapped
+// to table-core's enableResizing/enableHiding/enablePinning (column.toggleVisibility checks
+// getCanHide(), so that would also block the toggleColumnVisibility verb).
+export const chromeOptOuts = (spec: any): { disableResize: boolean; disableHiding: boolean; disablePinning: boolean } => ({
+  disableResize: !!spec && spec.disableResize === true,
+  disableHiding: !!spec && spec.disableHiding === true,
+  disablePinning: !!spec && spec.disablePinning === true,
+})
 
 // Dev-only `console.warn` for unknown keys in one column entry; silent in production. `warned`
 // latches per key so a column-set rebuild cannot flood the console. `env` is injectable for tests.

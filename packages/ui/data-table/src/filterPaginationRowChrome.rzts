@@ -3,7 +3,7 @@
 // trailing export list (DataTable.rozie imports it from HERE, mirroring how
 // columnBuilders.rzts wires indexDefsById).
 import { collectGroupableLeafDefs } from './helpers/columnDefUtils'
-import { pageSizeOptionsWith } from './helpers/pageSizeOptions'
+import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions'
 
 // ── Filter chrome handlers ─────────────────────────────────────────────────────────
 // Global search input → funnel through table-core's setGlobalFilter so the
@@ -54,7 +54,12 @@ const onPrevPage = () => { if (table) table.previousPage() }
 const onNextPage = () => { if (table) table.nextPage() }
 // Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
 // 10/25/50/100) with the live page size inserted when missing, sorted ascending.
-const pageSizeOptionsList = () => pageSizeOptionsWith($props.pageSizeOptions, pageSize())
+// Unusable entries are dropped with a dev-only warning (latched per entry, per instance).
+const pageSizeOptionsWarned = Object.create(null)
+const pageSizeOptionsList = () => {
+  warnUnusablePageSizeOptions($props.pageSizeOptions, pageSizeOptionsWarned)
+  return pageSizeOptionsWith($props.pageSizeOptions, pageSize())
+}
 const onPageSizeChange = (evt) => {
   if (!table) return
   const v = evt && evt.target ? evt.target.value : ''

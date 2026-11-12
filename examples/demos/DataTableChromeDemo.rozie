@@ -6,7 +6,10 @@
   table passes no `pageSizeOptions`, so it shows the built-in 10/25/50/100). Per-column opt-outs:
     - `score` (config entry) sets disableResize + disableHiding + disablePinning, so its header
       menu has no actions and renders no trigger, and it is absent from the Columns menu;
-    - `city` (a <Column> child) sets disablePinning only, so its menu keeps just "Hide column".
+    - `city` (a <Column> child) sets disablePinning, so its menu keeps just "Hide column";
+      `ctl-city-locked` toggles its disableResize + disableHiding at runtime (then it has no
+      menu, no resize handle and no Columns entry).
+  `ctl-sizes-b` swaps the custom table's options to [15, 30] at runtime.
   The two verb buttons prove pinColumn / toggleColumnVisibility still work on `score` (the
   per-column disables gate only the built-in UI). Read back by data-table-chrome.spec.ts.
   Static data, no clock.
@@ -58,6 +61,7 @@
   disablePager: false,
   disableColumnMenu: false,
   customSizes: false,
+  cityLocked: false,
 }
 </data>
 
@@ -68,6 +72,8 @@
     <label><input data-testid="ctl-disable-pager" type="checkbox" r-model="$data.disablePager" /> disablePager</label>
     <label><input data-testid="ctl-disable-column-menu" type="checkbox" r-model="$data.disableColumnMenu" /> disableColumnMenu</label>
     <label><input data-testid="ctl-custom-sizes" type="checkbox" r-model="$data.customSizes" /> pageSizeOptions [5, 20]</label>
+    <label><input data-testid="ctl-city-locked" type="checkbox" r-model="$data.cityLocked" /> city disableResize + disableHiding</label>
+    <button data-testid="ctl-sizes-b" @click="$data.sizes = [15, 30]">pageSizeOptions [15, 30]</button>
     <button data-testid="verb-pin-score" @click="$refs.tbl.pinColumn('score', 'left')">pinColumn(score)</button>
     <button data-testid="verb-hide-score" @click="$refs.tbl.toggleColumnVisibility('score')">toggleColumnVisibility(score)</button>
   </div>
@@ -80,7 +86,7 @@
     :disablePager="$data.disablePager"
     :disableColumnMenu="$data.disableColumnMenu"
   >
-    <Column field="city" header="City" :disablePinning="true" />
+    <Column field="city" header="City" :disablePinning="true" :disableResize="$data.cityLocked" :disableHiding="$data.cityLocked" />
   </DataTable>
   <DataTable
     r-else

@@ -331,6 +331,10 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
 
 ## Changed
 
+### The rows-per-page list includes the current page size
+
+The rows-per-page select used to offer exactly 10, 25, 50 and 100. If `pagination.pageSize` was something else (say 15), the select had no matching option and showed the wrong value. Now the current page size is added to the list when it is missing, and the list is shown in ascending order: a table at `pageSize: 15` offers 10, 15, 25, 50, 100. The same rule applies to a custom `pageSizeOptions` list. Entries that are not positive whole numbers are dropped, with a `console.warn` in development builds.
+
 ### `active-cell-change` always sends `isHeader`, and fires on click and Tab-in
 
 - `focusCell()` now sends `isHeader: false` in its `active-cell-change` payload. Before, `focusCell` left `isHeader` out, so the payload shape depended on what moved the cell. `isHeader` is now always present.
