@@ -89,7 +89,7 @@ The single `filter-change` event is gone. `search-change` fires when the global 
 
 **Why:** the old payload had two optional keys and exactly one was ever set, so every handler had to branch on `'globalFilter' in payload`. Two events give two exact payload types. The global event is `search-change`, not `global-filter-change`, because `global-filter-change` already names the `globalFilter` two-way binding channel (`onGlobalFilterChange` on React and Solid, the `global-filter-change` event on Lit, the `globalFilterChange` output on Angular). The same convention gives `sort-change` for `sorting` and `expand-change` for `expanded`.
 
-**Who is affected:** anyone listening for `filter-change`, and TypeScript code that imports `DataTableFilterChangePayload`. Each write fires its event once; an action that changes both (a reset that clears search and column filters) fires one of each.
+**Who is affected:** anyone listening for `filter-change`, and TypeScript code that imports `DataTableFilterChangePayload`. Each write fires its event once; writing both `globalFilter` and `columnFilters` fires one of each.
 
 | Target | Before | After (search) | After (column filters) |
 | --- | --- | --- | --- |
@@ -110,6 +110,15 @@ After:
 
 ```vue
 <DataTable @search-change="(p) => (q = p.globalFilter)" @column-filter-change="(p) => (filters = p.columnFilters)" />
+```
+
+React:
+
+```tsx
+// before
+<DataTable onFilterChange={(p) => ('globalFilter' in p ? setQ(p.globalFilter) : setFilters(p.columnFilters))} />
+// after
+<DataTable onSearchChange={(p) => setQ(p.globalFilter)} onColumnFilterChange={(p) => setFilters(p.columnFilters)} />
 ```
 
 ## Added

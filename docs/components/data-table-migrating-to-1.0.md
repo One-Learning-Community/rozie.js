@@ -113,7 +113,7 @@ Per target: Vue `@active-cell-change`, React/Solid `onActiveCellChange`, Svelte 
 
 **Why.** Every handler had to branch on `'globalFilter' in payload`. Two events give each handler one exact payload type. The global event is called `search-change`, not `global-filter-change`, because `global-filter-change` would collide with the `globalFilter` two-way binding channel on React, Solid, Lit and Angular. `search-change` and `column-filter-change` are the notification events; `update:globalFilter` / `onGlobalFilterChange` are binding plumbing.
 
-**Who is affected.** Anyone listening for `filter-change`. Each write fires its event once. When one action changes both (a reset that clears search and column filters), you get one `search-change` and one `column-filter-change`.
+**Who is affected.** Anyone listening for `filter-change`. Each write fires its event once. Writing both `globalFilter` and `columnFilters` fires one of each.
 
 **Before:**
 
