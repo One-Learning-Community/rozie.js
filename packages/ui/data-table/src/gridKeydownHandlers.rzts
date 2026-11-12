@@ -7,6 +7,9 @@ import { resolveFollow, sameIdSequence } from './helpers/activeFollow'
 // SAME locals feed BOTH focusActiveCell AND the activecell-change emit (no $data re-read).
 const onGridKeyDown = (e) => {
   if (!isGrid() || !e) return
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // re-seats do NOT — they never reach here).
+  pendingEditOpen = null
   const key = e.key
   // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
   // via its local onEditorKeyDown handler. This top check (BEFORE activeInControl) returns
@@ -408,6 +411,9 @@ const syncActiveFromEvent = (e) => {
 // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
 const onGridMouseDown = (e) => {
   if (!isGrid() || !e) return
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // re-seats do NOT — they never reach here).
+  pendingEditOpen = null
   const tgt = e.target
   if (!tgt || !tgt.closest) return
   // §6: a plain mousedown inside the fill handle is owned by the handle's own pointerdown drag —

@@ -364,3 +364,75 @@ for (const target of TARGETS) {
       .toBe('click:Row 4:3');
   });
 }
+
+// Fix round 1 — parked cross-page edit requests. (a) editRow(7) from page 1 switches to page 3
+// and opens the row editor on abs row 7. (b) Last call wins: editCell(7,1) then editCell(0,1)
+// in the same handler leaves page 1 showing and edits abs row 0 — the second call supersedes
+// the parked first one AND re-asserts page 1, so the in-flight switch to page 3 never lands.
+// (c) editCell(7,1) from a consumer keydown listener while DOM focus stays in the grid: the
+// page switch re-seats grid focus internally, which must not drop the parked edit.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-absindex [${target}]: parked cross-page edits — editRow, last call wins, focus stays in grid`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableGridAbsIndex&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    const mount = page.getByTestId('rozie-mount');
+    const gridContainer = mount.getByTestId('grid-table');
+    await expect(gridContainer.locator('table[role="grid"]')).toBeVisible({ timeout: 15_000 });
+    const pageStatus = gridContainer.locator('.rdt-page-status');
+    const pageIdx = page.getByTestId('pageindex-readout');
+    const status = async () => (await pageStatus.textContent())?.trim() ?? '';
+    await expect.poll(status, { timeout: 15_000 }).toBe('Page 1 of 3');
+
+    const editorsIn = (ariaRowIndex: string, col?: number) =>
+      gridContainer.locator(
+        `[role="row"][aria-rowindex="${ariaRowIndex}"] ${col == null ? '' : `[data-col-index="${col}"] `}[data-editing-cell]`,
+      );
+    const allEditors = gridContainer.locator('[data-editing-cell]');
+    const editorFocused = () =>
+      page.evaluate(() => {
+        let a: Element | null = document.activeElement;
+        while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+          a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+        }
+        return !!a && a.hasAttribute('data-editing-cell');
+      });
+    const cancelEditor = async () => {
+      await expect.poll(editorFocused, { timeout: 15_000 }).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect.poll(async () => allEditors.count(), { timeout: 15_000 }).toBe(0);
+    };
+    const backToPage1 = async () => {
+      await page.getByTestId('call-page1').click();
+      await expect.poll(status, { timeout: 15_000 }).toBe('Page 1 of 3');
+    };
+
+    // (a) editRow(7) cross-page.
+    await page.getByTestId('call-editrow-abs7').click();
+    await expect.poll(async () => pageIdx.textContent(), { timeout: 15_000 }).toBe('2');
+    await expect.poll(status, { timeout: 15_000 }).toBe('Page 3 of 3');
+    await expect.poll(async () => editorsIn('9').count(), { timeout: 15_000 }).toBe(1);
+    await expect.poll(async () => allEditors.count(), { timeout: 15_000 }).toBe(1);
+    await cancelEditor();
+    await backToPage1();
+
+    // (b) last call wins.
+    await page.getByTestId('call-editcell-supersede').click();
+    await expect.poll(async () => editorsIn('2', 1).count(), { timeout: 15_000 }).toBe(1);
+    await page.waitForTimeout(600);
+    await expect.poll(status, { timeout: 15_000 }).toBe('Page 1 of 3');
+    await expect(pageIdx).toHaveText('0');
+    await expect.poll(async () => editorsIn('2', 1).count(), { timeout: 15_000 }).toBe(1);
+    await expect(allEditors).toHaveCount(1);
+    await cancelEditor();
+
+    // (c) editCell from a keydown listener while focus stays in the grid.
+    await gridContainer.locator('[data-grid-cell][data-row="0"][data-col-index="0"]').first().click();
+    await page.keyboard.press('F9');
+    await expect.poll(async () => pageIdx.textContent(), { timeout: 15_000 }).toBe('2');
+    await expect.poll(status, { timeout: 15_000 }).toBe('Page 3 of 3');
+    await expect.poll(async () => editorsIn('9', 1).count(), { timeout: 15_000 }).toBe(1);
+    await expect(allEditors).toHaveCount(1);
+  });
+}

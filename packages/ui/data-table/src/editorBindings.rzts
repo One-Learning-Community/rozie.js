@@ -395,23 +395,27 @@ const editCell = (rowIndex, colIndex) => {
 }
 
 // openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
-// that holds the ABSOLUTE row (the same math focusCell uses), and open the editor on its
+// that holds the ABSOLUTE row (pageOfAbsRow, shared with focusCell) and open the editor on its
 // page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
 // When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
 // switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
 // async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
 // consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
-// every target. focusIntentEpoch tags the request so a later focus intent (a click, keyboard
-// nav, another focusCell/editCell) cancels it.
+// every target.
+// Last call wins: a newer call supersedes a parked one. If one was parked, its page switch may
+// still be in flight (pageIndex() can still read the OLD page), so even a "same page" target
+// re-asserts its page via setPage and parks — otherwise the in-flight switch would land after
+// the editor opened and the page-relative editor would sit on the wrong page.
 const openEditorAtAbs = (absRow, col, wholeRow) => {
-  if (rowsWindowed()) { openEditorAtLocal(absRow, col, wholeRow); return }
-  const size = pageSize()
-  const targetPage = size > 0 ? Math.floor(absRow / size) : 0
-  const localRow = absRow - targetPage * size
-  if (targetPage === pageIndex()) { openEditorAtLocal(localRow, col, wholeRow); return }
+  const superseded = pendingEditOpen != null
+  pendingEditOpen = null
+  // A consumer edit intent supersedes any pending focusCell page-switch focus poll.
   focusIntentEpoch = focusIntentEpoch + 1
-  pendingEditOpen = { page: targetPage, row: localRow, col, wholeRow, epoch: focusIntentEpoch }
-  setPage(targetPage)
+  if (rowsWindowed()) { openEditorAtLocal(absRow, col, wholeRow); return }
+  const loc = pageOfAbsRow(absRow)
+  if (!superseded && loc.page === pageIndex()) { openEditorAtLocal(loc.local, col, wholeRow); return }
+  pendingEditOpen = { page: loc.page, row: loc.local, col, wholeRow }
+  setPage(loc.page)
 }
 
 // openEditorAtLocal(localRow, col, wholeRow) — open a single-cell editor (editCell) or a full-row
@@ -434,12 +438,11 @@ const openEditorAtLocal = (localRow, col, wholeRow) => {
 
 // consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
 // page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
-// (keeps the request) while an intermediate re-pull still shows another page; drops it when a
-// newer focus intent superseded it.
+// (keeps the request) while an intermediate re-pull still shows another page. A user/consumer
+// intent clears pendingEditOpen directly (see its declaration), so nothing to check here.
 const consumePendingEditOpen = () => {
   const p = pendingEditOpen
   if (!p) return
-  if (p.epoch !== focusIntentEpoch) { pendingEditOpen = null; return }
   if (pageIndex() !== p.page) return
   pendingEditOpen = null
   openEditorAtLocal(p.row, p.col, p.wholeRow)

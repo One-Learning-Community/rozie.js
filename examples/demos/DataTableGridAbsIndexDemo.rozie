@@ -103,6 +103,24 @@ const callEditRowAbs7 = (): void => {
   if (api && api.editRow) api.editRow(7)
 }
 
+// Fix round 1 (last call wins): two editCell calls in ONE handler — a cross-page one, then a
+// same-page one. The second must supersede the parked first: page 1 stays, row 0 edits.
+const callEditCellSupersede = (): void => {
+  const api = $refs.dt
+  if (api && api.editCell) { api.editCell(7, 1); api.editCell(0, 1) }
+}
+const callPage1 = (): void => {
+  $data.pageConfig = { pageIndex: 0, pageSize: 3 }
+}
+// Fix round 1: a consumer keydown listener that calls editCell while DOM focus stays inside the
+// grid (F9 — a key the grid itself ignores). The page switch re-seats grid focus internally;
+// that must not drop the parked edit.
+const onGridWrapKeyDown = (e: KeyboardEvent): void => {
+  if (e.key !== 'F9') return
+  const api = $refs.dt
+  if (api && api.editCell) api.editCell(7, 1)
+}
+
 const rangeText = (r: any): string => {
   if (!r || !r.anchor || !r.focus) return ''
   return r.anchor.rowIndex + ',' + r.anchor.colIndex + '-' + r.focus.rowIndex + ',' + r.focus.colIndex
@@ -176,6 +194,8 @@ const callGetScrollElement = (): void => {
     <button type="button" data-testid="call-editcell-abs7" @click="callEditCellAbs7">editCell(7,1)</button>
     <button type="button" data-testid="call-editrow-abs7" @click="callEditRowAbs7">editRow(7)</button>
     <button type="button" data-testid="call-getselectedrange" @click="callGetSelectedRange">getSelectedRange()</button>
+    <button type="button" data-testid="call-editcell-supersede" @click="callEditCellSupersede">editCell(7,1)+editCell(0,1)</button>
+    <button type="button" data-testid="call-page1" @click="callPage1">page 1</button>
   </div>
   <div class="controls">
     <span class="label">activecell:</span>
@@ -200,7 +220,7 @@ const callGetScrollElement = (): void => {
     <span class="readout" data-testid="activate-readout">{{ $data.lastActivate }}</span>
   </div>
 
-  <div data-testid="grid-table">
+  <div data-testid="grid-table" @keydown="onGridWrapKeyDown($event)">
     <DataTable
       ref="dt"
       interactionMode="grid"

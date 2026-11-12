@@ -3984,6 +3984,16 @@ const paginationRowOffset = () => rowsWindowed() ? 0 : pageIndex() * pageSize();
 // page-relative row → absolute (display-order) index, and back.
 const toAbsRow = (pageRow: any) => pageRow + paginationRowOffset();
 const toPageRow = (absRow: any) => absRow - paginationRowOffset();
+// The page that HOLDS an absolute row, and the row's page-relative index on it (non-windowed
+// paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs).
+const pageOfAbsRow = (absRow: any) => {
+  const size = pageSize();
+  const page = size > 0 ? Math.floor(absRow / size) : 0;
+  return {
+    page,
+    local: absRow - page * size
+  };
+};
 // Total filtered+sorted PRE-pagination row count — the clamp bound for an absolute focusCell.
 // In virtual mode $data.rows IS the full pre-pagination model (bodyRowCount suffices); in the
 // non-virtual paginated body $data.rows is only the page slice, so read the live model.
@@ -4516,6 +4526,9 @@ const cycleWithinCell = (cellEl: any, forward: any) => {
 // SAME locals feed BOTH focusActiveCell AND the activecell-change emit (no $data re-read).
 const onGridKeyDown = (e: any) => {
   if (!isGrid() || !e) return;
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // re-seats do NOT — they never reach here).
+  pendingEditOpen = null;
   const key = e.key;
   // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
   // via its local onEditorKeyDown handler. This top check (BEFORE activeInControl) returns
@@ -5003,6 +5016,9 @@ const syncActiveFromEvent = (e: any) => {
 // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
 const onGridMouseDown = (e: any) => {
   if (!isGrid() || !e) return;
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // re-seats do NOT — they never reach here).
+  pendingEditOpen = null;
   const tgt = e.target;
   if (!tgt || !tgt.closest) return;
   // §6: a plain mousedown inside the fill handle is owned by the handle's own pointerdown drag —
@@ -7632,8 +7648,10 @@ let editTransition = false;
 let pendingEditFollow: any = null;
 // 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
 // page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
-// consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Shape:
-// { page, row, col, wholeRow, epoch } or null. A top-level `let` (React hoists to useRef).
+// consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Cleared
+// ONLY by a user/consumer intent (a newer editCell/editRow, focusCell, clearActiveCell, a grid
+// keydown or mousedown) — never by an internal focus re-seat during the page switch. Shape:
+// { page, row, col, wholeRow } or null. A top-level `let` (React hoists to useRef).
 let pendingEditOpen: any = null;
 // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):
 // commitEdit's `$data.editingRow < 0` re-entry guard is ASYNC-STALE on React — a deferred
@@ -8103,35 +8121,38 @@ const editCell = (rowIndex: any, colIndex: any) => {
   openEditorAtAbs(absRow, c, false);
 };
 // openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
-// that holds the ABSOLUTE row (the same math focusCell uses), and open the editor on its
+// that holds the ABSOLUTE row (pageOfAbsRow, shared with focusCell) and open the editor on its
 // page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
 // When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
 // switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
 // async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
 // consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
-// every target. focusIntentEpoch tags the request so a later focus intent (a click, keyboard
-// nav, another focusCell/editCell) cancels it.
+// every target.
+// Last call wins: a newer call supersedes a parked one. If one was parked, its page switch may
+// still be in flight (pageIndex() can still read the OLD page), so even a "same page" target
+// re-asserts its page via setPage and parks — otherwise the in-flight switch would land after
+// the editor opened and the page-relative editor would sit on the wrong page.
 const openEditorAtAbs = (absRow: any, col: any, wholeRow: any) => {
+  const superseded = pendingEditOpen != null;
+  pendingEditOpen = null;
+  // A consumer edit intent supersedes any pending focusCell page-switch focus poll.
+  focusIntentEpoch = focusIntentEpoch + 1;
   if (rowsWindowed()) {
     openEditorAtLocal(absRow, col, wholeRow);
     return;
   }
-  const size = pageSize();
-  const targetPage = size > 0 ? Math.floor(absRow / size) : 0;
-  const localRow = absRow - targetPage * size;
-  if (targetPage === pageIndex()) {
-    openEditorAtLocal(localRow, col, wholeRow);
+  const loc = pageOfAbsRow(absRow);
+  if (!superseded && loc.page === pageIndex()) {
+    openEditorAtLocal(loc.local, col, wholeRow);
     return;
   }
-  focusIntentEpoch = focusIntentEpoch + 1;
   pendingEditOpen = {
-    page: targetPage,
-    row: localRow,
+    page: loc.page,
+    row: loc.local,
     col,
-    wholeRow,
-    epoch: focusIntentEpoch
+    wholeRow
   };
-  setPage(targetPage);
+  setPage(loc.page);
 };
 // openEditorAtLocal(localRow, col, wholeRow) — open a single-cell editor (editCell) or a full-row
 // edit (editRow) on a row of the CURRENT page slice. Moves the active cell to the row first so
@@ -8152,15 +8173,11 @@ const openEditorAtLocal = (localRow: any, col: any, wholeRow: any) => {
 };
 // consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
 // page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
-// (keeps the request) while an intermediate re-pull still shows another page; drops it when a
-// newer focus intent superseded it.
+// (keeps the request) while an intermediate re-pull still shows another page. A user/consumer
+// intent clears pendingEditOpen directly (see its declaration), so nothing to check here.
 const consumePendingEditOpen = () => {
   const p = pendingEditOpen;
   if (!p) return;
-  if (p.epoch !== focusIntentEpoch) {
-    pendingEditOpen = null;
-    return;
-  }
   if (pageIndex() !== p.page) return;
   pendingEditOpen = null;
   openEditorAtLocal(p.row, p.col, p.wholeRow);
@@ -8250,6 +8267,9 @@ const focusCell = (rowIndex: any, colIndex: any) => {
   // branches route through focusActiveCell, which bumps again — harmless). A subsequent focusCell
   // or user nav bumps again → a pending focusAbsCellWhenReady from THIS call aborts.
   focusIntentEpoch = focusIntentEpoch + 1;
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // re-seats do NOT — they never reach here).
+  pendingEditOpen = null;
   const maxCol = visibleColCount() - 1;
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
   // C1: clamp the ABSOLUTE row index to the full filtered+sorted (pre-pagination) bounds.
@@ -8281,9 +8301,9 @@ const focusCell = (rowIndex: any, colIndex: any) => {
     // Paginated mode: resolve the page that HOLDS the absolute row, switch to it, then focus the
     // in-page cell. The page-relative local row = absRow - page*pageSize is what the non-virtual
     // body's data-row markers (and the roving tabindex) address.
-    const size = pageSize();
-    const targetPage = size > 0 ? Math.floor(absRow / size) : 0;
-    const localRow = absRow - targetPage * size;
+    const loc = pageOfAbsRow(absRow);
+    const targetPage = loc.page;
+    const localRow = loc.local;
     const switched = targetPage !== pageIndex();
     if (switched) setPage(targetPage);
     activeIsHeader.value = false;
@@ -8333,6 +8353,9 @@ const getActiveCell = () => activeIsHeader.value ? {
 // table-mode instance has no roving active cell, so the verb is a no-op there.
 const clearActiveCell = () => {
   if (!isGrid()) return;
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // re-seats do NOT — they never reach here).
+  pendingEditOpen = null;
   activeIsHeader.value = false;
   activeInControl.value = false;
   activeRow.value = 0;

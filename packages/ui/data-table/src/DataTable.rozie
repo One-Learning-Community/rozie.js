@@ -2012,7 +2012,7 @@ $provide('data-table:columns', {
 
 import { sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setRowsPerPage, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState } from './exposeStateVerbs.rzts'
 
-import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
+import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
 
 import { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, rowIdInModel, modelIndexOfRowId } from './gridKeydownHandlers.rzts'
 
@@ -2229,8 +2229,10 @@ let pendingEditFollow = null
 
 // 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
 // page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
-// consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Shape:
-// { page, row, col, wholeRow, epoch } or null. A top-level `let` (React hoists to useRef).
+// consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Cleared
+// ONLY by a user/consumer intent (a newer editCell/editRow, focusCell, clearActiveCell, a grid
+// keydown or mousedown) — never by an internal focus re-seat during the page switch. Shape:
+// { page, row, col, wholeRow } or null. A top-level `let` (React hoists to useRef).
 let pendingEditOpen = null
 
 // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):

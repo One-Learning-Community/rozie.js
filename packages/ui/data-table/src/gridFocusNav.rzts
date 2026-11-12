@@ -66,6 +66,13 @@ const paginationRowOffset = () => (rowsWindowed() ? 0 : pageIndex() * pageSize()
 // page-relative row → absolute (display-order) index, and back.
 const toAbsRow = (pageRow) => pageRow + paginationRowOffset()
 const toPageRow = (absRow) => absRow - paginationRowOffset()
+// The page that HOLDS an absolute row, and the row's page-relative index on it (non-windowed
+// paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs).
+const pageOfAbsRow = (absRow) => {
+  const size = pageSize()
+  const page = size > 0 ? Math.floor(absRow / size) : 0
+  return { page, local: absRow - page * size }
+}
 // A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
 // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
 // directly (already absolute). Reactive via rowIndexOf's tick().
@@ -568,4 +575,4 @@ const cycleWithinCell = (cellEl, forward) => {
   list[i].focus()
 }
 
-export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, absRowIndexOf, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }
+export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, absRowIndexOf, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }

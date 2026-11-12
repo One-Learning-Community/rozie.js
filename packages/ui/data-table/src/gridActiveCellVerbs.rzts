@@ -60,6 +60,9 @@ const focusCell = (rowIndex, colIndex) => {
   // branches route through focusActiveCell, which bumps again — harmless). A subsequent focusCell
   // or user nav bumps again → a pending focusAbsCellWhenReady from THIS call aborts.
   focusIntentEpoch = focusIntentEpoch + 1
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // re-seats do NOT — they never reach here).
+  pendingEditOpen = null
   const maxCol = visibleColCount() - 1
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, (maxCol < 0 ? 0 : maxCol))
   // C1: clamp the ABSOLUTE row index to the full filtered+sorted (pre-pagination) bounds.
@@ -91,9 +94,9 @@ const focusCell = (rowIndex, colIndex) => {
     // Paginated mode: resolve the page that HOLDS the absolute row, switch to it, then focus the
     // in-page cell. The page-relative local row = absRow - page*pageSize is what the non-virtual
     // body's data-row markers (and the roving tabindex) address.
-    const size = pageSize()
-    const targetPage = size > 0 ? Math.floor(absRow / size) : 0
-    const localRow = absRow - targetPage * size
+    const loc = pageOfAbsRow(absRow)
+    const targetPage = loc.page
+    const localRow = loc.local
     const switched = targetPage !== pageIndex()
     if (switched) setPage(targetPage)
     $data.activeIsHeader = false
@@ -136,6 +139,9 @@ const getActiveCell = () => ($data.activeIsHeader
 // table-mode instance has no roving active cell, so the verb is a no-op there.
 const clearActiveCell = () => {
   if (!isGrid()) return
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // re-seats do NOT — they never reach here).
+  pendingEditOpen = null
   $data.activeIsHeader = false
   $data.activeInControl = false
   $data.activeRow = 0
