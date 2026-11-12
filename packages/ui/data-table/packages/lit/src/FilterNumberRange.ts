@@ -2,6 +2,9 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { SignalWatcher, effect, signal, untracked } from '@lit-labs/preact-signals';
 import { rozieAttr } from '@rozie/runtime-lit';
+import { resolveLabelsCached } from './helpers/labels';
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
 
 @customElement('rozie-filter-number-range')
 export default class FilterNumberRange extends SignalWatcher(LitElement) {
@@ -33,6 +36,10 @@ export default class FilterNumberRange extends SignalWatcher(LitElement) {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   @property({ type: String, reflect: true, attribute: 'column-label' }) columnLabel: string = '';
+  /**
+   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  @property({ type: Object }) labels: any = null;
   private _minDraft = signal('');
   private _maxDraft = signal('');
   private _touched = signal(false);
@@ -80,12 +87,14 @@ private __rozieFirstUpdateDone = false;
   render() {
     return html`
 <span style="display:flex; align-items: center" data-rozie-s-97b2c090>
-  <input class="rdt-col-filter" part="col-filter" type="number" aria-label=${rozieAttr(this.a11yLabel() + ' min')} placeholder=${rozieAttr(this.minPlaceholder())} .value=${this.minDraftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onMinInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-97b2c090 />
+  <input class="rdt-col-filter" part="col-filter" type="number" aria-label=${rozieAttr(this.L().rangeMin(this.a11yLabel()))} placeholder=${rozieAttr(this.minPlaceholder())} .value=${this.minDraftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onMinInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-97b2c090 />
   <span data-rozie-s-97b2c090> - </span>
-  <input class="rdt-col-filter" part="col-filter" type="number" aria-label=${rozieAttr(this.a11yLabel() + ' max')} placeholder=${rozieAttr(this.maxPlaceholder())} .value=${this.maxDraftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onMaxInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-97b2c090 />
+  <input class="rdt-col-filter" part="col-filter" type="number" aria-label=${rozieAttr(this.L().rangeMax(this.a11yLabel()))} placeholder=${rozieAttr(this.maxPlaceholder())} .value=${this.maxDraftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onMaxInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-97b2c090 />
 </span>
 `;
   }
+
+  L = () => resolveLabelsCached(this.labels);
 
   // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────
   //

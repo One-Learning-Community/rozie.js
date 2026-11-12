@@ -2,6 +2,9 @@ import type { JSX } from 'solid-js';
 import { mergeProps, splitProps } from 'solid-js';
 import { Key } from '@solid-primitives/keyed';
 import { rozieAttr, rozieDisplay, rozieSelectValue } from '@rozie/runtime-solid';
+import { resolveLabelsCached } from './helpers/labels';
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
 
 interface FilterSelectProps {
   /**
@@ -28,11 +31,20 @@ interface FilterSelectProps {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel?: string;
+  /**
+   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels?: (Record<string, any>) | null;
 }
 
 export default function FilterSelect(_props: FilterSelectProps): JSX.Element {
-  const _merged = mergeProps({ columnId: '', column: null, value: null, setFilter: null, uniqueValues: (() => [])() as any[], columnLabel: '' }, _props);
-  const [local, attrs] = splitProps(_merged, ['columnId', 'column', 'value', 'setFilter', 'uniqueValues', 'columnLabel']);
+  const _merged = mergeProps({ columnId: '', column: null, value: null, setFilter: null, uniqueValues: (() => [])() as any[], columnLabel: '', labels: null }, _props);
+  const [local, attrs] = splitProps(_merged, ['columnId', 'column', 'value', 'setFilter', 'uniqueValues', 'columnLabel', 'labels']);
+
+  // The text this drop-in renders: the `labels` prop merged over the English defaults.
+  function L() {
+    return resolveLabelsCached(local.labels);
+  }
 
   // The <select> value binding coerced to a string. $props.value is typed `unknown`
   // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native
@@ -67,7 +79,7 @@ export default function FilterSelect(_props: FilterSelectProps): JSX.Element {
   return (
     <>
     <select part="col-filter" aria-label={rozieAttr(a11yLabel())} class={"rdt-col-filter"} ref={(el) => { rozieSelectValue(el as HTMLSelectElement, () => (selectValue())); }} onChange={($event: Event & { currentTarget: HTMLSelectElement; target: Element }) => { onChange($event); }} data-rozie-s-d75b42b2="">
-      <option value="" data-rozie-s-d75b42b2="">All</option>
+      <option value="" data-rozie-s-d75b42b2="">{rozieDisplay(L().filterAll)}</option>
       <Key each={local.uniqueValues as readonly any[]} by={(opt) => opt}>{(opt) => <option value={rozieAttr(opt())} data-rozie-s-d75b42b2="">{rozieDisplay(opt())}</option>}</Key>
     </select>
     </>

@@ -28,6 +28,10 @@ interface Props {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel?: string;
+  /**
+   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels?: (any) | null;
 }
 
 let {
@@ -36,13 +40,17 @@ let {
   value = null,
   setFilter = null,
   minMax = null,
-  columnLabel = ''
+  columnLabel = '',
+  labels = null
 }: Props = $props();
 
 let minDraft = $state('');
 let maxDraft = $state('');
 let touched = $state(false);
 
+import { resolveLabelsCached } from './helpers/labels';
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached(labels);
 // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────
 //
 // C-08 — this component mounts once per rendered filter row and is NOT remounted when the
@@ -129,4 +137,4 @@ $effect(() => { (() => Array.isArray(value) ? String(value[0]) + '\u0000' + Stri
 })(); }); });
 </script>
 
-<span style="display:flex; align-items: center" data-rozie-s-97b2c090><input class="rdt-col-filter" part="col-filter" type="number" aria-label={rozieAttr(a11yLabel() + ' min')} placeholder={rozieAttr(minPlaceholder())} value={minDraftValue()} oninput={($event) => { onMinInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-97b2c090 /><span data-rozie-s-97b2c090> - </span><input class="rdt-col-filter" part="col-filter" type="number" aria-label={rozieAttr(a11yLabel() + ' max')} placeholder={rozieAttr(maxPlaceholder())} value={maxDraftValue()} oninput={($event) => { onMaxInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-97b2c090 /></span>
+<span style="display:flex; align-items: center" data-rozie-s-97b2c090><input class="rdt-col-filter" part="col-filter" type="number" aria-label={rozieAttr(L().rangeMin(a11yLabel()))} placeholder={rozieAttr(minPlaceholder())} value={minDraftValue()} oninput={($event) => { onMinInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-97b2c090 /><span data-rozie-s-97b2c090> - </span><input class="rdt-col-filter" part="col-filter" type="number" aria-label={rozieAttr(L().rangeMax(a11yLabel()))} placeholder={rozieAttr(maxPlaceholder())} value={maxDraftValue()} oninput={($event) => { onMaxInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-97b2c090 /></span>

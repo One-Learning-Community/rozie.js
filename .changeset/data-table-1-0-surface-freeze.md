@@ -419,6 +419,8 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
 
   `op` (type `DataTableCellsChangedOp`) is `'paste'` (Ctrl+V), `'cut'` (Ctrl+X), `'clear'` (Delete on a range), `'fill'` (dragging the fill handle) or `'update'` (a range fill: Ctrl/Cmd+Enter from an editor, an editor's `commit(value, { toRange: true })`, or Space on a checkbox cell with a range selected). `pinStart` / `pinEnd` are named for the start/end pinning planned after 1.0, so the key names will not change then.
 
+- The `#groupBar`, `#filter` and `#editor` slot scopes now include a `labels` key: the table's merged labels object (your `labels` prop over the English defaults). The `GroupBar`, `FilterSelect` and `FilterNumberRange` drop-ins take a matching `labels` prop (any subset of `DataTableLabels`, English by default), so forwarding it puts their built-in text (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`, `filterAll`, `rangeMin`, `rangeMax`) in your language with no extra setup. Vue form: `<template #groupBar="{ grouping, groupableColumns, applyGrouping, clearGrouping, labels }"><GroupBar :grouping="grouping" :groupableColumns="groupableColumns" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping" :labels="labels" /></template>`; in React pass `labels={labels}` from the render-prop scope the same way. The `#filter` and `#editor` scopes carry it on the per-column `filter-<id>` / `editor-<id>` slots too. `FilterText`, `DetailPanel` and the `Editor*` drop-ins render no text of their own (their names come from the column header), so they take no `labels`.
+
 ## Changed
 
 ### The rows-per-page list includes the current page size

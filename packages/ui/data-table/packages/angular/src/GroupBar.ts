@@ -2,6 +2,10 @@ import { Component, ViewEncapsulation, input, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
+import { resolveLabelsCached } from './helpers/labels';
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+
 @Component({
   selector: 'rozie-group-bar',
   standalone: true,
@@ -11,25 +15,25 @@ import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie
     <div class="rdt-group-bar">
       
       @for (col of groupableColumns(); track col.id) {
-    <button type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" [attr.aria-pressed]="rozieAttr(grouping().indexOf(col.id) !== -1 ? 'true' : 'false')" [attr.aria-label]="rozieAttr('Group by ' + col.label)" (dragstart)="onChipDragStart($event, col.id)" (dragend)="onDragEnd()" (click)="toggleKey(col.id)">{{ rozieDisplay(col.label) }}</button>
+    <button type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" [attr.aria-pressed]="rozieAttr(grouping().indexOf(col.id) !== -1 ? 'true' : 'false')" [attr.aria-label]="rozieAttr(L().groupBy(col.label))" (dragstart)="onChipDragStart($event, col.id)" (dragend)="onDragEnd()" (click)="toggleKey(col.id)">{{ rozieDisplay(col.label) }}</button>
     }
 
       
-      <span class="rdt-group-drop-zone" [ngClass]="{ 'is-over': isOver() }" data-group-drop-zone="" role="list" aria-label="Active grouping" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+      <span class="rdt-group-drop-zone" [ngClass]="{ 'is-over': isOver() }" data-group-drop-zone="" role="list" [attr.aria-label]="rozieAttr(L().activeGrouping)" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
         
         @if (!grouping().length) {
-    <span class="rdt-group-drop-hint">Drag columns here to group</span>
+    <span class="rdt-group-drop-hint">{{ rozieDisplay(L().groupDropHint) }}</span>
     }@for (gk of grouping(); track gk) {
-    <span class="rdt-group-token" [ngClass]="{ 'is-drop-target': dragKind() === 'token' && dropKey() === gk && draggingId() !== gk }" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" [attr.aria-label]="rozieAttr(labelFor(gk) + ' grouping, position ' + (grouping().indexOf(gk) + 1) + ' of ' + grouping().length + '. Alt+Arrow to reorder, Delete to remove.')" (dragstart)="onTokenDragStart($event, gk)" (dragover)="onTokenDragOver($event, gk)" (dragend)="onDragEnd()" (keydown)="onTokenKeydown($event, gk)">
+    <span class="rdt-group-token" [ngClass]="{ 'is-drop-target': dragKind() === 'token' && dropKey() === gk && draggingId() !== gk }" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" [attr.aria-label]="rozieAttr(L().groupToken(labelFor(gk), grouping().indexOf(gk) + 1, grouping().length))" (dragstart)="onTokenDragStart($event, gk)" (dragover)="onTokenDragOver($event, gk)" (dragend)="onDragEnd()" (keydown)="onTokenKeydown($event, gk)">
           {{ rozieDisplay(labelFor(gk)) }}
-          <button type="button" class="rdt-group-token-remove" [attr.aria-label]="rozieAttr('Remove ' + labelFor(gk) + ' grouping')" (click)="removeKey(gk)">×</button>
+          <button type="button" class="rdt-group-token-remove" [attr.aria-label]="rozieAttr(L().removeGrouping(labelFor(gk)))" (click)="removeKey(gk)">×</button>
         </span>
     }
       </span>
 
       
       @if (grouping().length) {
-    <button type="button" class="rdt-group-clear" (click)="clearAll()">Clear</button>
+    <button type="button" class="rdt-group-clear" (click)="clearAll()">{{ rozieDisplay(L().clearGrouping) }}</button>
     }</div>
 
   `,
@@ -123,11 +127,16 @@ export class GroupBar {
    * `() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.
    */
   clearGrouping = input<((...args: any[]) => any) | null>(null);
+  /**
+   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels = input<(Record<string, any>) | null>(null);
   draggingId = signal('');
   isOver = signal(false);
   dragKind = signal('');
   dropKey = signal('');
 
+  L = () => resolveLabelsCached(this.labels());
   // Untyped handler params neutralize to `any` so the native drag-event shapes
   // (dataTransfer / preventDefault) typecheck across all six strict leaves — the
   // global-filter idiom (see FilterText.rozie). NEVER annotate these params.

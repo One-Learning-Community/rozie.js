@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rozieAttr } from '@rozie/runtime-react';
+import { resolveLabelsCached } from './helpers/labels';
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
 
 interface FilterNumberRangeProps {
   /**
@@ -26,10 +29,14 @@ interface FilterNumberRangeProps {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel?: string;
+  /**
+   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels?: (Record<string, any>) | null;
 }
 
 export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.Element {
-  const props: Omit<FilterNumberRangeProps, 'columnId' | 'column' | 'value' | 'setFilter' | 'minMax' | 'columnLabel'> & { columnId: string; column: (unknown) | null; value: (unknown) | null; setFilter: ((...args: any[]) => any) | null; minMax: (unknown) | null; columnLabel: string } = {
+  const props: Omit<FilterNumberRangeProps, 'columnId' | 'column' | 'value' | 'setFilter' | 'minMax' | 'columnLabel' | 'labels'> & { columnId: string; column: (unknown) | null; value: (unknown) | null; setFilter: ((...args: any[]) => any) | null; minMax: (unknown) | null; columnLabel: string; labels: (Record<string, any>) | null } = {
     ..._props,
     columnId: _props.columnId ?? '',
     column: _props.column ?? null,
@@ -37,11 +44,17 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
     setFilter: _props.setFilter ?? null,
     minMax: _props.minMax ?? null,
     columnLabel: _props.columnLabel ?? '',
+    labels: _props.labels ?? null,
   };
   const [minDraft, setMinDraft] = useState('');
   const [maxDraft, setMaxDraft] = useState('');
   const [touched, setTouched] = useState(false);
   const _watch0First = useRef(true);
+
+  // The text this drop-in renders: the `labels` prop merged over the English defaults.
+  function L() {
+    return resolveLabelsCached(props.labels);
+  }
 
   // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────
   //
@@ -141,9 +154,9 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
   return (
     <>
     <span style={{ display: "flex", alignItems: "center" }} data-rozie-s-97b2c090="">
-      <input className={"rdt-col-filter"} part="col-filter" type="number" aria-label={rozieAttr(a11yLabel() + ' min')} placeholder={rozieAttr(minPlaceholder())} value={minDraftValue()} onInput={($event) => { onMinInput($event); }} onKeyDown={($event) => { onKeydown($event); }} onBlur={($event) => { onBlur(); }} data-rozie-s-97b2c090="" />
+      <input className={"rdt-col-filter"} part="col-filter" type="number" aria-label={rozieAttr(L().rangeMin(a11yLabel()))} placeholder={rozieAttr(minPlaceholder())} value={minDraftValue()} onInput={($event) => { onMinInput($event); }} onKeyDown={($event) => { onKeydown($event); }} onBlur={($event) => { onBlur(); }} data-rozie-s-97b2c090="" />
       <span data-rozie-s-97b2c090=""> - </span>
-      <input className={"rdt-col-filter"} part="col-filter" type="number" aria-label={rozieAttr(a11yLabel() + ' max')} placeholder={rozieAttr(maxPlaceholder())} value={maxDraftValue()} onInput={($event) => { onMaxInput($event); }} onKeyDown={($event) => { onKeydown($event); }} onBlur={($event) => { onBlur(); }} data-rozie-s-97b2c090="" />
+      <input className={"rdt-col-filter"} part="col-filter" type="number" aria-label={rozieAttr(L().rangeMax(a11yLabel()))} placeholder={rozieAttr(maxPlaceholder())} value={maxDraftValue()} onInput={($event) => { onMaxInput($event); }} onKeyDown={($event) => { onKeydown($event); }} onBlur={($event) => { onBlur(); }} data-rozie-s-97b2c090="" />
     </span>
     </>
   );

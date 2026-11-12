@@ -82,6 +82,15 @@
         "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
     },
   },
+  // Built-in text. The table passes its merged `labels` object through the slot scope.
+  labels: {
+    type: Object,
+    default: null,
+    docs: {
+      description:
+        'The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table\'s own `labels` prop; keys left out, `null` or `undefined` keep the English default.',
+    },
+  },
 }
 </props>
 
@@ -97,6 +106,11 @@
 </data>
 
 <script lang="ts">
+import { resolveLabelsCached } from './helpers/labels'
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached($props.labels)
+
 // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────
 //
 // C-08 — this component mounts once per rendered filter row and is NOT remounted when the
@@ -201,7 +215,7 @@ const a11yLabel = () => {
     class="rdt-col-filter"
     part="col-filter"
     type="number"
-    :aria-label="a11yLabel() + ' min'"
+    :aria-label="L().rangeMin(a11yLabel())"
     :placeholder="minPlaceholder()"
     :value="minDraftValue()"
     @input="onMinInput($event)"
@@ -213,7 +227,7 @@ const a11yLabel = () => {
     class="rdt-col-filter"
     part="col-filter"
     type="number"
-    :aria-label="a11yLabel() + ' max'"
+    :aria-label="L().rangeMax(a11yLabel())"
     :placeholder="maxPlaceholder()"
     :value="maxDraftValue()"
     @input="onMaxInput($event)"

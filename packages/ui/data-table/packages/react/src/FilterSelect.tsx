@@ -1,5 +1,8 @@
 import { useCallback, useState } from 'react';
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-react';
+import { resolveLabelsCached } from './helpers/labels';
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
 
 interface FilterSelectProps {
   /**
@@ -26,11 +29,15 @@ interface FilterSelectProps {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel?: string;
+  /**
+   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels?: (Record<string, any>) | null;
 }
 
 export default function FilterSelect(_props: FilterSelectProps): JSX.Element {
   const __defaultUniqueValues = useState(() => (() => [])())[0];
-  const props: Omit<FilterSelectProps, 'columnId' | 'column' | 'value' | 'setFilter' | 'uniqueValues' | 'columnLabel'> & { columnId: string; column: (unknown) | null; value: (unknown) | null; setFilter: ((...args: any[]) => any) | null; uniqueValues: any[]; columnLabel: string } = {
+  const props: Omit<FilterSelectProps, 'columnId' | 'column' | 'value' | 'setFilter' | 'uniqueValues' | 'columnLabel' | 'labels'> & { columnId: string; column: (unknown) | null; value: (unknown) | null; setFilter: ((...args: any[]) => any) | null; uniqueValues: any[]; columnLabel: string; labels: (Record<string, any>) | null } = {
     ..._props,
     columnId: _props.columnId ?? '',
     column: _props.column ?? null,
@@ -38,7 +45,13 @@ export default function FilterSelect(_props: FilterSelectProps): JSX.Element {
     setFilter: _props.setFilter ?? null,
     uniqueValues: _props.uniqueValues ?? __defaultUniqueValues,
     columnLabel: _props.columnLabel ?? '',
+    labels: _props.labels ?? null,
   };
+
+  // The text this drop-in renders: the `labels` prop merged over the English defaults.
+  function L() {
+    return resolveLabelsCached(props.labels);
+  }
 
   // The <select> value binding coerced to a string. $props.value is typed `unknown`
   // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native
@@ -73,7 +86,7 @@ export default function FilterSelect(_props: FilterSelectProps): JSX.Element {
   return (
     <>
     <select className={"rdt-col-filter"} part="col-filter" aria-label={rozieAttr(a11yLabel())} value={selectValue()} onChange={($event) => { onChange($event); }} data-rozie-s-d75b42b2="">
-      <option value="" data-rozie-s-d75b42b2="">All</option>
+      <option value="" data-rozie-s-d75b42b2="">{rozieDisplay(L().filterAll)}</option>
       {props.uniqueValues.map((opt) => <option key={opt} value={rozieAttr(opt)} data-rozie-s-d75b42b2="">{rozieDisplay(opt)}</option>)}
     </select>
     </>

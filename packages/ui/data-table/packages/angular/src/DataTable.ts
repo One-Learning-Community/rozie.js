@@ -258,11 +258,12 @@ interface ToolbarCtx {
 }
 
 interface GroupBarCtx {
-  $implicit: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void };
+  $implicit: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; labels: DataTableLabels };
   grouping: string[];
   groupableColumns: DataTableGroupableColumn[];
   applyGrouping: (cols: string[]) => void;
   clearGrouping: () => void;
+  labels: DataTableLabels;
 }
 
 interface SelectAllCtx {
@@ -312,13 +313,14 @@ interface ColHeaderCtx {
 }
 
 interface FilterCtx {
-  $implicit: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void };
+  $implicit: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels };
   columnId: string;
   value: any;
   uniqueValues: any[];
   minMax: [number, number] | null;
   columnLabel: string;
   setFilter: (columnId: string, value: any) => void;
+  labels: DataTableLabels;
 }
 
 interface CellCtx {
@@ -332,7 +334,7 @@ interface CellCtx {
 interface EditorCtx {
   $implicit: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number };
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels };
   columnId: string;
   column: TableColumn<any, unknown>;
   row: any;
@@ -344,6 +346,7 @@ interface EditorCtx {
   columnLabel: string;
   autofocus: boolean;
   rangeSize: number;
+  labels: DataTableLabels;
 }
 
 interface ColHeaderCtx {
@@ -354,13 +357,14 @@ interface ColHeaderCtx {
 }
 
 interface FilterCtx {
-  $implicit: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void };
+  $implicit: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels };
   columnId: string;
   value: any;
   uniqueValues: any[];
   minMax: [number, number] | null;
   columnLabel: string;
   setFilter: (columnId: string, value: any) => void;
+  labels: DataTableLabels;
 }
 
 interface CellCtx {
@@ -374,7 +378,7 @@ interface CellCtx {
 interface EditorCtx {
   $implicit: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number };
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels };
   columnId: string;
   column: TableColumn<any, unknown>;
   row: any;
@@ -386,6 +390,7 @@ interface EditorCtx {
   columnLabel: string;
   autofocus: boolean;
   rangeSize: number;
+  labels: DataTableLabels;
 }
 
 @Component({
@@ -434,7 +439,7 @@ interface EditorCtx {
     }@if (groupable()) {
     <div class="rdt-group-bar-host">
       @if ((groupBarTpl ?? __rozieFillMap()['groupBar'] ?? templates()?.['groupBar'])) {
-    <ng-container *ngTemplateOutlet="(groupBarTpl ?? __rozieFillMap()['groupBar'] ?? templates()?.['groupBar']); context: { $implicit: { grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping: applyGrouping, clearGrouping: clearGrouping }, grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping: applyGrouping, clearGrouping: clearGrouping }" />
+    <ng-container *ngTemplateOutlet="(groupBarTpl ?? __rozieFillMap()['groupBar'] ?? templates()?.['groupBar']); context: { $implicit: { grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping: applyGrouping, clearGrouping: clearGrouping, labels: labelsFor() }, grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping: applyGrouping, clearGrouping: clearGrouping, labels: labelsFor() }" />
     } @else {
 
         @for (gk of groupingKeys(); track gk) {
@@ -543,11 +548,11 @@ interface EditorCtx {
               @if (columnIsFilterable(wh.header.column.id)) {
     <span style="display:contents">
                 @if ((__rozieFillMap()[\`filter-\${wh.header.column.id}\`] ?? templates()?.[\`filter-\${wh.header.column.id}\`])) {
-    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`filter-\${wh.header.column.id}\`] ?? templates()?.[\`filter-\${wh.header.column.id}\`]); context: { $implicit: { columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter }, columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter }" />
+    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`filter-\${wh.header.column.id}\`] ?? templates()?.[\`filter-\${wh.header.column.id}\`]); context: { $implicit: { columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter, labels: labelsFor() }, columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter, labels: labelsFor() }" />
     } @else {
 
                   @if ((filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter'])) {
-    <ng-container *ngTemplateOutlet="(filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter']); context: { $implicit: { columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter }, columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter }" />
+    <ng-container *ngTemplateOutlet="(filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter']); context: { $implicit: { columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter, labels: labelsFor() }, columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter, labels: labelsFor() }" />
     } @else {
 
                     <input class="rdt-col-filter" type="text" [attr.aria-label]="rozieAttr(labelsFor().filterColumn(headerLabel(wh.header.column.id)))" [value]="columnFilterValue(wh.header.column.id)" (input)="onColumnFilterInput(wh.header.column.id, $event)" (click)="stopEvent($event)" />
@@ -647,11 +652,11 @@ interface EditorCtx {
     } @else if (editorTypeOf(cell.column.id) === 'custom') {
     <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)">
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
-    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize() }" />
+    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
 
                   @if ((editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor'])) {
-    <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize() }" />
+    <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
 
                     <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
@@ -799,11 +804,11 @@ interface EditorCtx {
               @if (columnIsFilterable(header.column.id)) {
     <span style="display:contents">
                 @if ((__rozieFillMap()[\`filter-\${header.column.id}\`] ?? templates()?.[\`filter-\${header.column.id}\`])) {
-    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`filter-\${header.column.id}\`] ?? templates()?.[\`filter-\${header.column.id}\`]); context: { $implicit: { columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter }, columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter }" />
+    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`filter-\${header.column.id}\`] ?? templates()?.[\`filter-\${header.column.id}\`]); context: { $implicit: { columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter, labels: labelsFor() }, columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter, labels: labelsFor() }" />
     } @else {
 
                   @if ((filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter'])) {
-    <ng-container *ngTemplateOutlet="(filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter']); context: { $implicit: { columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter }, columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter }" />
+    <ng-container *ngTemplateOutlet="(filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter']); context: { $implicit: { columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter, labels: labelsFor() }, columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter, labels: labelsFor() }" />
     } @else {
 
                     <input class="rdt-col-filter" type="text" [attr.aria-label]="rozieAttr(labelsFor().filterColumn(headerLabel(header.column.id)))" [value]="columnFilterValue(header.column.id)" (input)="onColumnFilterInput(header.column.id, $event)" (click)="stopEvent($event)" />
@@ -876,11 +881,11 @@ interface EditorCtx {
     } @else if (editorTypeOf(cell.column.id) === 'custom') {
     <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)">
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
-    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize() }" />
+    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
 
                   @if ((editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor'])) {
-    <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize() }" />
+    <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
 
                     <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />

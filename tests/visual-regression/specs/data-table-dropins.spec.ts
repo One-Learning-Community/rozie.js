@@ -733,3 +733,62 @@ for (const target of TARGETS) {
     await expect.poll(async () => readout.textContent(), { timeout: 10_000 }).toBe('category');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+// LABELS (surface freeze §5, Task 11) — the table adds its merged `labels` object to the
+//   #groupBar / #filter / #editor slot scopes; GroupBar, FilterSelect and FilterNumberRange
+//   take it as a `labels` prop. English without a labels prop on the table, Spanish with one.
+// ═══════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins labels [${target}]: GroupBar renders the table's labels (English, then Spanish)`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableGroupBar&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const groupBar = mount.getByTestId('group-bar-table').locator('.rdt-group-bar');
+    await expect(groupBar).toBeVisible({ timeout: 15_000 });
+
+    // English defaults: empty-state hint, the chip's name, the zone's name.
+    await expect(groupBar.locator('.rdt-group-drop-hint')).toHaveText('Drag columns here to group', { timeout: 10_000 });
+    await expect(groupBar.locator('button[aria-label="Group by Region"]')).toHaveCount(1);
+    await expect(groupBar.locator('[data-group-drop-zone]')).toHaveAttribute('aria-label', 'Active grouping');
+
+    await page.getByTestId('labels-es').click();
+    await expect(groupBar.locator('.rdt-group-drop-hint')).toHaveText('Arrastre columnas aquí para agrupar', { timeout: 10_000 });
+    await expect(groupBar.locator('button[aria-label="Agrupar por Region"]')).toHaveCount(1);
+    await expect(groupBar.locator('[data-group-drop-zone]')).toHaveAttribute('aria-label', 'Agrupación activa');
+
+    // With grouping active: the token name, the remove button and Clear are all Spanish.
+    await page.getByTestId('call-apply-grouping').click();
+    await expect.poll(async () => groupBar.locator('[data-group-token]').count(), { timeout: 10_000 }).toBe(2);
+    await expect(groupBar.locator('[data-group-token]').first()).toHaveAttribute('aria-label', /^Region, posición 1 de 2\./);
+    await expect(groupBar.locator('.rdt-group-token-remove').first()).toHaveAttribute('aria-label', 'Quitar agrupación Region');
+    await expect(groupBar.locator('.rdt-group-clear')).toHaveText('Limpiar');
+
+    // Back to English (labels null).
+    await page.getByTestId('labels-en').click();
+    await expect(groupBar.locator('.rdt-group-clear')).toHaveText('Clear', { timeout: 10_000 });
+  });
+
+  runnerFor(target)(`data-table-dropins labels [${target}]: FilterSelect "All" and FilterNumberRange min/max render the table's labels`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableFilterDropins&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const filterTable = mount.getByTestId('filter-table');
+    await expect(filterTable.locator('table')).toBeVisible({ timeout: 15_000 });
+
+    const allOption = filterTable.locator('select.rdt-col-filter[aria-label="Category"] option').first();
+    await expect(allOption).toHaveText('All', { timeout: 10_000 });
+    await expect(filterTable.locator('input.rdt-col-filter[aria-label="Price min"]')).toHaveCount(1);
+    await expect(filterTable.locator('input.rdt-col-filter[aria-label="Price max"]')).toHaveCount(1);
+
+    await page.getByTestId('labels-es').click();
+    await expect(allOption).toHaveText('Todos', { timeout: 10_000 });
+    await expect(filterTable.locator('input.rdt-col-filter[aria-label="Price mín"]')).toHaveCount(1);
+    await expect(filterTable.locator('input.rdt-col-filter[aria-label="Price máx"]')).toHaveCount(1);
+
+    await page.getByTestId('labels-en').click();
+    await expect(allOption).toHaveText('All', { timeout: 10_000 });
+  });
+}

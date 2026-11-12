@@ -20,7 +20,7 @@
     </div>
   </details></div>
 </slot></template><div v-if="props.groupable" class="rdt-group-bar-host">
-  <slot name="groupBar" :grouping="groupingKeys()" :groupableColumns="groupableColumns()" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping">
+  <slot name="groupBar" :grouping="groupingKeys()" :groupableColumns="groupableColumns()" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping" :labels="labelsFor()">
     <span v-for="gk in groupingKeys()" :key="gk" class="rdt-group-token" data-group-token="">{{ gk }}</span>
   </slot>
 </div><div v-if="isWindowed()" class="rdt-scroll" style="overflow:auto">
@@ -57,8 +57,8 @@
       <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th><th v-for="wh in windowedHeadersFor(headerGroups[headerGroups.length - 1], headerGroups.length - 1)" :key="wh.header.id" :class="['rdt-filter-cell', { 'rdt-pinned': columnPinSide(wh.header.column.id) !== '' }]" role="presentation" :data-col="wh.header.column.id" :style="pinStyle(wh.header.column.id)">
         <span v-if="isSelectColumn(wh.header.column.id)" style="display:contents"></span><span v-else-if="isExpanderColumn(wh.header.column.id)" style="display:contents"></span><span v-else style="display:contents">
           <span v-if="columnIsFilterable(wh.header.column.id)" style="display:contents">
-            <slot :name="`filter-${wh.header.column.id}`" :columnId="wh.header.column.id" :value="columnFilterValue(wh.header.column.id)" :uniqueValues="getFacetedUniqueValues(wh.header.column.id)" :minMax="getFacetedMinMaxValues(wh.header.column.id)" :columnLabel="headerLabel(wh.header.column.id)" :setFilter="setColumnFilter">
-              <slot name="filter" :columnId="wh.header.column.id" :value="columnFilterValue(wh.header.column.id)" :uniqueValues="getFacetedUniqueValues(wh.header.column.id)" :minMax="getFacetedMinMaxValues(wh.header.column.id)" :columnLabel="headerLabel(wh.header.column.id)" :setFilter="setColumnFilter">
+            <slot :name="`filter-${wh.header.column.id}`" :columnId="wh.header.column.id" :value="columnFilterValue(wh.header.column.id)" :uniqueValues="getFacetedUniqueValues(wh.header.column.id)" :minMax="getFacetedMinMaxValues(wh.header.column.id)" :columnLabel="headerLabel(wh.header.column.id)" :setFilter="setColumnFilter" :labels="labelsFor()">
+              <slot name="filter" :columnId="wh.header.column.id" :value="columnFilterValue(wh.header.column.id)" :uniqueValues="getFacetedUniqueValues(wh.header.column.id)" :minMax="getFacetedMinMaxValues(wh.header.column.id)" :columnLabel="headerLabel(wh.header.column.id)" :setFilter="setColumnFilter" :labels="labelsFor()">
                 <input class="rdt-col-filter" type="text" :aria-label="(labelsFor().filterColumn(headerLabel(wh.header.column.id))) ?? undefined" :value="columnFilterValue(wh.header.column.id)" @input="onColumnFilterInput(wh.header.column.id, $event)" @click="stopEvent($event)" />
               </slot>
             </slot>
@@ -101,8 +101,8 @@
           <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="number" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)">
-            <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()">
-              <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()">
+            <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
+              <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
                 <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
               </slot>
             </slot>
@@ -161,8 +161,8 @@
       <th v-for="header in headerGroups[headerGroups.length - 1].headers" :key="header.id" :class="['rdt-filter-cell', { 'rdt-pinned': columnPinSide(header.column.id) !== '' }]" role="presentation" :style="pinStyle(header.column.id)">
         <span v-if="isSelectColumn(header.column.id)" style="display:contents"></span><span v-else-if="isExpanderColumn(header.column.id)" style="display:contents"></span><span v-else style="display:contents">
           <span v-if="columnIsFilterable(header.column.id)" style="display:contents">
-            <slot :name="`filter-${header.column.id}`" :columnId="header.column.id" :value="columnFilterValue(header.column.id)" :uniqueValues="getFacetedUniqueValues(header.column.id)" :minMax="getFacetedMinMaxValues(header.column.id)" :columnLabel="headerLabel(header.column.id)" :setFilter="setColumnFilter">
-              <slot name="filter" :columnId="header.column.id" :value="columnFilterValue(header.column.id)" :uniqueValues="getFacetedUniqueValues(header.column.id)" :minMax="getFacetedMinMaxValues(header.column.id)" :columnLabel="headerLabel(header.column.id)" :setFilter="setColumnFilter">
+            <slot :name="`filter-${header.column.id}`" :columnId="header.column.id" :value="columnFilterValue(header.column.id)" :uniqueValues="getFacetedUniqueValues(header.column.id)" :minMax="getFacetedMinMaxValues(header.column.id)" :columnLabel="headerLabel(header.column.id)" :setFilter="setColumnFilter" :labels="labelsFor()">
+              <slot name="filter" :columnId="header.column.id" :value="columnFilterValue(header.column.id)" :uniqueValues="getFacetedUniqueValues(header.column.id)" :minMax="getFacetedMinMaxValues(header.column.id)" :columnLabel="headerLabel(header.column.id)" :setFilter="setColumnFilter" :labels="labelsFor()">
                 <input class="rdt-col-filter" type="text" :aria-label="(labelsFor().filterColumn(headerLabel(header.column.id))) ?? undefined" :value="columnFilterValue(header.column.id)" @input="onColumnFilterInput(header.column.id, $event)" @click="stopEvent($event)" />
               </slot>
             </slot>
@@ -192,8 +192,8 @@
           <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="number" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)">
-            <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()">
-              <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()">
+            <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
+              <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
                 <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
               </slot>
             </slot>
@@ -749,27 +749,27 @@ defineSlots<{
     visible: boolean;
     hideable: boolean;
   }>; toggleColumn: (columnId: string) => void }): any;
-  groupBar(props: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void }): any;
+  groupBar(props: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; labels: DataTableLabels }): any;
   selectAll(props: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }): any;
   [key: `colHeader-${string}`]: ((props: { columnId: string; column: TableColumn<any, unknown>; label: string }) => any) | undefined;
-  [key: `filter-${string}`]: ((props: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void }) => any) | undefined;
+  [key: `filter-${string}`]: ((props: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => any) | undefined;
   placeholder(props: { index: number; columnId: string }): any;
   selectCell(props: { row: any; checked: boolean; toggle: (event: any) => void }): any;
   [key: `cell-${string}`]: ((props: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }) => any) | undefined;
   [key: `editor-${string}`]: ((props: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number }) => any) | undefined;
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }) => any) | undefined;
   detail(props: { row: any }): any;
   selectAll(props: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }): any;
   selectCell(props: { row: any; checked: boolean; toggle: (event: any) => void }): any;
   detail(props: { row: any }): any;
   pager(props: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }): any;
   colHeader(props: { columnId: string; column: TableColumn<any, unknown>; label: string }): any;
-  filter(props: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void }): any;
+  filter(props: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }): any;
   cell(props: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }): any;
   editor(props: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number }): any;
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }): any;
 }>();
 
 const dataDefault = ref<any[]>([]);

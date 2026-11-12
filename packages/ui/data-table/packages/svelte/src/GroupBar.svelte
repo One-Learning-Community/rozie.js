@@ -18,6 +18,10 @@ interface Props {
    * `() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.
    */
   clearGrouping?: ((...args: any[]) => any) | null;
+  /**
+   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels?: (any) | null;
 }
 
 let __defaultGrouping = (() => [])();
@@ -27,7 +31,8 @@ let {
   grouping = __defaultGrouping,
   groupableColumns = __defaultGroupableColumns,
   applyGrouping = null,
-  clearGrouping = null
+  clearGrouping = null,
+  labels = null
 }: Props = $props();
 
 let draggingId = $state('');
@@ -35,6 +40,9 @@ let isOver = $state(false);
 let dragKind = $state('');
 let dropKey = $state('');
 
+import { resolveLabelsCached } from './helpers/labels';
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached(labels);
 // Untyped handler params neutralize to `any` so the native drag-event shapes
 // (dataTransfer / preventDefault) typecheck across all six strict leaves — the
 // global-filter idiom (see FilterText.rozie). NEVER annotate these params.
@@ -184,7 +192,7 @@ const labelFor = (key: any) => {
 };
 </script>
 
-<div class="rdt-group-bar" data-rozie-s-546c469a>{#each groupableColumns as col (col.id)}<button type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" aria-pressed={rozieAttr(grouping.indexOf(col.id) !== -1 ? 'true' : 'false')} aria-label={rozieAttr('Group by ' + col.label)} ondragstart={($event) => { onChipDragStart($event, col.id); }} ondragend={($event) => { onDragEnd(); }} onclick={($event) => { toggleKey(col.id); }} data-rozie-s-546c469a>{rozieDisplay(col.label)}</button>{/each}<span class={["rdt-group-drop-zone", { 'is-over': isOver }]} data-group-drop-zone="" role="list" aria-label="Active grouping" ondragover={($event) => { onDragOver($event); }} ondragleave={($event) => { onDragLeave($event); }} ondrop={($event) => { onDrop($event); }} data-rozie-s-546c469a>{#if !grouping.length}<span class="rdt-group-drop-hint" data-rozie-s-546c469a>Drag columns here to group</span>{/if}{#each grouping as gk (gk)}<span class={["rdt-group-token", { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]} part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" aria-label={rozieAttr(labelFor(gk) + ' grouping, position ' + (grouping.indexOf(gk) + 1) + ' of ' + grouping.length + '. Alt+Arrow to reorder, Delete to remove.')} ondragstart={($event) => { onTokenDragStart($event, gk); }} ondragover={($event) => { onTokenDragOver($event, gk); }} ondragend={($event) => { onDragEnd(); }} onkeydown={($event) => { onTokenKeydown($event, gk); }} data-rozie-s-546c469a>{rozieDisplay(labelFor(gk))}<button type="button" class="rdt-group-token-remove" aria-label={rozieAttr('Remove ' + labelFor(gk) + ' grouping')} onclick={($event) => { removeKey(gk); }} data-rozie-s-546c469a>×</button></span>{/each}</span>{#if grouping.length}<button type="button" class="rdt-group-clear" onclick={($event) => { clearAll(); }} data-rozie-s-546c469a>Clear</button>{/if}</div>
+<div class="rdt-group-bar" data-rozie-s-546c469a>{#each groupableColumns as col (col.id)}<button type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" aria-pressed={rozieAttr(grouping.indexOf(col.id) !== -1 ? 'true' : 'false')} aria-label={rozieAttr(L().groupBy(col.label))} ondragstart={($event) => { onChipDragStart($event, col.id); }} ondragend={($event) => { onDragEnd(); }} onclick={($event) => { toggleKey(col.id); }} data-rozie-s-546c469a>{rozieDisplay(col.label)}</button>{/each}<span class={["rdt-group-drop-zone", { 'is-over': isOver }]} data-group-drop-zone="" role="list" aria-label={rozieAttr(L().activeGrouping)} ondragover={($event) => { onDragOver($event); }} ondragleave={($event) => { onDragLeave($event); }} ondrop={($event) => { onDrop($event); }} data-rozie-s-546c469a>{#if !grouping.length}<span class="rdt-group-drop-hint" data-rozie-s-546c469a>{rozieDisplay(L().groupDropHint)}</span>{/if}{#each grouping as gk (gk)}<span class={["rdt-group-token", { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]} part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" aria-label={rozieAttr(L().groupToken(labelFor(gk), grouping.indexOf(gk) + 1, grouping.length))} ondragstart={($event) => { onTokenDragStart($event, gk); }} ondragover={($event) => { onTokenDragOver($event, gk); }} ondragend={($event) => { onDragEnd(); }} onkeydown={($event) => { onTokenKeydown($event, gk); }} data-rozie-s-546c469a>{rozieDisplay(labelFor(gk))}<button type="button" class="rdt-group-token-remove" aria-label={rozieAttr(L().removeGrouping(labelFor(gk)))} onclick={($event) => { removeKey(gk); }} data-rozie-s-546c469a>×</button></span>{/each}</span>{#if grouping.length}<button type="button" class="rdt-group-clear" onclick={($event) => { clearAll(); }} data-rozie-s-546c469a>{rozieDisplay(L().clearGrouping)}</button>{/if}</div>
 
 <style>
 :global {

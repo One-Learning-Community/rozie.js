@@ -2700,7 +2700,8 @@ $expose({
     :groupableColumns="groupableColumns()"
     :applyGrouping="applyGrouping"
     :clearGrouping="clearGrouping"
-    :param-types="{ grouping: 'string[]', groupableColumns: 'DataTableGroupableColumn[]', applyGrouping: '(cols: string[]) => void', clearGrouping: '() => void' }"
+    :labels="labelsFor()"
+    :param-types="{ grouping: 'string[]', groupableColumns: 'DataTableGroupableColumn[]', applyGrouping: '(cols: string[]) => void', clearGrouping: '() => void', labels: 'DataTableLabels' }"
   >
     <span
       class="rdt-group-token"
@@ -2981,7 +2982,8 @@ $expose({
               :minMax="getFacetedMinMaxValues(wh.header.column.id)"
               :columnLabel="headerLabel(wh.header.column.id)"
               :setFilter="setColumnFilter"
-              :param-types="{ columnId: 'string', value: 'any', uniqueValues: 'any[]', minMax: '[number, number] | null', columnLabel: 'string', setFilter: '(columnId: string, value: any) => void' }"
+              :labels="labelsFor()"
+              :param-types="{ columnId: 'string', value: 'any', uniqueValues: 'any[]', minMax: '[number, number] | null', columnLabel: 'string', setFilter: '(columnId: string, value: any) => void', labels: 'DataTableLabels' }"
             >
               <slot
                 name="filter"
@@ -2991,7 +2993,8 @@ $expose({
                 :minMax="getFacetedMinMaxValues(wh.header.column.id)"
                 :columnLabel="headerLabel(wh.header.column.id)"
                 :setFilter="setColumnFilter"
-                :param-types="{ columnId: 'string', value: 'any', uniqueValues: 'any[]', minMax: '[number, number] | null', columnLabel: 'string', setFilter: '(columnId: string, value: any) => void' }"
+                :labels="labelsFor()"
+                :param-types="{ columnId: 'string', value: 'any', uniqueValues: 'any[]', minMax: '[number, number] | null', columnLabel: 'string', setFilter: '(columnId: string, value: any) => void', labels: 'DataTableLabels' }"
               >
                 <input
                   class="rdt-col-filter"
@@ -3237,7 +3240,8 @@ $expose({
               :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number' }"
+              :labels="labelsFor()"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
             >
               <slot
                 name="editor"
@@ -3250,7 +3254,8 @@ $expose({
                 :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number' }"
+              :labels="labelsFor()"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
               >
                 <input
                   class="rdt-cell-editor"
@@ -3579,7 +3584,8 @@ $expose({
               :minMax="getFacetedMinMaxValues(header.column.id)"
               :columnLabel="headerLabel(header.column.id)"
               :setFilter="setColumnFilter"
-              :param-types="{ columnId: 'string', value: 'any', uniqueValues: 'any[]', minMax: '[number, number] | null', columnLabel: 'string', setFilter: '(columnId: string, value: any) => void' }"
+              :labels="labelsFor()"
+              :param-types="{ columnId: 'string', value: 'any', uniqueValues: 'any[]', minMax: '[number, number] | null', columnLabel: 'string', setFilter: '(columnId: string, value: any) => void', labels: 'DataTableLabels' }"
             >
               <slot
                 name="filter"
@@ -3589,7 +3595,8 @@ $expose({
                 :minMax="getFacetedMinMaxValues(header.column.id)"
                 :columnLabel="headerLabel(header.column.id)"
                 :setFilter="setColumnFilter"
-                :param-types="{ columnId: 'string', value: 'any', uniqueValues: 'any[]', minMax: '[number, number] | null', columnLabel: 'string', setFilter: '(columnId: string, value: any) => void' }"
+                :labels="labelsFor()"
+                :param-types="{ columnId: 'string', value: 'any', uniqueValues: 'any[]', minMax: '[number, number] | null', columnLabel: 'string', setFilter: '(columnId: string, value: any) => void', labels: 'DataTableLabels' }"
               >
                 <input
                   class="rdt-col-filter"
@@ -3792,7 +3799,8 @@ $expose({
               :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number' }"
+              :labels="labelsFor()"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
             >
               <slot
                 name="editor"
@@ -3805,7 +3813,8 @@ $expose({
                 :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number' }"
+              :labels="labelsFor()"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
               >
                 <input
                   class="rdt-cell-editor"

@@ -1,15 +1,19 @@
 import { Component, ViewEncapsulation, effect, input, signal, untracked } from '@angular/core';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
+import { resolveLabelsCached } from './helpers/labels';
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+
 @Component({
   selector: 'rozie-filter-number-range',
   standalone: true,
   template: `
 
     <span style="display:flex; align-items: center">
-      <input class="rdt-col-filter" part="col-filter" type="number" [attr.aria-label]="rozieAttr(a11yLabel() + ' min')" [attr.placeholder]="rozieAttr(minPlaceholder())" [value]="minDraftValue()" (input)="onMinInput($event)" (keydown)="onKeydown($event)" (blur)="onBlur()" />
+      <input class="rdt-col-filter" part="col-filter" type="number" [attr.aria-label]="rozieAttr(L().rangeMin(a11yLabel()))" [attr.placeholder]="rozieAttr(minPlaceholder())" [value]="minDraftValue()" (input)="onMinInput($event)" (keydown)="onKeydown($event)" (blur)="onBlur()" />
       <span> - </span>
-      <input class="rdt-col-filter" part="col-filter" type="number" [attr.aria-label]="rozieAttr(a11yLabel() + ' max')" [attr.placeholder]="rozieAttr(maxPlaceholder())" [value]="maxDraftValue()" (input)="onMaxInput($event)" (keydown)="onKeydown($event)" (blur)="onBlur()" />
+      <input class="rdt-col-filter" part="col-filter" type="number" [attr.aria-label]="rozieAttr(L().rangeMax(a11yLabel()))" [attr.placeholder]="rozieAttr(maxPlaceholder())" [value]="maxDraftValue()" (input)="onMaxInput($event)" (keydown)="onKeydown($event)" (blur)="onBlur()" />
     </span>
 
   `,
@@ -42,6 +46,10 @@ export class FilterNumberRange {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel = input<string>('');
+  /**
+   * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels = input<(Record<string, any>) | null>(null);
   minDraft = signal('');
   maxDraft = signal('');
   touched = signal(false);
@@ -53,6 +61,7 @@ export class FilterNumberRange {
     })(); }); });
   }
 
+  L = () => resolveLabelsCached(this.labels());
   // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────
   //
   // C-08 — this component mounts once per rendered filter row and is NOT remounted when the

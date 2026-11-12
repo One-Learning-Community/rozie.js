@@ -1,13 +1,17 @@
 import { Component, ViewEncapsulation, input } from '@angular/core';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
+import { resolveLabelsCached } from './helpers/labels';
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+
 @Component({
   selector: 'rozie-filter-select',
   standalone: true,
   template: `
 
     <select class="rdt-col-filter" part="col-filter" [attr.aria-label]="rozieAttr(a11yLabel())" [value]="selectValue()" (change)="onChange($event)">
-      <option value="">All</option>
+      <option value="">{{ rozieDisplay(L().filterAll) }}</option>
       @for (opt of uniqueValues(); track opt) {
     <option [attr.value]="rozieAttr(opt)" [selected]="opt === selectValue()">{{ rozieDisplay(opt) }}</option>
     }
@@ -43,7 +47,12 @@ export class FilterSelect {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel = input<string>('');
+  /**
+   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels = input<(Record<string, any>) | null>(null);
 
+  L = () => resolveLabelsCached(this.labels());
   // The <select> value binding coerced to a string. $props.value is typed `unknown`
   // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native
   // select `value` type on React/Solid — the fix is a plain function returning a

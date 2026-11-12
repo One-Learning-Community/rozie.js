@@ -3,6 +3,9 @@ import { customElement, property } from 'lit/decorators.js';
 import { SignalWatcher } from '@lit-labs/preact-signals';
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-lit';
 import { repeat } from 'lit/directives/repeat.js';
+import { resolveLabelsCached } from './helpers/labels';
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
 
 @customElement('rozie-filter-select')
 export default class FilterSelect extends SignalWatcher(LitElement) {
@@ -34,6 +37,10 @@ export default class FilterSelect extends SignalWatcher(LitElement) {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   @property({ type: String, reflect: true, attribute: 'column-label' }) columnLabel: string = '';
+  /**
+   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  @property({ type: Object }) labels: any = null;
 
   private _disconnectCleanups: Array<() => void> = [];
   // Re-parenting guard: set true once the deferred teardown has actually
@@ -53,11 +60,13 @@ export default class FilterSelect extends SignalWatcher(LitElement) {
   render() {
     return html`
 <select class="rdt-col-filter" part="col-filter" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.selectValue()} @change=${($event: Event & { currentTarget: HTMLSelectElement; target: HTMLSelectElement }) => { this.onChange($event); }} data-rozie-s-d75b42b2>
-  <option value="" data-rozie-s-d75b42b2>All</option>
+  <option value="" data-rozie-s-d75b42b2>${rozieDisplay(this.L().filterAll)}</option>
   ${repeat<any>(this.uniqueValues, (opt, _idx) => opt, (opt, _idx) => html`<option value=${rozieAttr(opt)} ?selected=${opt === this.selectValue()} data-rozie-s-d75b42b2>${rozieDisplay(opt)}</option>`)}
 </select>
 `;
   }
+
+  L = () => resolveLabelsCached(this.labels);
 
   // The <select> value binding coerced to a string. $props.value is typed `unknown`
   // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native

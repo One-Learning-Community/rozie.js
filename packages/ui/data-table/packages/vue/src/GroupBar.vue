@@ -2,19 +2,19 @@
 
 <div class="rdt-group-bar">
   
-  <button v-for="col in props.groupableColumns" :key="col.id" type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" :aria-pressed="props.grouping.indexOf(col.id) !== -1 ? 'true' : 'false'" :aria-label="'Group by ' + col.label" @dragstart="onChipDragStart($event, col.id)" @dragend="onDragEnd()" @click="toggleKey(col.id)">{{ col.label }}</button>
+  <button v-for="col in props.groupableColumns" :key="col.id" type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" :aria-pressed="props.grouping.indexOf(col.id) !== -1 ? 'true' : 'false'" :aria-label="(L().groupBy(col.label)) ?? undefined" @dragstart="onChipDragStart($event, col.id)" @dragend="onDragEnd()" @click="toggleKey(col.id)">{{ col.label }}</button>
 
   
-  <span :class="['rdt-group-drop-zone', { 'is-over': isOver }]" data-group-drop-zone="" role="list" aria-label="Active grouping" @dragover="onDragOver($event)" @dragleave="onDragLeave($event)" @drop="onDrop($event)">
+  <span :class="['rdt-group-drop-zone', { 'is-over': isOver }]" data-group-drop-zone="" role="list" :aria-label="(L().activeGrouping) ?? undefined" @dragover="onDragOver($event)" @dragleave="onDragLeave($event)" @drop="onDrop($event)">
     
-    <span v-if="!props.grouping.length" class="rdt-group-drop-hint">Drag columns here to group</span><span v-for="gk in props.grouping" :key="gk" :class="['rdt-group-token', { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" :aria-label="labelFor(gk) + ' grouping, position ' + (props.grouping.indexOf(gk) + 1) + ' of ' + props.grouping.length + '. Alt+Arrow to reorder, Delete to remove.'" @dragstart="onTokenDragStart($event, gk)" @dragover="onTokenDragOver($event, gk)" @dragend="onDragEnd()" @keydown="onTokenKeydown($event, gk)">
+    <span v-if="!props.grouping.length" class="rdt-group-drop-hint">{{ L().groupDropHint }}</span><span v-for="gk in props.grouping" :key="gk" :class="['rdt-group-token', { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" :aria-label="(L().groupToken(labelFor(gk), props.grouping.indexOf(gk) + 1, props.grouping.length)) ?? undefined" @dragstart="onTokenDragStart($event, gk)" @dragover="onTokenDragOver($event, gk)" @dragend="onDragEnd()" @keydown="onTokenKeydown($event, gk)">
       {{ labelFor(gk) }}
-      <button type="button" class="rdt-group-token-remove" :aria-label="'Remove ' + labelFor(gk) + ' grouping'" @click="removeKey(gk)">×</button>
+      <button type="button" class="rdt-group-token-remove" :aria-label="(L().removeGrouping(labelFor(gk))) ?? undefined" @click="removeKey(gk)">×</button>
     </span>
   </span>
 
   
-  <button v-if="props.grouping.length" type="button" class="rdt-group-clear" @click="clearAll()">Clear</button></div>
+  <button v-if="props.grouping.length" type="button" class="rdt-group-clear" @click="clearAll()">{{ L().clearGrouping }}</button></div>
 
 </template>
 
@@ -41,8 +41,12 @@ const props = withDefaults(
      * `() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.
      */
     clearGrouping?: ((...args: any[]) => any) | null;
+    /**
+     * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+     */
+    labels?: Record<string, any> | null;
   }>(),
-  { grouping: () => [], groupableColumns: () => [], applyGrouping: null, clearGrouping: null }
+  { grouping: () => [], groupableColumns: () => [], applyGrouping: null, clearGrouping: null, labels: null }
 );
 
 const draggingId = ref('');
@@ -50,6 +54,9 @@ const isOver = ref(false);
 const dragKind = ref('');
 const dropKey = ref('');
 
+import { resolveLabelsCached } from './helpers/labels';
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached(props.labels);
 // Untyped handler params neutralize to `any` so the native drag-event shapes
 // (dataTransfer / preventDefault) typecheck across all six strict leaves — the
 // global-filter idiom (see FilterText.rozie). NEVER annotate these params.

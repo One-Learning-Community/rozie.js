@@ -75,6 +75,15 @@
         '`() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.',
     },
   },
+  // Built-in text. The table passes its merged `labels` object through the slot scope.
+  labels: {
+    type: Object,
+    default: null,
+    docs: {
+      description:
+        'The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table\'s own `labels` prop; keys left out, `null` or `undefined` keep the English default.',
+    },
+  },
 }
 </props>
 
@@ -98,6 +107,11 @@
 </data>
 
 <script lang="ts">
+import { resolveLabelsCached } from './helpers/labels'
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached($props.labels)
+
 // Untyped handler params neutralize to `any` so the native drag-event shapes
 // (dataTransfer / preventDefault) typecheck across all six strict leaves — the
 // global-filter idiom (see FilterText.rozie). NEVER annotate these params.
@@ -262,7 +276,7 @@ const labelFor = (key) => {
     :key="col.id"
     draggable="true"
     :aria-pressed="$props.grouping.indexOf(col.id) !== -1 ? 'true' : 'false'"
-    :aria-label="'Group by ' + col.label"
+    :aria-label="L().groupBy(col.label)"
     @dragstart="onChipDragStart($event, col.id)"
     @dragend="onDragEnd()"
     @click="toggleKey(col.id)"
@@ -274,13 +288,13 @@ const labelFor = (key) => {
     :class="{ 'is-over': $data.isOver }"
     data-group-drop-zone
     role="list"
-    aria-label="Active grouping"
+    :aria-label="L().activeGrouping"
     @dragover="onDragOver($event)"
     @dragleave="onDragLeave($event)"
     @drop="onDrop($event)"
   >
     <!-- empty-state affordance: only shown when nothing is grouped yet -->
-    <span class="rdt-group-drop-hint" r-if="!$props.grouping.length">Drag columns here to group</span>
+    <span class="rdt-group-drop-hint" r-if="!$props.grouping.length">{{ L().groupDropHint }}</span>
     <!-- active grouping tokens — draggable to REORDER; the anchor token gets .is-drop-target -->
     <span
       class="rdt-group-token"
@@ -292,19 +306,19 @@ const labelFor = (key) => {
       draggable="true"
       role="listitem"
       tabindex="0"
-      :aria-label="labelFor(gk) + ' grouping, position ' + ($props.grouping.indexOf(gk) + 1) + ' of ' + $props.grouping.length + '. Alt+Arrow to reorder, Delete to remove.'"
+      :aria-label="L().groupToken(labelFor(gk), $props.grouping.indexOf(gk) + 1, $props.grouping.length)"
       @dragstart="onTokenDragStart($event, gk)"
       @dragover="onTokenDragOver($event, gk)"
       @dragend="onDragEnd()"
       @keydown="onTokenKeydown($event, gk)"
     >
       {{ labelFor(gk) }}
-      <button type="button" class="rdt-group-token-remove" :aria-label="'Remove ' + labelFor(gk) + ' grouping'" @click="removeKey(gk)">×</button>
+      <button type="button" class="rdt-group-token-remove" :aria-label="L().removeGrouping(labelFor(gk))" @click="removeKey(gk)">×</button>
     </span>
   </span>
 
   <!-- (c) clear affordance, shown only when grouping is non-empty -->
-  <button type="button" class="rdt-group-clear" r-if="$props.grouping.length" @click="clearAll()">Clear</button>
+  <button type="button" class="rdt-group-clear" r-if="$props.grouping.length" @click="clearAll()">{{ L().clearGrouping }}</button>
 </div>
 </template>
 

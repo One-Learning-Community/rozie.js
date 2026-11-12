@@ -76,10 +76,24 @@
         "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
     },
   },
+  // Built-in text. The table passes its merged `labels` object through the slot scope.
+  labels: {
+    type: Object,
+    default: null,
+    docs: {
+      description:
+        'The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table\'s own `labels` prop; keys left out, `null` or `undefined` keep the English default.',
+    },
+  },
 }
 </props>
 
 <script lang="ts">
+import { resolveLabelsCached } from './helpers/labels'
+
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached($props.labels)
+
 // The <select> value binding coerced to a string. $props.value is typed `unknown`
 // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native
 // select `value` type on React/Solid — the fix is a plain function returning a
@@ -117,7 +131,7 @@ const a11yLabel = () => {
   :value="selectValue()"
   @change="onChange($event)"
 >
-  <option value="">All</option>
+  <option value="">{{ L().filterAll }}</option>
   <option r-for="opt in $props.uniqueValues" :key="opt" :value="opt">{{ opt }}</option>
 </select>
 </template>

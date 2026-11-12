@@ -26,6 +26,10 @@ interface Props {
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel?: string;
+  /**
+   * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels?: (any) | null;
 }
 
 let __defaultUniqueValues = (() => [])();
@@ -36,9 +40,13 @@ let {
   value = null,
   setFilter = null,
   uniqueValues = __defaultUniqueValues,
-  columnLabel = ''
+  columnLabel = '',
+  labels = null
 }: Props = $props();
 
+import { resolveLabelsCached } from './helpers/labels';
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached(labels);
 // The <select> value binding coerced to a string. $props.value is typed `unknown`
 // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native
 // select `value` type on React/Solid — the fix is a plain function returning a
@@ -66,4 +74,4 @@ const a11yLabel = () => {
 };
 </script>
 
-<select class="rdt-col-filter" part="col-filter" aria-label={rozieAttr(a11yLabel())} value={rozieAttr(selectValue())} onchange={($event) => { onChange($event); }} data-rozie-s-d75b42b2><option value="" data-rozie-s-d75b42b2>All</option>{#each uniqueValues as opt (opt)}<option value={rozieAttr(opt)} data-rozie-s-d75b42b2>{rozieDisplay(opt)}</option>{/each}</select>
+<select class="rdt-col-filter" part="col-filter" aria-label={rozieAttr(a11yLabel())} value={rozieAttr(selectValue())} onchange={($event) => { onChange($event); }} data-rozie-s-d75b42b2><option value="" data-rozie-s-d75b42b2>{rozieDisplay(L().filterAll)}</option>{#each uniqueValues as opt (opt)}<option value={rozieAttr(opt)} data-rozie-s-d75b42b2>{rozieDisplay(opt)}</option>{/each}</select>

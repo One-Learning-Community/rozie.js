@@ -48,6 +48,9 @@
   lastGrouping: '',
   // Count of grouping-change emits.
   groupingChangeCount: 0,
+  // The table's `labels` prop (null = English). NAMED tableLabels, not `labels`, so it never
+  // shadows the #groupBar scope's `labels` let-var on Angular.
+  tableLabels: null,
 }
 </data>
 
@@ -71,6 +74,23 @@ const callClearGrouping = (): void => {
   const api = $refs.dt
   if (api && api.clearGrouping) api.clearGrouping()
 }
+
+// Task 11: the table's labels reach the drop-in through the #groupBar scope's `labels`.
+const spanish = {
+  groupBy: (label: string): string => 'Agrupar por ' + label,
+  activeGrouping: 'Agrupación activa',
+  groupDropHint: 'Arrastre columnas aquí para agrupar',
+  groupToken: (label: string, position: number, count: number): string =>
+    label + ', posición ' + position + ' de ' + count + '.',
+  removeGrouping: (label: string): string => 'Quitar agrupación ' + label,
+  clearGrouping: 'Limpiar',
+}
+const useSpanish = (): void => {
+  $data.tableLabels = spanish
+}
+const useEnglish = (): void => {
+  $data.tableLabels = null
+}
 </script>
 
 <template>
@@ -84,6 +104,8 @@ const callClearGrouping = (): void => {
     <span class="readout" data-testid="grouping-change-count">{{ $data.groupingChangeCount }}</span>
     <button type="button" data-testid="call-apply-grouping" @click="callApplyGrouping">applyGrouping(region,category)</button>
     <button type="button" data-testid="call-clear-grouping" @click="callClearGrouping">clearGrouping</button>
+    <button type="button" data-testid="labels-es" @click="useSpanish">labels: es</button>
+    <button type="button" data-testid="labels-en" @click="useEnglish">labels: en</button>
   </div>
 
   <div data-testid="group-bar-table">
@@ -92,6 +114,7 @@ const callClearGrouping = (): void => {
       :groupable="true"
       :data="$data.rows"
       r-model:grouping="$data.groupingModel"
+      :labels="$data.tableLabels"
       @group-change="onGroupingChange($event)"
     >
       <Column field="region"   header="Region" />
@@ -106,12 +129,13 @@ const callClearGrouping = (): void => {
       <!-- The #groupBar scoped slot filled with the real GroupBar drop-in. The drop-in
            renders draggable column chips + removable active-grouping tokens + a Clear
            button, driving the grouping model through applyGrouping / clearGrouping. -->
-      <template #groupBar="{ grouping, groupableColumns, applyGrouping, clearGrouping }">
+      <template #groupBar="{ grouping, groupableColumns, applyGrouping, clearGrouping, labels }">
         <GroupBar
           :grouping="grouping"
           :groupableColumns="groupableColumns"
           :applyGrouping="applyGrouping"
           :clearGrouping="clearGrouping"
+          :labels="labels"
         />
       </template>
     </DataTable>

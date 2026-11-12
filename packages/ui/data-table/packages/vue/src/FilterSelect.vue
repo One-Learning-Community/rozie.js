@@ -1,7 +1,7 @@
 <template>
 
 <select class="rdt-col-filter" part="col-filter" :aria-label="(a11yLabel()) ?? undefined" :value="selectValue()" @change="onChange($event)">
-  <option value="">All</option>
+  <option value="">{{ L().filterAll }}</option>
   <option v-for="opt in props.uniqueValues" :key="opt" :value="opt">{{ opt }}</option>
 </select>
 
@@ -36,10 +36,17 @@ const props = withDefaults(
      * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
      */
     columnLabel?: string;
+    /**
+     * The text this drop-in renders (`filterAll`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+     */
+    labels?: Record<string, any> | null;
   }>(),
-  { columnId: '', column: null, value: null, setFilter: null, uniqueValues: () => [], columnLabel: '' }
+  { columnId: '', column: null, value: null, setFilter: null, uniqueValues: () => [], columnLabel: '', labels: null }
 );
 
+import { resolveLabelsCached } from './helpers/labels';
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached(props.labels);
 // The <select> value binding coerced to a string. $props.value is typed `unknown`
 // (opaque slot-scope), which the strict bundled-leaf tsc rejects against the native
 // select `value` type on React/Solid — the fix is a plain function returning a

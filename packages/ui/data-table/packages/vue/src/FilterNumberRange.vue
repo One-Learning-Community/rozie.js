@@ -1,9 +1,9 @@
 <template>
 
 <span style="display:flex; align-items: center">
-  <input class="rdt-col-filter" part="col-filter" type="number" :aria-label="a11yLabel() + ' min'" :placeholder="minPlaceholder()" :value="minDraftValue()" @input="onMinInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
+  <input class="rdt-col-filter" part="col-filter" type="number" :aria-label="(L().rangeMin(a11yLabel())) ?? undefined" :placeholder="minPlaceholder()" :value="minDraftValue()" @input="onMinInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
   <span> - </span>
-  <input class="rdt-col-filter" part="col-filter" type="number" :aria-label="a11yLabel() + ' max'" :placeholder="maxPlaceholder()" :value="maxDraftValue()" @input="onMaxInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
+  <input class="rdt-col-filter" part="col-filter" type="number" :aria-label="(L().rangeMax(a11yLabel())) ?? undefined" :placeholder="maxPlaceholder()" :value="maxDraftValue()" @input="onMaxInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
 </span>
 
 </template>
@@ -39,14 +39,21 @@ const props = withDefaults(
      * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
      */
     columnLabel?: string;
+    /**
+     * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+     */
+    labels?: Record<string, any> | null;
   }>(),
-  { columnId: '', column: null, value: null, setFilter: null, minMax: null, columnLabel: '' }
+  { columnId: '', column: null, value: null, setFilter: null, minMax: null, columnLabel: '', labels: null }
 );
 
 const minDraft = ref('');
 const maxDraft = ref('');
 const touched = ref(false);
 
+import { resolveLabelsCached } from './helpers/labels';
+// The text this drop-in renders: the `labels` prop merged over the English defaults.
+const L = () => resolveLabelsCached(props.labels);
 // ── C-08 + N-04: both drafts are DERIVED from `$props.value`, with a `touched` latch ─────
 //
 // C-08 — this component mounts once per rendered filter row and is NOT remounted when the

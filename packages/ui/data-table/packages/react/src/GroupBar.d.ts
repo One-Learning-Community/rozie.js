@@ -17,6 +17,10 @@ export interface GroupBarProps {
    * `() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.
    */
   clearGrouping?: ((...args: any[]) => any) | null;
+  /**
+   * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `DataTableLabelsInput` (any subset of `DataTableLabels`). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
+   */
+  labels?: (Record<string, unknown>) | null;
 }
 
 declare function GroupBar(props: GroupBarProps): JSX.Element;

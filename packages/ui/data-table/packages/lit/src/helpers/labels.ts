@@ -121,8 +121,28 @@ const resolveLabels = (partial: any): ResolvedLabels => {
   return out as ResolvedLabels
 }
 
+// The drop-in helpers (GroupBar, FilterSelect, FilterNumberRange) take the table's already-merged
+// `labels` object from the slot scope, or a consumer's partial object, or nothing. resolveLabelsCached
+// resolves it once per object identity (a WeakMap), so a render that reads a label many times does
+// not re-run the merge. The table builds a fresh merged object whenever a key changes, so identity
+// is a sound cache key there; a consumer who edits their own object in place passes a new object.
+const resolvedByInput = new WeakMap<object, ResolvedLabels>()
+let resolvedDefaults: ResolvedLabels | null = null
+const resolveLabelsCached = (input: any): ResolvedLabels => {
+  if (input == null || typeof input !== 'object') {
+    if (resolvedDefaults === null) resolvedDefaults = resolveLabels(null)
+    return resolvedDefaults
+  }
+  let hit = resolvedByInput.get(input)
+  if (hit === undefined) {
+    hit = resolveLabels(input)
+    resolvedByInput.set(input, hit)
+  }
+  return hit
+}
+
 // The label keys, in a fixed order (labelsFor compares a consumer object key by key).
 const LABEL_KEYS: string[] = Object.keys(DEFAULT_LABELS)
 
-export { DEFAULT_LABELS, LABEL_KEYS, resolveLabels }
+export { DEFAULT_LABELS, LABEL_KEYS, resolveLabels, resolveLabelsCached }
 export type { CellsChangedOp, ResolvedLabels }

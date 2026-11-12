@@ -42,6 +42,9 @@
   // The controlled columnFilters model (Phase 48) the drop-ins drive via setFilter — an
   // array of { id, value }. model:true two-way.
   columnFilters: [],
+  // The table's `labels` prop (null = English). NAMED tableLabels, not `labels`, so it never
+  // shadows the #filter scope's `labels` let-var on Angular.
+  tableLabels: null,
 }
 </data>
 
@@ -57,6 +60,18 @@ const setPriceFilter = (): void => {
 const clearFilters = (): void => {
   $data.columnFilters = []
 }
+// Task 11: the table's labels reach the drop-ins through the #filter scope's `labels`.
+const spanish = {
+  filterAll: 'Todos',
+  rangeMin: (label: string): string => label + ' mín',
+  rangeMax: (label: string): string => label + ' máx',
+}
+const useSpanish = (): void => {
+  $data.tableLabels = spanish
+}
+const useEnglish = (): void => {
+  $data.tableLabels = null
+}
 </script>
 
 <template>
@@ -71,6 +86,8 @@ const clearFilters = (): void => {
     <button type="button" data-testid="set-name-filter" @click="setNameFilter">set name filter = Gam</button>
     <button type="button" data-testid="set-price-filter" @click="setPriceFilter">set price filter = 20..60</button>
     <button type="button" data-testid="clear-filters" @click="clearFilters">clear all filters</button>
+    <button type="button" data-testid="labels-es" @click="useSpanish">labels: es</button>
+    <button type="button" data-testid="labels-en" @click="useEnglish">labels: en</button>
     <span class="label">filters:</span>
     <span class="readout" data-testid="filters-readout">{{ JSON.stringify($data.columnFilters) }}</span>
   </div>
@@ -79,6 +96,7 @@ const clearFilters = (): void => {
     <DataTable
       :data="$data.rows"
       r-model:columnFilters="$data.columnFilters"
+      :labels="$data.tableLabels"
     >
       <Column field="name"     header="Name"     :filterable="true" />
       <Column field="category" header="Category" :filterable="true" />
@@ -99,7 +117,7 @@ const clearFilters = (): void => {
            forever. They could not seed from an existing filter and could not re-sync when one
            changed from outside, and no fixture could have caught either, because nothing was
            ever passed for them to sync FROM. -->
-      <template #filter="{ columnId, value, uniqueValues, minMax, setFilter, columnLabel }">
+      <template #filter="{ columnId, value, uniqueValues, minMax, setFilter, columnLabel, labels }">
         <FilterText
           r-if="columnId === 'name'"
           :columnId="columnId"
@@ -114,6 +132,7 @@ const clearFilters = (): void => {
           :value="value"
           :setFilter="setFilter"
           :uniqueValues="uniqueValues"
+          :labels="labels"
         />
         <FilterNumberRange
           r-else-if="columnId === 'price'"
@@ -122,6 +141,7 @@ const clearFilters = (): void => {
           :value="value"
           :setFilter="setFilter"
           :minMax="minMax"
+          :labels="labels"
         />
       </template>
     </DataTable>
