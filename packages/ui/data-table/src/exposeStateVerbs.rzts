@@ -15,7 +15,7 @@ const toggleAllRows = (value) => { if (table) table.toggleAllRowsSelected(value)
 const clearSelection = () => { if (table) table.resetRowSelection(true) }
 const getSelectedRows = () => (table ? table.getSelectedRowModel().rows.map((r) => r.original) : [])
 // pagination verbs.
-const setPage = (idx) => { if (table) table.setPageIndex(idx) }
+const setPage = (index) => { if (table) table.setPageIndex(index) }
 const setPageSize = (size) => { if (table) table.setPageSize(size) }
 // column-management verbs (req-8/9/10/11) — drive table-core so the funnels fire.
 const toggleColumnVisibility = (columnId) => {

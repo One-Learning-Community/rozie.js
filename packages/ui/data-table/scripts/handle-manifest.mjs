@@ -43,7 +43,7 @@ export const handleManifest = {
   clearSelection: 'Clear the row selection — `clearSelection()`. Fires `selection-change` with `{}`.',
   getSelectedRows:
     'Return the original row data for the currently-selected rows — `getSelectedRows()` → `unknown[]` (empty when nothing is selected).',
-  setPage: 'Go to a 0-based page index — `setPage(idx)`. Drives table-core so `page-change` fires with the fresh `{ pageIndex, pageSize }`.',
+  setPage: 'Go to a 0-based page index — `setPage(index)`. Drives table-core so `page-change` fires with the fresh `{ pageIndex, pageSize }`.',
   setPageSize: 'Set the page size — `setPageSize(size)`. Fires `page-change` with the fresh pagination object.',
   toggleColumnVisibility:
     'Show/hide a column — `toggleColumnVisibility(columnId)`. Drives table-core so `visibility-change` fires with the fresh `VisibilityState`.',

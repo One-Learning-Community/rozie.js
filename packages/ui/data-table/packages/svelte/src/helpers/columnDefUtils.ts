@@ -55,11 +55,44 @@ const ruleTag = (v: any): string => {
 // A <Column> registers a custom filterFn/sortingFn as a stable trampoline (Column.rozie) and
 // passes the consumer function's source alongside it as filterFnSource / sortingFnSource; a
 // `:columns` config entry passes the consumer function itself.
-const ruleSignature = (spec: any): string => {
-  if (!spec) return ''
+// ruleParts: the three tags separately — [aggregationFn, filterFn, sortingFn].
+const ruleParts = (spec: any): string[] => {
+  if (!spec) return ['', '', '']
   const filterTag = spec.filterFnSource ? 'f:' + spec.filterFnSource : ruleTag(spec.filterFn)
   const sortingTag = spec.sortingFnSource ? 'f:' + spec.sortingFnSource : ruleTag(spec.sortingFn)
-  return ruleTag(spec.aggregationFn) + '\u0001' + filterTag + '\u0001' + sortingTag
+  return [ruleTag(spec.aggregationFn), filterTag, sortingTag]
+}
+const ruleSignature = (spec: any): string => {
+  if (!spec) return ''
+  return ruleParts(spec).join('\u0001')
+}
+
+// ruleSwapIsViewChange: whether a column's rule change counts as a VIEW change (DataTable's
+// rulesChanged → release a held view, return to page 1). Only a rule the current view uses:
+// a sortingFn while the column is sorted, a filterFn while the column has a filter value, an
+// aggregationFn while grouping is active. Any other swap still re-runs the stages (through the
+// column signature) but keeps the page and the held view. `prev` undefined = first sighting,
+// never a change (the incremental <Column> registration at mount on React/Solid/Lit).
+const hasFilterValue = (filters: any, columnId: string): boolean => {
+  if (!Array.isArray(filters)) return false
+  for (let i = 0; i < filters.length; i++) {
+    const f = filters[i]
+    if (f && String(f.id) === columnId) return f.value !== undefined && f.value !== null && f.value !== ''
+  }
+  return false
+}
+const isSortedBy = (sorting: any, columnId: string): boolean => {
+  if (!Array.isArray(sorting)) return false
+  for (let i = 0; i < sorting.length; i++) if (sorting[i] && String(sorting[i].id) === columnId) return true
+  return false
+}
+const ruleSwapIsViewChange = (prev: string[] | undefined, next: string[], columnId: string, state: any): boolean => {
+  if (!prev) return false
+  const st = state || {}
+  if (prev[0] !== next[0] && Array.isArray(st.grouping) && st.grouping.length > 0) return true
+  if (prev[1] !== next[1] && hasFilterValue(st.columnFilters, columnId)) return true
+  if (prev[2] !== next[2] && isSortedBy(st.sorting, columnId)) return true
+  return false
 }
 
 // ── B1 (quick 260906-afh) — nested group leaf def index ─────────────────────────────
@@ -209,7 +242,7 @@ const columnSpecsEquivalent = (a: any, b: any, depth?: number): boolean => {
   return true
 }
 
-export { isSafeKey, wrapAggregationFn, ruleSignature, collectNestedDefs, indexDefsById, collectGroupableLeafDefs, EDITOR_KINDS, editorKindWarning, columnSpecsEquivalent }
+export { isSafeKey, wrapAggregationFn, ruleSignature, ruleParts, ruleSwapIsViewChange, collectNestedDefs, indexDefsById, collectGroupableLeafDefs, EDITOR_KINDS, editorKindWarning, columnSpecsEquivalent }
 
 
 // ── Surface freeze §7: unknown-key guard for a column config entry / <Column> spec ───────
@@ -299,4 +332,24 @@ export const warnUnknownColumnKeys = (entry: any, warned: any, env?: string): vo
         '" is ignored. Known options: ' + Array.from(KNOWN_COLUMN_KEYS).join(', ') + '.',
     )
   }
+}
+
+// Column `width`: a number or a plain px string (`120`, `'120px'`) is the column's size. Any other
+// CSS length (`'12rem'`, `'20%'`, `'auto'`) has no px value when the column is built, so it is
+// ignored and the column keeps its default width. Dev-only warning, latched per column and value
+// so a column-set rebuild cannot flood the console; silent in production. `env` is injectable for
+// tests. The px pattern matches parseWidthToSize in columnBuilders.rzts.
+const PX_WIDTH = /^\d+(\.\d+)?(px)?$/i
+export const warnColumnWidth = (id: any, width: any, warned: any, env?: string): void => {
+  if (typeof width !== 'string') return
+  const t = width.trim()
+  if (t === '' || PX_WIDTH.test(t)) return
+  if ((env !== undefined ? env === 'production' : isProductionEnv())) return
+  const latch = String(id) + '\u0000' + t
+  if (warned[latch]) return
+  warned[latch] = true
+  console.warn(
+    '[rozie-data-table] column "' + String(id) + '": width "' + t + '" is ignored. A column width ' +
+      'is a number of pixels or a px string such as "120px"; other CSS lengths are not supported.',
+  )
 }

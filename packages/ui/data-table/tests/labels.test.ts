@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_LABELS, resolveLabels } from '../src/helpers/labels'
+import { DEFAULT_LABELS, createLabelsResolver, resolveLabels } from '../src/helpers/labels'
 
 // Surface freeze §5: one `labels` prop, merged over English defaults. The defaults below are
 // copied from the spec table; a change here is a change to the frozen 1.0 surface.
@@ -75,12 +75,43 @@ describe('resolveLabels', () => {
     expect(l.columns).toBe('Columns')
   })
 
+  it('null on any key (string or function) keeps the English default', () => {
+    const l = resolveLabels({ prev: null, pageStatus: null, filterAll: null })
+    expect(l.prev).toBe('Prev')
+    expect(l.pageStatus(2, 5)).toBe('Page 2 of 5')
+    expect(l.filterAll).toBe('All')
+    const resolve = createLabelsResolver()
+    expect(resolve({ next: null }).next).toBe('Next')
+  })
+
   it('never mutates the defaults or the input', () => {
     const input = { prev: 'Anterior' }
-    const l = resolveLabels(input)
-    ;(l as any).prev = 'X'
+    resolveLabels(input)
     expect(DEFAULT_LABELS.prev).toBe('Prev')
     expect(input).toEqual({ prev: 'Anterior' })
+  })
+
+  it('returns a frozen object: writing to it throws instead of corrupting the cache', () => {
+    const l = resolveLabels({ prev: 'Anterior' })
+    expect(Object.isFrozen(l)).toBe(true)
+    expect(() => { ;(l as any).prev = 'X' }).toThrow(TypeError)
+    expect(l.prev).toBe('Anterior')
+    expect(Object.isFrozen(resolveLabels(null))).toBe(true)
+  })
+
+  it('the per-instance resolver hands out a frozen object and still re-resolves on a key change', () => {
+    const resolve = createLabelsResolver()
+    const input: any = { prev: 'A' }
+    const first = resolve(input)
+    expect(Object.isFrozen(first)).toBe(true)
+    expect(resolve(input)).toBe(first)
+    input.prev = 'B'
+    const second = resolve(input)
+    expect(second).not.toBe(first)
+    expect(second.prev).toBe('B')
+    expect(Object.isFrozen(second)).toBe(true)
+    // A frozen resolved object passes straight through (a drop-in handed the table's labels).
+    expect(resolve(second)).toBe(second)
   })
 })
 

@@ -239,8 +239,9 @@
 
 <script lang="ts">
 import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, SortingState, VisibilityState } from '@tanstack/table-core';
+import type { DataTableLabels } from './helpers/labels';
 
-/** A cell position. `rowIndex` is the absolute display-order index (sorted, filtered, before pagination). */
+/** A cell position. `rowIndex` is the absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. */
 export interface DataTableCellPosition {
   rowIndex: number;
   colIndex: number;
@@ -280,14 +281,10 @@ export interface DataTableRowEditCommitPayload {
   rowId: string;
   changes: DataTableCellChange[];
 }
-/** The `search-change` payload: the fresh global search string. */
-export interface DataTableSearchChangePayload {
-  globalFilter: string;
-}
-/** The `column-filter-change` payload: the fresh per-column filter state. */
-export interface DataTableColumnFilterChangePayload {
-  columnFilters: ColumnFiltersState;
-}
+/** The `search-change` payload: the fresh global search string itself. */
+export type DataTableSearchChangePayload = string;
+/** The `column-filter-change` payload: the fresh per-column filter array (`[{ id, value }]`) itself. */
+export type DataTableColumnFilterChangePayload = ColumnFiltersState;
 /** The `history-change` payload: undo/redo availability. */
 export interface DataTableHistoryChangePayload {
   canUndo: boolean;
@@ -301,7 +298,7 @@ export interface DataTableViewState {
 }
 /** The `range-change` payload: the new range corners (both `null` when the range cleared). */
 export type DataTableRangeChangePayload = DataTableRange;
-/** The `row-activate` payload. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). */
+/** The `row-activate` payload. `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. */
 export interface DataTableRowActivatePayload {
   row: any;
   index: number;
@@ -334,8 +331,8 @@ export interface DataTablePagerSlotContext {
   canNext: boolean;
   prev(): void;
   next(): void;
-  setPage(i: number): void;
-  setPageSize(n: number): void;
+  setPage(index: number): void;
+  setPageSize(size: number): void;
 }
 /** The `#groupBar` slot context. `grouping` is the active grouping (column ids, outermost first); `groupableColumns` the columns that may be grouped. Pass `labels` to `<GroupBar>`. */
 export interface DataTableGroupBarSlotContext {
@@ -351,7 +348,7 @@ export interface DataTableSelectAllSlotContext {
   indeterminate: boolean;
   toggle: (event: any) => void;
 }
-/** The `#placeholder` slot context: a not-yet-loaded row under `lazy` virtualization. `index` is the absolute display-order index. */
+/** The `#placeholder` slot context: a not-yet-loaded row under `lazy` virtualization. `index` is the absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination (with lazy rows, the row's position in the `rowCount` row space). */
 export interface DataTablePlaceholderSlotContext {
   index: number;
   columnId: string;
@@ -404,92 +401,13 @@ export interface DataTableEditorSlotContext {
   rangeSize: number;
   labels: DataTableLabels;
 }
-/** The write a `cellsChanged` / `noCellsChanged` announcement reports: `paste` (Ctrl+V), `cut` (Ctrl+X), `clear` (Delete on a range), `fill` (dragging the fill handle) or `update` (a range fill: Ctrl/Cmd+Enter from an editor, `commit(value, { toRange: true })`, or Space on a checkbox cell with a range). */
-export type DataTableCellsChangedOp = 'paste' | 'cut' | 'clear' | 'fill' | 'update';
-/** Every piece of text the table renders on its own. Pass any subset as the `labels` prop; missing keys keep the English default. Static text is a string; text with a number or a name is a function, so a translation can change the word order. */
-export interface DataTableLabels {
-  /** Search box `aria-label`. Default `Search table`. */
-  search: string;
-  /** Columns menu button. Default `Columns`. */
-  columns: string;
-  /** Columns menu `aria-label`. Default `Toggle columns`. */
-  toggleColumns: string;
-  /** Header ⋯ button `aria-label`. Default `Column options for {label}`. */
-  columnOptions: (label: string) => string;
-  /** Header menu item that pins a column to the start. Default `Pin left`. */
-  pinStart: string;
-  /** Header menu item that pins a column to the end. Default `Pin right`. */
-  pinEnd: string;
-  /** Header menu item. Default `Unpin`. */
-  unpin: string;
-  /** Header menu item. Default `Hide column`. */
-  hideColumn: string;
-  /** Resize handle `aria-label`. Default `Resize {label}`. */
-  resizeColumn: (label: string) => string;
-  /** Header filter input `aria-label`. Default `Filter {label}`. */
-  filterColumn: (label: string) => string;
-  /** Row checkbox `aria-label`. Default `Select row`. */
-  selectRow: string;
-  /** Header checkbox `aria-label`. Default `Select all rows`. */
-  selectAllRows: string;
-  /** Row expander `aria-label` (collapsed). Default `Expand row`. */
-  expandRow: string;
-  /** Row expander `aria-label` (expanded). Default `Collapse row`. */
-  collapseRow: string;
-  /** Group row toggle `aria-label` (collapsed). Default `Expand group`. */
-  expandGroup: string;
-  /** Group row toggle `aria-label` (expanded). Default `Collapse group`. */
-  collapseGroup: string;
-  /** Pager `aria-label`. Default `Pagination`. */
-  pagination: string;
-  /** Previous-page button. Default `Prev`. */
-  prev: string;
-  /** Next-page button. Default `Next`. */
-  next: string;
-  /** Rows-per-page select `aria-label`. Default `Rows per page`. */
-  rowsPerPage: string;
-  /** Pager status; `page` is 1-based. Default `Page {page} of {pageCount}`. */
-  pageStatus: (page: number, pageCount: number) => string;
-  /** Announced after a sort. Default `Sorted by {label}, ascending` / `descending`. */
-  sorted: (label: string, desc: boolean) => string;
-  /** Announced when sorting is cleared. Default `Sorting cleared`. */
-  sortCleared: string;
-  /** Announced after a filter or search change. Default `{count} results`. */
-  filterResults: (count: number) => string;
-  /** Announced after a paste, cut, clear, fill or column update. Default `{applied} of {total} cells pasted` (`cut`, `cleared`, `filled`, `updated`). */
-  cellsChanged: (applied: number, total: number, op: DataTableCellsChangedOp) => string;
-  /** Announced when no cell could be written. Default `No cells pasted — {total} cells were invalid or read-only`. */
-  noCellsChanged: (total: number, op: DataTableCellsChangedOp) => string;
-  /** Validation message when a validator throws or returns a non-string rejection. Default `Invalid value`. */
-  invalidValue: string;
-  /** Announced when the cell range changes. Default `1 cell selected` / `{rows} rows by {cols} columns selected, {rows*cols} cells`. */
-  rangeSelected: (rows: number, cols: number) => string;
-  /** Empty-table text. Default `No rows`. */
-  empty: string;
-  /** GroupBar column chip `aria-label`. Default `Group by {label}`. */
-  groupBy: (label: string) => string;
-  /** GroupBar active-grouping region `aria-label`. Default `Active grouping`. */
-  activeGrouping: string;
-  /** GroupBar empty drop zone. Default `Drag columns here to group`. */
-  groupDropHint: string;
-  /** GroupBar token `aria-label`. Default `{label} grouping, position {position} of {count}. Alt+Arrow to reorder, Delete to remove.` */
-  groupToken: (label: string, position: number, count: number) => string;
-  /** GroupBar token remove button `aria-label`. Default `Remove {label} grouping`. */
-  removeGrouping: (label: string) => string;
-  /** GroupBar clear button. Default `Clear`. */
-  clearGrouping: string;
-  /** FilterSelect empty option. Default `All`. */
-  filterAll: string;
-  /** FilterNumberRange minimum input `aria-label`. Default `{label} min`. */
-  rangeMin: (label: string) => string;
-  /** FilterNumberRange maximum input `aria-label`. Default `{label} max`. */
-  rangeMax: (label: string) => string;
-  /** Loading text. Default `Loading…`. */
-  loading: string;
-}
-/** The `labels` prop: any subset of `DataTableLabels` (`Partial<DataTableLabels>`). Keys left out, `null` or `undefined` keep the English default. */
-export type DataTableLabelsInput = Partial<DataTableLabels>;
-/** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination). Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */
+// DataTableLabels and DataTableCellsChangedOp are declared in helpers/labels.ts (next to the
+// English defaults, which a type gate holds equal to them) so the drop-ins' label types can be
+// built from the same public type. Re-exported here so every leaf entry exports them.
+export type { DataTableCellsChangedOp, DataTableLabels } from './helpers/labels';
+/** The `labels` prop: any subset of `DataTableLabels`. A key left out, `null` or `undefined` keeps the English default. */
+export type DataTableLabelsInput = { [K in keyof DataTableLabels]?: DataTableLabels[K] | null };
+/** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */
 export type DataTableRowClass = (row: any, index: number) => string | string[] | Record<string, boolean> | undefined;
 
 export interface DataTableHandle {
@@ -507,7 +425,7 @@ export interface DataTableHandle {
   toggleAllRows: (value?: boolean) => void;
   clearSelection: () => void;
   getSelectedRows: () => any[];
-  setPage: (idx: number) => void;
+  setPage: (index: number) => void;
   setPageSize: (size: number) => void;
   toggleColumnVisibility: (columnId: string) => void;
   applyColumnOrder: (order: string[]) => void;
@@ -541,7 +459,7 @@ import Popover from '@rozie-ui/popover-vue';
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, onUpdated, provide, ref, watch } from 'vue';
 
 import { createLabelsResolver } from './helpers/labels';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
@@ -578,7 +496,7 @@ import { createHoldController, viewStatesEqual, CLEAN_VIEW_STATE } from './helpe
 // references is dropped as unused, and the host script then reaches a free identifier. That
 // failed at RUNTIME, not at compile time — `ReferenceError: columnSpecsEquivalent is not
 // defined` on the first paste — which is the only way this class of mistake shows up.
-import { columnSpecsEquivalent, ruleSignature } from './helpers/columnDefUtils';
+import { columnSpecsEquivalent, ruleSignature, ruleParts, ruleSwapIsViewChange } from './helpers/columnDefUtils';
 
 defineOptions({ inheritAttrs: false });
 
@@ -633,7 +551,7 @@ const props = withDefaults(
      */
     loading?: boolean;
     /**
-     * Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index (sorted, filtered, before pagination — the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).
+     * Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination (the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).
      * @example
      * <DataTable :data="rows" :rowClass="rowClass" />
      */
@@ -1119,20 +1037,24 @@ const columnSetSignature = (defs: any) => {
   }
   return sig + '#' + rulesSignature();
 };
-// The rule signature each column was last fed with, keyed by source ('c:' config entry,
-// 'r:' <Column> registry) and id. Null-prototype (T-48-PP).
-let ruleSigById: Record<string, string> = Object.create(null);
+// The rule tags ([aggregationFn, filterFn, sortingFn]) each column was last fed with, keyed by
+// source ('c:' config entry, 'r:' <Column> registry) and id. Null-prototype (T-48-PP).
+let ruleTagsById: Record<string, string[]> = Object.create(null);
 // True when a column the table already had now has a different aggregationFn / filterFn /
-// sortingFn. Records the current rules as it goes. A column seen for the first time is not a
+// sortingFn THAT THE CURRENT VIEW USES (see ruleSwapIsViewChange: a sortingFn while the column
+// is sorted, a filterFn while it has a filter value, an aggregationFn while grouping is active).
+// Records the current rules as it goes, used or not. A column seen for the first time is not a
 // change, so the incremental <Column> registration at mount (React/Solid/Lit) is not mistaken
 // for one. reFeed treats a change as a view change: it releases a held view (an edited row kept
-// in place) so the new rule applies to every row, and returns to page 1.
-const rulesChanged = () => {
+// in place) so the new rule applies to every row, and returns to page 1. An unused rule's swap
+// still re-runs the stages (columnSetSignature) but keeps the page and the held view.
+const rulesChanged = (viewSt: any) => {
   let changed = false;
-  const note = (key: string, sig: string) => {
+  const note = (key: string, columnId: string, spec: any) => {
     if (!isSafeKey(key)) return;
-    if (key in ruleSigById && ruleSigById[key] !== sig) changed = true;
-    ruleSigById[key] = sig;
+    const tags = ruleParts(spec);
+    if (ruleSwapIsViewChange(ruleTagsById[key], tags, columnId, viewSt)) changed = true;
+    ruleTagsById[key] = tags;
   };
   const stack: any[] = Array.isArray(props.columns) ? (props.columns as any[]).slice() : [];
   while (stack.length) {
@@ -1142,10 +1064,11 @@ const rulesChanged = () => {
       for (let i = 0; i < c.columns.length; i++) stack.push(c.columns[i]);
       continue;
     }
-    note('c:' + String(c.id != null ? c.id : c.field), ruleSignature(c));
+    const ruleColumnId = String(c.id != null ? c.id : c.field);
+    note('c:' + ruleColumnId, ruleColumnId, c);
   }
   const reg: any = colReg.value || {};
-  for (const id in reg) note('r:' + id, ruleSignature(reg[id]));
+  for (const id in reg) note('r:' + id, id, reg[id]);
   return changed;
 };
 // The accessor (field) each column id was last fed with. table-core's core row model is
@@ -1441,6 +1364,8 @@ const checkEditorKind = (id: any, editor: any) => {
 };
 // Surface freeze §7: dev-only unknown-key warning (latch lives here, per instance).
 const unknownKeyWarned = Object.create(null);
+// Dev-only warning for a `width` that is not plain px (latch per instance, per column and value).
+const widthWarned = Object.create(null);
 const buildConfigDef = (c: any) => {
   if (!c) return null;
   warnUnknownColumnKeys(c, unknownKeyWarned);
@@ -1477,6 +1402,7 @@ const buildConfigDef = (c: any) => {
   if (rawId == null) return null;
   const id = String(rawId);
   if (!isSafeKey(id)) return null;
+  warnColumnWidth(id, c.width, widthWarned);
   return {
     id,
     accessorKey: c.field != null ? c.field : id,
@@ -1578,6 +1504,7 @@ const columnDefs = () => {
     const spec = reg[id];
     if (!spec) continue;
     if (!(id in byId)) order.push(id);
+    warnColumnWidth(id, spec.width, widthWarned);
     byId[id] = {
       id,
       accessorKey: spec.field != null ? spec.field : id,
@@ -1753,9 +1680,7 @@ const writeGlobalFilter = (next: any) => {
   programmatic++;
   globalFilterDefault.value = next;
   globalFilter.value = next;
-  emit('search-change', {
-    globalFilter: next
-  });
+  emit('search-change', next);
   programmatic--;
 };
 // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
@@ -1766,9 +1691,7 @@ const writeColumnFilters = (next: any) => {
   programmatic++;
   columnFiltersDefault.value = next;
   columnFilters.value = next;
-  emit('column-filter-change', {
-    columnFilters: next
-  });
+  emit('column-filter-change', next);
   programmatic--;
 };
 // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────
@@ -3421,9 +3344,10 @@ const reFeed = () => {
   } | null = null;
   const groupingChanged = st0.grouping !== lastPageGrouping;
   lastPageGrouping = st0.grouping;
-  // A column's sort / filter / aggregation rule changed: a view change like a sort or filter
-  // change (see rulesChanged). The stages themselves re-run through the column signature below.
-  const ruleChanged = rulesChanged();
+  // A column's sort / filter / aggregation rule that the view uses changed: a view change like
+  // a sort or filter change (see rulesChanged). The stages themselves re-run through the column
+  // signature below, whether or not the rule is in use.
+  const ruleChanged = rulesChanged(st0);
   const viewChanged = ruleChanged || st0.sorting !== lastHoldSorting || st0.columnFilters !== lastHoldColumnFilters || st0.globalFilter !== lastHoldGlobalFilter;
   if (viewChanged) {
     lastHoldSorting = st0.sorting;
@@ -4267,8 +4191,8 @@ const clearSelection = () => {
 };
 const getSelectedRows = () => table ? table.getSelectedRowModel().rows.map((r: any) => r.original) : [];
 // pagination verbs.
-const setPage = (idx: any) => {
-  if (table) table.setPageIndex(idx);
+const setPage = (index: any) => {
+  if (table) table.setPageIndex(index);
 };
 const setPageSize = (size: any) => {
   if (table) table.setPageSize(size);
@@ -9009,7 +8933,7 @@ onMounted(() => {
   const cols0 = tableColumns();
   lastColumnSig = columnSetSignature(cols0);
   accessorChanged(cols0);
-  rulesChanged();
+  rulesChanged(null);
   table = createTable({
     // Plain value (NOT a `get data()` getter): an object-literal getter rebinds
     // `this` to the options object, and the Angular/Lit emitters resolve $props via

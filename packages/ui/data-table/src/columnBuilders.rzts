@@ -1,7 +1,7 @@
 // D-22 (Phase 87 plan 87-01): isSafeKey/wrapAggregationFn moved to the colocated plain-TS
 // module below — pure, sigil-free, no cross-partial host-symbol calls. Re-exported unchanged
 // from this partial's trailing export list (DataTable.rozie imports them from HERE).
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, KNOWN_COLUMN_KEYS, warnUnknownColumnKeys, chromeOptOuts, columnLayout } from './helpers/columnDefUtils'
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, KNOWN_COLUMN_KEYS, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout } from './helpers/columnDefUtils'
 import { columnRuleKeys } from './helpers/columnRuleUtils'
 // Build the table-core ColumnDef for ONE config-array entry. A LEAF entry
 // ({ id?, field, header?, … }) maps to an accessor ColumnDef; a GROUP entry
@@ -59,6 +59,8 @@ const checkEditorKind = (id, editor) => {
 
 // Surface freeze §7: dev-only unknown-key warning (latch lives here, per instance).
 const unknownKeyWarned = Object.create(null)
+// Dev-only warning for a `width` that is not plain px (latch per instance, per column and value).
+const widthWarned = Object.create(null)
 
 const buildConfigDef = (c) => {
   if (!c) return null
@@ -92,6 +94,7 @@ const buildConfigDef = (c) => {
   if (rawId == null) return null
   const id = String(rawId)
   if (!isSafeKey(id)) return null
+  warnColumnWidth(id, c.width, widthWarned)
   return {
     id,
     accessorKey: c.field != null ? c.field : id,
@@ -191,6 +194,7 @@ const columnDefs = () => {
     const spec = reg[id]
     if (!spec) continue
     if (!(id in byId)) order.push(id)
+    warnColumnWidth(id, spec.width, widthWarned)
     byId[id] = {
       id,
       accessorKey: spec.field != null ? spec.field : id,

@@ -39,7 +39,7 @@ export default class Column extends SignalWatcher(LitElement) {
    */
   @property({ type: String, reflect: true }) pinned: string = '';
   /**
-   * Optional fixed/initial column width, applied as the column's starting size — a px number (`120`) or a px string (`'120px'`). Column sizing is numeric px, so other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) have no px value to apply and are ignored; the column keeps the default width. An interactive resize overrides this.
+   * Optional fixed/initial column width, applied as the column's starting size — a px number (`120`) or a px string (`'120px'`). Column sizing is numeric px, so other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) have no px value to apply and are ignored (with a console warning in development builds); the column keeps the default width. An interactive resize overrides this.
    */
   @property({ converter: { fromAttribute: rozieNumberOrStringAttr } }) width: string | number = '';
   /**

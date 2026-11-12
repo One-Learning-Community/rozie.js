@@ -1,8 +1,8 @@
 <script module lang="ts">
-import type { ResolvedLabels } from './helpers/labels';
+import type { DataTableLabels } from './helpers/labels';
 
 /** The text FilterSelect renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
-export type FilterSelectLabels = Partial<Pick<ResolvedLabels, 'filterAll'>>;
+export type FilterSelectLabels = { [K in 'filterAll']?: DataTableLabels[K] | null };
 </script>
 <script lang="ts">
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-svelte';

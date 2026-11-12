@@ -279,8 +279,8 @@ describe('DataTable #toolbar / #pager slot contexts (1.0 surface freeze §4)', (
     const pager = iface('DataTablePagerSlotContext');
     for (const k of PAGER_KEYS) expect(pager, k).toContain(k);
     expect(pager).toMatch(/pageSizeOptions: number\[\]/);
-    expect(pager).toMatch(/setPage\(i: number\): void/);
-    expect(pager).toMatch(/setPageSize\(n: number\): void/);
+    expect(pager).toMatch(/setPage\(index: number\): void/);
+    expect(pager).toMatch(/setPageSize\(size: number\): void/);
     // The render props are typed with the same keys (not `any`).
     expect(code).toMatch(/renderToolbar\?: \(ctx: ToolbarCtx\) => ReactNode/);
     expect(code).toMatch(/renderPager\?: \(ctx: PagerCtx\) => ReactNode/);

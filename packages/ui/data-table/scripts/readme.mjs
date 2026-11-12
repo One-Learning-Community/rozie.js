@@ -240,14 +240,25 @@ export function Demo() {
       lang: 'tsx',
       code: `import { DataTable, Column } from '@rozie-ui/data-table-react';
 
+const rows = ${MANY_ROWS};
+
 // HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS
 // custom property (there is no height prop). DataTable takes no style/className
 // prop, so set the token in your stylesheet on the table's own wrap element, scoped
-// by a parent class (this also outranks the base.css default). Tune the row estimate too:
+// by a parent class (this also outranks the base.css default):
 //   .orders .rozie-data-table-wrap { --rozie-data-table-max-height: 400px; }
-// <div className="orders">
-//   <DataTable data={rows} virtual estimateRowHeight={48} />
-// </div>`,
+// estimateRowHeight tunes the row-height seed.
+export function Demo() {
+  return (
+    <div className="orders">
+      <DataTable data={rows} virtual estimateRowHeight={48}>
+        <Column field="name" header="Name" />
+        <Column field="email" header="Email" />
+        <Column field="status" header="Status" />
+      </DataTable>
+    </div>
+  );
+}`,
     },
     {
       title: SET_D_TITLE,
@@ -375,7 +386,7 @@ export function Demo() {
       ref={tbl}
       data={rows}
       columnFilters={columnFilters}
-      onColumnFilterChange={(p) => setColumnFilters(p.columnFilters)}
+      onColumnFilterChange={(filters) => setColumnFilters(filters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={({ columnId, uniqueValues, minMax }) =>
         columnId === 'category' ? (
@@ -462,7 +473,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters}
-      onColumnFilterChange={(p) => setColumnFilters(p.columnFilters)}
+      onColumnFilterChange={(filters) => setColumnFilters(filters)}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={(scope) => {
         switch (scope.columnId) {
@@ -1675,14 +1686,25 @@ export function Demo() {
       lang: 'tsx',
       code: `import { DataTable, Column } from '@rozie-ui/data-table-solid';
 
+const rows = ${MANY_ROWS};
+
 // HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS
 // custom property (there is no height prop). DataTable takes no style/class prop, so
 // set the token in your stylesheet on the table's own wrap element, scoped by a
-// parent class (this also outranks the base.css default). estimateRowHeight tunes the seed:
+// parent class (this also outranks the base.css default):
 //   .orders .rozie-data-table-wrap { --rozie-data-table-max-height: 400px; }
-// <div class="orders">
-//   <DataTable data={rows} virtual estimateRowHeight={48} />
-// </div>`,
+// estimateRowHeight tunes the row-height seed.
+export function Demo() {
+  return (
+    <div class="orders">
+      <DataTable data={rows} virtual estimateRowHeight={48}>
+        <Column field="name" header="Name" />
+        <Column field="email" header="Email" />
+        <Column field="status" header="Status" />
+      </DataTable>
+    </div>
+  );
+}`,
     },
     {
       title: SET_D_TITLE,
@@ -1803,8 +1825,7 @@ export function Demo() {
       data={rows}
       columnFilters={columnFilters()}
       onColumnFilterChange={(...args: unknown[]) => {
-        const p = args[0] as { columnFilters: { id: string; value: unknown }[] };
-        setColumnFilters(p.columnFilters);
+        setColumnFilters(args[0] as { id: string; value: unknown }[]);
       }}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={({ columnId, uniqueValues, minMax }) =>
@@ -1887,8 +1908,7 @@ export function Demo() {
       data={rows}
       columnFilters={columnFilters()}
       onColumnFilterChange={(...args: unknown[]) => {
-        const p = args[0] as { columnFilters: { id: string; value: unknown }[] };
-        setColumnFilters(p.columnFilters);
+        setColumnFilters(args[0] as { id: string; value: unknown }[]);
       }}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={(scope) => (
@@ -2215,7 +2235,7 @@ render(html\`
   <rozie-data-table
     .data=\${rows}
     .columnFilters=\${columnFilters}
-    @column-filter-change=\${(e: CustomEvent) => { columnFilters = e.detail.columnFilters; }}
+    @column-filter-change=\${(e: CustomEvent) => { columnFilters = e.detail; }}
     .filter=\${({ columnId, value, setFilter, uniqueValues, minMax }) => {
       const p = { columnId, value, setFilter, uniqueValues, minMax };
       switch (columnId) {

@@ -1,8 +1,8 @@
 <script module lang="ts">
-import type { ResolvedLabels } from './helpers/labels';
+import type { DataTableLabels } from './helpers/labels';
 
 /** The text GroupBar renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
-export type GroupBarLabels = Partial<Pick<ResolvedLabels, 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping'>>;
+export type GroupBarLabels = { [K in 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping']?: DataTableLabels[K] | null };
 </script>
 <script lang="ts">
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-svelte';

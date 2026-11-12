@@ -5,10 +5,10 @@ import { createLabelsResolver } from './helpers/labels';
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
 // prop and each key on every call, so an in-place change to a reactive object shows up.
 
-import type { ResolvedLabels } from './helpers/labels';
+import type { DataTableLabels } from './helpers/labels';
 
 /** The text FilterNumberRange renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
-export type FilterNumberRangeLabels = Partial<Pick<ResolvedLabels, 'rangeMin' | 'rangeMax'>>;
+export type FilterNumberRangeLabels = { [K in 'rangeMin' | 'rangeMax']?: DataTableLabels[K] | null };
 
 interface FilterNumberRangeProps {
   /**

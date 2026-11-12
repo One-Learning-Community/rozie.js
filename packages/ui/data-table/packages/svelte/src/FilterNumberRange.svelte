@@ -1,8 +1,8 @@
 <script module lang="ts">
-import type { ResolvedLabels } from './helpers/labels';
+import type { DataTableLabels } from './helpers/labels';
 
 /** The text FilterNumberRange renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
-export type FilterNumberRangeLabels = Partial<Pick<ResolvedLabels, 'rangeMin' | 'rangeMax'>>;
+export type FilterNumberRangeLabels = { [K in 'rangeMin' | 'rangeMax']?: DataTableLabels[K] | null };
 </script>
 <script lang="ts">
 import { rozieAttr } from '@rozie/runtime-svelte';

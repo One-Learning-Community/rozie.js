@@ -7,10 +7,10 @@ import { createLabelsResolver } from './helpers/labels';
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
 // prop and each key on every call, so an in-place change to a reactive object shows up.
 
-import type { ResolvedLabels } from './helpers/labels';
+import type { DataTableLabels } from './helpers/labels';
 
 /** The text GroupBar renders: any subset of these `DataTableLabels` keys. Pass the `labels` key of the table's slot scope, or your own object. */
-export type GroupBarLabels = Partial<Pick<ResolvedLabels, 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping'>>;
+export type GroupBarLabels = { [K in 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping']?: DataTableLabels[K] | null };
 
 @Component({
   selector: 'rozie-group-bar',

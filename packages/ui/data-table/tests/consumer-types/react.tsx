@@ -63,11 +63,13 @@ export const uncontrolled = <DataTable defaultData={rows} columns={cols} />;
 export const controlled = <DataTable data={rows} onDataChange={() => {}} columns={cols} />;
 
 const labels: DataTableLabelsInput = { search: 'Suchen', pageStatus: (p, n) => `${p}/${n}` };
+// `null` on any key keeps the English default (DataTableLabelsInput allows it explicitly).
+export const nullLabels: DataTableLabelsInput = { prev: null, pageStatus: null };
 const op: DataTableCellsChangedOp = 'paste';
 const rowClass: DataTableRowClass = (_row, i) => (i % 2 ? 'odd' : undefined);
 const onActive = (cell: DataTableActiveCell) => cell.isHeader;
-const onSearch = (p: DataTableSearchChangePayload) => p.globalFilter;
-const onColumnFilter = (p: DataTableColumnFilterChangePayload) => p.columnFilters;
+const onSearch = (p: DataTableSearchChangePayload): string => p;
+const onColumnFilter = (p: DataTableColumnFilterChangePayload): Array<{ id: string; value: unknown }> => p;
 export const full = (
   <DataTable
     defaultData={rows}
@@ -95,6 +97,11 @@ export type SlotContextsMatch = [
   Expect<Same<DataTableFilterSlotContext, CtxOf<NonNullable<P['renderFilter']>>>>,
   Expect<Same<DataTableCellSlotContext, CtxOf<NonNullable<P['renderCell']>>>>,
   Expect<Same<DataTableEditorSlotContext, CtxOf<NonNullable<P['renderEditor']>>>>,
+  // The drop-in label types are built from the public DataTableLabels (null keeps the default).
+  Expect<Same<GroupBarLabels, { [K in 'groupBy' | 'activeGrouping' | 'groupDropHint' | 'groupToken' | 'removeGrouping' | 'clearGrouping']?: DataTableLabels[K] | null }>>,
+  Expect<Same<FilterSelectLabels, { [K in 'filterAll']?: DataTableLabels[K] | null }>>,
+  Expect<Same<FilterNumberRangeLabels, { [K in 'rangeMin' | 'rangeMax']?: DataTableLabels[K] | null }>>,
+  Expect<Same<DataTableLabelsInput, { [K in keyof DataTableLabels]?: DataTableLabels[K] | null }>>,
   // `data` is optional.
   Expect<Same<undefined extends P['data'] ? true : false, true>>,
 ];

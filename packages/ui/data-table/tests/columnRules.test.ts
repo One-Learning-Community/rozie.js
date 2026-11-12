@@ -5,6 +5,9 @@ import {
   warnUnknownColumnKeys,
   collectGroupableLeafDefs,
   chromeOptOuts,
+  warnColumnWidth,
+  ruleParts,
+  ruleSwapIsViewChange,
 } from '../src/helpers/columnDefUtils'
 import {
   createTable,
@@ -252,5 +255,88 @@ describe('chromeOptOuts (the def fields the header/Columns menus read)', () => {
     const src = readFileSync(new URL('../src/columnBuilders.rzts', import.meta.url), 'utf8');
     expect(src).toContain('...chromeOptOuts(c),');
     expect(src).toContain('...chromeOptOuts(spec),');
+  });
+});
+
+describe('warnColumnWidth (C8: a width that is not plain px is ignored)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is silent for a number, a bare-number string and a px string', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warned = Object.create(null);
+    for (const w of [120, 0.5, '120', '120px', '120.5px', ' 80px ', undefined, null, '']) {
+      warnColumnWidth('a', w, warned, 'development');
+    }
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('warns once per column and value for a CSS length that is not px', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warned = Object.create(null);
+    warnColumnWidth('price', '12rem', warned, 'development');
+    warnColumnWidth('price', '12rem', warned, 'development');
+    warnColumnWidth('name', '20%', warned, 'development');
+    expect(spy).toHaveBeenCalledTimes(2);
+    const msg = String(spy.mock.calls[0][0]);
+    expect(msg).toContain('"price"');
+    expect(msg).toContain('12rem');
+  });
+
+  it('is silent in production', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    warnColumnWidth('price', '12rem', Object.create(null), 'production');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('warns with no injected env under vitest (NODE_ENV is not production)', () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    warnColumnWidth('price', 'auto', Object.create(null));
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ruleSwapIsViewChange (C12: only a rule in use is a view change)', () => {
+  const st = (over: any = {}) => ({ sorting: [], columnFilters: [], grouping: [], ...over });
+  const parts = (agg: any, filter: any, sort: any) => ruleParts({ aggregationFn: agg, filterFn: filter, sortingFn: sort });
+
+  it('a first sighting is never a change', () => {
+    expect(ruleSwapIsViewChange(undefined, parts('sum', 'x', 'y'), 'a', st({ sorting: [{ id: 'a', desc: false }] }))).toBe(false);
+  });
+
+  it('sortingFn: a change only while the column is sorted', () => {
+    const prev = parts('', '', 'basic');
+    const next = parts('', '', 'text');
+    expect(ruleSwapIsViewChange(prev, next, 'a', st())).toBe(false);
+    expect(ruleSwapIsViewChange(prev, next, 'a', st({ sorting: [{ id: 'b', desc: false }] }))).toBe(false);
+    expect(ruleSwapIsViewChange(prev, next, 'a', st({ sorting: [{ id: 'a', desc: true }] }))).toBe(true);
+  });
+
+  it('filterFn: a change only while the column has a filter value', () => {
+    const prev = parts('', 'includesString', '');
+    const next = parts('', 'equalsString', '');
+    expect(ruleSwapIsViewChange(prev, next, 'a', st())).toBe(false);
+    expect(ruleSwapIsViewChange(prev, next, 'a', st({ columnFilters: [{ id: 'b', value: 'x' }] }))).toBe(false);
+    expect(ruleSwapIsViewChange(prev, next, 'a', st({ columnFilters: [{ id: 'a', value: '' }] }))).toBe(false);
+    expect(ruleSwapIsViewChange(prev, next, 'a', st({ columnFilters: [{ id: 'a', value: 'x' }] }))).toBe(true);
+  });
+
+  it('aggregationFn: a change only while grouping is active', () => {
+    const prev = parts('sum', '', '');
+    const next = parts('mean', '', '');
+    expect(ruleSwapIsViewChange(prev, next, 'a', st())).toBe(false);
+    expect(ruleSwapIsViewChange(prev, next, 'a', st({ grouping: ['b'] }))).toBe(true);
+  });
+
+  it('an unchanged rule is never a change, whatever is active', () => {
+    const p = parts('sum', 'x', 'y');
+    expect(ruleSwapIsViewChange(p, parts('sum', 'x', 'y'), 'a', st({ sorting: [{ id: 'a', desc: false }], columnFilters: [{ id: 'a', value: 1 }], grouping: ['a'] }))).toBe(false);
+  });
+
+  it('a custom function compares by source text', () => {
+    const f1 = (a: any, b: any) => a - b;
+    const f2 = (a: any, b: any) => a - b;
+    const sorted = st({ sorting: [{ id: 'a', desc: false }] });
+    expect(ruleSwapIsViewChange(parts('', '', f1), parts('', '', f2), 'a', sorted)).toBe(false);
+    expect(ruleSwapIsViewChange(parts('', '', f1), parts('', '', (a: any, b: any) => b - a), 'a', sorted)).toBe(true);
   });
 });
