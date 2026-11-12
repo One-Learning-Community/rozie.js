@@ -361,13 +361,13 @@ $onMount(() => {
          the windowed markup with NO virtualizer behind it — 0 real body rows,
          just the two zero-height spacer <tr>s (the exact silent-failure the
          folded-in Task 3 review fix's two-sided bound now catches). -->
+    <div style="--rozie-data-table-max-height: 440px">
     <DataTable
       ref="tbl"
       :key="String($data.virtual)"
       :data="$data.rows"
       :interactionMode="$data.gridMode ? 'grid' : 'table'"
       :virtual="$data.virtual"
-      :maxHeight="'440px'"
       :estimateRowHeight="40"
       :selectionMode="$data.selectionMode"
       :manual="$data.manualPagination"
@@ -465,6 +465,7 @@ $onMount(() => {
         <DetailPanel :row="row" />
       </template>
     </DataTable>
+    </div>
 
     <!-- Task 6: isolated imperative-handle panel — gated OFF by default
          (ctl-handle toggle) so an unproven per-target $refs-into-composed-

@@ -65,7 +65,7 @@ const callEditRow = () => {
   <span class="readout" data-testid="last-commit">{{ $data.lastCommit }}</span>
   <span class="readout" data-testid="range-readout">{{ $data.rangeReadout }}</span>
   <pre class="model" data-testid="model-readout">{{ JSON.stringify($data.rows.slice(40, 70)) }}</pre>
-  <section data-testid="lazy-table">
+  <section data-testid="lazy-table" style="--rozie-data-table-max-height: 320px">
     <DataTable
       ref="dt"
       interactionMode="grid"
@@ -73,7 +73,6 @@ const callEditRow = () => {
       virtual
       manual
       :rowCount="10000"
-      maxHeight="320px"
       :estimateRowHeight="40"
       selectionMode="multiple"
       :getRowId="rowIdOf"

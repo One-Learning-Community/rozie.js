@@ -113,7 +113,7 @@ const writeRowSelection = (next) => {
 }
 
 // ── columnVisibility slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──
-// table-core hands VisibilityState = { [colId]: boolean }; write a FRESH object (never
+// table-core hands VisibilityState = { [columnId]: boolean }; write a FRESH object (never
 // in-place key-set) + fire `visibility-change` REGARDLESS of binding.
 const writeColumnVisibility = (next) => {
   if (programmatic) return
@@ -125,7 +125,7 @@ const writeColumnVisibility = (next) => {
 }
 
 // ── columnSizing slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──────
-// table-core hands ColumnSizingState = { [colId]: number }; the pointer-drag resize
+// table-core hands ColumnSizingState = { [columnId]: number }; the pointer-drag resize
 // handle funnels a FRESH sizing object + fires `resize-change` REGARDLESS of binding.
 const writeColumnSizing = (next) => {
   if (programmatic) return

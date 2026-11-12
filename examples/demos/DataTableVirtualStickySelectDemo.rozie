@@ -6,7 +6,7 @@
     - :stickyHeader="true" → the <thead> .rdt-th cells get position:sticky;top:0, so the
       header stays pinned to the top of the rdt-scroll viewport during vertical scroll
       (req-7 — sticky-thead-under-scroll, DOM-asserted via getBoundingClientRect().top).
-    - maxHeight="400px" → bounded rdt-scroll container (req-3 prop form).
+    - `--rozie-data-table-max-height: 400px` → bounded rdt-scroll container (req-3 token form).
     - selectionMode="multiple" → a LEADING auto-injected checkbox column (.rdt-select-row)
       + a select-all header checkbox (.rdt-select-all) that goes :indeterminate on a partial
       selection (req-8 — selection survival + select-all indeterminate/count).
@@ -19,7 +19,7 @@
   Static dataset (no clock / no random) for VR determinism.
 
   data-table-virtual.spec.ts (Plan 06) drives ?example=DataTableVirtualStickySelect and asserts:
-    - bounded rdt-scroll clientHeight (~400) (req-3 prop form);
+    - bounded rdt-scroll clientHeight (~400) (req-3 token form);
     - thead getBoundingClientRect().top invariance + pinned-column cell left invariance under
       programmatic scroll (req-7);
     - a checked row scrolled out + back retains its checked checkbox; select-all-over-all sets
@@ -79,12 +79,11 @@ const selCount = $computed(() => Object.keys($data.sel || {}).length)
     <span class="readout" data-testid="sel-count">{{ selCount }}</span>
   </div>
 
-  <div data-testid="vss-table">
+  <div data-testid="vss-table" style="--rozie-data-table-max-height: 400px">
     <DataTable
       :data="$data.rows"
       :virtual="true"
       :stickyHeader="true"
-      maxHeight="400px"
       selectionMode="multiple"
       r-model:rowSelection="$data.sel"
       r-model:columnPinning="$data.pinning"

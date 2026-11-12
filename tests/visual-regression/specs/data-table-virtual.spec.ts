@@ -26,7 +26,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *   req-2  — variable-height alignment: Σ rendered tr heights track the windowing total
  *             (the rdt-scroll scrollHeight, virtual-core's getTotalSize) with no
  *             cumulative drift; the trailing spacer (padBottom) reaches 0 at scroll-end.
- *   req-3  — bounded container via the maxHeight PROP form (DataTableVirtual) AND the
+ *   req-3  — bounded container via a wrapper-set --rozie-data-table-max-height token (DataTableVirtual) AND the
  *             --rozie-data-table-max-height TOKEN form (DataTableVirtualVarHeight).
  *   req-7  — sticky thead getBoundingClientRect().top is invariant during scroll; a
  *             pinned column cell's left offset is invariant.
@@ -242,7 +242,7 @@ for (const target of TARGETS) {
     expect(dataIndex).not.toBeNull();
     expect(Number(rowIndex)).toBe(Number(dataIndex) + 2);
 
-    // req-3 (PROP form) — the rdt-scroll viewport is bounded to ~400px (maxHeight="400px").
+    // req-3 — the rdt-scroll viewport is bounded to ~400px (wrapper token 400px).
     const ch = await scrollClientHeight(page);
     expect(ch).not.toBeNull();
     expect(ch as number).toBeGreaterThan(0);

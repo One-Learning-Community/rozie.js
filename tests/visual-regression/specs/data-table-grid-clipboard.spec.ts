@@ -310,7 +310,7 @@ for (const target of TARGETS) {
   });
 
   // B8 (clamp) — a NAVIGATION shrink keeps the range and clamps its corners into the new
-  //   bounds. Select qty rows 0..2, then setRowsPerPage(2) → a 2-row page: the corners clamp
+  //   bounds. Select qty rows 0..2, then setPageSize(2) → a 2-row page: the corners clamp
   //   to '0,1-1,1' (focus row 2 → 1) — no corner past the shrunken page.
   runnerFor(target)(`data-table-grid-clipboard [${target}]: B8 range corners clamp on a page-size shrink (no phantom rows)`, async ({ page }) => {
     const mount = await gotoGrid(page, target);

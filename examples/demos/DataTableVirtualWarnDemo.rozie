@@ -64,11 +64,10 @@ const manualSelCount = $computed(() => Object.keys($data.manualSel || {}).length
   </div>
 
   <!-- (A) virtual + CONFIGURED pagination → D-07 warn fires exactly once on mount. -->
-  <div data-testid="warn-table">
+  <div data-testid="warn-table" style="--rozie-data-table-max-height: 300px">
     <DataTable
       :data="$data.rows"
       :virtual="true"
-      maxHeight="300px"
       :pagination="$data.pagination"
     >
       <Column field="name" header="Name" />
@@ -77,12 +76,11 @@ const manualSelCount = $computed(() => Object.keys($data.manualSel || {}).length
   </div>
 
   <!-- (B) manual + virtual (valid D-09 combo) + bound selection → selection-change fires. -->
-  <div data-testid="manual-table">
+  <div data-testid="manual-table" style="--rozie-data-table-max-height: 300px">
     <DataTable
       :data="$data.rows"
       :virtual="true"
       :manual="true"
-      maxHeight="300px"
       selectionMode="multiple"
       r-model:rowSelection="$data.manualSel"
     >

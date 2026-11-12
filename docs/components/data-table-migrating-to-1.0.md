@@ -18,6 +18,9 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `filter-change` | `search-change` and `column-filter-change` | Split by payload. See "`filter-change` is split" below. |
 | `onFilterChange` | `onSearchChange` and `onColumnFilterChange` | React and Solid. Svelte `onfilterchange` becomes `onsearchchange` and `oncolumnfilterchange`. |
 | `DataTableFilterChangePayload` | `DataTableSearchChangePayload` and `DataTableColumnFilterChangePayload` | |
+| `setRowsPerPage(` | `setPageSize(` | Handle method, every target. |
+| `colId` (typed wrappers and docs only) | `columnId` | Parameter name only; call sites need no change. |
+| `maxHeight="400px"` | `style="--rozie-data-table-max-height: 400px"` on a wrapper element | Not on `<DataTable>` itself; see "The `maxHeight` prop is removed" below. |
 
 ## Behavior changes
 
@@ -134,3 +137,78 @@ React:
 ```
 
 Per target: Vue `@search-change` / `@column-filter-change`, React/Solid `onSearchChange` / `onColumnFilterChange`, Svelte `onsearchchange` / `oncolumnfilterchange`, Angular `(search-change)` / `(column-filter-change)`, Lit `search-change` / `column-filter-change`.
+
+### `setRowsPerPage` is renamed to `setPageSize`
+
+**What changed.** The handle method `setRowsPerPage(size)` is now `setPageSize(size)`. It still fires `page-change` with the fresh `{ pageIndex, pageSize }`.
+
+**Why.** The pagination state and the `#pager` slot context both say `pageSize`. The verb was the one place that said "rows per page".
+
+**Who is affected.** Anyone calling `setRowsPerPage` on a ref. There is no alias.
+
+**Before:**
+
+```vue
+<script setup>
+dt.value.setRowsPerPage(25)
+</script>
+```
+
+**After:**
+
+```vue
+<script setup>
+dt.value.setPageSize(25)
+</script>
+```
+
+React: `ref.current.setPageSize(25)`.
+
+### The `colId` parameter is renamed to `columnId`
+
+**What changed.** `sortColumn`, `getFacetedUniqueValues`, `getFacetedMinMaxValues`, `toggleColumnVisibility` and `pinColumn` now name their first parameter `columnId`, and the docs write the `columnVisibility` and `columnSizing` shapes as `{ [columnId]: … }`. Slot contexts and event payloads already used `columnId`.
+
+**Why.** `colId` was the last leftover spelling of the same idea.
+
+**Who is affected.** Almost no one. It was a parameter name, so `dt.sortColumn('name')` needs no change. Update only typed wrappers and docs that repeat the name:
+
+```ts
+// before
+const sort = (colId: string) => dt.value.sortColumn(colId)
+// after
+const sort = (columnId: string) => dt.value.sortColumn(columnId)
+```
+
+### The `maxHeight` prop is removed
+
+**What changed.** `maxHeight` is no longer a prop on any target. A windowed (`virtual`) table is bounded by the `--rozie-data-table-max-height` CSS custom property, and that was already how the prop worked underneath (the prop just copied its value into the property).
+
+**Why.** Two ways to set one height, with a rule for which wins, is one way too many.
+
+**Who is affected.** Anyone passing `maxHeight` (React/Vue/Svelte/Solid/Angular `maxHeight`, Vue `max-height`, Lit `maxheight`). A `virtual` table with no bounded height logs a dev warning that names the token.
+
+DataTable does not forward a `style` attribute to its own wrapper, so set the token on an element around it, on any ancestor, or in your stylesheet. The value inherits into the table on every target, including inside the Lit shadow root.
+
+**Before:**
+
+```vue
+<DataTable :data="rows" virtual maxHeight="400px" />
+```
+
+**After:**
+
+```vue
+<div style="--rozie-data-table-max-height: 400px">
+  <DataTable :data="rows" virtual />
+</div>
+```
+
+React:
+
+```tsx
+<div style={{ '--rozie-data-table-max-height': '400px' } as React.CSSProperties}>
+  <DataTable data={rows} virtual />
+</div>
+```
+
+Angular: `<div style="--rozie-data-table-max-height: 400px"><rozie-data-table [data]="rows" [virtual]="true" /></div>`. Lit: put the same `style` on a wrapper, or on `<rozie-data-table>` itself.

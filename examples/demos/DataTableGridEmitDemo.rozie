@@ -25,7 +25,7 @@
         r-model:data so the B25 data-swap can shrink the model, :pagination so the B25
         pageSize shrink + the B17 PageDown have a real page. @active-cell-change /
         @range-change feed NET-COUNT readouts (the WR-06 pattern). The $refs.dt handle
-        drives focusCell / getActiveCell / setRowsPerPage.
+        drives focusCell / getActiveCell / setPageSize.
     (B) getTestId="table-table" — the SAME columns with NO interactionMode → phase-48
         table mode. The $refs.dtTable handle drives focusCell/clearActiveCell; its
         @active-cell-change feeds a SEPARATE count readout that must stay 0 (B16).
@@ -70,7 +70,7 @@
     { id: 3, name: 'Gamma', qty: 12, cost: 22 },
   ],
   // Controlled pagination — a large pageSize so all 8 rows show (B17 PageDown lands deep);
-  // the B25 pageSize driver calls setRowsPerPage(3) to shrink the page to 3 rows.
+  // the B25 pageSize driver calls setPageSize(3) to shrink the page to 3 rows.
   pageConfig: { pageIndex: 0, pageSize: 10 },
   // Last active-cell-change "r,c" + a NET COUNT (WR-06 pattern: a clamped no-op move must NOT
   // bump the count; a real move does).
@@ -146,14 +146,14 @@ const callTableClearActive = (): void => {
 }
 
 // B25 — programmatic shrink via PAGE SIZE: focus a DEEP body cell (which the shrink removes),
-// then setRowsPerPage(3). clampActiveCell must re-index AND re-focus a valid cell (not drop
+// then setPageSize(3). clampActiveCell must re-index AND re-focus a valid cell (not drop
 // focus to <body>). focusCell lands DOM focus on the grid cell synchronously; the page shrink
 // then runs through refreshRowModel → clampActiveCell.
 const shrinkViaPageSize = (): void => {
   const api = $refs.dt
   if (!api) return
   if (api.focusCell) api.focusCell(6, 0)
-  if (api.setRowsPerPage) api.setRowsPerPage(3)
+  if (api.setPageSize) api.setPageSize(3)
 }
 
 // 1.0 §2 failed-validation vehicle: a negative cost is rejected, so the editor stays open (D-01).

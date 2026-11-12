@@ -3,7 +3,7 @@
   EXPANDABLE fixture. The behavioral fixture the virtual↔expand/#detail parity assertions
   in data-table-grid-virtual-parity.spec.ts grow into.
 
-  Combines the DataTableVirtualDemo windowing config (:virtual + maxHeight, a large
+  Combines the DataTableVirtualDemo windowing config (:virtual + max-height token, a large
   seeded-in-$onMount dataset) with the DataTableExpandDemo expand surface so an EXPANDER
   CHEVRON + a #detail <tr> appear INSIDE the windowed <tbody> slice. Today (pre-63-07) the
   windowed <tbody> (DataTable.rozie ~1408-1545) DROPS the isExpanderColumn branch (no
@@ -90,12 +90,11 @@ $onMount(() => {
   </div>
 
   <!-- (a) #detail-slot region: virtual + expandable + #detail (no getSubRows). -->
-  <div data-testid="detail-table">
+  <div data-testid="detail-table" style="--rozie-data-table-max-height: 400px">
     <DataTable
       :expandable="true"
       :data="$data.rows"
       :virtual="true"
-      maxHeight="400px"
     >
       <Column field="name"   header="Name" />
       <Column field="region" header="Region" />
@@ -114,14 +113,13 @@ $onMount(() => {
   </div>
 
   <!-- (b) getSubRows region: virtual + expandable + getSubRows (depth-indented children). -->
-  <div data-testid="subrow-table">
+  <div data-testid="subrow-table" style="--rozie-data-table-max-height: 400px">
     <DataTable
       :expandable="true"
       :data="$data.treeRows"
       :getSubRows="getSubRows"
       r-model:expanded="$data.treeExpanded"
       :virtual="true"
-      maxHeight="400px"
     >
       <Column field="name"   header="Name" />
       <Column field="region" header="Region" />

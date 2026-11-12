@@ -3,10 +3,12 @@
 Set `virtual` to opt into windowing: only the visible slice of rows and/or columns renders inside a bounded `rdt-scroll` container (with leading/trailing spacer rows/columns preserving total scroll size). The default `false` is byte-identical to a non-virtual table.
 
 ```rozie
-<DataTable :data="$data.rows" virtual maxHeight="400px" :estimateRowHeight="40">
-  <Column field="name" header="Name" />
-  <Column field="email" header="Email" />
-</DataTable>
+<div style="--rozie-data-table-max-height: 400px">
+  <DataTable :data="$data.rows" virtual :estimateRowHeight="40">
+    <Column field="name" header="Name" />
+    <Column field="email" header="Email" />
+  </DataTable>
+</div>
 ```
 
 ## The `virtual` value grammar
@@ -43,16 +45,18 @@ This consequence applies **only** to the column-windowed path — a table with `
 
 ## The bounded container width requirement
 
-A column-windowed table needs a bounded width the same way a row-windowed table needs a bounded height (`maxHeight`) — the windowing engine measures the scroll container's own size to decide which columns are "visible." An unbounded container defeats the point of windowing (every column ends up rendered anyway), so in development mode `virtual='columns'`/`'both'` with no bounded width logs a console warning to flag the misconfiguration. There is no `maxWidth` prop or CSS token mirroring `maxHeight`: a block-level container already bounds horizontally at 100% of its parent in the common case, so size the table's parent element (or an ancestor) instead.
+A column-windowed table needs a bounded width the same way a row-windowed table needs a bounded height (`--rozie-data-table-max-height`) — the windowing engine measures the scroll container's own size to decide which columns are "visible." An unbounded container defeats the point of windowing (every column ends up rendered anyway), so in development mode `virtual='columns'`/`'both'` with no bounded width logs a console warning to flag the misconfiguration. There is no `maxWidth` prop or CSS token mirroring `--rozie-data-table-max-height`: a block-level container already bounds horizontally at 100% of its parent in the common case, so size the table's parent element (or an ancestor) instead.
 
 ## Auto-measure
 
 Set `autoMeasure` alongside row windowing (`virtual='rows'`/`true`/`'both'`) to make the row-height estimate **content-driven** instead of fixed:
 
 ```rozie
-<DataTable :data="$data.rows" virtual autoMeasure maxHeight="400px">
-  <Column field="name" header="Name" />
-</DataTable>
+<div style="--rozie-data-table-max-height: 400px">
+  <DataTable :data="$data.rows" virtual autoMeasure>
+    <Column field="name" header="Name" />
+  </DataTable>
+</div>
 ```
 
 - When `autoMeasure` is `false` (default), `estimateRowHeight` is the explicit, fixed estimate used for every row's size on every render, exactly as before this prop existed.
@@ -68,13 +72,15 @@ For a long server-side list (a mail folder, an audit log), let the table own the
 `visible-range-change { start, end }` reports the rendered window (overscan included) whenever it changes; fetch that range and write the rows into it. A placeholder is replaced in place, so the scroll position doesn't move. Supply [`getRowId`](/components/data-table-api#props) so a selection follows its row when rows arrive or move.
 
 ```vue
-<DataTable
-  :data="rows" virtual manual :row-count="total" max-height="600px"
-  :get-row-id="(r) => r.id"
-  @visible-range-change="({ start, end }) => fetchRows(start, end)"
->
-  <Column field="subject" header="Subject" />
-</DataTable>
+<div style="--rozie-data-table-max-height: 600px">
+  <DataTable
+    :data="rows" virtual manual :row-count="total"
+    :get-row-id="(r) => r.id"
+    @visible-range-change="({ start, end }) => fetchRows(start, end)"
+  >
+    <Column field="subject" header="Subject" />
+  </DataTable>
+</div>
 ```
 
 `manual` is required: with holes in the data, client-side sorting and filtering have nothing meaningful to sort — the server owns order and filters. Without `virtual`, `rowCount` keeps its pagination meaning.
@@ -99,5 +105,5 @@ The per-target consumption snippet is the [virtualized rows snippet](/components
 
 ## See also
 
-- [API reference](/components/data-table-api) — the `virtual` / `autoMeasure` / `estimateRowHeight` / `maxHeight` props.
+- [API reference](/components/data-table-api) — the `virtual` / `autoMeasure` / `estimateRowHeight` props.
 - [Comparison](/components/data-table-comparison) — how this compares to the other five frameworks' virtualization stories.

@@ -3,7 +3,7 @@
   GROUPING fixture. The behavioral fixture the virtual↔grouping parity assertions in
   data-table-grid-virtual-parity.spec.ts grow into.
 
-  Combines the DataTableVirtualDemo windowing config (:virtual + maxHeight, a large
+  Combines the DataTableVirtualDemo windowing config (:virtual + max-height token, a large
   seeded-in-$onMount dataset) with the DataTableGroupDemo grouping surface (:groupable,
   r-model:grouping, aggregationFn) so GROUP-HEADER rows + leaf rows appear INSIDE the
   windowed <tbody> slice. Today (pre-63-07) the windowed <tbody> (DataTable.rozie
@@ -14,7 +14,7 @@
     - 600 rows across 6 category groups seeded in $onMount (deterministic; no clock/random
       → VR-stable). Grouped by `category` at mount (groupingModel = ['category']) so the
       first windowed rows ARE a group-header row + its depth-1 leaves.
-    - :virtual + maxHeight="400px" opts into row-windowing (pagination chrome auto-
+    - :virtual + `--rozie-data-table-max-height: 400px` opts into row-windowing (pagination chrome auto-
       suppressed, windowing sources from getPrePaginationRowModel — the grouped+expanded
       row model). Grouping auto-expands by default (currentState) so the leaves are
       visible under each header.
@@ -78,13 +78,12 @@ $onMount(() => {
     <span class="readout" data-testid="row-count">{{ $data.rowCount }}</span>
   </div>
 
-  <div data-testid="virtual-group-table">
+  <div data-testid="virtual-group-table" style="--rozie-data-table-max-height: 400px">
     <DataTable
       :groupable="true"
       :data="$data.rows"
       r-model:grouping="$data.groupingModel"
       :virtual="true"
-      maxHeight="400px"
     >
       <Column field="category" header="Category" />
       <Column field="name" header="Name" />

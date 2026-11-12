@@ -13,7 +13,7 @@ Mark a column `sortable` and clicking its header cycles the sort; **shift-click*
 </DataTable>
 ```
 
-Drive it imperatively with the `sortColumn(colId, desc?)` and `clearSorting()` handle verbs (see the [API reference](/components/data-table-api#imperative-handle)).
+Drive it imperatively with the `sortColumn(columnId, desc?)` and `clearSorting()` handle verbs (see the [API reference](/components/data-table-api#imperative-handle)).
 
 ## Filtering — global + per-column
 
@@ -77,7 +77,7 @@ Things to know:
 
 ## Pagination
 
-`r-model:pagination` is `{ pageIndex, pageSize }` (default `{ pageIndex: 0, pageSize: 10 }`); it feeds the built-in prev/next + page-size chrome and surfaces through `page-change`. Drive it with the `setPage(idx)` / `setRowsPerPage(size)` handle verbs.
+`r-model:pagination` is `{ pageIndex, pageSize }` (default `{ pageIndex: 0, pageSize: 10 }`); it feeds the built-in prev/next + page-size chrome and surfaces through `page-change`. Drive it with the `setPage(idx)` / `setPageSize(size)` handle verbs.
 
 ## Server-side (`manual`) mode
 

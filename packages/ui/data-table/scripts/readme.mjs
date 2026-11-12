@@ -240,20 +240,8 @@ export function Demo() {
       lang: 'tsx',
       code: `import { DataTable, Column } from '@rozie-ui/data-table-react';
 
-// PROP form — bound \`maxHeight\` sizes the scroll container.
-export function Demo() {
-  const rows = ${MANY_ROWS};
-  return (
-    <DataTable data={rows} virtual maxHeight="400px">
-      <Column field="name" header="Name" />
-      <Column field="email" header="Email" />
-      <Column field="status" header="Status" />
-    </DataTable>
-  );
-}
-
-// TOKEN form — the same bound height via the CSS custom property (the prop wins
-// when both are set; the token is the fallback). DataTable takes no style/className
+// HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS
+// custom property (there is no height prop). DataTable takes no style/className
 // prop, so set the token in your stylesheet on the table's own wrap element, scoped
 // by a parent class (this also outranks the base.css default). Tune the row estimate too:
 //   .orders .rozie-data-table-wrap { --rozie-data-table-max-height: 400px; }
@@ -616,15 +604,8 @@ const rows = ${MANY_ROWS};
 </script>
 
 <template>
-  <!-- PROP form — the unbound maxHeight attribute sizes the scroll container (it's a String prop, not a two-way model). -->
-  <DataTable :data="rows" :virtual="true" maxHeight="400px">
-    <Column field="name" header="Name" />
-    <Column field="email" header="Email" />
-    <Column field="status" header="Status" />
-  </DataTable>
-
-  <!-- TOKEN form — the same height via the CSS custom property (prop wins when
-       both are set; the token is the fallback). DataTable sets inheritAttrs: false, so a
+  <!-- HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS custom
+       property (there is no height prop). DataTable sets inheritAttrs: false, so a
        style attribute on it is dropped — set the token on the table's own wrap element,
        scoped by a parent class (this also outranks the base.css default).
        :estimateRowHeight tunes the seed. -->
@@ -955,15 +936,8 @@ const rows = ${FACET_ROWS};
   const rows = ${MANY_ROWS};
 </script>
 
-<!-- PROP form — bound maxHeight sizes the scroll container. -->
-<DataTable data={rows} virtual maxHeight="400px">
-  <Column field="name" header="Name" />
-  <Column field="email" header="Email" />
-  <Column field="status" header="Status" />
-</DataTable>
-
-<!-- TOKEN form — the same height via the CSS custom property (prop wins when both
-     are set; the token is the fallback). DataTable takes no style/class prop, so set
+<!-- HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS
+     custom property (there is no height prop). DataTable takes no style/class prop, so set
      the token on the table's own wrap element, scoped by a parent class (this also
      outranks the base.css default). estimateRowHeight tunes the seed. -->
 <div class="orders">
@@ -1300,15 +1274,7 @@ import { DataTable, Column } from '@rozie-ui/data-table-angular';
   standalone: true,
   imports: [DataTable, Column],
   template: \`
-    <!-- PROP form — the unbound maxHeight attribute sizes the scroll container (it's a String prop, not a two-way model). -->
-    <rozie-data-table [data]="rows" [virtual]="true" maxHeight="400px">
-      <rozie-column field="name" header="Name" />
-      <rozie-column field="email" header="Email" />
-      <rozie-column field="status" header="Status" />
-    </rozie-data-table>
-
-    <!-- TOKEN form — the same height via the CSS custom property (prop wins when
-         both are set; the token is the fallback). [estimateRowHeight] tunes the seed. -->
+    <!-- HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS custom property (there is no height prop). [estimateRowHeight] tunes the seed. -->
     <rozie-data-table
       [data]="rows"
       [virtual]="true"
@@ -1709,20 +1675,8 @@ export function Demo() {
       lang: 'tsx',
       code: `import { DataTable, Column } from '@rozie-ui/data-table-solid';
 
-// PROP form — bound maxHeight sizes the scroll container.
-export function Demo() {
-  const rows = ${MANY_ROWS};
-  return (
-    <DataTable data={rows} virtual maxHeight="400px">
-      <Column field="name" header="Name" />
-      <Column field="email" header="Email" />
-      <Column field="status" header="Status" />
-    </DataTable>
-  );
-}
-
-// TOKEN form — the same height via the CSS custom property (the prop wins when
-// both are set; the token is the fallback). DataTable takes no style/class prop, so
+// HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS
+// custom property (there is no height prop). DataTable takes no style/class prop, so
 // set the token in your stylesheet on the table's own wrap element, scoped by a
 // parent class (this also outranks the base.css default). estimateRowHeight tunes the seed:
 //   .orders .rozie-data-table-wrap { --rozie-data-table-max-height: 400px; }
@@ -2079,17 +2033,9 @@ import '@rozie-ui/data-table-lit';
 
 const rows = ${MANY_ROWS};
 
-// PROP form — the \`maxheight\` attribute sizes the scroll container.
-render(html\`
-  <rozie-data-table .data=\${rows} virtual maxheight="400px">
-    <rozie-column field="name" header="Name"></rozie-column>
-    <rozie-column field="email" header="Email"></rozie-column>
-    <rozie-column field="status" header="Status"></rozie-column>
-  </rozie-data-table>
-\`, document.body);
 
-// TOKEN form — the same height via the CSS custom property (the prop wins when
-// both are set; the token is the fallback). \`estimaterowheight\` tunes the seed:
+// HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS custom
+// property (there is no height prop). \`estimaterowheight\` tunes the seed:
 //   <rozie-data-table .data=\${rows} virtual estimaterowheight="48"
 //     style="--rozie-data-table-max-height: 400px"> … </rozie-data-table>`,
     },

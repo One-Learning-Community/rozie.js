@@ -23,9 +23,9 @@
                — proves family-beats-generic AND generic-where-no-family, in the NON-WINDOWED
                <tbody> branch (DataTable.rozie ~2435).
     - windowed (data-dt-instance="windowed"): identical to `plain` plus :virtual="true"
-               maxHeight="300px", NO selectionMode. Same generic+family fill set — proves the
+               `--rozie-data-table-max-height: 300px`, NO selectionMode. Same generic+family fill set — proves the
                same tiering inside the WINDOWED <tbody> branch (DataTable.rozie ~1877).
-    - bare     (data-dt-instance="bare"):     :virtual="true" maxHeight="300px", NO
+    - bare     (data-dt-instance="bare"):     :virtual="true" `--rozie-data-table-max-height: 300px`, NO
                selectionMode. NO generic fills at all — only family fills on region/name.
                Proves family-beats-BUILT-IN (no generic tier exists to intercept) AND
                built-in-where-neither-exists (status/units carry no fill of any kind).
@@ -154,14 +154,13 @@ $onMount(() => {
     </DataTable>
   </div>
 
-  <div data-dt-instance="windowed">
+  <div data-dt-instance="windowed" style="--rozie-data-table-max-height: 300px">
     <h4>windowed: virtual body, generic fills present</h4>
     <DataTable
       :groupable="true"
       :data="$data.rows"
       r-model:grouping="$data.groupingModel"
       :virtual="true"
-      maxHeight="300px"
     >
       <Column field="region" header="Region" :groupable="true" />
       <Column field="name"   header="Name"   :sortable="true" :filterable="true" />
@@ -185,14 +184,13 @@ $onMount(() => {
     </DataTable>
   </div>
 
-  <div data-dt-instance="bare">
+  <div data-dt-instance="bare" style="--rozie-data-table-max-height: 300px">
     <h4>bare: virtual body, NO generic fills — family vs built-in only</h4>
     <DataTable
       :groupable="true"
       :data="$data.rows"
       r-model:grouping="$data.groupingModel"
       :virtual="true"
-      maxHeight="300px"
     >
       <Column field="region" header="Region" :groupable="true" />
       <Column field="name"   header="Name"   :sortable="true" :filterable="true" />

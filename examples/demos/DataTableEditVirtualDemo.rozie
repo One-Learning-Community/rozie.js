@@ -3,7 +3,7 @@
 
   The virtual sibling of DataTableEditDemo.rozie: the SAME editable column surface
   (built-in text/number/select/checkbox editors + a validate column + a #editor scoped
-  slot) but mounted with `:virtual="true"` + a bounded `maxHeight`, over a larger dataset
+  slot) but mounted with `:virtual="true"` + a bounded `max-height token`, over a larger dataset
   so an editing row can be scrolled OUT of the virtual window. This is the fixture the
   req-9 "editing survives virtualization" assertions drive: Plan 51-04 wires the D-02
   pin-row mechanism (proven in isolation by DataTablePinProbeDemo.rozie / the
@@ -21,7 +21,7 @@
   write-back).
 
   Windowing posture mirrors DataTableVirtualDemo.rozie: `:virtual="true"` opts into row
-  windowing (pagination chrome auto-suppressed), `maxHeight="400px"` bounds the scroll
+  windowing (pagination chrome auto-suppressed), `--rozie-data-table-max-height: 400px` bounds the scroll
   container (PROP form), uniform ~40px rows so getVirtualItems() is deterministic (no
   measureElement drift — the pin-row math is about SLICE/SPACER contiguity, not
   measurement). Static dataset (no clock/random) for VR determinism. NO loop var or slot
@@ -125,13 +125,12 @@ const callGetSelectedRange = (): void => {
     <button type="button" data-testid="call-getrange" @click="callGetSelectedRange">getSelectedRange()</button>
   </div>
 
-  <div data-testid="edit-virtual-table">
+  <div data-testid="edit-virtual-table" style="--rozie-data-table-max-height: 400px">
     <DataTable
       ref="dt"
       interactionMode="grid"
       r-model:data="$data.rows"
       :virtual="true"
-      maxHeight="400px"
       @cell-edit-commit="onCellEditCommit($event)"
       @range-change="onRangeChange($event)"
     >

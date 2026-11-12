@@ -237,21 +237,23 @@ Each `v-model:<slice>` is a two-way bind — the readout updates the instant you
 
 ## Row windowing (virtualization)
 
-The same real `@rozie-ui/data-table-vue` package, now over **50,000 rows** with `virtual` + `maxHeight="400px"`. Only the visible slice renders inside the bounded scroll container — scroll the table below and watch the row count stay tiny while the scrollbar spans the full 50,000-row height. Row windowing is GA and [**tested to 100,000 rows**](/components/data-table-comparison#feature-matrix) by a DOM/behavioral VR matrix; the default `virtual="false"` is byte-identical to a non-virtual table.
+The same real `@rozie-ui/data-table-vue` package, now over **50,000 rows** with `virtual` + `--rozie-data-table-max-height: 400px`. Only the visible slice renders inside the bounded scroll container — scroll the table below and watch the row count stay tiny while the scrollbar spans the full 50,000-row height. Row windowing is GA and [**tested to 100,000 rows**](/components/data-table-comparison#feature-matrix) by a DOM/behavioral VR matrix; the default `virtual="false"` is byte-identical to a non-virtual table.
 
 <ClientOnly>
 <div class="dt-live">
 
-  <DataTable :data="BIG_ROWS" virtual max-height="400px">
-    <Column field="name" header="Name" />
-    <Column field="email" header="Email" />
-    <Column field="status" header="Status" />
-  </DataTable>
+  <div style="--rozie-data-table-max-height: 400px">
+    <DataTable :data="BIG_ROWS" virtual>
+      <Column field="name" header="Name" />
+      <Column field="email" header="Email" />
+      <Column field="status" header="Status" />
+    </DataTable>
+  </div>
 
 </div>
 </ClientOnly>
 
-Set `virtual` to opt in; bound `maxHeight` (or the `--rozie-data-table-max-height` CSS custom property — the prop wins, the token is the fallback) sizes the scroll container, and `estimateRowHeight` seeds the row estimate before `measureElement` refines actual heights. Windowing runs over the full filtered + sorted (pre-pagination) model and suppresses the client pagination chrome. See the [comparison page](/components/data-table-comparison#what-rozie-defers) for the published support boundary (and the orthogonal pieces — column virtualization + dynamic auto-measure — that remain deferred).
+Set `virtual` to opt in; bound the `--rozie-data-table-max-height` CSS custom property (on the table or any ancestor; there is no height prop) to size the scroll container, and `estimateRowHeight` seeds the row estimate before `measureElement` refines actual heights. Windowing runs over the full filtered + sorted (pre-pagination) model and suppresses the client pagination chrome. See the [comparison page](/components/data-table-comparison#what-rozie-defers) for the published support boundary (and the orthogonal pieces — column virtualization + dynamic auto-measure — that remain deferred).
 
 ## What ships for each framework
 

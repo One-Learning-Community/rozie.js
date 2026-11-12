@@ -480,7 +480,7 @@ for (const target of TARGETS) {
     const mount = page.getByTestId('rozie-mount');
     await expect(mount.getByTestId('grid-table').locator('table')).toBeVisible({ timeout: 15_000 });
 
-    // (a) PageSize shrink: focus a DEEP cell (6,0) then setRowsPerPage(3) — the focused cell's
+    // (a) PageSize shrink: focus a DEEP cell (6,0) then setPageSize(3) — the focused cell's
     //     row vanishes. clampActiveCell re-indexes to (2,0) AND recovers DOM focus there
     //     (pre-fix focus drops to <body> → activeCellCoords resolves no cell).
     await mount.getByTestId('shrink-pagesize').click();

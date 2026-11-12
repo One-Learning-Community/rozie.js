@@ -51,7 +51,7 @@ const EVENTS: Array<[string, string, string, string | null]> = [
 const VERBS = [
   'sortColumn', 'clearSorting', 'toggleRowExpanded', 'expandAll', 'collapseAll', 'getExpandedRows',
   'applyGrouping', 'clearGrouping', 'getFacetedUniqueValues', 'getFacetedMinMaxValues', 'getColumnDefs',
-  'toggleAllRows', 'clearSelection', 'getSelectedRows', 'setPage', 'setRowsPerPage',
+  'toggleAllRows', 'clearSelection', 'getSelectedRows', 'setPage', 'setPageSize',
   'toggleColumnVisibility', 'applyColumnOrder', 'resetColumnSizing', 'pinColumn', 'focusCell',
   'getActiveCell', 'clearActiveCell', 'getScrollElement', 'getRowIndexRelativeToPage', 'editCell',
   'commitEditing', 'editRow', 'getSelectedRange', 'cut', 'undo', 'redo', 'canUndo', 'canRedo', 'clearHistory',
@@ -142,7 +142,7 @@ describe('DataTable typed handle (F9)', () => {
         new RegExp(`\\b${verb}: \\(\\.\\.\\.args: any\\[\\]\\) => any`),
       );
     }
-    expect(body).toMatch(/sortColumn[^\n]*colId: string/);
+    expect(body).toMatch(/sortColumn[^\n]*columnId: string/);
     expect(body).toMatch(/getActiveCell[^\n]*DataTableActiveCell/);
     expect(body).toMatch(/getSelectedRange[^\n]*DataTableRange/);
     expect(body).toMatch(/pinColumn[^\n]*'left' \| 'right' \| false/);
@@ -155,6 +155,31 @@ describe('DataTable typed handle (F9)', () => {
     const body = handle.slice(0, handle.indexOf('\n}\n'));
     expect(body).not.toMatch(/\(\.\.\.args: any\[\]\) => any/);
     expect(body).toMatch(/getActiveCell[^\n]*DataTableActiveCell/);
+  });
+});
+
+describe('DataTable vocabulary renames (1.0 surface freeze)', () => {
+  const TARGETS: Target[] = ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'];
+  for (const target of TARGETS) {
+    it(`${target}: setPageSize / columnId, no setRowsPerPage / colId / maxHeight prop`, () => {
+      const code = emit(target);
+      expect(code).toMatch(/setPageSize/);
+      expect(code).not.toMatch(/setRowsPerPage/);
+      // Public surface only: typed signatures (`colId: string`) and doc keys (`{ [colId]: ... }`).
+      // Untyped internal helper parameter names are not public and may stay.
+      expect(code).not.toMatch(/\bcolId\??: string|\{ \[colId\]/);
+      expect(code).not.toMatch(/\bmaxHeight\b/);
+    });
+  }
+  it('react: handle signatures use setPageSize(size) and columnId', () => {
+    const code = emit('react');
+    const handle = code.slice(code.indexOf('export interface DataTableHandle'));
+    const body = handle.slice(0, handle.indexOf('\n}\n'));
+    expect(body).toMatch(/setPageSize: \(size: number\) => void/);
+    expect(body).not.toMatch(/setRowsPerPage/);
+    for (const verb of ['sortColumn', 'getFacetedUniqueValues', 'getFacetedMinMaxValues', 'toggleColumnVisibility', 'pinColumn']) {
+      expect(body, verb).toMatch(new RegExp(`${verb}[^\\n]*columnId: string`));
+    }
   });
 });
 

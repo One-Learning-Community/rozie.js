@@ -50,13 +50,12 @@ const selectedCount = () => Object.keys($data.sel).filter((k) => $data.sel[k]).l
   <span class="readout" data-testid="range">{{ $data.range }}</span>
   <span class="readout" data-testid="selected-count">{{ selectedCount() }}</span>
   <span class="readout" data-testid="loaded-count">{{ loadedCount() }}</span>
-  <section data-testid="lazy-table">
+  <section data-testid="lazy-table" style="--rozie-data-table-max-height: 320px">
     <DataTable
       :data="$data.rows"
       virtual
       manual
       :rowCount="10000"
-      maxHeight="320px"
       :estimateRowHeight="40"
       selectionMode="multiple"
       :getRowId="rowIdOf"

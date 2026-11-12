@@ -121,6 +121,85 @@ React:
 <DataTable onSearchChange={(p) => setQ(p.globalFilter)} onColumnFilterChange={(p) => setFilters(p.columnFilters)} />
 ```
 
+### `setRowsPerPage` is renamed to `setPageSize`
+
+The handle method that sets the page size is now `setPageSize(size)`. It does the same thing: it fires `page-change` with the fresh `{ pageIndex, pageSize }`.
+
+**Why:** the pagination state calls the value `pageSize`, and so does the `#pager` slot context. The verb was the one place that said "rows per page".
+
+**Who is affected:** anyone calling `setRowsPerPage` on a DataTable ref, on every target. There is no alias; the old name is gone.
+
+Before (Vue template):
+
+```vue
+<script setup>
+dt.value.setRowsPerPage(25)
+</script>
+```
+
+After:
+
+```vue
+<script setup>
+dt.value.setPageSize(25)
+</script>
+```
+
+React: `ref.current.setRowsPerPage(25)` becomes `ref.current.setPageSize(25)`.
+
+### The `colId` parameter is renamed to `columnId`
+
+Every public handle method that takes a column id now names the parameter `columnId`: `sortColumn(columnId, desc?)`, `getFacetedUniqueValues(columnId)`, `getFacetedMinMaxValues(columnId)`, `toggleColumnVisibility(columnId)` and `pinColumn(columnId, side)`. The docs for `columnVisibility` (`{ [columnId]: boolean }`) and `columnSizing` (`{ [columnId]: number }`) use the same word. Slot contexts and event payloads already said `columnId`.
+
+**Why:** `colId` was the one spelling left over; everything else public (slot scope keys, `columnId` in `#cell` and `#filter`) already said `columnId`.
+
+**Who is affected:** almost no one. It was only a parameter name, so call sites that pass the id positionally need no change. You are affected only if you wrote a typed wrapper or documentation that repeats the parameter name, for example a wrapper type `(colId: string) => void`.
+
+Before (typed wrapper):
+
+```ts
+const sort = (colId: string) => dt.value.sortColumn(colId)
+```
+
+After:
+
+```ts
+const sort = (columnId: string) => dt.value.sortColumn(columnId)
+```
+
+### The `maxHeight` prop is removed; use `--rozie-data-table-max-height`
+
+`maxHeight` is no longer a prop. The `--rozie-data-table-max-height` CSS custom property is the one way to bound the scroll container of a windowed (`virtual`) table. The property already did this on its own, so the prop only duplicated it.
+
+**Why:** two ways to say the same thing, with a precedence rule between them ("the prop wins, the token is the fallback"). One way is easier to document and to theme.
+
+**Who is affected:** anyone passing `maxHeight` (React `maxHeight`, Vue/Svelte `maxHeight` or `max-height`, Angular `maxHeight`, Lit `maxheight`). The value is now ignored or reported as an unknown attribute, and a `virtual` table without a bounded height logs the dev warning. DataTable does not forward a `style` attribute to its own wrapper, so set the token on a wrapper element (or any ancestor, or in your stylesheet).
+
+Before (Vue template):
+
+```vue
+<DataTable :data="rows" virtual maxHeight="400px" />
+```
+
+After:
+
+```vue
+<div style="--rozie-data-table-max-height: 400px">
+  <DataTable :data="rows" virtual />
+</div>
+```
+
+React:
+
+```tsx
+// before
+<DataTable data={rows} virtual maxHeight="400px" />
+// after
+<div style={{ '--rozie-data-table-max-height': '400px' } as React.CSSProperties}>
+  <DataTable data={rows} virtual />
+</div>
+```
+
 ## Added
 
 ## Changed

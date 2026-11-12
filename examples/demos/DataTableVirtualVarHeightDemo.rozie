@@ -15,7 +15,7 @@
     - TOKEN-form sizing (D-06): the bounded scroll viewport is sized PURELY via the
       `--rozie-data-table-max-height: 400px` custom property on the .vh-wrap ancestor
       (custom properties inherit down to the component's internal .rdt-scroll), with NO
-      `maxHeight` prop — demonstrating the token-fallback path the prop-form
+      the token — demonstrating the token path the prior prop-form
       DataTableVirtualDemo does not.
     - `:virtual="true"` opts into windowing; pagination is auto-suppressed (req-9), so
       no consumer pagination is bound (it would trip the D-07 virtual+pagination warn).
@@ -71,7 +71,7 @@ $onMount(() => {
   </div>
 
   <!-- TOKEN-form sizing: --rozie-data-table-max-height set on the wrapper inherits down
-       to the component's internal .rdt-scroll viewport (NO maxHeight prop). -->
+       to the component's internal .rdt-scroll viewport (there is no height prop). -->
   <div class="vh-wrap" style="--rozie-data-table-max-height: 400px" data-testid="varheight-table">
     <DataTable :data="$data.rows" :virtual="true">
       <Column field="name" header="Name" />

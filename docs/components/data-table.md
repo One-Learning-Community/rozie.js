@@ -55,7 +55,7 @@ This page is the front door. Each concept below has its own page — start at **
 - [**Row selection**](/components/data-table-selection) — none / single / multiple selection, the auto-injected checkbox column, and select-all scoping to the filtered rows.
 - [**Expandable rows & master-detail**](/components/data-table-expandable) — the `#detail` panel, nested sub-rows via `getSubRows`, multi-expand, and the imperative expand verbs.
 - [**Grouping & aggregation**](/components/data-table-grouping) — multi-column grouping, the `aggregationFn` per column, collapsible group headers, and the headless `#groupBar`.
-- [**Virtualization**](/components/data-table-virtualization) — opt-in row and column windowing (tested to 100,000 rows) with `virtual` / `estimateRowHeight` / `maxHeight` / `autoMeasure`.
+- [**Virtualization**](/components/data-table-virtualization) — opt-in row and column windowing (tested to 100,000 rows) with `virtual` / `estimateRowHeight` / `autoMeasure` and the `--rozie-data-table-max-height` token.
 - [**Editing**](/components/data-table-editing) — editable cells and full-row edit, four built-in editor types (`text` / `number` / `select` / `checkbox`) plus `editor="custom"`, validation, and the `#editor` slot + drop-in editor components.
 - [**Grid mode & keyboard**](/components/data-table-grid-mode) — the opt-in WAI-ARIA grid pattern (`role="grid"`, roving tab-stop, 2-D arrow-key navigation, cell range selection) and the accessibility contract.
 - [**API reference**](/components/data-table-api) — the dense Props / Models / Events / Imperative handle / Slots tables.

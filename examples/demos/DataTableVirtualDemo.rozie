@@ -14,7 +14,7 @@
       auto-suppressed (windowing sources from getPrePaginationRowModel, req-9), so NO
       consumer pagination is bound (binding a configured pagination would trip the
       D-07 virtual+pagination dev warn).
-    - `maxHeight="400px"` exercises the PROP form of the bounded container (D-06): the
+    - `--rozie-data-table-max-height: 400px` exercises the token form of the bounded container (D-06): the
       component sets max-height inline on .rdt-scroll AND mirrors it to the
       --rozie-data-table-max-height token. (The sibling VarHeight fixture exercises the
       TOKEN-only form.)
@@ -69,11 +69,10 @@ $onMount(() => {
     <span class="readout" data-testid="row-count">{{ $data.rowCount }}</span>
   </div>
 
-  <div data-testid="virtual-table">
+  <div data-testid="virtual-table" style="--rozie-data-table-max-height: 400px">
     <DataTable
       :data="$data.rows"
       :virtual="true"
-      maxHeight="400px"
     >
       <Column field="name" header="Name" />
       <Column field="value" header="Value" />

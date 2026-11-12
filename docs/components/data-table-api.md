@@ -60,8 +60,8 @@ Each slice is an independent, optional two-way `r-model` with its own uncontroll
 | `rowSelection` | `{ [rowId]: true }` | `selection-change` | The selected-row set (checkbox-only). |
 | `expanded` | `{ [rowId]: true } \| true` | `expand-change` | The expanded-row set (multi-expand; the `true` literal = all rows expanded). |
 | `grouping` | `string[]` | `group-change` | The ordered grouping key list (multi-column → nested groups). `[]` is ungrouped. |
-| `columnVisibility` | `{ [colId]: boolean }` | `visibility-change` | Per-column shown/hidden state. |
-| `columnSizing` | `{ [colId]: number }` | `resize-change` | Per-column widths (live during a resize drag). |
+| `columnVisibility` | `{ [columnId]: boolean }` | `visibility-change` | Per-column shown/hidden state. |
+| `columnSizing` | `{ [columnId]: number }` | `resize-change` | Per-column widths (live during a resize drag). |
 | `columnOrder` | `string[]` | `reorder-change` | The full column order. |
 | `columnPinning` | `{ left: string[], right: string[] }` | `pin-change` | Per-side pinned-column ids. |
 
@@ -90,7 +90,7 @@ Every change event fires **regardless** of whether the matching `r-model` slice 
 | `sort-change` | Fired when the sort state changes (header click / shift-click multi-sort / a `sortColumn`/`clearSorting` call). Payload: the fresh `SortingState` `[{ id, desc }]`. |
 | `search-change` | Fired when the global search string changes. Payload `{ globalFilter }`. |
 | `column-filter-change` | Fired when the per-column filters change. Payload `{ columnFilters }`. |
-| `page-change` | Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setRowsPerPage` call). Payload: the fresh `{ pageIndex, pageSize }`. |
+| `page-change` | Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setPageSize` call). Payload: the fresh `{ pageIndex, pageSize }`. |
 | `selection-change` | Fired when the row selection changes (a row/select-all checkbox toggle or a `toggleAllRows`/`clearSelection` call). Payload: the fresh `RowSelectionState`. |
 | `expand-change` | Fired when the expanded-row set changes (an expander chevron toggle — click / Enter / Space — or a `toggleRowExpanded`/`expandAll`/`collapseAll` call). Fires exactly once per change. Payload: the fresh `ExpandedState` (`{ [rowId]: true }`, or the `true` literal after `expandAll` — pass through verbatim, never `Object.keys` without a `=== true` guard). Named `expand-change` (not `expanded-change`) so it does not collide with the `expanded` model's `onExpandedChange` callback on the React/Solid Props interface. |
 | `group-change` | Fired when the grouping changes (a `#groupBar` apply/clear, mutating the `grouping` model, or an `applyGrouping`/`clearGrouping` call). Fires exactly once per change. Payload: the fresh `GroupingState` — an ordered `string[]` of column ids, or `[]` when cleared. Named `group-change` (not `grouping-change`) so it does not collide with the `grouping` model's `onGroupingChange` callback on the React/Solid Props interface. |
@@ -113,7 +113,7 @@ Declared once in the source via `$expose`; obtained through each framework's nat
 
 | Method | Description |
 | --- | --- |
-| `sortColumn` | Toggle (or set) the sort for a column — `sortColumn(colId, desc?)`. Fires `sort-change`. |
+| `sortColumn` | Toggle (or set) the sort for a column — `sortColumn(columnId, desc?)`. Fires `sort-change`. |
 | `clearSorting` | Clear all sorting — `clearSorting()`. Resets to the unsorted core row model. Fires `sort-change`. |
 | `getColumnDefs` | Return the resolved `ColumnDef[]` (the id-keyed LWW union of the `:columns` array and the `<Column>` children). |
 | `toggleAllRows` | Select or clear all (filtered) rows — `toggleAllRows(value)`. Fires `selection-change`. |
@@ -126,13 +126,13 @@ Declared once in the source via `$expose`; obtained through each framework's nat
 | `applyGrouping` | Set the full grouping — `applyGrouping(cols)` where `cols` is an ordered `string[]` of column ids (multi-column → nested groups). Fires `group-change`. (Named `applyGrouping`, not `setGrouping`, to avoid colliding with React's auto-generated `grouping` model setter.) |
 | `clearGrouping` | Clear all grouping — `clearGrouping()`. Resets to the ungrouped (flat) row model. Fires `group-change` with `[]`. |
 | `setPage` | Go to a 0-based page index — `setPage(idx)`. Fires `page-change`. |
-| `setRowsPerPage` | Set the page size — `setRowsPerPage(size)`. Fires `page-change`. |
-| `toggleColumnVisibility` | Show/hide a column — `toggleColumnVisibility(colId)`. Fires `visibility-change`. |
+| `setPageSize` | Set the page size — `setPageSize(size)`. Fires `page-change`. |
+| `toggleColumnVisibility` | Show/hide a column — `toggleColumnVisibility(columnId)`. Fires `visibility-change`. |
 | `applyColumnOrder` | Set the full column order — `applyColumnOrder(order)`. Fires `reorder-change`. (Named `applyColumnOrder`, not `setColumnOrder`, to avoid colliding with React's auto-generated `columnOrder` model setter.) |
 | `resetColumnSizing` | Reset all column widths to their defaults — `resetColumnSizing()`. Fires `resize-change`. |
-| `pinColumn` | Pin a column to a side or unpin it — `pinColumn(colId, side)` where `side` is `'left'` \| `'right'` \| `false`. Fires `pin-change`. |
-| `getFacetedUniqueValues` | Return a column's **cross-filtered** distinct values — `getFacetedUniqueValues(colId)` → `unknown[]` (keys only; occurrence counts are not exposed). Reflects rows passing all *other* active column filters. Empty array when unavailable. Inert (the faceted models stay off-path) until this verb or the `#filter` slot reads a facet. See [Faceted filtering](/components/data-table-faceted-filtering). |
-| `getFacetedMinMaxValues` | Return a numeric column's **cross-filtered** `[min, max]` range — `getFacetedMinMaxValues(colId)` → `[number, number] \| null`. `null` when unavailable or non-numeric. The read twin handed to the `#filter` slot for a numeric range slider. |
+| `pinColumn` | Pin a column to a side or unpin it — `pinColumn(columnId, side)` where `side` is `'left'` \| `'right'` \| `false`. Fires `pin-change`. |
+| `getFacetedUniqueValues` | Return a column's **cross-filtered** distinct values — `getFacetedUniqueValues(columnId)` → `unknown[]` (keys only; occurrence counts are not exposed). Reflects rows passing all *other* active column filters. Empty array when unavailable. Inert (the faceted models stay off-path) until this verb or the `#filter` slot reads a facet. See [Faceted filtering](/components/data-table-faceted-filtering). |
+| `getFacetedMinMaxValues` | Return a numeric column's **cross-filtered** `[min, max]` range — `getFacetedMinMaxValues(columnId)` → `[number, number] \| null`. `null` when unavailable or non-numeric. The read twin handed to the `#filter` slot for a numeric range slider. |
 | `editCell` | **Editing.** Open the editor on a cell — `editCell(rowIndex, colIndex)`. `rowIndex` is an [absolute row index](#row-indices); a row on another page switches to that page first. Args are coerced to integers and clamped. No-op on a non-editable cell. |
 | `commitEditing` | **Editing.** Commit the open editor — `commitEditing()`. Runs the column validator; on success writes `r-model:data` and fires one `cell-edit-commit`; on a validation failure keeps the editor open. No-op when no cell is editing. |
 | `editRow` | **Editing.** Enter full-row edit on a body row — `editRow(rowIndex)` (the API twin of `Shift+F2`; `rowIndex` is an [absolute row index](#row-indices), and a row on another page switches to that page first): every editable cell in the row opens at once; a later save commits the whole row in one `r-model:data` write + one `row-edit-commit`. No-op on a row with no editable columns. |

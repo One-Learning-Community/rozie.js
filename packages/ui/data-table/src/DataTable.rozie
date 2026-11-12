@@ -413,7 +413,7 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
   },
 
   // ── Column-management slices (feature wave b, req-8/9/10/11) ──────────────────
-  // columnVisibility (VisibilityState = { [colId]: boolean }) — req-8. model:true →
+  // columnVisibility (VisibilityState = { [columnId]: boolean }) — req-8. model:true →
   // two-way. Hidden columns drop AUTOMATICALLY from header + body (the body iterates
   // row.getVisibleCells() and the header groups expose only visible leaf columns).
   // onColumnVisibilityChange funnels a FRESH object → visibility-change (regardless of
@@ -424,11 +424,11 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
     model: true,
     docs: {
       description:
-        '`VisibilityState` — `{ [colId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.',
+        '`VisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.',
     },
   },
 
-  // columnSizing (ColumnSizingState = { [colId]: number }) — req-9. model:true →
+  // columnSizing (ColumnSizingState = { [columnId]: number }) — req-9. model:true →
   // two-way. A pointer-drag resize handle on resizable headers (table-core's
   // header.getResizeHandler() under columnResizeMode:'onChange') writes a FRESH sizing
   // object; the <th> applies header.getSize(). onColumnSizingChange → resize-change
@@ -440,7 +440,7 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
     model: true,
     docs: {
       description:
-        '`ColumnSizingState` — `{ [colId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: \'onChange\'`). Two-way: fires `resize-change`.',
+        '`ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: \'onChange\'`). Two-way: fires `resize-change`.',
     },
   },
 
@@ -597,18 +597,6 @@ export interface DataTableVisibleRangeChangePayload { start: number; end: number
     docs: {
       description:
         'Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today\'s behavior).',
-    },
-  },
-
-  // maxHeight: a CSS STRING (D-06, NOT a Number) bounding the rdt-scroll container — applied
-  // inline AND mirrored to --rozie-data-table-max-height (prop wins; token is the fallback for
-  // the token-only sizing case). Empty default → the container falls back to the token rule.
-  maxHeight: {
-    type: String,
-    default: '',
-    docs: {
-      description:
-        'A CSS length string bounding the `rdt-scroll` container when `virtual` is on (e.g. `\'400px\'`). Mirrored to the `--rozie-data-table-max-height` custom property; the prop wins, the token is the fallback.',
     },
   },
 }
@@ -1548,7 +1536,7 @@ $onMount(() => {
         // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
         const h = gridScrollEl ? gridScrollEl.clientHeight : 0
         if (!h) {
-          console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set maxHeight or --rozie-data-table-max-height')
+          console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height')
         }
         // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
         // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
@@ -2011,7 +1999,7 @@ $provide('data-table:columns', {
   },
 })
 
-import { sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setRowsPerPage, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState } from './exposeStateVerbs.rzts'
+import { sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState } from './exposeStateVerbs.rzts'
 
 import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
 
@@ -2311,7 +2299,7 @@ $expose({
   clearSelection,
   getSelectedRows,
   setPage,
-  setRowsPerPage,
+  setPageSize,
   toggleColumnVisibility,
   applyColumnOrder,
   resetColumnSizing,
@@ -2340,7 +2328,7 @@ $expose({
   refreshView,
   getViewState,
 }, {
-  sortColumn: '(colId: string, desc?: boolean) => void',
+  sortColumn: '(columnId: string, desc?: boolean) => void',
   clearSorting: '() => void',
   toggleRowExpanded: '(rowId: string | number) => void',
   expandAll: '() => void',
@@ -2348,18 +2336,18 @@ $expose({
   getExpandedRows: '() => any[]',
   applyGrouping: '(cols: string[]) => void',
   clearGrouping: '() => void',
-  getFacetedUniqueValues: '(colId: string) => any[]',
-  getFacetedMinMaxValues: '(colId: string) => [number, number] | null',
+  getFacetedUniqueValues: '(columnId: string) => any[]',
+  getFacetedMinMaxValues: '(columnId: string) => [number, number] | null',
   getColumnDefs: '() => ColumnDef<any, any>[]',
   toggleAllRows: '(value?: boolean) => void',
   clearSelection: '() => void',
   getSelectedRows: '() => any[]',
   setPage: '(idx: number) => void',
-  setRowsPerPage: '(size: number) => void',
-  toggleColumnVisibility: '(colId: string) => void',
+  setPageSize: '(size: number) => void',
+  toggleColumnVisibility: '(columnId: string) => void',
   applyColumnOrder: '(order: string[]) => void',
   resetColumnSizing: '() => void',
-  pinColumn: "(colId: string, side: 'left' | 'right' | false) => void",
+  pinColumn: "(columnId: string, side: 'left' | 'right' | false) => void",
   focusCell: '(rowIndex: number, colIndex: number) => void',
   getActiveCell: '() => DataTableActiveCell',
   clearActiveCell: '() => void',
@@ -2489,12 +2477,11 @@ $expose({
 <!-- ══ VIRTUAL (phase 53 row axis; Phase 87 D-03 column axis): scroll-bounded WINDOWED table —
      the rdt-scroll wrapper is emitted when EITHER axis is windowed (r-if="isWindowed()" —
      D-03); the <table> inside it still reads rowsWindowed() for the row-specific windowing
-     math (D-05). The rdt-scroll wrapper follows the ENGINE, not the axis: the max-height
-     mirror (inline AND --rozie-data-table-max-height, prop wins over the CSS token fallback —
-     D-06) is emitted ONLY when rows are windowed (rowsWindowed()); a columns-only table
-     (virtual='columns') gets overflow:auto ALONE, even when the height-bound prop is set —
-     no horizontal-bound prop or custom-property token is added on this axis (D-03 rejects
-     them; a block element already bounds horizontally at 100% of its parent). aria-rowcount =
+     math (D-05). The rdt-scroll wrapper follows the ENGINE, not the axis: the height
+     bound comes ONLY from the --rozie-data-table-max-height token (the .rdt-scroll CSS rule);
+     there is no height prop. No horizontal-bound prop or custom-property token is added on
+     the column axis (D-03 rejects them; a block element already bounds horizontally at 100%
+     of its parent). aria-rowcount =
      the FULL model count (req-6). The
      <tbody> renders a leading spacer <tr>, the windowed { vi, row } slice keyed on the FULL-model
      row.id (Pitfall 3 / req-10 — NOT vi.index), and a trailing spacer <tr>. Because this whole
@@ -2503,7 +2490,7 @@ $expose({
 <div
   class="rdt-scroll"
   r-if="isWindowed()"
-  :style="(rowsWindowed() && $props.maxHeight) ? ('max-height:' + $props.maxHeight + ';overflow:auto;--rozie-data-table-max-height:' + $props.maxHeight) : 'overflow:auto'"
+  style="overflow:auto"
 >
 <table
   class="rozie-data-table"
@@ -3886,9 +3873,8 @@ $expose({
   z-index: var(--rdt-sticky-z, 2);
 }
 /* Vertical row windowing (phase 53, req-3/D-06) — the bounded scroll viewport, emitted ONLY
-   when virtual. The maxHeight prop sets max-height inline (and mirrors the custom property);
-   this rule supplies the TOKEN-ONLY fallback so a consumer can bound the container purely via
-   --rozie-data-table-max-height without passing the prop. overflow:auto enables row windowing. */
+   when virtual. The --rozie-data-table-max-height token is the ONE way to bound the
+   container (there is no height prop). overflow:auto enables row windowing. */
 .rozie-data-table-wrap .rdt-scroll {
   max-height: var(--rozie-data-table-max-height);
   overflow: auto;

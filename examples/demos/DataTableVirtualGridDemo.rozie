@@ -13,14 +13,14 @@
   Mirrors DataTableGridNavDemo (the $refs.dt handle read LIVE in the click handler — a
   cached handle can be captured before the child publishes $expose on Solid; the
   active-cell-change readout) bumped onto the large-dataset windowing case from
-  DataTableVirtualDemo (seed-rows $onMount loop + :virtual + maxHeight):
+  DataTableVirtualDemo (seed-rows $onMount loop + :virtual + max-height token):
 
     - 5,000 rows seeded in $onMount → row index 4000 is FAR outside the initial ~40px-row
       window (only the first ~10-15 rows render inside the 400px viewport). Static content
       (no clock / no random) so the window + Linux VR baselines stay deterministic.
     - `interactionMode="grid"` flips to role=grid/gridcell and arms the roving-tabindex
       keyboard model + the focusCell/getActiveCell/active-cell-change surface.
-    - `:virtual="true"` + `maxHeight="400px"` opts into windowing (pagination chrome is
+    - `:virtual="true"` + `--rozie-data-table-max-height: 400px` opts into windowing (pagination chrome is
       auto-suppressed; NO consumer pagination is bound — that would trip the D-07 warn).
     - A `call-focuscell-far` button calls focusCell(4000, 1) via the live handle: row 4000
       is outside the window → focusActiveCell's scroll-then-focus path runs (scrollToIndex
@@ -133,13 +133,12 @@ const callGetScrollElement = (): void => {
 
   <!-- GRID interaction mode + row windowing. role=grid/gridcell + roving tabindex over a
        windowed <tbody>; a far-row focusCell() scrolls the target into view then focuses. -->
-  <div data-testid="grid-table">
+  <div data-testid="grid-table" style="--rozie-data-table-max-height: 400px">
     <DataTable
       ref="dt"
       :data="$data.rows"
       interactionMode="grid"
       :virtual="true"
-      maxHeight="400px"
       @active-cell-change="onActiveCellChange($event)"
     >
       <Column field="name" header="Name" />

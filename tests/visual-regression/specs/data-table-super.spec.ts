@@ -83,7 +83,7 @@ for (const target of TARGETS) {
     // 0 rows) OR the pre-fix 2-spacer empty render. Assert `count > 5` (rules
     // out both the empty-render regression AND the 2-spacer case) AND `count <
     // 50` (rules out the ~1,500 no-window regression). Window ≈ 25-30 rows at
-    // estimateRowHeight=40 / maxHeight=440px, so `5 < count < 50` is a
+    // estimateRowHeight=40 / token 440px, so `5 < count < 50` is a
     // tight-but-safe real-poll bound.
     await expect.poll(async () => page.locator('tbody tr').count()).toBeGreaterThan(5);
     await expect.poll(async () => page.locator('tbody tr').count()).toBeLessThan(50);
