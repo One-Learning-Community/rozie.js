@@ -6360,6 +6360,9 @@ export class DataTable {
       // SAME language): a header cell has no body-row index, so emit rowIndex:null + isHeader:true
       // rather than a bogus toAbsRow(nextRow) — which would compute a real body-row absolute index
       // for a HEADER move, misleading a consumer into thinking that body row is the active cell.
+      // Emitted AFTER focusActiveCell on purpose (focusCell emits BEFORE): this focusin comes from
+      // inside the <table> with pointerCellPending cleared at keydown, so the click/Tab-in path in
+      // syncActiveFromEvent never fires for it — no pre-emit needed. Do not "harmonize" the two.
       this.emitActiveCellChange(nextIsHeader, nextIsHeader ? null : this.toAbsRow(nextRow), nextCol, nextLevel);
     }
   };
@@ -6378,17 +6381,31 @@ export class DataTable {
   // paths emit for themselves or are not a move.
   syncActiveFromEvent = (e: any) => {
     const __editingRow = this.editingRow();
+    const __editingCol = this.editingCol();
     if (!this.isGrid() || !e) return;
     const tgt = e.target;
-    if (!tgt || !tgt.closest) return;
+    if (!tgt || !tgt.closest) {
+      this.pointerCellPending = null;
+      return;
+    }
     const cellEl = tgt.closest('[data-grid-cell]');
-    if (!cellEl) return;
+    // 1.0 §2: every early return still consumes the click marker (it belongs to THIS focusin).
+    if (!cellEl) {
+      this.pointerCellPending = null;
+      return;
+    }
     this.activeCellEngaged = true;
     const rowAttr = cellEl.getAttribute('data-row');
     const colAttr = cellEl.getAttribute('data-col-index');
-    if (rowAttr == null || colAttr == null) return;
+    if (rowAttr == null || colAttr == null) {
+      this.pointerCellPending = null;
+      return;
+    }
     const col = parseInt(colAttr, 10);
-    if (!Number.isFinite(col)) return;
+    if (!Number.isFinite(col)) {
+      this.pointerCellPending = null;
+      return;
+    }
     // #9: snapshot the PRE-write active position so we can bump the focus-intent epoch ONLY when
     // this focusin genuinely MOVES the active cell (a click landing on a NEW cell). A no-op focusin
     // — focus arriving on the ALREADY-active cell, e.g. a scroll/page-switch poll's own el.focus()
@@ -6438,7 +6455,7 @@ export class DataTable {
     // any OTHER cell falls through to clearRange() and clears the flag on the way past.
     if (this.rangeTransition) {
       this.rangeTransition = false;
-    } else if (!isHeader && tgt !== cellEl && __editingRow === movedRow && this.editingCol() === col) {
+    } else if (!isHeader && tgt !== cellEl && __editingRow === movedRow && __editingCol === col) {
       // Focus moving INTO the open editor of this cell (a built-in input, or a slot editor that
       // focuses itself) is not navigation: keep the range so the editor can commit to it with
       // Ctrl/Cmd+Enter.
@@ -6453,16 +6470,24 @@ export class DataTable {
     // 1.0 §2: a click into a cell or Tab into the grid reports the active cell. `fromPointer`: this
     // focusin follows a grid @mousedown on THIS cell. `fromOutside`: focus came from an element
     // outside the <table> (a null relatedTarget — focus recovered after the focused node was
-    // removed — is NOT a Tab-in). Never while an editor is open (an editor taking focus is not a
-    // navigation). Dedup against the last reported key; a click additionally emits on a real move
+    // removed — is NOT a Tab-in). A focus from outside that lands INSIDE this cell's own open
+    // editor (editCell/editRow taking focus) is not a Tab-in. The check is scoped to THIS cell —
+    // never a global "an editor is open" read: clicking cell B while A edits blurs/commits A, and
+    // on React/Angular that editingRow write is not yet visible here, so a global guard would
+    // swallow B's emit. Dedup against the last reported key; a click additionally emits on a real move
     // even when it lands back on the reported key (the active cell moved silently in between).
     const fromPointer = this.pointerCellPending === rowAttr + '|' + colAttr;
     this.pointerCellPending = null;
     const rel = e.relatedTarget;
-    const gridEl = cellEl.closest ? cellEl.closest('table') : null;
+    const gridEl = cellEl.closest('table');
     const fromOutside = !!rel && !!gridEl && !gridEl.contains(rel);
-    const editorOpen = __editingRow >= 0 || this.editingRowIndex() != null;
-    if ((fromPointer || fromOutside) && !editorOpen) {
+    const intoOwnEditor = !isHeader && tgt !== cellEl && (__editingRow === movedRow && __editingCol === col || this.editingRowIndex() === movedRow);
+    // `editorReentry`: focus moved from elsewhere in the grid INTO this cell's open editor — a
+    // failed-validation click-away handing focus back to the rejected editor (D-01), or a
+    // Tab-advance opening the next cell's editor. The active cell is now this cell; if the last
+    // report named another cell, correct it (so the consumer never holds the rejected click target).
+    const editorReentry = intoOwnEditor && !fromOutside;
+    if (fromPointer || editorReentry || fromOutside && !intoOwnEditor) {
       const absRow = isHeader ? null : this.toAbsRow(movedRow);
       const moved = isHeader !== prevIsHeader || col !== prevCol || (isHeader ? movedLevel !== prevLevel : movedRow !== prevRow);
       if (this.activeCellKey(isHeader, absRow, col, movedLevel) !== this.reportedActiveCell || fromPointer && moved) {

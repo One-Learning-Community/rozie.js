@@ -156,6 +156,9 @@ const shrinkViaPageSize = (): void => {
   if (api.setRowsPerPage) api.setRowsPerPage(3)
 }
 
+// 1.0 §2 failed-validation vehicle: a negative cost is rejected, so the editor stays open (D-01).
+const rejectNegative = (value: unknown, row: unknown): string | boolean => (Number(value) < 0 ? 'must be >= 0' : true)
+
 // B25 — programmatic shrink via DATA SWAP: focus a deep body cell, then replace the bound
 // dataset with the 3-row subset (its row disappears).
 const shrinkViaDataSwap = (): void => {
@@ -210,7 +213,7 @@ const shrinkViaDataSwap = (): void => {
     >
       <Column field="name" header="Name" />
       <Column field="qty"  header="Qty"  :editable="true" editor="number" />
-      <Column field="cost" header="Cost" :editable="true" editor="number" />
+      <Column field="cost" header="Cost" :editable="true" editor="number" :validate="rejectNegative" />
       <template #cell="{ columnId, value }">
         <span data-testid="cell-display">{{ value }}</span>
       </template>

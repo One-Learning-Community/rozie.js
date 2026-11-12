@@ -279,6 +279,80 @@ for (const target of TARGETS) {
     expect(await readoutNumber(page, 'activecell-count')).toBe(1);
   });
 
+  // ── 1.0 §2 fix round 1 — click/Tab-in emit edge cases ─────────────────────────────────────
+  const cellLoc = (page: Page, r: number | string, c: number) =>
+    page.getByTestId('rozie-mount').getByTestId('grid-table')
+      .locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+  const openGrid = async (page: Page) => {
+    await page.goto(`/?example=DataTableGridEmit&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    await expect(page.getByTestId('rozie-mount').getByTestId('grid-table').locator('table')).toBeVisible({ timeout: 15_000 });
+  };
+  const settledCount = async (page: Page) => { await page.waitForTimeout(400); return readoutNumber(page, 'activecell-count'); };
+
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — click cell B while cell A is editing emits once for B`, async ({ page }) => {
+    await openGrid(page);
+    await cellLoc(page, 0, 1).dblclick();
+    await expect(cellLoc(page, 0, 1).locator('input')).toBeVisible({ timeout: 10_000 });
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('0,1,false');
+    const base = await settledCount(page);
+    await cellLoc(page, 0, 1).locator('input').fill('42');
+    await cellLoc(page, 3, 0).click();
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('3,0,false');
+    expect(await settledCount(page)).toBe(base + 1);
+  });
+
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — click a cell in another row while a row editor is open emits once for it`, async ({ page }) => {
+    await openGrid(page);
+    // Shift+F2 needs an EDITABLE active cell (qty).
+    await cellLoc(page, 0, 1).click();
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('0,1,false');
+    await page.keyboard.press('Shift+F2');
+    await expect(cellLoc(page, 0, 1).locator('input')).toBeVisible({ timeout: 10_000 });
+    const base = await settledCount(page);
+    await cellLoc(page, 4, 0).click();
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('4,0,false');
+    expect(await settledCount(page)).toBe(base + 1);
+  });
+
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — click away from an editor that fails validation`, async ({ page }) => {
+    await openGrid(page);
+    await cellLoc(page, 0, 2).dblclick();
+    const input = cellLoc(page, 0, 2).locator('input');
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('0,2,false');
+    const base = await settledCount(page);
+    await input.fill('-5');
+    await cellLoc(page, 3, 0).click();
+    // D-01: the rejected editor stays open and takes focus back, so the active cell stays A.
+    // The click on B reports B, then focus returning to A's editor reports A again — the last
+    // payload always names the real active cell (never the rejected click target).
+    // Wait for the refocus FIRST: the payload readout already reads '0,2,false' from the
+    // dblclick, and on Angular one change-detection pass can paint both emits at once.
+    await expect
+      .poll(async () => { const a = await activeCellCoords(page); return a ? `${a.row},${a.col}` : ''; }, { timeout: 10_000 })
+      .toBe('0,2');
+    await expect(input).toBeVisible();
+    expect(await settledCount(page)).toBe(base + 2);
+    expect(await readoutText(page, 'activecell-payload')).toBe('0,2,false');
+  });
+
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — a click on a header cell emits one header payload`, async ({ page }) => {
+    await openGrid(page);
+    expect(await readoutNumber(page, 'activecell-count')).toBe(0);
+    await cellLoc(page, '__header', 1).click();
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('null,1,true');
+    expect(await settledCount(page)).toBe(1);
+  });
+
+  runnerFor(target)(`data-table-grid-emit [${target}]: active-cell-change — a click into the grid while focus is outside it emits once`, async ({ page }) => {
+    await openGrid(page);
+    await page.getByTestId('rozie-mount').getByTestId('before-grid').focus();
+    await cellLoc(page, 5, 0).click();
+    await expect.poll(async () => readoutText(page, 'activecell-payload'), { timeout: 10_000 }).toBe('5,0,false');
+    expect(await settledCount(page)).toBe(1);
+  });
+
   // ── B17 — PageDown from a header lands a DEEP body cell, distinct from ArrowDown's row 0 ──
   runnerFor(target)(`data-table-grid-emit [${target}]: PageDown from header lands a page-down body cell, not row 0 (B17)`, async ({
     page,

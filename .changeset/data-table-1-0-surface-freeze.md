@@ -92,3 +92,4 @@ React:
 - `focusCell()` now sends `isHeader: false` in its `active-cell-change` payload. Before, `focusCell` left `isHeader` out, so the payload shape depended on what moved the cell. `isHeader` is now always present.
 - A click on a cell, and Tab into the grid, now fire `active-cell-change`. Before, only keyboard navigation, `focusCell`, and the active cell following its record fired it, so a consumer mirroring the active cell missed every mouse move.
 - It still fires only when the cell changed: a click on the cell that is already active, or Tab back onto the cell it last reported, fires nothing; one click fires once.
+- When a click leaves an editor whose value fails validation, the editor stays open and takes focus back; the event fires for the clicked cell and then again for the editor's cell, so the last payload names the real active cell.
