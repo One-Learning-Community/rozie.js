@@ -88,7 +88,7 @@ function authorKeyed(body: TemplateNode[]): boolean {
   const only = body.length === 1 ? body[0] : undefined;
   if (only?.type !== 'TemplateElement') return false;
   if (only.remountKeyExpression) return true;
-  return only.attributes.some((a) => a.name === 'key' || a.name === ':key');
+  return only.attributes.some((a) => 'name' in a && (a.name === 'key' || a.name === ':key'));
 }
 
 /**
