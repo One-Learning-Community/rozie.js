@@ -29,7 +29,9 @@
  *     both keeps the contract meaningful regardless of which lowering path a
  *     future fixture edit happens to hit, rather than hard-coding one
  *     observed shape (Rule 1 — the fix scope is this regex only; every other
- *     target's regex matched a direct probe compile byte-for-byte).
+ *     target's regex matched a direct probe compile byte-for-byte). A
+ *     `<script>` `$emit` now lowers to `_onXRef.current(` (the latest-handler
+ *     ref), which the regex also accepts.
  *   - `canonicalize()` — the per-target agreement normalizer.
  *   - `stem()` — the authored-name provenance normalizer.
  */
@@ -140,7 +142,7 @@ export function extractChildPublicNames(childCode: string, target: Target): Chil
       const names = [...body.matchAll(/(on[A-Za-z0-9]+)\?:/g)].map((m) => m[1]!);
       const callRe =
         target === 'react'
-          ? /(?:props\.|_rozieProp_)(on[A-Za-z0-9]+)\(/g
+          ? /(?:props\.|_rozieProp_|_)(on[A-Za-z0-9]+?)(?:Ref\.current)?\(/g
           : /_props\.(on[A-Za-z0-9]+)\?\.\(/g;
       const callNames = new Set([...childCode.matchAll(callRe)].map((m) => m[1]!));
       return names

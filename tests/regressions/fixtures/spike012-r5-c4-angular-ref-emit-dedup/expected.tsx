@@ -11,11 +11,13 @@ export default function RefEmitDedup(props: RefEmitDedupProps): JSX.Element {
     void onSave;
     return rest;
   })();
+  const _onSaveRef = useRef(props.onSave);
+  _onSaveRef.current = props.onSave;
   const [n, setN] = useState(0);
   const save = useRef<HTMLDivElement | null>(null);
 
   function go(): void {
-    props.onSave && props.onSave(n);
+    _onSaveRef.current && _onSaveRef.current(n);
   }
 
   useEffect(() => {
