@@ -19,7 +19,7 @@
 
     (A) `data-testid="grid-table"` (`ref="dt"`) — `virtual="columns"` (this plan's Task 2
         surface). Drives the column-axis battery (D-01/D-06/D-08/D-10/D-11/D-12/D-13).
-    (B) `data-testid="grid-table-both"` (`ref="dtBoth"`) — `virtual="both"` + `max-height token` +
+    (B) `data-testid="grid-table-both"` (`ref="dtBoth"`) — `virtual="both"` + the `--rozie-data-table-max-height` token +
         `autoMeasure`. Drives the auto-measure battery (D-15/D-16/D-17/D-19).
 
   TWO mounts, not a live `:virtual` toggle on ONE mount: virtual-core's row Virtualizer is

@@ -13,7 +13,7 @@
   Mirrors DataTableGridNavDemo (the $refs.dt handle read LIVE in the click handler — a
   cached handle can be captured before the child publishes $expose on Solid; the
   active-cell-change readout) bumped onto the large-dataset windowing case from
-  DataTableVirtualDemo (seed-rows $onMount loop + :virtual + max-height token):
+  DataTableVirtualDemo (seed-rows $onMount loop + :virtual + the `--rozie-data-table-max-height` token):
 
     - 5,000 rows seeded in $onMount → row index 4000 is FAR outside the initial ~40px-row
       window (only the first ~10-15 rows render inside the 400px viewport). Static content

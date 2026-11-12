@@ -3,7 +3,7 @@
 
   The virtual sibling of DataTableEditDemo.rozie: the SAME editable column surface
   (built-in text/number/select/checkbox editors + a validate column + a #editor scoped
-  slot) but mounted with `:virtual="true"` + a bounded `max-height token`, over a larger dataset
+  slot) but mounted with `:virtual="true"` + a bounded `--rozie-data-table-max-height` token, over a larger dataset
   so an editing row can be scrolled OUT of the virtual window. This is the fixture the
   req-9 "editing survives virtualization" assertions drive: Plan 51-04 wires the D-02
   pin-row mechanism (proven in isolation by DataTablePinProbeDemo.rozie / the

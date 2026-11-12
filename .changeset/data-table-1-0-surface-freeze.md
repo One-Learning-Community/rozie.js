@@ -173,7 +173,7 @@ const sort = (columnId: string) => dt.value.sortColumn(columnId)
 
 **Why:** two ways to say the same thing, with a precedence rule between them ("the prop wins, the token is the fallback"). One way is easier to document and to theme.
 
-**Who is affected:** anyone passing `maxHeight` (React `maxHeight`, Vue/Svelte `maxHeight` or `max-height`, Angular `maxHeight`, Lit `maxheight`). The value is now ignored or reported as an unknown attribute, and a `virtual` table without a bounded height logs the dev warning. DataTable does not forward a `style` attribute to its own wrapper, so set the token on a wrapper element (or any ancestor, or in your stylesheet).
+**Who is affected:** anyone passing `maxHeight` (React `maxHeight`, Vue/Svelte `maxHeight` or `max-height`, Angular `maxHeight`, Lit `maxheight`). The value is now ignored, and a `virtual` table without a bounded height logs the dev warning. DataTable does not forward a `style` attribute to its own wrapper, so set the token on a wrapper element (or any ancestor, or in your stylesheet).
 
 Before (Vue template):
 

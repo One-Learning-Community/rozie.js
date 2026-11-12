@@ -165,8 +165,16 @@ describe('DataTable vocabulary renames (1.0 surface freeze)', () => {
       const code = emit(target);
       expect(code).toMatch(/setPageSize/);
       expect(code).not.toMatch(/setRowsPerPage/);
-      // Public surface only: typed signatures (`colId: string`) and doc keys (`{ [colId]: ... }`).
-      // Untyped internal helper parameter names are not public and may stay.
+      // Public surface: every line that declares/implements one of the column-id handle verbs
+      // must not mention `colId`, and no typed `colId: string` / `{ [colId]: ... }` doc key
+      // (slot-scope, event payload, handle types) may remain. Internal untyped helpers
+      // (`colId: any`) are not public and are deliberately not scanned.
+      const COLUMN_VERBS = ['sortColumn', 'getFacetedUniqueValues', 'getFacetedMinMaxValues', 'toggleColumnVisibility', 'pinColumn'];
+      for (const verb of COLUMN_VERBS) {
+        const lines = code.split('\n').filter((l) => new RegExp(`\\b${verb}\\b`).test(l) && /[:=(]/.test(l));
+        expect(lines.length, `${verb} appears`).toBeGreaterThan(0);
+        for (const l of lines) expect(l, `${verb} line`).not.toMatch(/\bcolId\b/);
+      }
       expect(code).not.toMatch(/\bcolId\??: string|\{ \[colId\]/);
       expect(code).not.toMatch(/\bmaxHeight\b/);
     });
