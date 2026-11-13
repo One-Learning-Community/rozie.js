@@ -56,7 +56,7 @@
   sortingModel: [{ id: 'name', desc: true }],
   filtersModel: [{ id: 'category', value: 'Veg' }],
   expandedModel: { '0': true },
-  pinningModel: { left: ['qty'], right: [] },
+  pinningModel: { start: ['qty'], end: [] },
   visibilityModel: { qty: false },
 }
 </data>

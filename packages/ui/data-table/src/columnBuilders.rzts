@@ -277,11 +277,11 @@ const tableColumns = () => {
       isExpanderColumn: true,
       pinned: '',
       width: '',
-      // Explicit narrow size so table-core's getSize()/getStart('left') match the RENDERED
+      // Explicit narrow size so table-core's getSize()/getStart('start') match the RENDERED
       // width. Without it table-core assumes its 150px default, which is fine for an UNPINNED
       // chrome column (a CSS `width:1%` trick shrinks it visually) but breaks the moment the
-      // column joins the left-pinned rail: pinStyle's sticky offset is Σ preceding pinned
-      // SIZES, so a phantom 150px would push every real pinned column ~150px too far right and
+      // column joins the start-pinned rail: pinStyle's sticky offset is Σ preceding pinned
+      // SIZES, so a phantom 150px would push every real pinned column ~150px too far in and
       // overlap. Keep this in sync with the `--rdt-expander-col-width` CSS default (40px).
       size: 40,
     }
@@ -296,8 +296,8 @@ const tableColumns = () => {
       isSelectColumn: true,
       pinned: '',
       width: '',
-      // Explicit narrow size so table-core's sticky-offset math (getStart('left')) matches the
-      // rendered checkbox width once this column joins the left-pinned rail — see the expander
+      // Explicit narrow size so table-core's sticky-offset math (getStart('start')) matches the
+      // rendered checkbox width once this column joins the start-pinned rail — see the expander
       // note above. Keep in sync with the `--rdt-select-col-width` CSS default (44px).
       size: 44,
     }

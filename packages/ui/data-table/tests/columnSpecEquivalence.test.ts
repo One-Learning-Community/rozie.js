@@ -80,7 +80,7 @@ describe('columnSpecsEquivalent', () => {
   it('catches a changed scalar, an added key and a removed key', () => {
     expect(columnSpecsEquivalent(spec(), spec({ header: 'State' }))).toBe(false);
     expect(columnSpecsEquivalent(spec(), spec({ sortable: false }))).toBe(false);
-    const extra = { ...spec(), pinned: 'left' };
+    const extra = { ...spec(), pinned: 'start' };
     expect(columnSpecsEquivalent(spec(), extra)).toBe(false);
     expect(columnSpecsEquivalent(extra, spec())).toBe(false);
   });

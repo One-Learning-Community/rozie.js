@@ -172,6 +172,16 @@ for (const target of TARGETS) {
     });
     await expect(northRow).toHaveCount(1, { timeout: 15_000 });
 
+    // Group-row CHROME still renders. table-core 9 no longer marks a group row's chrome or
+    // non-aggregating cells as aggregated (`getIsAggregated()` needs an aggregationFn), so the
+    // select cell carries no `data-agg-cell` now — it must still render its checkbox, and the
+    // grouped `region` cell its expander toggle.
+    const groupSelectTd = northRow.locator('.rdt-select-td');
+    await expect(groupSelectTd).toHaveCount(1, { timeout: 15_000 });
+    await expect(groupSelectTd).not.toHaveAttribute('data-agg-cell');
+    await expect(groupSelectTd.locator('input[type="checkbox"]')).toHaveCount(1);
+    await expect(northRow.locator('[data-col="region"] button[data-expander]')).toHaveCount(1);
+
     // (a) #selectCell: RED at HEAD reports 'LEAF:Apple' (table-core's leaked first-leaf
     // record); GREEN reports the measured group descriptor (single-level grouping — North's
     // 3 leaf records, no multi-level over-count).

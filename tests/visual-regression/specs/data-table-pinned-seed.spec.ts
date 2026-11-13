@@ -19,22 +19,25 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *
  * Fixture: examples/demos/DataTablePinnedSeedDemo.rozie — three independent `<DataTable>`
  * mounts, one per contract:
- *   - `seed-declarative` — `<Column pinned="right">`. The children form registers DURING mount
+ *   - `seed-declarative` — `<Column pinned="end">`. The children form registers DURING mount
  *     (`$data.colReg` is empty when $onMount runs), so this mount specifically exercises the
  *     re-feed-watch call site rather than the $onMount one. Both call sites are required; a
  *     regression that drops either would show up here or in `seed-config` but not both.
- *   - `seed-config` — the `:columns` config-array form with `pinned: 'left'`, plus the
+ *   - `seed-config` — the `:columns` config-array form with `pinned: 'start'`, plus the
  *     one-shot probe.
  *   - `seed-preempted` — the consumer binds `r-model:columnPinning` with `name` already pinned
- *     AND declares `pinned="right"` on `amount`; the consumer's pin must win outright.
+ *     AND declares `pinned="end"` on `amount`; the consumer's pin must win outright.
+ *   - `seed-legacy` — the pre-1.0 `<Column pinned="left">`. Still pins (to start) and logs the
+ *     deprecation warning in development builds only.
  *
  * Why REORDER is the primary assertion rather than the sticky style: table-core's
- * `getVisibleCells()` returns [left-pinned, center, right-pinned], so a genuine pin MOVES the
+ * `getVisibleCells()` returns [start-pinned, center, end-pinned], so a genuine pin MOVES the
  * column. A style-only assertion would pass against a cosmetic `position: sticky` that never
  * reached table-core's real columnPinning state — which is precisely the failure mode that
  * shipped before this fix (every `<th>` already carries `position: sticky` from the
  * sticky-header CSS, so "is it sticky" proves nothing at all here). Each case therefore asserts
- * column ORDER first and the pin offset (`left: 0px` / `right: 0px`) second.
+ * column ORDER first and the pin offset (`inset-inline-start: 0px` / `inset-inline-end: 0px`)
+ * second.
  *
  * The `config-pinning` / `preempted-pinning` readouts render the live two-way model, so the
  * seed is proven to reach the CONSUMER'S OWN binding, not merely the internal state — the seed
@@ -66,9 +69,10 @@ async function gotoDemo(page: Page, target: Target): Promise<void> {
 
 /**
  * Column ids in RENDERED order for one mount, each tagged with its pin side as resolved from
- * the inline offset the component writes (`pinStyle`, columnChrome.rzts): 'L' for a left rail
- * member, 'R' for a right rail member, '-' for unpinned. Reads `left: 0px` / `right: 0px`
- * rather than `position: sticky` because the sticky-header CSS makes EVERY `<th>` sticky, so a
+ * the inline offset the component writes (`pinStyle`, columnChrome.rzts): 'S' for a start rail
+ * member, 'E' for an end rail member, '-' for unpinned. Reads the LOGICAL
+ * `inset-inline-start: 0px` / `inset-inline-end: 0px` (table-core 9 pins to start/end, so the
+ * offset follows the writing direction) rather than `position: sticky` because the sticky-header CSS makes EVERY `<th>` sticky, so a
  * `position` check would report every column as pinned on every target.
  *
  * Shadow-piercing is REQUIRED, and doubly so on Lit: the demo component has its own shadow root
@@ -97,15 +101,15 @@ async function columnsOf(page: Page, testid: string): Promise<string[]> {
     if (!host) return [];
     return deepAll(host, 'thead th').map((th) => {
       // Whitespace-tolerant: Lit serializes the same pinStyle() string WITHOUT spaces
-      // (`width:150px;position:sticky;left:0px;`) while the other five emit
-      // `width: 150px; position: sticky; left: 0px;`. A space-sensitive match reports every
+      // (`width:150px;position:sticky;inset-inline-start:0px;`) while the other five emit
+      // `width: 150px; position: sticky; inset-inline-start: 0px;`. A space-sensitive match reports every
       // Lit column as unpinned — measured, and exactly the false negative this comment exists
       // to stop the next person re-introducing.
       const style = th.getAttribute('style') || '';
-      const side = /(^|;)\s*left:\s*0px/.test(style)
-        ? 'L'
-        : /(^|;)\s*right:\s*0px/.test(style)
-          ? 'R'
+      const side = /(^|;)\s*inset-inline-start:\s*0px/.test(style)
+        ? 'S'
+        : /(^|;)\s*inset-inline-end:\s*0px/.test(style)
+          ? 'E'
           : '-';
       return `${th.getAttribute('data-col')}:${side}`;
     });
@@ -118,37 +122,37 @@ async function readoutJson(page: Page, testid: string): Promise<unknown> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
-// `<Column pinned="right">` — the children declaration form (re-feed-watch call site).
+// `<Column pinned="end">` — the children declaration form (re-feed-watch call site).
 // ═══════════════════════════════════════════════════════════════════════════════════════
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-pinned-seed [${target}]: <Column pinned="right"> right-pins the column`, async ({
+  runnerFor(target)(`data-table-pinned-seed [${target}]: <Column pinned="end"> end-pins the column`, async ({
     page,
   }) => {
     await gotoDemo(page, target);
-    // `amount` is declared LAST and pinned right, so a correct seed leaves it last but makes it
-    // a right-rail member. The ordering assertion alone cannot distinguish seeded-from-inert
-    // here (last either way) — the `:R` tag is what carries the proof for this form.
+    // `amount` is declared LAST and pinned to the end, so a correct seed leaves it last but makes it
+    // an end-rail member. The ordering assertion alone cannot distinguish seeded-from-inert
+    // here (last either way) — the `:E` tag is what carries the proof for this form.
     await expect
       .poll(async () => (await columnsOf(page, 'seed-declarative')).join(' '), { timeout: 15_000 })
-      .toBe('name:- status:- amount:R');
+      .toBe('name:- status:- amount:E');
   });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
-// `:columns` `pinned: 'left'` — the config-array form ($onMount call site). Proven by the
+// `:columns` `pinned: 'start'` — the config-array form ($onMount call site). Proven by the
 // REORDER: `amount` is declared third and must render FIRST once genuinely pinned.
 // ═══════════════════════════════════════════════════════════════════════════════════════
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-pinned-seed [${target}]: :columns pinned:'left' left-pins AND reorders`, async ({
+  runnerFor(target)(`data-table-pinned-seed [${target}]: :columns pinned:'start' start-pins AND reorders`, async ({
     page,
   }) => {
     await gotoDemo(page, target);
     await expect
       .poll(async () => (await columnsOf(page, 'seed-config')).join(' '), { timeout: 15_000 })
-      .toBe('amount:L name:- status:-');
+      .toBe('amount:S name:- status:-');
     // The seed must reach the consumer's own two-way binding, not just internal state.
     await expect.poll(async () => readoutJson(page, 'config-pinning'), { timeout: 15_000 })
-      .toEqual({ left: ['amount'], right: [] });
+      .toEqual({ start: ['amount'], end: [] });
   });
 }
 
@@ -164,7 +168,7 @@ for (const target of TARGETS) {
     await gotoDemo(page, target);
     await expect
       .poll(async () => (await columnsOf(page, 'seed-config')).join(' '), { timeout: 15_000 })
-      .toBe('amount:L name:- status:-');
+      .toBe('amount:S name:- status:-');
 
     await page.getByTestId('unpin-amount').click();
 
@@ -173,7 +177,7 @@ for (const target of TARGETS) {
       .poll(async () => (await columnsOf(page, 'seed-config')).join(' '), { timeout: 15_000 })
       .toBe('name:- status:- amount:-');
     await expect.poll(async () => readoutJson(page, 'config-pinning'), { timeout: 15_000 })
-      .toEqual({ left: [], right: [] });
+      .toEqual({ start: [], end: [] });
     // Settle past any further re-feed flush before re-reading, so a late re-seed cannot slip
     // through after the assertion above.
     await page.waitForTimeout(500);
@@ -189,12 +193,115 @@ for (const target of TARGETS) {
     page,
   }) => {
     await gotoDemo(page, target);
-    // `name` is pinned by the consumer's bound model; `amount` declares pinned="right" and must
+    // `name` is pinned by the consumer's bound model; `amount` declares pinned="end" and must
     // be ignored entirely — neither reordered nor given a pin offset.
     await expect
       .poll(async () => (await columnsOf(page, 'seed-preempted')).join(' '), { timeout: 15_000 })
-      .toBe('name:L status:- amount:-');
+      .toBe('name:S status:- amount:-');
     await expect.poll(async () => readoutJson(page, 'preempted-pinning'), { timeout: 15_000 })
-      .toEqual({ left: ['name'], right: [] });
+      .toEqual({ start: ['name'], end: [] });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Legacy input: the pre-1.0 physical `pinned="left"` still pins, to the logical START rail.
+// The deprecation warning is dev-only (gated on `process.env.NODE_ENV`, like the unknown
+// column-key warning), and this matrix serves a production `vite build`, so here the
+// contract is the other half: the pin works and the production build logs NO deprecation
+// warning. The development-build warning (once per table) is covered by
+// packages/ui/data-table/tests/pinSide.test.ts.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of ['vue', 'react'] as const) {
+  runnerFor(target)(`data-table-pinned-seed [${target}]: legacy pinned="left" still pins (to start)`, async ({
+    page,
+  }) => {
+    const warns: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'warning') warns.push(msg.text());
+    });
+    await gotoDemo(page, target);
+    // `amount` is declared LAST with the legacy `pinned="left"`: a working pin reorders it to
+    // the FRONT and sticks it at inline-start.
+    await expect
+      .poll(async () => (await columnsOf(page, 'seed-legacy')).join(' '), { timeout: 15_000 })
+      .toBe('amount:S name:- status:-');
+    await expect.poll(async () => readoutJson(page, 'legacy-pinning'), { timeout: 15_000 })
+      .toEqual({ start: ['amount'], end: [] });
+    await page.waitForTimeout(300);
+    expect(warns.filter((w) => w.includes('deprecated'))).toEqual([]);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// An UNPINNED cell renders exactly as the published releases rendered every cell: border-box,
+// so its rendered width equals its declared `width` (120px), not width + cell padding (144px).
+// Until the start/end migration every cell carried `rdt-pinned` (columnPinSide() returned
+// `false`, and the class gate is `!== ''`), and the border-box rule hung off that class; the
+// class now marks pinned cells only, so the rule lives on the base cells. The
+// `#unpinned-geometry` mount sits in a `max-content` wrapper so the table takes its declared
+// widths rather than stretching to the container. Playwright locators pierce Lit's shadow roots.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-pinned-seed [${target}]: an unpinned cell is border-box and renders at its declared width`, async ({
+    page,
+  }) => {
+    await gotoDemo(page, target);
+    const section = page.getByTestId('unpinned-geometry');
+    await expect(section.locator('table')).toBeVisible({ timeout: 15_000 });
+    const cells = section.locator('thead th[data-col], tbody tr:first-child td[data-col]');
+    await expect(cells).toHaveCount(6, { timeout: 15_000 });
+    const measured = await cells.evaluateAll((els) => els.map((el) => ({
+      col: el.getAttribute('data-col'),
+      pinned: el.classList.contains('rdt-pinned'),
+      boxSizing: getComputedStyle(el).boxSizing,
+      width: Math.round(el.getBoundingClientRect().width * 10) / 10,
+    })));
+    for (const m of measured) {
+      expect({ pinned: m.pinned, boxSizing: m.boxSizing }, JSON.stringify(m)).toEqual({ pinned: false, boxSizing: 'border-box' });
+      expect(Math.abs(m.width - 120), JSON.stringify(m)).toBeLessThanOrEqual(0.5);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Legacy CONTROLLED `{ left: [...] }` (seeded, then a later legacy update) and
+// `pinColumn(id, 'right')`: all read as start/end, and the pin-change payload plus the
+// written-back two-way value are `{ start, end }`. Runs on all six targets (the warning is
+// dev-only and not observable in this production build; see the legacy case above).
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-pinned-seed [${target}]: legacy controlled {left} + pinColumn(id,'right') pin to start/end and write back {start,end}`, async ({
+    page,
+  }) => {
+    await gotoDemo(page, target);
+    // Seeded `{ left: ['name'] }` → name start-pinned.
+    await expect
+      .poll(async () => (await columnsOf(page, 'legacy-controlled')).join(' '), { timeout: 15_000 })
+      .toBe('name:S status:- amount:-');
+    // A later legacy update `{ left: ['status'] }` → status start-pinned and reordered first.
+    await page.getByTestId('legacy-ctl-update').click();
+    await expect
+      .poll(async () => (await columnsOf(page, 'legacy-controlled')).join(' '), { timeout: 15_000 })
+      .toBe('status:S name:- amount:-');
+    // pinColumn('amount', 'right') → amount end-pinned (a raw 'right' would UNPIN on v9).
+    await page.getByTestId('legacy-ctl-pin-right').click();
+    await expect
+      .poll(async () => (await columnsOf(page, 'legacy-controlled')).join(' '), { timeout: 15_000 })
+      .toBe('status:S name:- amount:E');
+    await expect.poll(async () => readoutJson(page, 'legacy-pin-change'), { timeout: 15_000 })
+      .toEqual({ start: ['status'], end: ['amount'] });
+    await expect.poll(async () => readoutJson(page, 'legacy-ctl-pinning'), { timeout: 15_000 })
+      .toEqual({ start: ['status'], end: ['amount'] });
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-pinned-seed [${target}]: legacy :columns pinned:'right' end-pins the column`, async ({
+    page,
+  }) => {
+    await gotoDemo(page, target);
+    await expect
+      .poll(async () => (await columnsOf(page, 'legacy-config')).join(' '), { timeout: 15_000 })
+      .toBe('name:- status:- amount:E');
   });
 }

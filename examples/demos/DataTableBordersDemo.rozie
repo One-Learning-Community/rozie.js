@@ -87,7 +87,7 @@ const onRangeChange = (payload: { anchor: { rowIndex: number; colIndex: number }
       r-model:grouping="$data.grouping"
       @range-change="onRangeChange($event)"
     >
-      <Column field="name" header="Name" pinned="left" :filterable="true" />
+      <Column field="name" header="Name" pinned="start" :filterable="true" />
       <Column field="grp" header="Group" />
       <Column field="a" header="A" :filterable="true" />
       <Column field="b" header="B" />

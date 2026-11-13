@@ -997,7 +997,7 @@ export const EXAMPLES = [
   // examples/demos/DataTableVirtualStickySelectDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). ~2,000 rows with
   // :virtual + :stickyHeader + maxHeight="400px" + selectionMode="multiple" +
-  // r-model:columnPinning (left-pinned name col). Behavioral-only (DOM assert, NOT in
+  // r-model:columnPinning (start-pinned name col). Behavioral-only (DOM assert, NOT in
   // matrix.spec.ts — no pixel baseline); lives under examples/demos/ so no Angular
   // 3-file registration is needed.
   'DataTableVirtualStickySelect',

@@ -11,6 +11,9 @@
     - Home → col 0 (logical first column, index-addressed); End → last col (index = colCount-1).
     - The @active-cell-change emit carries the LOGICAL colIndex (matches data-col-index), so a
       consumer addressing cells by index gets the same coordinate regardless of dir.
+    - LOGICAL pinning: `name` is `pinned="start"` (already the first column, so the nav order
+      is unchanged). Its sticky offset is `inset-inline-start`, so under dir=rtl it sticks to
+      the RIGHT edge, where the row begins.
 
   data-table-grid-rtl.spec.ts asserts this ×6. The grid nav (gridFocusNav.rzts moveCol/
   gridKeydownHandlers.rzts) is purely index-based (clamp($data.activeColIndex ± delta)) — it
@@ -70,7 +73,7 @@ const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): vo
       interactionMode="grid"
       @active-cell-change="onActiveCellChange($event)"
     >
-      <Column field="name" header="Name" />
+      <Column field="name" header="Name" pinned="start" />
       <Column field="qty" header="Qty" />
       <Column field="city" header="City" />
       <template #cell="{ value }">

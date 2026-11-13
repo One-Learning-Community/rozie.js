@@ -200,9 +200,11 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
   // Config-array column fallback (lower precedence than <Column> children). Each:
   // { id?, field, header?, sortable?, filterable?, pinned?, width? }. Columns may be
   // declared via THIS array OR via <Column> children OR both (id-keyed LWW union).
-  // A `pinned` value of 'left' or 'right' is applied once as the table's initial
+  // A `pinned` value of 'start' or 'end' is applied once as the table's initial
   // columnPinning state — identical to <Column pinned> — which also REORDERS that
-  // column, since table-core orders visible cells [left-pinned, center, right-pinned].
+  // column, since table-core orders visible cells [start-pinned, center, end-pinned].
+  // The pre-1.0 'left' / 'right' still work (mapped to 'start' / 'end', with a dev-only
+  // deprecation warning) until 2.0.
   // A consumer who has already expressed a pin (an initial two-way `columnPinning`
   // model value or an interactive pin) owns the slice and this declaration is ignored.
   columns: {
@@ -210,7 +212,7 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
     default: () => [],
     docs: {
       description:
-        'Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `\'left\'` or `\'right\'` is applied once as the table\'s initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.',
+        'Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `\'start\'` or `\'end\'` is applied once as the table\'s initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[start-pinned, center, end-pinned]`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. The pre-1.0 `\'left\'` / `\'right\'` are still accepted (as `\'start\'` / `\'end\'`) with a development-build deprecation warning, and stop working in 2.0. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.',
     },
   },
 
@@ -549,18 +551,19 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
     },
   },
 
-  // columnPinning (ColumnPinningState = { left: string[], right: string[] }) — req-11.
+  // columnPinning (ColumnPinningState = { start: string[], end: string[] }) — req-11.
   // model:true → two-way. A per-header pin control writes columnPinning; pinned columns
-  // get position:sticky + computed left/right offsets (column.getStart('left') /
-  // getAfter('right')) so they stay during horizontal scroll. onColumnPinningChange →
-  // pin-change regardless of binding. Fallback $data.columnPinningDefault.
+  // get position:sticky + computed inset-inline-start/end offsets (column.getStart('start') /
+  // getAfter('end')) so they stay during horizontal scroll. onColumnPinningChange →
+  // pin-change regardless of binding. Fallback $data.columnPinningDefault. A legacy
+  // `{ left, right }` value is normalized on read (stateAssembly.rzts pinningInput()).
   columnPinning: {
     type: Object,
-    default: () => ({ left: [], right: [] }),
+    default: () => ({ start: [], end: [] }),
     model: true,
     docs: {
       description:
-        '`ColumnPinningState` — `{ left: string[], right: string[] }`. Pinned columns get `position: sticky` + computed offsets. Defaults to `{ left: [], right: [] }`. Two-way: fires `pin-change`.',
+        '`ColumnPinningState` — `{ start: string[], end: string[] }`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Pinned columns get `position: sticky` + computed `inset-inline-start` / `inset-inline-end` offsets. Defaults to `{ start: [], end: [] }`. A pre-1.0 `{ left, right }` value is still accepted (read as `{ start, end }`) with a development-build deprecation warning, and stops working in 2.0; `pin-change` and the two-way value always use `{ start, end }`. Two-way: fires `pin-change`.',
     },
   },
 
@@ -731,7 +734,7 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
   columnVisibilityDefault: {},
   columnSizingDefault: {},
   columnOrderDefault: [],
-  columnPinningDefault: { left: [], right: [] },
+  columnPinningDefault: { start: [], end: [] },
 
   // Transient resize-gesture state (NOT a two-way model slice). table-core reads it as the
   // `columnResizing` slice during a resize drag (fed under that key by currentState()). Seed
@@ -1232,7 +1235,7 @@ let expandedTouched = false
 // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
 import { labelsFor } from './labels.rzts'
 
-import { groupingActiveDefault, seedColumnPinning, currentState, currentData } from './stateAssembly.rzts'
+import { pinLegacyWarn, normalizePinSide, groupingActiveDefault, seedColumnPinning, currentState, currentData } from './stateAssembly.rzts'
 
 import { isSafeKey, wrapAggregationFn, columnDefs, defIndex, SELECT_COL_ID, EXPANDER_COL_ID, selectionEnabled, tableColumns } from './columnBuilders.rzts'
 
@@ -1363,7 +1366,7 @@ $onMount(() => {
   $data.dataDefault = $props.data || []
   // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE constructTable
   // reads currentState() below, so the first row model table-core builds is already correctly
-  // ordered (getVisibleCells() returns [left-pinned, center, right-pinned]) rather than
+  // ordered (getVisibleCells() returns [start-pinned, center, end-pinned]) rather than
   // re-ordering a render later. Covers the `:columns` config-array form, which is available
   // now; `<Column>` children register during mount and are covered by the re-feed watch's own
   // call. One-shot and self-latching — see seedColumnPinning() in stateAssembly.rzts.
@@ -1638,7 +1641,7 @@ $onMount(() => {
   // row virtual-core instance ONLY when rows are windowed; the scroll-element capture whenever
   // EITHER axis is windowed, since both axes observe the SAME .rdt-scroll element — D-03). Built
   // HERE (post-mount) so getScrollElement resolves the rendered .rdt-scroll div and
-  // getPrePaginationRowModel reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
+  // the pre-pagination row model (table-core's getPrePaginatedRowModel) reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
   // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
   // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
   // $onUnmount.
@@ -2505,7 +2508,7 @@ $expose({
   toggleColumnVisibility: '(columnId: string) => void',
   applyColumnOrder: '(order: string[]) => void',
   resetColumnSizing: '() => void',
-  pinColumn: "(columnId: string, side: 'left' | 'right' | false) => void",
+  pinColumn: "(columnId: string, side: 'start' | 'end' | 'left' | 'right' | false) => void",
   focusCell: '(rowIndex: number, colIndex: number) => void',
   getActiveCell: '() => DataTableActiveCell',
   clearActiveCell: '() => void',
@@ -2837,16 +2840,16 @@ $expose({
                 type="button"
                 role="menuitem"
                 class="rdt-col-menu-item"
-                :aria-pressed="columnPinSide(wh.header.column.id) === 'left'"
-                @click="onPinColumn(wh.header.column.id, 'left', $event)"
+                :aria-pressed="columnPinSide(wh.header.column.id) === 'start'"
+                @click="onPinColumn(wh.header.column.id, 'start', $event)"
               >{{ labelsFor().pinStart }}</button>
               <button
                 r-if="columnCanPin(wh.header.column.id)"
                 type="button"
                 role="menuitem"
                 class="rdt-col-menu-item"
-                :aria-pressed="columnPinSide(wh.header.column.id) === 'right'"
-                @click="onPinColumn(wh.header.column.id, 'right', $event)"
+                :aria-pressed="columnPinSide(wh.header.column.id) === 'end'"
+                @click="onPinColumn(wh.header.column.id, 'end', $event)"
               >{{ labelsFor().pinEnd }}</button>
               <button
                 r-if="columnCanPin(wh.header.column.id)"
@@ -3471,16 +3474,16 @@ $expose({
                 type="button"
                 role="menuitem"
                 class="rdt-col-menu-item"
-                :aria-pressed="columnPinSide(header.column.id) === 'left'"
-                @click="onPinColumn(header.column.id, 'left', $event)"
+                :aria-pressed="columnPinSide(header.column.id) === 'start'"
+                @click="onPinColumn(header.column.id, 'start', $event)"
               >{{ labelsFor().pinStart }}</button>
               <button
                 r-if="columnCanPin(header.column.id)"
                 type="button"
                 role="menuitem"
                 class="rdt-col-menu-item"
-                :aria-pressed="columnPinSide(header.column.id) === 'right'"
-                @click="onPinColumn(header.column.id, 'right', $event)"
+                :aria-pressed="columnPinSide(header.column.id) === 'end'"
+                @click="onPinColumn(header.column.id, 'end', $event)"
               >{{ labelsFor().pinEnd }}</button>
               <button
                 r-if="columnCanPin(header.column.id)"
@@ -4277,38 +4280,40 @@ $expose({
 .rozie-data-table .rdt-filter-row {
   background: var(--rdt-filter-row-bg, rgba(0, 0, 0, 0.015));
 }
-/* ── A-06: a PINNED cell's declared width must equal its RENDERED width ──────────────────
-   `pinStyle()` computes the sticky offset from table-core's size model —
-   `column.getStart('left')`, the cumulative sum of the preceding pinned columns'
-   `getSize()`. Outside `.rdt-col-windowed` the cells are content-box, so the cell padding
-   (`--rdt-cell-padding`, 0.5rem 0.75rem by default) renders ON TOP of the declared width and
-   every cell is wider than the model says. Measured: the select rail declares 44px and
-   renders 58.2px, so the `name` column pinned after it sticks at `left: 44px` and overlaps
-   the rail by 14px as soon as the table is scrolled horizontally. Each further pinned column
-   compounds the error.
+/* ── A-06: a cell's declared width must equal its RENDERED width ───────────────────────────
+   `pinStyle()` computes a pinned column's sticky offset from table-core's size model —
+   `column.getStart('start')`, the cumulative sum of the preceding pinned columns' `getSize()`.
+   Content-box cells render the cell padding (`--rdt-cell-padding`, 0.5rem 0.75rem by default)
+   ON TOP of the declared width. Measured: the select rail declared 44px and rendered 58.2px,
+   so the `name` column pinned after it stuck at 44px and overlapped the rail by 14px once the
+   table scrolled horizontally.
 
-   `box-sizing: border-box` on the PINNED cells alone makes declared == rendered for exactly
-   the cells whose geometry the sticky math depends on, and leaves every unpinned column's
-   rendering untouched — which is why the windowed path's own border-box rule was deliberately
-   scoped rather than applied to the base `.rdt-th`/`.rdt-td` rule. A pinned column now
-   renders at its declared width, which is what `getStart()` has always assumed it did. */
-.rozie-data-table .rdt-pinned {
+   These rules were written against `.rdt-pinned`, but `columnPinSide()` returned table-core's
+   `false` for unpinned columns and the template gates the class on `!== ''`, so from A-06
+   (0.8.x) on EVERY header, filter and body cell carried them. That is the look the published
+   releases render. Now that `rdt-pinned` marks pinned cells only, the same rules sit on the base
+   cells, at the same specificity (the doubled class keeps `.rdt-td.rdt-td` at the weight of
+   `.rdt-td.rdt-pinned`), so unpinned cells render exactly as they did. The pinned-only parts —
+   `position: sticky`, the logical inset and the z-index — stay in pinStyle()'s inline style. */
+.rozie-data-table .rdt-th,
+.rozie-data-table .rdt-filter-cell,
+.rozie-data-table .rdt-td {
   box-sizing: border-box;
 }
-/* Pinned BODY cells are opaque so scrolled content never shows through them (header cells
+/* Body cells are opaque so scrolled content never shows through a pinned cell (header cells
    already carry the opaque --rdt-header-bg). Translucent bands and tints — the group-row band,
    the filter-row band, the range tint — are layered over the opaque colour so they stay
-   visible on a pinned cell. */
-.rozie-data-table .rdt-td.rdt-pinned {
+   visible. */
+.rozie-data-table .rdt-td.rdt-td {
   background-color: var(--rdt-pinned-bg, #fff);
 }
-.rozie-data-table .rdt-group-header > .rdt-td.rdt-pinned {
+.rozie-data-table .rdt-group-header > .rdt-td.rdt-td {
   background: linear-gradient(var(--rdt-group-header-bg, rgba(0, 0, 0, 0.025)), var(--rdt-group-header-bg, rgba(0, 0, 0, 0.025))), var(--rdt-pinned-bg, #fff);
 }
-.rozie-data-table .rdt-filter-cell.rdt-pinned {
+.rozie-data-table .rdt-filter-cell.rdt-filter-cell {
   background: linear-gradient(var(--rdt-filter-row-bg, rgba(0, 0, 0, 0.015)), var(--rdt-filter-row-bg, rgba(0, 0, 0, 0.015))), var(--rdt-pinned-bg, #fff);
 }
-.rozie-data-table .rdt-td.rdt-pinned.rdt-in-range {
+.rozie-data-table .rdt-td.rdt-td.rdt-in-range {
   background: linear-gradient(var(--rdt-range-bg, rgba(37, 99, 235, 0.12)), var(--rdt-range-bg, rgba(37, 99, 235, 0.12))), var(--rdt-pinned-bg, #fff);
 }
 .rozie-data-table .rdt-filter-cell {
@@ -4474,7 +4479,7 @@ $expose({
 }
 /* Auto-injected select column (req-7, D-04) — token-driven, narrow checkbox cell. The default
    width MUST equal the select column def's `size` (44 — columnBuilders.rzts): the select column
-   is a permanently left-pinned rail, and pinStyle's sticky offset is computed from table-core's
+   is a permanently start-pinned rail, and pinStyle's sticky offset is computed from table-core's
    column SIZE, so a rendered width that disagreed with the size would misalign the sticky rail.
    Overriding this var alone (without matching the def size) is unsupported for that reason. */
 .rozie-data-table .rdt-select-th,
@@ -4484,7 +4489,7 @@ $expose({
   white-space: nowrap;
 }
 /* Expander is a chevron-only CHROME column. Its width default MUST equal the expander column
-   def's `size` (40 — columnBuilders.rzts) for the same left-pinned-rail reason as the select
+   def's `size` (40 — columnBuilders.rzts) for the same start-pinned-rail reason as the select
    column above (a fixed narrow width now replaces the old `width:1%` shrink trick, which only
    fixed the VISUAL width and left table-core's 150px size model — hence the sticky offset —
    wrong once pinned). Tree DEPTH indentation is NOT applied here — see the [data-depth]

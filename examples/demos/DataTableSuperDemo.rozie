@@ -132,7 +132,7 @@
   Task 8 (phase 72, plan 07 — this revision): exercises the phase-72 header
   ⋯ menu (Pin left/right/Unpin/Hide, composed-Popover) and the dedicated
   filter row across all six targets (tests/visual-regression/specs/
-  data-table-header-menu.spec.ts). `id` is `pinned="right"` (already-pinned
+  data-table-header-menu.spec.ts). `id` is `pinned="end"` (already-pinned
   precedent for the menu's Unpin path) and the `#filter` slot now dispatches
   via `r-match`/`r-case`/`r-default` (Phase-11) instead of r-if/r-else-if.
   Adds ONE new imperative-handle button, `verb-toggleColumnVisibility`,
@@ -204,7 +204,7 @@
   columnVisibility: {},
   columnSizing: {},
   columnOrder: [],
-  columnPinning: { left: [], right: [] },
+  columnPinning: { start: [], end: [] },
 
   // ── Task 3: control-panel flags (NOT r-model slices — plain $data, driving
   // one-way DataTable props) ────────────────────────────────────────────────
@@ -387,7 +387,7 @@ $onMount(() => {
       r-model:columnPinning="$data.columnPinning"
       @cell-edit-commit="onCommit"
     >
-      <Column field="id"         header="#"         :sortable="true" :disableGrouping="true" pinned="right" />
+      <Column field="id"         header="#"         :sortable="true" :disableGrouping="true" pinned="end" />
       <Column field="customer"   header="Customer"  :sortable="true" :filterable="true" :editable="true" editor="custom" />
       <Column field="category"   header="Category"  :sortable="true" :filterable="true" :editable="true" editor="custom" />
       <Column field="amount"     header="Amount"    :sortable="true" :disableGrouping="true" :filterable="true" :editable="true" editor="custom" />
@@ -484,7 +484,7 @@ $onMount(() => {
       <button data-testid="verb-clearGrouping" @click="$refs.tbl.clearGrouping()">clearGrouping</button>
       <button data-testid="verb-setPage" @click="$refs.tbl.setPage(2)">setPage(2)</button>
       <button data-testid="verb-resetColumnSizing" @click="$refs.tbl.resetColumnSizing()">resetColumnSizing</button>
-      <button data-testid="verb-pinColumn" @click="$refs.tbl.pinColumn('customer','left')">pinColumn</button>
+      <button data-testid="verb-pinColumn" @click="$refs.tbl.pinColumn('customer','start')">pinColumn</button>
       <!-- Task 8 (72-07 behavioral spec): re-show a column hidden via the header
            ⋯ menu's "Hide column" item — the only colvis affordance this demo
            renders is the imperative $expose verb below (there is no dedicated

@@ -101,9 +101,9 @@ test('editing a Customer cell fires cellEditCommit', async ({ page }) => {
   await page.getByTestId('ctl-gridMode').selectOption('grid');
   // Resolved by COLUMN ID, never by index. This was `.locator('td').nth(3)`, justified by a
   // hand-counted visible order of [select, expand, id, customer, …] — and quick 260908-vcy
-  // invalidated that count: the demo declares `<Column field="id" … pinned="right">`, and now
+  // invalidated that count: the demo declares `<Column field="id" … pinned="end">`, and now
   // that the per-column `pinned` declaration actually seeds columnPinning, table-core's
-  // getVisibleCells() moves `id` to the right rail. The order became
+  // getVisibleCells() moves `id` to the end rail. The order became
   // [select, expand, customer, category, …], so `nth(3)` silently addressed CATEGORY while the
   // assertion below still demanded 'customer' — the exact index-drift failure phase 87-05's
   // deferred-items entry predicted when it deferred making `pinned` real. Body `<td>`s carry

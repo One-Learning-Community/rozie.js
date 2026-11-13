@@ -13,16 +13,11 @@
 // nothing on v9 — the stock autoResetPageIndex calls the static `table_resetPageIndex`
 // directly — and the stock version also skips the call when already on page 0.
 //
-// The override never turns the page, but it always re-writes the CURRENT page (read from the
-// table's fed state). That pagination write is a re-render tick several React / Solid paths
-// rely on (relocated-row focus, the column-virtual window, the header tab stop, editor focus
-// return all regress without it), so it fires on page 0 too.
-
-export interface PaginationState {
-  pageIndex: number
-  pageSize: number
-}
-
+// The override never turns the page. It re-writes the current page (page 0 included) whenever
+// data/sort/filter/grouping changed, reading the page from the table's fed state. That
+// pagination write is a re-render tick several React / Solid paths rely on (relocated-row
+// focus, the column-virtual window, the header tab stop, editor focus return all regress
+// without it).
 //
 // Only a real input change re-writes: the data, sorting, column filters, global filter or
 // grouping reference differs from the last re-write. table-core 9's grouped row model also
@@ -31,6 +26,11 @@ export interface PaginationState {
 // and schedules a reset. Re-writing on those would re-feed again, forever (React "Maximum
 // update depth exceeded", a hung Vue mount). The inputs checked are exactly the ones v8's
 // resets keyed on, so the re-writes match v8's.
+
+export interface PaginationState {
+  pageIndex: number
+  pageSize: number
+}
 
 const resetInputs = (table: any): unknown[] => {
   const a = table.atoms

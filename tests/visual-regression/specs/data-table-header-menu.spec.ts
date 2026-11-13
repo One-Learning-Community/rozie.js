@@ -109,13 +109,14 @@ for (const target of TARGETS) {
       let menu = await ensureMenuOpen();
       await menu.getByRole('menuitem', { name: 'Pin left' }).click();
       await expect.poll(async () => th.evaluate((el) => (el as HTMLElement).style.position)).toBe('sticky');
-      await expect.poll(async () => th.evaluate((el) => (el as HTMLElement).style.left)).not.toBe('');
+      // "Pin left" pins to the logical START (table-core 9): the offset is inset-inline-start.
+      await expect.poll(async () => th.evaluate((el) => (el as HTMLElement).style.insetInlineStart)).not.toBe('');
 
       menu = await ensureMenuOpen();
       await expect(menu.getByRole('menuitem', { name: 'Pin left' })).toHaveAttribute('aria-pressed', 'true');
       await menu.getByRole('menuitem', { name: 'Pin right' }).click();
       await expect.poll(async () => th.evaluate((el) => (el as HTMLElement).style.position)).toBe('sticky');
-      await expect.poll(async () => th.evaluate((el) => (el as HTMLElement).style.right)).not.toBe('');
+      await expect.poll(async () => th.evaluate((el) => (el as HTMLElement).style.insetInlineEnd)).not.toBe('');
 
       menu = await ensureMenuOpen();
       await expect(menu.getByRole('menuitem', { name: 'Pin right' })).toHaveAttribute('aria-pressed', 'true');

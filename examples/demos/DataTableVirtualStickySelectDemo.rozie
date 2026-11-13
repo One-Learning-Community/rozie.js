@@ -10,8 +10,8 @@
     - selectionMode="multiple" → a LEADING auto-injected checkbox column (.rdt-select-row)
       + a select-all header checkbox (.rdt-select-all) that goes :indeterminate on a partial
       selection (req-8 — selection survival + select-all indeterminate/count).
-    - r-model:columnPinning binding a left-pinned data column → the pinned column gets
-      position:sticky + a computed left offset so its cell stays put during scroll
+    - r-model:columnPinning binding a start-pinned data column → the pinned column gets
+      position:sticky + a computed inset-inline-start offset so its cell stays put during scroll
       (req-7 — pinned-column-offset-invariance, DOM-asserted).
 
   ~2,000 rows (enough that the selected/pinned cells scroll well out of the window and back,
@@ -46,7 +46,7 @@
   // Left-pin the "name" data column so the spec can prove the pinned cell's left offset is
   // invariant under horizontal/vertical scroll (req-7 pinned-column path). table-core's
   // ColumnPinningState shape.
-  pinning: { left: ['name'], right: [] },
+  pinning: { start: ['name'], end: [] },
 }
 </data>
 

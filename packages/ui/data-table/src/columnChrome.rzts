@@ -182,14 +182,18 @@ const hideableLeafColumns = () => allLeafColumns().filter((lc) => lc.hideable)
 // and not when the column has no action left (both pinning and hiding opted out).
 const columnHasMenu = (colId) => !$props.disableColumnMenu && (columnCanPin(colId) || columnCanHide(colId))
 
-// Pinning (req-11) — drive table-core's column.pin('left'|'right'|false) so the
+// Pinning (req-11) — drive table-core's column.pin('start'|'end'|false) so the
 // onColumnPinningChange funnel emits a fresh state. Sticky offsets read the live column
 // start/after positions (table-core computes them from the pinned column sizes).
+// columnPinSide() returns 'start' | 'end' | '' — '' (not table-core's `false`) for an unpinned
+// column, so the template's `columnPinSide(id) !== ''` gate puts `rdt-pinned` on pinned cells
+// only.
 const columnPinSide = (colId) => {
-  if (tick() < 0 || !table) return false
+  if (tick() < 0 || !table) return ''
   const col = table.getColumn(colId)
-  if (!col || !col.getIsPinned) return false
-  return col.getIsPinned()
+  if (!col || !col.getIsPinned) return ''
+  const side = col.getIsPinned()
+  return side === 'start' || side === 'end' ? side : ''
 }
 // NOTE: the event is stopped HERE (evt.stopPropagation()) rather than via a `.stop`
 // template modifier. The Angular emitter, hoisting a `.stop`-modified handler that
@@ -210,8 +214,11 @@ const alignStyle = (colId) => {
   const d = defFor(colId)
   return d && d.align ? 'text-align:' + d.align + ';' : ''
 }
-// Sticky inline style for a pinned header/cell — position:sticky + the computed left or
-// right offset. Returns '' (no sticky) for unpinned columns. Returned as a STRING (the
+// Sticky inline style for a pinned header/cell — position:sticky + the computed offset on the
+// LOGICAL inline edge: a start-pinned column gets `inset-inline-start` (table-core's
+// getStart('start')), an end-pinned one `inset-inline-end` (getAfter('end')). Under dir="rtl"
+// the start edge is the right edge, so the rail follows the writing direction. Returns ''
+// (no sticky) for unpinned columns. Returned as a STRING (the
 // :style binding is value-driven — never an eval'd attr).
 //
 // `zIndex` (phase 72 fix, default 1 — body <td> / filter-row <th> layer): an INLINE style
@@ -231,13 +238,13 @@ const pinStyle = (colId, zIndex = 1) => {
   const col = table.getColumn(colId)
   if (!col || !col.getIsPinned) return ''
   const side = col.getIsPinned()
-  if (side === 'left') {
-    const left = col.getStart ? col.getStart('left') : 0
-    return 'position:sticky;left:' + left + 'px;z-index:' + zIndex + ';'
+  if (side === 'start') {
+    const start = col.getStart ? col.getStart('start') : 0
+    return 'position:sticky;inset-inline-start:' + start + 'px;z-index:' + zIndex + ';'
   }
-  if (side === 'right') {
-    const right = col.getAfter ? col.getAfter('right') : 0
-    return 'position:sticky;right:' + right + 'px;z-index:' + zIndex + ';'
+  if (side === 'end') {
+    const end = col.getAfter ? col.getAfter('end') : 0
+    return 'position:sticky;inset-inline-end:' + end + 'px;z-index:' + zIndex + ';'
   }
   return ''
 }

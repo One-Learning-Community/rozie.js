@@ -302,7 +302,7 @@ for (const target of TARGETS) {
     // Windowing renders a small slice of the 2,000 rows.
     await expect.poll(async () => windowedRows(mount).count(), { timeout: 15_000 }).toBeGreaterThan(0);
 
-    // Capture the sticky thead top + the left offset of the left-pinned "name" cell BEFORE
+    // Capture the sticky thead top + the left offset of the start-pinned "name" cell BEFORE
     // scroll. (Settle the window first.)
     await scrollWindowTo(page, 0);
     const theadTop0 = await theadTop(page);
@@ -321,7 +321,7 @@ for (const target of TARGETS) {
       .poll(async () => theadTop(page), { timeout: 15_000 })
       .toBe(theadTop0);
 
-    // req-7 — the left-pinned "name" column cell's left offset is UNCHANGED (position:sticky
+    // req-7 — the start-pinned "name" column cell's left offset is UNCHANGED (position:sticky
     // + a computed left offset keeps it in place; it does not drift on scroll).
     await expect
       .poll(async () => pinnedCellLeft(page, 'name'), { timeout: 15_000 })
@@ -793,12 +793,12 @@ for (const target of TARGETS) {
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // SELECT-LEFTMOST-WHEN-PINNED (grouping/layout fix 260706-h2d) — the auto-injected select
-//   checkbox column stays the LEFTMOST body cell even when a consumer left-pins a DATA column.
-//   The DataTableVirtualStickySelect fixture binds r-model:columnPinning = { left: ['name'] }
+//   checkbox column stays the LEFTMOST body cell even when a consumer start-pins a DATA column.
+//   The DataTableVirtualStickySelect fixture binds r-model:columnPinning = { start: ['name'] }
 //   with selectionMode="multiple". Pre-fix the select column was a CENTER column (pinned:''),
-//   so the left-pinned `name` cell rendered to the LEFT of the checkbox (visible order:
+//   so the start-pinned `name` cell rendered to the LEFT of the checkbox (visible order:
 //   name, select, city, value → first [data-grid-cell] = name). effectiveColumnPinning() now
-//   prepends __rdt_select to columnPinning.left so table-core treats it as left-pinned and
+//   prepends __rdt_select to columnPinning.start so table-core treats it as start-pinned and
 //   getVisibleCells() leads with it (select, name, city, value → first cell = select).
 //
 //   RED pre-fix: the first body [data-grid-cell] has data-col="name".
@@ -806,7 +806,7 @@ for (const target of TARGETS) {
 //   data-col="__rdt_select").
 // ════════════════════════════════════════════════════════════════════════════════════
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-virtual [${target}]: select checkbox column is leftmost body cell even when a data column is pinned left`, async ({
+  runnerFor(target)(`data-table-virtual [${target}]: select checkbox column is leftmost body cell even when a data column is pinned to the start`, async ({
     page,
   }) => {
     await page.goto(`/?example=DataTableVirtualStickySelect&target=${target}`);
@@ -823,7 +823,7 @@ for (const target of TARGETS) {
     await expect.poll(async () => windowedRows(mount).count(), { timeout: 15_000 }).toBeGreaterThan(0);
 
     // The FIRST grid cell of the first windowed body row is the select checkbox column — it
-    // precedes the left-pinned `name` column. RED pre-fix: data-col="name".
+    // precedes the start-pinned `name` column. RED pre-fix: data-col="name".
     const firstRow = windowedRows(mount).first();
     const firstCell = firstRow.locator('[data-grid-cell]').first();
     await expect(firstCell).toHaveAttribute('data-col', '__rdt_select', { timeout: 15_000 });

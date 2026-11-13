@@ -5,11 +5,13 @@ import { RozieSlot, rozieAttr as __rozieAttr, rozieClass as __rozieClass, rozieD
 import { Popover } from '@rozie-ui/popover-angular';
 
 import { createLabelsResolver } from './helpers/labels';
+import { makePinLegacyWarner, normalizePinningState, normalizePinSide } from './helpers/pinSide';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
 import { callRowClass } from './helpers/rowClass';
+import { allRowsSelectedIn, someRowsSelectedIn } from './helpers/selectAll';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
@@ -509,9 +511,9 @@ interface EditorCtx {
                   <button type="button" class="rdt-col-menu-trigger" [attr.aria-label]="rozieAttr(labelsFor().columnOptions(headerLabel(wh.header.column.id)))">⋯</button>
                 </ng-template><ng-template #defaultSlot><div class="rdt-col-menu" role="menu">
                   @if (columnCanPin(wh.header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'left'" (click)="onPinColumn(wh.header.column.id, 'left', $event)">{{ rozieDisplay(labelsFor().pinStart) }}</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'start'" (click)="onPinColumn(wh.header.column.id, 'start', $event)">{{ rozieDisplay(labelsFor().pinStart) }}</button>
     }@if (columnCanPin(wh.header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'right'" (click)="onPinColumn(wh.header.column.id, 'right', $event)">{{ rozieDisplay(labelsFor().pinEnd) }}</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(wh.header.column.id) === 'end'" (click)="onPinColumn(wh.header.column.id, 'end', $event)">{{ rozieDisplay(labelsFor().pinEnd) }}</button>
     }@if (columnCanPin(wh.header.column.id)) {
     <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(wh.header.column.id)" (click)="onPinColumn(wh.header.column.id, false, $event)">{{ rozieDisplay(labelsFor().unpin) }}</button>
     }@if (columnCanPin(wh.header.column.id) && columnCanHide(wh.header.column.id)) {
@@ -780,9 +782,9 @@ interface EditorCtx {
                   <button type="button" class="rdt-col-menu-trigger" [attr.aria-label]="rozieAttr(labelsFor().columnOptions(headerLabel(header.column.id)))">⋯</button>
                 </ng-template><ng-template #defaultSlot><div class="rdt-col-menu" role="menu">
                   @if (columnCanPin(header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'left'" (click)="onPinColumn(header.column.id, 'left', $event)">{{ rozieDisplay(labelsFor().pinStart) }}</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'start'" (click)="onPinColumn(header.column.id, 'start', $event)">{{ rozieDisplay(labelsFor().pinStart) }}</button>
     }@if (columnCanPin(header.column.id)) {
-    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'right'" (click)="onPinColumn(header.column.id, 'right', $event)">{{ rozieDisplay(labelsFor().pinEnd) }}</button>
+    <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="columnPinSide(header.column.id) === 'end'" (click)="onPinColumn(header.column.id, 'end', $event)">{{ rozieDisplay(labelsFor().pinEnd) }}</button>
     }@if (columnCanPin(header.column.id)) {
     <button type="button" role="menuitem" class="rdt-col-menu-item" [attr.aria-pressed]="!columnPinSide(header.column.id)" (click)="onPinColumn(header.column.id, false, $event)">{{ rozieDisplay(labelsFor().unpin) }}</button>
     }@if (columnCanPin(header.column.id) && columnCanHide(header.column.id)) {
@@ -1204,19 +1206,21 @@ interface EditorCtx {
     .rozie-data-table .rdt-filter-row {
       background: var(--rdt-filter-row-bg, rgba(0, 0, 0, 0.015));
     }
-    .rozie-data-table .rdt-pinned {
+    .rozie-data-table .rdt-th,
+    .rozie-data-table .rdt-filter-cell,
+    .rozie-data-table .rdt-td {
       box-sizing: border-box;
     }
-    .rozie-data-table .rdt-td.rdt-pinned {
+    .rozie-data-table .rdt-td.rdt-td {
       background-color: var(--rdt-pinned-bg, #fff);
     }
-    .rozie-data-table .rdt-group-header > .rdt-td.rdt-pinned {
+    .rozie-data-table .rdt-group-header > .rdt-td.rdt-td {
       background: linear-gradient(var(--rdt-group-header-bg, rgba(0, 0, 0, 0.025)), var(--rdt-group-header-bg, rgba(0, 0, 0, 0.025))), var(--rdt-pinned-bg, #fff);
     }
-    .rozie-data-table .rdt-filter-cell.rdt-pinned {
+    .rozie-data-table .rdt-filter-cell.rdt-filter-cell {
       background: linear-gradient(var(--rdt-filter-row-bg, rgba(0, 0, 0, 0.015)), var(--rdt-filter-row-bg, rgba(0, 0, 0, 0.015))), var(--rdt-pinned-bg, #fff);
     }
-    .rozie-data-table .rdt-td.rdt-pinned.rdt-in-range {
+    .rozie-data-table .rdt-td.rdt-td.rdt-in-range {
       background: linear-gradient(var(--rdt-range-bg, rgba(37, 99, 235, 0.12)), var(--rdt-range-bg, rgba(37, 99, 235, 0.12))), var(--rdt-pinned-bg, #fff);
     }
     .rozie-data-table .rdt-filter-cell {
@@ -1476,7 +1480,7 @@ export class DataTable {
   dataChange = output<any[]>();
   data = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_data, this.dataChange, (() => [])(), { signal, computed, untracked });
   /**
-   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'left'` or `'right'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[left-pinned, center, right-pinned]`. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
+   * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'start'` or `'end'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[start-pinned, center, end-pinned]`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */
   columns = input<any[]>((() => [])());
   /**
@@ -1609,13 +1613,13 @@ export class DataTable {
   columnOrderChange = output<any[]>();
   columnOrder = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_columnOrder, this.columnOrderChange, (() => [])(), { signal, computed, untracked });
   /**
-   * `ColumnPinningState` — `{ left: string[], right: string[] }`. Pinned columns get `position: sticky` + computed offsets. Defaults to `{ left: [], right: [] }`. Two-way: fires `pin-change`.
+   * `ColumnPinningState` — `{ start: string[], end: string[] }`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Pinned columns get `position: sticky` + computed `inset-inline-start` / `inset-inline-end` offsets. Defaults to `{ start: [], end: [] }`. A pre-1.0 `{ left, right }` value is still accepted (read as `{ start, end }`) with a development-build deprecation warning, and stops working in 2.0; `pin-change` and the two-way value always use `{ start, end }`. Two-way: fires `pin-change`.
    */
   readonly __rozieModelIn_columnPinning = input<Record<string, any> | undefined>(undefined, { alias: 'columnPinning' });
   columnPinningChange = output<Record<string, any>>();
   columnPinning = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_columnPinning, this.columnPinningChange, (() => ({
-    left: [],
-    right: []
+    start: [],
+    end: []
   }))(), { signal, computed, untracked });
   /**
    * Pure-CSS sticky header: the `<thead>` sticks to the top of the scroll container.
@@ -1672,8 +1676,8 @@ export class DataTable {
   columnSizingDefault = signal({});
   columnOrderDefault = signal<any[]>([]);
   columnPinningDefault = signal({
-    left: [],
-    right: []
+    start: [],
+    end: []
   });
   columnSizingInfo = signal({
     startOffset: null,
@@ -1856,13 +1860,13 @@ export class DataTable {
     this.dataDefault.set(__data || []);
     // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE constructTable
     // reads currentState() below, so the first row model table-core builds is already correctly
-    // ordered (getVisibleCells() returns [left-pinned, center, right-pinned]) rather than
+    // ordered (getVisibleCells() returns [start-pinned, center, end-pinned]) rather than
     // re-ordering a render later. Covers the `:columns` config-array form, which is available
     // now; `<Column>` children register during mount and are covered by the re-feed watch's own
     // call. One-shot and self-latching — see seedColumnPinning() in stateAssembly.rzts.
     // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE constructTable
     // reads currentState() below, so the first row model table-core builds is already correctly
-    // ordered (getVisibleCells() returns [left-pinned, center, right-pinned]) rather than
+    // ordered (getVisibleCells() returns [start-pinned, center, end-pinned]) rather than
     // re-ordering a render later. Covers the `:columns` config-array form, which is available
     // now; `<Column>` children register during mount and are covered by the re-feed watch's own
     // call. One-shot and self-latching — see seedColumnPinning() in stateAssembly.rzts.
@@ -2176,7 +2180,7 @@ export class DataTable {
     // row virtual-core instance ONLY when rows are windowed; the scroll-element capture whenever
     // EITHER axis is windowed, since both axes observe the SAME .rdt-scroll element — D-03). Built
     // HERE (post-mount) so getScrollElement resolves the rendered .rdt-scroll div and
-    // getPrePaginationRowModel reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
+    // the pre-pagination row model (table-core's getPrePaginatedRowModel) reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
     // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
     // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
     // $onUnmount.
@@ -2190,7 +2194,7 @@ export class DataTable {
     // row virtual-core instance ONLY when rows are windowed; the scroll-element capture whenever
     // EITHER axis is windowed, since both axes observe the SAME .rdt-scroll element — D-03). Built
     // HERE (post-mount) so getScrollElement resolves the rendered .rdt-scroll div and
-    // getPrePaginationRowModel reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
+    // the pre-pagination row model (table-core's getPrePaginatedRowModel) reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
     // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
     // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
     // $onUnmount.
@@ -2664,6 +2668,14 @@ export class DataTable {
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
   resolveLabelsInput = createLabelsResolver();
   labelsFor = () => this.resolveLabelsInput(this.labels());
+  // Pre-1.0 physical pin input (`pinned="left"`, `pinColumn(id, 'right')`, a bound
+  // `{ left, right }` columnPinning) is mapped to the logical start/end and reported through this
+  // ONE per-instance warner, so a table logs the deprecation at most once (dev builds only).
+  pinLegacyWarn = makePinLegacyWarner(Object.create(null));
+  // pinningInput(): the consumer's columnPinning (bound prop, else the uncontrolled holder),
+  // normalized to table-core 9's `{ start, end }`. A legacy `{ left, right }` is accepted with the
+  // deprecation warning; an already-logical state comes back by reference.
+  pinningInput = (): any => normalizePinningState(this.columnPinning() != null ? this.columnPinning() : this.columnPinningDefault(), this.pinLegacyWarn);
   // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
   // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
   // the expanded auto-default below tracks the live grouping state on every target.
@@ -2673,42 +2685,42 @@ export class DataTable {
   // anything" reads; paired with !expandedTouched it gates the grouping auto-expand default.
   expandedIsEmpty = (v: any) => v !== true && typeof v === 'object' && Object.keys(v).length === 0;
   // effectiveColumnPinning(): the auto-injected select/expander chrome columns are a STRUCTURAL
-  // left-pinned rail — they ALWAYS lead the pinned-left group so the checkbox/chevron stay the
-  // leftmost body cells in EVERY case (fresh, pinned, AND grouped). Two forces would otherwise
+  // start-pinned rail — they ALWAYS lead the start-pinned group so the checkbox/chevron stay the
+  // first body cells in EVERY case (fresh, pinned, AND grouped). Two forces would otherwise
   // push a data column ahead of the checkbox:
-  //   1. Pinning — a consumer pinning `name` left makes it left-pinned; getVisibleCells() returns
-  //      [left-pinned, center, right-pinned], so an unpinned (center) checkbox renders AFTER it.
+  //   1. Pinning — a consumer pinning `name` to the start makes it start-pinned; getVisibleCells()
+  //      returns [start-pinned, center, end-pinned], so an unpinned (center) checkbox renders
+  //      AFTER it.
   //   2. Grouping — table-core's groupedColumnMode defaults to 'reorder', which moves a grouped
   //      column to the FRONT of the order, ahead of an unpinned center checkbox.
-  // Pinning the rail left beats BOTH: the left group always precedes the (grouped-reordered)
-  // center group. We prepend SELECT_COL_ID then EXPANDER_COL_ID (matching the tableColumns
-  // injection order [select, expander, ...userCols]) ahead of any consumer left-pins.
+  // Pinning the rail to the start beats BOTH: the start group always precedes the
+  // (grouped-reordered) center group. We prepend SELECT_COL_ID then EXPANDER_COL_ID (matching the
+  // tableColumns injection order [select, expander, ...userCols]) ahead of any consumer start-pins.
   // REQUIRES: the chrome column defs carry an explicit `size` (columnBuilders.rzts) — pinStyle's
-  // sticky offset is col.getStart('left') = Σ preceding pinned SIZES, so a size-less chrome column
-  // (table-core's 150px default) would inflate every real pinned column's `left` and overlap.
-  // The consumer's columnPinning model never sees these ids: writeColumnPinning() strips them
-  // on the way back out (writeFunnels.rzts). Note: this ALWAYS-pin makes the default (no-pin)
-  // checkbox a sticky-left rail — an intentional baseline change (VR/snapshot baselines drift).
+  // sticky offset is col.getStart('start') = Σ preceding pinned SIZES, so a size-less chrome
+  // column (table-core's 150px default) would inflate every real pinned column's offset and
+  // overlap. The consumer's columnPinning model never sees these ids: writeColumnPinning() strips
+  // them on the way back out (writeFunnels.rzts). Note: this ALWAYS-pin makes the default (no-pin)
+  // checkbox a sticky start rail — an intentional baseline change (VR/snapshot baselines drift).
   effectiveColumnPinning = (): any => {
-    const __columnPinning = this.columnPinning();
-    const base = __columnPinning != null ? __columnPinning : this.columnPinningDefault();
+    const base = this.pinningInput();
     const rail: string[] = [];
     if (this.selectionEnabled()) rail.push(this.SELECT_COL_ID);
     if (this.expandable() === true) rail.push(this.EXPANDER_COL_ID);
     if (rail.length === 0) return base;
-    const left = base && base.left ? base.left : [];
-    const deduped = left.filter((id: string) => id !== this.SELECT_COL_ID && id !== this.EXPANDER_COL_ID);
+    const deduped = base.start.filter((id: string) => id !== this.SELECT_COL_ID && id !== this.EXPANDER_COL_ID);
     return {
-      ...base,
-      left: rail.concat(deduped)
+      start: rail.concat(deduped),
+      end: base.end
     };
   };
-  // seedColumnPinning(): apply the per-column `pinned` declaration ('left' | 'right') — from the
+  // seedColumnPinning(): apply the per-column `pinned` declaration ('start' | 'end'; the legacy
+  // 'left' | 'right' map to them with the deprecation warning) — from the
   // `:columns` config array or a `<Column pinned="...">` child — as the INITIAL columnPinning
   // state, exactly once.
   //
   // Until now that field was carried onto every ColumnDef by columnBuilders.rzts and then read by
-  // nobody: `column.getIsPinned()` returned false for a column declared `pinned="left"`, so the
+  // nobody: `column.getIsPinned()` returned false for a column declared `pinned`, so the
   // documented per-column API was inert while `r-model:columnPinning` was the only mechanism that
   // actually pinned anything.
   //
@@ -2719,12 +2731,12 @@ export class DataTable {
   //      first call that saw any column at all was wrong, and Lit proved it: `<Column>` children
   //      register INCREMENTALLY there, one re-feed per child, so the first call sees only
   //      `name` — no pins declared yet — and a run-once latch would disable the seed
-  //      permanently before `amount pinned="right"` ever registered. The other five targets
+  //      permanently before `amount pinned="end"` ever registered. The other five targets
   //      batch all children into a single flush, which hid the race entirely. Once a seed HAS
   //      been applied the latch holds, so a subsequent interactive UNPIN is never re-seeded —
   //      which is the whole reason this is not folded into effectiveColumnPinning().
   //   2. ONLY WHEN NOTHING IS PINNED YET. Note this is NOT an `$props.columnPinning == null`
-  //      check: the prop carries `default: () => ({ left: [], right: [] })`, so it is never null
+  //      check: the prop carries `default: () => ({ start: [], end: [] })`, so it is never null
   //      and a bound-vs-unbound test is impossible here. The meaningful question is whether the
   //      consumer has actually expressed a pin — if they have, they own the slice and the
   //      per-column declaration must not fight it; if the state is empty, `pinned` IS the
@@ -2749,26 +2761,27 @@ export class DataTable {
     // Invariant 2: bail if the consumer already pinned something (either an initial bound value
     // or an interaction that beat us here). Read the same source order effectiveColumnPinning()
     // does, minus the chrome rail it injects on read — the rail is structural, not a consumer pin.
-    const live = this.columnPinning() != null ? this.columnPinning() : this.columnPinningDefault();
+    const live = this.pinningInput();
     const isRealPin = (id: string) => id !== this.SELECT_COL_ID && id !== this.EXPANDER_COL_ID;
-    const pinnedAlready = (live && live.left ? live.left : []).filter(isRealPin).length > 0 || (live && live.right ? live.right : []).filter(isRealPin).length > 0;
+    const pinnedAlready = live.start.filter(isRealPin).length > 0 || live.end.filter(isRealPin).length > 0;
     if (pinnedAlready) {
       this.pinSeedApplied = true;
       return;
     }
     const defs = this.columnDefs();
     if (!defs.length) return;
-    const left: string[] = [];
-    const right: string[] = [];
+    const start: string[] = [];
+    const end: string[] = [];
     for (let i = 0; i < defs.length; i++) {
       const def = defs[i];
       if (!def) continue;
-      if (def.pinned === 'left') left.push(def.id);else if (def.pinned === 'right') right.push(def.id);
+      const side = normalizePinSide(def.pinned, this.pinLegacyWarn);
+      if (side === 'start') start.push(def.id);else if (side === 'end') end.push(def.id);
     }
     // Invariant 1: no declared pins in the column set we can currently SEE is not evidence there
     // are none — on Lit the set is still filling in. Leave the latch down and try again on the
     // next re-feed; the only exits are "seeded" (below) and "consumer already pinned" (above).
-    if (!left.length && !right.length) return;
+    if (!start.length && !end.length) return;
     this.pinSeedApplied = true;
     // Nothing was pinned (invariant 2 above), so this is a plain assignment, not a merge — the
     // only ids that could be in `live` are the structural chrome rail, which must never be
@@ -2776,17 +2789,17 @@ export class DataTable {
     // binding modes observe the pinning that is actually in effect; deliberately does NOT route
     // through writeColumnPinning(), whose job is to emit `pin-change` for real user actions.
     // Annotated `any` for the same reason currentState() is (see its comment below): the
-    // uncontrolled holder's initial value is the empty literal `{ left: [], right: [] }`, so the
-    // emitted per-target state holder infers `{ left: never[]; right: never[] }` and a genuinely
-    // populated `{ left: string[]; right: string[] }` will not assign to it under the strict
+    // uncontrolled holder's initial value is the empty literal `{ start: [], end: [] }`, so the
+    // emitted per-target state holder infers `{ start: never[]; end: never[] }` and a genuinely
+    // populated `{ start: string[]; end: string[] }` will not assign to it under the strict
     // bundled-leaf tsc (react TS2345 on setColumnPinningDefault, solid TS2769, lit TS2322 — one
     // per target, all the same never[] inference). The runtime shape is correct; this is the
     // established idiom here rather than widening three per-leaf strict baselines for it.
     // writeColumnPinning() never hits this because its payload flows through `strip()`, which
     // returns `any[]`.
     const seeded: any = {
-      left,
-      right
+      start,
+      end
     };
     this.columnPinningDefault.set(seeded);
     this.columnPinning.set(seeded);
@@ -3112,11 +3125,11 @@ export class DataTable {
         isExpanderColumn: true,
         pinned: '',
         width: '',
-        // Explicit narrow size so table-core's getSize()/getStart('left') match the RENDERED
+        // Explicit narrow size so table-core's getSize()/getStart('start') match the RENDERED
         // width. Without it table-core assumes its 150px default, which is fine for an UNPINNED
         // chrome column (a CSS `width:1%` trick shrinks it visually) but breaks the moment the
-        // column joins the left-pinned rail: pinStyle's sticky offset is Σ preceding pinned
-        // SIZES, so a phantom 150px would push every real pinned column ~150px too far right and
+        // column joins the start-pinned rail: pinStyle's sticky offset is Σ preceding pinned
+        // SIZES, so a phantom 150px would push every real pinned column ~150px too far in and
         // overlap. Keep this in sync with the `--rdt-expander-col-width` CSS default (40px).
         size: 40
       };
@@ -3131,8 +3144,8 @@ export class DataTable {
         isSelectColumn: true,
         pinned: '',
         width: '',
-        // Explicit narrow size so table-core's sticky-offset math (getStart('left')) matches the
-        // rendered checkbox width once this column joins the left-pinned rail — see the expander
+        // Explicit narrow size so table-core's sticky-offset math (getStart('start')) matches the
+        // rendered checkbox width once this column joins the start-pinned rail — see the expander
         // note above. Keep in sync with the `--rdt-select-col-width` CSS default (44px).
         size: 44
       };
@@ -3276,20 +3289,19 @@ export class DataTable {
     this.programmatic--;
   };
   // ── columnPinning slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ─────
-  // table-core hands ColumnPinningState = { left: string[], right: string[] }; write a
-  // FRESH object (never in-place push into left/right) + fire `pin-change` REGARDLESS of
+  // table-core hands ColumnPinningState = { start: string[], end: string[] }; write a
+  // FRESH object (never in-place push into start/end) + fire `pin-change` REGARDLESS of
   // binding.
   writeColumnPinning = (next: any) => {
     if (this.programmatic) return;
     // effectiveColumnPinning() forces the auto-injected chrome ids (select/expander) into the
-    // table-core `left` rail, so table-core hands them back here on every pin change. Strip them
+    // table-core `start` rail, so table-core hands them back here on every pin change. Strip them
     // before persisting: the CONSUMER's columnPinning model + the pin-change event must reflect
     // only their own columns, never our internal rail ids (which re-inject each render anyway).
     const strip = (ids: any) => (ids || []).filter((id: any) => id !== this.SELECT_COL_ID && id !== this.EXPANDER_COL_ID);
     const clean = {
-      ...next,
-      left: strip(next && next.left),
-      right: strip(next && next.right)
+      start: strip(next && next.start),
+      end: strip(next && next.end)
     };
     this.programmatic++;
     this.columnPinningDefault.set(clean);
@@ -5230,14 +5242,18 @@ export class DataTable {
   // Whether a header renders its ⋯ menu trigger: not when the table sets disableColumnMenu,
   // and not when the column has no action left (both pinning and hiding opted out).
   columnHasMenu = (colId: any) => !this.disableColumnMenu() && (this.columnCanPin(colId) || this.columnCanHide(colId));
-  // Pinning (req-11) — drive table-core's column.pin('left'|'right'|false) so the
+  // Pinning (req-11) — drive table-core's column.pin('start'|'end'|false) so the
   // onColumnPinningChange funnel emits a fresh state. Sticky offsets read the live column
   // start/after positions (table-core computes them from the pinned column sizes).
+  // columnPinSide() returns 'start' | 'end' | '' — '' (not table-core's `false`) for an unpinned
+  // column, so the template's `columnPinSide(id) !== ''` gate puts `rdt-pinned` on pinned cells
+  // only.
   columnPinSide = (colId: any) => {
-    if (this.tick() < 0 || !this.table) return false;
+    if (this.tick() < 0 || !this.table) return '';
     const col = this.table.getColumn(colId);
-    if (!col || !col.getIsPinned) return false;
-    return col.getIsPinned();
+    if (!col || !col.getIsPinned) return '';
+    const side = col.getIsPinned();
+    return side === 'start' || side === 'end' ? side : '';
   };
   // NOTE: the event is stopped HERE (evt.stopPropagation()) rather than via a `.stop`
   // template modifier. The Angular emitter, hoisting a `.stop`-modified handler that
@@ -5258,8 +5274,11 @@ export class DataTable {
     const d = this.defFor(colId);
     return d && d.align ? 'text-align:' + d.align + ';' : '';
   };
-  // Sticky inline style for a pinned header/cell — position:sticky + the computed left or
-  // right offset. Returns '' (no sticky) for unpinned columns. Returned as a STRING (the
+  // Sticky inline style for a pinned header/cell — position:sticky + the computed offset on the
+  // LOGICAL inline edge: a start-pinned column gets `inset-inline-start` (table-core's
+  // getStart('start')), an end-pinned one `inset-inline-end` (getAfter('end')). Under dir="rtl"
+  // the start edge is the right edge, so the rail follows the writing direction. Returns ''
+  // (no sticky) for unpinned columns. Returned as a STRING (the
   // :style binding is value-driven — never an eval'd attr).
   //
   // `zIndex` (phase 72 fix, default 1 — body <td> / filter-row <th> layer): an INLINE style
@@ -5279,13 +5298,13 @@ export class DataTable {
     const col = this.table.getColumn(colId);
     if (!col || !col.getIsPinned) return '';
     const side = col.getIsPinned();
-    if (side === 'left') {
-      const left = col.getStart ? col.getStart('left') : 0;
-      return 'position:sticky;left:' + left + 'px;z-index:' + zIndex + ';';
+    if (side === 'start') {
+      const start = col.getStart ? col.getStart('start') : 0;
+      return 'position:sticky;inset-inline-start:' + start + 'px;z-index:' + zIndex + ';';
     }
-    if (side === 'right') {
-      const right = col.getAfter ? col.getAfter('right') : 0;
-      return 'position:sticky;right:' + right + 'px;z-index:' + zIndex + ';';
+    if (side === 'end') {
+      const end = col.getAfter ? col.getAfter('end') : 0;
+      return 'position:sticky;inset-inline-end:' + end + 'px;z-index:' + zIndex + ';';
     }
     return '';
   };
@@ -5618,10 +5637,17 @@ export class DataTable {
   };
   // select-all header state (D-06: scopes to all filtered rows = TanStack default).
   // `!!`-coerced booleans (the listbox aria lesson — never a bound rozieAttr string).
-  isAllRowsSelected = () => !!(this.tick() >= 0 && this.table && this.table.getIsAllRowsSelected());
+  // Reads the LIVE controlled selection (currentState().rowSelection), like rowIsSelected below,
+  // not table-core's atom: the atom only catches up after the re-feed, which on React can land
+  // after the last re-render, leaving the controlled header checkbox stale (all loaded rows
+  // selected, box unchecked — the lazy table). allRowsSelectedIn mirrors table-core 9's
+  // getIsAllRowsSelected() over the same filtered rows.
+  isAllRowsSelected = () => !!(this.tick() >= 0 && this.table && allRowsSelectedIn(this.table.getFilteredRowModel().flatRows, this.currentState().rowSelection, this.table));
   // Some-but-not-all (the checkbox's `indeterminate`). table-core 9's getIsSomeRowsSelected() is
-  // "at least one", true when all are selected too, so exclude the all-selected case here.
-  isSomeRowsSelected = () => !!(this.tick() >= 0 && this.table && this.table.getIsSomeRowsSelected() && !this.table.getIsAllRowsSelected());
+  // "at least one", true when all are selected too, so exclude the all-selected case here. Same
+  // live source as isAllRowsSelected (someRowsSelectedIn mirrors getIsSomeRowsSelected()), so a
+  // clear-all never leaves the box indeterminate while table-core's atom catches up.
+  isSomeRowsSelected = () => !!(this.tick() >= 0 && this.table && someRowsSelectedIn(this.currentState().rowSelection) && !this.isAllRowsSelected());
   onToggleAllRows = (evt: any) => {
     if (!this.table) return;
     this.table.toggleAllRowsSelected(!!(evt && evt.target && evt.target.checked));
@@ -5735,11 +5761,14 @@ export class DataTable {
     if (this.table) this.table.resetColumnSizing(true);
   };
   // pinColumn: the verb that drives column.pin; distinct from the template handler
-  // onPinColumn (no shadow — the deferred-items finding #4 collision check).
-  pinColumn: (columnId: string, side: 'left' | 'right' | false) => void = (columnId: any, side: any) => {
+  // onPinColumn (no shadow — the deferred-items finding #4 collision check). `side` is
+  // 'start' | 'end' | false; the legacy 'left' | 'right' map to them with the once-per-table
+  // deprecation warning. Normalizing is load-bearing: table-core 9's column.pin() treats any
+  // value other than 'start'/'end' as UNPIN, so a raw 'left' would silently unpin.
+  pinColumn: (columnId: string, side: 'start' | 'end' | 'left' | 'right' | false) => void = (columnId: any, side: any) => {
     if (this.table) {
       const c = this.table.getColumn(columnId);
-      if (c && c.pin) c.pin(side);
+      if (c && c.pin) c.pin(normalizePinSide(side, this.pinLegacyWarn));
     }
   };
   // getRowIndexRelativeToPage(absRow?) — C1 (phase 63 wave-6) converter: an ABSOLUTE display-order

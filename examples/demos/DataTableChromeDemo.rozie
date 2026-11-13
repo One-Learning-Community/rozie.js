@@ -98,7 +98,7 @@ const onCustomSearch = (apply, evt) => {
     <span data-testid="search-count">{{ $data.searchCount }}</span>
     <span data-testid="last-search">{{ $data.lastSearch }}</span>
     <button data-testid="ctl-sizes-b" @click="$data.sizes = [15, 30]">pageSizeOptions [15, 30]</button>
-    <button data-testid="verb-pin-score" @click="$refs.tbl.pinColumn('score', 'left')">pinColumn(score)</button>
+    <button data-testid="verb-pin-score" @click="$refs.tbl.pinColumn('score', 'start')">pinColumn(score)</button>
     <button data-testid="verb-hide-score" @click="$refs.tbl.toggleColumnVisibility('score')">toggleColumnVisibility(score)</button>
   </div>
   <DataTable

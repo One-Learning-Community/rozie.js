@@ -9,7 +9,7 @@
     two-way bound to $data; the imperative handle is wired to driver buttons:
       * `hide-city`     → toggleColumnVisibility('city') → City drops from header+body
       * `reorder`       → setColumnOrder(['score','name','city']) → Score moves first
-      * `pin-name`      → pinColumn('name','left') → Name sticks (position:sticky)
+      * `pin-name`      → pinColumn('name','start') → Name sticks (position:sticky)
     A `readout-cols` shows the live visible-column count.
   - data-table.spec.ts ("column-mgmt" cases): clicking hide-city drops the City
     [role=columnheader] (header count -1) + its body cells; clicking the visibility
@@ -20,7 +20,7 @@
 
   The visibility menu is a native <details>/<summary> disclosure with one checkbox
   per leaf column (keyboard-reachable). The pin control is three native buttons
-  (left/unpin/right) with aria-pressed. The resize handle is a native button at the
+  (start/unpin/end) with aria-pressed. The resize handle is a native button at the
   column's trailing edge (table-core owns the drag gesture state).
 -->
 
@@ -38,7 +38,7 @@
   columnVisibility: {},
   columnSizing: {},
   columnOrder: [],
-  columnPinning: { left: [], right: [] },
+  columnPinning: { start: [], end: [] },
   rows: [
     { id: 1, name: 'Alpha', city: 'Paris',  score: 41 },
     { id: 2, name: 'Beta',  city: 'Berlin', score: 92 },
@@ -55,7 +55,7 @@
 // reference; reading the ref live in the handler always resolves the current handle.
 const hideCity = () => { const api = $refs.dt; if (api && api.toggleColumnVisibility) api.toggleColumnVisibility('city') }
 const reorderCols = () => { const api = $refs.dt; if (api && api.applyColumnOrder) api.applyColumnOrder(['score', 'name', 'city']) }
-const pinName = () => { const api = $refs.dt; if (api && api.pinColumn) api.pinColumn('name', 'left') }
+const pinName = () => { const api = $refs.dt; if (api && api.pinColumn) api.pinColumn('name', 'start') }
 const resetSizing = () => { const api = $refs.dt; if (api && api.resetColumnSizing) api.resetColumnSizing() }
 </script>
 

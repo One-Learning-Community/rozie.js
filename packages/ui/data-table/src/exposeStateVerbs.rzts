@@ -31,9 +31,12 @@ const toggleColumnVisibility = (columnId) => {
 const applyColumnOrder = (order) => { if (table) table.setColumnOrder(order) }
 const resetColumnSizing = () => { if (table) table.resetColumnSizing(true) }
 // pinColumn: the verb that drives column.pin; distinct from the template handler
-// onPinColumn (no shadow — the deferred-items finding #4 collision check).
+// onPinColumn (no shadow — the deferred-items finding #4 collision check). `side` is
+// 'start' | 'end' | false; the legacy 'left' | 'right' map to them with the once-per-table
+// deprecation warning. Normalizing is load-bearing: table-core 9's column.pin() treats any
+// value other than 'start'/'end' as UNPIN, so a raw 'left' would silently unpin.
 const pinColumn = (columnId, side) => {
-  if (table) { const c = table.getColumn(columnId); if (c && c.pin) c.pin(side) }
+  if (table) { const c = table.getColumn(columnId); if (c && c.pin) c.pin(normalizePinSide(side, pinLegacyWarn)) }
 }
 // getRowIndexRelativeToPage(absRow?) — C1 (phase 63 wave-6) converter: an ABSOLUTE display-order
 // index (the focusCell/getActiveCell/active-cell-change space) → the PAGE-RELATIVE index. Mirrors

@@ -3,26 +3,41 @@
   declaration is a REAL initial columnPinning seed (quick 260908-vcy).
 
   Before this, `pinned` was carried onto every ColumnDef by columnBuilders.rzts and read by
-  nobody: `column.getIsPinned()` returned false for a column declared `pinned="left"`, so the
+  nobody: `column.getIsPinned()` returned false for a column declared `pinned`, so the
   documented per-column API was inert and `r-model:columnPinning` was the only mechanism that
   actually pinned anything. seedColumnPinning() (stateAssembly.rzts) applies the declaration
   once, as initial state.
 
-  THREE mounts, one per contract:
+  FOUR mounts, one per contract:
 
-    - #seed-declarative — `<Column pinned="right">` (the children form). `amount` must render
-      LAST with `position: sticky; right: 0`. This is the entry point that registers DURING
+    - #seed-declarative — `<Column pinned="end">` (the children form). `amount` must render
+      LAST with `position: sticky; inset-inline-end: 0`. This is the entry point that registers DURING
       mount, so it exercises the re-feed-watch call rather than the $onMount one.
 
-    - #seed-config — the `:columns` config-array form with `pinned: 'left'`. `amount` must
-      render FIRST with `position: sticky; left: 0` — table-core's getVisibleCells() returns
-      [left-pinned, center, right-pinned], so a genuine pin REORDERS the column. This mount is
+    - #seed-config — the `:columns` config-array form with `pinned: 'start'`. `amount` must
+      render FIRST with `position: sticky; inset-inline-start: 0` — table-core's
+      getVisibleCells() returns [start-pinned, center, end-pinned], so a genuine pin REORDERS
+      the column. This mount is
       also the one-shot proof: clicking `unpin-amount` unpins it, and the column must STAY
       unpinned (the seed must not re-apply on the re-feed that follows).
 
     - #seed-preempted — the consumer binds `r-model:columnPinning` with `name` already pinned
-      left AND declares `pinned="right"` on `amount`. The consumer's pin wins outright and the
+      to the start AND declares `pinned="end"` on `amount`. The consumer's pin wins outright and the
       declaration is ignored, because a consumer who has expressed a pin owns the slice.
+
+    - #seed-legacy — the pre-1.0 physical `<Column pinned="left">`. Still accepted as input:
+      it pins `amount` to the START rail (reordered first), with a dev-only deprecation
+      warning. Physical `left`/`right` stop working in 2.0.
+
+    - #legacy-controlled — a CONTROLLED legacy `r-model:columnPinning` seeded `{ left: ['name'] }`
+      (read as start), then replaced with `{ left: ['status'] }` by `legacy-ctl-update` (a later
+      legacy update), then `legacy-ctl-pin-right` calls `pinColumn('amount', 'right')`. The
+      `pin-change` payload and the written-back model must be `{ start, end }`.
+    - #legacy-config — the legacy `:columns` form `pinned: 'right'` (read as end).
+    - #unpinned-geometry — no pins, no selection, three columns declared `width="120"`, in a
+      `width: max-content` wrapper so the table takes its declared widths instead of
+      stretching to the container. An UNPINNED cell must be border-box and render at its
+      declared 120px, exactly as the published releases rendered every cell.
 
   The pin readouts expose the live two-way model so a spec can assert the seed reached the
   consumer's own binding, not just the DOM.
@@ -44,22 +59,31 @@
     { id: 2, name: 'Beta',    status: 'pending',  amount: 4250 },
     { id: 3, name: 'Gamma',   status: 'inactive', amount: 875 },
   ],
-  // Config-array form declaring a LEFT pin on the last-declared column, so a working seed is
+  // Config-array form declaring a START pin on the last-declared column, so a working seed is
   // visible as a REORDER (amount moves to the front), not merely as a style change.
   configColumns: [
     { field: 'name',   header: 'Name'   },
     { field: 'status', header: 'Status' },
-    { field: 'amount', header: 'Amount', pinned: 'left' },
+    { field: 'amount', header: 'Amount', pinned: 'start' },
   ],
   // Same columns, but the consumer pre-pins `name` themselves — the seed must stand down.
   preemptedColumns: [
     { field: 'name',   header: 'Name'   },
     { field: 'status', header: 'Status' },
-    { field: 'amount', header: 'Amount', pinned: 'right' },
+    { field: 'amount', header: 'Amount', pinned: 'end' },
   ],
   // Two-way sinks so the specs can read what the component pushed back to the consumer.
-  configPinning: { left: [], right: [] },
-  preemptedPinning: { left: ['name'], right: [] },
+  configPinning: { start: [], end: [] },
+  preemptedPinning: { start: ['name'], end: [] },
+  legacyPinning: { start: [], end: [] },
+  // Legacy CONTROLLED value (pre-1.0 physical keys) and the last pin-change payload.
+  legacyCtlPinning: { left: ['name'], right: [] },
+  legacyPinChange: '',
+  legacyConfigColumns: [
+    { field: 'name',   header: 'Name'   },
+    { field: 'status', header: 'Status' },
+    { field: 'amount', header: 'Amount', pinned: 'right' },
+  ],
 }
 </data>
 
@@ -67,9 +91,24 @@
 // Unpin everything on the config mount. The point is not the unpin itself but what must NOT
 // happen afterwards: the write re-feeds, seedColumnPinning() is called again, and its latch
 // has to keep the column unpinned rather than re-seeding it from the still-present
-// `pinned: 'left'` declaration.
+// `pinned: 'start'` declaration.
 const unpinAmount = () => {
-  $data.configPinning = { left: [], right: [] }
+  $data.configPinning = { start: [], end: [] }
+}
+// A later legacy update of the controlled value: still physical keys, still accepted.
+const updateLegacyCtl = () => {
+  $data.legacyCtlPinning = { left: ['status'], right: [] }
+}
+// Called from <script>, not inline in the template: on Angular an inline `$refs.legacyCtl…`
+// in the SAME template scope as `ref="legacyCtl"` resolves to Angular's local template
+// variable (`#legacyCtl`, the component instance) instead of the viewChild signal, and calling
+// it throws. Script code reads the viewChild member. (Emitter finding, reported separately.)
+const pinAmountRight = () => {
+  const api = $refs.legacyCtl
+  if (api && api.pinColumn) api.pinColumn('amount', 'right')
+}
+const onLegacyPinChange = (payload) => {
+  $data.legacyPinChange = JSON.stringify(payload)
 }
 </script>
 
@@ -77,19 +116,19 @@ const unpinAmount = () => {
 <div class="dt-demo">
   <h3>DataTable — per-column pinned as an initial pin seed</h3>
 
-  <!-- ─── <Column pinned="right"> (children form) ─── -->
+  <!-- ─── <Column pinned="end"> (children form) ─── -->
   <section data-testid="seed-declarative">
-    <h4>&lt;Column pinned="right"&gt;</h4>
+    <h4>&lt;Column pinned="end"&gt;</h4>
     <DataTable :data="$data.rows">
       <Column field="name"   header="Name" />
       <Column field="status" header="Status" />
-      <Column field="amount" header="Amount" pinned="right" />
+      <Column field="amount" header="Amount" pinned="end" />
     </DataTable>
   </section>
 
-  <!-- ─── :columns config array with pinned:'left' + the one-shot unpin probe ─── -->
+  <!-- ─── :columns config array with pinned:'start' + the one-shot unpin probe ─── -->
   <section data-testid="seed-config">
-    <h4>:columns pinned left</h4>
+    <h4>:columns pinned start</h4>
     <DataTable
       :data="$data.rows"
       :columns="$data.configColumns"
@@ -109,6 +148,52 @@ const unpinAmount = () => {
     />
     <code data-testid="preempted-pinning">{{ JSON.stringify($data.preemptedPinning) }}</code>
   </section>
+
+  <!-- ─── legacy CONTROLLED { left } value + pinColumn(id, 'right') ─── -->
+  <section data-testid="legacy-controlled">
+    <h4>legacy controlled columnPinning + pinColumn('amount', 'right')</h4>
+    <DataTable
+      ref="legacyCtl"
+      :data="$data.rows"
+      r-model:columnPinning="$data.legacyCtlPinning"
+      @pin-change="onLegacyPinChange($event)"
+    >
+      <Column field="name"   header="Name" />
+      <Column field="status" header="Status" />
+      <Column field="amount" header="Amount" />
+    </DataTable>
+    <button type="button" data-testid="legacy-ctl-update" @click="updateLegacyCtl()">Legacy update</button>
+    <button type="button" data-testid="legacy-ctl-pin-right" @click="pinAmountRight()">pinColumn right</button>
+    <code data-testid="legacy-ctl-pinning">{{ JSON.stringify($data.legacyCtlPinning) }}</code>
+    <code data-testid="legacy-pin-change">{{ $data.legacyPinChange }}</code>
+  </section>
+
+  <!-- ─── legacy :columns pinned:'right' ─── -->
+  <section data-testid="legacy-config">
+    <h4>legacy :columns pinned right</h4>
+    <DataTable :data="$data.rows" :columns="$data.legacyConfigColumns" />
+  </section>
+
+  <!-- ─── unpinned geometry: border-box, rendered width == declared width ─── -->
+  <section data-testid="unpinned-geometry" class="dt-max-content">
+    <h4>unpinned columns, width="120"</h4>
+    <DataTable :data="$data.rows">
+      <Column field="name"   header="Name"   width="120" />
+      <Column field="status" header="Status" width="120" />
+      <Column field="amount" header="Amount" width="120" />
+    </DataTable>
+  </section>
+
+  <!-- ─── legacy physical pinned="left" (accepted with a dev-only warning) ─── -->
+  <section data-testid="seed-legacy">
+    <h4>legacy &lt;Column pinned="left"&gt;</h4>
+    <DataTable :data="$data.rows" r-model:columnPinning="$data.legacyPinning">
+      <Column field="name"   header="Name" />
+      <Column field="status" header="Status" />
+      <Column field="amount" header="Amount" pinned="left" />
+    </DataTable>
+    <code data-testid="legacy-pinning">{{ JSON.stringify($data.legacyPinning) }}</code>
+  </section>
 </div>
 </template>
 
@@ -123,6 +208,9 @@ const unpinAmount = () => {
   margin: 0.75rem 0 0.25rem;
   font-size: 0.85rem;
   font-weight: 600;
+}
+.dt-max-content {
+  width: max-content;
 }
 .dt-demo code {
   display: block;

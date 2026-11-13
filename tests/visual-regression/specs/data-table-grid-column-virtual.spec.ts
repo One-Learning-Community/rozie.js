@@ -178,12 +178,13 @@ async function scrollGridTo(page: Page, left: number): Promise<number> {
   }, left);
 }
 
-/** `getComputedStyle(el).left` (a pixel string, e.g. "40px") for the FIRST element matching
- *  `selector` within the grid table (shadow-piercing), or null when no such element exists. */
+/** `getComputedStyle(el).insetInlineStart` (a pixel string, e.g. "40px") for the FIRST element
+ *  matching `selector` within the grid table (shadow-piercing), or null when no such element
+ *  exists. A start-pinned cell's sticky offset is the logical inset-inline-start. */
 async function computedLeftFor(page: Page, selector: string): Promise<string | null> {
   return page.evaluate((sel) => {
     const el = (window as unknown as { __findWithinGridTable: (s: string) => Element | null }).__findWithinGridTable(sel) as HTMLElement | null;
-    return el ? getComputedStyle(el).left : null;
+    return el ? getComputedStyle(el).insetInlineStart : null;
   }, selector);
 }
 
@@ -627,8 +628,8 @@ for (const target of TARGETS) {
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
 // D-11 — a pinned column's filter cell, header cell, and body cell all agree on the SAME
-// sticky `left` offset (all three read pinStyle(), which computes off table-core's LIVE
-// getStart('left') over the full column set — unaffected by the window). Checked under a
+// sticky `inset-inline-start` offset (all three read pinStyle(), which computes off
+// table-core's LIVE getStart('start') over the full column set — unaffected by the window). Checked under a
 // right-scrolled window (not just at rest) to prove the offset tracks the live pin state,
 // not a stale value baked in before the window moved.
 // ═══════════════════════════════════════════════════════════════════════════════════════

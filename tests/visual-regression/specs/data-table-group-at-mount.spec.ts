@@ -102,7 +102,7 @@ for (const target of TARGETS) {
       await expect(table.getByTestId('at-mount-detail')).toHaveText('Detail Apple');
     });
 
-    runnerFor(target)('columnPinning {left:[qty]} at mount pins qty first', async ({ page }) => {
+    runnerFor(target)('columnPinning {start:[qty]} at mount pins qty first', async ({ page }) => {
       const table = page.getByTestId('rozie-mount').getByTestId('pinning-bound');
       const firstRowCells = table.locator('tbody tr.rdt-tr').first().locator('td[data-col]');
       await expect(firstRowCells).toHaveCount(2, { timeout: 15_000 });

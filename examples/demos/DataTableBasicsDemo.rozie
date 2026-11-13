@@ -39,7 +39,7 @@
     { id: 6, name: 'Zeta', status: 'ok', amount: 220 },
   ],
   cols: [
-    { id: 'name', header: 'Name', pinned: 'left' },
+    { id: 'name', header: 'Name', pinned: 'start' },
     { id: 'status', header: 'Status' },
     { id: 'amount', header: 'Amount', align: 'end', minWidth: 80, maxWidth: 160, width: 120 },
   ],

@@ -59,9 +59,9 @@
   rows: [],
   colCount: 0,
   rowCount: 0,
-  // D-10's mandatory pinned-column case (mount A): a genuine left-pin, bound via the
+  // D-10's mandatory pinned-column case (mount A): a genuine start-pin, bound via the
   // ESTABLISHED r-model:columnPinning mechanism (DataTableVirtualStickySelectDemo.rozie's own
-  // precedent) — NOT the per-column `<Column pinned="left">` / `:columns` config-array
+  // precedent) — NOT the per-column `<Column pinned="start">` / `:columns` config-array
   // `pinned` field, which columnBuilders.rzts carries onto every ColumnDef but which no
   // consumer ever applies to table-core's REAL columnPinning STATE (confirmed empirically
   // this session: declaring it there silently renders the column UNPINNED). That is a
@@ -69,10 +69,10 @@
   // making the config-level field actually take effect changes pin-derived column ORDER for
   // every OTHER existing consumer that already declares `pinned` (getVisibleCells() sorts
   // pinned columns to the front/back of the array), and one such consumer
-  // (DataTableSuperDemo.rozie's `id` column, `pinned="right"`) is exercised by
+  // (DataTableSuperDemo.rozie's `id` column, `pinned="end"`) is exercised by
   // data-table-super.spec.ts / data-table-header-menu.spec.ts with index-based cell
   // selectors that assume today's (broken) no-op — a blast radius well outside this plan.
-  colPinning: { left: ['col0'], right: [] },
+  colPinning: { start: ['col0'], end: [] },
   // Content-driven auto-measure opt-in (Phase 87 D-02) — inert until 87-06/87-07 wire the
   // running-mean estimator; bound on mount (B) so later plans' specs can drive this same
   // fixture. Toggling it here has no observable effect in THIS plan (D-02 is inert).

@@ -87,6 +87,34 @@ async function activeCellCoords(
   });
 }
 
+// table-core 9 pins to the LOGICAL start/end. The demo's `name` column is `pinned="start"`; under
+// dir=rtl the start edge is the RIGHT edge, so its sticky offset must resolve to `right: 0px`
+// (a physical `left` offset would pin it to the wrong side). Read from the computed style, with
+// `inset-inline-start` declared in the cell's inline style, on the header and a body cell.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-rtl [${target}]: a start-pinned column sticks to the RIGHT edge under dir=rtl`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableGridRtl&target=${target}`);
+    const gridContainer = page.getByTestId('rozie-mount').getByTestId('rtl-table');
+    await expect(gridContainer.locator('table[role="grid"]')).toBeVisible({ timeout: 15_000 });
+    for (const sel of ['thead th[data-col="name"]', 'tbody td[data-col="name"]']) {
+      const cell = gridContainer.locator(sel).first();
+      await expect
+        .poll(async () => cell.evaluate((el) => {
+          const cs = getComputedStyle(el);
+          return {
+            position: cs.position,
+            right: cs.right,
+            left: cs.left,
+            logical: /(^|;)\s*inset-inline-start:\s*0px/.test(el.getAttribute('style') || ''),
+          };
+        }), { timeout: 15_000 })
+        .toEqual({ position: 'sticky', right: '0px', left: 'auto', logical: true });
+    }
+  });
+}
+
 for (const target of TARGETS) {
   runnerFor(target)(`data-table-grid-rtl [${target}]: arrow nav stays LOGICAL (index-based) under dir=rtl — no physical flip; Home/End index-addressed; emit carries logical colIndex`, async ({
     page,

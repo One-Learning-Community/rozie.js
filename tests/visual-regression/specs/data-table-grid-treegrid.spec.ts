@@ -290,16 +290,18 @@ for (const target of TARGETS) {
       .poll(async () => container.locator('tbody tr[data-group-header]').count(), { timeout: 15_000 })
       .toBeGreaterThan(0);
 
-    // The FIRST group-header row is the top-level region group (North). Its placeholder cells
-    // are grid cells that are NEITHER the grouped cell (no `.rdt-group-value`) NOR aggregated
-    // (no `[data-agg-cell]`) — here that is the `city` column cell.
+    // The FIRST group-header row is the top-level region group (North). The locator below takes
+    // every grid cell that is NEITHER the grouped cell (no `.rdt-group-value`) NOR aggregated
+    // (no `[data-agg-cell]`). That is the `city` placeholder cell AND, since table-core 9 marks
+    // a cell aggregated only when its column has an `aggregationFn`, the `product` cell too
+    // (no aggregationFn). Every one of them must render blank on a group row.
     const firstGroupTr = container.locator('tbody tr[data-group-header]').first();
     const placeholderCells = firstGroupTr.locator(
       '[data-grid-cell]:not(:has(.rdt-group-value)):not([data-agg-cell])',
     );
 
-    // The multi-level fixture yields exactly one placeholder cell (`city`) on the region row —
-    // assert it exists so the blank check can't vacuously pass.
+    // At least the `city` placeholder cell is matched on the region row — assert it so the
+    // blank check can't vacuously pass.
     await expect.poll(async () => placeholderCells.count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
     // The placeholder city cell is the one addressed by data-col.
     const cityPlaceholder = firstGroupTr.locator('[data-grid-cell][data-col="city"]');

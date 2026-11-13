@@ -5,6 +5,7 @@
 import { collectGroupableLeafDefs } from './helpers/columnDefUtils'
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions'
 import { callRowClass } from './helpers/rowClass'
+import { allRowsSelectedIn, someRowsSelectedIn } from './helpers/selectAll'
 
 // ── Filter chrome handlers ─────────────────────────────────────────────────────────
 // Global search input → funnel through table-core's setGlobalFilter so the
@@ -304,10 +305,19 @@ const groupableColumns = () => {
 const stopEvent = (evt) => { if (evt && evt.stopPropagation) evt.stopPropagation() }
 // select-all header state (D-06: scopes to all filtered rows = TanStack default).
 // `!!`-coerced booleans (the listbox aria lesson — never a bound rozieAttr string).
-const isAllRowsSelected = () => !!(tick() >= 0 && table && table.getIsAllRowsSelected())
+// Reads the LIVE controlled selection (currentState().rowSelection), like rowIsSelected below,
+// not table-core's atom: the atom only catches up after the re-feed, which on React can land
+// after the last re-render, leaving the controlled header checkbox stale (all loaded rows
+// selected, box unchecked — the lazy table). allRowsSelectedIn mirrors table-core 9's
+// getIsAllRowsSelected() over the same filtered rows.
+const isAllRowsSelected = () =>
+  !!(tick() >= 0 && table && allRowsSelectedIn(table.getFilteredRowModel().flatRows, currentState().rowSelection, table))
 // Some-but-not-all (the checkbox's `indeterminate`). table-core 9's getIsSomeRowsSelected() is
-// "at least one", true when all are selected too, so exclude the all-selected case here.
-const isSomeRowsSelected = () => !!(tick() >= 0 && table && table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected())
+// "at least one", true when all are selected too, so exclude the all-selected case here. Same
+// live source as isAllRowsSelected (someRowsSelectedIn mirrors getIsSomeRowsSelected()), so a
+// clear-all never leaves the box indeterminate while table-core's atom catches up.
+const isSomeRowsSelected = () =>
+  !!(tick() >= 0 && table && someRowsSelectedIn(currentState().rowSelection) && !isAllRowsSelected())
 const onToggleAllRows = (evt) => {
   if (!table) return
   table.toggleAllRowsSelected(!!(evt && evt.target && evt.target.checked))

@@ -1,3 +1,16 @@
+import { makePinLegacyWarner, normalizePinningState, normalizePinSide } from './helpers/pinSide'
+
+// Pre-1.0 physical pin input (`pinned="left"`, `pinColumn(id, 'right')`, a bound
+// `{ left, right }` columnPinning) is mapped to the logical start/end and reported through this
+// ONE per-instance warner, so a table logs the deprecation at most once (dev builds only).
+const pinLegacyWarn = makePinLegacyWarner(Object.create(null))
+
+// pinningInput(): the consumer's columnPinning (bound prop, else the uncontrolled holder),
+// normalized to table-core 9's `{ start, end }`. A legacy `{ left, right }` is accepted with the
+// deprecation warning; an already-logical state comes back by reference.
+const pinningInput = (): any =>
+  normalizePinningState($props.columnPinning != null ? $props.columnPinning : $data.columnPinningDefault, pinLegacyWarn)
+
 // groupingActiveDefault(): is grouping currently engaged (a non-empty ordered key list)? Reads
 // the same source order as currentState().grouping ($props.grouping ?? $data.groupingDefault) so
 // the expanded auto-default below tracks the live grouping state on every target.
@@ -11,39 +24,40 @@ const expandedIsEmpty = (v) =>
   v !== true && typeof v === 'object' && Object.keys(v).length === 0
 
 // effectiveColumnPinning(): the auto-injected select/expander chrome columns are a STRUCTURAL
-// left-pinned rail — they ALWAYS lead the pinned-left group so the checkbox/chevron stay the
-// leftmost body cells in EVERY case (fresh, pinned, AND grouped). Two forces would otherwise
+// start-pinned rail — they ALWAYS lead the start-pinned group so the checkbox/chevron stay the
+// first body cells in EVERY case (fresh, pinned, AND grouped). Two forces would otherwise
 // push a data column ahead of the checkbox:
-//   1. Pinning — a consumer pinning `name` left makes it left-pinned; getVisibleCells() returns
-//      [left-pinned, center, right-pinned], so an unpinned (center) checkbox renders AFTER it.
+//   1. Pinning — a consumer pinning `name` to the start makes it start-pinned; getVisibleCells()
+//      returns [start-pinned, center, end-pinned], so an unpinned (center) checkbox renders
+//      AFTER it.
 //   2. Grouping — table-core's groupedColumnMode defaults to 'reorder', which moves a grouped
 //      column to the FRONT of the order, ahead of an unpinned center checkbox.
-// Pinning the rail left beats BOTH: the left group always precedes the (grouped-reordered)
-// center group. We prepend SELECT_COL_ID then EXPANDER_COL_ID (matching the tableColumns
-// injection order [select, expander, ...userCols]) ahead of any consumer left-pins.
+// Pinning the rail to the start beats BOTH: the start group always precedes the
+// (grouped-reordered) center group. We prepend SELECT_COL_ID then EXPANDER_COL_ID (matching the
+// tableColumns injection order [select, expander, ...userCols]) ahead of any consumer start-pins.
 // REQUIRES: the chrome column defs carry an explicit `size` (columnBuilders.rzts) — pinStyle's
-// sticky offset is col.getStart('left') = Σ preceding pinned SIZES, so a size-less chrome column
-// (table-core's 150px default) would inflate every real pinned column's `left` and overlap.
-// The consumer's columnPinning model never sees these ids: writeColumnPinning() strips them
-// on the way back out (writeFunnels.rzts). Note: this ALWAYS-pin makes the default (no-pin)
-// checkbox a sticky-left rail — an intentional baseline change (VR/snapshot baselines drift).
+// sticky offset is col.getStart('start') = Σ preceding pinned SIZES, so a size-less chrome
+// column (table-core's 150px default) would inflate every real pinned column's offset and
+// overlap. The consumer's columnPinning model never sees these ids: writeColumnPinning() strips
+// them on the way back out (writeFunnels.rzts). Note: this ALWAYS-pin makes the default (no-pin)
+// checkbox a sticky start rail — an intentional baseline change (VR/snapshot baselines drift).
 const effectiveColumnPinning = (): any => {
-  const base = $props.columnPinning != null ? $props.columnPinning : $data.columnPinningDefault
+  const base = pinningInput()
   const rail: string[] = []
   if (selectionEnabled()) rail.push(SELECT_COL_ID)
   if ($props.expandable === true) rail.push(EXPANDER_COL_ID)
   if (rail.length === 0) return base
-  const left = base && base.left ? base.left : []
-  const deduped = left.filter((id: string) => id !== SELECT_COL_ID && id !== EXPANDER_COL_ID)
-  return { ...base, left: rail.concat(deduped) }
+  const deduped = base.start.filter((id: string) => id !== SELECT_COL_ID && id !== EXPANDER_COL_ID)
+  return { start: rail.concat(deduped), end: base.end }
 }
 
-// seedColumnPinning(): apply the per-column `pinned` declaration ('left' | 'right') — from the
+// seedColumnPinning(): apply the per-column `pinned` declaration ('start' | 'end'; the legacy
+// 'left' | 'right' map to them with the deprecation warning) — from the
 // `:columns` config array or a `<Column pinned="...">` child — as the INITIAL columnPinning
 // state, exactly once.
 //
 // Until now that field was carried onto every ColumnDef by columnBuilders.rzts and then read by
-// nobody: `column.getIsPinned()` returned false for a column declared `pinned="left"`, so the
+// nobody: `column.getIsPinned()` returned false for a column declared `pinned`, so the
 // documented per-column API was inert while `r-model:columnPinning` was the only mechanism that
 // actually pinned anything.
 //
@@ -54,12 +68,12 @@ const effectiveColumnPinning = (): any => {
 //      first call that saw any column at all was wrong, and Lit proved it: `<Column>` children
 //      register INCREMENTALLY there, one re-feed per child, so the first call sees only
 //      `name` — no pins declared yet — and a run-once latch would disable the seed
-//      permanently before `amount pinned="right"` ever registered. The other five targets
+//      permanently before `amount pinned="end"` ever registered. The other five targets
 //      batch all children into a single flush, which hid the race entirely. Once a seed HAS
 //      been applied the latch holds, so a subsequent interactive UNPIN is never re-seeded —
 //      which is the whole reason this is not folded into effectiveColumnPinning().
 //   2. ONLY WHEN NOTHING IS PINNED YET. Note this is NOT an `$props.columnPinning == null`
-//      check: the prop carries `default: () => ({ left: [], right: [] })`, so it is never null
+//      check: the prop carries `default: () => ({ start: [], end: [] })`, so it is never null
 //      and a bound-vs-unbound test is impossible here. The meaningful question is whether the
 //      consumer has actually expressed a pin — if they have, they own the slice and the
 //      per-column declaration must not fight it; if the state is empty, `pinned` IS the
@@ -84,26 +98,25 @@ const seedColumnPinning = (): void => {
   // Invariant 2: bail if the consumer already pinned something (either an initial bound value
   // or an interaction that beat us here). Read the same source order effectiveColumnPinning()
   // does, minus the chrome rail it injects on read — the rail is structural, not a consumer pin.
-  const live = $props.columnPinning != null ? $props.columnPinning : $data.columnPinningDefault
+  const live = pinningInput()
   const isRealPin = (id: string) => id !== SELECT_COL_ID && id !== EXPANDER_COL_ID
-  const pinnedAlready =
-    ((live && live.left ? live.left : []).filter(isRealPin).length > 0) ||
-    ((live && live.right ? live.right : []).filter(isRealPin).length > 0)
+  const pinnedAlready = live.start.filter(isRealPin).length > 0 || live.end.filter(isRealPin).length > 0
   if (pinnedAlready) { pinSeedApplied = true; return }
   const defs = columnDefs()
   if (!defs.length) return
-  const left: string[] = []
-  const right: string[] = []
+  const start: string[] = []
+  const end: string[] = []
   for (let i = 0; i < defs.length; i++) {
     const def = defs[i]
     if (!def) continue
-    if (def.pinned === 'left') left.push(def.id)
-    else if (def.pinned === 'right') right.push(def.id)
+    const side = normalizePinSide(def.pinned, pinLegacyWarn)
+    if (side === 'start') start.push(def.id)
+    else if (side === 'end') end.push(def.id)
   }
   // Invariant 1: no declared pins in the column set we can currently SEE is not evidence there
   // are none — on Lit the set is still filling in. Leave the latch down and try again on the
   // next re-feed; the only exits are "seeded" (below) and "consumer already pinned" (above).
-  if (!left.length && !right.length) return
+  if (!start.length && !end.length) return
   pinSeedApplied = true
   // Nothing was pinned (invariant 2 above), so this is a plain assignment, not a merge — the
   // only ids that could be in `live` are the structural chrome rail, which must never be
@@ -111,15 +124,15 @@ const seedColumnPinning = (): void => {
   // binding modes observe the pinning that is actually in effect; deliberately does NOT route
   // through writeColumnPinning(), whose job is to emit `pin-change` for real user actions.
   // Annotated `any` for the same reason currentState() is (see its comment below): the
-  // uncontrolled holder's initial value is the empty literal `{ left: [], right: [] }`, so the
-  // emitted per-target state holder infers `{ left: never[]; right: never[] }` and a genuinely
-  // populated `{ left: string[]; right: string[] }` will not assign to it under the strict
+  // uncontrolled holder's initial value is the empty literal `{ start: [], end: [] }`, so the
+  // emitted per-target state holder infers `{ start: never[]; end: never[] }` and a genuinely
+  // populated `{ start: string[]; end: string[] }` will not assign to it under the strict
   // bundled-leaf tsc (react TS2345 on setColumnPinningDefault, solid TS2769, lit TS2322 — one
   // per target, all the same never[] inference). The runtime shape is correct; this is the
   // established idiom here rather than widening three per-leaf strict baselines for it.
   // writeColumnPinning() never hits this because its payload flows through `strip()`, which
   // returns `any[]`.
-  const seeded: any = { left, right }
+  const seeded: any = { start, end }
   $data.columnPinningDefault = seeded
   $model.columnPinning = seeded
 }
@@ -172,4 +185,4 @@ const currentState = (): any => ({
 // re-feed sources here so editing works whether or not the consumer binds r-model:data.
 const currentData = (): any => ($props.data != null ? $props.data : $data.dataDefault)
 
-export { groupingActiveDefault, seedColumnPinning, currentState, currentData }
+export { pinLegacyWarn, normalizePinSide, groupingActiveDefault, seedColumnPinning, currentState, currentData }
