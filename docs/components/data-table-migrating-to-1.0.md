@@ -48,7 +48,7 @@ npm i @rozie-ui/data-table-react @tanstack/table-core@^8 @tanstack/virtual-core 
 npm i @rozie-ui/data-table-react @tanstack/table-core@^9.3 @tanstack/virtual-core @rozie-ui/popover-react
 ```
 
-The React, Solid and Lit packages import two specifiers: `@tanstack/table-core` and its subpath `@tanstack/table-core/store-reactivity-bindings`. If your bundler config allowlists or externalizes dependencies (an SSR `noExternal` list, a `ssr.external` rule, a Vite `optimizeDeps.include`), add both. The Vue leaf does the same.
+All six packages import two specifiers: `@tanstack/table-core` and its subpath `@tanstack/table-core/store-reactivity-bindings`. If your bundler config allowlists or externalizes dependencies (an SSR `noExternal` list, a `ssr.external` rule, a Vite `optimizeDeps.include`), add both.
 
 table-core 9 is ESM-only (`"type": "module"`, no `require` condition), and the React, Solid and Lit packages' `dist/index.cjs` `require()` it. That works on Node 22.12 or later and through bundlers. A CommonJS-transforming test runner such as Jest must let `@tanstack/table-core` through its transform, for example `transformIgnorePatterns: ['/node_modules/(?!@tanstack/table-core)']`.
 
@@ -157,6 +157,31 @@ defs.find((d) => d.id === 'amount').aggregationFn // (columnId, leafRows, childR
 // after
 defs.find((d) => d.id === 'amount').sortFn
 defs.find((d) => d.id === 'amount').aggregationFn // { aggregate: ({ columnId, rows, subRows }) => any }
+```
+
+### Props are typed
+
+**What changed.** The enum-like props, the `columns` entries and the change handlers now carry real TypeScript types, and the package root exports them:
+
+- Unions: `DataTableSelectionMode` (`'none' | 'single' | 'multiple'`), `DataTableInteractionMode` (`'table' | 'grid'`), `DataTableVirtual` (`boolean | 'rows' | 'columns' | 'both'`), `DataTableColumnPin` and `DataTableColumnPinInput` (the input also accepts the deprecated `'left'` and `'right'`), `DataTableEditorType` (`'text' | 'number' | 'select' | 'checkbox' | 'date' | 'custom'`) and `DataTableColumnAlign`.
+- Config types: `DataTableColumnConfig` (one `columns` entry, a leaf or a group), `DataTableLeafColumnConfig`, `DataTableGroupColumnConfig`, `DataTableColumnOptions`, `DataTableEditorOption`, `DataTableFilterFn`, `DataTableSortingFn`, `DataTableAggregationFn`, `DataTableValidate`, `DataTableGetRowId` and `DataTableGetSubRows`.
+
+**Who is affected.** TypeScript consumers. Plain JavaScript is unaffected, and the runtime did not change.
+
+- `columns={…}` entries are checked. A typo such as `feild`, or a value outside a union, is now a compile error. It used to be a development-build `console.warn`.
+- Group entries in `columns` take only `id`, `header` and `columns`, and need `id` or `header`. A leaf-only option on a group, such as `sortable`, is a type error. The runtime always ignored those options on a group, and it dropped a group that had neither `id` nor `header`; the types now say so.
+- `editor` is a closed union. `'color'` and other unlisted values are errors. `selectionMode` takes `'multiple'`, not `'multi'`.
+- `RowSelectionState` holds only `true` (see above).
+- Each state slice's change handler takes the slice type, so a `useState<PaginationState>` setter plugs into `onPaginationChange` directly. The same holds for the other slices (`SortingState`, `ColumnFiltersState`, `ColumnVisibilityState` and the rest).
+- Row positions (`data`, the slot `row` and `value`, `getSelectedRows`, event payload `row`) stay `any`, so a row generic can be added later without a breaking change.
+
+**Angular.** Under `strictTemplates`, a bare attribute is checked as the empty string, and `''` is not a `DataTableVirtual`. Write `[virtual]="true"`; `<rozie-data-table virtual>` fails with `TS2322: Type '""' is not assignable to type 'DataTableVirtual'`.
+
+```html
+<!-- before: rejected under strictTemplates -->
+<rozie-data-table virtual></rozie-data-table>
+<!-- after -->
+<rozie-data-table [virtual]="true"></rozie-data-table>
 ```
 
 ### Every public row index is absolute

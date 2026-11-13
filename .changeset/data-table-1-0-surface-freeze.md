@@ -361,6 +361,19 @@ After:
 <!-- columnPinning = { start: ['name'], end: [] } -->
 ```
 
+##### Props are typed
+
+The enum-like props, `columns` entries and change handlers carry real TypeScript types, and the package root exports them (`DataTableSelectionMode`, `DataTableInteractionMode`, `DataTableVirtual`, `DataTableColumnPin`, `DataTableColumnPinInput`, `DataTableEditorType`, `DataTableColumnAlign`, `DataTableColumnConfig` and the other config types).
+
+**Why:** a typo in `columns={...}` or a wrong enum value should fail at compile time, not warn at run time.
+
+**Who is affected:** TypeScript consumers. The runtime did not change.
+
+- `columns` entries are checked: `feild`, or an `editor` outside `'text' | 'number' | 'select' | 'checkbox' | 'date' | 'custom'`, is a type error. `selectionMode` takes `'multiple'`, not `'multi'`.
+- A group entry takes only `id`, `header` and `columns`, and needs `id` or `header`. Leaf-only options on a group (such as `sortable`) are a type error. The runtime always ignored them, and dropped a group with neither `id` nor `header`.
+- Each state slice's change handler takes the slice type, so `useState<PaginationState>` setters plug in directly. `RowSelectionState` holds only `true`.
+- Angular, under `strictTemplates`: write `[virtual]="true"`. A bare `<rozie-data-table virtual>` is checked as `""` and fails with TS2322.
+
 #### Added
 
 - `disableToolbar` hides the toolbar above the table (the search box and the Columns menu). The `globalFilter` model still filters.

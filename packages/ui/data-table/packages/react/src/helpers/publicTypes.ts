@@ -5,8 +5,10 @@
 //
 // Each union mirrors the runtime list that decides what the table accepts, and a source-level
 // type gate (tests/consumer-types/public-types-source.ts) holds them equal:
-// DataTableColumnOptions ↔ KNOWN_COLUMN_KEYS, DataTableEditorType ↔ EDITOR_KINDS (both in
-// columnDefUtils.ts), and the built-in rule names ↔ table-core 9's own BuiltIn* unions.
+//   - the keys of the whole DataTableColumnConfig union (leaf and group members) ↔
+//     KNOWN_COLUMN_KEYS,
+//   - DataTableEditorType ↔ EDITOR_KINDS (both lists live in columnDefUtils.ts),
+//   - the built-in rule names ↔ table-core 9's own BuiltIn* unions.
 import type { BuiltInAggregationFn, BuiltInFilterFn, BuiltInSortFn } from '@tanstack/table-core'
 
 /** The `selectionMode` prop. */

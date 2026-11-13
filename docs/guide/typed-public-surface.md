@@ -271,7 +271,7 @@ The `.d.rozie.ts` sidecars that the CLI and the bundler plugins write differ fro
 
 ### The Boolean rule
 
-If `type:` includes `Boolean`, a bare attribute (`<Grid virtual>`) means `true`, and Vue's compiler-sfc only applies that casting when it can see `Boolean` in the prop's type. So Vue prints `true | (T)` for such a prop, and the `tsType` must be able to be `true`. A Boolean `type:` with a `tsType` that cannot be `true` (for example `type: Boolean, tsType: "'on' | 'off'"`) is a compile error, [ROZ027](/reference/diagnostics). Include `boolean` or `true` in the `tsType`, or drop `Boolean` from `type:`.
+If `type:` includes `Boolean`, a bare attribute (`<Grid virtual>`) means `true`, and Vue's compiler-sfc only applies that casting when it can see `Boolean` in the prop's type. So Vue prints `true | ` in front of the authored type for such a prop. The type is parenthesised when its top-level node is a union, intersection, function, constructor or conditional type (`tsType: "'a' | 'b'"` prints `true | ('a' | 'b')`), and printed as written otherwise, for a plain name or a generic reference (`true | DataTableVirtual`, `true | ExpandedState`). The `tsType` must be able to be `true`. A Boolean `type:` with a `tsType` that cannot be `true` (for example `type: Boolean, tsType: "'on' | 'off'"`) is a compile error, [ROZ027](/reference/diagnostics). Include `boolean` or `true` in the `tsType`, or drop `Boolean` from `type:`.
 
 ### `default: null`
 

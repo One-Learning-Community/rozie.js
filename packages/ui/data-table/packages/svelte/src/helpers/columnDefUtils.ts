@@ -260,8 +260,8 @@ export { isSafeKey, wrapAggregationFn, ruleSignature, ruleParts, ruleSwapIsViewC
 // same keys `<Column>` exposes as props — plus the group-header `columns`. Only config entries
 // are checked against it (a <Column> cannot carry an unknown key; its props are fixed). A key
 // outside this set is almost always a typo (`feild`) that would otherwise be silently ignored. Later waves that add a column key MUST add it here too.
-// Literal-typed, so the public `DataTableColumnOptions` (helpers/publicTypes.ts) can be held
-// equal to it by tests/consumer-types/public-types-source.ts.
+// Literal-typed, so the keys of the public `DataTableColumnConfig` union (helpers/publicTypes.ts,
+// leaf and group members together) can be held equal to it by tests/consumer-types/public-types-source.ts.
 export const KNOWN_COLUMN_KEYS = new Set([
   'id',
   'field',
