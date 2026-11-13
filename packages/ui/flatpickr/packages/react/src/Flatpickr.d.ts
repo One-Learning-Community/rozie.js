@@ -66,7 +66,7 @@ export interface FlatpickrProps extends Omit<import('react').ComponentPropsWitho
   /**
    * Verbatim flatpickr options pass-through for anything the named props do not cover. It is spread **after** the named props, so a key here overrides the equivalent named prop on conflict.
    */
-  options?: Record<string, unknown>;
+  options?: Record<string, any>;
   /**
    * HTML form-control `name` forwarded onto the rendered input — the forms drop-in, so `Flatpickr` submits like a native control. When `altInput` is on, flatpickr moves the `name` onto the hidden mirror input, so the submitted value carries it either way.
    */
@@ -86,7 +86,7 @@ export interface FlatpickrProps extends Omit<import('react').ComponentPropsWitho
   /**
    * A DOM element to append the calendar popup to, useful for escaping `overflow: hidden` ancestors. **Construction-time only**.
    */
-  appendTo?: (Record<string, unknown>) | null;
+  appendTo?: (Record<string, any>) | null;
   /**
    * Number of calendar months to render side by side. **Construction-time only**.
    */
@@ -114,15 +114,15 @@ export interface FlatpickrProps extends Omit<import('react').ComponentPropsWitho
   /**
    * Dates to disable: a mixed array of `Date` objects, `"Y-m-d"` strings, `{ from, to }` range objects, and/or predicate functions `(date: Date) => boolean`. Runtime-updatable via `set()` — a runtime `disable: []` clears the exclusion set.
    */
-  disable?: unknown[];
+  disable?: any[];
   /**
    * Allow-list (the inverse of `disable`): when non-empty, ONLY these dates/ranges/predicates are selectable and everything else is disabled. Same element shapes as `disable`. Runtime-updatable via `set()`.
    */
-  enable?: unknown[];
+  enable?: any[];
   /**
    * A flatpickr locale object (e.g. `import fr from 'flatpickr/dist/l10n/fr.js'`). The consumer lazy-imports it themselves — the wrapper adds no locale dependency. Runtime-updatable via `set('locale', …)`.
    */
-  locale?: (Record<string, unknown>) | null;
+  locale?: (Record<string, any>) | null;
   /**
    * First weekday of the calendar (`0` = Sunday … `1` = Monday). Folded into the `locale` option and overrides the locale's own first weekday when set. Runtime-updatable.
    */
@@ -138,7 +138,7 @@ export interface FlatpickrProps extends Omit<import('react').ComponentPropsWitho
   /**
    * An array of flatpickr plugin instances (imported from `flatpickr/dist/plugins/…`); the headline use is `rangePlugin` for two-input ranges. **Construction-time only** — re-key the component to swap plugins live.
    */
-  plugins?: unknown[];
+  plugins?: any[];
   onChange?: (...args: any[]) => void;
   onReady?: (...args: any[]) => void;
   onOpen?: (...args: any[]) => void;

@@ -8,11 +8,11 @@ export interface ChartProps {
    * @example
    * <Chart data={chartData} type="bar" />
    */
-  data?: Record<string, unknown>;
+  data?: Record<string, any>;
   /**
    * Chart.js options (scales, legend, plugins config, …). Merged over the wrapper's responsive defaults and reapplied wholesale on change with `update('none')`. A consumer-supplied `options.onClick`/`onHover` is **composed**, not clobbered.
    */
-  options?: Record<string, unknown>;
+  options?: Record<string, any>;
   /**
    * The chart kind — any Chart.js controller (`line`/`bar`/`pie`/`doughnut`/`radar`/`polarArea`/`scatter`/`bubble`/…). Changing it **re-creates** the instance, since Chart.js has no stable runtime type-swap.
    */
@@ -28,7 +28,7 @@ export interface ChartProps {
   /**
    * Per-instance Chart.js `Plugin[]` — the consumer-extensibility passthrough. Merged into the config; changing the array **re-creates** the instance, since Chart.js has no stable runtime plugin-swap.
    */
-  plugins?: unknown[];
+  plugins?: any[];
   /**
    * The Chart.js `update` mode string used by the in-place data reconcile (e.g. `none` to skip the animation on every data tick).
    */

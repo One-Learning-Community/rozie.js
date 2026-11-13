@@ -8,7 +8,7 @@ export interface CarouselProps extends Omit<import('react').ComponentPropsWithou
    * @example
    * <Carousel slides={['A', 'B', 'C']} selectedIndex={idx} onSelectedIndexChange={setIdx} />
    */
-  slides?: unknown[];
+  slides?: any[];
   /**
    * Wrap from the last snap back to the first (the Embla `loop` option). Runtime-updatable — toggling it re-inits the engine.
    */
@@ -76,11 +76,11 @@ export interface CarouselProps extends Omit<import('react').ComponentPropsWithou
   /**
    * Escape hatch — extra Embla plugins (Fade, Class Names, Wheel Gestures, …) appended verbatim after the built-in Autoplay plugin.
    */
-  plugins?: unknown[];
+  plugins?: any[];
   /**
    * Escape hatch — a raw `EmblaOptionsType` object spread last over the curated option props, so a consumer can override anything Embla supports.
    */
-  options?: Record<string, unknown>;
+  options?: Record<string, any>;
   /**
    * The current scroll-snap index (two-way `r-model`). Dragging or scrolling writes the new index back (echo-guarded so a programmatic `scrollTo` does not ping-pong); a consumer write scrolls the carousel. Distinct from the `select` emit — a model prop must not share a name with an emit.
    * @example

@@ -54,7 +54,7 @@ export interface PdfViewerProps extends Omit<import('react').ComponentPropsWitho
   /**
    * Raw `getDocument` `DocumentInitParameters` passthrough — spread **before** the curated keys (explicit `src` / `password` win). For `cMapUrl`, `httpHeaders`, `withCredentials`, etc.
    */
-  options?: Record<string, unknown>;
+  options?: Record<string, any>;
   onPagerendered?: (...args: any[]) => void;
   onError?: (...args: any[]) => void;
   onPagesrendered?: (...args: any[]) => void;

@@ -38,7 +38,7 @@ export interface SliderProps extends Omit<import('react').ComponentPropsWithoutR
   /**
    * Tick marks over the track — either a bare `value[]` (positions only) or a `{ value, label }[]` (positioned and labelled). Rendered as a decorative overlay above the track; override per-mark rendering via the `mark` scoped slot (`{ value, label, position }`).
    */
-  marks?: unknown[];
+  marks?: any[];
   /**
    * Accessible name for each native input when there is no visible `<label for>`, reflected onto the input's `aria-label`.
    */

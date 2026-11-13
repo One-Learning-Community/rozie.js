@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 export interface DynamicSlotsProps extends Omit<import('react').ComponentPropsWithoutRef<'div'>, 'row' | 'total' | 'cellKey' | 'freeSlotName' | 'slots' | 'children' | 'dangerouslySetInnerHTML'> {
-  row?: Record<string, unknown>;
+  row?: Record<string, any>;
   total?: number;
   cellKey?: string;
   freeSlotName?: string;

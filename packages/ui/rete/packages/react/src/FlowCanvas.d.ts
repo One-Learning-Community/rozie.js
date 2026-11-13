@@ -8,9 +8,9 @@ export interface FlowCanvasProps extends Omit<import('react').ComponentPropsWith
    * @example
    * <FlowCanvas graph={graph} onGraphChange={setGraph} validateTypes={true} />
    */
-  graph?: Record<string, unknown>;
-  defaultGraph?: Record<string, unknown>;
-  onGraphChange?: (next: Record<string, unknown>) => void;
+  graph?: Record<string, any>;
+  defaultGraph?: Record<string, any>;
+  onGraphChange?: (next: Record<string, any>) => void;
   /**
    * Automatic typed-socket validation (default ON). When `true`, the canvas resolves each endpoint's port type from the per-`<NodeType>` `<Port type>` schema and auto-rejects a type-mismatched connection (firing `connection-rejected`). `canConnect` survives as the optional custom-rule override that runs in addition. Set `false` for pure-`canConnect` (type as metadata only).
    */

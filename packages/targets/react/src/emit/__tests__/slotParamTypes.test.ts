@@ -113,7 +113,7 @@ function toggle() { }
   it('non-regression — a resolved $props read still infers its real type', () => {
     const dts = emitReactTypes(irFor(EMBLA_SHAPED_SRC));
     // The component prop 'slides' itself is unaffected by this seam.
-    expect(dts).toContain('slides?: unknown[];');
+    expect(dts).toContain('slides?: any[];');
   });
 
   it('runtime bytes unaffected — the inline .tsx render path is byte-identical either way', () => {

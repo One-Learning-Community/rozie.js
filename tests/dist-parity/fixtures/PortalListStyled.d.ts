@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 export interface PortalListStyledProps extends Omit<import('react').ComponentPropsWithoutRef<'div'>, 'items' | 'renderItem' | 'slots' | 'children' | 'dangerouslySetInnerHTML'> {
-  items?: unknown[];
+  items?: any[];
   renderItem?: (params: { item: unknown }) => ReactNode;
   slots?: Record<string, () => ReactNode>;
 }

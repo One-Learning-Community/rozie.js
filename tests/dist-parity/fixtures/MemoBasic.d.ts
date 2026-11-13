@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 export interface MemoBasicProps extends Omit<import('react').ComponentPropsWithoutRef<'div'>, 'items' | 'children' | 'dangerouslySetInnerHTML'> {
-  items?: unknown[];
+  items?: any[];
 }
 
 declare function MemoBasic(props: MemoBasicProps): JSX.Element;

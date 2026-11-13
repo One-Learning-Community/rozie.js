@@ -255,8 +255,8 @@ describe('emitReactTypes — D-84 canonical shape (Plan 06-02 Task 1)', () => {
     expect(out).toContain(`a: number;`);
     expect(out).toContain(`b: string;`);
     expect(out).toContain(`c: boolean;`);
-    expect(out).toContain(`d: unknown[];`);
-    expect(out).toContain(`e: Record<string, unknown>;`);
+    expect(out).toContain(`d: any[];`);
+    expect(out).toContain(`e: Record<string, any>;`);
     expect(out).toContain(`f: (...args: any[]) => any;`);
     expect(out).toContain(`g: MyType;`);
   });

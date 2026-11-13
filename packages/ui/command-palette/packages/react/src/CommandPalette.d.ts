@@ -89,13 +89,13 @@ export interface CommandPaletteProps {
   /**
    * The command list — `[{ id, label, group?, keywords?, disabled?, highlight?, icon?, actions? }]`. `label` is the displayed (and filtered) text; `id` is a stable key passed back on `select`; commands sharing an optional `group` string are bucketed under a labeled section heading (auto-derived, via the vendored combobox's native section groups) — commands with no `group` render first in a headingless block. The heading text is the `group` string itself; override its markup with the `#groupHeading` slot. Optional `keywords` are extra strings the query also matches; an optional `disabled` flag styles an item and skips it for selection/navigation. An optional `highlight` overrides which characters of the label are marked as matching the query: `false` marks none (e.g. a synthetic "Create '…'" row, whose label would otherwise highlight letters of "Create"), and an array of `[start, end)` index pairs into `label` marks those instead. The same ranges reach the `#option` slot as `matches`. The optional `icon` and `actions` fields are display-only — unused by ranking — surfaced through the `#icon` and `#actions` option-row slots.
    */
-  items?: unknown[];
+  items?: any[];
   /**
    * Items shown when the query is empty (the empty/home state), resolved PER LEVEL. This top-level prop is the ROOT level's home view; a navigating item's own `defaultItems` field (alongside its `children`/`source`) is that CHILD level's home view. They render grouped when they carry `group` fields (composes with native sections, same as `items`), and scoring never reorders them (the empty-query short-circuit preserves author order). Typing a query switches to scored `items`/`source` results; clearing the query returns to `defaultItems`. This is the first-class replacement for branching on `query === ''` inside a `source` function — and the natural home for a recents/frecency list (composes with the `score` prop's recency boost). Leave unset (`default: () => []`) for today's behavior — no defaultItems is byte-behavior-identical to the full source-order list.
    * @example
    * <CommandPalette defaultItems={recentCommands} items={commands} />
    */
-  defaultItems?: unknown[];
+  defaultItems?: any[];
   /**
    * Placeholder text shown in the search input while the query is empty.
    */

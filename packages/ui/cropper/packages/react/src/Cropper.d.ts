@@ -90,7 +90,7 @@ export interface CropperProps extends Omit<import('react').ComponentPropsWithout
   /**
    * Raw Cropper.js `Options` passthrough — spread into the constructor before the curated keys (explicit props win). Use it for any v1 option not surfaced as a first-class prop (`modal`, `restore`, `minCropBoxWidth`, `wheelZoomRatio`, …).
    */
-  options?: Record<string, unknown>;
+  options?: Record<string, any>;
   onReady?: (...args: any[]) => void;
   onCropstart?: (...args: any[]) => void;
   onCropmove?: (...args: any[]) => void;

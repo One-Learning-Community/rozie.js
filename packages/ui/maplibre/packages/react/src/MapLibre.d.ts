@@ -8,9 +8,9 @@ export interface MapLibreProps extends Omit<import('react').ComponentPropsWithou
    * @example
    * <MapLibre center={center} onCenterChange={setCenter} zoom={zoom} onZoomChange={setZoom} />
    */
-  center?: unknown[];
-  defaultCenter?: unknown[];
-  onCenterChange?: (next: unknown[]) => void;
+  center?: any[];
+  defaultCenter?: any[];
+  onCenterChange?: (next: any[]) => void;
   /**
    * The zoom level. Two-way: scroll / pinch writes the new zoom back, and a consumer write `easeTo`s the camera. Echo-guarded against the wrapper's own programmatic moves.
    */
@@ -52,7 +52,7 @@ export interface MapLibreProps extends Omit<import('react').ComponentPropsWithou
   /**
    * **Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.).
    */
-  fitBoundsOptions?: Record<string, unknown>;
+  fitBoundsOptions?: Record<string, any>;
   /**
    * Toggle drag-to-pan. Applied at construction and reconciled live via the handler's `enable()` / `disable()`.
    */
@@ -88,31 +88,31 @@ export interface MapLibreProps extends Omit<import('react').ComponentPropsWithou
   /**
    * The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount. Only meaningful when the `marker` slot is filled.
    */
-  markers?: unknown[];
+  markers?: any[];
   /**
    * The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Only meaningful when the `popup` slot is filled.
    */
-  popups?: unknown[];
+  popups?: any[];
   /**
    * Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style (add / `setData` / remove) once the style has loaded. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).
    */
-  sources?: unknown[];
+  sources?: any[];
   /**
    * Declarative layers — `LayerSpecification[]` (each with an `id`). Reconciled into the live style (add / `setPaintProperty` / `setLayoutProperty` / remove) once the style has loaded; `beforeId` controls draw order.
    */
-  layers?: unknown[];
+  layers?: any[];
   /**
    * Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change.
    */
-  interactiveLayerIds?: unknown[];
+  interactiveLayerIds?: any[];
   /**
    * Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. Reconciled (remove-all + re-add) on change.
    */
-  controls?: unknown[];
+  controls?: any[];
   /**
    * The raw `MapOptions` passthrough — spread into the `Map` constructor **before** the curated keys, so explicit props win. The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
    */
-  options?: Record<string, unknown>;
+  options?: Record<string, any>;
   onMouseenter?: (...args: any[]) => void;
   onMouseleave?: (...args: any[]) => void;
   onLoad?: (...args: any[]) => void;

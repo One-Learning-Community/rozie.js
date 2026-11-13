@@ -96,9 +96,9 @@ describe('renderPropsInterface — Task 1 behavior', () => {
     expect(renderPropType({ kind: 'identifier', name: 'Number' })).toBe('number');
     expect(renderPropType({ kind: 'identifier', name: 'String' })).toBe('string');
     expect(renderPropType({ kind: 'identifier', name: 'Boolean' })).toBe('boolean');
-    expect(renderPropType({ kind: 'identifier', name: 'Array' })).toBe('unknown[]');
+    expect(renderPropType({ kind: 'identifier', name: 'Array' })).toBe('any[]');
     expect(renderPropType({ kind: 'identifier', name: 'Object' })).toBe(
-      'Record<string, unknown>',
+      'Record<string, any>',
     );
     expect(renderPropType({ kind: 'identifier', name: 'Function' })).toBe(
       '(...args: any[]) => any',

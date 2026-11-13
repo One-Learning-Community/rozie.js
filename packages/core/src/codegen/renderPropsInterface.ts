@@ -448,6 +448,9 @@ export function buildSlotsRecordType(slots: SlotDecl[], slotChildrenType: string
  *
  * Mirrors the rules used by `emitPropsInterface.ts` (Plan 04-02) so the
  * inline interface in the `.tsx` body and the published `.d.ts` agree.
+ * `Array`/`Object` print `any[]` / `Record<string, any>` — matching every
+ * inline emitter (React/Vue/Svelte/Angular/Solid/Lit) — not `unknown[]` /
+ * `Record<string, unknown>`.
  *
  * @public — the single source of truth for prop→TS-type mapping across targets.
  */
@@ -461,9 +464,9 @@ export function renderPropType(ann: PropTypeAnnotation): string {
       case 'Boolean':
         return 'boolean';
       case 'Array':
-        return 'unknown[]';
+        return 'any[]';
       case 'Object':
-        return 'Record<string, unknown>';
+        return 'Record<string, any>';
       case 'Function':
         // Converge on React's permissive precedent — `any`, not `unknown` —
         // so a Function prop is assignable to a strict typed function param
@@ -484,9 +487,9 @@ export function renderPropType(ann: PropTypeAnnotation): string {
         // See the identifier-kind `Function` case above — same `any` rationale.
         return '(...args: any[]) => any';
       case 'object':
-        return 'Record<string, unknown>';
+        return 'Record<string, any>';
       case 'array':
-        return 'unknown[]';
+        return 'any[]';
       case 'string':
         return 'string';
       case 'number':

@@ -32,7 +32,7 @@ export interface NumberFieldProps extends Omit<import('react').ComponentPropsWit
    * @example
    * :formatOptions="{ style: 'currency', currency: 'USD' }"
    */
-  formatOptions?: Record<string, unknown>;
+  formatOptions?: Record<string, any>;
   /**
    * Opt in to **scrub-on-drag**: press and drag horizontally on the field to change the value by `step` per few pixels (a power-user affordance). Off by default.
    */

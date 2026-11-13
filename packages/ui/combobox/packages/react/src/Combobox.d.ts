@@ -66,7 +66,7 @@ export interface ComboboxProps extends Omit<import('react').ComponentPropsWithou
   /**
    * The option list — `[{ value, label, disabled?, group? }]`. `label` is the displayed text (and what client filtering matches against), `value` is what `r-model:value` reads and writes, an optional `disabled` flag makes an option non-selectable, and an optional `group` string buckets the option under a matching entry of the `groups` prop (or a first-appearance fallback section) when grouping is active.
    */
-  options?: unknown[];
+  options?: any[];
   /**
    * Placeholder text shown in the input while it is empty.
    */
@@ -130,7 +130,7 @@ export interface ComboboxProps extends Omit<import('react').ComponentPropsWithou
   /**
    * Ordered section list `[{ id, label }]` setting group order + heading text. Options are partitioned by their optional `group?` string; groups present on options but absent here fall back to first-appearance order after the listed ones. Empty/absent ⇒ flat, ungrouped rendering (default).
    */
-  groups?: unknown[];
+  groups?: any[];
   /**
    * Cap each native section group to its first `groupCap` results, adding a keyboard-reachable '+N more' row that expands that group IN PLACE when activated. `0`/absent = uncapped (default). Only applies to the non-virtual grouped render (`groups` non-empty); ignored when `virtual` is on.
    */
@@ -172,7 +172,7 @@ export interface ComboboxProps extends Omit<import('react').ComponentPropsWithou
    * @example
    * <Combobox multiple value={to} onValueChange={setTo} options={contacts} delimiters={delims} />
    */
-  delimiters?: unknown[];
+  delimiters?: any[];
   /**
    * Free-text gate and normaliser, `(text: string) => string | boolean | null | undefined`, under `multiple` only. Called with the trimmed typed (or pasted) text before every free-text commit. Return the **string to store** (e.g. the bare address out of `Sam Roe <sam@x.test>`), `true` to store the text as typed, or a falsy value (`false` / `null` / `''`) to reject it — rejected text stays in the input. The same shape as Tags' `validate`. Setting it also turns on free-text commits (Enter with no highlighted option commits the typed text). A free-text commit appends the stored string to `value` (skipped when already present), clears the input, and emits `change` with `option: null` and the stored string as `text`.
    * @example

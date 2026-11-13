@@ -8,13 +8,13 @@ export interface TagsProps extends Omit<import('react').ComponentPropsWithoutRef
    * @example
    * <Tags modelValue={skills} onModelValueChange={setSkills} placeholder="Add a skill…" />
    */
-  modelValue?: unknown[];
-  defaultModelValue?: unknown[];
-  onModelValueChange?: (next: unknown[]) => void;
+  modelValue?: any[];
+  defaultModelValue?: any[];
+  onModelValueChange?: (next: any[]) => void;
   /**
    * The keys that commit the current draft as a token (matched against the key event's `key`). Default `[',', 'Enter']`. Non-`'Enter'` entries also act as the split characters when pasting bulk text: a paste containing one is split and every part is added, and the parts that are rejected (by `validate` or `max`) are inserted at the caret, so the typed draft is kept. A paste with no split character is ordinary text. Use e.g. `[' ', 'Enter']` for a space-delimited input.
    */
-  delimiters?: unknown[];
+  delimiters?: any[];
   /**
    * Allow the same token value to be added more than once. Defaults to `false` — a candidate equal (case-sensitive) to an existing token is silently rejected on commit. Set `true` to permit duplicates.
    */

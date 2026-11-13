@@ -51,9 +51,9 @@ export interface SortableListProps extends Omit<import('react').ComponentPropsWi
    * @example
    * <SortableList items={todos} onItemsChange={setTodos} itemKey="id" />
    */
-  items?: unknown[];
-  defaultItems?: unknown[];
-  onItemsChange?: (next: unknown[]) => void;
+  items?: any[];
+  defaultItems?: any[];
+  onItemsChange?: (next: any[]) => void;
   /**
    * The per-row key the framework reconciler tracks each item by across a reorder — either a property name (e.g. `itemKey="id"` reads `item.id`) or an `(item, index) => key` function. With neither, id-less object items get a stable synthetic key via an internal `WeakMap` (survives reorder by object identity); primitive items fall back to index — pass a function for reorderable duplicate primitives.
    */
@@ -85,7 +85,7 @@ export interface SortableListProps extends Omit<import('react').ComponentPropsWi
   /**
    * Verbatim SortableJS options pass-through for anything not covered by the named props. The named props win on key conflict but `options` lands AFTER them in the merge so consumers can override defaults; handler keys (`onStart`, `onEnd`, `onUpdate`, `onAdd`, `onRemove`, `onClone`) are stripped — the helper owns those paths. Runtime-updatable: when `options` changes, each key whose value changed is reapplied via `instance.option(key, v)` (no remount), so mouse and keyboard obey the same values; a key you drop goes back to its named prop (or, for `sort` and `draggable`, the component default), and any other dropped key keeps its last value until you set it. `forceFallback` is still read only at construction.
    */
-  options?: Record<string, unknown>;
+  options?: Record<string, any>;
   /**
    * Optional `(item, idx) => string` returning the screen-reader label for the aria-live announcer during keyboard drag. Defaults to `item.label`; without a `label` field, the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`.
    */
@@ -125,11 +125,11 @@ export interface SortableListProps extends Omit<import('react').ComponentPropsWi
   /**
    * Extra class(es) merged onto the list container (the SortableJS root) alongside the base `rozie-sortable-list` class. Accepts a `String`, `Array`, or `Object` (Vue-style class binding), normalized identically across all six targets — the hook for bridging a CSS framework (`.list-group`) or a flex/grid parent onto the component.
    */
-  listClass?: string | unknown[] | Record<string, unknown>;
+  listClass?: string | any[] | Record<string, any>;
   /**
    * Extra class(es) merged onto every item row alongside the base `rozie-sortable-item` class. Accepts a `String`, `Array`, or `Object` (Vue-style class binding) applied uniformly, OR an `(item, index) => class` function for per-row classes evaluated at render time. Normalized identically across all six targets.
    */
-  itemClass?: string | unknown[] | Record<string, unknown> | ((...args: any[]) => any);
+  itemClass?: string | any[] | Record<string, any> | ((...args: any[]) => any);
   /**
    * The list's human name, such as `"Top sidebar"`. Sets `aria-label` on the list container (`role="list"`) and names the list in keyboard announcements when a row moves between lists (`Moved Hero banner to Top sidebar, position 1 of 4`, `Dropped Hero banner in Top sidebar at position 3 of 4`, `No list after Top sidebar`). Pass the same words as the zone's visible heading. With no label, announcements fall back to a neutral `list 2 of 3`, counting the mounted lists of the same group in hop (source) order.
    */
@@ -155,7 +155,7 @@ export interface SortableListProps extends Omit<import('react').ComponentPropsWi
   /**
    * Per-row inline style applied to the `.rozie-sortable-item` wrapper. Accepts a CSS `String`, a flat style object (`Record<string, string | number>`), or an `(item, index) => string | object` function for per-row styling. Because it lands on the wrapper — the direct child of the list container — it can drive CSS-grid placement (`grid-column` / `grid-row` / `align-self`) when `listClass` sets `display: grid`. Normalized per target; `null` / empty drops the attribute.
    */
-  itemStyle?: (string | Record<string, unknown> | ((...args: any[]) => any)) | null;
+  itemStyle?: (string | Record<string, any> | ((...args: any[]) => any)) | null;
   onReorder?: (payload: SortablePayload) => void;
   onAdd?: (payload: SortablePayload) => void;
   onRemove?: (payload: SortablePayload) => void;

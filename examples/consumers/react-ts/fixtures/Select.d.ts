@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 export interface SelectProps<T> {
-  items: unknown[];
+  items: any[];
   selected?: T;
   defaultSelected?: T;
   onSelectedChange?: (next: T) => void;
