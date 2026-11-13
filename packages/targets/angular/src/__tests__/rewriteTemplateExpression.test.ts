@@ -133,7 +133,10 @@ describe('§slots-X-merge — optional-member-expression branch', () => {
 // matches a registered `<components>` child's `localName`), applied to the
 // SEPARATE inline-template-expression lowering path.
 describe('rewriteTemplateExpression — $refs on a composed-component ref (finding §3.2)', () => {
-  it('bare $refs.X on a composed-component ref → X() (instance, no .nativeElement deref)', () => {
+  // Task 2b: template `$refs.X` reads are `this.`-qualified so they reach the
+  // class viewChild signal, not the same-named `#X` template reference variable
+  // (which shadows the member inside an Angular template).
+  it('bare $refs.X on a composed-component ref → this.X() (instance, no .nativeElement deref)', () => {
     const ir = makeIR({});
     (ir as unknown as { refs: unknown[] }).refs = [
       { type: 'RefDecl', name: 'tbl', elementTag: 'DataTable', sourceLoc: sloc },
@@ -148,7 +151,7 @@ describe('rewriteTemplateExpression — $refs on a composed-component ref (findi
     ];
     const expr = parseExpression('$refs.tbl');
     const out = rewriteTemplateExpression(expr, ir);
-    expect(out).toBe('tbl()');
+    expect(out).toBe('this.tbl()');
   });
 
   it('$refs.X.verb() on a composed-component ref calls the instance — no "nativeElement" in output', () => {
@@ -177,6 +180,6 @@ describe('rewriteTemplateExpression — $refs on a composed-component ref (findi
     ];
     const expr = parseExpression('$refs.inputEl');
     const out = rewriteTemplateExpression(expr, ir);
-    expect(out).toBe('inputEl()?.nativeElement');
+    expect(out).toBe('this.inputEl()?.nativeElement');
   });
 });

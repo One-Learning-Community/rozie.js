@@ -76,7 +76,7 @@ const toggleLoop = () => { $data.loopOn = !$data.loopOn }
   <h3>Carousel — behavioral</h3>
 
   <div class="controls">
-    <!-- Structural-only ($expose handle; no-ops on Angular's host-element ref) -->
+    <!-- The $expose handle, called inline from the template (all 6 targets) -->
     <button type="button" data-testid="next" @click="$refs.car && $refs.car.scrollNext()">Next (handle)</button>
     <!-- The uniform two-way driver (direct model write) -->
     <button type="button" data-testid="next-model" @click="nextModel">Next (model)</button>

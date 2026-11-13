@@ -227,8 +227,9 @@ describe('emitAngular — component :key structural-recreates via keyed @for (ke
     // The signal viewChild query is UNCHANGED — it still targets 'tbl' and
     // resolves the component instance (dynamic queries cross @for blocks).
     expect(code).toContain("tbl = viewChild<MyComp>('tbl');");
-    // The imperative handle call (Fix #3) is preserved.
-    expect(code).toContain('tbl().reload()');
+    // The imperative handle call (Fix #3) is preserved; it reads the class
+    // viewChild (`this.`, not the `#tbl` template var) with the script path's `!`.
+    expect(code).toContain('(click)="this.tbl()!.reload()"');
     // No inert [key] input alongside the ref.
     expect(code).not.toMatch(/\[key\]=/);
   });

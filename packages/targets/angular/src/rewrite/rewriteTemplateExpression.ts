@@ -8,11 +8,18 @@
  * templates don't need `this.` prefix (templates implicitly bind to component
  * instance), so signal accessors become `x()` not `this.x()`.
  *
+ * EXCEPTION — `$refs.X` keeps `this.`: every `ref="X"` is also the template
+ * reference variable `#X`, which shadows the same-named `viewChild` member
+ * inside the template, so the read must be `this.X()`. When the ref is the
+ * object of a member access/call it also gets the `<script>` path's `!`
+ * (`this.X()!.verb()`, `this.X()!.nativeElement.focus()`): `viewChild<T>()` is
+ * `T | undefined`, and strict template type-checking rejects the bare access.
+ *
  *   - `$props.value`  (model)     → `value()`     (signal call, no `this.`)
  *   - `$props.step`   (non-model) → `step()`
  *   - `$data.hovering`            → `hovering()`
- *   - `$refs.dialogEl`            → `dialogEl()?.nativeElement` (DOM-element ref)
- *   - `$refs.tbl` (composed ref)  → `tbl()` (component instance — NO `.nativeElement`,
+ *   - `$refs.dialogEl`            → `this.dialogEl()?.nativeElement` (DOM-element ref)
+ *   - `$refs.tbl` (composed ref)  → `this.tbl()` (component instance — NO `.nativeElement`,
  *                                   so `$expose`d verbs resolve; see componentRefs.ts)
  *   - `$slots.foo`                → `fooTpl` (TemplateRef ref check is `!!fooTpl`)
  *   - `$emit('foo', x)`           → `foo.emit(x)` (no `this.` prefix in template)
@@ -222,6 +229,15 @@ export function rewriteTemplateExpression(
   const cvaMergeDisabled = opts.cvaMergeDisabled ?? false;
   const mkRef = (name: string): t.Expression =>
     prefixThis ? t.memberExpression(t.thisExpression(), t.identifier(name)) : t.identifier(name);
+  // `$refs.X` reads ALWAYS qualify with `this.`, in template context too. Every
+  // `ref="X"` is emitted twice: as the template reference variable `#X` and as
+  // the class member `X = viewChild(...)`. In an Angular template a template
+  // variable shadows a same-named component member, so a bare `X()` called the
+  // `#X` variable (the child instance / DOM element) and threw at runtime.
+  // Angular resolves an explicit `this.X` on the root component context and
+  // skips the template-scope lookup, so `this.X()` always reaches the signal.
+  const mkRefMember = (name: string): t.Expression =>
+    t.memberExpression(t.thisExpression(), t.identifier(name));
 
   const modelProps = new Set(ir.props.filter((p) => p.isModel).map((p) => p.name));
   const nonModelProps = new Set(ir.props.filter((p) => !p.isModel).map((p) => p.name));
@@ -234,6 +250,22 @@ export function rewriteTemplateExpression(
   // path already uses (rewriteScript.ts, Phase 66) — reused here so this
   // SEPARATE inline-template-expression lowering path agrees.
   const componentRefNames = new Set(collectComponentRefTypes(ir).keys());
+  // Is this `$refs.X` read the OBJECT of a non-optional member access
+  // (`$refs.X.verb()`, `$refs.X.value = …`)? Then the `viewChild` read needs the
+  // `<script>` path's `!`; `$refs.X?.verb()` and bare reads keep the plain shape.
+  const isRefMemberObject = (path: NodePath<t.Node>): boolean => {
+    const parent = path.parent;
+    if (t.isMemberExpression(parent)) return parent.object === path.node;
+    if (t.isOptionalMemberExpression(parent)) return parent.object === path.node && !parent.optional;
+    return false;
+  };
+  const lowerTemplateRef = (name: string, memberObject: boolean): t.Expression => {
+    const refCall = t.callExpression(mkRefMember(name), []);
+    if (componentRefNames.has(name)) return memberObject ? t.tsNonNullExpression(refCall) : refCall;
+    return memberObject
+      ? t.memberExpression(t.tsNonNullExpression(refCall), t.identifier('nativeElement'))
+      : t.optionalMemberExpression(refCall, t.identifier('nativeElement'), false, true);
+  };
   const slotNames = new Set(ir.slots.map((s) => (s.name === '' ? '' : s.name)));
   const computedNames = new Set(ir.computed.map((c) => c.name));
 
@@ -533,16 +565,12 @@ export function rewriteTemplateExpression(
         return;
       }
       if (obj.name === '$refs' && refNames.has(prop.name)) {
-        // $refs.foo → foo()?.nativeElement (HTML-element ref: signal call +
-        // optional chain to the DOM node) OR foo() (composed-component ref:
+        // $refs.foo → this.foo()?.nativeElement (HTML-element ref: signal call +
+        // optional chain to the DOM node) OR this.foo() (composed-component ref:
         // the COMPONENT INSTANCE itself — finding §3.2, no .nativeElement
-        // deref, matches the <script>-body lowering).
-        const refCall = t.callExpression(mkRef(prop.name), []);
-        path.replaceWith(
-          componentRefNames.has(prop.name)
-            ? refCall
-            : t.optionalMemberExpression(refCall, t.identifier('nativeElement'), false, true),
-        );
+        // deref, matches the <script>-body lowering). As the object of a
+        // member access/call: this.foo()!.verb() / this.foo()!.nativeElement.x.
+        path.replaceWith(lowerTemplateRef(prop.name, isRefMemberObject(path)));
         path.skip();
         return;
       }
@@ -594,12 +622,7 @@ export function rewriteTemplateExpression(
       }
       if (obj.name === '$refs' && refNames.has(prop.name)) {
         // See MemberExpression branch above — same composed-vs-DOM ref split.
-        const refCall = t.callExpression(mkRef(prop.name), []);
-        path.replaceWith(
-          componentRefNames.has(prop.name)
-            ? refCall
-            : t.optionalMemberExpression(refCall, t.identifier('nativeElement'), false, true),
-        );
+        path.replaceWith(lowerTemplateRef(prop.name, isRefMemberObject(path)));
         path.skip();
         return;
       }

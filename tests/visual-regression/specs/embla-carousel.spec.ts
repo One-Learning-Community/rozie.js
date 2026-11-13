@@ -42,12 +42,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * `rete-flow.spec.ts` / `maplibre-map.spec.ts`, this spec runs locally on macOS
  * without a Docker baseline.
  *
- * ANGULAR-REF-NOOP CAVEAT (documented, the Cropper/FlowCanvas precedent): the
- * `next` button calls the `$expose` `scrollNext()` handle via a `ref`. On
- * Angular a child-component `ref` resolves to the HOST ELEMENT, not the instance
- * handle, so `scrollNext()` no-ops there. The `next` path is therefore STRUCTURAL
- * coverage only (asserted on the 5 ref-resolving targets); the `next-model`
- * direct model write is the UNIFORM behavioral driver asserted on all 6.
+ * The `next` button calls the `$expose` `scrollNext()` handle inline from the
+ * template via a `ref`; it is asserted on all 6 targets. (Angular was once
+ * skipped here: its inline `$refs.car` read resolved to the `#car` template
+ * variable instead of the viewChild and threw. Fixed in the Angular emitter.)
+ * The `next-model` direct model write is the uniform two-way driver.
  *
  * If this spec is red but the other engine specs (chart, tiptap, maplibre, rete)
  * are green, the regression is in the Carousel wrapper's `$onMount` attach, the
@@ -69,6 +68,18 @@ for (const target of TARGETS) {
   runner(`embla-carousel [${target}]: carousel mounts, slides render, two-way index round-trips, pointer-drag swipes`, async ({
     page,
   }) => {
+    // A handler that throws (e.g. Angular's old inline `car()` calling the `#car`
+    // template variable) never fails the click itself. React/Svelte/Solid/Lit
+    // surface it as an uncaught pageerror; Vue's errorHandler and Angular's
+    // ErrorHandler catch it and log it via console.error, so collect both.
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => {
+      pageErrors.push(`pageerror: ${err.message}`);
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') pageErrors.push(`console.error: ${msg.text()}`);
+    });
+
     await page.goto(`/?example=Carousel&target=${target}`);
     const mount = page.getByTestId('rozie-mount');
     await expect(mount).toBeVisible();
@@ -100,18 +111,19 @@ for (const target of TARGETS) {
       .toBeGreaterThan(0);
     const afterModel = Number((await readout.textContent())?.trim() ?? '0');
 
-    // ---- 2b. $expose scrollNext() handle (structural — no-ops on Angular) ----
-    // On the 5 ref-resolving targets the handle drives a further snap; on
-    // Angular the child ref is the host element so this no-ops (documented).
-    if (target !== 'angular') {
-      await page.getByTestId('next').click();
-      await expect
-        .poll(async () => Number((await readout.textContent())?.trim() ?? '0'), {
-          timeout: 10_000,
-          intervals: [100, 200, 400, 800],
-        })
-        .toBeGreaterThan(afterModel - 1);
-    }
+    // ---- 2b. $expose scrollNext() handle, called inline from the template ----
+    // All 6 targets. Angular used to be skipped: its inline `$refs.car` read
+    // resolved to the `#car` template variable instead of the viewChild and threw.
+    // Five slides, loop off: after the model step the index is 1, so the handle
+    // must ADVANCE it (a no-op or a throw leaves it at afterModel).
+    await page.getByTestId('next').click();
+    await expect
+      .poll(async () => Number((await readout.textContent())?.trim() ?? '0'), {
+        timeout: 10_000,
+        intervals: [100, 200, 400, 800],
+      })
+      .toBeGreaterThan(afterModel);
+    expect(pageErrors, pageErrors.join('\n')).toEqual([]);
 
     // ---- 3. real pointer-drag scrolls the track (the drag IS wired to Embla) ----
     // Embla uses POINTER/mouse drag (not native HTML5 drag) — page.mouse is correct.

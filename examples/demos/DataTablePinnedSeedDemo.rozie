@@ -99,14 +99,6 @@ const unpinAmount = () => {
 const updateLegacyCtl = () => {
   $data.legacyCtlPinning = { left: ['status'], right: [] }
 }
-// Called from <script>, not inline in the template: on Angular an inline `$refs.legacyCtl…`
-// in the SAME template scope as `ref="legacyCtl"` resolves to Angular's local template
-// variable (`#legacyCtl`, the component instance) instead of the viewChild signal, and calling
-// it throws. Script code reads the viewChild member. (Emitter finding, reported separately.)
-const pinAmountRight = () => {
-  const api = $refs.legacyCtl
-  if (api && api.pinColumn) api.pinColumn('amount', 'right')
-}
 const onLegacyPinChange = (payload) => {
   $data.legacyPinChange = JSON.stringify(payload)
 }
@@ -163,7 +155,7 @@ const onLegacyPinChange = (payload) => {
       <Column field="amount" header="Amount" />
     </DataTable>
     <button type="button" data-testid="legacy-ctl-update" @click="updateLegacyCtl()">Legacy update</button>
-    <button type="button" data-testid="legacy-ctl-pin-right" @click="pinAmountRight()">pinColumn right</button>
+    <button type="button" data-testid="legacy-ctl-pin-right" @click="$refs.legacyCtl.pinColumn('amount', 'right')">pinColumn right</button>
     <code data-testid="legacy-ctl-pinning">{{ JSON.stringify($data.legacyCtlPinning) }}</code>
     <code data-testid="legacy-pin-change">{{ $data.legacyPinChange }}</code>
   </section>
