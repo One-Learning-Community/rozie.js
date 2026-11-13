@@ -67,6 +67,19 @@ import type {
   DataTableColumnConfig,
 } from '@rozie-ui/data-table-svelte';
 import type { CtxOf, Expect, Same } from './assert';
+import type { DataTable } from '@rozie-ui/data-table-svelte';
+import type {
+  ColumnFiltersState,
+  ColumnOrderState,
+  ColumnPinningState,
+  ColumnSizingState,
+  ColumnVisibilityState,
+  ExpandedState,
+  GroupingState,
+  PaginationState,
+  RowSelectionState,
+  SortingState,
+} from '@tanstack/table-core';
 
 export type DataOptional = Expect<Same<undefined extends DataTableProps['data'] ? true : false, true>>;
 export type SlotContextsMatch = [
@@ -163,3 +176,62 @@ export const okVirt: DataTableProps['virtual'] = true; // bare boolean still fin
 export const okVirtMode: DataTableProps['virtual'] = 'both';
 export const okLegacyPin: ColumnProps['pinned'] = 'left'; // deprecated but typed
 export const okPin: ColumnProps['pinned'] = 'end';
+
+// State slices, `columns` and the function props (A-04): each two-way slice is table-core 9's
+// own state type in and out; `columns` and the column functions carry the public config types.
+export type SliceTypes = [
+  Expect<Same<NonNullable<DataTableProps['pagination']>, PaginationState>>,
+  Expect<Same<NonNullable<DataTableProps['sorting']>, SortingState>>,
+  Expect<Same<NonNullable<DataTableProps['columnFilters']>, ColumnFiltersState>>,
+  Expect<Same<NonNullable<DataTableProps['rowSelection']>, RowSelectionState>>,
+  Expect<Same<NonNullable<DataTableProps['expanded']>, ExpandedState>>,
+  Expect<Same<NonNullable<DataTableProps['grouping']>, GroupingState>>,
+  Expect<Same<NonNullable<DataTableProps['columnVisibility']>, ColumnVisibilityState>>,
+  Expect<Same<NonNullable<DataTableProps['columnSizing']>, ColumnSizingState>>,
+  Expect<Same<NonNullable<DataTableProps['columnOrder']>, ColumnOrderState>>,
+  Expect<Same<NonNullable<DataTableProps['columnPinning']>, ColumnPinningState>>,
+  Expect<Same<NonNullable<DataTableProps['columns']>, DataTableColumnConfig[]>>,
+  Expect<Same<NonNullable<DataTableProps['getRowId']>, DataTableGetRowId>>,
+  Expect<Same<NonNullable<DataTableProps['getSubRows']>, DataTableGetSubRows>>,
+  Expect<Same<NonNullable<ColumnProps['filterFn']>, DataTableFilterFn>>,
+  Expect<Same<NonNullable<ColumnProps['sortingFn']>, DataTableSortingFn>>,
+  Expect<Same<NonNullable<ColumnProps['aggregationFn']>, DataTableAggregationFn>>,
+  Expect<Same<NonNullable<ColumnProps['validate']>, DataTableValidate>>,
+  Expect<Same<NonNullable<ColumnProps['editorOptions']>, DataTableEditorOption[]>>,
+];
+// @ts-expect-error — typo in a column key
+export const badCol: NonNullable<DataTableProps['columns']> = [{ feild: 'name' }];
+// @ts-expect-error — a group header needs an `id` or a `header` (the runtime drops it otherwise)
+export const badGroup: NonNullable<DataTableProps['columns']> = [{ columns: [{ field: 'name' }] }];
+// @ts-expect-error — a data column cannot carry `columns` (the runtime would read it as a group)
+export const badLeafCols: DataTableLeafColumnConfig = { field: 'name', columns: [] };
+// @ts-expect-error — `field` + `columns` is neither a data column nor a group header
+export const badMixed: NonNullable<DataTableProps['columns']> = [{ field: 'name', columns: [{ field: 'a' }] }];
+export const okCols: NonNullable<DataTableProps['columns']> = [{ field: 'name', header: 'Name', editor: 'select', editorOptions: [{ value: 1, label: 'One' }] }, { header: 'Who', columns: [{ field: 'a' }] }, { id: 'g2', columns: [{ id: 'x' }] }];
+// @ts-expect-error — validate must return true | string
+export const badValidate: NonNullable<ColumnProps['validate']> = () => 42;
+// @ts-expect-error — not a table-core filter rule name
+export const badFilterFn: NonNullable<ColumnProps['filterFn']> = 'contains';
+// @ts-expect-error — editor options are `{ value, label }`
+export const badOptions: NonNullable<ColumnProps['editorOptions']> = [{ value: 1 }];
+// @ts-expect-error — getRowId returns a string or a number
+export const badRowId: NonNullable<DataTableProps['getRowId']> = () => ({});
+export const okRowId: NonNullable<DataTableProps['getRowId']> = (r) => String(r.id);
+// @ts-expect-error — a pagination slice is `{ pageIndex, pageSize }`
+export const badPage: NonNullable<DataTableProps['pagination']> = { page: 1 };
+// Svelte's two-way slices are `$bindable` props (`bind:pagination`); the bound value is the state type.
+export const controlled: DataTableProps = {
+  pagination: { pageIndex: 0, pageSize: 10 },
+  columnPinning: { start: [], end: [] },
+  columns: [{ field: 'name', header: 'Name', editor: 'select', editorOptions: [{ value: 1, label: 'One' }] }],
+  getRowId: (r) => String(r.id),
+};
+// The `bind:this` instance exports the handle verbs.
+type Exports = typeof DataTable extends (...args: any[]) => infer E ? E : never;
+declare const handle: Exports;
+// @ts-expect-error — scrollToRow takes a number
+handle.scrollToRow('abc');
+handle.scrollToRow(3, { align: 'center', behavior: 'smooth' });
+handle.pinColumn('name', 'left'); // legacy side, still typed
+// @ts-expect-error — not a pin side
+handle.pinColumn('name', 'middle');

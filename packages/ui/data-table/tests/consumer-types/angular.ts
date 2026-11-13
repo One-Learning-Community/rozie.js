@@ -54,6 +54,19 @@ import type {
   DataTableGroupColumnConfig,
   DataTableColumnConfig,
 } from '@rozie-ui/data-table-angular';
+import type { Expect, Same } from './assert';
+import type {
+  ColumnFiltersState,
+  ColumnOrderState,
+  ColumnPinningState,
+  ColumnSizingState,
+  ColumnVisibilityState,
+  ExpandedState,
+  GroupingState,
+  PaginationState,
+  RowSelectionState,
+  SortingState,
+} from '@tanstack/table-core';
 
 export type Named = [
   DataTableToolbarSlotContext,
@@ -128,3 +141,64 @@ export const okVirt: VirtT = true;
 export const okVirtMode: VirtT = 'both';
 export const okLegacyPin: PinT = 'left'; // deprecated but typed
 export const okPin: PinT = 'end';
+
+// State slices, `columns` and the function props (A-04): each two-way slice is table-core 9's
+// own state type in and out; `columns` and the column functions carry the public config types.
+type Out<O> = O extends { emit(value: infer T): void } ? T : never;
+export type SliceTypes = [
+  Expect<Same<NonNullable<In<DataTable['pagination']>>, PaginationState>>,
+  Expect<Same<Out<DataTable['paginationChange']>, PaginationState>>,
+  Expect<Same<NonNullable<In<DataTable['sorting']>>, SortingState>>,
+  Expect<Same<Out<DataTable['sortingChange']>, SortingState>>,
+  Expect<Same<NonNullable<In<DataTable['columnFilters']>>, ColumnFiltersState>>,
+  Expect<Same<Out<DataTable['columnFiltersChange']>, ColumnFiltersState>>,
+  Expect<Same<NonNullable<In<DataTable['rowSelection']>>, RowSelectionState>>,
+  Expect<Same<Out<DataTable['rowSelectionChange']>, RowSelectionState>>,
+  Expect<Same<NonNullable<In<DataTable['expanded']>>, ExpandedState>>,
+  Expect<Same<Out<DataTable['expandedChange']>, ExpandedState>>,
+  Expect<Same<NonNullable<In<DataTable['grouping']>>, GroupingState>>,
+  Expect<Same<Out<DataTable['groupingChange']>, GroupingState>>,
+  Expect<Same<NonNullable<In<DataTable['columnVisibility']>>, ColumnVisibilityState>>,
+  Expect<Same<Out<DataTable['columnVisibilityChange']>, ColumnVisibilityState>>,
+  Expect<Same<NonNullable<In<DataTable['columnSizing']>>, ColumnSizingState>>,
+  Expect<Same<Out<DataTable['columnSizingChange']>, ColumnSizingState>>,
+  Expect<Same<NonNullable<In<DataTable['columnOrder']>>, ColumnOrderState>>,
+  Expect<Same<Out<DataTable['columnOrderChange']>, ColumnOrderState>>,
+  Expect<Same<NonNullable<In<DataTable['columnPinning']>>, ColumnPinningState>>,
+  Expect<Same<Out<DataTable['columnPinningChange']>, ColumnPinningState>>,
+  Expect<Same<NonNullable<In<DataTable['columns']>>, DataTableColumnConfig[]>>,
+  Expect<Same<NonNullable<In<DataTable['getRowId']>>, DataTableGetRowId>>,
+  Expect<Same<NonNullable<In<DataTable['getSubRows']>>, DataTableGetSubRows>>,
+  Expect<Same<NonNullable<In<Column['filterFn']>>, DataTableFilterFn>>,
+  Expect<Same<NonNullable<In<Column['sortingFn']>>, DataTableSortingFn>>,
+  Expect<Same<NonNullable<In<Column['aggregationFn']>>, DataTableAggregationFn>>,
+  Expect<Same<NonNullable<In<Column['validate']>>, DataTableValidate>>,
+  Expect<Same<NonNullable<In<Column['editorOptions']>>, DataTableEditorOption[]>>,
+];
+// @ts-expect-error — typo in a column key
+export const badCol: NonNullable<In<DataTable['columns']>> = [{ feild: 'name' }];
+// @ts-expect-error — a group header needs an `id` or a `header` (the runtime drops it otherwise)
+export const badGroup: NonNullable<In<DataTable['columns']>> = [{ columns: [{ field: 'name' }] }];
+// @ts-expect-error — a data column cannot carry `columns` (the runtime would read it as a group)
+export const badLeafCols: DataTableLeafColumnConfig = { field: 'name', columns: [] };
+// @ts-expect-error — `field` + `columns` is neither a data column nor a group header
+export const badMixed: NonNullable<In<DataTable['columns']>> = [{ field: 'name', columns: [{ field: 'a' }] }];
+export const okCols: NonNullable<In<DataTable['columns']>> = [{ field: 'name', header: 'Name', editor: 'select', editorOptions: [{ value: 1, label: 'One' }] }, { header: 'Who', columns: [{ field: 'a' }] }, { id: 'g2', columns: [{ id: 'x' }] }];
+// @ts-expect-error — validate must return true | string
+export const badValidate: NonNullable<In<Column['validate']>> = () => 42;
+// @ts-expect-error — not a table-core filter rule name
+export const badFilterFn: NonNullable<In<Column['filterFn']>> = 'contains';
+// @ts-expect-error — editor options are `{ value, label }`
+export const badOptions: NonNullable<In<Column['editorOptions']>> = [{ value: 1 }];
+// @ts-expect-error — getRowId returns a string or a number
+export const badRowId: NonNullable<In<DataTable['getRowId']>> = () => ({});
+export const okRowId: NonNullable<In<DataTable['getRowId']>> = (r) => String(r.id);
+// @ts-expect-error — a pagination slice is `{ pageIndex, pageSize }`
+export const badPage: NonNullable<In<DataTable['pagination']>> = { page: 1 };
+declare const dt: DataTable;
+// @ts-expect-error — scrollToRow takes a number
+dt.scrollToRow('abc');
+dt.scrollToRow(3, { align: 'center', behavior: 'smooth' });
+// The `paginationChange` output emits the state type a `signal<PaginationState>` setter takes.
+declare const setPage: (v: PaginationState) => void;
+dt.paginationChange.subscribe(setPage);

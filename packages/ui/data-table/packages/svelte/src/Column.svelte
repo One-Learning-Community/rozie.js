@@ -1,7 +1,7 @@
 <script module lang="ts">
 // The public column types, shared with DataTable (which re-exports them). Imported, not
 // exported: DataTable's leaf entry already exports every name.
-import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign } from './helpers/publicTypes';
+import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign, DataTableFilterFn, DataTableSortingFn, DataTableAggregationFn, DataTableValidate, DataTableEditorOption } from './helpers/publicTypes';
 </script>
 <script lang="ts">
 import { getContext, onMount, untrack } from 'svelte';
@@ -68,15 +68,15 @@ interface Props {
   /**
    * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
    */
-  aggregationFn?: (string | ((...args: any[]) => any)) | null;
+  aggregationFn?: (DataTableAggregationFn) | null;
   /**
    * The table-core filter rule for this column. Either a built-in name string (e.g. `'arrIncludesSome'`, `'equalsString'`) or a custom function `(value, filterValue, row) => boolean`, where `row` is the original data object. Null → table-core's auto rule for the column's value type.
    */
-  filterFn?: (string | ((...args: any[]) => any)) | null;
+  filterFn?: (DataTableFilterFn) | null;
   /**
    * The table-core sort rule for this column. Either a built-in name string (e.g. `'alphanumeric'`, `'basic'`) or a custom ascending comparator `(a, b, rowA, rowB) => number` over the cell values, with the original data objects as `rowA` / `rowB`. Null → table-core's auto rule for the column's value type.
    */
-  sortingFn?: (string | ((...args: any[]) => any)) | null;
+  sortingFn?: (DataTableSortingFn) | null;
   /**
    * Whether this column's cells are editable (opt-in). Default `false` → the column is read-only and the display↔editor branch never mounts an editor. Bind `:editable="true"` (a bare attr only coerces on Vue+Lit).
    */
@@ -88,11 +88,11 @@ interface Props {
   /**
    * Options for `editor: 'select'` — `[{ value, label }]`. Empty for other editor types.
    */
-  editorOptions?: any[];
+  editorOptions?: DataTableEditorOption[];
   /**
    * Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.
    */
-  validate?: ((...args: any[]) => any) | null;
+  validate?: (DataTableValidate) | null;
 }
 
 let __defaultEditorOptions = (() => [])();

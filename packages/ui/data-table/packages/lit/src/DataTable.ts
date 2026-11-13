@@ -56,7 +56,7 @@ import { columnSpecsEquivalent, ruleSignature, ruleParts, ruleSwapIsViewChange }
 import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, ColumnVisibilityState, SortingState } from '@tanstack/table-core';
 import type { DataTableLabels } from './helpers/labels';
 // Bound locally for the `tsType:` keys below (the `export type { … } from` further down binds nothing).
-import type { DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual } from './helpers/publicTypes';
+import type { DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual, DataTableColumnConfig, DataTableGetRowId, DataTableGetSubRows } from './helpers/publicTypes';
 
 /** A cell position. `rowIndex` is the absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. */
 export interface DataTableCellPosition {
@@ -252,17 +252,17 @@ export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'activ
   'view-state-change': CustomEvent<DataTableViewState>;
   'visible-range-change': CustomEvent<DataTableVisibleRangeChangePayload>;
   'data-change': CustomEvent<any[]>;
-  'sorting-change': CustomEvent<any[]>;
+  'sorting-change': CustomEvent<SortingState>;
   'global-filter-change': CustomEvent<string>;
-  'column-filters-change': CustomEvent<any[]>;
-  'pagination-change': CustomEvent<any>;
-  'expanded-change': CustomEvent<any | boolean>;
-  'grouping-change': CustomEvent<any[]>;
-  'row-selection-change': CustomEvent<any>;
-  'column-visibility-change': CustomEvent<any>;
-  'column-sizing-change': CustomEvent<any>;
-  'column-order-change': CustomEvent<any[]>;
-  'column-pinning-change': CustomEvent<any>;
+  'column-filters-change': CustomEvent<ColumnFiltersState>;
+  'pagination-change': CustomEvent<PaginationState>;
+  'expanded-change': CustomEvent<ExpandedState>;
+  'grouping-change': CustomEvent<GroupingState>;
+  'row-selection-change': CustomEvent<RowSelectionState>;
+  'column-visibility-change': CustomEvent<ColumnVisibilityState>;
+  'column-sizing-change': CustomEvent<ColumnSizingState>;
+  'column-order-change': CustomEvent<ColumnOrderState>;
+  'column-pinning-change': CustomEvent<ColumnPinningState>;
 }
 
 const __rozieCtx_data_table_columns = createContext(Symbol.for("rozie:data-table:columns"));
@@ -896,7 +896,7 @@ export default class DataTable extends SignalWatcher(LitElement) {
   /**
    * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'start'` or `'end'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[start-pinned, center, end-pinned]`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */
-  @property({ type: Array }) columns: any[] = [];
+  @property({ type: Array }) columns: DataTableColumnConfig[] = [];
   /**
    * Row-selection mode: `'none'` | `'single'` | `'multiple'`. `'multiple'` auto-injects a leading checkbox column with a select-all header.
    */
@@ -904,8 +904,8 @@ export default class DataTable extends SignalWatcher(LitElement) {
   /**
    * `SortingState` — `[{ id, desc }]`. Uncontrolled fallback when unbound. Two-way: writes funnel a fresh value through the `sort-change` event regardless of binding.
    */
-  @property({ type: Array, attribute: 'sorting' }) _sorting_attr: any[] = [];
-  private _sortingControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'sorting-change', defaultValue: [], initialControlledValue: undefined });
+  @property({ type: Array, attribute: 'sorting' }) _sorting_attr: SortingState = [];
+  private _sortingControllable = createLitControllableProperty<SortingState>({ host: this, eventName: 'sorting-change', defaultValue: [], initialControlledValue: undefined });
   /**
    * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.
    */
@@ -914,16 +914,16 @@ export default class DataTable extends SignalWatcher(LitElement) {
   /**
    * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.
    */
-  @property({ type: Array, attribute: 'column-filters' }) _columnFilters_attr: any[] = [];
-  private _columnFiltersControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'column-filters-change', defaultValue: [], initialControlledValue: undefined });
+  @property({ type: Array, attribute: 'column-filters' }) _columnFilters_attr: ColumnFiltersState = [];
+  private _columnFiltersControllable = createLitControllableProperty<ColumnFiltersState>({ host: this, eventName: 'column-filters-change', defaultValue: [], initialControlledValue: undefined });
   /**
    * `{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginatedRowModel()`). Two-way: funnels a fresh object through `page-change`.
    */
-  @property({ type: Object, attribute: 'pagination' }) _pagination_attr: any = {
+  @property({ type: Object, attribute: 'pagination' }) _pagination_attr: PaginationState = {
   pageIndex: 0,
   pageSize: 10
 };
-  private _paginationControllable = createLitControllableProperty<any>({ host: this, eventName: 'pagination-change', defaultValue: {
+  private _paginationControllable = createLitControllableProperty<PaginationState>({ host: this, eventName: 'pagination-change', defaultValue: {
   pageIndex: 0,
   pageSize: 10
 }, initialControlledValue: undefined });
@@ -980,16 +980,16 @@ export default class DataTable extends SignalWatcher(LitElement) {
   /**
    * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.
    */
-  @property({ type: Object, attribute: 'expanded' }) _expanded_attr: any | boolean = {};
-  private _expandedControllable = createLitControllableProperty<any | boolean>({ host: this, eventName: 'expanded-change', defaultValue: {}, initialControlledValue: undefined });
+  @property({ type: Object, attribute: 'expanded' }) _expanded_attr: ExpandedState = {};
+  private _expandedControllable = createLitControllableProperty<ExpandedState>({ host: this, eventName: 'expanded-change', defaultValue: {}, initialControlledValue: undefined });
   /**
    * Row identity `(originalRow, index, parentRow?) => string | number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`"0"`, `"1"`, … and `"0.1"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string.
    */
-  @property({ type: Function, attribute: 'get-row-id' }) getRowId: ((...args: any[]) => any) | null = null;
+  @property({ type: Function, attribute: 'get-row-id' }) getRowId: DataTableGetRowId | null = null;
   /**
    * Table-level child-row accessor `(originalRow, index) => TData[] | undefined` that drives nested sub-rows. When supplied (with `expandable`), table-core flattens the hierarchy and the expand seam reveals depth-indented child rows. Null → the `#detail` scoped slot is the expand mode.
    */
-  @property({ type: Function, attribute: 'get-sub-rows' }) getSubRows: ((...args: any[]) => any) | null = null;
+  @property({ type: Function, attribute: 'get-sub-rows' }) getSubRows: DataTableGetSubRows | null = null;
   /**
    * Opt-in gate for the **headless `#groupBar`** host region. Default `false` is byte-identical-off. `getGroupedRowModel` is wired unconditionally (inert when `grouping` is empty), so grouping is driven by the `grouping` model; this flag only gates the consumer-facing group-bar surface (the component ships **no** built-in drag UI).
    */
@@ -997,36 +997,36 @@ export default class DataTable extends SignalWatcher(LitElement) {
   /**
    * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.
    */
-  @property({ type: Array, attribute: 'grouping' }) _grouping_attr: any[] = [];
-  private _groupingControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'grouping-change', defaultValue: [], initialControlledValue: undefined });
+  @property({ type: Array, attribute: 'grouping' }) _grouping_attr: GroupingState = [];
+  private _groupingControllable = createLitControllableProperty<GroupingState>({ host: this, eventName: 'grouping-change', defaultValue: [], initialControlledValue: undefined });
   /**
    * `RowSelectionState` — `{ [rowId]: true }`. Checkbox-only toggle (the row body does not select). Driven by the `selectionMode` chrome. Two-way: fires `selection-change` regardless of binding.
    */
-  @property({ type: Object, attribute: 'row-selection' }) _rowSelection_attr: any = {};
-  private _rowSelectionControllable = createLitControllableProperty<any>({ host: this, eventName: 'row-selection-change', defaultValue: {}, initialControlledValue: undefined });
+  @property({ type: Object, attribute: 'row-selection' }) _rowSelection_attr: RowSelectionState = {};
+  private _rowSelectionControllable = createLitControllableProperty<RowSelectionState>({ host: this, eventName: 'row-selection-change', defaultValue: {}, initialControlledValue: undefined });
   /**
    * `ColumnVisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
    */
-  @property({ type: Object, attribute: 'column-visibility' }) _columnVisibility_attr: any = {};
-  private _columnVisibilityControllable = createLitControllableProperty<any>({ host: this, eventName: 'column-visibility-change', defaultValue: {}, initialControlledValue: undefined });
+  @property({ type: Object, attribute: 'column-visibility' }) _columnVisibility_attr: ColumnVisibilityState = {};
+  private _columnVisibilityControllable = createLitControllableProperty<ColumnVisibilityState>({ host: this, eventName: 'column-visibility-change', defaultValue: {}, initialControlledValue: undefined });
   /**
    * `ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
    */
-  @property({ type: Object, attribute: 'column-sizing' }) _columnSizing_attr: any = {};
-  private _columnSizingControllable = createLitControllableProperty<any>({ host: this, eventName: 'column-sizing-change', defaultValue: {}, initialControlledValue: undefined });
+  @property({ type: Object, attribute: 'column-sizing' }) _columnSizing_attr: ColumnSizingState = {};
+  private _columnSizingControllable = createLitControllableProperty<ColumnSizingState>({ host: this, eventName: 'column-sizing-change', defaultValue: {}, initialControlledValue: undefined });
   /**
    * `ColumnOrderState` — `string[]`. A fresh order array on reorder (never an in-place splice). Two-way: fires `reorder-change`.
    */
-  @property({ type: Array, attribute: 'column-order' }) _columnOrder_attr: any[] = [];
-  private _columnOrderControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'column-order-change', defaultValue: [], initialControlledValue: undefined });
+  @property({ type: Array, attribute: 'column-order' }) _columnOrder_attr: ColumnOrderState = [];
+  private _columnOrderControllable = createLitControllableProperty<ColumnOrderState>({ host: this, eventName: 'column-order-change', defaultValue: [], initialControlledValue: undefined });
   /**
    * `ColumnPinningState` — `{ start: string[], end: string[] }`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Pinned columns get `position: sticky` + computed `inset-inline-start` / `inset-inline-end` offsets. Defaults to `{ start: [], end: [] }`. A pre-1.0 `{ left, right }` value is still accepted (read as `{ start, end }`) with a development-build deprecation warning, and stops working in 2.0; `pin-change` and the two-way value always use `{ start, end }`. Two-way: fires `pin-change`.
    */
-  @property({ type: Object, attribute: 'column-pinning' }) _columnPinning_attr: any = {
+  @property({ type: Object, attribute: 'column-pinning' }) _columnPinning_attr: ColumnPinningState = {
   start: [],
   end: []
 };
-  private _columnPinningControllable = createLitControllableProperty<any>({ host: this, eventName: 'column-pinning-change', defaultValue: {
+  private _columnPinningControllable = createLitControllableProperty<ColumnPinningState>({ host: this, eventName: 'column-pinning-change', defaultValue: {
   start: [],
   end: []
 }, initialControlledValue: undefined });
@@ -2031,17 +2031,17 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   attributeChangedCallback(name: string, old: string | null, value: string | null): void {
     super.attributeChangedCallback(name, old, value);
     if (name === 'data') this._dataControllable.notifyAttributeChange(value as unknown as any[]);
-    if (name === 'sorting') this._sortingControllable.notifyAttributeChange(value as unknown as any[]);
+    if (name === 'sorting') this._sortingControllable.notifyAttributeChange(value as unknown as SortingState);
     if (name === 'global-filter') this._globalFilterControllable.notifyAttributeChange(value as unknown as string);
-    if (name === 'column-filters') this._columnFiltersControllable.notifyAttributeChange(value as unknown as any[]);
-    if (name === 'pagination') this._paginationControllable.notifyAttributeChange(value as unknown as any);
-    if (name === 'expanded') this._expandedControllable.notifyAttributeChange(value as unknown as any | boolean);
-    if (name === 'grouping') this._groupingControllable.notifyAttributeChange(value as unknown as any[]);
-    if (name === 'row-selection') this._rowSelectionControllable.notifyAttributeChange(value as unknown as any);
-    if (name === 'column-visibility') this._columnVisibilityControllable.notifyAttributeChange(value as unknown as any);
-    if (name === 'column-sizing') this._columnSizingControllable.notifyAttributeChange(value as unknown as any);
-    if (name === 'column-order') this._columnOrderControllable.notifyAttributeChange(value as unknown as any[]);
-    if (name === 'column-pinning') this._columnPinningControllable.notifyAttributeChange(value as unknown as any);
+    if (name === 'column-filters') this._columnFiltersControllable.notifyAttributeChange(value as unknown as ColumnFiltersState);
+    if (name === 'pagination') this._paginationControllable.notifyAttributeChange(value as unknown as PaginationState);
+    if (name === 'expanded') this._expandedControllable.notifyAttributeChange(value as unknown as ExpandedState);
+    if (name === 'grouping') this._groupingControllable.notifyAttributeChange(value as unknown as GroupingState);
+    if (name === 'row-selection') this._rowSelectionControllable.notifyAttributeChange(value as unknown as RowSelectionState);
+    if (name === 'column-visibility') this._columnVisibilityControllable.notifyAttributeChange(value as unknown as ColumnVisibilityState);
+    if (name === 'column-sizing') this._columnSizingControllable.notifyAttributeChange(value as unknown as ColumnSizingState);
+    if (name === 'column-order') this._columnOrderControllable.notifyAttributeChange(value as unknown as ColumnOrderState);
+    if (name === 'column-pinning') this._columnPinningControllable.notifyAttributeChange(value as unknown as ColumnPinningState);
   }
 
   render() {
@@ -4154,7 +4154,10 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // the identical reason: the capability this verb drives isn't active. `index` is coerced
   // (T-260927A2R-01) — never range-clamped here: virtual-core's own scrollToIndex already
   // clamps to [0, options.count-1] internally (verified in @tanstack/virtual-core source).
-  scrollToRow = (index: any, options?: {
+  scrollToRow: (index: number, options?: {
+  align?: 'start' | 'center' | 'end' | 'auto';
+  behavior?: 'auto' | 'smooth' | 'instant';
+}) => void = (index: number, options?: {
   align?: 'start' | 'center' | 'end' | 'auto';
   behavior?: 'auto' | 'smooth' | 'instant';
 }): void => {
@@ -10871,28 +10874,28 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 
   get data(): any[] { return this._dataControllable.read(); }
   set data(v: any[]) { this._dataControllable.notifyPropertyWrite(v); }
-  get sorting(): any[] { return this._sortingControllable.read(); }
-  set sorting(v: any[]) { this._sortingControllable.notifyPropertyWrite(v); }
+  get sorting(): SortingState { return this._sortingControllable.read(); }
+  set sorting(v: SortingState) { this._sortingControllable.notifyPropertyWrite(v); }
   get globalFilter(): string { return this._globalFilterControllable.read(); }
   set globalFilter(v: string) { this._globalFilterControllable.notifyPropertyWrite(v); }
-  get columnFilters(): any[] { return this._columnFiltersControllable.read(); }
-  set columnFilters(v: any[]) { this._columnFiltersControllable.notifyPropertyWrite(v); }
-  get pagination(): any { return this._paginationControllable.read(); }
-  set pagination(v: any) { this._paginationControllable.notifyPropertyWrite(v); }
-  get expanded(): any | boolean { return this._expandedControllable.read(); }
-  set expanded(v: any | boolean) { this._expandedControllable.notifyPropertyWrite(v); }
-  get grouping(): any[] { return this._groupingControllable.read(); }
-  set grouping(v: any[]) { this._groupingControllable.notifyPropertyWrite(v); }
-  get rowSelection(): any { return this._rowSelectionControllable.read(); }
-  set rowSelection(v: any) { this._rowSelectionControllable.notifyPropertyWrite(v); }
-  get columnVisibility(): any { return this._columnVisibilityControllable.read(); }
-  set columnVisibility(v: any) { this._columnVisibilityControllable.notifyPropertyWrite(v); }
-  get columnSizing(): any { return this._columnSizingControllable.read(); }
-  set columnSizing(v: any) { this._columnSizingControllable.notifyPropertyWrite(v); }
-  get columnOrder(): any[] { return this._columnOrderControllable.read(); }
-  set columnOrder(v: any[]) { this._columnOrderControllable.notifyPropertyWrite(v); }
-  get columnPinning(): any { return this._columnPinningControllable.read(); }
-  set columnPinning(v: any) { this._columnPinningControllable.notifyPropertyWrite(v); }
+  get columnFilters(): ColumnFiltersState { return this._columnFiltersControllable.read(); }
+  set columnFilters(v: ColumnFiltersState) { this._columnFiltersControllable.notifyPropertyWrite(v); }
+  get pagination(): PaginationState { return this._paginationControllable.read(); }
+  set pagination(v: PaginationState) { this._paginationControllable.notifyPropertyWrite(v); }
+  get expanded(): ExpandedState { return this._expandedControllable.read(); }
+  set expanded(v: ExpandedState) { this._expandedControllable.notifyPropertyWrite(v); }
+  get grouping(): GroupingState { return this._groupingControllable.read(); }
+  set grouping(v: GroupingState) { this._groupingControllable.notifyPropertyWrite(v); }
+  get rowSelection(): RowSelectionState { return this._rowSelectionControllable.read(); }
+  set rowSelection(v: RowSelectionState) { this._rowSelectionControllable.notifyPropertyWrite(v); }
+  get columnVisibility(): ColumnVisibilityState { return this._columnVisibilityControllable.read(); }
+  set columnVisibility(v: ColumnVisibilityState) { this._columnVisibilityControllable.notifyPropertyWrite(v); }
+  get columnSizing(): ColumnSizingState { return this._columnSizingControllable.read(); }
+  set columnSizing(v: ColumnSizingState) { this._columnSizingControllable.notifyPropertyWrite(v); }
+  get columnOrder(): ColumnOrderState { return this._columnOrderControllable.read(); }
+  set columnOrder(v: ColumnOrderState) { this._columnOrderControllable.notifyPropertyWrite(v); }
+  get columnPinning(): ColumnPinningState { return this._columnPinningControllable.read(); }
+  set columnPinning(v: ColumnPinningState) { this._columnPinningControllable.notifyPropertyWrite(v); }
 
   addEventListener<K extends keyof RozieDataTableEventMap>(type: K, listener: (this: DataTable, ev: RozieDataTableEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
   addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;

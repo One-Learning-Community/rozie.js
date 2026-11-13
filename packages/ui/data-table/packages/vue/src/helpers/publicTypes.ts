@@ -60,9 +60,16 @@ export interface DataTableColumnOptions {
   editorOptions?: DataTableEditorOption[]
   validate?: DataTableValidate | null
 }
-/** A data column in the `columns` prop. It needs a `field` or an `id`; the id defaults to the field. */
-export type DataTableLeafColumnConfig = DataTableColumnOptions & ({ field: string; id?: string } | { id: string; field?: string })
-/** A group header in the `columns` prop: its `columns` render under one spanning header cell. */
-export interface DataTableGroupColumnConfig { id?: string; header?: string; columns: DataTableColumnConfig[] }
+/**
+ * A data column in the `columns` prop. It needs a `field` or an `id`; the id defaults to the field.
+ * It never carries `columns`: the table reads any entry with a `columns` array as a group header.
+ */
+export type DataTableLeafColumnConfig = DataTableColumnOptions & { columns?: never } & ({ field: string; id?: string } | { id: string; field?: string })
+/**
+ * A group header in the `columns` prop: its `columns` render under one spanning header cell. It
+ * needs an `id` or a `header` (a group with neither is dropped); without an `id`, the table
+ * derives a stable one from the child column ids.
+ */
+export type DataTableGroupColumnConfig = { columns: DataTableColumnConfig[] } & ({ id: string; header?: string } | { header: string; id?: string })
 /** One entry of the `columns` prop. */
 export type DataTableColumnConfig = DataTableLeafColumnConfig | DataTableGroupColumnConfig

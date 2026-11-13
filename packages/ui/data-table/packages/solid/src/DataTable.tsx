@@ -54,7 +54,7 @@ import { columnSpecsEquivalent, ruleSignature, ruleParts, ruleSwapIsViewChange }
 import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, ColumnVisibilityState, SortingState } from '@tanstack/table-core';
 import type { DataTableLabels } from './helpers/labels';
 // Bound locally for the `tsType:` keys below (the `export type { … } from` further down binds nothing).
-import type { DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual } from './helpers/publicTypes';
+import type { DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual, DataTableColumnConfig, DataTableGetRowId, DataTableGetSubRows } from './helpers/publicTypes';
 
 /** A cell position. `rowIndex` is the absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. */
 export interface DataTableCellPosition {
@@ -731,7 +731,7 @@ interface DataTableProps {
   /**
    * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'start'` or `'end'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[start-pinned, center, end-pinned]`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */
-  columns?: any[];
+  columns?: DataTableColumnConfig[];
   /**
    * Row-selection mode: `'none'` | `'single'` | `'multiple'`. `'multiple'` auto-injects a leading checkbox column with a select-all header.
    */
@@ -739,9 +739,9 @@ interface DataTableProps {
   /**
    * `SortingState` — `[{ id, desc }]`. Uncontrolled fallback when unbound. Two-way: writes funnel a fresh value through the `sort-change` event regardless of binding.
    */
-  sorting?: any[];
-  defaultSorting?: any[];
-  onSortingChange?: (sorting: any[]) => void;
+  sorting?: SortingState;
+  defaultSorting?: SortingState;
+  onSortingChange?: (sorting: SortingState) => void;
   /**
    * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.
    */
@@ -751,15 +751,15 @@ interface DataTableProps {
   /**
    * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.
    */
-  columnFilters?: any[];
-  defaultColumnFilters?: any[];
-  onColumnFiltersChange?: (columnFilters: any[]) => void;
+  columnFilters?: ColumnFiltersState;
+  defaultColumnFilters?: ColumnFiltersState;
+  onColumnFiltersChange?: (columnFilters: ColumnFiltersState) => void;
   /**
    * `{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginatedRowModel()`). Two-way: funnels a fresh object through `page-change`.
    */
-  pagination?: Record<string, any>;
-  defaultPagination?: Record<string, any>;
-  onPaginationChange?: (pagination: Record<string, any>) => void;
+  pagination?: PaginationState;
+  defaultPagination?: PaginationState;
+  onPaginationChange?: (pagination: PaginationState) => void;
   /**
    * Server-side hook: sets `manualPagination` / `manualFiltering` / `manualSorting` so table-core trusts the consumer-supplied rows and only emits the change events (the consumer fetches each page).
    */
@@ -813,17 +813,17 @@ interface DataTableProps {
   /**
    * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.
    */
-  expanded?: Record<string, any> | boolean;
-  defaultExpanded?: Record<string, any> | boolean;
-  onExpandedChange?: (expanded: Record<string, any> | boolean) => void;
+  expanded?: ExpandedState;
+  defaultExpanded?: ExpandedState;
+  onExpandedChange?: (expanded: ExpandedState) => void;
   /**
    * Row identity `(originalRow, index, parentRow?) => string | number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`"0"`, `"1"`, … and `"0.1"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string.
    */
-  getRowId?: ((...args: any[]) => any) | null;
+  getRowId?: (DataTableGetRowId) | null;
   /**
    * Table-level child-row accessor `(originalRow, index) => TData[] | undefined` that drives nested sub-rows. When supplied (with `expandable`), table-core flattens the hierarchy and the expand seam reveals depth-indented child rows. Null → the `#detail` scoped slot is the expand mode.
    */
-  getSubRows?: ((...args: any[]) => any) | null;
+  getSubRows?: (DataTableGetSubRows) | null;
   /**
    * Opt-in gate for the **headless `#groupBar`** host region. Default `false` is byte-identical-off. `getGroupedRowModel` is wired unconditionally (inert when `grouping` is empty), so grouping is driven by the `grouping` model; this flag only gates the consumer-facing group-bar surface (the component ships **no** built-in drag UI).
    */
@@ -831,39 +831,39 @@ interface DataTableProps {
   /**
    * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.
    */
-  grouping?: any[];
-  defaultGrouping?: any[];
-  onGroupingChange?: (grouping: any[]) => void;
+  grouping?: GroupingState;
+  defaultGrouping?: GroupingState;
+  onGroupingChange?: (grouping: GroupingState) => void;
   /**
    * `RowSelectionState` — `{ [rowId]: true }`. Checkbox-only toggle (the row body does not select). Driven by the `selectionMode` chrome. Two-way: fires `selection-change` regardless of binding.
    */
-  rowSelection?: Record<string, any>;
-  defaultRowSelection?: Record<string, any>;
-  onRowSelectionChange?: (rowSelection: Record<string, any>) => void;
+  rowSelection?: RowSelectionState;
+  defaultRowSelection?: RowSelectionState;
+  onRowSelectionChange?: (rowSelection: RowSelectionState) => void;
   /**
    * `ColumnVisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
    */
-  columnVisibility?: Record<string, any>;
-  defaultColumnVisibility?: Record<string, any>;
-  onColumnVisibilityChange?: (columnVisibility: Record<string, any>) => void;
+  columnVisibility?: ColumnVisibilityState;
+  defaultColumnVisibility?: ColumnVisibilityState;
+  onColumnVisibilityChange?: (columnVisibility: ColumnVisibilityState) => void;
   /**
    * `ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
    */
-  columnSizing?: Record<string, any>;
-  defaultColumnSizing?: Record<string, any>;
-  onColumnSizingChange?: (columnSizing: Record<string, any>) => void;
+  columnSizing?: ColumnSizingState;
+  defaultColumnSizing?: ColumnSizingState;
+  onColumnSizingChange?: (columnSizing: ColumnSizingState) => void;
   /**
    * `ColumnOrderState` — `string[]`. A fresh order array on reorder (never an in-place splice). Two-way: fires `reorder-change`.
    */
-  columnOrder?: any[];
-  defaultColumnOrder?: any[];
-  onColumnOrderChange?: (columnOrder: any[]) => void;
+  columnOrder?: ColumnOrderState;
+  defaultColumnOrder?: ColumnOrderState;
+  onColumnOrderChange?: (columnOrder: ColumnOrderState) => void;
   /**
    * `ColumnPinningState` — `{ start: string[], end: string[] }`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Pinned columns get `position: sticky` + computed `inset-inline-start` / `inset-inline-end` offsets. Defaults to `{ start: [], end: [] }`. A pre-1.0 `{ left, right }` value is still accepted (read as `{ start, end }`) with a development-build deprecation warning, and stops working in 2.0; `pin-change` and the two-way value always use `{ start, end }`. Two-way: fires `pin-change`.
    */
-  columnPinning?: Record<string, any>;
-  defaultColumnPinning?: Record<string, any>;
-  onColumnPinningChange?: (columnPinning: Record<string, any>) => void;
+  columnPinning?: ColumnPinningState;
+  defaultColumnPinning?: ColumnPinningState;
+  onColumnPinningChange?: (columnPinning: ColumnPinningState) => void;
   /**
    * Pure-CSS sticky header: the `<thead>` sticks to the top of the scroll container.
    */
@@ -968,7 +968,10 @@ export interface DataTableHandle {
   focusCell: (rowIndex: number, colIndex: number) => void;
   getActiveCell: () => DataTableActiveCell;
   clearActiveCell: () => void;
-  scrollToRow(index: any, options?: { align?: 'start' | 'center' | 'end' | 'auto'; behavior?: 'auto' | 'smooth' | 'instant'; }): void;
+  scrollToRow: (index: number, options?: {
+  align?: 'start' | 'center' | 'end' | 'auto';
+  behavior?: 'auto' | 'smooth' | 'instant';
+}) => void;
   getScrollElement: () => HTMLElement | null;
   getRowIndexRelativeToPage: (absRow?: number) => number;
   editCell: (rowIndex: number, colIndex: number) => void;
@@ -987,27 +990,27 @@ export interface DataTableHandle {
 }
 
 export default function DataTable(_props: DataTableProps): JSX.Element {
-  const _merged = mergeProps({ columns: (() => [])() as any[], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, disableToolbar: false, disableColumnMenu: false, disablePager: false, pageSizeOptions: (() => [10, 25, 50, 100])() as any[], labels: null, loading: false, rowClass: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }, _props);
+  const _merged = mergeProps({ columns: (() => [])() as DataTableColumnConfig[], selectionMode: 'none', manual: false, rowCount: null, pageCount: null, disableToolbar: false, disableColumnMenu: false, disablePager: false, pageSizeOptions: (() => [10, 25, 50, 100])() as any[], labels: null, loading: false, rowClass: null, expandable: false, getRowId: null, getSubRows: null, groupable: false, stickyHeader: false, columnLines: false, interactionMode: 'table', singleClickEdit: false, undoable: false, undoLimit: 100, holdView: false, virtual: false, estimateRowHeight: 40, autoMeasure: false }, _props);
   const [local, attrs] = splitProps(_merged, ['data', 'columns', 'selectionMode', 'sorting', 'globalFilter', 'columnFilters', 'pagination', 'manual', 'rowCount', 'pageCount', 'disableToolbar', 'disableColumnMenu', 'disablePager', 'pageSizeOptions', 'labels', 'loading', 'rowClass', 'expandable', 'expanded', 'getRowId', 'getSubRows', 'groupable', 'grouping', 'rowSelection', 'columnVisibility', 'columnSizing', 'columnOrder', 'columnPinning', 'stickyHeader', 'columnLines', 'interactionMode', 'singleClickEdit', 'undoable', 'undoLimit', 'holdView', 'virtual', 'estimateRowHeight', 'autoMeasure', 'children', 'ref', 'onActiveCellChange', 'onCellEditCommit', 'onExpandChange', 'onSearchChange', 'onColumnSearchChange', 'onGroupChange', 'onHistoryChange', 'onPageChange', 'onPinChange', 'onRangeChange', 'onReorderChange', 'onResizeChange', 'onRowActivate', 'onRowEditCommit', 'onSelectionChange', 'onSortChange', 'onVisibilityChange', 'onViewStateChange', 'onVisibleRangeChange', 'toolbarSlot', 'groupBarSlot', 'loadingIndicatorSlot', 'selectAllSlot', 'placeholderSlot', 'selectCellSlot', 'detailSlot', 'emptySlot', 'pagerSlot', 'colHeaderSlot', 'filterSlot', 'cellSlot', 'editorSlot', 'slots']);
   const resolved = () => local.children;
   onMount(() => { local.ref?.({ sortColumn, clearSorting, toggleRowExpanded, expandAll, collapseAll, getExpandedRows, applyGrouping, clearGrouping, getFacetedUniqueValues, getFacetedMinMaxValues, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, focusCell, getActiveCell, clearActiveCell, scrollToRow, getScrollElement, getRowIndexRelativeToPage, editCell, commitEditing, cancelEditing, editRow, getSelectedRange, cut, undo, redo, canUndo, canRedo, clearHistory, refreshView, getViewState }); });
 
   const __ctx_data_table_columns = rozieContext("data-table:columns");
   const [data, setData] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'data', (() => [])());
-  const [sorting, setSorting] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'sorting', (() => [])());
+  const [sorting, setSorting] = createControllableSignal<SortingState>(_props as unknown as Record<string, unknown>, 'sorting', (() => [])());
   const [globalFilter, setGlobalFilter] = createControllableSignal<string>(_props as unknown as Record<string, unknown>, 'globalFilter', '');
-  const [columnFilters, setColumnFilters] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'columnFilters', (() => [])());
-  const [pagination, setPagination] = createControllableSignal<Record<string, any>>(_props as unknown as Record<string, unknown>, 'pagination', (() => ({
+  const [columnFilters, setColumnFilters] = createControllableSignal<ColumnFiltersState>(_props as unknown as Record<string, unknown>, 'columnFilters', (() => [])());
+  const [pagination, setPagination] = createControllableSignal<PaginationState>(_props as unknown as Record<string, unknown>, 'pagination', (() => ({
     pageIndex: 0,
     pageSize: 10
   }))());
-  const [expanded, setExpanded] = createControllableSignal<Record<string, any> | boolean>(_props as unknown as Record<string, unknown>, 'expanded', (() => ({}))());
-  const [grouping, setGrouping] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'grouping', (() => [])());
-  const [rowSelection, setRowSelection] = createControllableSignal<Record<string, any>>(_props as unknown as Record<string, unknown>, 'rowSelection', (() => ({}))());
-  const [columnVisibility, setColumnVisibility] = createControllableSignal<Record<string, any>>(_props as unknown as Record<string, unknown>, 'columnVisibility', (() => ({}))());
-  const [columnSizing, setColumnSizing] = createControllableSignal<Record<string, any>>(_props as unknown as Record<string, unknown>, 'columnSizing', (() => ({}))());
-  const [columnOrder, setColumnOrder] = createControllableSignal<any[]>(_props as unknown as Record<string, unknown>, 'columnOrder', (() => [])());
-  const [columnPinning, setColumnPinning] = createControllableSignal<Record<string, any>>(_props as unknown as Record<string, unknown>, 'columnPinning', (() => ({
+  const [expanded, setExpanded] = createControllableSignal<ExpandedState>(_props as unknown as Record<string, unknown>, 'expanded', (() => ({}))());
+  const [grouping, setGrouping] = createControllableSignal<GroupingState>(_props as unknown as Record<string, unknown>, 'grouping', (() => [])());
+  const [rowSelection, setRowSelection] = createControllableSignal<RowSelectionState>(_props as unknown as Record<string, unknown>, 'rowSelection', (() => ({}))());
+  const [columnVisibility, setColumnVisibility] = createControllableSignal<ColumnVisibilityState>(_props as unknown as Record<string, unknown>, 'columnVisibility', (() => ({}))());
+  const [columnSizing, setColumnSizing] = createControllableSignal<ColumnSizingState>(_props as unknown as Record<string, unknown>, 'columnSizing', (() => ({}))());
+  const [columnOrder, setColumnOrder] = createControllableSignal<ColumnOrderState>(_props as unknown as Record<string, unknown>, 'columnOrder', (() => [])());
+  const [columnPinning, setColumnPinning] = createControllableSignal<ColumnPinningState>(_props as unknown as Record<string, unknown>, 'columnPinning', (() => ({
     start: [],
     end: []
   }))());
@@ -3329,7 +3332,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // the identical reason: the capability this verb drives isn't active. `index` is coerced
   // (T-260927A2R-01) — never range-clamped here: virtual-core's own scrollToIndex already
   // clamps to [0, options.count-1] internally (verified in @tanstack/virtual-core source).
-  function scrollToRow(index: any, options?: {
+  function scrollToRow(index: number, options?: {
     align?: 'start' | 'center' | 'end' | 'auto';
     behavior?: 'auto' | 'smooth' | 'instant';
   }): void {

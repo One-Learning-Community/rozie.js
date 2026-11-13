@@ -55,7 +55,7 @@ import { columnSpecsEquivalent, ruleSignature, ruleParts, ruleSwapIsViewChange }
 import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, ColumnVisibilityState, SortingState } from '@tanstack/table-core';
 import type { DataTableLabels } from './helpers/labels';
 // Bound locally for the `tsType:` keys below (the `export type { … } from` further down binds nothing).
-import type { DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual } from './helpers/publicTypes';
+import type { DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual, DataTableColumnConfig, DataTableGetRowId, DataTableGetSubRows } from './helpers/publicTypes';
 
 /** A cell position. `rowIndex` is the absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. */
 export interface DataTableCellPosition {
@@ -1488,7 +1488,7 @@ export class DataTable {
   /**
    * Config-array column fallback (lower precedence than `<Column>` children). Each entry accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`, and `columns` (a group header whose children are entries of this same shape). `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'start'` or `'end'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[start-pinned, center, end-pinned]`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.
    */
-  columns = input<any[]>((() => [])());
+  columns = input<DataTableColumnConfig[]>((() => [])());
   /**
    * Row-selection mode: `'none'` | `'single'` | `'multiple'`. `'multiple'` auto-injects a leading checkbox column with a select-all header.
    */
@@ -1496,9 +1496,9 @@ export class DataTable {
   /**
    * `SortingState` — `[{ id, desc }]`. Uncontrolled fallback when unbound. Two-way: writes funnel a fresh value through the `sort-change` event regardless of binding.
    */
-  readonly __rozieModelIn_sorting = input<any[] | undefined>(undefined, { alias: 'sorting' });
-  sortingChange = output<any[]>();
-  sorting = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_sorting, this.sortingChange, (() => [])(), { signal, computed, untracked });
+  readonly __rozieModelIn_sorting = input<SortingState | undefined>(undefined, { alias: 'sorting' });
+  sortingChange = output<SortingState>();
+  sorting = rozieModel<SortingState, import('@angular/core').ModelSignal<SortingState>>(this.__rozieModelIn_sorting, this.sortingChange, (() => [])(), { signal, computed, untracked });
   /**
    * The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.
    */
@@ -1508,15 +1508,15 @@ export class DataTable {
   /**
    * `ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.
    */
-  readonly __rozieModelIn_columnFilters = input<any[] | undefined>(undefined, { alias: 'columnFilters' });
-  columnFiltersChange = output<any[]>();
-  columnFilters = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_columnFilters, this.columnFiltersChange, (() => [])(), { signal, computed, untracked });
+  readonly __rozieModelIn_columnFilters = input<ColumnFiltersState | undefined>(undefined, { alias: 'columnFilters' });
+  columnFiltersChange = output<ColumnFiltersState>();
+  columnFilters = rozieModel<ColumnFiltersState, import('@angular/core').ModelSignal<ColumnFiltersState>>(this.__rozieModelIn_columnFilters, this.columnFiltersChange, (() => [])(), { signal, computed, untracked });
   /**
    * `{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginatedRowModel()`). Two-way: funnels a fresh object through `page-change`.
    */
-  readonly __rozieModelIn_pagination = input<Record<string, any> | undefined>(undefined, { alias: 'pagination' });
-  paginationChange = output<Record<string, any>>();
-  pagination = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_pagination, this.paginationChange, (() => ({
+  readonly __rozieModelIn_pagination = input<PaginationState | undefined>(undefined, { alias: 'pagination' });
+  paginationChange = output<PaginationState>();
+  pagination = rozieModel<PaginationState, import('@angular/core').ModelSignal<PaginationState>>(this.__rozieModelIn_pagination, this.paginationChange, (() => ({
     pageIndex: 0,
     pageSize: 10
   }))(), { signal, computed, untracked });
@@ -1573,17 +1573,17 @@ export class DataTable {
   /**
    * `ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.
    */
-  readonly __rozieModelIn_expanded = input<Record<string, any> | boolean | undefined>(undefined, { alias: 'expanded' });
-  expandedChange = output<Record<string, any> | boolean>();
-  expanded = rozieModel<Record<string, any> | boolean, import('@angular/core').ModelSignal<Record<string, any> | boolean>>(this.__rozieModelIn_expanded, this.expandedChange, (() => ({}))(), { signal, computed, untracked });
+  readonly __rozieModelIn_expanded = input<ExpandedState | undefined>(undefined, { alias: 'expanded' });
+  expandedChange = output<ExpandedState>();
+  expanded = rozieModel<ExpandedState, import('@angular/core').ModelSignal<ExpandedState>>(this.__rozieModelIn_expanded, this.expandedChange, (() => ({}))(), { signal, computed, untracked });
   /**
    * Row identity `(originalRow, index, parentRow?) => string | number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`"0"`, `"1"`, … and `"0.1"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string.
    */
-  getRowId = input<((...args: any[]) => any) | null>(null);
+  getRowId = input<DataTableGetRowId | null>(null);
   /**
    * Table-level child-row accessor `(originalRow, index) => TData[] | undefined` that drives nested sub-rows. When supplied (with `expandable`), table-core flattens the hierarchy and the expand seam reveals depth-indented child rows. Null → the `#detail` scoped slot is the expand mode.
    */
-  getSubRows = input<((...args: any[]) => any) | null>(null);
+  getSubRows = input<DataTableGetSubRows | null>(null);
   /**
    * Opt-in gate for the **headless `#groupBar`** host region. Default `false` is byte-identical-off. `getGroupedRowModel` is wired unconditionally (inert when `grouping` is empty), so grouping is driven by the `grouping` model; this flag only gates the consumer-facing group-bar surface (the component ships **no** built-in drag UI).
    */
@@ -1591,39 +1591,39 @@ export class DataTable {
   /**
    * `GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.
    */
-  readonly __rozieModelIn_grouping = input<any[] | undefined>(undefined, { alias: 'grouping' });
-  groupingChange = output<any[]>();
-  grouping = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_grouping, this.groupingChange, (() => [])(), { signal, computed, untracked });
+  readonly __rozieModelIn_grouping = input<GroupingState | undefined>(undefined, { alias: 'grouping' });
+  groupingChange = output<GroupingState>();
+  grouping = rozieModel<GroupingState, import('@angular/core').ModelSignal<GroupingState>>(this.__rozieModelIn_grouping, this.groupingChange, (() => [])(), { signal, computed, untracked });
   /**
    * `RowSelectionState` — `{ [rowId]: true }`. Checkbox-only toggle (the row body does not select). Driven by the `selectionMode` chrome. Two-way: fires `selection-change` regardless of binding.
    */
-  readonly __rozieModelIn_rowSelection = input<Record<string, any> | undefined>(undefined, { alias: 'rowSelection' });
-  rowSelectionChange = output<Record<string, any>>();
-  rowSelection = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_rowSelection, this.rowSelectionChange, (() => ({}))(), { signal, computed, untracked });
+  readonly __rozieModelIn_rowSelection = input<RowSelectionState | undefined>(undefined, { alias: 'rowSelection' });
+  rowSelectionChange = output<RowSelectionState>();
+  rowSelection = rozieModel<RowSelectionState, import('@angular/core').ModelSignal<RowSelectionState>>(this.__rozieModelIn_rowSelection, this.rowSelectionChange, (() => ({}))(), { signal, computed, untracked });
   /**
    * `ColumnVisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
    */
-  readonly __rozieModelIn_columnVisibility = input<Record<string, any> | undefined>(undefined, { alias: 'columnVisibility' });
-  columnVisibilityChange = output<Record<string, any>>();
-  columnVisibility = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_columnVisibility, this.columnVisibilityChange, (() => ({}))(), { signal, computed, untracked });
+  readonly __rozieModelIn_columnVisibility = input<ColumnVisibilityState | undefined>(undefined, { alias: 'columnVisibility' });
+  columnVisibilityChange = output<ColumnVisibilityState>();
+  columnVisibility = rozieModel<ColumnVisibilityState, import('@angular/core').ModelSignal<ColumnVisibilityState>>(this.__rozieModelIn_columnVisibility, this.columnVisibilityChange, (() => ({}))(), { signal, computed, untracked });
   /**
    * `ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.
    */
-  readonly __rozieModelIn_columnSizing = input<Record<string, any> | undefined>(undefined, { alias: 'columnSizing' });
-  columnSizingChange = output<Record<string, any>>();
-  columnSizing = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_columnSizing, this.columnSizingChange, (() => ({}))(), { signal, computed, untracked });
+  readonly __rozieModelIn_columnSizing = input<ColumnSizingState | undefined>(undefined, { alias: 'columnSizing' });
+  columnSizingChange = output<ColumnSizingState>();
+  columnSizing = rozieModel<ColumnSizingState, import('@angular/core').ModelSignal<ColumnSizingState>>(this.__rozieModelIn_columnSizing, this.columnSizingChange, (() => ({}))(), { signal, computed, untracked });
   /**
    * `ColumnOrderState` — `string[]`. A fresh order array on reorder (never an in-place splice). Two-way: fires `reorder-change`.
    */
-  readonly __rozieModelIn_columnOrder = input<any[] | undefined>(undefined, { alias: 'columnOrder' });
-  columnOrderChange = output<any[]>();
-  columnOrder = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_columnOrder, this.columnOrderChange, (() => [])(), { signal, computed, untracked });
+  readonly __rozieModelIn_columnOrder = input<ColumnOrderState | undefined>(undefined, { alias: 'columnOrder' });
+  columnOrderChange = output<ColumnOrderState>();
+  columnOrder = rozieModel<ColumnOrderState, import('@angular/core').ModelSignal<ColumnOrderState>>(this.__rozieModelIn_columnOrder, this.columnOrderChange, (() => [])(), { signal, computed, untracked });
   /**
    * `ColumnPinningState` — `{ start: string[], end: string[] }`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Pinned columns get `position: sticky` + computed `inset-inline-start` / `inset-inline-end` offsets. Defaults to `{ start: [], end: [] }`. A pre-1.0 `{ left, right }` value is still accepted (read as `{ start, end }`) with a development-build deprecation warning, and stops working in 2.0; `pin-change` and the two-way value always use `{ start, end }`. Two-way: fires `pin-change`.
    */
-  readonly __rozieModelIn_columnPinning = input<Record<string, any> | undefined>(undefined, { alias: 'columnPinning' });
-  columnPinningChange = output<Record<string, any>>();
-  columnPinning = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_columnPinning, this.columnPinningChange, (() => ({
+  readonly __rozieModelIn_columnPinning = input<ColumnPinningState | undefined>(undefined, { alias: 'columnPinning' });
+  columnPinningChange = output<ColumnPinningState>();
+  columnPinning = rozieModel<ColumnPinningState, import('@angular/core').ModelSignal<ColumnPinningState>>(this.__rozieModelIn_columnPinning, this.columnPinningChange, (() => ({
     start: [],
     end: []
   }))(), { signal, computed, untracked });
@@ -4072,7 +4072,10 @@ export class DataTable {
   // the identical reason: the capability this verb drives isn't active. `index` is coerced
   // (T-260927A2R-01) — never range-clamped here: virtual-core's own scrollToIndex already
   // clamps to [0, options.count-1] internally (verified in @tanstack/virtual-core source).
-  scrollToRow = (index: any, options?: {
+  scrollToRow: (index: number, options?: {
+    align?: 'start' | 'center' | 'end' | 'auto';
+    behavior?: 'auto' | 'smooth' | 'instant';
+  }) => void = (index: number, options?: {
     align?: 'start' | 'center' | 'end' | 'auto';
     behavior?: 'auto' | 'smooth' | 'instant';
   }): void => {

@@ -25,7 +25,9 @@
       "@rozie-ui/data-table-svelte": ["../../packages/svelte/dist/index.d.ts"],
       "@rozie-ui/data-table-angular": ["../../packages/angular/dist/index.d.ts"],
       "react": ["../../packages/react/node_modules/@types/react/index.d.ts"],
-      "react/jsx-runtime": ["../../packages/react/node_modules/@types/react/jsx-runtime.d.ts"]
+      "react/jsx-runtime": ["../../packages/react/node_modules/@types/react/jsx-runtime.d.ts"],
+      "solid-js": ["../../packages/solid/node_modules/solid-js/types/index.d.ts"],
+      "vue": ["../../packages/vue/node_modules/vue/dist/vue.d.ts"]
     }
   },
   "include": ["*.ts", "*.tsx"]

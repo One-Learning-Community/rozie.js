@@ -6,7 +6,7 @@ import { ContextConsumer, createContext } from '@lit/context';
 
 // The public column types, shared with DataTable (which re-exports them). Imported, not
 // exported: DataTable's leaf entry already exports every name.
-import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign } from './helpers/publicTypes';
+import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign, DataTableFilterFn, DataTableSortingFn, DataTableAggregationFn, DataTableValidate, DataTableEditorOption } from './helpers/publicTypes';
 
 const __rozieCtx_data_table_columns = createContext(Symbol.for("rozie:data-table:columns"));
 
@@ -77,15 +77,15 @@ export default class Column extends SignalWatcher(LitElement) {
   /**
    * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
    */
-  @property({ type: String, attribute: 'aggregation-fn' }) aggregationFn: string | (((...args: any[]) => any) | null) = null;
+  @property({ type: String, attribute: 'aggregation-fn' }) aggregationFn: DataTableAggregationFn | null = null;
   /**
    * The table-core filter rule for this column. Either a built-in name string (e.g. `'arrIncludesSome'`, `'equalsString'`) or a custom function `(value, filterValue, row) => boolean`, where `row` is the original data object. Null → table-core's auto rule for the column's value type.
    */
-  @property({ type: String, attribute: 'filter-fn' }) filterFn: string | (((...args: any[]) => any) | null) = null;
+  @property({ type: String, attribute: 'filter-fn' }) filterFn: DataTableFilterFn | null = null;
   /**
    * The table-core sort rule for this column. Either a built-in name string (e.g. `'alphanumeric'`, `'basic'`) or a custom ascending comparator `(a, b, rowA, rowB) => number` over the cell values, with the original data objects as `rowA` / `rowB`. Null → table-core's auto rule for the column's value type.
    */
-  @property({ type: String, attribute: 'sorting-fn' }) sortingFn: string | (((...args: any[]) => any) | null) = null;
+  @property({ type: String, attribute: 'sorting-fn' }) sortingFn: DataTableSortingFn | null = null;
   /**
    * Whether this column's cells are editable (opt-in). Default `false` → the column is read-only and the display↔editor branch never mounts an editor. Bind `:editable="true"` (a bare attr only coerces on Vue+Lit).
    */
@@ -97,11 +97,11 @@ export default class Column extends SignalWatcher(LitElement) {
   /**
    * Options for `editor: 'select'` — `[{ value, label }]`. Empty for other editor types.
    */
-  @property({ type: Array, attribute: 'editor-options' }) editorOptions: any[] = [];
+  @property({ type: Array, attribute: 'editor-options' }) editorOptions: DataTableEditorOption[] = [];
   /**
    * Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.
    */
-  @property({ type: Function }) validate: ((...args: any[]) => any) | null = null;
+  @property({ type: Function }) validate: DataTableValidate | null = null;
 private __rozieFirstUpdateDone = false;
 private __rozieCtxConsumer_data_table_columns = new ContextConsumer(this, { context: __rozieCtx_data_table_columns, subscribe: true });
 private get registry() { return this.__rozieCtxConsumer_data_table_columns.value; }

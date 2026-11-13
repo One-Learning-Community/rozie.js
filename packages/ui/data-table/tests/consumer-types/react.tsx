@@ -72,7 +72,19 @@ import {
   type DataTableColumnConfig,
 } from '@rozie-ui/data-table-react';
 import type { CtxOf, Expect, Same } from './assert';
-import type { ColumnVisibilityState, RowSelectionState } from '@tanstack/table-core';
+import { useState } from 'react';
+import type {
+  ColumnFiltersState,
+  ColumnOrderState,
+  ColumnPinningState,
+  ColumnSizingState,
+  ColumnVisibilityState,
+  ExpandedState,
+  GroupingState,
+  PaginationState,
+  RowSelectionState,
+  SortingState,
+} from '@tanstack/table-core';
 
 const rows = [{ id: 1, name: 'Ada' }];
 const cols = [{ field: 'name', header: 'Name' }];
@@ -161,3 +173,85 @@ export const okSel = <DataTable defaultData={rows} selectionMode="multiple" inte
 export const okLegacyPin = <Column field="a" pinned="left" />; // deprecated but typed
 export const okPin = <Column field="a" pinned="end" />;
 export const okVirt = <DataTable defaultData={rows} virtual />; // bare boolean still fine
+
+// State slices, `columns` and the function props (A-04): each two-way slice is table-core 9's
+// own state type in and out, so a `useState<…State>` setter is the change handler as-is.
+function Controlled() {
+  const [p, setP] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
+  const [s, setS] = useState<SortingState>([]);
+  const [e, setE] = useState<ExpandedState>({});
+  const [g, setG] = useState<GroupingState>([]);
+  const [pin, setPin] = useState<ColumnPinningState>({ start: [], end: [] });
+  const [f, setF] = useState<ColumnFiltersState>([]);
+  const [rs, setRs] = useState<RowSelectionState>({});
+  const [cv, setCv] = useState<ColumnVisibilityState>({});
+  const [cz, setCz] = useState<ColumnSizingState>({});
+  const [co, setCo] = useState<ColumnOrderState>([]);
+  return (
+    <DataTable
+      defaultData={rows}
+      pagination={p} onPaginationChange={setP}
+      sorting={s} onSortingChange={setS}
+      expanded={e} onExpandedChange={setE}
+      grouping={g} onGroupingChange={setG}
+      columnPinning={pin} onColumnPinningChange={setPin}
+      columnFilters={f} onColumnFiltersChange={setF}
+      rowSelection={rs} onRowSelectionChange={setRs}
+      columnVisibility={cv} onColumnVisibilityChange={setCv}
+      columnSizing={cz} onColumnSizingChange={setCz}
+      columnOrder={co} onColumnOrderChange={setCo}
+      columns={[{ field: 'name', header: 'Name', editor: 'select', editorOptions: [{ value: 1, label: 'One' }] }]}
+      getRowId={(r) => String(r.id)}
+      getSubRows={(r) => r.children}
+    />
+  );
+}
+export { Controlled };
+export type SliceTypes = [
+  Expect<Same<NonNullable<P['pagination']>, PaginationState>>,
+  Expect<Same<NonNullable<P['defaultPagination']>, PaginationState>>,
+  Expect<Same<Parameters<NonNullable<P['onPaginationChange']>>[0], PaginationState>>,
+  Expect<Same<NonNullable<P['sorting']>, SortingState>>,
+  Expect<Same<NonNullable<P['columnFilters']>, ColumnFiltersState>>,
+  Expect<Same<NonNullable<P['rowSelection']>, RowSelectionState>>,
+  Expect<Same<NonNullable<P['expanded']>, ExpandedState>>,
+  Expect<Same<NonNullable<P['grouping']>, GroupingState>>,
+  Expect<Same<NonNullable<P['columnVisibility']>, ColumnVisibilityState>>,
+  Expect<Same<NonNullable<P['columnSizing']>, ColumnSizingState>>,
+  Expect<Same<NonNullable<P['columnOrder']>, ColumnOrderState>>,
+  Expect<Same<NonNullable<P['columnPinning']>, ColumnPinningState>>,
+  Expect<Same<NonNullable<P['columns']>, DataTableColumnConfig[]>>,
+  Expect<Same<NonNullable<P['getRowId']>, DataTableGetRowId>>,
+  Expect<Same<NonNullable<P['getSubRows']>, DataTableGetSubRows>>,
+  Expect<Same<NonNullable<ColumnProps['filterFn']>, DataTableFilterFn>>,
+  Expect<Same<NonNullable<ColumnProps['sortingFn']>, DataTableSortingFn>>,
+  Expect<Same<NonNullable<ColumnProps['aggregationFn']>, DataTableAggregationFn>>,
+  Expect<Same<NonNullable<ColumnProps['validate']>, DataTableValidate>>,
+  Expect<Same<NonNullable<ColumnProps['editorOptions']>, DataTableEditorOption[]>>,
+];
+// @ts-expect-error — typo in a column key
+export const badCol = <DataTable defaultData={rows} columns={[{ feild: 'name' }]} />;
+// @ts-expect-error — a group header needs an `id` or a `header` (the runtime drops it otherwise)
+export const badGroup = <DataTable defaultData={rows} columns={[{ columns: [{ field: 'name' }] }]} />;
+// @ts-expect-error — a data column cannot carry `columns` (the runtime would read it as a group)
+export const badLeafCols: DataTableLeafColumnConfig = { field: 'name', columns: [] };
+// @ts-expect-error — `field` + `columns` is neither a data column nor a group header
+export const badMixed = <DataTable defaultData={rows} columns={[{ field: 'name', columns: [{ field: 'a' }] }]} />;
+export const okGroup = <DataTable defaultData={rows} columns={[{ header: 'Who', columns: [{ field: 'name' }] }, { id: 'g2', columns: [{ id: 'x' }] }]} />;
+// @ts-expect-error — validate must return true | string
+export const badValidate = <Column field="a" validate={() => 42} />;
+// @ts-expect-error — not a table-core filter rule name
+export const badFilterFn = <Column field="a" filterFn="contains" />;
+// @ts-expect-error — editor options are `{ value, label }`
+export const badOptions = <Column field="a" editorOptions={[{ value: 1 }]} />;
+// @ts-expect-error — getRowId returns a string or a number
+export const badRowId = <DataTable defaultData={rows} getRowId={() => ({})} />;
+// @ts-expect-error — a pagination slice is `{ pageIndex, pageSize }`
+export const badPage = <DataTable defaultData={rows} pagination={{ page: 1 }} />;
+declare const ref: { current: DataTableHandle | null };
+// @ts-expect-error — scrollToRow takes a number
+ref.current?.scrollToRow('abc');
+ref.current?.scrollToRow(3, { align: 'center', behavior: 'smooth' });
+ref.current?.pinColumn('name', 'left'); // legacy side, still typed
+// @ts-expect-error — not a pin side
+ref.current?.pinColumn('name', 'middle');

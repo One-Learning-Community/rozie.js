@@ -475,7 +475,7 @@ const emitVisibleRangeIfChanged = () => {
 // the identical reason: the capability this verb drives isn't active. `index` is coerced
 // (T-260927A2R-01) — never range-clamped here: virtual-core's own scrollToIndex already
 // clamps to [0, options.count-1] internally (verified in @tanstack/virtual-core source).
-const scrollToRow = (index: any, options?: { align?: 'start' | 'center' | 'end' | 'auto'; behavior?: 'auto' | 'smooth' | 'instant' }): void => {
+const scrollToRow = (index: number, options?: { align?: 'start' | 'center' | 'end' | 'auto'; behavior?: 'auto' | 'smooth' | 'instant' }): void => {
   if (!rowsWindowed() || !virtualizer) return
   virtualizer.scrollToIndex(Math.trunc(Number(index)) || 0, options || undefined)
 }

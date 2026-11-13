@@ -9,12 +9,15 @@
  *   (tests/columnRules.test.ts pins the same lists to the runtime `filterFns` / `sortFns` maps.)
  */
 import type { BuiltInFilterFn, BuiltInSortFn } from '@tanstack/table-core';
-import type { DataTableColumnOptions, DataTableEditorType } from '../../src/helpers/publicTypes';
+import type { DataTableColumnConfig, DataTableEditorType } from '../../src/helpers/publicTypes';
 import type { EditorKind, KNOWN_COLUMN_KEYS } from '../../src/helpers/columnDefUtils';
 import type { FILTER_FN_NAMES, SORTING_FN_NAMES } from '../../src/helpers/columnRuleUtils';
 import type { Expect, Same } from './assert';
 
-type ConfigKeys = keyof DataTableColumnOptions | 'id' | 'field' | 'columns';
+// Every key any `columns` entry may carry, read off the config union itself (each member's own
+// keys, distributed), so a key added to or dropped from a leaf or a group member moves this side.
+type AllKeys<T> = T extends unknown ? keyof T : never;
+type ConfigKeys = AllKeys<DataTableColumnConfig>;
 type KnownKeys = typeof KNOWN_COLUMN_KEYS extends ReadonlySet<infer K> ? K : never;
 
 export type PublicTypesSourceAssertions = [

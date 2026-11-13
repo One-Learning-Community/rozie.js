@@ -55,7 +55,7 @@ const VERBS = [
   'toggleColumnVisibility', 'applyColumnOrder', 'resetColumnSizing', 'pinColumn', 'focusCell',
   'getActiveCell', 'clearActiveCell', 'getScrollElement', 'getRowIndexRelativeToPage', 'editCell',
   'commitEditing', 'editRow', 'getSelectedRange', 'cut', 'undo', 'redo', 'canUndo', 'canRedo', 'clearHistory',
-  'refreshView', 'getViewState',
+  'refreshView', 'getViewState', 'scrollToRow',
 ];
 
 describe('DataTable typed events (F9)', () => {
@@ -152,7 +152,8 @@ describe('DataTable typed handle (F9)', () => {
     expect(body).toMatch(/sortColumn[^\n]*columnId: string/);
     expect(body).toMatch(/getActiveCell[^\n]*DataTableActiveCell/);
     expect(body).toMatch(/getSelectedRange[^\n]*DataTableRange/);
-    expect(body).toMatch(/pinColumn[^\n]*'left' \| 'right' \| false/);
+    expect(body).toMatch(/pinColumn: \(columnId: string, side: 'start' \| 'end' \| 'left' \| 'right' \| false\) => void;/);
+    expect(body).toMatch(/scrollToRow: \(index: number, options\?: \{/);
     expect(body).toMatch(/getColumnDefs[^\n]*ColumnDef<any, any, any>\[\]/);
   });
 
@@ -354,5 +355,67 @@ describe('DataTable public type exports (1.0 surface freeze §9)', () => {
 
   it.each(['react', 'solid'] as const)('%s: data is optional so defaultData alone typechecks', (t) => {
     expect(emit(t)).toMatch(/\n {2}data\?: any\[\];/);
+  });
+});
+
+// A-04: the two-way state slices print table-core 9's own state types on every target, in and
+// out; `columns` and the function props print the public config types. Asserts the compiled text
+// (the consumer fixtures in tests/consumer-types check the same through the published .d.ts).
+describe('DataTable typed state slices, columns and function props (A-04)', () => {
+  const SLICES: Array<[string, string]> = [
+    ['sorting', 'SortingState'], ['columnFilters', 'ColumnFiltersState'], ['pagination', 'PaginationState'],
+    ['rowSelection', 'RowSelectionState'], ['expanded', 'ExpandedState'], ['grouping', 'GroupingState'],
+    ['columnVisibility', 'ColumnVisibilityState'], ['columnSizing', 'ColumnSizingState'],
+    ['columnOrder', 'ColumnOrderState'], ['columnPinning', 'ColumnPinningState'],
+  ];
+  const cap = (k: string) => k[0].toUpperCase() + k.slice(1);
+  const kebab = (k: string) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+  const esc = (t: string) => t.replace(/[[\]()|]/g, (c) => '\\' + c);
+
+  it.each(['react', 'solid'] as const)('%s: slice prop, default and change handler carry the state type', (t) => {
+    const code = emit(t);
+    for (const [k, T] of SLICES) {
+      expect(code, k).toContain(`\n  ${k}?: ${T};`);
+      expect(code, k).toContain(`\n  default${cap(k)}?: ${T};`);
+      expect(code, k).toContain(`\n  on${cap(k)}Change?: (${k}: ${T}) => void;`);
+    }
+  });
+  it('vue: defineModel carries the state type (`true | ExpandedState` for the Boolean-typed expanded)', () => {
+    const code = emit('vue');
+    for (const [k, T] of SLICES) {
+      const printed = k === 'expanded' ? `true | ${T}` : T;
+      expect(code, k).toContain(`defineModel<${printed}>('${k}'`);
+    }
+  });
+  it('svelte: the bindable slice prop carries the state type', () => {
+    const code = emit('svelte');
+    for (const [k, T] of SLICES) expect(code, k).toContain(`\n  ${k}?: ${T};`);
+  });
+  it('angular: the model input and its xChange output carry the state type', () => {
+    const code = emit('angular');
+    for (const [k, T] of SLICES) {
+      expect(code, k).toContain(`${k}Change = output<${T}>();`);
+      expect(code, k).toMatch(new RegExp(`__rozieModelIn_${k} = input<${esc(T)} \\| undefined>`));
+    }
+  });
+  it('lit: the xx-change event and the controllable property carry the state type', () => {
+    const code = emit('lit');
+    for (const [k, T] of SLICES) {
+      expect(code, k).toContain(`'${kebab(k)}-change': CustomEvent<${T}>;`);
+      expect(code, k).toContain(`createLitControllableProperty<${T}>({ host: this, eventName: '${kebab(k)}-change'`);
+    }
+  });
+
+  const PROPS: Record<Target, string[]> = {
+    react: ['columns?: DataTableColumnConfig[];', 'getRowId?: (DataTableGetRowId) | null;', 'getSubRows?: (DataTableGetSubRows) | null;', 'data?: any[];'],
+    solid: ['columns?: DataTableColumnConfig[];', 'getRowId?: (DataTableGetRowId) | null;', 'getSubRows?: (DataTableGetSubRows) | null;', 'data?: any[];'],
+    vue: ['columns?: DataTableColumnConfig[];', 'getRowId?: DataTableGetRowId | null;', 'getSubRows?: DataTableGetSubRows | null;'],
+    svelte: ['columns?: DataTableColumnConfig[];', 'getRowId?: (DataTableGetRowId) | null;', 'getSubRows?: (DataTableGetSubRows) | null;'],
+    angular: ['columns = input<DataTableColumnConfig[]>(', 'getRowId = input<DataTableGetRowId | null>(null);', 'getSubRows = input<DataTableGetSubRows | null>(null);'],
+    lit: ['columns: DataTableColumnConfig[] = [];', 'getRowId: DataTableGetRowId | null = null;', 'getSubRows: DataTableGetSubRows | null = null;'],
+  };
+  it.each(Object.keys(PROPS) as Target[])('%s: columns and the row functions carry the public types', (t) => {
+    const code = emit(t);
+    for (const decl of PROPS[t]) expect(code, decl).toContain(decl);
   });
 });

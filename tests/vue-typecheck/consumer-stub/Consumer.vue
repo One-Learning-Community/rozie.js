@@ -30,6 +30,9 @@ import {
   GroupBar,
   DetailPanel,
 } from '@rozie-ui/data-table-vue';
+import type { DataTableColumnConfig } from '@rozie-ui/data-table-vue';
+import type { PaginationState } from '@tanstack/table-core';
+import { ref } from 'vue';
 import { Select } from '@rozie-ui/select-vue';
 import { SortableList } from '@rozie-ui/sortable-list-vue';
 
@@ -52,6 +55,11 @@ const detailPanel: typeof DetailPanel = DetailPanel;
 const select: typeof Select = Select;
 const sortableList: typeof SortableList = SortableList;
 
+// A-04: a two-way state slice is table-core 9's own state type, so a `ref<PaginationState>`
+// binds to `v-model:pagination` as-is, and `columns` takes the public config type.
+const page = ref<PaginationState>({ pageIndex: 0, pageSize: 10 });
+const cols: DataTableColumnConfig[] = [{ field: 'name', header: 'Name' }, { header: 'Group', columns: [{ field: 'a' }] }];
+
 // Reference the bindings so they are not reported as unused.
 void [
   dataTable,
@@ -73,12 +81,15 @@ void [
 
 <template>
   <!--
-    No render usage here: rendering a component forces every required prop (e.g.
-    DataTable's `data`), which is per-leaf and fragile. The `typeof Import`
-    typed-position assignments in <script setup> already force vue-tsc to fully
-    resolve + typecheck each imported component's type (props interface included)
-    from its dist .d.ts — which is exactly the leaf-surface rigor this gate exists
-    to enforce. An empty template keeps the SFC valid without inventing prop data.
+    The `typeof Import` typed-position assignments in <script setup> force vue-tsc to
+    resolve + typecheck each imported component's type (props interface included) from
+    its dist .d.ts. The DataTable usages below add the template checks: the typed
+    `v-model:pagination` / `columns` bindings, and one `@vue-expect-error` that proves a
+    literal-union prop rejects a wrong value in a template.
   -->
-  <div />
+  <div>
+    <DataTable v-model:pagination="page" :columns="cols" />
+    <!-- @vue-expect-error — not a selection mode ('multiple', not 'multi') -->
+    <DataTable selectionMode="multi" />
+  </div>
 </template>
