@@ -114,3 +114,20 @@ const teSlotCount: Count = teCtx.count;
 const teSlotTone: number = teCtx.tone;
 const teResetVoid: TeEqual<typeof te.reset, OutputEmitterRef<void>> = true;
 void [teCount, teC0, teSlotCount, teSlotTone, teResetVoid];
+
+// ---- Typed props: `tsType:` on <props> (PropsTsType) -----------------------
+// `tsType` narrows a constructor-typed prop in place; `input<T>()` and the
+// model's `pageChange = output<T>()` carry the same types.
+import { PropsTsType, type PageState, type VirtualMode } from './fixtures/PropsTsType';
+import type { InputSignal } from '@angular/core';
+type PropsTsTypeShape = InstanceType<typeof PropsTsType>;
+declare const pt: PropsTsTypeShape;
+type PtEqual<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+pt.pageChange.subscribe((p: PageState) => p.pageIndex.toFixed());
+// @ts-expect-error TS2339 — PageState has no 'nope'
+pt.pageChange.subscribe((p) => p.nope);
+const ptVirtual: PtEqual<typeof pt.virtual, InputSignal<VirtualMode>> = true;
+const ptMode: 'none' | 'single' | 'multiple' = pt.selectionMode();
+// @ts-expect-error TS2322 — columns entries are ColumnConfig, not string
+const ptBadCol: string = pt.columns()[0];
+void [ptVirtual, ptMode, ptBadCol];

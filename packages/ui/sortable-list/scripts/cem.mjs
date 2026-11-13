@@ -24,6 +24,7 @@
  */
 
 import { litEventName } from '../../lit-event-name.mjs';
+import { printTSType } from '@rozie/core';
 
 // A prop's HTML attribute name on the Lit element. The emitter kebab-cases it
 // with the same toKebabCase it uses for event names (`keyboardTrigger` ->
@@ -122,7 +123,7 @@ export function buildCustomElementsManifest({
       kind: 'field',
       name: p.name,
       ...(p.docs?.description ? { description: p.docs.description } : {}),
-      type: { text: litTypeText(p.typeAnnotation) },
+      type: { text: p.tsType ? printTSType(p.tsType) : litTypeText(p.typeAnnotation) },
       attribute: litAttrName(p.name),
     };
     const def = defaultText(p.defaultValue);
@@ -140,7 +141,7 @@ export function buildCustomElementsManifest({
     const a = {
       name: litAttrName(p.name),
       ...(p.docs?.description ? { description: p.docs.description } : {}),
-      type: { text: litTypeText(p.typeAnnotation) },
+      type: { text: p.tsType ? printTSType(p.tsType) : litTypeText(p.typeAnnotation) },
       fieldName: p.name,
     };
     const def = defaultText(p.defaultValue);

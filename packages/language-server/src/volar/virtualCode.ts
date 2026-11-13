@@ -26,7 +26,7 @@
  * to an empty module with empty mappings (T-85-01) rather than killing the
  * server.
  */
-import { parse } from '@rozie/core';
+import { parse, parseAuthoredType } from '@rozie/core';
 import type { CodeMapping } from '@volar/language-core';
 import type {
   ObjectExpression,
@@ -78,12 +78,21 @@ function readPropEntry(prop: ObjectExpression['properties'][number]): PropEntry 
   // Descriptor: `label: { type: String, default: 'hi', required: true }`
   if (v.type === 'ObjectExpression') {
     let tsType = 'unknown';
+    let authoredTs: string | null = null;
     let hasDefault = false;
     let required = false;
     for (const inner of v.properties) {
       if (inner.type !== 'ObjectProperty' || inner.key.type !== 'Identifier') continue;
       if (inner.key.name === 'type' && inner.value.type === 'Identifier') {
-        tsType = TYPE_TOKENS[inner.value.name] ?? 'unknown';
+        if (authoredTs === null) tsType = TYPE_TOKENS[inner.value.name] ?? 'unknown';
+      } else if (inner.key.name === 'tsType' && inner.value.type === 'StringLiteral') {
+        // An authored tsType that parses wins over the `type:` token; an
+        // unparseable string keeps the token (never throw in the generator).
+        const parsed = parseAuthoredType(inner.value.value);
+        if (!('error' in parsed)) {
+          authoredTs = `(${parsed.printed})`;
+          tsType = authoredTs;
+        }
       } else if (inner.key.name === 'default') {
         hasDefault = true;
       } else if (inner.key.name === 'required' && inner.value.type === 'BooleanLiteral') {

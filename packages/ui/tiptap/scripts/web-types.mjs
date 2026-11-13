@@ -19,6 +19,8 @@
  * Pure glue over the `@rozie/core` public IR — NO compiler/emitter surface.
  */
 
+import { printTSType } from '@rozie/core';
+
 const WEB_TYPES_SCHEMA =
   'https://raw.githubusercontent.com/JetBrains/web-types/master/schema/web-types.json';
 
@@ -132,7 +134,7 @@ export function buildWebTypes({
       ...(p.docs?.description ? { description: p.docs.description } : {}),
       ...(docUrl ? { 'doc-url': docUrl } : {}),
       ...(p.required ? { required: true } : {}),
-      type: webTypesType(p.typeAnnotation),
+      type: p.tsType ? [printTSType(p.tsType)] : webTypesType(p.typeAnnotation),
     };
     const def = webTypesDefault(p.defaultValue);
     if (def !== undefined) entry.default = def;

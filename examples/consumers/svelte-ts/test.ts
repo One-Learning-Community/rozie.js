@@ -122,3 +122,23 @@ const teBad: TE = { onping: (p) => p.nope };
 const teBadReset: TE = { onreset: (x: number) => x };
 const tePayload: PingPayload = { count: 1 satisfies Count, label: 'x' };
 void [te, teBad, teBadReset, tePayload];
+
+// ---- Typed props: `tsType:` on <props> (PropsTsType) -----------------------
+// `tsType` narrows a constructor-typed prop in place.
+import PropsTsType, { type PageState } from './fixtures/PropsTsType.svelte';
+type PT = ComponentProps<typeof PropsTsType>;
+const ptOk: PT = {
+  selectionMode: 'single',
+  virtual: 'rows',
+  page: { pageIndex: 0, pageSize: 10 } satisfies PageState,
+  columns: [{ field: 'id' }],
+  getRowId: (row, index) => `${index}`,
+  formatter: (v) => v.toFixed(),
+};
+// @ts-expect-error — 'bogus' is not in the selectionMode union
+const ptBadMode: PT = { selectionMode: 'bogus' };
+// @ts-expect-error — columns entries need a `field`
+const ptBadCols: PT = { columns: [{ header: 'x' }] };
+// @ts-expect-error — page is a PageState
+const ptBadPage: PT = { page: { pageIndex: 'zero', pageSize: 10 } };
+void [ptOk, ptBadMode, ptBadCols, ptBadPage];

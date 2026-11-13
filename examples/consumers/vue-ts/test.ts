@@ -154,3 +154,24 @@ const typedOk = h(TypedEvents, { onPing: (p) => p.count.toFixed(), onReset: () =
 // @ts-expect-error — payload has no 'nope'
 const typedBad = h(TypedEvents, { onPing: (p) => p.nope });
 void typedOk; void typedBad;
+
+// ---- Typed props: `tsType:` on <props> (PropsTsType) -----------------------
+// `tsType` narrows a constructor-typed prop in place. `virtual` is
+// `[Boolean, String]` at runtime, so the type prints `true | VirtualMode`.
+import PropsTsType from './fixtures/PropsTsType.vue';
+const ptOk = h(PropsTsType, {
+  selectionMode: 'single',
+  virtual: 'rows',
+  page: { pageIndex: 0, pageSize: 10 },
+  'onUpdate:page': (next) => next.pageIndex.toFixed(),
+  columns: [{ field: 'id' }],
+  getRowId: (row, index) => `${index}`,
+  formatter: (v) => v.toFixed(),
+});
+// @ts-expect-error — 'bogus' is not in the selectionMode union
+const ptBadMode = h(PropsTsType, { selectionMode: 'bogus' });
+// @ts-expect-error — columns entries need a `field`
+const ptBadCols = h(PropsTsType, { columns: [{ header: 'x' }] });
+// @ts-expect-error — the page update handler receives a PageState
+const ptBadHandler = h(PropsTsType, { 'onUpdate:page': (n) => n.nope });
+void [ptOk, ptBadMode, ptBadCols, ptBadHandler];

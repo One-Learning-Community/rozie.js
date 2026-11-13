@@ -32,6 +32,7 @@
  */
 
 import { litEventName } from '../../lit-event-name.mjs';
+import { printTSType } from '@rozie/core';
 
 const SCHEMA_VERSION = '2.1.0';
 
@@ -125,7 +126,7 @@ export function buildCustomElementsManifest({
       kind: 'field',
       name: p.name,
       ...(p.docs?.description ? { description: p.docs.description } : {}),
-      type: { text: litTypeText(p.typeAnnotation) },
+      type: { text: p.tsType ? printTSType(p.tsType) : litTypeText(p.typeAnnotation) },
       attribute: litEventName(p.name),
     };
     const def = defaultText(p.defaultValue);
@@ -143,7 +144,7 @@ export function buildCustomElementsManifest({
     const a = {
       name: litEventName(p.name),
       ...(p.docs?.description ? { description: p.docs.description } : {}),
-      type: { text: litTypeText(p.typeAnnotation) },
+      type: { text: p.tsType ? printTSType(p.tsType) : litTypeText(p.typeAnnotation) },
       fieldName: p.name,
     };
     const def = defaultText(p.defaultValue);

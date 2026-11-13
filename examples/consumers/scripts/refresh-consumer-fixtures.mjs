@@ -114,6 +114,7 @@ const EXAMPLE_INPUTS = [
   resolve(ROOT, 'examples/TodoList.rozie'),
   resolve(ROOT, 'examples/Modal.rozie'),
   resolve(ROOT, 'examples/TypedEvents.rozie'),
+  resolve(ROOT, 'examples/PropsTsType.rozie'),
 ];
 
 // Stems this script actually regenerates: every EXAMPLE_INPUTS basename plus

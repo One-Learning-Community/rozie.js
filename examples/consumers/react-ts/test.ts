@@ -232,3 +232,27 @@ void counterAttrs;
 // @ts-expect-error — `href` is not a <div> attribute
 const counterBadHref: CounterProps = { value: 0, href: '/x' };
 void counterBadHref;
+
+// ---- Typed props: `tsType:` on <props> (PropsTsType) -----------------------
+// `tsType` narrows a constructor-typed prop in place; a model prop's change
+// handler carries the same type.
+import type PropsTsType from './fixtures/PropsTsType';
+import type { PropsTsTypeProps, PageState } from './fixtures/PropsTsType';
+const ptOk: PropsTsTypeProps = {
+  selectionMode: 'single',
+  virtual: 'rows',
+  page: { pageIndex: 0, pageSize: 10 },
+  onPageChange: (next: PageState) => void next.pageIndex.toFixed(),
+  expanded: true,
+  columns: [{ field: 'id' }],
+  getRowId: (row, index) => `${index}`,
+  formatter: (v) => v.toFixed(),
+};
+// @ts-expect-error — 'bogus' is not in the selectionMode union
+const ptBadMode: PropsTsTypeProps = { selectionMode: 'bogus', formatter: (v) => String(v) };
+// @ts-expect-error — columns entries need a `field`
+const ptBadCols: PropsTsTypeProps = { columns: [{ header: 'x' }], formatter: (v) => String(v) };
+// @ts-expect-error — the page handler receives a PageState, which has no 'nope'
+const ptBadHandler: PropsTsTypeProps = { onPageChange: (n) => n.nope, formatter: (v) => String(v) };
+const ptFn: typeof PropsTsType = (p) => { void p.page; return null as never; };
+void [ptOk, ptBadMode, ptBadCols, ptBadHandler, ptFn];

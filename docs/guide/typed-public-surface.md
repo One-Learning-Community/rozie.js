@@ -209,7 +209,7 @@ $expose(
 
 ## Typed props {#typed-props}
 
-A prop's `type:` is normally a runtime constructor (`String`, `Array`, `Object`, …), which gives a loose static type: an `Array` is `any[]` and an `Object` a record. To type a prop precisely, set `type:` to a name declared or imported in `<types>`:
+A prop's `type:` is normally a runtime constructor (`String`, `Array`, `Object`, …), which gives a loose static type: an `Array` is `any[]` and an `Object` a record. To type a prop precisely, set `type:` to a name declared or imported in `<types>`, or keep the constructor and add [`tsType:`](#tstype):
 
 ```rozie
 <types>
@@ -231,9 +231,59 @@ The name has no runtime check, with one exception on Lit, where a property's att
 
 `@rozie-ui/sortable-list` uses this for `announcements` (`Announcements`), `keyboardTrigger` (`SortableKeyboardTrigger`) and `orientation` (`SortableOrientation`).
 
+## Narrowing in place with `tsType` {#tstype}
+
+Naming a `<types>` type in `type:` replaces the runtime constructor. When you want to keep the constructor (it still drives the runtime check, Vue's prop casting and Lit's attribute converter) and only narrow the static type, add `tsType:` to the entry. It is a string literal holding exactly one TypeScript type:
+
+```rozie
+<types>
+export interface PageState { pageIndex: number; pageSize: number }
+export type VirtualMode = boolean | 'rows' | 'columns'
+</types>
+
+<props>
+{
+  selectionMode: { type: String, tsType: "'none' | 'single' | 'multiple'", default: 'none' },
+  virtual: { type: [Boolean, String], tsType: 'VirtualMode', default: false },
+  page: { type: Object, model: true, tsType: 'PageState', default: () => ({ pageIndex: 0, pageSize: 10 }) },
+  getRowId: { type: Function, tsType: '(row: unknown, index: number) => string | null', default: null },
+}
+</props>
+```
+
+`tsType` changes types only. The runtime `type:`, defaults, validators and every emitted runtime line are the same with or without it, and a component that does not use `tsType` compiles byte-identically. The string resolves against [the type-string scope](#type-string-scope).
+
+What each target prints for a prop `x` with `tsType: 'T'`:
+
+| Target | Prop | Model prop's change handler |
+|---|---|---|
+| React, Solid | `x?: T` in the props interface (and React's `.d.ts`) | `onXChange?: (x: T) => void` |
+| Vue | `defineProps<{ x?: T }>()`, `defineModel<T>()`; `true \| (T)` when `type:` includes Boolean | `update:x` carries `T` |
+| Svelte | `x?: T` in `Props` | the bindable prop is `T`; a synthesized `onxchange` handler is `(x: T) => void` |
+| Angular | `input<T>()` | `xChange = output<T>()` |
+| Lit | field and accessor typed `T`; `@property` token unchanged | `CustomEvent<T>` |
+
+On Lit, only the TypeScript field type changes. The `@property({ type })` token, and so the attribute converter, still follows the runtime `type:`.
+
+### The Boolean rule
+
+If `type:` includes `Boolean`, a bare attribute (`<Grid virtual>`) means `true`, and Vue's compiler-sfc only applies that casting when it can see `Boolean` in the prop's type. So Vue prints `true | (T)` for such a prop, and the `tsType` must be able to be `true`. A Boolean `type:` with a `tsType` that cannot be `true` (for example `type: Boolean, tsType: "'on' | 'off'"`) is a compile error, [ROZ027](/reference/diagnostics). Include `boolean` or `true` in the `tsType`, or drop `Boolean` from `type:`.
+
+### `default: null`
+
+A prop with `default: null` is typed `T | null` on top of your `tsType`, and so is its change handler. A `tsType` that already admits `null` is printed as written. A function type such as `(row: unknown, index: number) => string | null` is parenthesised first, so it prints as `((row: unknown, index: number) => string | null) | null`. To keep `null` out of a model prop's handler, give it a non-null default (`{}` or `[]`).
+
+### Consistency checks
+
+A `tsType` that visibly contradicts the runtime `type:` (`type: Number, tsType: 'string'`) is the warning [ROZ026](/reference/diagnostics). It is a best-effort check on primitives only: a `tsType` it cannot classify, such as an imported name or a generic, never warns. A `tsType` that is not a string literal, or not one valid TypeScript type, is [ROZ022](/reference/diagnostics).
+
+### Angular and bare attributes
+
+Under Angular's `strictTemplates`, a bare boolean attribute on a prop whose `tsType` narrows a Boolean union is an empty string, and `""` is not assignable to `VirtualMode`. So `<rozie-grid virtual>` is rejected, and `<rozie-grid [virtual]="true">` or `virtual="rows"` is fine. This is documented behaviour, not a bug: Rozie adds no `booleanAttribute` transform. The other five targets accept the bare attribute.
+
 ## Type-string scope {#type-string-scope}
 
-Every authored type string (an `<emits>` payload, a `:param-types` value, an `$expose` signature) may refer to:
+Every authored type string (an `<emits>` payload, a `:param-types` value, an `$expose` signature, a `<props>` `tsType`) may refer to:
 
 - names declared or imported in `<types>`;
 - global DOM and lib types such as `MouseEvent` or `HTMLElement`;
@@ -264,13 +314,12 @@ The `.d.rozie.ts` sidecar for each target types slots the same way the compiled 
 
 ## Tooling
 
-- The **component manifest** (`rozie-manifest.json`) is now schema v2 and carries emit payloads, `$expose` signatures, the `<types>` text and each slot's authored `:param-types`. The reader still accepts v1, so a component composing an already-published v1 package keeps compiling. The reverse does not hold: composing a package whose leaves ship a v2 manifest (for example `@rozie-ui/popover` or `@rozie-ui/combobox`) from your own `.rozie` needs `@rozie/*` from this release or newer. An older compiler stops with [ROZ988](/reference/diagnostics), which tells you to upgrade the Rozie toolchain.
+- The **component manifest** (`rozie-manifest.json`) is now schema v2 and carries each prop's authored `props[].tsType` (`null` when it has none), emit payloads, `$expose` signatures, the `<types>` text and each slot's authored `:param-types`. The reader still accepts v1, so a component composing an already-published v1 package keeps compiling. The reverse does not hold: composing a package whose leaves ship a v2 manifest (for example `@rozie-ui/popover` or `@rozie-ui/combobox`) from your own `.rozie` needs `@rozie/*` from this release or newer. An older compiler stops with [ROZ988](/reference/diagnostics), which tells you to upgrade the Rozie toolchain.
 - **Family READMEs** can render their event tables from `<emits>`. `@rozie-ui/popover` and `@rozie-ui/fullcalendar` do this and no longer keep a hand-written `event-manifest.mjs`.
 - **Editor support:** `<types>` and `<emits>` are highlighted by the TextMate grammar and the IntelliJ lexer, and appear in the language server's outline. `<types>` is also part of the Volar virtual code, so TypeScript completion, hover and errors work inside it. `<emits>` payload strings are not type-checked in the editor; the compiler reports a bad one as [ROZ022](/reference/diagnostics).
 
 ## Not yet supported
 
-- **Narrowing a constructor type in place.** A prop typed with a constructor keeps its loose type (`Array` is `any[]`); there is no key that narrows it while keeping the constructor. Name a `<types>` type instead (see [Typed props](#typed-props)).
 - **Payload flow-through to the IDE metadata sidecars.** The Vue `web-types.json` and the Lit custom-elements manifest do not carry event payload types yet.
 - **Composing typed children.** A component that composes another Rozie component through `<components>` reads the child's manifest for slot parameter types, but does not yet consume the child's emit payload types.
 - Generic components, multi-argument payloads and runtime payload validation are out of scope.
@@ -284,10 +333,12 @@ Every code below is listed in the [diagnostics reference](/reference/diagnostics
 | [ROZ019](/reference/diagnostics) | error | `<types>` holds a statement that is not type-only |
 | [ROZ020](/reference/diagnostics) | error | `<types>` is not valid TypeScript |
 | [ROZ021](/reference/diagnostics) | error | an `<emits>` entry is not `{}` or `{ payload?, docs? }`, or repeats a name or sub-key |
-| [ROZ022](/reference/diagnostics) | error | an authored type string is not a valid TypeScript type |
+| [ROZ022](/reference/diagnostics) | error | an authored type string (an `<emits>` payload, a `:param-types` value, an `$expose` signature or a `<props>` `tsType`) is not a valid TypeScript type |
 | [ROZ023](/reference/diagnostics) | warning | an `<emits>` `docs:` is malformed |
 | [ROZ024](/reference/diagnostics) | error | a `<types>` import conflicts with a `<script>` import |
 | [ROZ025](/reference/diagnostics) | error | a `<types>` name collides with a generated name, an emitter import (`<components>` names, framework / runtime imports) or a `<script>` declaration |
+| [ROZ026](/reference/diagnostics) | warning | a `<props>` `tsType` visibly contradicts the runtime `type:` |
+| [ROZ027](/reference/diagnostics) | error | a `<props>` `type:` includes Boolean but its `tsType` cannot be `true` |
 | [ROZ151](/reference/diagnostics) | error | `$emit` of a name `<emits>` does not declare |
 | [ROZ152](/reference/diagnostics) | warning | `<emits>` declares an event that is never emitted |
 | [ROZ153](/reference/diagnostics) | error | a `:param-types` key is not a parameter the slot passes |
