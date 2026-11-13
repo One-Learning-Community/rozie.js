@@ -28,6 +28,7 @@
  * @experimental — shape may change before v1.0
  */
 import type { IRComponent, PropDecl } from '../ir/types.js';
+import { printTSType } from './renderAuthoredType.js';
 
 // ---------------------------------------------------------------------------
 // Module-local Type/Default renderers — lifted VERBATIM from readme.mjs lines
@@ -191,7 +192,8 @@ export function renderPropsTable(ir: IRComponent): string {
   lines.push('| Name | Type | Default | Two-way (model) | Required | Description |');
   lines.push('| --- | --- | --- | :---: | :---: | --- |');
   for (const p of ir.props) {
-    const type = renderPropType(p.typeAnnotation);
+    // Typed props — the authored tsType when present, else the runtime type.
+    const type = p.tsType ? printTSType(p.tsType) : renderPropType(p.typeAnnotation);
     const def = renderPropDefault(p.defaultValue);
     const model = p.isModel ? '✓' : '';
     const required = p.required ? '✓' : '';

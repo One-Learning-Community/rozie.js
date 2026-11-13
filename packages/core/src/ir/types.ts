@@ -259,6 +259,16 @@ export interface PropDecl {
    * 03/04). A guard test asserts this.
    */
   docs?: PropDocs;
+  /**
+   * Typed props — the author's `tsType: '<TS type>'` string, parsed to one
+   * TSType (spec §3.5). PRINTING reads this (via `renderPropStaticType`);
+   * every runtime DECISION keeps reading `typeAnnotation`. The key is ABSENT
+   * (not `null`) when not authored, mirroring `docs?`, so every component
+   * without `tsType` keeps a byte-identical IR.
+   *
+   * @experimental — shape may change before v1.0
+   */
+  tsType?: TSType;
   sourceLoc: SourceLoc;
 }
 

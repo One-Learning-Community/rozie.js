@@ -71,6 +71,19 @@ describe('manifest v2 — TypedEvents round-trip', () => {
   });
 });
 
+describe('manifest v2 — PropsTsType props[].tsType', () => {
+  const src = readFileSync(path.join(repoRoot, 'examples/PropsTsType.rozie'), 'utf8');
+
+  it('authored tsType prints; absent tsType is null; round-trips', () => {
+    const m = buildManifest(irOf(src, 'PropsTsType.rozie'));
+    expect(m.props.find((p) => p.name === 'page')!.tsType).toBe('PageState');
+    expect(m.props.find((p) => p.name === 'selectionMode')!.tsType).toBe("'none' | 'single' | 'multiple'");
+    expect(m.props.find((p) => p.name === 'label')!.tsType).toBeNull();
+    const { error } = roundTrip(src, 'PropsTsType.rozie');
+    expect(error).toBeNull();
+  });
+});
+
 describe('manifest v2 — R8 authored function slot param survives the manifest', () => {
   const producer = `<rozie name="Prod">
 <template>

@@ -67,7 +67,7 @@
 import type { IRComponent } from '@rozie/core';
 // The framework-agnostic props body + the single-source prop→TS-type mapping
 // come from `@rozie/core` (Plan 22-02 LOCKED CONTRACT).
-import { renderPropsInterface, renderPropType } from '@rozie/core';
+import { renderPropsInterface, renderPropStaticType, renderPropType } from '@rozie/core';
 // `synthesizeHandleType` is not yet in the `@rozie/core` barrel (22-02-SUMMARY
 // "Next Phase Readiness") — import it relatively as React/Vue's emitTypes.ts do.
 import { synthesizeHandleType } from '../../../../core/src/codegen/synthesizeHandleType.js';
@@ -99,7 +99,7 @@ function exposeMemberLines(handleInterface: string): string[] {
 
 /**
  * Render the typed prop members for the `declare class` body. Mirrors the
- * shared props-interface fields (via the single-source `renderPropType`) so the
+ * shared props-interface fields (via the single-source `renderPropStaticType`) so the
  * class surface and the `<Name>Props` interface cannot drift. Model props emit
  * the input identifier only (the `default*` / `on*Change` triplet stays on the
  * Props interface, which is the consumer-facing prop bag).
@@ -107,7 +107,7 @@ function exposeMemberLines(handleInterface: string): string[] {
 function classPropMembers(ir: IRComponent): string[] {
   const out: string[] = [];
   for (const prop of ir.props) {
-    const tsType = renderPropType(prop.typeAnnotation);
+    const tsType = renderPropStaticType(prop, renderPropType);
     // Required when no default; optional when a default is set (mirrors the
     // shared renderer's gating).
     const hasDefault = prop.defaultValue !== null && prop.defaultValue !== undefined;

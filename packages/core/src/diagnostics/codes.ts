@@ -80,10 +80,13 @@ export const RozieErrorCode = {
   TYPES_BLOCK_DISALLOWED_STATEMENT: 'ROZ019', // error — the <types> block holds a statement that is not type-only (runtime code, a value import, enum, declare const, …); only `import type`, interface, type, and export of those are allowed, so hoisting <types> into every target can never change runtime behaviour.
   TYPES_BLOCK_PARSE_ERROR: 'ROZ020', // error — the <types> block is not valid TypeScript.
   INVALID_EMIT_DECL: 'ROZ021', // error — an <emits> entry is not `{}` / `{ payload?: '<TS type>', docs?: {...} }`, or uses a computed/spread key, an unknown sub-key, a duplicate event name, or a repeated `payload`/`docs` sub-key.
-  INVALID_AUTHORED_TYPE: 'ROZ022', // error — an author-written type string (an <emits> payload, a :param-types value, or an $expose signature) is not a single valid TypeScript type.
+  INVALID_AUTHORED_TYPE: 'ROZ022', // error — an author-written type string (an <emits> payload, a :param-types value, an $expose signature, or a <props> tsType) is not a single valid TypeScript type.
   INVALID_EMIT_DOCS_SHAPE: 'ROZ023', // warning — an <emits> `docs:` is malformed (same shape as <props> docs: { description?, deprecated?, example? }); the bad docs/sub-key is dropped.
   TYPES_SCRIPT_IMPORT_CONFLICT: 'ROZ024', // error — a <types> import binds a local name that a <script> import already binds to a DIFFERENT source or imported name; both land in one module scope on every target. (Same source + same name is fine: the <types> copy is dropped from the module.) Rename one with `as`.
   TYPES_NAME_COLLISION: 'ROZ025', // error — a <types> name (declaration, import or export alias) collides with a name the compiled module already binds: a name the compiler generates on some target (`<Name>Props`, `<Name>Handle`, `Rozie<Name>EventMap`, the component name, Svelte's `Props`, Solid's `JSX`, a slot context interface such as `RowCtx`/`RowSlotCtx`/`RozieRowSlotCtx`); a name the emitters import — a `<components>` local name, the `<Local>Handle` React/Solid import for it, or any framework / `@rozie/runtime-*` import (`ReactNode`, `Fragment`, `Snippet`, `TemplateRef`, `Show`, `LitElement`, …), reserved on every target even when the import is conditional (an export alias binds no local, so only generated names apply to it); or a top-level <script> declaration that shares the module scope (an import vs any declaration; a type vs a class/interface/type/enum/import). Rename the <types> name.
+  // Typed props (tsType) — ROZ026/ROZ027 continue the ROZ010-029 band.
+  PROP_TSTYPE_CONTRADICTS_TYPE: 'ROZ026', // warning — a <props> tsType visibly contradicts the runtime type: (e.g. type: Number with tsType: 'string'). Best-effort primitive check; a type it cannot classify (an imported name, a generic) never warns.
+  PROP_TSTYPE_BOOLEAN_NOT_TRUE: 'ROZ027', // error — a <props> entry whose runtime type: includes Boolean has a tsType that cannot be true. Vue prints such props as `true | (tsType)` so compiler-sfc keeps Boolean casting (a bare attribute means true); include boolean or true in the tsType, or drop Boolean from type:.
 
   // ---- Script parse (Plan 03) — ROZ030..ROZ049 ----
   SCRIPT_PARSE_ERROR: 'ROZ030', // error — recoverable <script> syntax error(s) Babel collected under errorRecovery (one diagnostic per lifted error).
@@ -674,7 +677,7 @@ export const RozieErrorCode = {
   // React/Solid/Svelte consumers (`<handler>?: never` + `@deprecated <msg>`) with
   // no runtime presence on any target.
   REMOVED_MEMBER_REFERENCED: 'ROZ158', // error — the component itself uses a member it declares removed: $emit('x') of an <emits> tombstone, or a $props.x / $model.x read or write of a <props> tombstone. The tombstone has no runtime presence; fire or read the replacement named in its message instead.
-  REMOVED_MEMBER_INVALID: 'ROZ159', // error — a removed-member tombstone is malformed: it must be exactly `{ removed: '<non-empty message>' }` — no payload/docs (<emits>) or type/default/model/required/docs (<props>) alongside `removed`, and the message must be a non-empty string literal.
+  REMOVED_MEMBER_INVALID: 'ROZ159', // error — a removed-member tombstone is malformed: it must be exactly `{ removed: '<non-empty message>' }` — no payload/docs (<emits>) or type/default/model/required/docs/tsType (<props>) alongside `removed`, and the message must be a non-empty string literal.
   // ROZ160 is the next free code after ROZ159. An aliased / inline / method
   // `$expose` verb is bound to a script binding of its own name (core's
   // expandExposeAliases); when that name is taken, the verb is rejected here

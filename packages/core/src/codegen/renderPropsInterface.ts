@@ -38,6 +38,7 @@ import { renderRecordKey } from './escapeSingleQuotedKey.js';
 import { renderHtmlAttrsExtends, type HtmlAttrsTarget } from './htmlAttrsExtends.js';
 import { renderRemovedMemberFields } from './renderRemovedMembers.js';
 import { indentContinuation, printTSType } from './renderAuthoredType.js';
+import { renderPropStaticType } from './renderPropStaticType.js';
 import { renderTypesBlock } from './renderTypesBlock.js';
 import { propsInterfaceName } from './generatedTypeNames.js';
 
@@ -162,7 +163,9 @@ export function renderPropsInterface(
     // block is now rendered PER-TARGET for the `@example` tag (via
     // `opts.target`) while staying single-source for description/deprecated.
     const jsdoc = buildPropJsdoc(prop, opts.target, '  ');
-    let tsType = renderPropType(prop.typeAnnotation);
+    // Typed props — the authored `tsType` (paren-safe) when present, else the
+    // runtime-type fallback unchanged (byte-identical for tsType-less props).
+    let tsType = renderPropStaticType(prop, renderPropType);
     // Phase 16 R1 — widen the prop type with `| null` when `default: null`
     // is declared, so the published `.d.ts` matches the inline Props
     // interface in emitPropsInterface.ts (which carries the same widening).
@@ -580,7 +583,7 @@ export function inferParamType(param: ParamDecl, ir: IRComponent): string {
   if (t.isIdentifier(expr)) {
     const name = expr.name;
     const propDecl = ir.props.find((p) => p.name === name);
-    if (propDecl) return renderPropType(propDecl.typeAnnotation);
+    if (propDecl) return renderPropStaticType(propDecl, renderPropType);
     // CR-02 — resolve against top-level script function names before
     // falling through. Matched -> callable (D3); unmatched (r-for loop
     // vars, template-only names) -> the genuine `unknown` fallback below
@@ -599,7 +602,7 @@ export function inferParamType(param: ParamDecl, ir: IRComponent): string {
       const objName = expr.object.name;
       if (objName === '$props' || objName === '_props') {
         const propDecl = ir.props.find((p) => p.name === propName);
-        if (propDecl) return renderPropType(propDecl.typeAnnotation);
+        if (propDecl) return renderPropStaticType(propDecl, renderPropType);
       }
       // `$data.x` / `_data.x` — StateDecl carries no typeAnnotation in v1
       // IR. Fall through to ultimate `'unknown'` fallback below; v2 IR

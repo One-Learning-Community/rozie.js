@@ -11,6 +11,7 @@
  */
 import _generate from '@babel/generator';
 import { renderTypesBlock } from '../codegen/renderTypesBlock.js';
+import { printTSType } from '../codegen/renderAuthoredType.js';
 import type { IRComponent, PropTypeAnnotation, SlotDecl } from '../ir/types.js';
 import { MANIFEST_SCHEMA_VERSION } from './schema.js';
 import type {
@@ -67,7 +68,7 @@ function buildProp(prop: IRComponent['props'][number]): RozieManifestProp {
     isModel: prop.isModel,
     required: prop.required,
     type: serializePropType(prop.typeAnnotation),
-    tsType: null, // phase 2 (typed props)
+    tsType: prop.tsType ? printTSType(prop.tsType) : null,
   };
 }
 

@@ -1,0 +1,29 @@
+<rozie name="PropsTsType">
+<types>
+export interface PageState { pageIndex: number; pageSize: number }
+export interface ColumnConfig { field: string; header?: string }
+export type VirtualMode = boolean | 'rows' | 'columns'
+export type ExpandedMap = true | Record<string, boolean>
+</types>
+<props>
+{
+  selectionMode: { type: String, tsType: "'none' | 'single' | 'multiple'", default: 'none' },
+  virtual: { type: [Boolean, String], tsType: 'VirtualMode', default: false },
+  page: { type: Object, model: true, tsType: 'PageState', default: () => ({ pageIndex: 0, pageSize: 10 }) },
+  expanded: { type: [Boolean, Object], model: true, tsType: 'ExpandedMap', default: () => ({}) },
+  columns: { type: Array, tsType: 'ColumnConfig[]', default: () => [] },
+  getRowId: { type: Function, tsType: '(row: unknown, index: number) => string | null', default: null },
+  formatter: { type: Function, tsType: '(value: number) => string' },
+  label: { type: String, default: '' },
+}
+</props>
+<script>
+const nextPage = () => { $model.page = { pageIndex: $model.page.pageIndex + 1, pageSize: $model.page.pageSize } }
+</script>
+<template>
+<div class="props-tstype">
+  <span>{{ $props.selectionMode }} {{ String($props.virtual) }} {{ $props.columns.length }} {{ $props.label }}</span>
+  <button @click="nextPage()">next</button>
+</div>
+</template>
+</rozie>

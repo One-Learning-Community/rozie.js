@@ -34,6 +34,7 @@ import { buildReactiveDepGraph } from '../reactivity/buildDepGraph.js';
 import { lowerProps } from './lowerers/lowerProps.js';
 import { lowerTypesBlock, lowerEmitsBlock, lowerRemovedProps, validateEmitCompleteness } from './lowerers/lowerTypesAndEmits.js';
 import type { EmitsLoweringNotes } from './lowerers/lowerTypesAndEmits.js';
+import { validatePropTsTypes } from './validatePropTsTypes.js';
 import { lowerData } from './lowerers/lowerData.js';
 import { lowerScript } from './lowerers/lowerScript.js';
 import { lowerListeners } from './lowerers/lowerListeners.js';
@@ -245,6 +246,8 @@ export function lowerToIR(ast: RozieAST, opts: LowerOptions): LowerResult {
   const styles = ast.style ? lowerStyles(ast.style) : emptyStyles();
 
   const types = lowerTypesBlock(ast.types);
+  // Typed props — ROZ026/ROZ027: authored `tsType` vs runtime `type:`.
+  validatePropTsTypes(props, types, diagnostics);
   // R16 — a `<types>` import whose local name a `<script>` import binds to a
   // DIFFERENT source/imported name cannot share the one emitted module scope.
   // Reads `setupBody.scriptProgram` — the SAME post-partial-inlining program

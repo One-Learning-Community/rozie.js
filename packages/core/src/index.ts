@@ -76,6 +76,10 @@ export {
   renderPropsInterface,
   renderPropType,
 } from './codegen/renderPropsInterface.js';
+// Typed props (tsType) — the shared union-safe static-type printer every
+// target adopts, and the top-level null-admission check.
+// @experimental — shape may change before v1.0
+export { renderPropStaticType, tsTypeAdmitsNull } from './codegen/renderPropStaticType.js';
 // Typed public surface P1 (spec §4.2) — shared type seams consumed by every
 // target: the `<types>` prelude printer, and the `$expose` signature builders
 // (Svelte overload / Lit method overload / Angular + Svelte annotation).

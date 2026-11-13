@@ -20,6 +20,8 @@ import type { Diagnostic } from '../../diagnostics/Diagnostic.js';
 import { RozieErrorCode } from '../../diagnostics/codes.js';
 import type { SourceLoc } from '../../ast/types.js';
 import type { PropDecl, PropDocs, PropTypeAnnotation } from '../types.js';
+import { parseAuthoredType } from '../../codegen/renderAuthoredType.js';
+import { babelLocToRozieLoc } from '../../parsers/parserPosition.js';
 
 /**
  * Build a PropTypeAnnotation from a Babel Expression (the `type:` value).
@@ -94,6 +96,49 @@ function findRequiredFlag(entry: PropDeclEntry): boolean {
     return t.isBooleanLiteral(prop.value) && prop.value.value;
   }
   return false;
+}
+
+/**
+ * Typed props — read and parse the `tsType:` key off a prop's options
+ * ObjectExpression (spec §3.5). Modeled on `findRequiredFlag`. Returns the
+ * parsed TSType, or null when absent / malformed. A non-string value or an
+ * unparseable type string pushes ROZ022 (collected, never thrown) and the prop
+ * lowers without `tsType` (the runtime-type fallback is printed).
+ */
+function findTsTypeExpression(entry: PropDeclEntry, diagnostics: Diagnostic[]): t.TSType | null {
+  const decl = entry.decl;
+  if (!t.isObjectExpression(decl.value)) return null;
+  for (const prop of decl.value.properties) {
+    if (!t.isObjectProperty(prop)) continue;
+    const key = prop.key;
+    const keyName =
+      t.isIdentifier(key) ? key.name :
+      t.isStringLiteral(key) ? key.value :
+      null;
+    if (keyName !== 'tsType') continue;
+    const value = prop.value;
+    if (!t.isStringLiteral(value)) {
+      diagnostics.push({
+        code: RozieErrorCode.INVALID_AUTHORED_TYPE,
+        severity: 'error',
+        message: `<props> \`${entry.name}.tsType\` must be a string literal holding one TypeScript type.`,
+        loc: babelLocToRozieLoc(value),
+      });
+      return null;
+    }
+    const parsed = parseAuthoredType(value.value);
+    if ('error' in parsed) {
+      diagnostics.push({
+        code: RozieErrorCode.INVALID_AUTHORED_TYPE,
+        severity: 'error',
+        message: `<props> \`${entry.name}.tsType\` is not a valid TypeScript type: ${parsed.error}`,
+        loc: babelLocToRozieLoc(value),
+      });
+      return null;
+    }
+    return parsed.type;
+  }
+  return null;
 }
 
 /** The allowed `docs:` sub-keys. Any other key is malformed (ROZ018). */
@@ -240,6 +285,8 @@ export function lowerProps(
     // null → omit the field entirely (PropDecl.docs === undefined). Malformed
     // shapes emit ROZ018 (collected) inside findPropDocs and are dropped.
     const docs = findPropDocs(entry, diagnostics);
+    // Typed props — the authored static type (ROZ022 on a malformed value).
+    const tsType = findTsTypeExpression(entry, diagnostics);
     out.push({
       type: 'PropDecl',
       name: entry.name,
@@ -248,6 +295,7 @@ export function lowerProps(
       isModel: entry.isModel,
       required,
       ...(docs !== null ? { docs } : {}),
+      ...(tsType ? { tsType } : {}),
       sourceLoc: entry.sourceLoc,
     });
   }

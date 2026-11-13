@@ -46,8 +46,8 @@ export interface RozieManifestProp {
   required: boolean;
   type: string;
   /**
-   * v2 — authored TS type string for the prop; always `null` until phase 2
-   * (typed props). Absent in v1 manifests.
+   * v2 — the prop's authored `tsType`, printed by the shared authored-type
+   * printer; `null` when the prop declares no `tsType`. Absent in v1 manifests.
    */
   tsType: string | null;
 }
