@@ -1,7 +1,7 @@
 /**
  * TYPED-PROPS-CONSUMER — a strict consumer of examples/PropsTsType.rozie sees
  * the authored prop types (literal unions, model state, function types) on
- * React and Solid. `@ts-expect-error` lines are the negatives (TS2578 if one
+ * React, Solid and Lit. `@ts-expect-error` lines are the negatives (TS2578 if one
  * stops erroring).
  */
 import { readFileSync } from 'node:fs';
@@ -58,8 +58,28 @@ export const b4 = <PropsTsType getRowId={() => 1} />;
 export const b5 = <PropsTsType onPageChange={(s: { page: number }) => {}} />;
 `;
 
+const LIT_CONSUMER = `import PropsTsType from './PropsTsType';
+declare const el: PropsTsType;
+el.page = { pageIndex: 1, pageSize: 5 };
+el.addEventListener('page-change', (e) => e.detail.pageIndex.toFixed());
+el.selectionMode = 'single';
+el.virtual = 'rows';
+el.columns = [{ field: 'a' }];
+el.getRowId = (r, i) => String(i);
+el.getRowId = null;
+el.formatter = (v) => v.toFixed();
+// @ts-expect-error — not in the selectionMode union
+el.selectionMode = 'multi';
+// @ts-expect-error — ColumnConfig requires field
+el.columns = [{ header: 'x' }];
+// @ts-expect-error — getRowId returns string | null
+el.getRowId = () => 1;
+// @ts-expect-error — page change detail is PageState
+el.addEventListener('page-change', (e) => e.detail.nope);
+`;
+
 describe('TYPED-PROPS-CONSUMER — strict consumer (tsType on <props>)', () => {
-  for (const target of ['react', 'solid'] as const) {
+  for (const target of ['react', 'solid', 'lit'] as const) {
     it(target, () => {
       const { code, diagnostics } = compile(FIXTURE, {
         target,
@@ -70,8 +90,9 @@ describe('TYPED-PROPS-CONSUMER — strict consumer (tsType on <props>)', () => {
       const { raw, inventory } = typecheckCompiled({
         target,
         files: {
-          'PropsTsType.tsx': code,
-          'Consumer.tsx': target === 'react' ? REACT_CONSUMER : SOLID_CONSUMER,
+          [target === 'lit' ? 'PropsTsType.ts' : 'PropsTsType.tsx']: code,
+          [target === 'lit' ? 'Consumer.ts' : 'Consumer.tsx']:
+            target === 'react' ? REACT_CONSUMER : target === 'solid' ? SOLID_CONSUMER : LIT_CONSUMER,
         },
         nodeModulesFrom: `packages/ui/combobox/packages/${target}`,
       });

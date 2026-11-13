@@ -31,6 +31,8 @@ import {
   exposeSignatureAnnotation,
   exposeSignatureMethodOverload,
   exposedVerbSurface,
+  renderPropStaticType,
+  tsTypeAdmitsNull,
 } from '@rozie/core';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { blockHasOwnReturn } from '../../../../core/src/codegen/blockHasOwnReturn.js';
@@ -343,35 +345,52 @@ const ARIA_MIXIN_FIELDS = new Set([
  * Whether the rendered TS type already admits `null` under strictNullChecks: it has
  * a `null` union alternative (top level, or paren-grouped within a pure union), or
  * a bare `any` / `unknown` union member. The `\bnull\b` token check is safe
- * because every `null` in an emitted Lit field type is a pure-union alternative.
+ * because every `null` in an emitted fallback Lit field type is a pure-union
+ * alternative. Only used on FALLBACK-printed text; an authored `tsType` goes
+ * through core's `tsTypeAdmitsNull` (a function type's return union must not count).
  */
-function tsTypeAdmitsNull(tsType: string): boolean {
+function fallbackTextAdmitsNull(tsType: string): boolean {
   return /\bnull\b/.test(tsType) || /(^|\|)\s*(any|unknown)\s*(\||$)/.test(tsType);
 }
 
 /**
- * The prop's TS type widened to admit its `default: null`. A `null` default on a
- * null-failing type (`string` / `number` / an object shape) is a type/init
- * mismatch (TS2322) in the field declaration AND in a model prop's
- * `createLitControllableProperty<T>({ defaultValue: null })` + accessor pair;
- * every other target types such a prop `T | null`. Types that already admit
- * `null`, and every non-null default, stay byte-identical.
+ * Whether the emitted field initializer is `null`: an explicit `default: null`,
+ * or a `Function` runtime type with no default (its fallback type bakes `| null`
+ * in, which an authored `tsType` replaces).
  */
+function fieldInitIsNull(prop: PropDecl): boolean {
+  const d = prop.defaultValue;
+  if (d != null && !isUndefinedDefault(d)) return t.isNullLiteral(d);
+  return prop.typeAnnotation.kind === 'identifier' && prop.typeAnnotation.name === 'Function';
+}
+
+/**
+ * The prop's TS type for every Lit print site (field, accessor, controllable
+ * generic, `<prop>-change` event map), widened to admit a `null` initializer. A
+ * `null` default on a null-failing type (`string` / `number` / an object shape)
+ * is a type/init mismatch (TS2322); every other target types such a prop
+ * `T | null`. Types that already admit `null` stay byte-identical. An authored
+ * `tsType` prints via `renderPropStaticType`; decisions stay on `typeAnnotation`.
+ */
+export function litStaticType(prop: PropDecl): string {
+  const printed = renderPropStaticType(prop, renderTsType);
+  const admits = prop.tsType ? tsTypeAdmitsNull(prop.tsType) : fallbackTextAdmitsNull(printed);
+  return fieldInitIsNull(prop) && !admits ? `${printed} | null` : printed;
+}
+
 function nullWidenedTsType(prop: PropDecl): string {
-  const tsType = renderTsType(prop.typeAnnotation);
-  if (
-    prop.defaultValue != null &&
-    !isUndefinedDefault(prop.defaultValue) &&
-    t.isNullLiteral(prop.defaultValue) &&
-    !tsTypeAdmitsNull(tsType)
-  ) {
-    return `${tsType} | null`;
+  // Pre-tsType behaviour: only an explicit `default: null` widens the fallback.
+  if (!prop.tsType) {
+    const d = prop.defaultValue;
+    return d != null && !isUndefinedDefault(d) && t.isNullLiteral(d)
+      ? litStaticType(prop)
+      : renderTsType(prop.typeAnnotation);
   }
-  return tsType;
+  return litStaticType(prop);
 }
 
 function renderFieldSuffix(prop: PropDecl): string {
-  const tsType = renderTsType(prop.typeAnnotation);
+  const tsType = nullWidenedTsType(prop);
   if (prop.defaultValue != null && !isUndefinedDefault(prop.defaultValue)) {
     // Phase 65 (Class 1 / SC-1) — a `null` default on a non-null-admitting field
     // type (`@property() ariaLabel: string = null`) is a type/init mismatch
@@ -402,8 +421,9 @@ function renderFieldSuffix(prop: PropDecl): string {
   // `t.isNullLiteral` widening carve-out above, but keyed on field NAME
   // rather than default-value shape. Every other prop name is untouched.
   if (ARIA_MIXIN_FIELDS.has(prop.name)) {
-    const admitsNull = /\bnull\b/.test(tsType) || /(^|\|)\s*(any|unknown)\s*(\||$)/.test(tsType);
-    const nullableType = admitsNull ? tsType : `${tsType} | null`;
+    const printed = renderPropStaticType(prop, renderTsType);
+    const admitsNull = prop.tsType ? tsTypeAdmitsNull(prop.tsType) : fallbackTextAdmitsNull(printed);
+    const nullableType = admitsNull ? printed : `${printed} | null`;
     return `: ${nullableType} = null`;
   }
   return prop.required ? `!: ${tsType}` : `?: ${tsType}`;
@@ -714,7 +734,13 @@ function emitModelProp(
           : litType === 'Boolean'
             ? `value !== null`
             : `value as unknown as ${tsType}`;
-  const attrCallback = `if (name === '${attrName}') this._${prop.name}Controllable.notifyAttributeChange(${coerce});`;
+  // An authored tsType can be narrower than the runtime-typed coerce result
+  // (`value !== null` is `boolean`, `Number(value)` is `number`): cast to it.
+  const coerceText =
+    prop.tsType && !coerce.startsWith('value as unknown as ')
+      ? `(${coerce}) as unknown as ${tsType}`
+      : coerce;
+  const attrCallback = `if (name === '${attrName}') this._${prop.name}Controllable.notifyAttributeChange(${coerceText});`;
 
   void componentName;
   return { fieldDecl, controllableInit, attrCallback };

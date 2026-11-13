@@ -30,7 +30,7 @@ import type { IRComponent } from '@rozie/core';
 import { indentContinuation, printTSType } from '@rozie/core';
 import { kebabize } from './resolveLitSetterText.js';
 import { toKebabCase } from './emitDecorator.js';
-import { renderTsType } from './emitScript.js';
+import { litStaticType, renderTsType } from './emitScript.js';
 import { litEventMapName as coreLitEventMapName } from '../../../../core/src/codegen/generatedTypeNames.js';
 
 /** `Rozie<Name>EventMap` — the exported event-map interface name. */
@@ -59,11 +59,21 @@ export function typeCustomEventDispatch(
   if (payload !== null) newExpr.typeParameters = t.tsTypeParameterInstantiation([payload]);
 }
 
-/** The module-scope event-map interface; `''` without `<emits>`. */
+/**
+ * Whether the component has a typed event surface: it declares `<emits>`, or has
+ * a model prop with an authored `tsType` (whose `<prop>-change` detail type is
+ * worth typing). A component with neither stays byte-identical (no map).
+ */
+function hasTypedEventSurface(ir: IRComponent): boolean {
+  return ir.emitDecls != null || ir.props.some((p) => p.isModel && p.tsType != null);
+}
+
+/** The module-scope event-map interface; `''` without `<emits>` or a tsType model prop. */
 export function renderLitEventMap(ir: IRComponent): string {
-  if (ir.emitDecls == null) return '';
-  const keys = ir.emitDecls.map((d) => `'${kebabize(d.name)}'`);
-  const members = ir.emitDecls.map((d, i) => {
+  if (!hasTypedEventSurface(ir)) return '';
+  const emitDecls = ir.emitDecls ?? [];
+  const keys = emitDecls.map((d) => `'${kebabize(d.name)}'`);
+  const members = emitDecls.map((d, i) => {
     const payload = d.payload ? indentContinuation(printTSType(d.payload)) : 'undefined';
     return `  ${keys[i]}: CustomEvent<${payload}>;`;
   });
@@ -74,7 +84,7 @@ export function renderLitEventMap(ir: IRComponent): string {
     const key = `'${toKebabCase(p.name)}-change'`;
     if (keys.includes(key)) continue;
     keys.push(key);
-    members.push(`  ${key}: CustomEvent<${renderTsType(p.typeAnnotation)}>;`);
+    members.push(`  ${key}: CustomEvent<${p.tsType ? litStaticType(p) : renderTsType(p.typeAnnotation)}>;`);
   }
   // `Omit` the declared keys first: a declared name that collides with a DOM
   // event whose map type is NOT plain `Event` (`click` → PointerEvent, `focus`
@@ -88,7 +98,7 @@ export function renderLitEventMap(ir: IRComponent): string {
  * `<emits>`. `mode: 'class'` adds the `super` pass-through implementations.
  */
 export function renderLitListenerOverloads(ir: IRComponent, mode: 'class' | 'declare'): string {
-  if (ir.emitDecls == null) return '';
+  if (!hasTypedEventSurface(ir)) return '';
   const map = litEventMapName(ir);
   const cls = ir.name;
   const opts = (kind: 'Add' | '') => `options?: boolean | ${kind}EventListenerOptions`;
