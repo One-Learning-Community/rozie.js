@@ -1,6 +1,10 @@
 import { Component, DestroyRef, ViewEncapsulation, effect, inject, input, untracked } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
+// The public column types, shared with DataTable (which re-exports them). Imported, not
+// exported: DataTable's leaf entry already exports every name.
+import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign } from './helpers/publicTypes';
+
 @Component({
   selector: 'rozie-column',
   standalone: true,
@@ -74,7 +78,7 @@ export class Column {
    */
   disableGrouping = input<boolean>(false);
   /**
-   * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
+   * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
    */
   aggregationFn = input<(string | ((...args: any[]) => any)) | null>(null);
   /**

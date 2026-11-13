@@ -51,6 +51,24 @@ import {
   type GroupBarLabels,
   type FilterSelectLabels,
   type FilterNumberRangeLabels,
+  type DataTableSelectionMode,
+  type DataTableInteractionMode,
+  type DataTableVirtual,
+  type DataTableColumnPin,
+  type DataTableColumnPinInput,
+  type DataTableEditorType,
+  type DataTableColumnAlign,
+  type DataTableEditorOption,
+  type DataTableGetRowId,
+  type DataTableGetSubRows,
+  type DataTableValidate,
+  type DataTableFilterFn,
+  type DataTableSortingFn,
+  type DataTableAggregationFn,
+  type DataTableColumnOptions,
+  type DataTableLeafColumnConfig,
+  type DataTableGroupColumnConfig,
+  type DataTableColumnConfig,
 } from '@rozie-ui/data-table-react';
 import type { CtxOf, Expect, Same } from './assert';
 import type { ColumnVisibilityState, RowSelectionState } from '@tanstack/table-core';
@@ -115,6 +133,9 @@ export type Named = [
   DataTableHistoryChangePayload, DataTableViewState, DataTableRangeChangePayload,
   DataTableRowActivatePayload, DataTableVisibleRangeChangePayload, DataTableLabels,
   GroupBarLabels, FilterSelectLabels, FilterNumberRangeLabels,
+  DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual, DataTableColumnPin, DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign,
+  DataTableEditorOption, DataTableGetRowId, DataTableGetSubRows, DataTableValidate, DataTableFilterFn, DataTableSortingFn,
+  DataTableAggregationFn, DataTableColumnOptions, DataTableLeafColumnConfig, DataTableGroupColumnConfig, DataTableColumnConfig,
 ];
 export { op };
 

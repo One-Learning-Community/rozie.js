@@ -4,6 +4,10 @@ import { SignalWatcher } from '@lit-labs/preact-signals';
 import { rozieNumberOrStringAttr } from '@rozie/runtime-lit';
 import { ContextConsumer, createContext } from '@lit/context';
 
+// The public column types, shared with DataTable (which re-exports them). Imported, not
+// exported: DataTable's leaf entry already exports every name.
+import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign } from './helpers/publicTypes';
+
 const __rozieCtx_data_table_columns = createContext(Symbol.for("rozie:data-table:columns"));
 
 @customElement('rozie-column')
@@ -71,7 +75,7 @@ export default class Column extends SignalWatcher(LitElement) {
    */
   @property({ type: Boolean, reflect: true, attribute: 'disable-grouping' }) disableGrouping: boolean = false;
   /**
-   * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
+   * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
    */
   @property({ type: String, attribute: 'aggregation-fn' }) aggregationFn: string | (((...args: any[]) => any) | null) = null;
   /**

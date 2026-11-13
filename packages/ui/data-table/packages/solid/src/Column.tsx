@@ -2,6 +2,10 @@ import type { JSX } from 'solid-js';
 import { createEffect, mergeProps, on, onCleanup, onMount, splitProps, untrack, useContext } from 'solid-js';
 import { rozieContext } from '@rozie/runtime-solid';
 
+// The public column types, shared with DataTable (which re-exports them). Imported, not
+// exported: DataTable's leaf entry already exports every name.
+import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign } from './helpers/publicTypes';
+
 interface ColumnProps {
   /**
    * The column id. Optional — defaults to `field` when omitted. Used as the key in the id-keyed registry union and in the `#cell` / `#colHeader` slot dispatch.
@@ -62,7 +66,7 @@ interface ColumnProps {
    */
   disableGrouping?: boolean;
   /**
-   * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
+   * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
    */
   aggregationFn?: (string | ((...args: any[]) => any)) | null;
   /**

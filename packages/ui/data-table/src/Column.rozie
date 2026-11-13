@@ -29,6 +29,12 @@
 -->
 <rozie name="Column" inherit-attrs="false" inherit-listeners="false">
 
+<types>
+// The public column types, shared with DataTable (which re-exports them). Imported, not
+// exported: DataTable's leaf entry already exports every name.
+import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign } from './helpers/publicTypes'
+</types>
+
 <props>
 {
   // The column id. Optional — defaults to `field` when omitted (resolved in colId()).
@@ -172,7 +178,8 @@
   },
   // aggregationFn: the table-core aggregation for this column's value inside a group-header
   // cell (req-5). Either a BUILT-IN name string — 'sum' | 'min' | 'max' | 'extent' | 'mean' |
-  // 'median' | 'unique' | 'uniqueCount' | 'count' — OR a CUSTOM function
+  // 'median' | 'unique' | 'uniqueCount' | 'count' | 'first' | 'last' (table-core 9's
+  // `aggregationFns` keys) — OR a CUSTOM function
   // `(columnId, leafRows, childRows) => any`. Flows straight onto the table-core ColumnDef via
   // the parent registry (no component-side switch); a custom fn is defensively wrapped by the
   // parent (wrapAggregationFn — a throw cannot crash getGroupedRowModel, T-50-04). Null
@@ -184,7 +191,7 @@
     default: null,
     docs: {
       description:
-        "The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).",
+        "The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).",
     },
   },
 

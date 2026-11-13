@@ -15,7 +15,7 @@ const isSafeKey = (k: any) => k !== '__proto__' && k !== 'constructor' && k !== 
 // wrapAggregationFn (phase 50 req-5, D-05, threat T-50-04): resolve a per-column
 // aggregationFn straight onto the ColumnDef (no component-side switch — RESEARCH
 // anti-pattern). A built-in NAME string ('sum'/'min'/'max'/'extent'/'mean'/'median'/
-// 'unique'/'uniqueCount'/'count') passes through verbatim — table-core resolves it from its
+// 'unique'/'uniqueCount'/'count'/'first'/'last') passes through verbatim — table-core resolves it from its
 // built-in `aggregationFns` map. A CUSTOM function `(columnId, leafRows, childRows) => any`
 // is DEFENSIVELY WRAPPED (the runValidator precedent): a consumer fn runs per group, so a
 // throw is coerced to `undefined` and can never crash getGroupedRowModel (DoS guard).
@@ -188,10 +188,14 @@ const collectGroupableLeafDefs = (defs: any): any[] => {
 // Pure and message-returning rather than warning in place, so the contract (which values are
 // accepted, and what a rejected one is told) is unit-testable; `columnBuilders.rzts` owns the
 // latch and the console.warn.
-const EDITOR_KINDS = ['text', 'number', 'select', 'checkbox', 'date', 'custom']
+const EDITOR_KINDS = ['text', 'number', 'select', 'checkbox', 'date', 'custom'] as const
+// The editor values the column builders accept. The public `DataTableEditorType`
+// (helpers/publicTypes.ts) is held equal to it by tests/consumer-types/public-types-source.ts.
+export type EditorKind = (typeof EDITOR_KINDS)[number]
 const editorKindWarning = (id: any, editor: any): string | null => {
   if (editor == null) return null
-  if (typeof editor === 'string' && EDITOR_KINDS.indexOf(editor) !== -1) return null
+  const kinds: readonly string[] = EDITOR_KINDS   // a string view of the literal list (widening)
+  if (typeof editor === 'string' && kinds.indexOf(editor) !== -1) return null
   return (
     '[rozie-data-table] column "' + String(id) + '": editor="' + String(editor) + '" is not a ' +
     'built-in editor. The built-ins are text | number | select | checkbox | date; anything else ' +
@@ -256,7 +260,9 @@ export { isSafeKey, wrapAggregationFn, ruleSignature, ruleParts, ruleSwapIsViewC
 // same keys `<Column>` exposes as props — plus the group-header `columns`. Only config entries
 // are checked against it (a <Column> cannot carry an unknown key; its props are fixed). A key
 // outside this set is almost always a typo (`feild`) that would otherwise be silently ignored. Later waves that add a column key MUST add it here too.
-export const KNOWN_COLUMN_KEYS: ReadonlySet<string> = new Set([
+// Literal-typed, so the public `DataTableColumnOptions` (helpers/publicTypes.ts) can be held
+// equal to it by tests/consumer-types/public-types-source.ts.
+export const KNOWN_COLUMN_KEYS = new Set([
   'id',
   'field',
   'header',
@@ -279,7 +285,7 @@ export const KNOWN_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'editorOptions',
   'validate',
   'columns',
-])
+] as const)
 
 // Surface freeze §10: a column's `align` and `minWidth` / `maxWidth`, as def fields. Shared by
 // both def builders (config entry and <Column> spec) in columnBuilders.rzts, so the two forms
@@ -328,8 +334,10 @@ export const warnUnknownColumnKeys = (entry: any, warned: any, env?: string): vo
   if (entry == null || typeof entry !== 'object') return
   if ((env !== undefined ? env === 'production' : isProductionEnv())) return
   const id = entry.id != null ? entry.id : entry.field != null ? entry.field : entry.header
+  // A string-keyed view of the literal-typed set (a widening assignment, so `has` takes any key).
+  const known: ReadonlySet<string> = KNOWN_COLUMN_KEYS
   for (const key of Object.keys(entry)) {
-    if (KNOWN_COLUMN_KEYS.has(key)) continue
+    if (known.has(key)) continue
     const latch = String(id) + '\u0000' + key
     if (warned[latch]) continue
     warned[latch] = true

@@ -405,6 +405,10 @@ export interface DataTableEditorSlotContext {
 // English defaults, which a type gate holds equal to them) so the drop-ins' label types can be
 // built from the same public type. Re-exported here so every leaf entry exports them.
 export type { DataTableCellsChangedOp, DataTableLabels } from './helpers/labels';
+// The enum-like prop types and the `columns` config-entry types live in helpers/publicTypes.ts,
+// beside the runtime lists a type gate holds them equal to, and Column.rozie imports them from
+// there too. Re-exported here so every leaf entry exports them.
+export type { DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual, DataTableColumnPin, DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign, DataTableEditorOption, DataTableGetRowId, DataTableGetSubRows, DataTableValidate, DataTableFilterFn, DataTableSortingFn, DataTableAggregationFn, DataTableColumnOptions, DataTableLeafColumnConfig, DataTableGroupColumnConfig, DataTableColumnConfig } from './helpers/publicTypes';
 /** The `labels` prop: any subset of `DataTableLabels`. A key left out, `null` or `undefined` keeps the English default. */
 export type DataTableLabelsInput = { [K in keyof DataTableLabels]?: DataTableLabels[K] | null };
 /** The `rowClass` prop: extra classes for a record row's `<tr>`. `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. Return a class string, an array of them, an object of `class: boolean`, or `undefined` for none. */

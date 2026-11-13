@@ -11,8 +11,11 @@
 //
 // The public column prop is `sortingFn`; table-core 9 names the ColumnDef key `sortFn`, so
 // columnRuleKeys maps one to the other.
+//
+// Both name lists are literal-typed: tests/consumer-types/public-types-source.ts holds each one
+// equal to table-core 9's `BuiltInFilterFn` / `BuiltInSortFn` (the public rule types use those).
 
-export const FILTER_FN_NAMES: readonly string[] = [
+export const FILTER_FN_NAMES = [
   'includesString',
   'includesStringSensitive',
   'equalsString',
@@ -31,16 +34,16 @@ export const FILTER_FN_NAMES: readonly string[] = [
   'inDateRange',
   'between',
   'betweenInclusive',
-]
+] as const
 
-export const SORTING_FN_NAMES: readonly string[] = [
+export const SORTING_FN_NAMES = [
   'alphanumeric',
   'alphanumericCaseSensitive',
   'text',
   'textCaseSensitive',
   'datetime',
   'basic',
-]
+] as const
 
 // Module-level dedupe: warn once per (columnId, name) pair.
 const warned = new Set<string>()

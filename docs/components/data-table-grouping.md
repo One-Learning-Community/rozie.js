@@ -10,7 +10,7 @@ Grouping is driven by the two-way `grouping` slice — an ordered `string[]` of 
 </DataTable>
 ```
 
-**Aggregation.** Each column's group-header value comes from its `aggregationFn` Column prop — a built-in name (`'sum'` \| `'min'` \| `'max'` \| `'extent'` \| `'mean'` \| `'median'` \| `'unique'` \| `'uniqueCount'` \| `'count'`) or a custom `(columnId, leafRows, childRows) => any` (defensively wrapped — a throw cannot crash the table). Null → no aggregation (placeholder cell).
+**Aggregation.** Each column's group-header value comes from its `aggregationFn` Column prop — a built-in name (`'sum'` \| `'min'` \| `'max'` \| `'extent'` \| `'mean'` \| `'median'` \| `'unique'` \| `'uniqueCount'` \| `'count'` \| `'first'` \| `'last'`) or a custom `(columnId, leafRows, childRows) => any` (defensively wrapped — a throw cannot crash the table). Null → no aggregation (placeholder cell).
 
 **Collapsible group headers.** Group-header rows ride the expand model, so they collapse/expand like any other expandable row. When grouping is active and `expanded` is untouched, group subtrees **auto-expand** (`expanded` defaults to `{}`; an empty, untouched `expanded` counts as untouched).
 
