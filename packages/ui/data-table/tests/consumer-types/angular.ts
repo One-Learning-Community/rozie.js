@@ -202,3 +202,7 @@ dt.scrollToRow(3, { align: 'center', behavior: 'smooth' });
 // The `paginationChange` output emits the state type a `signal<PaginationState>` setter takes.
 declare const setPage: (v: PaginationState) => void;
 dt.paginationChange.subscribe(setPage);
+dt.pinColumn('name', 'left'); // legacy side, still typed
+dt.pinColumn('name', 'end');
+// @ts-expect-error — not a pin side
+dt.pinColumn('name', 'middle');

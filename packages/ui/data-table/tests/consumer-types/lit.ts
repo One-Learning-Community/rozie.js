@@ -201,3 +201,9 @@ el.scrollToRow('abc');
 el.scrollToRow(3, { align: 'center', behavior: 'smooth' });
 // The `pagination-change` event carries the slice; the property takes it back.
 el.addEventListener('pagination-change', (e) => { el.pagination = e.detail; });
+// @ts-expect-error — not a windowing mode
+el.virtual = 'diagonal';
+el.pinColumn('name', 'left'); // legacy side, still typed
+el.pinColumn('name', 'end');
+// @ts-expect-error — not a pin side
+el.pinColumn('name', 'middle');
