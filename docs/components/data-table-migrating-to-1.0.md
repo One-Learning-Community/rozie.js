@@ -26,8 +26,138 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `ref(null)` / `useState(null)` for a bound `expanded` or `grouping`, and `=== null` checks on them | `ref({})` / `ref([])`, and compare to the empty value | `expanded` defaults to `{}` and `grouping` to `[]`; the callback types lose `\| null`. See "`expanded` and `grouping` default to empty values" below. |
 | `getByTestId('paste-announce')` / `[data-testid="paste-announce"]` | `[data-rdt-paste-announce]` | Same for `range-announce`, `sortfilter-announce` and `fill-handle` (`[data-rdt-range-announce]`, `[data-rdt-sortfilter-announce]`, `[data-rdt-fill-handle]`). See "Test ids become `data-rdt-*`" below. |
 | `.rdt-*` selectors outside `.rdt-th`, `.rdt-tr`, `.rdt-td`, `.rdt-toolbar`, `.rdt-pagination`, `.rdt-empty`, `.rdt-empty-cell` | a supported hook or a `--rozie-data-table-*` token | Only nine class hooks are supported now; see "Class hooks" below. |
+| `left:` / `right:` in a `columnPinning` value or `columns[]` entry, `pinned="left"` | `start:` / `end:`, `pinned="start"` | Logical edges; the old names still work with a development warning until 2.0. See "Column pinning uses `start`/`end`" below. |
+| `'left'` / `'right'` in `pinColumn(id, side)` | `'start'` / `'end'` | Same warning until 2.0. |
+| `VisibilityState` | `ColumnVisibilityState` | table-core 9 renamed the type. See "`VisibilityState` is now `ColumnVisibilityState`" below. |
+| `{ rowId: false }` in a `rowSelection` value | (omit the key) | `RowSelectionState` holds only `true`. |
 
 ## Behavior changes
+
+### table-core 9 is required
+
+**What changed.** The six packages now peer-depend on `@tanstack/table-core` `^9.3`. table-core 8 is no longer supported. `@tanstack/store` is a dependency of table-core 9 itself, so you do not install it.
+
+**Why.** The engine moved to table-core 9, which the type and pinning changes below follow from.
+
+**Who is affected.** Everyone. If you are on table-core 8 and cannot move, stay on `@rozie-ui/data-table@0.9`.
+
+```bash
+# before
+npm i @rozie-ui/data-table-react @tanstack/table-core@^8 @tanstack/virtual-core @rozie-ui/popover-react
+# after
+npm i @rozie-ui/data-table-react @tanstack/table-core@^9.3 @tanstack/virtual-core @rozie-ui/popover-react
+```
+
+The React, Solid and Lit packages import two specifiers: `@tanstack/table-core` and its subpath `@tanstack/table-core/store-reactivity-bindings`. If your bundler config allowlists or externalizes dependencies (an SSR `noExternal` list, a `ssr.external` rule, a Vite `optimizeDeps.include`), add both. The Vue leaf does the same.
+
+table-core 9 is ESM-only (`"type": "module"`, no `require` condition), and the React, Solid and Lit packages' `dist/index.cjs` `require()` it. That works on Node 22.12 or later and through bundlers. A CommonJS-transforming test runner such as Jest must let `@tanstack/table-core` through its transform, for example `transformIgnorePatterns: ['/node_modules/(?!@tanstack/table-core)']`.
+
+Three behaviours differ on table-core 9:
+
+- **Multi-level grouping and `aggregationFn`.** A custom `aggregationFn(columnId, leafRows, childRows)` now receives the group's direct children as `childRows`. Under multi-level grouping those are the sub-group rows; before, they were always the group's records. Use `leafRows` for the records. Single-level grouping is unchanged.
+- **`data-agg-cell`.** On a group row, the attribute is now present only on cells of columns that declare an `aggregationFn`. It is gone from the select, expander and non-aggregating cells. Update any CSS or test that queries `[data-agg-cell]` for all of a group row's cells. Those cells still render through the same `#cell` slot with the group descriptor.
+- **Built-in rule names.** Filters gain `equalsStringSensitive`, `startsWith`, `endsWith`, `arrHas`, `empty`, `notEmpty`, `inDateRange`, `between` and `betweenInclusive`; aggregations gain `first` and `last`.
+
+Unpinned cells render exactly as in 0.9.x.
+
+### Column pinning uses `start`/`end`
+
+**What changed.** Pinning is named for the logical edge, not the physical side. `columnPinning` is `{ start: string[], end: string[] }` (it was `{ left, right }`); `pin-change` carries that shape; `pinColumn(columnId, side)` takes `'start' | 'end' | false`; and `<Column pinned>` and `columns[].pinned` take `'start' | 'end'`. Under `dir="rtl"` a `start`-pinned column now sticks to the **right** edge, with the matching inline offset.
+
+**Why.** table-core 9 pins to `start` and `end`, and a physical `left` was wrong in right-to-left layouts.
+
+**Who is affected.** Anyone who writes or reads a `columnPinning` value, calls `pinColumn`, or declares `pinned`. The old values `'left'` and `'right'` (and `{ left, right }`) are still accepted as input and map to `start` and `end`. Each kind of call site logs one development-build `console.warn`; production is silent. This support is removed in 2.0. What you read back, such as the `pin-change` payload, is always `{ start, end }`.
+
+The header menu's default labels stay "Pin left" and "Pin right". In an RTL app, localize them through `labels` (`pinStart`, `pinEnd`).
+
+```vue
+<!-- before -->
+<Column field="name" header="Name" pinned="left" />
+<DataTable v-model:columnPinning="pinning" />  <!-- pinning = { left: ['name'], right: [] } -->
+<!-- after -->
+<Column field="name" header="Name" pinned="start" />
+<DataTable v-model:columnPinning="pinning" />  <!-- pinning = { start: ['name'], end: [] } -->
+```
+
+React:
+
+```tsx
+// before
+<DataTable columnPinning={{ left: ['name'], right: [] }} onPinChange={(s) => s.left} />
+ref.current?.pinColumn('amount', 'right')
+// after
+<DataTable columnPinning={{ start: ['name'], end: [] }} onPinChange={(s) => s.start} />
+ref.current?.pinColumn('amount', 'end')
+```
+
+### `VisibilityState` is now `ColumnVisibilityState`
+
+**What changed.** table-core 9 renamed the type, and the `columnVisibility` model and the `visibility-change` payload use the new name.
+
+**Who is affected.** TypeScript code that imports or names `VisibilityState` from the data-table or table-core types. The runtime shape (`Record<string, boolean>`) is unchanged.
+
+```ts
+// before
+import type { VisibilityState } from '@tanstack/table-core'
+const vis: VisibilityState = { amount: false }
+// after
+import type { ColumnVisibilityState } from '@tanstack/table-core'
+const vis: ColumnVisibilityState = { amount: false }
+```
+
+```vue
+<script setup lang="ts">
+// before
+const vis = ref<VisibilityState>({})
+// after
+const vis = ref<ColumnVisibilityState>({})
+</script>
+```
+
+### `RowSelectionState` holds only `true`
+
+**What changed.** `RowSelectionState` is `Record<string, true>`. A deselected row is absent from the object; the table never writes `false`. A `false` value is a type error.
+
+**Who is affected.** Code that writes `{ [id]: false }` into a bound `rowSelection`, or that reads `rowSelection[id] === false`. Use key absence for "not selected".
+
+```ts
+// before
+const sel: RowSelectionState = { a: true, b: false }
+// after
+const sel: RowSelectionState = { a: true }
+```
+
+### Slot `column` is table-core 9's `Column`
+
+**What changed.** The `column` slot parameter (in `#cell`, `#colHeader` and `#editor`, and in their per-column families) is typed `TableColumn<any, any, unknown>`, the table-core 9 `Column`. Its methods live on the prototype, so destructuring one loses `this`.
+
+**Who is affected.** Slot code that destructures column methods, and any code typed against the old two-parameter `TableColumn<any, unknown>`.
+
+```vue
+<template #colHeader="{ column }">
+  <!-- before: worked, the v8 methods were closures -->
+  <!-- const { getIsPinned } = column; getIsPinned() -->
+  <!-- after: call it on the column -->
+  {{ column.getIsPinned() }}
+</template>
+```
+
+React: `const { getIsPinned } = column` stops working; write `column.getIsPinned()`.
+
+### `getColumnDefs()` returns v9 `ColumnDef`s
+
+**What changed.** The handle's `getColumnDefs()` returns `ColumnDef<any, any, any>[]` in table-core 9's shape. A custom sort rule is under `sortFn` (the `<Column sortingFn>` prop keeps its name; it maps to `sortFn` internally), and an aggregation is an object, `{ aggregate }`, not a bare function.
+
+**Who is affected.** Code that reads the defs back, for example to export or to build a second table.
+
+```ts
+// before
+defs.find((d) => d.id === 'amount').sortingFn
+defs.find((d) => d.id === 'amount').aggregationFn // (columnId, leafRows, childRows) => any
+// after
+defs.find((d) => d.id === 'amount').sortFn
+defs.find((d) => d.id === 'amount').aggregationFn // { aggregate: ({ columnId, rows, subRows }) => any }
+```
 
 ### Every public row index is absolute
 

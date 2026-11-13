@@ -37,7 +37,7 @@ For checkbox lists / range sliders built on a column's cross-filtered distinct v
 
 By default each column filters and sorts with table-core's `'auto'` rule, which picks a rule from the column's value type. Set `filterFn` and/or `sortingFn` on a `<Column>` (or on a `:columns` config entry) to choose the rule yourself. Each takes either a built-in name or a function.
 
-**Built-in names.** Filters: `includesString`, `includesStringSensitive`, `equalsString`, `arrIncludes`, `arrIncludesAll`, `arrIncludesSome`, `equals`, `weakEquals`, `inNumberRange`. Sorting: `alphanumeric`, `alphanumericCaseSensitive`, `text`, `textCaseSensitive`, `datetime`, `basic`. An unknown name falls back to `'auto'` and logs one console warning for that column and name.
+**Built-in names.** Filters: `includesString`, `includesStringSensitive`, `equalsString`, `equalsStringSensitive`, `startsWith`, `endsWith`, `arrIncludes`, `arrIncludesAll`, `arrIncludesSome`, `arrHas`, `equals`, `weakEquals`, `empty`, `notEmpty`, `inNumberRange`, `inDateRange`, `between`, `betweenInclusive`. Sorting: `alphanumeric`, `alphanumericCaseSensitive`, `text`, `textCaseSensitive`, `datetime`, `basic`. An unknown name falls back to `'auto'` and logs one console warning for that column and name.
 
 **Functions.** The table calls your function with cell values and the original row objects, never table-core's internal `Row`:
 

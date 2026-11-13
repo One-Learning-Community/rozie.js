@@ -115,10 +115,10 @@ Every change event fires **regardless** of whether the matching `r-model` slice 
 | `search-change` | Fired when the global search string changes. Payload: the new search string. |
 | `column-search-change` | Fired when the per-column filters change. Payload: the fresh `ColumnFiltersState` `[{ id, value }]`. |
 | `page-change` | Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setPageSize` call). Payload: the fresh `{ pageIndex, pageSize }`. |
-| `selection-change` | Fired when the row selection changes (a row/select-all checkbox toggle or a `toggleAllRows`/`clearSelection` call). Payload: the fresh `RowSelectionState`. |
+| `selection-change` | Fired when the row selection changes (a row/select-all checkbox toggle or a `toggleAllRows`/`clearSelection` call). Payload: the fresh `RowSelectionState` (`Record<string, true>`: only selected rows are present, never `false`). |
 | `expand-change` | Fired when the expanded-row set changes (an expander chevron toggle — click / Enter / Space — or a `toggleRowExpanded`/`expandAll`/`collapseAll` call). Fires exactly once per change. Payload: the fresh `ExpandedState` (`{ [rowId]: true }`, or the `true` literal after `expandAll` — pass through verbatim, never `Object.keys` without a `=== true` guard). Named `expand-change` (not `expanded-change`) so it does not collide with the `expanded` model's `onExpandedChange` callback on the React/Solid Props interface. |
 | `group-change` | Fired when the grouping changes (a `#groupBar` apply/clear, mutating the `grouping` model, or an `applyGrouping`/`clearGrouping` call). Fires exactly once per change. Payload: the fresh `GroupingState` — an ordered `string[]` of column ids, or `[]` when cleared. Named `group-change` (not `grouping-change`) so it does not collide with the `grouping` model's `onGroupingChange` callback on the React/Solid Props interface. |
-| `visibility-change` | Fired when a column is shown/hidden (the column-toggle menu or a `toggleColumnVisibility` call). Payload: the fresh `VisibilityState`. |
+| `visibility-change` | Fired when a column is shown/hidden (the column-toggle menu or a `toggleColumnVisibility` call). Payload: the fresh `ColumnVisibilityState` (named `VisibilityState` before table-core 9). |
 | `resize-change` | Fired live during a column resize drag (`columnResizeMode: 'onChange'`). Payload: the fresh `ColumnSizingState`. |
 | `reorder-change` | Fired when the column order changes. Column reorder is **programmatic only** — an `applyColumnOrder` call or a two-way `columnOrder` write; unlike visibility, resize and pin, no built-in drag or menu affordance ships. Payload: the fresh `ColumnOrderState`. |
 | `pin-change` | Fired when a column is pinned/unpinned (the per-header pin buttons or a `pinColumn` call). Payload: the fresh `ColumnPinningState`. |
@@ -139,7 +139,7 @@ Declared once in the source via `$expose`; obtained through each framework's nat
 | --- | --- |
 | `sortColumn` | Toggle (or set) the sort for a column — `sortColumn(columnId, desc?)`. Fires `sort-change`. |
 | `clearSorting` | Clear all sorting — `clearSorting()`. Resets to the unsorted core row model. Fires `sort-change`. |
-| `getColumnDefs` | Return the resolved `ColumnDef[]` (the id-keyed LWW union of the `:columns` array and the `<Column>` children). |
+| `getColumnDefs` | Return the resolved table-core 9 `ColumnDef[]` (a custom sort rule sits under `sortFn`, an aggregation under `aggregationFn` as `{ aggregate }`; the id-keyed LWW union of the `:columns` array and the `<Column>` children). |
 | `toggleAllRows` | Select or clear all (filtered) rows — `toggleAllRows(value)`. Fires `selection-change`. |
 | `clearSelection` | Clear the row selection — `clearSelection()`. Fires `selection-change` with `{}`. |
 | `getSelectedRows` | Return the original row data for the selected rows — `getSelectedRows()` → `unknown[]`. |

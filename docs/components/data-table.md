@@ -38,9 +38,10 @@ And because **the table's primary surfaces are themed through 18 `--rozie-data-t
 Each package carries **three required peers** besides its framework peer (`react + react-dom`, `vue`, `svelte`, `@angular/core + @angular/common + @angular/forms`, `solid-js`, or `lit + @lit/context + @lit-labs/preact-signals + @preact/signals-core`): `@tanstack/table-core` (the row-model engine), `@tanstack/virtual-core` (row windowing), and `@rozie-ui/popover-<target>` (the popover primitive behind the per-column header menus). All three are peers so you control the versions; none is a bundled copy. Install them alongside the framework package:
 
 ```bash
-npm i @rozie-ui/data-table-react \
-  @tanstack/table-core @tanstack/virtual-core @rozie-ui/popover-react
+npm i @rozie-ui/data-table-react @tanstack/table-core@^9.3 @tanstack/virtual-core @rozie-ui/popover-react
 ```
+
+data-table 1.0 requires `@tanstack/table-core` 9. If you are on table-core 8, stay on `@rozie-ui/data-table@0.9`. See [Migrating to 1.0](/components/data-table-migrating-to-1.0#table-core-9-is-required) for the module-format notes.
 
 Each leaf imports **only** `@tanstack/table-core`, never a `@tanstack/<framework>-table` adapter; the single-core, no-adapter design is the whole point of the family.
 

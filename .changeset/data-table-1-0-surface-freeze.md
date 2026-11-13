@@ -313,6 +313,54 @@ The docs used to promise that every `.rozie-data-table*` / `.rdt-*` class name w
 
 **Who is affected:** stylesheets or tests that target `.rdt-*` classes outside the nine. Move to a supported hook or a token, or pin the exact version.
 
+##### data-table runs on @tanstack/table-core 9
+
+The peer range is now `@tanstack/table-core` `^9.3` on all six packages. table-core 8 is dropped.
+
+**Why:** the engine moved to table-core 9. The type, pinning and slot changes below follow from it.
+
+**Who is affected:** everyone. On table-core 8, stay on `@rozie-ui/data-table@0.9`.
+
+Before:
+
+```bash
+npm i @rozie-ui/data-table-react @tanstack/table-core@^8 @tanstack/virtual-core @rozie-ui/popover-react
+```
+
+After:
+
+```bash
+npm i @rozie-ui/data-table-react @tanstack/table-core@^9.3 @tanstack/virtual-core @rozie-ui/popover-react
+```
+
+- **Subpath and module format.** The packages also import `@tanstack/table-core/store-reactivity-bindings`; add it next to `@tanstack/table-core` in any bundler allowlist. table-core 9 is ESM-only, and the React, Solid and Lit `dist/index.cjs` `require()` it. That works on Node 22.12 or later and through bundlers. A CommonJS-transforming test runner such as Jest needs `transformIgnorePatterns` to let `@tanstack/table-core` through.
+- **Types.** `VisibilityState` becomes `ColumnVisibilityState`; `RowSelectionState` is `Record<string, true>` (a deselected row is absent, never `false`); the slot `column` is `TableColumn<any, any, unknown>`, whose methods lose `this` when destructured, so call `column.getIsPinned()`; `getColumnDefs()` returns v9 `ColumnDef<any, any, any>[]` (`sortFn` key, `{ aggregate }` aggregation object).
+- **Multi-level grouping.** A custom `aggregationFn(columnId, leafRows, childRows)` receives the sub-group rows as `childRows`; before, they were the group's records. Use `leafRows` for the records. Single-level grouping is unchanged.
+- **`data-agg-cell`.** On a group row, the attribute is now present only on cells of columns that declare an `aggregationFn`; it is gone from select, expander and non-aggregating cells.
+- Unpinned cells render as in 0.9.x.
+
+##### Column pinning uses `start`/`end`
+
+`columnPinning` is `{ start: string[], end: string[] }` and `pin-change` carries it. `pinColumn(columnId, side)`, `<Column pinned>` and `columns[].pinned` take `'start' | 'end'` (`pinColumn` also `false`). Under `dir="rtl"` a `start`-pinned column now sticks to the right edge.
+
+**Why:** table-core 9 pins to logical edges, and a physical `left` was wrong in right-to-left layouts.
+
+**Who is affected:** code that writes or reads a `columnPinning` value, calls `pinColumn`, or declares `pinned`. `'left'`, `'right'` and `{ left, right }` still work as input, mapped to `start` and `end`, with one development-build `console.warn` per kind of call site. That support is removed in 2.0. The header menu's default labels stay "Pin left" and "Pin right"; localize them through `labels` in an RTL app.
+
+Before:
+
+```vue
+<Column field="name" header="Name" pinned="left" />
+<!-- columnPinning = { left: ['name'], right: [] } -->
+```
+
+After:
+
+```vue
+<Column field="name" header="Name" pinned="start" />
+<!-- columnPinning = { start: ['name'], end: [] } -->
+```
+
 #### Added
 
 - `disableToolbar` hides the toolbar above the table (the search box and the Columns menu). The `globalFilter` model still filters.
