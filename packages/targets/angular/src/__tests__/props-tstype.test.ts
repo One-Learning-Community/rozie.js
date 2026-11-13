@@ -91,3 +91,20 @@ export interface Pt { x: number }
     expect(c).toContain('other = input.required<Pt>();');
   });
 });
+
+describe('sidecar class member vs Props interface — default: null without tsType', () => {
+  it('Function and Object props widen with | null on the class member too', () => {
+    const src = `<rozie name="NullDef"><props>{ f: { type: Function, default: null }, o: { type: Object, default: null }, s: { type: String, default: null } }</props><template><div/></template></rozie>`;
+    const dts = sidecar(src, 'NullDef');
+    const iface = dts.slice(0, dts.indexOf('export declare class'));
+    const cls = dts.slice(dts.indexOf('export declare class'));
+    for (const name of ['f', 'o', 's']) {
+      const re = new RegExp(`^  ${name}\\?: (.*);$`, 'm');
+      const a = iface.match(re)?.[1];
+      const b = cls.match(re)?.[1];
+      expect(a).toMatch(/\| null$/);
+      expect(b).toBe(a);
+    }
+  });
+});
+

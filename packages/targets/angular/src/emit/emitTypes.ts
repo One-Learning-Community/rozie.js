@@ -112,15 +112,11 @@ function classPropMembers(ir: IRComponent): string[] {
     // `default: null` widens with `| null`, exactly as the shared Props
     // interface does, so the class member and the interface cannot drift.
     // Skipped when the authored `tsType` already admits null at top level.
-    // Scoped to props WITH `tsType`: a tsType-less `default: null` member has
-    // never been widened here, and changing it would alter existing sidecars
-    // (reported as a pre-existing class/interface drift, not fixed in this pass).
     if (
-      prop.tsType &&
       prop.defaultValue !== null &&
       prop.defaultValue !== undefined &&
       t.isNullLiteral(prop.defaultValue) &&
-      !tsTypeAdmitsNull(prop.tsType)
+      !(prop.tsType && tsTypeAdmitsNull(prop.tsType))
     ) {
       tsType = `(${tsType}) | null`;
     }
