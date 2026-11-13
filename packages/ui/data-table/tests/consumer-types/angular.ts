@@ -107,3 +107,24 @@ export type Named = [
   DataTableGroupColumnConfig,
   DataTableColumnConfig,
 ];
+
+// Literal unions on the enum props (A-03).
+import type { DataTable, Column } from "@rozie-ui/data-table-angular";
+type In<S> = S extends () => infer T ? T : never;
+type SelT = In<DataTable["selectionMode"]>; type InterT = In<DataTable["interactionMode"]>; type VirtT = In<DataTable["virtual"]>;
+type EdT = In<Column["editor"]>; type AlT = In<Column["align"]>; type PinT = In<Column["pinned"]>;
+// @ts-expect-error — not a selection mode
+export const badSel: SelT = 'multi';
+// @ts-expect-error — not an interaction mode
+export const badInteraction: InterT = 'cell';
+// @ts-expect-error — not a windowing mode
+export const badVirt: VirtT = 'diagonal';
+// @ts-expect-error — closed editor union
+export const badEditor: EdT = 'color';
+// @ts-expect-error — not an alignment
+export const badAlign: AlT = 'left';
+export const okSel: SelT = 'multiple';
+export const okVirt: VirtT = true;
+export const okVirtMode: VirtT = 'both';
+export const okLegacyPin: PinT = 'left'; // deprecated but typed
+export const okPin: PinT = 'end';

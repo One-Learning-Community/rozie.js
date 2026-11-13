@@ -55,6 +55,8 @@ import { columnSpecsEquivalent, ruleSignature, ruleParts, ruleSwapIsViewChange }
 
 import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, ColumnVisibilityState, SortingState } from '@tanstack/table-core';
 import type { DataTableLabels } from './helpers/labels';
+// Bound locally for the `tsType:` keys below (the `export type { … } from` further down binds nothing).
+import type { DataTableSelectionMode, DataTableInteractionMode, DataTableVirtual } from './helpers/publicTypes';
 
 /** A cell position. `rowIndex` is the absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. */
 export interface DataTableCellPosition {
@@ -898,7 +900,7 @@ export default class DataTable extends SignalWatcher(LitElement) {
   /**
    * Row-selection mode: `'none'` | `'single'` | `'multiple'`. `'multiple'` auto-injects a leading checkbox column with a select-all header.
    */
-  @property({ type: String, reflect: true, attribute: 'selection-mode' }) selectionMode: string = 'none';
+  @property({ type: String, reflect: true, attribute: 'selection-mode' }) selectionMode: DataTableSelectionMode = 'none';
   /**
    * `SortingState` — `[{ id, desc }]`. Uncontrolled fallback when unbound. Two-way: writes funnel a fresh value through the `sort-change` event regardless of binding.
    */
@@ -1039,7 +1041,7 @@ export default class DataTable extends SignalWatcher(LitElement) {
   /**
    * `'table'` (default, row-oriented, byte-behaviorally identical to a plain accessible table) | `'grid'` — lights up the full WAI-ARIA **[grid interaction mode](/components/data-table-grid-mode)**: `role="grid"`, a roving single tab-stop, 2-D APG arrow-key cell navigation, range selection, and clipboard support.
    */
-  @property({ type: String, reflect: true, attribute: 'interaction-mode' }) interactionMode: string = 'table';
+  @property({ type: String, reflect: true, attribute: 'interaction-mode' }) interactionMode: DataTableInteractionMode = 'table';
   /**
    * Grid mode only. When `true`, a plain click on an **editable** cell opens its editor immediately (single-click-to-edit) instead of just activating the cell. Default `false` keeps click-to-activate (double-click opens the editor). Shift+click (range selection) and clicks on non-editable cells are unaffected.
    */
@@ -1059,7 +1061,7 @@ export default class DataTable extends SignalWatcher(LitElement) {
   /**
    * Opt-in windowing grammar: `false` (default, off — byte-identical to a non-virtual table) | `true` or `'rows'` (vertical row windowing; `true` is byte-behavior-identical to every existing consumer, zero churn) | `'columns'` (horizontal column windowing) | `'both'` (both axes windowed). Row windowing renders only the visible slice of rows inside a bounded `rdt-scroll` container (with leading/trailing spacer rows preserving total scroll height), windowing over the full filtered + sorted (pre-pagination) model and suppressing the client pagination chrome. Column windowing renders only the visible slice of leaf columns inside the same `rdt-scroll` container. An unrecognised string behaves as `false`. Choose it when the table mounts: changing `virtual` afterwards is not supported (remount the table instead).
    */
-  @property({ converter: { fromAttribute: (v: string | null) => (v === null ? false : v === 'true' ? true : v === 'false' ? false : v === '' ? true : v) } }) virtual: boolean | string = false;
+  @property({ converter: { fromAttribute: (v: string | null) => (v === null ? false : v === 'true' ? true : v === 'false' ? false : v === '' ? true : v) } }) virtual: DataTableVirtual = false;
   /**
    * Estimated row height (px) — the first-paint seed for the windowing engine before any row has been measured. Only consulted when rows are windowed. When `autoMeasure` is `true`, later renders progressively refine the estimate from measured content; when `autoMeasure` is `false` this remains the explicit override for every render.
    */

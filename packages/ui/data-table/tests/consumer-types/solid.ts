@@ -148,3 +148,20 @@ export type Named = [
   DataTableGroupColumnConfig,
   DataTableColumnConfig,
 ];
+
+// Literal unions on the enum props (A-03).
+// @ts-expect-error — not a selection mode
+export const badSel: DataTableProps['selectionMode'] = 'multi';
+// @ts-expect-error — not an interaction mode
+export const badInteraction: DataTableProps['interactionMode'] = 'cell';
+// @ts-expect-error — not a windowing mode
+export const badVirt: DataTableProps['virtual'] = 'diagonal';
+// @ts-expect-error — closed editor union
+export const badEditor: ColumnProps['editor'] = 'color';
+// @ts-expect-error — not an alignment
+export const badAlign: ColumnProps['align'] = 'left';
+export const okSel: DataTableProps['selectionMode'] = 'multiple';
+export const okVirt: DataTableProps['virtual'] = true; // bare boolean still fine
+export const okVirtMode: DataTableProps['virtual'] = 'both';
+export const okLegacyPin: ColumnProps['pinned'] = 'left'; // deprecated but typed
+export const okPin: ColumnProps['pinned'] = 'end';

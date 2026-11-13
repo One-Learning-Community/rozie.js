@@ -6,6 +6,7 @@
  */
 import {
   DataTable,
+  Column,
   type DataTableProps,
   type DataTableHandle,
   type ColumnProps,
@@ -144,3 +145,19 @@ export { op };
 export const vis: ColumnVisibilityState = { a: false };
 // @ts-expect-error — a selection map holds `true` only.
 export const sel: RowSelectionState = { a: false };
+
+// Literal unions on the enum props (A-03).
+// @ts-expect-error — not a selection mode
+export const badSel = <DataTable defaultData={rows} selectionMode="multi" />;
+// @ts-expect-error — not an interaction mode
+export const badInteraction = <DataTable defaultData={rows} interactionMode="cell" />;
+// @ts-expect-error — not a windowing mode
+export const badVirt = <DataTable defaultData={rows} virtual="diagonal" />;
+// @ts-expect-error — closed editor union
+export const badEditor = <Column field="a" editor="color" />;
+// @ts-expect-error — not an alignment
+export const badAlign = <Column field="a" align="left" />;
+export const okSel = <DataTable defaultData={rows} selectionMode="multiple" interactionMode="grid" virtual="both" />;
+export const okLegacyPin = <Column field="a" pinned="left" />; // deprecated but typed
+export const okPin = <Column field="a" pinned="end" />;
+export const okVirt = <DataTable defaultData={rows} virtual />; // bare boolean still fine

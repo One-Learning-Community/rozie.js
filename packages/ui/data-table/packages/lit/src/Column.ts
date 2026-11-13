@@ -41,7 +41,7 @@ export default class Column extends SignalWatcher(LitElement) {
   /**
    * Initial pin side: `''` (unpinned) | `'start'` | `'end'`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Applied once as the table's starting `columnPinning` state, so `getIsPinned()` reports it and the column joins the matching sticky rail — which also reorders it, since visible cells are ordered `[start-pinned, center, end-pinned]`. Ignored if the consumer has already pinned something; an interactive unpin is never re-applied. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0.
    */
-  @property({ type: String, reflect: true }) pinned: string = '';
+  @property({ type: String, reflect: true }) pinned: DataTableColumnPinInput = '';
   /**
    * Optional fixed/initial column width, applied as the column's starting size — a px number (`120`) or a px string (`'120px'`). Column sizing is numeric px, so other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) have no px value to apply and are ignored (with a console warning in development builds); the column keeps the default width. An interactive resize overrides this.
    */
@@ -49,7 +49,7 @@ export default class Column extends SignalWatcher(LitElement) {
   /**
    * Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir="rtl"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.
    */
-  @property({ type: String, reflect: true }) align: string = '';
+  @property({ type: String, reflect: true }) align: DataTableColumnAlign = '';
   /**
    * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → table-core's default minimum (20px).
    */
@@ -93,7 +93,7 @@ export default class Column extends SignalWatcher(LitElement) {
   /**
    * Editor type for this column: `'text'` | `'number'` | `'select'` | `'checkbox'` | `'date'` (built-in inputs; `'date'` is a native `<input type="date">` committing an ISO `YYYY-MM-DD` string), or `'custom'` to hand rendering to the `#editor` scoped slot (or a per-column `editor-<columnId>` fill). Default `'text'`. **`'custom'` is the gate:** a column left on a built-in type ignores any `#editor` fill and renders the built-in input. Requires `editable: true` — and, for any pointer or keyboard edit entry, `interactionMode="grid"` on the table.
    */
-  @property({ type: String, reflect: true }) editor: string = 'text';
+  @property({ type: String, reflect: true }) editor: DataTableEditorType = 'text';
   /**
    * Options for `editor: 'select'` — `[{ value, label }]`. Empty for other editor types.
    */

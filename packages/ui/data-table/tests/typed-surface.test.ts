@@ -103,6 +103,13 @@ describe('DataTable typed events (F9)', () => {
     }
   });
 
+  it('vue: the Boolean-typed `virtual` prop keeps `true` admitted next to the literal union (3a Boolean guard)', () => {
+    // Vue's boolean casting makes a bare `<DataTable virtual />` arrive as `''`/`true`, so the
+    // emitter prints `true | T` (parenthesised only when T needs it). DataTableVirtual itself
+    // already admits `boolean`, which makes this a belt-and-braces guard on the printed shape.
+    expect(emit('vue')).toMatch(/virtual\?: true \| \(?DataTableVirtual\)?;/);
+  });
+
   it('vue: defineEmits carries the payloads', () => {
     const code = emit('vue');
     for (const [name, , , payload] of EVENTS) {
