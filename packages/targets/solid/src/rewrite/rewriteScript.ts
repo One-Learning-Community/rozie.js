@@ -421,7 +421,7 @@ function normalizeModelAccessor(file: File): void {
 }
 
 /** True for `$props.X` where X is in `polymorphicModelProps`. */
-function isPolymorphicModelRead(node: t.Node, polymorphicModelProps: Set<string>): boolean {
+function isPolymorphicModelRead(node: t.Node, polymorphicModelProps: ReadonlySet<string>): boolean {
   return (
     t.isMemberExpression(node) &&
     !node.computed &&
@@ -432,13 +432,54 @@ function isPolymorphicModelRead(node: t.Node, polymorphicModelProps: Set<string>
   );
 }
 
+const EMPTY_SET: ReadonlySet<string> = new Set();
+
+/** A literal a discriminant property can be compared against. */
+function isDiscriminantLiteral(node: t.Node): boolean {
+  return (
+    t.isStringLiteral(node) ||
+    t.isNumericLiteral(node) ||
+    t.isBooleanLiteral(node) ||
+    t.isNullLiteral(node) ||
+    (t.isIdentifier(node) && node.name === 'undefined')
+  );
+}
+
 /**
- * When `test` is `typeof $props.X === '<lit>'` (or `!==`) or `'<lit>' in
- * $props.X`, for X in `polymorphicModelProps`, returns X. Otherwise null.
+ * `$props.X.<k> <op> <literal>` (either side), X in `discriminantModelProps` —
+ * returns X, else null.
+ */
+function matchDiscriminantRead(
+  left: t.Node,
+  right: t.Node,
+  discriminantModelProps: ReadonlySet<string>,
+): string | null {
+  for (const [member, other] of [
+    [left, right],
+    [right, left],
+  ] as const) {
+    if (
+      t.isMemberExpression(member) &&
+      !member.computed &&
+      isPolymorphicModelRead(member.object, discriminantModelProps) &&
+      isDiscriminantLiteral(other)
+    ) {
+      return ((member.object as t.MemberExpression).property as t.Identifier).name;
+    }
+  }
+  return null;
+}
+
+/**
+ * When `test` is `typeof $props.X === '<lit>'` (or `!==`), `'<lit>' in
+ * $props.X`, for X in `polymorphicModelProps`, or a discriminant check
+ * `$props.X.<k> === <literal>` (`!==`, `==`, `!=`) for X in
+ * `discriminantModelProps`, returns X. Otherwise null.
  */
 function matchesPolymorphicModelGuard(
   test: t.Expression,
   polymorphicModelProps: Set<string>,
+  discriminantModelProps: ReadonlySet<string> = EMPTY_SET,
 ): string | null {
   // A compound guard (`typeof $props.X === 'string' && $props.X.length > 0`)
   // still narrows once the reads are bound to a local — recurse into both sides
@@ -446,12 +487,20 @@ function matchesPolymorphicModelGuard(
   // (Spike-012 BUG-4, `logical-guard` context).
   if (t.isLogicalExpression(test)) {
     return (
-      matchesPolymorphicModelGuard(test.left, polymorphicModelProps) ??
-      matchesPolymorphicModelGuard(test.right, polymorphicModelProps)
+      matchesPolymorphicModelGuard(test.left, polymorphicModelProps, discriminantModelProps) ??
+      matchesPolymorphicModelGuard(test.right, polymorphicModelProps, discriminantModelProps)
     );
   }
   if (!t.isBinaryExpression(test)) return null;
   const { operator, left, right } = test;
+  if (operator === '===' || operator === '!==' || operator === '==' || operator === '!=') {
+    // Discriminant check (`$props.X.kind === 'one'`) — narrows a discriminated
+    // union, again only on ONE bound read. Gated to `tsType` model props (the
+    // only way to author a discriminated union on a model prop), so a runtime
+    // union's incidental `$props.X.length === 2` stays untouched.
+    const discriminant = matchDiscriminantRead(left, right, discriminantModelProps);
+    if (discriminant !== null) return discriminant;
+  }
   if (operator === '===' || operator === '!==') {
     if (
       t.isUnaryExpression(left) &&
@@ -499,17 +548,90 @@ function matchesPolymorphicModelGuard(
  *      the same block as the guarded reads (Spike-012 BUG-4).
  * A conditional not in either shape (e.g. a bare single-statement `if (x)
  * return …;` with no block) is left alone (falsify-to-no-op, never a wrong fix).
+ *   3. an `if` STATEMENT in a statement list guarding on X — see the
+ *      `IfStatement` visitor (tsType final review M2).
+ * The guard may also be a discriminant check (`$props.X.kind === 'one'`).
  *
  * Runs on the raw (pre-$props-rewrite) Program, before the main
  * `rewriteRozieIdentifiers` traversal — the injected `$props.X` reference is
  * left for that later pass to lower to the normal `X()` accessor call.
  */
-function hoistPolymorphicModelGuards(cloned: File, polymorphicModelProps: Set<string>): void {
+function hoistPolymorphicModelGuards(
+  cloned: File,
+  polymorphicModelProps: Set<string>,
+  discriminantModelProps: ReadonlySet<string> = EMPTY_SET,
+): void {
   if (polymorphicModelProps.size === 0) return;
 
   traverse(cloned, {
+    // Shape 3 (tsType final review M2): an `if` statement in a statement list
+    // whose test is a guard on X (`if ($model.sel.kind === 'one') return
+    // $model.sel.id`). Bind ONE local before the `if` and route the reads of
+    // X in its test, consequent and alternate through it. Reads inside a
+    // nested function stay live accessor calls (they may run later, after a
+    // write). A region that REASSIGNS X (`$props.X = …`) is left alone — the
+    // local would go stale mid-block. An `if` that is not in a statement list
+    // (`else if`, a bare `if` body) is a no-op; an enclosing hoisted `if`
+    // already covers an `else if` chain's reads.
+    IfStatement(path: NodePath<t.IfStatement>) {
+      const propName = matchesPolymorphicModelGuard(path.node.test, polymorphicModelProps, discriminantModelProps);
+      if (!propName || !path.inList) return;
+
+      const isTargetRead = (node: t.Node): boolean =>
+        isPolymorphicModelRead(node, polymorphicModelProps) &&
+        ((node as t.MemberExpression).property as t.Identifier).name === propName;
+
+      let occurrences = 0;
+      let reassigned = false;
+      path.traverse({
+        MemberExpression(inner: NodePath<t.MemberExpression>) {
+          if (isTargetRead(inner.node)) occurrences++;
+        },
+        AssignmentExpression(inner: NodePath<t.AssignmentExpression>) {
+          if (isTargetRead(inner.node.left)) reassigned = true;
+        },
+        UpdateExpression(inner: NodePath<t.UpdateExpression>) {
+          if (isTargetRead(inner.node.argument)) reassigned = true;
+        },
+      });
+      if (occurrences < 2 || reassigned) return;
+
+      // Any binding OR reference named `v` in the region would capture / be
+      // shadowed by the local — fall back to a generated uid.
+      let nameTaken = path.scope.hasBinding('v');
+      path.traverse({
+        Identifier(inner: NodePath<t.Identifier>) {
+          if (inner.node.name === 'v') nameTaken = true;
+        },
+      });
+      const localName = nameTaken ? path.scope.generateUidIdentifier('v').name : 'v';
+
+      path.traverse({
+        Function(inner: NodePath<t.Function>) {
+          inner.skip();
+        },
+        MemberExpression(inner: NodePath<t.MemberExpression>) {
+          if (isTargetRead(inner.node)) {
+            inner.replaceWith(t.identifier(localName));
+            inner.skip();
+          }
+        },
+      });
+
+      const [inserted] = path.insertBefore(
+        t.variableDeclaration('const', [
+          t.variableDeclarator(
+            t.identifier(localName),
+            t.memberExpression(t.identifier('$props'), t.identifier(propName)),
+          ),
+        ]),
+      );
+      // Register the binding so a sibling `if` in the same block picks a
+      // fresh name instead of redeclaring `v`.
+      if (inserted) path.scope.registerDeclaration(inserted);
+    },
     ConditionalExpression(path: NodePath<t.ConditionalExpression>) {
-      const propName = matchesPolymorphicModelGuard(path.node.test, polymorphicModelProps);
+      const propName = matchesPolymorphicModelGuard(path.node.test, polymorphicModelProps, discriminantModelProps);
       if (!propName) return;
 
       // Count occurrences of `$props.<propName>` in test+consequent+alternate;
@@ -716,12 +838,17 @@ export function rewriteRozieIdentifiers(
   // ONE local before the guard so the narrowing holds. A monomorphic
   // (single-identifier-type) model prop is NEVER in this set, so that corpus is
   // untouched.
+  // A model prop with an authored `tsType` joins the set (tsType final review
+  // M2): the tsType can narrow to a union (a discriminated `Sel`, a
+  // `true | Record<…>`) that the same accessor-call split defeats.
   const polymorphicModelProps = new Set(
     ir.props
       .filter(
         (p) =>
           p.isModel &&
-          (p.typeAnnotation.kind === 'union' || renderType(p.typeAnnotation) === 'unknown'),
+          (p.typeAnnotation.kind === 'union' ||
+            renderType(p.typeAnnotation) === 'unknown' ||
+            p.tsType != null),
       )
       .map((p) => p.name),
   );
@@ -753,7 +880,11 @@ export function rewriteRozieIdentifiers(
   // guards. Must run on the raw (pre-rewrite) Program, same as
   // `normalizeModelAccessor` above — the injected `$props.X` reference is left
   // for the main traversal below to lower to the normal accessor call.
-  hoistPolymorphicModelGuards(cloned, polymorphicModelProps);
+  hoistPolymorphicModelGuards(
+    cloned,
+    polymorphicModelProps,
+    new Set(ir.props.filter((p) => p.isModel && p.tsType != null).map((p) => p.name)),
+  );
 
   // UNIFIED DECONFLICTION PASS (Phase 46 ITEM-5 / D-02) — net-new Solid wiring.
   // Solid lowers `$props.X` / `$data.X` to bare signal-accessor reads `X()` and

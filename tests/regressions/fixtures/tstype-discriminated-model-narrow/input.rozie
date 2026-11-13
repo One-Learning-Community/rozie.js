@@ -1,0 +1,53 @@
+<rozie name="DiscriminatedModelNarrow">
+
+<types>
+export type Sel = { kind: 'none' } | { kind: 'one'; id: string } | { kind: 'many'; ids: string[] }
+</types>
+
+<props>
+{
+  // A `type: Object` model prop narrowed by `tsType` to a discriminated union.
+  // On Solid `$model.sel` lowers to an accessor CALL (`sel()`), and TS does not
+  // narrow a discriminant check across two separate calls — the emitter must
+  // bind ONE local before the guard (emitter-hardening backlog item #11's class,
+  // reachable once `tsType` narrows a model prop).
+  sel: { type: Object, model: true, tsType: 'Sel', default: () => ({ kind: 'none' }) },
+}
+</props>
+
+<script lang="ts">
+const label = (): string => ($model.sel.kind === 'one' ? $model.sel.id : '')
+const count = (): number => {
+  if ($model.sel.kind === 'many') return $model.sel.ids.length
+  if ($model.sel.kind !== 'one') return 0
+  return 1
+}
+const first = (): string => {
+  if ($props.sel.kind === 'many') {
+    return $props.sel.ids[0] ?? ''
+  }
+  return ''
+}
+// Two hoistable guards in one block: the second local gets a fresh name.
+const both = (): string => {
+  if ($model.sel.kind === 'one') return $model.sel.id
+  if ($model.sel.kind === 'many') return $model.sel.ids.join(',')
+  return ''
+}
+// A guarded region that REASSIGNS the model is not hoisted (the local would go stale).
+const reset = (): void => {
+  if ($model.sel.kind !== 'none') {
+    console.info($model.sel.kind)
+    $model.sel = { kind: 'none' }
+  }
+}
+</script>
+
+<template>
+<div class="sel">
+  {{ label() }} {{ count() }} {{ first() }} {{ both() }}
+  <button @click="reset()">reset</button>
+</div>
+</template>
+
+</rozie>

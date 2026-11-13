@@ -42,6 +42,14 @@ function collectLocalDecls(types: TypesBlockIR | null): Map<string, LocalDecl> {
 }
 
 /**
+ * A type literal / interface with a call or construct signature
+ * (`{ (x: number): string }`) describes a callable — a function at runtime.
+ */
+function hasCallSignature(members: t.TSTypeElement[]): boolean {
+  return members.some((m) => t.isTSCallSignatureDeclaration(m) || t.isTSConstructSignatureDeclaration(m));
+}
+
+/**
  * Classify a TSType into the set of runtime kinds it can hold, or `null` when
  * it cannot be classified (⇒ no diagnostic).
  */
@@ -75,6 +83,7 @@ function classifyTsType(
     case 'TSConstructorType':
       return new Set(['function']);
     case 'TSTypeLiteral':
+      return new Set([hasCallSignature(type.members) ? 'function' : 'object']);
     case 'TSMappedType':
       return new Set(['object']);
     case 'TSArrayType':
@@ -101,7 +110,11 @@ function classifyTsType(
       if (name === 'Record') return new Set(['object']);
       const local = localDecls.get(name);
       if (!local || type.typeParameters) return null;
-      if (t.isTSInterfaceDeclaration(local)) return new Set(['object']);
+      if (t.isTSInterfaceDeclaration(local)) {
+        if (hasCallSignature(local.body.body)) return new Set(['function']);
+        // A heritage clause may contribute a call signature we cannot see.
+        return local.extends && local.extends.length > 0 ? null : new Set(['object']);
+      }
       if (local.typeParameters || seen.has(name)) return null;
       const next = new Set(seen);
       next.add(name);
@@ -165,6 +178,12 @@ export function validatePropTsTypes(
     const authored = classifyTsType(prop.tsType, localDecls, new Set());
     if (authored === null) continue;
     const tsText = printTSType(prop.tsType);
+    // A function / constructor / conditional top node binds looser than `|`,
+    // so the suggested `boolean | …` must parenthesise it to stay valid TS.
+    let top: t.TSType = prop.tsType;
+    while (t.isTSParenthesizedType(top)) top = top.typeAnnotation;
+    const hintText =
+      t.isTSFunctionType(top) || t.isTSConstructorType(top) || t.isTSConditionalType(top) ? `(${tsText})` : tsText;
     const rtText = printRuntimeType(prop.typeAnnotation);
     if (runtime.has('true') && !authored.has('true')) {
       diagnostics.push({
@@ -172,7 +191,7 @@ export function validatePropTsTypes(
         severity: 'error',
         message: `Prop '${prop.name}' has runtime type: ${rtText}, which includes Boolean, but its tsType '${tsText}' cannot be true. A bare boolean attribute (\`<C ${prop.name}>\`) means true, so the static type must admit it.`,
         loc: prop.sourceLoc,
-        hint: `Include \`boolean\` or \`true\` in the tsType (e.g. \`boolean | ${tsText}\`), or drop Boolean from type:.`,
+        hint: `Include \`boolean\` or \`true\` in the tsType (e.g. \`boolean | ${hintText}\`), or drop Boolean from type:.`,
       });
       continue;
     }

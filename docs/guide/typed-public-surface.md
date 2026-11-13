@@ -251,7 +251,7 @@ export type VirtualMode = boolean | 'rows' | 'columns'
 </props>
 ```
 
-`tsType` changes types only. The runtime `type:`, defaults, validators and every emitted runtime line are the same with or without it, and a component that does not use `tsType` compiles byte-identically. The string resolves against [the type-string scope](#type-string-scope).
+`tsType` changes types only. The runtime `type:`, defaults and validators behave the same with or without it (with one Vue caveat, [below](#vue-runtime-type)), and a component that does not use `tsType` compiles byte-identically. The string resolves against [the type-string scope](#type-string-scope).
 
 What each target prints for a prop `x` with `tsType: 'T'`:
 
@@ -259,11 +259,15 @@ What each target prints for a prop `x` with `tsType: 'T'`:
 |---|---|---|
 | React, Solid | `x?: T` in the props interface (and React's `.d.ts`) | `onXChange?: (x: T) => void` |
 | Vue | `defineProps<{ x?: T }>()`, `defineModel<T>()`; `true \| (T)` when `type:` includes Boolean | `update:x` carries `T` |
-| Svelte | `x?: T` in `Props` | the bindable prop is `T`; a synthesized `onxchange` handler is `(x: T) => void` |
+| Svelte | `x?: T` in `Props` | the bindable prop is `T`; the synthesized `onxchange` handler (only for a model re-exposed through a child `bind:`) is `(x: T) => void` |
 | Angular | `input<T>()` | `xChange = output<T>()` |
-| Lit | field and accessor typed `T`; `@property` token unchanged | `CustomEvent<T>` |
+| Lit | field and accessor typed `T`, and the element class in the `.d.rozie.ts` sidecar; `@property` token unchanged | `CustomEvent<T>` |
 
 On Lit, only the TypeScript field type changes. The `@property({ type })` token, and so the attribute converter, still follows the runtime `type:`.
+
+The `.d.rozie.ts` sidecars that the CLI and the bundler plugins write differ from the compiled interfaces in one respect: a prop with no default that is not `model: true` is required there (`x: T`), not optional. The Lit sidecar's element class also adds `| null` to a `Function` prop with no default, because the compiled element initialises that field to `null`.
+
+<a id="vue-runtime-type"></a>On Vue, `@vue/compiler-sfc` derives the runtime prop check from the printed type, not from `type:`. The union's member order therefore decides Boolean casting: with `type: [String, Boolean]` and `tsType: "boolean | 'x'"`, the derived runtime type is `[Boolean, String]`, so a bare `<C a>` becomes `true` instead of `''`. Order the `tsType` union the same way as `type:` (`"'x' | boolean"` for `[String, Boolean]`). Likewise, `type: Object, tsType: 'Date'` is validated as a `Date` at runtime on Vue.
 
 ### The Boolean rule
 

@@ -13,15 +13,19 @@
  *     replacement rather than an incompatible override (no TS2430). Every
  *     `model: true` prop also contributes its `<kebab-prop>-change` event (the
  *     name the controllable-property runtime dispatches), typed with the prop's
- *     own TS type — the two-way model's change event is part of the typed
+ *     own static type (`litStaticType`: the authored `tsType` when present,
+ *     widened with `| null` for a `null` initializer exactly like the field and
+ *     accessor) — the two-way model's change event is part of the typed
  *     surface too (release-0.8.0 audit B6: Popover's only change signal).
  *   - `renderLitListenerOverloads(ir, mode)` — typed `addEventListener` /
  *     `removeEventListener` overloads. `'class'` appends an implementation that
  *     is a behaviour-identical `super` pass-through (the single allowed
  *     runtime-visible addition); `'declare'` is declaration-only (sidecar).
  *
- * Every helper returns `''` / `null` when `ir.emitDecls == null`, so a
- * component without `<emits>` stays byte-identical.
+ * The map and overloads are emitted only when the component has a typed event
+ * surface: it declares `<emits>`, or has a model prop with an authored
+ * `tsType`. Every helper returns `''` / `null` otherwise, so such a component
+ * stays byte-identical.
  *
  * @experimental — added in typed-surface P1
  */
@@ -30,7 +34,7 @@ import type { IRComponent } from '@rozie/core';
 import { indentContinuation, printTSType } from '@rozie/core';
 import { kebabize } from './resolveLitSetterText.js';
 import { toKebabCase } from './emitDecorator.js';
-import { litStaticType, renderTsType } from './emitScript.js';
+import { litStaticType } from './emitScript.js';
 import { litEventMapName as coreLitEventMapName } from '../../../../core/src/codegen/generatedTypeNames.js';
 
 /** `Rozie<Name>EventMap` — the exported event-map interface name. */
@@ -84,7 +88,7 @@ export function renderLitEventMap(ir: IRComponent): string {
     const key = `'${toKebabCase(p.name)}-change'`;
     if (keys.includes(key)) continue;
     keys.push(key);
-    members.push(`  ${key}: CustomEvent<${p.tsType ? litStaticType(p) : renderTsType(p.typeAnnotation)}>;`);
+    members.push(`  ${key}: CustomEvent<${litStaticType(p)}>;`);
   }
   // `Omit` the declared keys first: a declared name that collides with a DOM
   // event whose map type is NOT plain `Event` (`click` → PointerEvent, `focus`
@@ -94,8 +98,8 @@ export function renderLitEventMap(ir: IRComponent): string {
 }
 
 /**
- * Typed listener overloads, 2-space indented for a class body; `''` without
- * `<emits>`. `mode: 'class'` adds the `super` pass-through implementations.
+ * Typed listener overloads, 2-space indented for a class body; `''` without a
+ * typed event surface (`<emits>` or a tsType model prop). `mode: 'class'` adds the `super` pass-through implementations.
  */
 export function renderLitListenerOverloads(ir: IRComponent, mode: 'class' | 'declare'): string {
   if (!hasTypedEventSurface(ir)) return '';

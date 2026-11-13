@@ -1,0 +1,9 @@
+{
+  "id": "REG-TSTYPE-001",
+  "source": "tstype-props final review M2 (Solid + Angular polymorphic-model hoist ignores tsType unions)",
+  "sourceKind": "deviation-log",
+  "phase": "tstype-props",
+  "desc": "a tsType discriminated-union model prop narrowed by a discriminant check in author code must narrow on every target (Solid/Angular accessor CALL defeats narrowing across two reads)",
+  "targets": ["lit", "react", "solid", "svelte", "vue", "angular"],
+  "discoveredBy": "tstype-props final whole-branch review"
+}

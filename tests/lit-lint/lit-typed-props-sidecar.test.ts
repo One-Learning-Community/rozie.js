@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync, copyFileSync, symlinkSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, symlinkSync, readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +11,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
 
 const CONSUMER = `import type { PropsTsTypeProps, PageState } from './PropsTsType';
-// The Lit sidecar declares props on the exported \`<Name>Props\` interface (the class body is
-// event/expose surface only), so the authored tsType is asserted there.
+// The authored tsType is asserted on the exported \`<Name>Props\` interface AND on the
+// element class (\`document.querySelector\` → HTMLElementTagNameMap), where Lit consumers set props.
 const ok: PropsTsTypeProps = {
   selectionMode: 'single',
   virtual: 'rows',
@@ -34,6 +34,26 @@ const b4: PropsTsTypeProps = { formatter: String, getRowId: () => 1 };
 // @ts-expect-error - page change handler takes PageState
 const b5: PropsTsTypeProps['onPageChange'] = (s: { page: number }) => {};
 void ok; void ok2; void pc; void b1; void b2; void b3; void b4; void b5;
+
+const el = document.querySelector('rozie-props-ts-type')!;
+el.selectionMode = 'single';
+el.virtual = 'rows';
+el.page = { pageIndex: 0, pageSize: 1 };
+el.columns = [{ field: 'a' }];
+el.getRowId = null;
+// A Function prop with no default initializes to null on Lit, so the member admits null.
+const fmt: ((value: number) => string) | null | undefined = el.formatter;
+const idx: number = el.page.pageIndex;
+el.label = 'x';
+// @ts-expect-error - not in the selectionMode union
+el.selectionMode = 'multi';
+// @ts-expect-error - not in VirtualMode
+el.virtual = 'diagonal';
+// @ts-expect-error - page is PageState
+el.page = { page: 1 };
+// @ts-expect-error - getRowId returns string | null
+el.getRowId = () => 1;
+void fmt; void idx;
 `;
 
 describe('LIT-TYPED-PROPS-SIDECAR - .d.ts consumer sees the authored tsType prop types', () => {

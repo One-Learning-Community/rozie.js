@@ -12,6 +12,8 @@
  *     Lit consumers `import './Foo.rozie'` for side-effect (the module registers
  *     the custom element); the value they care about typing is the ELEMENT
  *     class, not a `Component<Props>` prop bag.
+ *   - one member per prop, typed like the compiled `@property` field / model
+ *     accessor (`litPropMemberDeclaration`), so `el.<prop> = …` typechecks,
  *   - the exposed methods (`ir.expose`) declared as PUBLIC class members
  *     (mirroring the Phase 21 21-06 public-element-method guarantee), and
  *   - a `declare global { interface HTMLElementTagNameMap { 'rozie-<kebab>':
@@ -29,6 +31,8 @@
  *   }
  *
  *   export declare class Counter extends LitElement {
+ *     value: number;
+ *     step: number;
  *   }
  *   export default Counter;
  *
@@ -64,6 +68,7 @@ import { synthesizeHandleType } from '../../../../core/src/codegen/synthesizeHan
 import { emitTagName } from './emitDecorator.js';
 import { litSlotSurfaceMembers } from './emitSlotDecl.js';
 import { renderLitEventMap, renderLitListenerOverloads } from './litEventMap.js';
+import { litPropMemberDeclaration } from './emitScript.js';
 import { handleInterfaceName } from '../../../../core/src/codegen/generatedTypeNames.js';
 import { LIT_SIDECAR_LIT_ELEMENT_IMPORT } from '../../../../core/src/codegen/targetModuleImports.js';
 
@@ -150,6 +155,10 @@ export function emitLitTypes(ir: IRComponent, opts: EmitLitTypesOptions = {}): s
   // entry types correctly. A separate `export default <Name>;` keeps the
   // side-effect `import './Foo.rozie'` default-import working (matching Angular).
   lines.push(`export declare class ${ir.name} extends LitElement {`);
+  // The props, typed exactly like the compiled element's `@property` fields /
+  // model accessors (`litPropMemberDeclaration`), so a direct `.rozie`
+  // consumer can set them on the element (`el.page = …`).
+  for (const prop of ir.props) lines.push(`  ${litPropMemberDeclaration(prop)}`);
   if (exposed && handleInterface) {
     for (const member of exposeMemberLines(handleInterface)) {
       lines.push(member);

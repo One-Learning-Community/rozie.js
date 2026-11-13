@@ -134,6 +134,63 @@ describe('tsType — ROZ026 / ROZ027 validator', () => {
     expect(tsCodes(diagnostics)).toEqual([]);
   });
 
+  it('documented ROZ026 example: type: Number with tsType string', () => {
+    const { diagnostics } = comp(`x: { type: Number, tsType: 'string' },`);
+    expect(tsCodes(diagnostics)).toHaveLength(1);
+    expect(tsCodes(diagnostics)[0]).toMatchObject({ code: 'ROZ026', severity: 'warning' });
+  });
+
+  it('alias cycle is unclassifiable → no diagnostic', () => {
+    const { diagnostics } = comp(
+      `x: { type: Number, tsType: 'A' },`,
+      `export type A = B\nexport type B = A`,
+    );
+    expect(tsCodes(diagnostics)).toEqual([]);
+  });
+
+  it('readonly X[] classifies as array', () => {
+    expect(tsCodes(comp(`x: { type: String, tsType: 'readonly string[]' },`).diagnostics).map((d) => d.code)).toEqual([
+      'ROZ026',
+    ]);
+    expect(tsCodes(comp(`x: { type: Array, tsType: 'readonly string[]' },`).diagnostics)).toEqual([]);
+  });
+
+  it('Record<…> classifies as object', () => {
+    expect(tsCodes(comp(`x: { type: Array, tsType: 'Record<string, number>' },`).diagnostics).map((d) => d.code)).toEqual([
+      'ROZ026',
+    ]);
+    expect(tsCodes(comp(`x: { type: Object, tsType: 'Record<string, number>' },`).diagnostics)).toEqual([]);
+  });
+
+  it('multi-line type literal classifies as object', () => {
+    const multi = `'{\\n  a: number\\n  b: string\\n}'`;
+    expect(tsCodes(comp(`x: { type: String, tsType: ${multi} },`).diagnostics).map((d) => d.code)).toEqual([
+      'ROZ026',
+    ]);
+    expect(tsCodes(comp(`x: { type: Object, tsType: ${multi} },`).diagnostics)).toEqual([]);
+  });
+
+  it('call-signature type literal / interface classifies as function', () => {
+    expect(tsCodes(comp(`x: { type: Function, tsType: '{ (x: number): string }' },`).diagnostics)).toEqual([]);
+    expect(
+      tsCodes(comp(`x: { type: Function, tsType: 'Fmt' },`, `export interface Fmt { (x: number): string; label: string }`).diagnostics),
+    ).toEqual([]);
+    expect(tsCodes(comp(`x: { type: String, tsType: '{ (x: number): string }' },`).diagnostics).map((d) => d.code)).toEqual([
+      'ROZ026',
+    ]);
+    // A heritage clause may hide a call signature ⇒ unclassifiable.
+    expect(
+      tsCodes(comp(`x: { type: Function, tsType: 'Fmt' },`, `export interface Fmt extends Base { label: string }`).diagnostics),
+    ).toEqual([]);
+  });
+
+  it('ROZ027 hint parenthesises a function tsType', () => {
+    const { diagnostics } = comp(`x: { type: Boolean, tsType: '(x: number) => string' },`);
+    const [d] = tsCodes(diagnostics);
+    expect(d).toMatchObject({ code: 'ROZ027' });
+    expect((d as { hint?: string }).hint).toContain('boolean | ((x: number) => string)');
+  });
+
   it('the fixture raises no ROZ026/ROZ027 and no errors', () => {
     const { diagnostics } = lower(readFileSync(FIXTURE_PATH, 'utf8'));
     expect(tsCodes(diagnostics)).toEqual([]);

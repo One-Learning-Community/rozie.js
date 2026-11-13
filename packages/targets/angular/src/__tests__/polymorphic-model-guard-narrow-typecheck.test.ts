@@ -33,10 +33,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // packages/targets/angular/src/__tests__ -> repo root is 5 levels up.
 const PKG_ROOT = resolve(HERE, '../..');
 const ROOT = resolve(HERE, '../../../../..');
-const FIXTURE = resolve(
-  ROOT,
-  'tests/regressions/fixtures/260711-v2l-angular-polymorphic-model-guard-narrow/input.rozie',
-);
+// [component name, fixture dir]. The second is the tsType class (final review
+// M2): a `type: Object` model prop narrowed by `tsType` to a discriminated
+// union, read through a discriminant check in a concise-arrow conditional.
+const FIXTURES: Array<[string, string]> = [
+  ['AngularPolymorphicModelGuardNarrow', 'tests/regressions/fixtures/260711-v2l-angular-polymorphic-model-guard-narrow/input.rozie'],
+  ['DiscriminatedModelNarrow', 'tests/regressions/fixtures/tstype-discriminated-model-narrow/input.rozie'],
+];
 
 const TSCONFIG = {
   compilerOptions: {
@@ -53,15 +56,15 @@ const TSCONFIG = {
     noImplicitAny: false,
     lib: ['ES2022', 'DOM', 'DOM.Iterable'],
   },
-  include: ['AngularPolymorphicModelGuardNarrow.angular.ts'],
+  include: ['*.angular.ts'],
 };
 
 describe('ANGULAR-TSC (PolymorphicModelGuardNarrow) — polymorphic model guard narrows', () => {
-  it('emitted AngularPolymorphicModelGuardNarrow.angular.ts tsc --noEmit clean (260711-v2l)', () => {
-    const source = readFileSync(FIXTURE, 'utf8');
+  it.each(FIXTURES)('emitted %s.angular.ts tsc --noEmit clean (260711-v2l)', (name, fixture) => {
+    const source = readFileSync(resolve(ROOT, fixture), 'utf8');
     const result = compile(source, {
       target: 'angular',
-      filename: 'AngularPolymorphicModelGuardNarrow.rozie',
+      filename: `${name}.rozie`,
       sourceMap: false,
       // Keep the fixture focused on the accessor-narrowing gap — CVA pulls in
       // `@angular/forms` (NG_VALUE_ACCESSOR/ControlValueAccessor) type
@@ -74,7 +77,7 @@ describe('ANGULAR-TSC (PolymorphicModelGuardNarrow) — polymorphic model guard 
     const tmpDir = mkdtempSync(join(tmpdir(), 'rozie-angular-poly-guard-tsc-'));
     try {
       writeFileSync(
-        join(tmpDir, 'AngularPolymorphicModelGuardNarrow.angular.ts'),
+        join(tmpDir, `${name}.angular.ts`),
         result.code,
         'utf8',
       );

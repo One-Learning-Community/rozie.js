@@ -997,16 +997,25 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
   //     the injected `$props.X` prelude is left for the rewrite passes below to
   //     lower to `this.X()`, and running it first means the double-read hoist
   //     below does not also try to hoist the (now-replaced) guarded reads.
+  //     A model prop with an authored `tsType` joins the set (tsType final
+  //     review M2): the tsType can narrow to a union (a discriminated `Sel`)
+  //     that the same accessor-call split defeats in a concise-arrow guard.
   const polymorphicModelProps = new Set(
     ir.props
       .filter(
         (p) =>
           p.isModel &&
-          (p.typeAnnotation.kind === 'union' || renderType(p.typeAnnotation) === 'unknown'),
+          (p.typeAnnotation.kind === 'union' ||
+            renderType(p.typeAnnotation) === 'unknown' ||
+            p.tsType != null),
       )
       .map((p) => p.name),
   );
-  hoistPolymorphicModelGuards(cloned, polymorphicModelProps);
+  hoistPolymorphicModelGuards(
+    cloned,
+    polymorphicModelProps,
+    new Set(ir.props.filter((p) => p.isModel && p.tsType != null).map((p) => p.name)),
+  );
 
   // 1c. Quick task 260520-w18 bug class 5 — hoist double-read $props/$data
   //     accessors to a single signal-read local. MUST run BEFORE

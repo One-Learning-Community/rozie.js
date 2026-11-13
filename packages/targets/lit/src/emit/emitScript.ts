@@ -378,39 +378,25 @@ export function litStaticType(prop: PropDecl): string {
   return fieldInitIsNull(prop) && !admits ? `${printed} | null` : printed;
 }
 
-function nullWidenedTsType(prop: PropDecl): string {
-  // Pre-tsType behaviour: only an explicit `default: null` widens the fallback.
-  if (!prop.tsType) {
-    const d = prop.defaultValue;
-    return d != null && !isUndefinedDefault(d) && t.isNullLiteral(d)
-      ? litStaticType(prop)
-      : renderTsType(prop.typeAnnotation);
-  }
-  return litStaticType(prop);
-}
-
-function renderFieldSuffix(prop: PropDecl): string {
-  const tsType = nullWidenedTsType(prop);
+/**
+ * The declared shape of a prop's `@property` field: the type, the `?` / `!`
+ * mark, and the initializer (`null` for the ARIAMixin carve-out, the default
+ * otherwise). Shared by the compiled field (`renderFieldSuffix`) and the
+ * `.d.rozie.ts` declare-class member (`litPropMemberDeclaration`) so the two
+ * cannot drift.
+ */
+function litFieldShape(prop: PropDecl): { type: string; mark: '' | '?' | '!'; init: string | null } {
   if (prop.defaultValue != null && !isUndefinedDefault(prop.defaultValue)) {
     // Phase 65 (Class 1 / SC-1) — a `null` default on a non-null-admitting field
     // type (`@property() ariaLabel: string = null`) is a type/init mismatch
-    // (TS2322 `'null' is not assignable to 'string'`). Widen the DECLARED type to
-    // admit the `= null` init, mirroring the React/Solid `| null` prop-interface
-    // widening (Phase 16 R1). renderDefault already emits `null` for the init.
-    //
-    // Byte-identity carve-out: skip types that ALREADY admit `null` under
-    // strictNullChecks, so their field text stays byte-identical. A type admits
-    // `null` when it contains a `null` union alternative — at the top level
-    // (Function props render `(...) | null`) OR paren-grouped within a pure
-    // union (data-table `aggregationFn: string | (((...) => any) | null)`
-    // flattens to include `null`) — or has a bare `any` / `unknown` union member
-    // (`any` sentinel, `any | boolean`). A genuinely null-FAILING type
-    // (`string` / `number` / `any[]` (array, not a bare `any`) / an object
-    // shape) gets the `| null` suffix. The `\bnull\b` token check is safe here
-    // because every `null` appearing in an emitted Lit field type is a pure-union
-    // alternative that bubbles to the top (no `Array<T | null>`-style nesting).
-    const fieldType = nullWidenedTsType(prop);
-    return `: ${fieldType} = ${renderDefault(prop.defaultValue, prop.typeAnnotation)}`;
+    // (TS2322). `litStaticType` widens the DECLARED type to admit the `= null`
+    // init (types that already admit `null` stay byte-identical), mirroring the
+    // React/Solid `| null` prop-interface widening. renderDefault emits `null`.
+    return {
+      type: litStaticType(prop),
+      mark: '',
+      init: renderDefault(prop.defaultValue, prop.typeAnnotation),
+    };
   }
   // 260712-ig6 Task A — an ARIAMixin-named prop falls through to here for the
   // `default: undefined` / no-default shapes (Pattern B's no-default branch).
@@ -423,10 +409,28 @@ function renderFieldSuffix(prop: PropDecl): string {
   if (ARIA_MIXIN_FIELDS.has(prop.name)) {
     const printed = renderPropStaticType(prop, renderTsType);
     const admitsNull = prop.tsType ? tsTypeAdmitsNull(prop.tsType) : fallbackTextAdmitsNull(printed);
-    const nullableType = admitsNull ? printed : `${printed} | null`;
-    return `: ${nullableType} = null`;
+    return { type: admitsNull ? printed : `${printed} | null`, mark: '', init: 'null' };
   }
-  return prop.required ? `!: ${tsType}` : `?: ${tsType}`;
+  return { type: litStaticType(prop), mark: prop.required ? '!' : '?', init: null };
+}
+
+function renderFieldSuffix(prop: PropDecl): string {
+  const { type, mark, init } = litFieldShape(prop);
+  return init !== null ? `: ${type} = ${init}` : `${mark}: ${type}`;
+}
+
+/**
+ * The `.d.rozie.ts` declare-class member for a prop, typed exactly like the
+ * compiled element's public surface: a model prop's accessor type, otherwise
+ * the `@property` field's type and optionality (`!` drops — a declaration has
+ * no definite-assignment mark).
+ *
+ * @experimental
+ */
+export function litPropMemberDeclaration(prop: PropDecl): string {
+  if (prop.isModel) return `${prop.name}: ${litStaticType(prop)};`;
+  const { type, mark } = litFieldShape(prop);
+  return `${prop.name}${mark === '?' ? '?' : ''}: ${type};`;
 }
 
 function isPrimitiveType(ann: PropTypeAnnotation): boolean {
@@ -680,7 +684,7 @@ function emitModelProp(
   const litType = renderType(attrAnnotation(prop, aliases));
   // Add-on F (quick 261019-ti9): a `default: null` model prop types `T | null`, like
   // every other target (the controllable generic, the coerce cast and the accessor).
-  const tsType = nullWidenedTsType(prop);
+  const tsType = litStaticType(prop);
   // Model props must NOT reflect — Lit echoes property→attribute which fires
   // attributeChangedCallback→notifyAttributeChange, spuriously flipping
   // wasControlled=false→true on init and breaking uncontrolled write().
@@ -747,7 +751,7 @@ function emitModelProp(
 }
 
 function emitModelGetterSetter(prop: PropDecl): string {
-  const tsType = nullWidenedTsType(prop);
+  const tsType = litStaticType(prop);
   // The public PROPERTY setter is the entry point for an EXTERNAL parent
   // reassigning the model via a Lit `.${prop.name}=${…}` property binding.
   // A property binding bypasses `attributeChangedCallback` entirely, so it

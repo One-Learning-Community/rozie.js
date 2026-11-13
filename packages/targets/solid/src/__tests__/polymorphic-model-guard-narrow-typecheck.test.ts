@@ -28,10 +28,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // packages/targets/solid/src/__tests__ -> repo root is 5 levels up.
 const PKG_ROOT = resolve(HERE, '../..');
 const ROOT = resolve(HERE, '../../../../..');
-const FIXTURE = resolve(
-  ROOT,
-  'tests/regressions/fixtures/73-02-solid-polymorphic-model-guard-narrow/input.rozie',
-);
+// [component name, fixture dir]. The second is the tsType class (final review
+// M2): a `type: Object` model prop narrowed by `tsType` to a discriminated
+// union, read through discriminant checks in `if` statements and conditionals.
+const FIXTURES: Array<[string, string]> = [
+  ['PolymorphicModelGuardNarrow', 'tests/regressions/fixtures/73-02-solid-polymorphic-model-guard-narrow/input.rozie'],
+  ['DiscriminatedModelNarrow', 'tests/regressions/fixtures/tstype-discriminated-model-narrow/input.rozie'],
+];
 
 const TSCONFIG = {
   compilerOptions: {
@@ -49,15 +52,15 @@ const TSCONFIG = {
     noImplicitAny: false,
     lib: ['ES2022', 'DOM', 'DOM.Iterable'],
   },
-  include: ['PolymorphicModelGuardNarrow.solid.tsx'],
+  include: ['*.solid.tsx'],
 };
 
 describe('SOLID-TSC (PolymorphicModelGuardNarrow) — polymorphic model guard narrows', () => {
-  it('emitted PolymorphicModelGuardNarrow.solid.tsx tsc --noEmit clean (#11)', () => {
-    const source = readFileSync(FIXTURE, 'utf8');
+  it.each(FIXTURES)('emitted %s.solid.tsx tsc --noEmit clean (#11)', (name, fixture) => {
+    const source = readFileSync(resolve(ROOT, fixture), 'utf8');
     const result = compile(source, {
       target: 'solid',
-      filename: 'PolymorphicModelGuardNarrow.rozie',
+      filename: `${name}.rozie`,
       sourceMap: false,
     });
     const errors = result.diagnostics.filter((d) => d.severity === 'error');
@@ -66,7 +69,7 @@ describe('SOLID-TSC (PolymorphicModelGuardNarrow) — polymorphic model guard na
     const tmpDir = mkdtempSync(join(tmpdir(), 'rozie-solid-poly-guard-tsc-'));
     try {
       writeFileSync(
-        join(tmpDir, 'PolymorphicModelGuardNarrow.solid.tsx'),
+        join(tmpDir, `${name}.solid.tsx`),
         result.code,
         'utf8',
       );

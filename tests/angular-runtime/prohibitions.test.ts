@@ -104,7 +104,15 @@ function readExample(name: string): string {
 
 /**
  * The byte-identity baseline for every tracked Angular fixture (prohibition
- * 4b). Advanced to `54962c575f76892ff927803ed3f2ad23d192ca8a`
+ * 4b). Advanced to `26f79d865` (tstype-props final review M2): adds the new
+ * regression fixture `regressions/tstype-discriminated-model-narrow` (a
+ * `tsType` discriminated-union model prop, concise-arrow conditional now
+ * hoisted to one `const v = this.sel()` read; tsc-gated by the Angular
+ * polymorphic-model-guard-narrow typecheck test). The owed prohibition-5
+ * hand-diff (performed, not deferred): `git diff 54962c575 26f79d865` over the
+ * three tracked globs is exactly that one ADDED file; no existing tracked
+ * fixture changed.
+ * Previously advanced to `54962c575f76892ff927803ed3f2ad23d192ca8a`
  * (54962c575): a `:class` value that may hold an object or nested array inside
  * a list is flattened through `rozieClass(...)` (`[class]="rozieClass(x)"` /
  * `[ngClass]="rozieClass(x)"`, plus the `rozieClass as __rozieClass` runtime
@@ -197,7 +205,7 @@ function readExample(name: string): string {
 // contain this object, and every gate below then fails with
 // "Command failed: git show …" (134 of 144 tests, one root cause). The
 // angular-matrix workflow sets it explicitly; keep them in sync.
-const BASELINE_COMMIT = '54962c575';
+const BASELINE_COMMIT = '26f79d865';
 
 /** `git show <commit>:<path>` — throws if the path did not exist at that commit. */
 function readAtBaseline(relPath: string): string {

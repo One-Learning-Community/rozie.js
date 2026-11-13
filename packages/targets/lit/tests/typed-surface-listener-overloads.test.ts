@@ -75,6 +75,29 @@ describe('Lit typed listener overloads (typed-surface P1)', () => {
     expect(code).toContain("eventName: 'page-size-change'");
   });
 
+  // A `default: null` model prop's change event carries `T | null`, exactly like
+  // its accessor and controllable generic (and every other target's handler).
+  it('a default:null model prop types its <prop>-change detail T | null', () => {
+    const source = `<rozie name="NullModel">
+<props>
+{
+  value: { type: String, default: null, model: true },
+}
+</props>
+<emits>
+{}
+</emits>
+<template>
+<div>{{ $props.value }}</div>
+</template>
+</rozie>`;
+    const { ast } = parse(source, { filename: 'NullModel.rozie' });
+    const { ir } = lowerToIR(ast!, { modifierRegistry: createDefaultRegistry() });
+    const code = emitLit(ir!, { filename: 'NullModel.rozie', source }).code;
+    expect(code).toContain("  'value-change': CustomEvent<string | null>;");
+    expect(code).toContain('get value(): string | null');
+  });
+
   it('a component without <emits> gains neither the overloads nor an event map', () => {
     for (const name of ['Counter', 'Dropdown', 'Modal']) {
       const code = compileExample(name);

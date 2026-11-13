@@ -711,7 +711,7 @@ export function hoistDoubleReadAccessors(program: File): void {
 }
 
 /** True for `$props.X` where X is in `polymorphicModelProps`. */
-function isPolymorphicModelRead(node: t.Node, polymorphicModelProps: Set<string>): boolean {
+function isPolymorphicModelRead(node: t.Node, polymorphicModelProps: ReadonlySet<string>): boolean {
   return (
     t.isMemberExpression(node) &&
     !node.computed &&
@@ -722,13 +722,54 @@ function isPolymorphicModelRead(node: t.Node, polymorphicModelProps: Set<string>
   );
 }
 
+const EMPTY_SET: ReadonlySet<string> = new Set();
+
+/** A literal a discriminant property can be compared against. */
+function isDiscriminantLiteral(node: t.Node): boolean {
+  return (
+    t.isStringLiteral(node) ||
+    t.isNumericLiteral(node) ||
+    t.isBooleanLiteral(node) ||
+    t.isNullLiteral(node) ||
+    (t.isIdentifier(node) && node.name === 'undefined')
+  );
+}
+
 /**
- * When `test` is `typeof $props.X === '<lit>'` (or `!==`) or `'<lit>' in
- * $props.X`, for X in `polymorphicModelProps`, returns X. Otherwise null.
+ * `$props.X.<k> <op> <literal>` (either side), X in `discriminantModelProps` —
+ * returns X, else null. Mirrors the Solid port.
+ */
+function matchDiscriminantRead(
+  left: t.Node,
+  right: t.Node,
+  discriminantModelProps: ReadonlySet<string>,
+): string | null {
+  for (const [member, other] of [
+    [left, right],
+    [right, left],
+  ] as const) {
+    if (
+      t.isMemberExpression(member) &&
+      !member.computed &&
+      isPolymorphicModelRead(member.object, discriminantModelProps) &&
+      isDiscriminantLiteral(other)
+    ) {
+      return ((member.object as t.MemberExpression).property as t.Identifier).name;
+    }
+  }
+  return null;
+}
+
+/**
+ * When `test` is `typeof $props.X === '<lit>'` (or `!==`), `'<lit>' in
+ * $props.X`, for X in `polymorphicModelProps`, or a discriminant check
+ * `$props.X.<k> === <literal>` (`!==`, `==`, `!=`) for X in
+ * `discriminantModelProps`, returns X. Otherwise null.
  */
 function matchesPolymorphicModelGuard(
   test: t.Expression,
   polymorphicModelProps: Set<string>,
+  discriminantModelProps: ReadonlySet<string> = EMPTY_SET,
 ): string | null {
   // A compound guard (`typeof $props.X === 'string' && $props.X.length > 0`)
   // still narrows once the reads are bound to a local — recurse into both sides
@@ -736,12 +777,20 @@ function matchesPolymorphicModelGuard(
   // (mirrors the Solid port, Spike-012 BUG-4, `logical-guard` context).
   if (t.isLogicalExpression(test)) {
     return (
-      matchesPolymorphicModelGuard(test.left, polymorphicModelProps) ??
-      matchesPolymorphicModelGuard(test.right, polymorphicModelProps)
+      matchesPolymorphicModelGuard(test.left, polymorphicModelProps, discriminantModelProps) ??
+      matchesPolymorphicModelGuard(test.right, polymorphicModelProps, discriminantModelProps)
     );
   }
   if (!t.isBinaryExpression(test)) return null;
   const { operator, left, right } = test;
+  if (operator === '===' || operator === '!==' || operator === '==' || operator === '!=') {
+    // Discriminant check (`$props.X.kind === 'one'`) — narrows a discriminated
+    // union, again only on ONE bound read. Gated to `tsType` model props (the
+    // only way to author a discriminated union on a model prop), so a runtime
+    // union's incidental `$props.X.length === 2` stays untouched.
+    const discriminant = matchDiscriminantRead(left, right, discriminantModelProps);
+    if (discriminant !== null) return discriminant;
+  }
   if (operator === '===' || operator === '!==') {
     if (
       t.isUnaryExpression(left) &&
@@ -802,12 +851,13 @@ function matchesPolymorphicModelGuard(
 export function hoistPolymorphicModelGuards(
   cloned: File,
   polymorphicModelProps: Set<string>,
+  discriminantModelProps: ReadonlySet<string> = EMPTY_SET,
 ): void {
   if (polymorphicModelProps.size === 0) return;
 
   traverse(cloned, {
     ConditionalExpression(path: NodePath<t.ConditionalExpression>) {
-      const propName = matchesPolymorphicModelGuard(path.node.test, polymorphicModelProps);
+      const propName = matchesPolymorphicModelGuard(path.node.test, polymorphicModelProps, discriminantModelProps);
       if (!propName) return;
 
       // Count occurrences of `$props.<propName>` in test+consequent+alternate;
