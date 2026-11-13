@@ -15,8 +15,8 @@
  * @experimental — shape may change before v1.0
  */
 import * as t from '@babel/types';
-import type { IRComponent, PropTypeAnnotation, SlotDecl } from '@rozie/core';
-import { buildPropJsdoc, renderEmitHandlerType, renderHtmlAttrsExtends, renderRemovedMemberFields } from '@rozie/core';
+import type { IRComponent, PropDecl, PropTypeAnnotation, SlotDecl } from '@rozie/core';
+import { buildPropJsdoc, renderEmitHandlerType, renderHtmlAttrsExtends, renderPropStaticType, renderRemovedMemberFields } from '@rozie/core';
 // WR-05 fix (79-REVIEW-FIX): was a local copy of this exact one-line
 // escaping predicate — consolidated into core; see that module's doc
 // comment for why (drift risk on shared, security-relevant escaping logic).
@@ -85,7 +85,7 @@ export function renderType(ann: PropTypeAnnotation): string {
  * fall back to `undefined as unknown as <T>` so the call still typechecks
  * (the seed is unobserved for a required model prop, always controlled).
  */
-export function zeroValueFor(ann: PropTypeAnnotation): string {
+export function zeroValueFor(ann: PropTypeAnnotation, prop?: Pick<PropDecl, 'typeAnnotation' | 'tsType'>): string {
   if (ann.kind === 'identifier') {
     switch (ann.name) {
       case 'Number':
@@ -110,7 +110,7 @@ export function zeroValueFor(ann: PropTypeAnnotation): string {
     if (ann.value === 'object') return '{}';
     if (ann.value === 'function') return 'null';
   }
-  return `undefined as unknown as ${renderType(ann)}`;
+  return `undefined as unknown as ${prop ? renderPropStaticType(prop, renderType) : renderType(ann)}`;
 }
 
 function capitalize(name: string): string {
@@ -204,7 +204,7 @@ export function emitPropsInterface(
   // other prop keeps the optional `name?: T` form. The model `default`/
   // `on…Change` companion fields STAY optional regardless of `required`.
   for (const p of ir.props) {
-    let tsType = renderType(p.typeAnnotation);
+    let tsType = renderPropStaticType(p, renderType);
     // Phase 16 R1 — widen with `| null` for null-default props so consumers
     // (including sub-component composition) see the accurate type contract.
     // Mirrors the React + Svelte widening; without it `<Card onClose={

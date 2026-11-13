@@ -42,7 +42,7 @@ import type {
   SignalRef,
   StateDecl,
 } from '@rozie/core';
-import { RozieErrorCode } from '@rozie/core';
+import { RozieErrorCode, renderPropStaticType } from '@rozie/core';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { isMutableLiteralFactoryDefault } from '../../../../core/src/codegen/propDefaultFactory.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
@@ -1932,7 +1932,7 @@ function renderType(ann: PropTypeAnnotation): string {
  * to `undefined as unknown as <T>` so the option still typechecks (the seed
  * is unobserved for a required model prop, which is always controlled).
  */
-function zeroValueFor(ann: PropTypeAnnotation): string {
+function zeroValueFor(ann: PropTypeAnnotation, prop?: Pick<PropDecl, 'typeAnnotation' | 'tsType'>): string {
   if (ann.kind === 'identifier') {
     switch (ann.name) {
       case 'Number':
@@ -1957,7 +1957,7 @@ function zeroValueFor(ann: PropTypeAnnotation): string {
     if (ann.value === 'object') return '{}';
     if (ann.value === 'function') return 'null';
   }
-  return `undefined as unknown as ${renderType(ann)}`;
+  return `undefined as unknown as ${prop ? renderPropStaticType(prop, renderType) : renderType(ann)}`;
 }
 
 /**
@@ -1967,7 +1967,7 @@ function zeroValueFor(ann: PropTypeAnnotation): string {
  * downstream `props.step` reads don't fire TS18048. See 5.0 below.
  */
 function renderPropTypeForOverride(prop: PropDecl): string {
-  return renderType(prop.typeAnnotation);
+  return renderPropStaticType(prop, renderType);
 }
 
 /**
@@ -3841,7 +3841,7 @@ export function emitScript(
       // `value` is always present so the hook is always controlled and this
       // seed is never observed; for an optional no-default model prop it is a
       // sound uncontrolled-mode initial value.
-      dflt = zeroValueFor(p.typeAnnotation);
+      dflt = zeroValueFor(p.typeAnnotation, p);
     } else {
       const raw = genCode(p.defaultValue);
       const needsParens =

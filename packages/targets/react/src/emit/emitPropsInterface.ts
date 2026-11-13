@@ -24,7 +24,7 @@
  */
 import * as t from '@babel/types';
 import type { IRComponent, PropTypeAnnotation } from '@rozie/core';
-import { buildPropJsdoc, renderEmitHandlerType, renderHtmlAttrsExtends, renderRemovedMemberFields } from '@rozie/core';
+import { buildPropJsdoc, renderEmitHandlerType, renderPropStaticType, renderHtmlAttrsExtends, renderRemovedMemberFields } from '@rozie/core';
 import { buildSlotsRecordType } from './refineSlotTypes.js';
 import { propsInterfaceName } from '../../../../core/src/codegen/generatedTypeNames.js';
 
@@ -122,7 +122,7 @@ export function emitPropsInterface(ir: IRComponent, slotPropFields?: string[]): 
   // other prop keeps the optional `name?: T` form. The model `default`/
   // `on…Change` companion fields STAY optional regardless of `required`.
   for (const p of ir.props) {
-    let tsType = renderType(p.typeAnnotation);
+    let tsType = renderPropStaticType(p, renderType);
     // Phase 16 R1 — when the prop declares `default: null`, widen the
     // interface field type with `| null` so all consumers (including
     // sub-component composition where one Rozie component passes its

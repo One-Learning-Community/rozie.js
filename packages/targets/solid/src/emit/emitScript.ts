@@ -16,6 +16,7 @@ import type { GeneratorOptions } from '@babel/generator';
 import _generate from '@babel/generator';
 import * as t from '@babel/types';
 import type { Diagnostic, IRComponent } from '@rozie/core';
+import { renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { isMutableLiteralFactoryDefault } from '../../../../core/src/codegen/propDefaultFactory.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
@@ -687,7 +688,7 @@ export function emitScript(
         isMutableLiteralFactoryDefault(dv) &&
         ann.kind === 'identifier' &&
         (ann.name === 'Object' || ann.name === 'Array');
-      const entryVal = isObjectOrArrayFactoryDefault ? `${val} as ${renderType(ann)}` : val;
+      const entryVal = isObjectOrArrayFactoryDefault ? `${val} as ${renderPropStaticType(p, renderType)}` : val;
       return `${p.name}: ${entryVal}`;
     });
     mergePropsCall = `const _merged = mergeProps({ ${defaultEntries.join(', ')} }, _props);\n`;
@@ -703,7 +704,7 @@ export function emitScript(
     // fails tsc. Seed it with the builtin zero-value for the prop's type. For
     // a required model prop `_props[key]` is always present so the signal is
     // always controlled and this seed is never observed.
-    let dflt = zeroValueFor(p.typeAnnotation);
+    let dflt = zeroValueFor(p.typeAnnotation, p);
     if (p.defaultValue !== null) {
       const raw = genCode(p.defaultValue);
       // When the prop default is an array/object-literal-body factory arrow
@@ -723,7 +724,7 @@ export function emitScript(
     // factory result. Without this, `default: () => []` makes TS infer T as
     // `never[]`, which cascades to "Property 'X' does not exist on type
     // 'never'" everywhere the signal is read.
-    const tsType = renderType(p.typeAnnotation);
+    const tsType = renderPropStaticType(p, renderType);
     // 260712-kl1 — a literal `default: null` model prop (260712-kb9's
     // NEW-controllable-null-default catalog entry). `dflt` above is already
     // the string `"null"` for this shape (via `genCode`), but `tsType` alone
@@ -736,7 +737,11 @@ export function emitScript(
     // skipping it keeps the diff scoped to leaves that actually had the TS2345
     // (dist-parity's zero-diff-outside-the-2-leaves gate, 260712-kl1 Task 3).
     const genericType =
-      isNullLiteralDefault(p.defaultValue) && tsType !== 'unknown' ? `${tsType} | null` : tsType;
+      isNullLiteralDefault(p.defaultValue) &&
+      renderType(p.typeAnnotation) !== 'unknown' &&
+      !(p.tsType && tsTypeAdmitsNull(p.tsType))
+        ? `${tsType} | null`
+        : tsType;
     hookLines.push(
       // 260521-oao — `_props as unknown as Record<string, unknown>`: a direct
       // `as Record<string, unknown>` cast fails (TS2352, missing index
