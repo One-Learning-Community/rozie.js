@@ -51,7 +51,7 @@ import type {
   PropDecl,
   PropTypeAnnotation,
 } from '@rozie/core';
-import { buildPropJsdoc, hasPropJsdoc, printTSType } from '@rozie/core';
+import { buildPropJsdoc, hasPropJsdoc, printTSType, renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
 import { buildVueModuleScript } from './moduleScript.js';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
@@ -503,6 +503,27 @@ function renderType(t: PropTypeAnnotation): string {
   return 'unknown';
 }
 
+/** True for identifier `Boolean`, literal `'boolean'`, or a union containing either. */
+function annotationHasBoolean(ann: PropTypeAnnotation): boolean {
+  if (ann.kind === 'union') return ann.members.some(annotationHasBoolean);
+  return (
+    (ann.kind === 'identifier' && ann.name === 'Boolean') ||
+    (ann.kind === 'literal' && ann.value === 'boolean')
+  );
+}
+
+/**
+ * The static type printed for a prop. An authored `tsType` is printed verbatim,
+ * except that when the runtime `type:` includes Boolean it is prefixed with
+ * `true | ` — @vue/compiler-sfc only keeps Boolean casting (bare `<C virtual>`
+ * === true) when the type literal visibly admits `true`, and an alias name
+ * would hide it. Components without `tsType` print the fallback unchanged.
+ */
+function vueStaticType(p: PropDecl): string {
+  const printed = renderPropStaticType(p, renderType);
+  return annotationHasBoolean(p.typeAnnotation) && p.tsType ? `true | ${printed}` : printed;
+}
+
 /**
  * True when the prop has an explicit `default: null` in the `.rozie` source —
  * i.e. `prop.defaultValue` is a `NullLiteral` node (NOT the `null`-the-absence
@@ -527,8 +548,14 @@ function hasExplicitNullDefault(prop: PropDecl): boolean {
  * `| null` to avoid a double suffix.
  */
 function renderPropField(p: PropDecl): string {
-  let baseType = renderType(p.typeAnnotation);
-  const needsNull = hasExplicitNullDefault(p) && !/\|\s*null$/.test(baseType.trimEnd());
+  const fallbackType = renderType(p.typeAnnotation);
+  let baseType = vueStaticType(p);
+  // Decision sites read the fallback text, never the authored one: an authored
+  // `tsType` is judged by its top-level union (a function type's return union
+  // does not admit null).
+  const needsNull =
+    hasExplicitNullDefault(p) &&
+    !(p.tsType ? tsTypeAdmitsNull(p.tsType) : /\|\s*null$/.test(fallbackType.trimEnd()));
   // Quick task 260623-kks — `{ type: null, default: null }` (an untyped
   // object-passthrough prop) lowers to `{ kind: 'identifier', name: 'unknown' }`,
   // so `renderType` returns the literal string `'unknown'`. Widening that to
@@ -542,7 +569,7 @@ function renderPropField(p: PropDecl): string {
   // branches, is opaque-passthrough-ergonomic, and parallels the working
   // Function case `((...args: any[]) => any) | null`. Type-only fix; gated to
   // the collapsing case so every other field stays byte-identical.
-  if (needsNull && baseType === 'unknown') {
+  if (needsNull && !p.tsType && fallbackType === 'unknown') {
     baseType = 'Record<string, any>';
   }
   const finalType = needsNull ? `${baseType} | null` : baseType;
@@ -734,8 +761,11 @@ function emitDefineModels(ir: IRComponent, imports: VueImportCollector): string[
     // widening here, matching the non-model `renderPropField` gate and the
     // canonical `.d.ts` path. (Zero corpus impact — no shipped model prop pairs
     // `type: Function`/`default: null`; only correctness for that shape.)
-    const baseType = renderType(p.typeAnnotation);
-    const tsType = hasExplicitNullDefault(p) ? `${baseType} | null` : baseType;
+    const baseType = vueStaticType(p);
+    const tsType =
+      hasExplicitNullDefault(p) && !(p.tsType && tsTypeAdmitsNull(p.tsType))
+        ? `${baseType} | null`
+        : baseType;
     // SC-3: prepend the gated JSDoc block above the `defineModel` line for a
     // documented model prop. `buildPropJsdoc('')` builds the block at zero
     // indent (model lines sit at column 0 in the <script setup> body) with a

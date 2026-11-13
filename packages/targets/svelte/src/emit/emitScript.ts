@@ -47,6 +47,8 @@ import {
   exposeSignatureOverload,
   renderEmitHandlerType,
   renderHtmlAttrsExtends,
+  renderPropStaticType,
+  tsTypeAdmitsNull,
   renderRemovedMemberFields,
   resolveAttrsFallthroughRoot,
   exposedVerbSurface,
@@ -640,7 +642,7 @@ function buildPropsInterfaceFields(ir: IRComponent): string[] {
   const lines: string[] = [];
 
   for (const p of ir.props) {
-    let typeText = renderType(p.typeAnnotation);
+    let typeText = renderPropStaticType(p, renderType);
     // When the declared default is `null`, broaden the type with `| null` so
     // the destructure `name = null` doesn't trip svelte-check (which sees
     // `Type 'null' is not assignable to type '...'`). Common case is
@@ -717,7 +719,21 @@ function buildPropsInterfaceFields(ir: IRComponent): string[] {
   // The write is fired from the get/set binding emitted by `emitSingleAttr`.
   for (const name of collectChildBoundModelNames(ir)) {
     const onName = svelteCallbackPropName(`${name}-change`);
-    lines.push(`  ${onName}?: (...args: any[]) => void;`);
+    // A prop with an authored `tsType` types the handler `(x: T) => void` (the
+    // setter passes exactly the single value); otherwise the legacy rest-arg form.
+    const modelProp = ir.props.find((p) => p.name === name);
+    if (modelProp?.tsType) {
+      // `default: null` widens the handler value with `| null` (spec rule), unless
+      // the authored type already admits null at its top level.
+      const widen =
+        modelProp.defaultValue !== null &&
+        t.isNullLiteral(modelProp.defaultValue) &&
+        !tsTypeAdmitsNull(modelProp.tsType);
+      const base = renderPropStaticType(modelProp, renderType);
+      lines.push(`  ${onName}?: (${name}: ${widen ? `(${base}) | null` : base}) => void;`);
+    } else {
+      lines.push(`  ${onName}?: (...args: any[]) => void;`);
+    }
   }
 
   // Plan 14-05 — when `inheritAttrs !== false`, declare an index signature so
