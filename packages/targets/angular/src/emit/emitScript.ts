@@ -64,6 +64,7 @@ import type {
 import {
   buildPropJsdoc,
   exposeSignatureAnnotation,
+  renderPropStaticType,
   renderTypesBlock,
   RozieErrorCode,
   exposedVerbSurface,
@@ -388,7 +389,7 @@ function renderDefault(prop: PropDecl): string {
  * merge are Plan 03 — NOT here.
  */
 function buildCvaClassShape(prop: PropDecl): string {
-  const tsType = renderType(prop.typeAnnotation);
+  const tsType = renderPropStaticType(prop, renderType);
   const rendered = renderDefault(prop);
   // renderDefault returns '' for the no-declared-default sentinel. NgModel's
   // very first call is `writeValue(null)` (006-A journal), so the null path is
@@ -1097,7 +1098,10 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
 
   // 6a. Props: model() vs input().
   for (const p of ir.props) {
-    let tsType = renderType(p.typeAnnotation);
+    // Typed props — the authored `tsType` (paren-safe) when present, else the
+    // runtime-type fallback unchanged. Decisions (polymorphic-model detection,
+    // CVA isBooleanType) stay keyed to `typeAnnotation`.
+    let tsType = renderPropStaticType(p, renderType);
     const defaultVal = renderDefault(p);
     const fnName = p.isModel ? 'model' : 'input';
     // Bug 1: an explicit `default: null` produces a `null` initializer, which
@@ -1106,7 +1110,9 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
     // parenthesized because a bare function type (`(...args) => unknown`)
     // would otherwise bind `| null` inside its return type.
     if (hasExplicitNullDefault(p)) {
-      tsType = `(${tsType}) | null`;
+      // The authored-type printer is already paren-safe (safe to suffix with
+      // `| null`), so only the runtime-type fallback needs the wrapper.
+      tsType = p.tsType ? `${tsType} | null` : `(${tsType}) | null`;
     }
     // Phase 58 (SC-2/SC-3) — class-field JSDoc above each input()/model(),
     // gated on `p.docs` (returns '' for a docless prop → byte-identical, SC-5).
