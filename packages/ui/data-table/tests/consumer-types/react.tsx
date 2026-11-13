@@ -53,6 +53,7 @@ import {
   type FilterNumberRangeLabels,
 } from '@rozie-ui/data-table-react';
 import type { CtxOf, Expect, Same } from './assert';
+import type { ColumnVisibilityState, RowSelectionState } from '@tanstack/table-core';
 
 const rows = [{ id: 1, name: 'Ada' }];
 const cols = [{ field: 'name', header: 'Name' }];
@@ -116,3 +117,9 @@ export type Named = [
   GroupBarLabels, FilterSelectLabels, FilterNumberRangeLabels,
 ];
 export { op };
+
+// table-core 9 state types the public surface names: `VisibilityState` became
+// `ColumnVisibilityState` (same shape), and `RowSelectionState` narrowed to `Record<string, true>`.
+export const vis: ColumnVisibilityState = { a: false };
+// @ts-expect-error — a selection map holds `true` only.
+export const sel: RowSelectionState = { a: false };

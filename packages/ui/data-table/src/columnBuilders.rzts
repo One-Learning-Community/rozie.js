@@ -251,7 +251,7 @@ const SELECT_COL_ID = '__rdt_select'
 // "__"). Injected AFTER the select column (so order is [select, expander, ...userCols]).
 const EXPANDER_COL_ID = '__rdt_expander'
 
-// The table-core ColumnDef set actually fed to createTable / setOptions: the resolved
+// The table-core ColumnDef set actually fed to constructTable / setOptions: the resolved
 // user columns, PLUS a LEADING checkbox column when selectionMode is 'single' OR
 // 'multiple' (D-04). The select column carries enableSorting/enableColumnFilter:false
 // and an isSelectColumn marker the template uses to render checkbox chrome (NOT an

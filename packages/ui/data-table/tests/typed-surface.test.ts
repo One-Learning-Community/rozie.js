@@ -43,7 +43,7 @@ const EVENTS: Array<[string, string, string, string | null]> = [
   ['selection-change', 'onSelectionChange', 'onselectionchange', 'RowSelectionState'],
   ['search-change', 'onSearchChange', 'onsearchchange', 'DataTableSearchChangePayload'],
   ['sort-change', 'onSortChange', 'onsortchange', 'SortingState'],
-  ['visibility-change', 'onVisibilityChange', 'onvisibilitychange', 'VisibilityState'],
+  ['visibility-change', 'onVisibilityChange', 'onvisibilitychange', 'ColumnVisibilityState'],
   ['view-state-change', 'onViewStateChange', 'onviewstatechange', 'DataTableViewState'],
   ['visible-range-change', 'onVisibleRangeChange', 'onvisiblerangechange', 'DataTableVisibleRangeChangePayload'],
 ];
@@ -146,7 +146,7 @@ describe('DataTable typed handle (F9)', () => {
     expect(body).toMatch(/getActiveCell[^\n]*DataTableActiveCell/);
     expect(body).toMatch(/getSelectedRange[^\n]*DataTableRange/);
     expect(body).toMatch(/pinColumn[^\n]*'left' \| 'right' \| false/);
-    expect(body).toMatch(/getColumnDefs[^\n]*ColumnDef/);
+    expect(body).toMatch(/getColumnDefs[^\n]*ColumnDef<any, any, any>\[\]/);
   });
 
   it('solid: DataTableHandle is typed too', () => {
@@ -238,7 +238,8 @@ describe('DataTable typed slot params (F9)', () => {
       return m![1];
     };
     expect(ctx('CellCtx')).toMatch(/columnId: string/);
-    expect(ctx('CellCtx')).toMatch(/column: TableColumn</);
+    // table-core 9: Column<TFeatures, TData, TValue>.
+    expect(ctx('CellCtx')).toMatch(/column: TableColumn<any, any, unknown>/);
     expect(ctx('ColHeaderCtx')).toMatch(/label: string/);
     expect(ctx('SelectAllCtx')).toMatch(/checked: boolean/);
     expect(ctx('PlaceholderCtx')).toMatch(/index: number/);

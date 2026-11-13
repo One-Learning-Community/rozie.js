@@ -1,5 +1,5 @@
-// PER-SLICE callbacks hoisted to top-level consts (NOT inlined in createTable) so the
-// re-feed $watch can re-pass them on every setOptions. On React the createTable
+// PER-SLICE callbacks hoisted to top-level consts (NOT inlined in constructTable) so the
+// re-feed $watch can re-pass them on every setOptions. On React the constructTable
 // callbacks would otherwise capture the MOUNT-render's currentState() closure (table
 // instance is built once in $onMount); table-core's setOptions keeps the prior
 // callbacks unless new ones are supplied, so a stale callback applied each updater
@@ -48,12 +48,13 @@ const clampColumnSizing = (sizing) => {
 const onColumnSizingChangeCb = (updater) => { writeColumnSizing(clampColumnSizing(applyUpdater(updater, currentState().columnSizing))) }
 const onColumnOrderChangeCb = (updater) => { writeColumnOrder(applyUpdater(updater, currentState().columnOrder)) }
 const onColumnPinningChangeCb = (updater) => { writeColumnPinning(applyUpdater(updater, currentState().columnPinning)) }
-// columnSizingInfo is the ONLY slice table-core drives as a rapid, multi-call gesture: a resize
+// columnResizing (held internally as $data.columnSizingInfo, v8's name for the slice) is the
+// ONLY slice table-core drives as a rapid, multi-call gesture: a resize
 // drag fires this updater once on pointerdown (seeding startOffset/startSize/isResizingColumn)
 // and then again on EVERY mousemove, each call reading the values the previous one wrote.
 //
 // That read-your-own-last-write requirement is what makes a plain `$data` read wrong here on
-// React. These callbacks are handed to createTable in $onMount, so on React the closure binds a
+// React. These callbacks are handed to constructTable in $onMount, so on React the closure binds a
 // MOUNT-TIME `$data.columnSizingInfo` and never sees its own writes. Measured on the shipped
 // leaf (quick 260909, instrumented build): pointerdown correctly wrote
 // `{ startOffset: 163, isResizingColumn: 'col0' }`, and then every single mousemove still saw
@@ -64,7 +65,7 @@ const onColumnPinningChangeCb = (updater) => { writeColumnPinning(applyUpdater(u
 // `test.fixme`'d on React as a presumed harness limitation (87-05 Task 3) — a real CDP drag
 // with intermediate steps fails there too, which is what proved it a product bug.
 //
-// Why not just read `currentState().columnSizingInfo` like the eleven siblings above: that
+// Why not just read `currentState().columnResizing` like the eleven siblings above: that
 // idiom relies on the re-feed $watch re-passing fresh callbacks into setOptions, and that watch
 // fires on data/column changes — NOT on every render, and never mid-gesture. It is sufficient
 // for one-shot updaters (a sort toggle, a selection click) and insufficient here, where

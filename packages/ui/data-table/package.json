@@ -22,7 +22,7 @@
     "@rozie-ui/popover-solid": "workspace:*",
     "@rozie-ui/popover-angular": "workspace:*",
     "@rozie-ui/popover-lit": "workspace:*",
-    "@tanstack/table-core": "^8.21",
+    "@tanstack/table-core": "^9.3",
     "@tanstack/virtual-core": "^3",
     "typescript": "~5.6.0",
     "vitest": "^4.1.0"

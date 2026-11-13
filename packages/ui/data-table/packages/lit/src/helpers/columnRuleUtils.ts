@@ -1,24 +1,36 @@
 // columnRuleUtils.ts — per-column filterFn / sortingFn rule resolution. Sigil-free,
 // self-contained: no $props/$data/$emit/$computed/$onMount/$refs/$el/$expose/$watch, no
 // host-symbol calls, and no @tanstack/table-core import (the name lists below mirror
-// table-core's `filterFns` / `sortingFns` keys; a test pins them to the real maps).
+// table-core 9's `filterFns` / `sortFns` keys; a test pins them to the real maps).
 //
 // A rule is a built-in NAME, 'auto', or a consumer FUNCTION. `columnRuleKeys` returns an
 // object with NO key for a rule that resolves to undefined: table-core builds columns as
 // `{...defaultColumn, ...columnDef}`, so an explicit `filterFn: undefined` would override
-// the default 'auto' (silently dropping filters; `sortingFn: undefined` throws in
+// the default 'auto' (silently dropping filters; an undefined sort fn throws in
 // getSortedRowModel).
+//
+// The public column prop is `sortingFn`; table-core 9 names the ColumnDef key `sortFn`, so
+// columnRuleKeys maps one to the other.
 
 export const FILTER_FN_NAMES: readonly string[] = [
   'includesString',
   'includesStringSensitive',
   'equalsString',
+  'equalsStringSensitive',
+  'startsWith',
+  'endsWith',
   'arrIncludes',
   'arrIncludesAll',
   'arrIncludesSome',
+  'arrHas',
   'equals',
   'weakEquals',
+  'empty',
+  'notEmpty',
   'inNumberRange',
+  'inDateRange',
+  'between',
+  'betweenInclusive',
 ]
 
 export const SORTING_FN_NAMES: readonly string[] = [
@@ -95,11 +107,11 @@ export const columnRuleKeys = (
   spec: { filterFn?: unknown; sortingFn?: unknown },
   columnId: string,
   warn?: (msg: string) => void,
-): { filterFn?: string | Function; sortingFn?: string | Function } => {
-  const out: { filterFn?: string | Function; sortingFn?: string | Function } = {}
+): { filterFn?: string | Function; sortFn?: string | Function } => {
+  const out: { filterFn?: string | Function; sortFn?: string | Function } = {}
   const f = resolveFilterFn(spec?.filterFn, columnId, warn)
   if (f !== undefined) out.filterFn = f
   const s = resolveSortingFn(spec?.sortingFn, columnId, warn)
-  if (s !== undefined) out.sortingFn = s
+  if (s !== undefined) out.sortFn = s
   return out
 }

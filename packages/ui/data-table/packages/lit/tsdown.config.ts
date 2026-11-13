@@ -17,5 +17,5 @@ export default defineConfig({
   // external. Inlining it would double-register the `rozie-popover` custom
   // element (a DOMException) the moment a consumer app also loads
   // @rozie-ui/popover-lit directly alongside data-table-lit.
-  external: ['lit', '@lit/context', '@lit-labs/preact-signals', '@preact/signals-core', '@rozie/runtime-lit', '@rozie-ui/popover-lit', '@tanstack/table-core'],
+  external: ['lit', '@lit/context', '@lit-labs/preact-signals', '@preact/signals-core', '@rozie/runtime-lit', '@rozie-ui/popover-lit', /^@tanstack\/table-core(\/|$)/],
 });

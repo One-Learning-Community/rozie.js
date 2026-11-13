@@ -113,7 +113,7 @@ const writeRowSelection = (next) => {
 }
 
 // ── columnVisibility slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──
-// table-core hands VisibilityState = { [columnId]: boolean }; write a FRESH object (never
+// table-core hands ColumnVisibilityState = { [columnId]: boolean }; write a FRESH object (never
 // in-place key-set) + fire `visibility-change` REGARDLESS of binding.
 const writeColumnVisibility = (next) => {
   if (programmatic) return

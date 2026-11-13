@@ -16,5 +16,5 @@ export default defineConfig(solidLeafConfig({
   // external so it is not inlined/duplicated into this leaf's bundle (an inlined
   // copy would defeat the peerDependency and double-load the primitive's own
   // module-scope state alongside any copy the consumer's app separately imports).
-  external: ['solid-js', '@rozie/runtime-solid', '@rozie-ui/popover-solid', '@tanstack/table-core'],
+  external: ['solid-js', '@rozie/runtime-solid', '@rozie-ui/popover-solid', /^@tanstack\/table-core(\/|$)/],
 }));

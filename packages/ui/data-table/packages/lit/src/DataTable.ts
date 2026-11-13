@@ -16,21 +16,18 @@ import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/ts
 import { rangeFillTargets } from './helpers/rangeFill';
 import { replaceRowValue, indexOfRowIn, replaceRowValues } from './helpers/rowValueUtils';
 import { toIsoDateString } from './helpers/dateValue';
-import { createTable, getCoreRowModel, getSortedRowModel, getFilteredRowModel, getPaginationRowModel, getExpandedRowModel, getGroupedRowModel,
-// Faceted filtering (phase 50 reqs 8-9, D-03). All three are supplied UNCONDITIONALLY
-// (mirrors the expand/group models) — inert until a consumer READS a column facet via the
-// getFaceted* $expose verbs or the #filter slot props, so byte-identical-off (req-10) holds.
-// getFacetedUniqueValues/getFacetedMinMaxValues default impls are CROSS-FILTERED out of the
-// box (D-03 — reflect rows passing all OTHER active column filters); unique values + min/max
-// ONLY — occurrence counts are deliberately NOT exposed (Array.from(map.keys()) — D-03).
-getFacetedRowModel,
-// Aliased to make<…> so the bare names `getFacetedUniqueValues`/`getFacetedMinMaxValues`
-// are FREE for the $expose verb helpers below. The $expose IR carries only the verb NAME
-// (the `key:value` alias is discarded — ExposedMethod.name), so an exposed
-// `getFacetedUniqueValues` lowers to the shorthand `{ getFacetedUniqueValues }`, which MUST
-// resolve to the in-scope helper, NOT this table-core factory import (the collision that made
-// the verb return the factory fn instead of the keys array — roundout facet block).
-getFacetedUniqueValues as makeFacetedUniqueValues, getFacetedMinMaxValues as makeFacetedMinMaxValues } from '@tanstack/table-core';
+// table-core 9: constructTable + an opt-in feature set. buildTableFeatures (helpers/
+// tableFeatures.ts) registers every feature DataTable uses, the row models (the held
+// filtered/sorted wrappers among them), the filter/sort/aggregation registries and the vanilla
+// reactivity binding. The row models live in that feature set, read once at construction —
+// they are not table options, so the reFeed's setOptions does not re-pass them. Faceting is
+// registered unconditionally and stays inert until a consumer reads a column facet via the
+// getFaceted* $expose verbs or the #filter slot props, so byte-identical-off (req-10) holds; its
+// unique values + min/max are CROSS-FILTERED (D-03 — rows passing all OTHER active column
+// filters), and occurrence counts are deliberately NOT exposed (Array.from(map.keys()) — D-03).
+import { constructTable, createFilteredRowModel, createSortedRowModel } from '@tanstack/table-core';
+import { buildTableFeatures } from './helpers/tableFeatures';
+import { installPageResetGuard } from './helpers/pageResetGuard';
 // Vertical row windowing (phase 53). A3: this static import line is emitted UNCONDITIONALLY
 // (virtual-core is a peer dep the consumer installs); byte-identical-off (req-1) is satisfied
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
@@ -40,7 +37,7 @@ import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, m
 import { createHoldController, viewStatesEqual, CLEAN_VIEW_STATE } from './helpers/heldView';
 
 // table-core instance — top-level `let` referenced from hooks → React hoists to
-// useRef (hoistModuleLet). NULL until $onMount: createTable lives in $onMount so its
+// useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
 // getRowModel-reading closures capture the LIVE instance, NOT an empty initial
 // snapshot (the rete stale-closure anti-pattern — a top-level $computed/useCallback
 // freezes the table at the empty-initial state on React).
@@ -54,7 +51,7 @@ import { columnSpecsEquivalent, ruleSignature, ruleParts, ruleSwapIsViewChange }
 
 // The registry API handed to <Column> children (whole-object-replace — T-48-PP guard).
 
-import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, SortingState, VisibilityState } from '@tanstack/table-core';
+import type { Column as TableColumn, ColumnDef, ColumnFiltersState, ColumnOrderState, ColumnPinningState, ColumnSizingState, ExpandedState, GroupingState, PaginationState, RowSelectionState, ColumnVisibilityState, SortingState } from '@tanstack/table-core';
 import type { DataTableLabels } from './helpers/labels';
 
 /** A cell position. `rowIndex` is the absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination. */
@@ -182,7 +179,7 @@ export interface DataTableDetailSlotContext {
 /** The `#colHeader` (and `#colHeader-<columnId>`) slot context. */
 export interface DataTableColHeaderSlotContext {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   label: string;
 }
 /** The `#filter` (and `#filter-<columnId>`) slot context. `uniqueValues` / `minMax` are the column's faceted values; `setFilter` writes the column filter. */
@@ -198,14 +195,14 @@ export interface DataTableFilterSlotContext {
 /** The `#cell` (and `#cell-<columnId>`) slot context. `row` is the original data object. */
 export interface DataTableCellSlotContext {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   row: any;
   value: any;
 }
 /** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. */
 export interface DataTableEditorSlotContext {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   row: any;
   value: any;
   commit: (value: any, options?: {
@@ -243,7 +240,7 @@ export interface RozieDataTableEventMap extends Omit<HTMLElementEventMap, 'activ
   'row-edit-commit': CustomEvent<DataTableRowEditCommitPayload>;
   'selection-change': CustomEvent<RowSelectionState>;
   'sort-change': CustomEvent<SortingState>;
-  'visibility-change': CustomEvent<VisibilityState>;
+  'visibility-change': CustomEvent<ColumnVisibilityState>;
   'view-state-change': CustomEvent<DataTableViewState>;
   'visible-range-change': CustomEvent<DataTableVisibleRangeChangePayload>;
   'data-change': CustomEvent<any[]>;
@@ -290,7 +287,7 @@ interface RozieSelectAllSlotCtx {
 
 interface RozieDynamicColHeaderSlotCtx {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   label: string;
 }
 
@@ -317,14 +314,14 @@ interface RozieSelectCellSlotCtx {
 
 interface RozieDynamicCellSlotCtx {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   row: any;
   value: any;
 }
 
 interface RozieDynamicEditorSlotCtx {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   row: any;
   value: any;
   commit: (value: any, options?: {
@@ -356,7 +353,7 @@ interface RoziePagerSlotCtx {
 
 interface RozieColHeaderSlotCtx {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   label: string;
 }
 
@@ -372,14 +369,14 @@ interface RozieFilterSlotCtx {
 
 interface RozieCellSlotCtx {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   row: any;
   value: any;
 }
 
 interface RozieEditorSlotCtx {
   columnId: string;
-  column: TableColumn<any, unknown>;
+  column: TableColumn<any, any, unknown>;
   row: any;
   value: any;
   commit: (value: any, options?: {
@@ -910,7 +907,7 @@ export default class DataTable extends SignalWatcher(LitElement) {
   @property({ type: Array, attribute: 'column-filters' }) _columnFilters_attr: any[] = [];
   private _columnFiltersControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'column-filters-change', defaultValue: [], initialControlledValue: undefined });
   /**
-   * `{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginationRowModel()`). Two-way: funnels a fresh object through `page-change`.
+   * `{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginatedRowModel()`). Two-way: funnels a fresh object through `page-change`.
    */
   @property({ type: Object, attribute: 'pagination' }) _pagination_attr: any = {
   pageIndex: 0,
@@ -998,7 +995,7 @@ export default class DataTable extends SignalWatcher(LitElement) {
   @property({ type: Object, attribute: 'row-selection' }) _rowSelection_attr: any = {};
   private _rowSelectionControllable = createLitControllableProperty<any>({ host: this, eventName: 'row-selection-change', defaultValue: {}, initialControlledValue: undefined });
   /**
-   * `VisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
+   * `ColumnVisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.
    */
   @property({ type: Object, attribute: 'column-visibility' }) _columnVisibility_attr: any = {};
   private _columnVisibilityControllable = createLitControllableProperty<any>({ host: this, eventName: 'column-visibility-change', defaultValue: {}, initialControlledValue: undefined });
@@ -1193,16 +1190,16 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   @property({ attribute: false }) pager?: (scope: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }) => unknown;
   @state() private _hasSlotColHeader = false;
   @queryAssignedElements({ slot: 'colHeader', flatten: true }) private _slotColHeaderElements!: Element[];
-  @property({ attribute: false }) colHeader?: (scope: { columnId: string; column: TableColumn<any, unknown>; label: string }) => unknown;
+  @property({ attribute: false }) colHeader?: (scope: { columnId: string; column: TableColumn<any, any, unknown>; label: string }) => unknown;
   @state() private _hasSlotFilter = false;
   @queryAssignedElements({ slot: 'filter', flatten: true }) private _slotFilterElements!: Element[];
   @property({ attribute: false }) filter?: (scope: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => unknown;
   @state() private _hasSlotCell = false;
   @queryAssignedElements({ slot: 'cell', flatten: true }) private _slotCellElements!: Element[];
-  @property({ attribute: false }) cell?: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }) => unknown;
+  @property({ attribute: false }) cell?: (scope: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any }) => unknown;
   @state() private _hasSlotEditor = false;
   @queryAssignedElements({ slot: 'editor', flatten: true }) private _slotEditorElements!: Element[];
-  @property({ attribute: false }) editor?: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
+  @property({ attribute: false }) editor?: (scope: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
   }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }) => unknown;
   // Phase 79 Plan 08 (R4) contract for 79-09: the record intake for
@@ -1219,9 +1216,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     label: string;
     visible: boolean;
     hideable: boolean;
-  }>; toggleColumn: (columnId: string) => void }) => unknown; 'groupBar'?: (scope: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; labels: DataTableLabels }) => unknown; 'selectAll'?: (scope: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }) => unknown; 'placeholder'?: (scope: { index: number; columnId: string }) => unknown; 'selectCell'?: (scope: { row: any; checked: boolean; toggle: (event: any) => void }) => unknown; 'detail'?: (scope: { row: any }) => unknown; 'pager'?: (scope: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }) => unknown; 'colHeader'?: (scope: { columnId: string; column: TableColumn<any, unknown>; label: string }) => unknown; 'filter'?: (scope: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => unknown; 'cell'?: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }) => unknown; 'editor'?: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
+  }>; toggleColumn: (columnId: string) => void }) => unknown; 'groupBar'?: (scope: { grouping: string[]; groupableColumns: DataTableGroupableColumn[]; applyGrouping: (cols: string[]) => void; clearGrouping: () => void; labels: DataTableLabels }) => unknown; 'selectAll'?: (scope: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }) => unknown; 'placeholder'?: (scope: { index: number; columnId: string }) => unknown; 'selectCell'?: (scope: { row: any; checked: boolean; toggle: (event: any) => void }) => unknown; 'detail'?: (scope: { row: any }) => unknown; 'pager'?: (scope: { pageIndex: number; pageCount: number; pageSize: number; pageSizeOptions: number[]; canPrev: boolean; canNext: boolean; prev: () => void; next: () => void; setPage: (index: number) => void; setPageSize: (size: number) => void }) => unknown; 'colHeader'?: (scope: { columnId: string; column: TableColumn<any, any, unknown>; label: string }) => unknown; 'filter'?: (scope: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => unknown; 'cell'?: (scope: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any }) => unknown; 'editor'?: (scope: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }) => unknown; [key: `colHeader-${string}`]: (scope: { columnId: string; column: TableColumn<any, unknown>; label: string }) => unknown; [key: `filter-${string}`]: (scope: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => unknown; [key: `cell-${string}`]: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any }) => unknown; [key: `editor-${string}`]: (scope: { columnId: string; column: TableColumn<any, unknown>; row: any; value: any; commit: (value: any, options?: {
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }) => unknown; [key: `colHeader-${string}`]: (scope: { columnId: string; column: TableColumn<any, any, unknown>; label: string }) => unknown; [key: `filter-${string}`]: (scope: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => unknown; [key: `cell-${string}`]: (scope: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any }) => unknown; [key: `editor-${string}`]: (scope: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
   }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }) => unknown; } & Record<string, (scope: any) => unknown>;
 
@@ -1526,7 +1523,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     // a one-way `:data`) has a base array to whole-array-replace. currentData() then sources
     // the bound prop when controlled, this fallback otherwise.
     this._dataDefault.value = this.data || [];
-    // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE createTable
+    // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE constructTable
     // reads currentState() below, so the first row model table-core builds is already correctly
     // ordered (getVisibleCells() returns [left-pinned, center, right-pinned]) rather than
     // re-ordering a render later. Covers the `:columns` config-array form, which is available
@@ -1538,7 +1535,15 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     this.lastColumnSig = this.columnSetSignature(cols0);
     this.accessorChanged(cols0);
     this.rulesChanged(null);
-    this.table = createTable({
+    this.table = constructTable({
+      // The feature set (helpers/tableFeatures.ts): every feature DataTable uses, the row models
+      // — the held filtered/sorted wrappers among them, ALWAYS (see holdCtrl's declaration) — and
+      // the filter / sort / aggregation registries. Built per instance (the held wrappers close
+      // over this instance's hold controller).
+      features: buildTableFeatures({
+        filtered: this.heldFilteredRowModel,
+        sorted: this.heldSortedRowModel
+      }),
       // Plain value (NOT a `get data()` getter): an object-literal getter rebinds
       // `this` to the options object, and the Angular/Lit emitters resolve $props via
       // `this.data` — so `get data() { return $props.data }` lowers to `this.data`
@@ -1550,18 +1555,12 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       data: this.feedData(),
       columns: cols0,
       state: this.currentState(),
-      getCoreRowModel: getCoreRowModel(),
-      // Held view: the wrapped factories, ALWAYS (see holdCtrl's declaration).
-      getSortedRowModel: this.heldSortedRowModel,
-      getFilteredRowModel: this.heldFilteredRowModel,
-      getPaginationRowModel: getPaginationRowModel(),
-      // Expandable rows (phase 50, D-04): the expanded row model is supplied UNCONDITIONALLY
+      // Expandable rows (phase 50, D-04): the expanded row model is registered UNCONDITIONALLY
       // (mirrors the other models) — inert when `expanded` is empty + no getSubRows
       // (byte-identical-off, req-10). getSubRows is the TABLE-level child accessor (NOT a
       // ColumnDef field). getRowCanExpand makes EVERY row expandable for the #detail seam
       // (no subRows to gate on); when getSubRows IS supplied, leave it undefined so the
       // default `!!subRows.length` rule applies (only parents with children expand).
-      getExpandedRowModel: getExpandedRowModel(),
       getSubRows: (this.getSubRows || undefined) as any,
       // Row identity (quick 260925-rew) — see rowIdOption(). Re-passed on re-feed like the
       // other row-model fns.
@@ -1578,22 +1577,14 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       // filter mutation triggers an auto-reset there); explicit expandAll/collapseAll/toggle verbs
       // are unaffected (they fire regardless of this flag).
       autoResetExpanded: false,
-      // Grouping (phase 50 reqs 4-7, D-04/D-05): the grouped row model is supplied
+      // Grouping (phase 50 reqs 4-7, D-04/D-05): the grouped row model is registered
       // UNCONDITIONALLY (mirrors the expand model) — inert when `grouping` is empty
       // (byte-identical-off, req-10). When `grouping` is a non-empty ordered key list,
       // table-core FLATTENS group-header rows (carrying getIsGrouped()/subRows) and their
       // members into getRowModel().rows, so they ride the SAME D-04 <template r-for> seam (no
       // nested r-for — Pitfall 1). Group rows are expandable via the EXISTING expanded model
       // (getRowCanExpand default `!!subRows.length`), so collapsing a group hides its subtree.
-      getGroupedRowModel: getGroupedRowModel(),
       onGroupingChange: this.onGroupingChangeCb,
-      // Faceted filtering (phase 50 reqs 8-9, D-03): the 3 faceted models are supplied
-      // UNCONDITIONALLY (mirrors the expand/group models) — INERT until a consumer reads a
-      // column facet (the getFaceted* verbs / #filter slot), so byte-identical-off holds (req-10).
-      // The default getFacetedUniqueValues/getFacetedMinMaxValues impls are cross-filtered (D-03).
-      getFacetedRowModel: getFacetedRowModel(),
-      getFacetedUniqueValues: makeFacetedUniqueValues(),
-      getFacetedMinMaxValues: makeFacetedMinMaxValues(),
       // Server-side hook (req-6): when `manual` is set, table-core trusts the consumer's
       // rows verbatim (no client-side filter/sort/paginate) and only emits the change
       // events so the consumer can fetch the next page/filtered slice.
@@ -1625,21 +1616,17 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       onColumnSizingChange: this.onColumnSizingChangeCb,
       onColumnOrderChange: this.onColumnOrderChangeCb,
       onColumnPinningChange: this.onColumnPinningChangeCb,
-      onColumnSizingInfoChange: this.onColumnSizingInfoChangeCb,
+      // table-core 9 names the resize-gesture slice `columnResizing` (v8: columnSizingInfo).
+      onColumnResizingChange: this.onColumnSizingInfoChangeCb,
       // Resize mode: 'onChange' so the bound columnSizing model updates live during the
       // drag (the behavioral width-delta assertion observes the in-progress width). Column
       // resizing is enabled at the table level; per-column opt-out is via the ColumnDef.
       columnResizeMode: 'onChange',
       enableColumnResizing: true,
-      renderFallbackValue: null,
-      // table-core's RESOLVED options type (TableOptionsResolved) requires a global
-      // onStateChange + renderFallbackValue; we drive state via the per-slice on<Slice>Change
-      // callbacks above, so the global hook is a no-op. Present so the createTable() argument
-      // satisfies the strict bundled-leaf tsc (deferred-items strict-tsc #2 close).
-      onStateChange: () => {}
+      renderFallbackValue: null
     });
-    // Page index (final review #1). table-core's autoResetPageIndex (on by default unless
-    // manualPagination) queues `table.resetPageIndex()` in a microtask whenever the core,
+    // Page index (final review #1). table-core's automatic page reset (on by default unless
+    // manualPagination) runs `table.autoResetPageIndex()` in a microtask whenever the core,
     // filtered, sorted or grouped memo recomputes — which includes every table write (new data)
     // and refreshView()'s state copy — so a write on page 2 jumped back to page 1 and left the
     // active cell on another record. The page reset is explicit instead: reFeed returns to page 1
@@ -1651,16 +1638,12 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     // is a re-render tick that several React/Solid paths have come to rely on (measured: B23/WR-01
     // relocated-row focus, the column-virtual window, header tab stop, editor focus return all
     // regress without it — the focus polls run before the framework commits the re-sorted rows).
-    // So it is kept, but it re-writes the CURRENT page (table-core's fed state — fresh on every
-    // target, and already page 1 after an explicit reset) instead of turning to page 1.
-    this.table.resetPageIndex = () => {
-      if (!this.table) return;
-      const pg = this.table.getState().pagination;
-      this.writePagination({
-        pageIndex: pg.pageIndex,
-        pageSize: pg.pageSize
-      });
-    };
+    // So installPageResetGuard (helpers/pageResetGuard.ts) replaces it with one that re-writes the
+    // CURRENT page (table-core's fed state — fresh on every target, and already page 1 after an
+    // explicit reset), page 0 included, instead of turning to page 1.
+    installPageResetGuard(this.table, (pg: any) => {
+      if (this.table) this.writePagination(pg);
+    });
     // Held view: seed the sort/filter references the table was built with, so the first reFeed
     // (often the first write's own data re-feed) does not misread them as a view change and
     // release a just-captured hold.
@@ -1733,7 +1716,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       // pagination.pageIndex (controlled) and shrinks the data (filter / replace) so there are
       // fewer pages, the body renders blank ("Page 6 of 3" with Next disabled). Read table-core's
       // LIVE post-re-derive state: getPageCount() is the fresh count (now correct under `manual`
-      // too, #2) and getState().pagination is the just-fed state. Funnel the correction through
+      // too, #2) and atoms.pagination is the just-fed state. Funnel the correction through
       // writePagination (the single-emit + two-way-model funnel) so the consumer's controlled
       // pagination prop converges to the last valid page (page-change carries { pageIndex, pageSize }).
       //   • pc > 0 skips the manual-WITHOUT-count case (getPageCount() === -1) — never clamp toward
@@ -1742,12 +1725,12 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       //     the clamp back through the pagination prop, the re-feed re-enters here with
       //     pageIndex === pc - 1, so `pageIndex > pc - 1` is false → no re-emit; a consumer that
       //     ignores the event triggers no further re-feed, so it stays a single emit either way.
-      //   • table-core's auto page reset no longer turns the page (table.resetPageIndex is
-      //     overridden after createTable): the sort/filter/grouping page reset is explicit (reFeed),
-      //     and a table write, refreshView() or an external swap never turns the page. This
+      //   • table-core's auto page reset no longer turns the page (table.autoResetPageIndex is
+      //     overridden after constructTable — installPageResetGuard): the sort/filter/grouping
+      //     page reset is explicit (reFeed), and a table write, refreshView() or an external swap never turns the page. This
       //     clamp therefore only fires on a genuine overflow — if the index is already valid we stay silent (uncontrolled self-heals too,
       //     writing paginationDefault).
-      const pgState = this.table.getState().pagination;
+      const pgState = this.table.atoms.pagination.get();
       const pc = this.table.getPageCount();
       if (pc > 0 && pgState.pageIndex > pc - 1) {
         this.writePagination({
@@ -2423,10 +2406,10 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 
   // ── Held view (`holdView`) ─────────────────────────────────────────────────────────────
   // ONE hold controller per instance (helpers/heldView.ts) and the two wrapped row-model
-  // factories built ONCE from it, so createTable and every reFeed setOptions pass the SAME
-  // function references (a fresh wrapper per re-feed would rebuild table-core's memoized
-  // stage). Both wrapped factories are passed ALWAYS — not only while holding — because the
-  // sort-mismatch count is only correct when wrapSorted observes the live sort. While the
+  // factories built ONCE from it, registered in the table's feature set at constructTable time
+  // (table-core 9 reads row-model slots once per instance). Both wrapped factories are
+  // registered ALWAYS — not only while holding — because the sort-mismatch count is only
+  // correct when wrapSorted observes the live sort. While the
   // controller is not holding, the wrappers return the base model unchanged (same identity),
   // so a table without `holdView` is behaviour-identical. Top-level `const`s: React lowers each
   // to a `useMemo(..., [])` (one instance per component). NOT `let`: React hoists a `let` to
@@ -2434,9 +2417,9 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // `.current`, so `let heldX = holdCtrl.wrapX(...)` would call `wrapX` on the ref object.
   holdCtrl = createHoldController();
 
-  heldFilteredRowModel = this.holdCtrl.wrapFiltered(getFilteredRowModel());
+  heldFilteredRowModel = this.holdCtrl.wrapFiltered(createFilteredRowModel());
 
-  heldSortedRowModel = this.holdCtrl.wrapSorted(getSortedRowModel());
+  heldSortedRowModel = this.holdCtrl.wrapSorted(createSortedRowModel());
 
   // Set when the view was re-derived (a sort/filter change, refreshView()) and by writeData on
   // every table write; consumed by the active-cell follow (Task 5). Plain `let`s, NOT $data —
@@ -2468,7 +2451,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 
   holdFallbackWarned = false;
 
-  // The grouping reference fed last time (a change returns to page 1 — see table.resetPageIndex).
+  // The grouping reference fed last time (a change returns to page 1 — see installPageResetGuard).
   lastPageGrouping: unknown = null;
 
   // The column-set signature fed last time (see columnSetSignature / reFeed).
@@ -2765,7 +2748,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // All NINE slices are wired (each ?? its own $data.<slice>Default). table-core reads
   // this whole object as `state`. Return type annotated `any`: the inferred object-literal
   // type does not structurally match table-core's `Partial<TableState>` under the strict
-  // bundled-leaf tsc (the columnSizingInfo/pagination shapes widen to Record) — the
+  // bundled-leaf tsc (the columnResizing/pagination shapes widen to Record) — the
   // runtime shape is correct; `any` sidesteps the over-strict structural check (the
   // deferred-items strict-tsc #2 / leaf-output-strict-typecheck close).
   currentState = (): any => ({
@@ -2792,15 +2775,13 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   columnSizing: this.columnSizing != null ? this.columnSizing : this._columnSizingDefault.value,
   columnOrder: this.columnOrder != null ? this.columnOrder : this._columnOrderDefault.value,
   columnPinning: this.effectiveColumnPinning(),
-  // columnSizingInfo: table-core's transient resize-gesture state. We pass an
-  // EXPLICIT `state` object, so table-core does NOT fill its own defaults — and
-  // `column.getIsResizing()` / `getResizeHandler()` read
-  // `getState().columnSizingInfo.isResizingColumn`, which THROWS if the key is
-  // absent. Seed the default shape (matches table-core's
-  // getDefaultColumnSizingInfoState) so the resize-chrome predicates are safe on
-  // every render. Not a two-way model slice (transient gesture state, not consumer
-  // state) — held in $data.columnSizingInfo and reset by table-core mid-drag.
-  columnSizingInfo: this._columnSizingInfo.value
+  // columnResizing: table-core 9's transient resize-gesture slice (v8 called it
+  // columnSizingInfo; same shape). Fed explicitly with the default shape (matches
+  // table-core's getDefaultColumnResizingState) so `column.getIsResizing()` /
+  // `getResizeHandler()` always read a well-formed gesture. Not a two-way model slice
+  // (transient gesture state, not consumer state) — held in $data.columnSizingInfo (internal
+  // name kept) and written by table-core mid-drag through onColumnResizingChange.
+  columnResizing: this._columnSizingInfo.value
 });
 
   // The live row data (Phase 51 req-4): the bound `data` prop when controlled, else the
@@ -3072,7 +3053,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // "__"). Injected AFTER the select column (so order is [select, expander, ...userCols]).
   EXPANDER_COL_ID = '__rdt_expander';
 
-  // The table-core ColumnDef set actually fed to createTable / setOptions: the resolved
+  // The table-core ColumnDef set actually fed to constructTable / setOptions: the resolved
   // user columns, PLUS a LEADING checkbox column when selectionMode is 'single' OR
   // 'multiple' (D-04). The select column carries enableSorting/enableColumnFilter:false
   // and an isSelectColumn marker the template uses to render checkbox chrome (NOT an
@@ -3266,14 +3247,14 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 };
 
   // ── columnVisibility slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──
-  // table-core hands VisibilityState = { [columnId]: boolean }; write a FRESH object (never
+  // table-core hands ColumnVisibilityState = { [columnId]: boolean }; write a FRESH object (never
   // in-place key-set) + fire `visibility-change` REGARDLESS of binding.
   writeColumnVisibility = (next: any) => {
   if (this.programmatic) return;
   this.programmatic++;
   this._columnVisibilityDefault.value = next;
   this._columnVisibilityControllable.write(next);
-  this.dispatchEvent(new CustomEvent<VisibilityState>("visibility-change", {
+  this.dispatchEvent(new CustomEvent<ColumnVisibilityState>("visibility-change", {
     detail: next,
     bubbles: false,
     composed: false
@@ -3522,8 +3503,8 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // `table`.
   refreshRowModel: any = null;
 
-  // PER-SLICE callbacks hoisted to top-level consts (NOT inlined in createTable) so the
-  // re-feed $watch can re-pass them on every setOptions. On React the createTable
+  // PER-SLICE callbacks hoisted to top-level consts (NOT inlined in constructTable) so the
+  // re-feed $watch can re-pass them on every setOptions. On React the constructTable
   // callbacks would otherwise capture the MOUNT-render's currentState() closure (table
   // instance is built once in $onMount); table-core's setOptions keeps the prior
   // callbacks unless new ones are supplied, so a stale callback applied each updater
@@ -3608,12 +3589,13 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   this.writeColumnPinning(applyUpdater(updater, this.currentState().columnPinning));
 };
 
-  // columnSizingInfo is the ONLY slice table-core drives as a rapid, multi-call gesture: a resize
+  // columnResizing (held internally as $data.columnSizingInfo, v8's name for the slice) is the
+  // ONLY slice table-core drives as a rapid, multi-call gesture: a resize
   // drag fires this updater once on pointerdown (seeding startOffset/startSize/isResizingColumn)
   // and then again on EVERY mousemove, each call reading the values the previous one wrote.
   //
   // That read-your-own-last-write requirement is what makes a plain `$data` read wrong here on
-  // React. These callbacks are handed to createTable in $onMount, so on React the closure binds a
+  // React. These callbacks are handed to constructTable in $onMount, so on React the closure binds a
   // MOUNT-TIME `$data.columnSizingInfo` and never sees its own writes. Measured on the shipped
   // leaf (quick 260909, instrumented build): pointerdown correctly wrote
   // `{ startOffset: 163, isResizingColumn: 'col0' }`, and then every single mousemove still saw
@@ -3624,7 +3606,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // `test.fixme`'d on React as a presumed harness limitation (87-05 Task 3) — a real CDP drag
   // with intermediate steps fails there too, which is what proved it a product bug.
   //
-  // Why not just read `currentState().columnSizingInfo` like the eleven siblings above: that
+  // Why not just read `currentState().columnResizing` like the eleven siblings above: that
   // idiom relies on the re-feed $watch re-passing fresh callbacks into setOptions, and that watch
   // fires on data/column changes — NOT on every render, and never mid-gesture. It is sufficient
   // for one-shot updaters (a sort toggle, a selection click) and insufficient here, where
@@ -3818,11 +3800,11 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // declared there instead (see the comment beside windowedHeaderRow()/windowedColSpan()).
   // windowSource(): the rows fed to the virtualizer AND held in $data.rows — the windowing.rzts
   // host-contract source. When virtual, the FULL filtered+sorted PRE-PAGINATION model
-  // (A2-verified table.getPrePaginationRowModel()) so windowing REPLACES client pagination (req-9);
+  // (A2-verified table.getPrePaginatedRowModel()) so windowing REPLACES client pagination (req-9);
   // else the normal (paginated) row model — the non-virtual path is byte-unchanged.
   windowSource = () => {
   if (!this.table) return [];
-  if (this.rowsWindowed()) return this.table.getPrePaginationRowModel().rows;
+  if (this.rowsWindowed()) return this.table.getPrePaginatedRowModel().rows;
   return this.table.getRowModel().rows;
 };
 
@@ -4998,7 +4980,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   const st0 = this.currentState();
   this.syncHoldActive(st0);
   let st = st0;
-  // Page reset (table-core's auto reset no longer turns the page — see table.resetPageIndex): a sort / filter / grouping change
+  // Page reset (table-core's auto reset no longer turns the page — see installPageResetGuard): a sort / filter / grouping change
   // returns to page 1. The first page is fed to table-core in THIS re-feed (a fresh state
   // object), so the re-derive — and the active-cell follow, which resolves against the current
   // page — already sees page 1; writePagination (after the refresh, below) carries it to the
@@ -5073,21 +5055,17 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     data: fieldChanged ? this.feedData().slice() : this.feedData(),
     columns: cols,
     state: st,
-    // Held view: the SAME wrapped factory references every re-feed (see holdCtrl).
-    getFilteredRowModel: this.heldFilteredRowModel,
-    getSortedRowModel: this.heldSortedRowModel,
     enableRowSelection: this.rowSelectionOption(),
     enableMultiRowSelection: this.selectionMode === 'multiple',
     // Re-pass the server-side page-count sources (#2) so a RUNTIME rowCount/pageCount change
     // takes effect: setOptions REPLACES via `...prev`, which holds the value captured at
-    // createTable time, so an omitted key would freeze the mount-time count. The re-feed
+    // constructTable time, so an omitted key would freeze the mount-time count. The re-feed
     // $watch keys on both props below.
     rowCount: this.rowCount ?? undefined,
     pageCount: this.pageCount ?? undefined,
-    // Re-pass the expand model fns + callback (Pitfall 4 — virtual-core/table-core's
-    // setOptions REPLACES, so an omitted fn would drop the model on re-feed; on React the
-    // onExpandedChange callback must re-capture fresh currentState each cycle, F6).
-    getExpandedRowModel: getExpandedRowModel(),
+    // Re-pass the expand accessors + callback (setOptions REPLACES via `...prev`; on React the
+    // onExpandedChange callback must re-capture fresh currentState each cycle, F6). The row
+    // models themselves live in the instance's feature set (buildTableFeatures), not here.
     getSubRows: (this.getSubRows || undefined) as any,
     // Row identity (quick 260925-rew) — see rowIdOption(). Re-passed on re-feed like the
     // other row-model fns.
@@ -5104,17 +5082,9 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     // filter mutation triggers an auto-reset there); explicit expandAll/collapseAll/toggle verbs
     // are unaffected (they fire regardless of this flag).
     autoResetExpanded: false,
-    // Re-pass the grouped row model + callback (Pitfall 4 — setOptions REPLACES, so an
-    // omitted fn would drop the model on re-feed; on React onGroupingChange must re-capture
-    // fresh currentState each cycle, F6).
-    getGroupedRowModel: getGroupedRowModel(),
+    // Re-pass the grouping callback (on React onGroupingChange must re-capture fresh
+    // currentState each cycle, F6).
     onGroupingChange: this.onGroupingChangeCb,
-    // Re-pass the 3 faceted models (Pitfall 4 — setOptions REPLACES, so an omitted fn would
-    // drop the model on re-feed; on React the faceted closures must re-capture so exposed
-    // unique values + min/max update when an upstream filter changes, F6 / req-8 cross-filter).
-    getFacetedRowModel: getFacetedRowModel(),
-    getFacetedUniqueValues: makeFacetedUniqueValues(),
-    getFacetedMinMaxValues: makeFacetedMinMaxValues(),
     // Re-pass the per-slice callbacks so React captures fresh currentState each cycle
     // (table-core keeps the prior callbacks otherwise → mount-time stale closure, F6).
     onSortingChange: this.onSortingChangeCb,
@@ -5126,7 +5096,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
     onColumnSizingChange: this.onColumnSizingChangeCb,
     onColumnOrderChange: this.onColumnOrderChangeCb,
     onColumnPinningChange: this.onColumnPinningChangeCb,
-    onColumnSizingInfoChange: this.onColumnSizingInfoChangeCb
+    onColumnResizingChange: this.onColumnSizingInfoChangeCb
   }));
   if (this.refreshRowModel) this.refreshRowModel();
   if (pageReset) this.writePaginationSoon(pageReset);
@@ -5527,13 +5497,13 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // Read the live pagination state off table-core (post-mount) with a currentState()
   // fallback (pre-mount / SSR). All string-safe (no bound booleans).
   pageIndex = () => {
-  if (this.tick() >= 0 && this.table) return this.table.getState().pagination.pageIndex;
+  if (this.tick() >= 0 && this.table) return this.table.atoms.pagination.get().pageIndex;
   const p = this.currentState().pagination;
   return p && p.pageIndex != null ? p.pageIndex : 0;
 };
 
   pageSize = () => {
-  if (this.tick() >= 0 && this.table) return this.table.getState().pagination.pageSize;
+  if (this.tick() >= 0 && this.table) return this.table.atoms.pagination.get().pageSize;
   const p = this.currentState().pagination;
   return p && p.pageSize != null ? p.pageSize : 10;
 };
@@ -5703,8 +5673,9 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 
   cellIsAggregated = (cellCtx: any) => !!(this.tick() >= 0 && cellCtx && cellCtx.getIsAggregated && cellCtx.getIsAggregated());
 
-  // cellIsPlaceholder: VERIFIED against @tanstack/table-core@8.21.3 (ColumnGrouping.js:120-121,
-  // quick 260906-afh premise correction). A placeholder cell is a cell IN A GROUPING COLUMN
+  // cellIsPlaceholder: VERIFIED against @tanstack/table-core@9.3.1 (columnGroupingFeature.utils.js
+  // cell_getIsPlaceholder; same rule as 8.21.3's ColumnGrouping.js:120-121, quick 260906-afh premise
+  // correction). A placeholder cell is a cell IN A GROUPING COLUMN
   // that is NOT the row's OWN grouping column — `!cell.getIsGrouped() && column.getIsGrouped()`.
   // That is true both on a group-header row (for every OTHER grouping column) and on every leaf
   // row (for every grouping column) — it is NOT "never true on a group-header row" and it is NOT
@@ -5723,9 +5694,9 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // count shown in the header, e.g. "North (40)"). row.subRows is the IMMEDIATE members — for
   // MULTI-LEVEL grouping those are sub-GROUPS, not records, so "North" with 2 categories / 40
   // records would show "North (2)" off subRows alone. row.getLeafRows() is table-core's
-  // `flattenBy(row.subRows, d => d.subRows)` (ColumnGrouping.js / utils.js, verified against
-  // @tanstack/table-core@8.21.3) — it pushes EVERY node it walks, INCLUDING intermediate group
-  // nodes, so under multi-level grouping it over-counts by exactly the number of sub-group
+  // `flattenBy(row.subRows, d => d.subRows)` (coreRowsFeature.utils.js row_getLeafRows / utils.js,
+  // verified against @tanstack/table-core@9.3.1; unchanged from 8.21.3) — it pushes EVERY node
+  // it walks, INCLUDING intermediate group nodes, so under multi-level grouping it over-counts by exactly the number of sub-group
   // nodes between the row and its true leaves (C4, quick 260906-cvo: North with 2 city
   // sub-groups + 3 records reported 5, not 3). `row.getIsGrouped()` is `!!row.groupingColumnId`
   // — precisely the predicate that separates a group node from a real record — so filter the
@@ -5835,7 +5806,9 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // `!!`-coerced booleans (the listbox aria lesson — never a bound rozieAttr string).
   isAllRowsSelected = () => !!(this.tick() >= 0 && this.table && this.table.getIsAllRowsSelected());
 
-  isSomeRowsSelected = () => !!(this.tick() >= 0 && this.table && this.table.getIsSomeRowsSelected());
+  // Some-but-not-all (the checkbox's `indeterminate`). table-core 9's getIsSomeRowsSelected() is
+  // "at least one", true when all are selected too, so exclude the all-selected case here.
+  isSomeRowsSelected = () => !!(this.tick() >= 0 && this.table && this.table.getIsSomeRowsSelected() && !this.table.getIsAllRowsSelected());
 
   onToggleAllRows = (evt: any) => {
   if (!this.table) return;
@@ -5921,7 +5894,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   if (this.table) this.table.resetSorting(true);
 };
 
-  getColumnDefs: () => ColumnDef<any, any>[] = () => this.columnDefs();
+  getColumnDefs: () => ColumnDef<any, any, any>[] = () => this.columnDefs();
 
   // selection verbs (req-7) — drive table-core so the onRowSelectionChange funnel
   // emits the fresh state + selection-change.
@@ -6070,7 +6043,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 
   // ── C1 (phase 63 wave-6) absolute-index bridge ─────────────────────────────────────────
   // The PUBLIC active-cell rowIndex (focusCell/getActiveCell/active-cell-change) is the ABSOLUTE
-  // display-order position in getPrePaginationRowModel().rows (filter+sort+expand applied, BEFORE
+  // display-order position in getPrePaginatedRowModel().rows (filter+sort+expand applied, BEFORE
   // pagination/windowing), in BOTH paginated and virtual modes — reversing the old page-relative
   // paginated meaning. INTERNALLY $data.activeRow stays PAGE-RELATIVE in the non-virtual paginated
   // body (the data-row markers + the nav math index the page slice) and FULL-MODEL in virtual mode
@@ -6138,7 +6111,7 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
   // non-virtual paginated body $data.rows is only the page slice, so read the live model.
   prePaginationRowCount = () => {
   if (!this.table || this.rowsWindowed()) return this.bodyRowCount();
-  const pm = this.table.getPrePaginationRowModel();
+  const pm = this.table.getPrePaginatedRowModel();
   return pm && pm.rows ? pm.rows.length : this.bodyRowCount();
 };
 
@@ -10648,11 +10621,11 @@ ${!!this._invalidMsg.value ? html`<div class="rdt-sr-live" role="status" aria-li
 };
 
   // focusCell(rowIndex, colIndex) — move + focus the active cell. C1 (phase 63 wave-6): rowIndex
-  // is the ABSOLUTE display-order position in getPrePaginationRowModel().rows (filter+sort+expand
+  // is the ABSOLUTE display-order position in getPrePaginatedRowModel().rows (filter+sort+expand
   // applied, BEFORE pagination/windowing), in BOTH paginated and virtual modes — REVERSING the old
   // page-relative-when-paginated meaning. Args are COERCED to integers and CLAMPED before the
   // data-* selector is built (T-49-01/T-63-06-01: never interpolate a raw consumer string; clamp
-  // the abs index into getPrePaginationRowModel bounds). The active-cell-change payload + getActiveCell
+  // the abs index into getPrePaginatedRowModel bounds). The active-cell-change payload + getActiveCell
   // speak the SAME absolute language (toAbsRow).
   focusCell: (rowIndex: number, colIndex: number) => void = (rowIndex: any, colIndex: any) => {
   // B16: isGrid()-gate the verb. In 'table' mode there is no roving active cell, so focusCell

@@ -10,13 +10,13 @@ import {
   ruleSwapIsViewChange,
 } from '../src/helpers/columnDefUtils'
 import {
-  createTable,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
+  constructTable,
+  createFilteredRowModel,
+  createSortedRowModel,
   filterFns,
-  sortingFns,
+  sortFns,
 } from '@tanstack/table-core'
+import { buildTableFeatures } from '../src/helpers/tableFeatures'
 import {
   FILTER_FN_NAMES,
   SORTING_FN_NAMES,
@@ -32,16 +32,14 @@ const data = [
 ]
 
 function build(columns: any[], state: any = {}) {
-  return createTable<any>({
+  const table: any = constructTable({
+    features: buildTableFeatures({ filtered: createFilteredRowModel(), sorted: createSortedRowModel() }),
     data,
     columns,
     state,
-    onStateChange: () => {},
     renderFallbackValue: null,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   } as any)
+  return table
 }
 
 const filteredIds = (columns: any[], columnFilters: any[]) =>
@@ -53,7 +51,13 @@ const sortedRows = (columns: any[], sorting: any[]) =>
 describe('columnRuleUtils', () => {
   it('name lists match table-core', () => {
     expect([...FILTER_FN_NAMES].sort()).toEqual(Object.keys(filterFns).sort())
-    expect([...SORTING_FN_NAMES].sort()).toEqual(Object.keys(sortingFns).sort())
+    expect([...SORTING_FN_NAMES].sort()).toEqual(Object.keys(sortFns).sort())
+  })
+
+  it('emits the v9 ColumnDef key sortFn for the public sortingFn', () => {
+    const keys: any = columnRuleKeys({ sortingFn: 'text' }, 't')
+    expect(keys).toEqual({ sortFn: 'text' })
+    expect('sortingFn' in keys).toBe(false)
   })
 
   it('null leaves no key', () => {

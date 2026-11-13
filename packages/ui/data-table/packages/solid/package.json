@@ -52,7 +52,7 @@
   },
   "peerDependencies": {
     "solid-js": "^1.8",
-    "@tanstack/table-core": "^8.21",
+    "@tanstack/table-core": "^9.3",
     "@tanstack/virtual-core": "^3",
     "@rozie-ui/popover-solid": "^0.1.0 || ^0.2.0 || ^0.3.0"
   },

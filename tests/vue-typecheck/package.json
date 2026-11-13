@@ -15,7 +15,7 @@
     "@rozie-ui/data-table-vue": "workspace:*",
     "@rozie-ui/select-vue": "workspace:*",
     "@rozie-ui/sortable-list-vue": "workspace:*",
-    "@tanstack/table-core": "^8.21",
+    "@tanstack/table-core": "^9.3",
     "@tanstack/virtual-core": "^3",
     "@types/sortablejs": "^1.15",
     "sortablejs": "^1.15",

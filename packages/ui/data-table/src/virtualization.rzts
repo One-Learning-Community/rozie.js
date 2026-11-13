@@ -166,11 +166,11 @@ const windowedCells = (row) => {
 
 // windowSource(): the rows fed to the virtualizer AND held in $data.rows — the windowing.rzts
 // host-contract source. When virtual, the FULL filtered+sorted PRE-PAGINATION model
-// (A2-verified table.getPrePaginationRowModel()) so windowing REPLACES client pagination (req-9);
+// (A2-verified table.getPrePaginatedRowModel()) so windowing REPLACES client pagination (req-9);
 // else the normal (paginated) row model — the non-virtual path is byte-unchanged.
 const windowSource = () => {
   if (!table) return []
-  if (rowsWindowed()) return table.getPrePaginationRowModel().rows
+  if (rowsWindowed()) return table.getPrePaginatedRowModel().rows
   return table.getRowModel().rows
 }
 

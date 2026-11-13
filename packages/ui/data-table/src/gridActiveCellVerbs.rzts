@@ -43,11 +43,11 @@ const focusAbsCellWhenReady = (absRow, localRow, col) => {
 }
 
 // focusCell(rowIndex, colIndex) — move + focus the active cell. C1 (phase 63 wave-6): rowIndex
-// is the ABSOLUTE display-order position in getPrePaginationRowModel().rows (filter+sort+expand
+// is the ABSOLUTE display-order position in getPrePaginatedRowModel().rows (filter+sort+expand
 // applied, BEFORE pagination/windowing), in BOTH paginated and virtual modes — REVERSING the old
 // page-relative-when-paginated meaning. Args are COERCED to integers and CLAMPED before the
 // data-* selector is built (T-49-01/T-63-06-01: never interpolate a raw consumer string; clamp
-// the abs index into getPrePaginationRowModel bounds). The active-cell-change payload + getActiveCell
+// the abs index into getPrePaginatedRowModel bounds). The active-cell-change payload + getActiveCell
 // speak the SAME absolute language (toAbsRow).
 const focusCell = (rowIndex, colIndex) => {
   // B16: isGrid()-gate the verb. In 'table' mode there is no roving active cell, so focusCell

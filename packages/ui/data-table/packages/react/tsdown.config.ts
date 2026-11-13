@@ -24,7 +24,7 @@ export default defineConfig({
   // external so it is not inlined/duplicated into this leaf's bundle (an inlined
   // copy would defeat the peerDependency and double-load the primitive's own
   // module-scope state alongside any copy the consumer's app separately imports).
-  external: ['react', 'react-dom', '@rozie/runtime-react', '@rozie-ui/popover-react', '@tanstack/table-core', /\.css$/],
+  external: ['react', 'react-dom', '@rozie/runtime-react', '@rozie-ui/popover-react', /^@tanstack\/table-core(\/|$)/, /\.css$/],
   copy: [
     { from: 'src/DataTable.css', to: 'dist', flatten: true },
     { from: 'src/GroupBar.css', to: 'dist', flatten: true },

@@ -69,7 +69,7 @@
     "@lexical/list": "^0.48.0",
     "@lexical/rich-text": "^0.48.0",
     "@lexical/utils": "^0.48.0",
-    "@tanstack/table-core": "^8.21",
+    "@tanstack/table-core": "^9.3",
     "@tanstack/virtual-core": "^3",
     "@tiptap/core": "^3.23.5",
     "@tiptap/extension-bubble-menu": "3.23.5",

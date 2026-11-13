@@ -19,7 +19,16 @@ const focusables = (cellEl: any) => {
   return list.filter((n) => !n.disabled)
 }
 
-const applyUpdater = (updater: any, current: any) =>
-  (typeof updater === 'function' ? updater(current) : updater)
+// applyUpdater: resolve a table-core updater against the slice's current value. The write
+// funnels promise a FRESH value per write (writeFunnels.rzts), and some paths rely on a write
+// landing even when nothing changed (openEditorAtAbs re-asserting its page with setPage). table-core
+// 9's setStateSlice returns the identical `current` object for an update that changes nothing
+// (v8 built a new one), which the host frameworks see as no change at all — so an object or
+// array handed back unchanged is shallow-copied, as v8 effectively did.
+const applyUpdater = (updater: any, current: any) => {
+  const next = typeof updater === 'function' ? updater(current) : updater
+  if (next !== current || next == null || typeof next !== 'object') return next
+  return Array.isArray(next) ? next.slice() : { ...next }
+}
 
 export { clamp, focusables, applyUpdater }

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createTable,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-} from '@tanstack/table-core'
+import { constructTable, createFilteredRowModel, createSortedRowModel } from '@tanstack/table-core'
+import { buildTableFeatures } from '../src/helpers/tableFeatures'
 import { columnRuleKeys } from '../src/helpers/columnRuleUtils'
 import {
   CLEAN_VIEW_STATE,
@@ -24,7 +19,11 @@ const baseData = () => [
 
 function mk(data: any[], state: any = {}) {
   const ctrl = createHoldController()
-  const table = createTable<any>({
+  const table: any = constructTable({
+    features: buildTableFeatures({
+      filtered: ctrl.wrapFiltered(createFilteredRowModel()),
+      sorted: ctrl.wrapSorted(createSortedRowModel()),
+    }),
     data,
     columns: [
       { id: 't', accessorKey: 't' },
@@ -36,13 +35,8 @@ function mk(data: any[], state: any = {}) {
       pagination: { pageIndex: 0, pageSize: 10 },
       ...state,
     },
-    onStateChange: () => {},
     renderFallbackValue: null,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: ctrl.wrapFiltered(getFilteredRowModel()),
-    getSortedRowModel: ctrl.wrapSorted(getSortedRowModel()),
-    getPaginationRowModel: getPaginationRowModel(),
-  })
+  } as any)
   const write = (next: any[]) => {
     const prev = table.options.data
     ctrl.capture(table)
@@ -131,7 +125,7 @@ describe('heldView', () => {
     const { ctrl, table, write } = mk(baseData(), { pagination: { pageIndex: 0, pageSize: 1 } })
     ctrl.setActive(true)
     write(withRow(table.options.data, 0, { t: 'z' }))
-    expect(table.getPrePaginationRowModel().rows.map((r: any) => r.id)).toEqual(['0', '1'])
+    expect(table.getPrePaginatedRowModel().rows.map((r: any) => r.id)).toEqual(['0', '1'])
     expect(table.getPageCount()).toBe(2)
     expect(table.getRowModel().rows.map((r: any) => r.id)).toEqual(['0'])
   })

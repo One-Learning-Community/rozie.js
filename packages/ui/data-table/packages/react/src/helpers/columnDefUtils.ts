@@ -20,15 +20,21 @@ const isSafeKey = (k: any) => k !== '__proto__' && k !== 'constructor' && k !== 
 // is DEFENSIVELY WRAPPED (the runValidator precedent): a consumer fn runs per group, so a
 // throw is coerced to `undefined` and can never crash getGroupedRowModel (DoS guard).
 // Anything else → undefined (no aggregation; the cell renders as a placeholder).
+// table-core 9 takes a custom aggregation as an AggregationFnDef `{ aggregate(ctx) }` (a bare
+// function is not called). The public signature stays positional: the adapter passes
+// ctx.rows (the group's leaf rows) and ctx.subRows (its direct child rows) — the same two
+// arrays v8 passed.
 const wrapAggregationFn = (fn: any) => {
   if (typeof fn === 'string') return fn
   if (typeof fn !== 'function') return undefined
-  return (columnId: any, leafRows: any, childRows: any) => {
-    try {
-      return fn(columnId, leafRows, childRows)
-    } catch (err) {
-      return undefined
-    }
+  return {
+    aggregate: (ctx: any) => {
+      try {
+        return fn(ctx.columnId, ctx.rows, ctx.subRows ?? [])
+      } catch (err) {
+        return undefined
+      }
+    },
   }
 }
 
@@ -97,7 +103,7 @@ const ruleSwapIsViewChange = (prev: string[] | undefined, next: string[], column
 
 // ── B1 (quick 260906-afh) — nested group leaf def index ─────────────────────────────
 // LOOKUP-ONLY. This map is never fed to table-core (it does not replace/reshape the
-// columnDefs() array table-core consumes for createTable/setOptions — that stays
+// columnDefs() array table-core consumes for constructTable/setOptions — that stays
 // byte-identical); it exists purely so `defFor(colId)` (columnChrome.rzts) can resolve
 // a NESTED leaf's def (a `columns:` group child) in O(1), the same as a top-level leaf.
 //

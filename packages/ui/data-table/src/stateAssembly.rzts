@@ -128,7 +128,7 @@ const seedColumnPinning = (): void => {
 // All NINE slices are wired (each ?? its own $data.<slice>Default). table-core reads
 // this whole object as `state`. Return type annotated `any`: the inferred object-literal
 // type does not structurally match table-core's `Partial<TableState>` under the strict
-// bundled-leaf tsc (the columnSizingInfo/pagination shapes widen to Record) — the
+// bundled-leaf tsc (the columnResizing/pagination shapes widen to Record) — the
 // runtime shape is correct; `any` sidesteps the over-strict structural check (the
 // deferred-items strict-tsc #2 / leaf-output-strict-typecheck close).
 const currentState = (): any => ({
@@ -157,15 +157,13 @@ const currentState = (): any => ({
   columnSizing: $props.columnSizing != null ? $props.columnSizing : $data.columnSizingDefault,
   columnOrder: $props.columnOrder != null ? $props.columnOrder : $data.columnOrderDefault,
   columnPinning: effectiveColumnPinning(),
-  // columnSizingInfo: table-core's transient resize-gesture state. We pass an
-  // EXPLICIT `state` object, so table-core does NOT fill its own defaults — and
-  // `column.getIsResizing()` / `getResizeHandler()` read
-  // `getState().columnSizingInfo.isResizingColumn`, which THROWS if the key is
-  // absent. Seed the default shape (matches table-core's
-  // getDefaultColumnSizingInfoState) so the resize-chrome predicates are safe on
-  // every render. Not a two-way model slice (transient gesture state, not consumer
-  // state) — held in $data.columnSizingInfo and reset by table-core mid-drag.
-  columnSizingInfo: $data.columnSizingInfo,
+  // columnResizing: table-core 9's transient resize-gesture slice (v8 called it
+  // columnSizingInfo; same shape). Fed explicitly with the default shape (matches
+  // table-core's getDefaultColumnResizingState) so `column.getIsResizing()` /
+  // `getResizeHandler()` always read a well-formed gesture. Not a two-way model slice
+  // (transient gesture state, not consumer state) — held in $data.columnSizingInfo (internal
+  // name kept) and written by table-core mid-drag through onColumnResizingChange.
+  columnResizing: $data.columnSizingInfo,
 })
 
 // The live row data (Phase 51 req-4): the bound `data` prop when controlled, else the

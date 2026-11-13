@@ -21,7 +21,7 @@ export default defineConfig({
       external: [
         'vue',
         /^vue\//,
-        '@tanstack/table-core',
+        /^@tanstack\/table-core(\/|$)/,
         '@tanstack/virtual-core',
         '@rozie/runtime-vue',
       ],

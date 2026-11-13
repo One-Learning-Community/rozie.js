@@ -35,12 +35,12 @@ const globalFilterValue = () => {
 // Read the live pagination state off table-core (post-mount) with a currentState()
 // fallback (pre-mount / SSR). All string-safe (no bound booleans).
 const pageIndex = () => {
-  if (tick() >= 0 && table) return table.getState().pagination.pageIndex
+  if (tick() >= 0 && table) return table.atoms.pagination.get().pageIndex
   const p = currentState().pagination
   return p && p.pageIndex != null ? p.pageIndex : 0
 }
 const pageSize = () => {
-  if (tick() >= 0 && table) return table.getState().pagination.pageSize
+  if (tick() >= 0 && table) return table.atoms.pagination.get().pageSize
   const p = currentState().pagination
   return p && p.pageSize != null ? p.pageSize : 10
 }
@@ -184,8 +184,9 @@ const groupingActive = () => (tick() >= 0 && ((currentState().grouping || []).le
 // Art). A placeholder cell (neither) falls through to the #cell r-else and renders its empty value.
 const cellIsGrouped = (cellCtx) => !!(tick() >= 0 && cellCtx && cellCtx.getIsGrouped && cellCtx.getIsGrouped())
 const cellIsAggregated = (cellCtx) => !!(tick() >= 0 && cellCtx && cellCtx.getIsAggregated && cellCtx.getIsAggregated())
-// cellIsPlaceholder: VERIFIED against @tanstack/table-core@8.21.3 (ColumnGrouping.js:120-121,
-// quick 260906-afh premise correction). A placeholder cell is a cell IN A GROUPING COLUMN
+// cellIsPlaceholder: VERIFIED against @tanstack/table-core@9.3.1 (columnGroupingFeature.utils.js
+// cell_getIsPlaceholder; same rule as 8.21.3's ColumnGrouping.js:120-121, quick 260906-afh premise
+// correction). A placeholder cell is a cell IN A GROUPING COLUMN
 // that is NOT the row's OWN grouping column — `!cell.getIsGrouped() && column.getIsGrouped()`.
 // That is true both on a group-header row (for every OTHER grouping column) and on every leaf
 // row (for every grouping column) — it is NOT "never true on a group-header row" and it is NOT
@@ -203,9 +204,9 @@ const cellIsPlaceholder = (cellCtx) => !!(tick() >= 0 && cellCtx && cellCtx.getI
 // count shown in the header, e.g. "North (40)"). row.subRows is the IMMEDIATE members — for
 // MULTI-LEVEL grouping those are sub-GROUPS, not records, so "North" with 2 categories / 40
 // records would show "North (2)" off subRows alone. row.getLeafRows() is table-core's
-// `flattenBy(row.subRows, d => d.subRows)` (ColumnGrouping.js / utils.js, verified against
-// @tanstack/table-core@8.21.3) — it pushes EVERY node it walks, INCLUDING intermediate group
-// nodes, so under multi-level grouping it over-counts by exactly the number of sub-group
+// `flattenBy(row.subRows, d => d.subRows)` (coreRowsFeature.utils.js row_getLeafRows / utils.js,
+// verified against @tanstack/table-core@9.3.1; unchanged from 8.21.3) — it pushes EVERY node
+// it walks, INCLUDING intermediate group nodes, so under multi-level grouping it over-counts by exactly the number of sub-group
 // nodes between the row and its true leaves (C4, quick 260906-cvo: North with 2 city
 // sub-groups + 3 records reported 5, not 3). `row.getIsGrouped()` is `!!row.groupingColumnId`
 // — precisely the predicate that separates a group node from a real record — so filter the
@@ -304,7 +305,9 @@ const stopEvent = (evt) => { if (evt && evt.stopPropagation) evt.stopPropagation
 // select-all header state (D-06: scopes to all filtered rows = TanStack default).
 // `!!`-coerced booleans (the listbox aria lesson — never a bound rozieAttr string).
 const isAllRowsSelected = () => !!(tick() >= 0 && table && table.getIsAllRowsSelected())
-const isSomeRowsSelected = () => !!(tick() >= 0 && table && table.getIsSomeRowsSelected())
+// Some-but-not-all (the checkbox's `indeterminate`). table-core 9's getIsSomeRowsSelected() is
+// "at least one", true when all are selected too, so exclude the all-selected case here.
+const isSomeRowsSelected = () => !!(tick() >= 0 && table && table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected())
 const onToggleAllRows = (evt) => {
   if (!table) return
   table.toggleAllRowsSelected(!!(evt && evt.target && evt.target.checked))
