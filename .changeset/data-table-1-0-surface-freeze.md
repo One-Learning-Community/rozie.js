@@ -345,7 +345,7 @@ npm i @rozie-ui/data-table-react @tanstack/table-core@^9.3 @tanstack/virtual-cor
 
 **Why:** table-core 9 pins to logical edges, and a physical `left` was wrong in right-to-left layouts.
 
-**Who is affected:** code that writes or reads a `columnPinning` value, calls `pinColumn`, or declares `pinned`. `'left'`, `'right'` and `{ left, right }` still work as input, mapped to `start` and `end`, with one development-build `console.warn` per kind of call site. That support is removed in 2.0. The header menu's default labels stay "Pin left" and "Pin right"; localize them through `labels` in an RTL app.
+**Who is affected:** code that writes or reads a `columnPinning` value, calls `pinColumn`, or declares `pinned`. `'left'`, `'right'` and `{ left, right }` still work as input, mapped to `start` and `end`, with one development-build `console.warn` per table. (In TypeScript, the `{ left, right }` object no longer type-checks against `columnPinning`; `pinned="left"` and `pinColumn(id, 'left')` still compile.) That support is removed in 2.0. The header menu's default labels stay "Pin left" and "Pin right"; localize them through `labels` in an RTL app.
 
 Before:
 
@@ -371,8 +371,28 @@ The enum-like props, `columns` entries and change handlers carry real TypeScript
 
 - `columns` entries are checked: `feild`, or an `editor` outside `'text' | 'number' | 'select' | 'checkbox' | 'date' | 'custom'`, is a type error. `selectionMode` takes `'multiple'`, not `'multi'`.
 - A group entry takes only `id`, `header` and `columns`, and needs `id` or `header`. Leaf-only options on a group (such as `sortable`) are a type error. The runtime always ignored them, and dropped a group with neither `id` nor `header`.
+- A `columns` array kept in an unannotated `const` no longer type-checks: TypeScript widens its literals (`editor: 'select'`, `align`, `pinned`, the `filterFn` / `sortingFn` / `aggregationFn` names) to `string`, and the prop rejects them with TS2322. Annotate the array as `DataTableColumnConfig[]`, or write `satisfies DataTableColumnConfig[]`. Inline `columns={[...]}` arrays are unaffected.
 - Each state slice's change handler takes the slice type, so `useState<PaginationState>` setters plug in directly. `RowSelectionState` holds only `true`.
 - Angular, under `strictTemplates`: write `[virtual]="true"`. A bare `<rozie-data-table virtual>` is checked as `""` and fails with TS2322.
+
+Before:
+
+```tsx
+const [page, setPage] = useState<any>({ pageIndex: 0, pageSize: 10 });
+const columns = [{ field: 'status', editor: 'select' }];
+<DataTable data={rows} columns={columns} pagination={page} onPaginationChange={(p: any) => setPage(p)} />
+```
+
+After:
+
+```tsx
+import type { PaginationState } from '@tanstack/table-core';
+import type { DataTableColumnConfig } from '@rozie-ui/data-table-react';
+
+const [page, setPage] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
+const columns: DataTableColumnConfig[] = [{ field: 'status', editor: 'select' }];
+<DataTable data={rows} columns={columns} pagination={page} onPaginationChange={setPage} />
+```
 
 #### Added
 

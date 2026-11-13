@@ -235,6 +235,16 @@ export const badRowId: NonNullable<DataTableProps['getRowId']> = () => ({});
 export const okRowId: NonNullable<DataTableProps['getRowId']> = (r) => String(r.id);
 // @ts-expect-error — a pagination slice is `{ pageIndex, pageSize }`
 export const badPage: NonNullable<DataTableProps['pagination']> = { page: 1 };
+// A `columns` array held in a const: annotate it, or check it with `satisfies`, so its literal
+// values (`editor`, `align`, `pinned`, rule names) keep their union types.
+const annotatedCols: DataTableColumnConfig[] = [{ field: 'name', editor: 'select', align: 'end', pinned: 'start', filterFn: 'equals', sortingFn: 'text', aggregationFn: 'count' }];
+export const okAnnotatedCols: DataTableProps['columns'] = annotatedCols;
+const satisfiedCols = [{ field: 'name', editor: 'select', align: 'end', pinned: 'start' }] satisfies DataTableColumnConfig[];
+export const okSatisfiedCols: DataTableProps['columns'] = satisfiedCols;
+// Unannotated, TypeScript widens `editor: 'select'` to `string` (the documented migration case).
+const widenedCols = [{ field: 'name', editor: 'select' }];
+// @ts-expect-error — widened `editor: string` is not a DataTableEditorType; annotate or use `satisfies`
+export const badWidenedCols: DataTableProps['columns'] = widenedCols;
 // A `ref<PaginationState>` feeds `v-model:pagination`: the prop and the `update:pagination` handler both carry it.
 const page = ref<PaginationState>({ pageIndex: 0, pageSize: 10 });
 export const pageIn: DataTableProps['pagination'] = page.value;

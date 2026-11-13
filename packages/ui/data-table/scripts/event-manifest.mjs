@@ -27,13 +27,13 @@ export const eventManifest = {
   'group-change':
     'Fired when the grouping state changes (a consumer-built `#groupBar` apply/clear, mutating the `grouping` model, or an `applyGrouping`/`clearGrouping` call). Fires exactly once per change (the echo-guarded write funnel dedups the React multi-render re-entry) and REGARDLESS of whether the two-way `grouping` model is bound. Payload is the fresh `GroupingState` — an ORDERED `string[]` of column ids (e.g. `["region","category"]` for nested groups), or `[]` when cleared. Named `group-change` (not `grouping-change`): the model:true `grouping` prop owns the `onGroupingChange` callback on the React/Solid Props interface, so the event stems off a distinct name to avoid a duplicate-identifier collision (the house convention every slice follows — sorting→sort-change, expanded→expand-change).',
   'visibility-change':
-    'Fired when a column is shown/hidden (the column-toggle menu or a `toggleColumnVisibility` call). Payload is the fresh `VisibilityState` `{ [columnId]: boolean }` object.',
+    'Fired when a column is shown/hidden (the column-toggle menu or a `toggleColumnVisibility` call). Payload is the fresh `ColumnVisibilityState` `{ [columnId]: boolean }` object.',
   'resize-change':
     'Fired live during a column resize drag (`columnResizeMode: "onChange"`). Payload is the fresh `ColumnSizingState` `{ [columnId]: number }` object.',
   'reorder-change':
     'Fired when the column order changes. Column reorder is programmatic only — an `applyColumnOrder` call or a two-way `columnOrder` write; the component ships NO drag or menu affordance for it. Payload is the fresh `ColumnOrderState` `string[]`.',
   'pin-change':
-    'Fired when a column is pinned/unpinned (the per-header pin buttons or a `pinColumn` call). Payload is the fresh `ColumnPinningState` `{ left: string[], right: string[] }` object.',
+    'Fired when a column is pinned/unpinned (the per-header pin buttons or a `pinColumn` call). Payload is the fresh `ColumnPinningState` `{ start: string[], end: string[] }` object.',
   'active-cell-change':
     'Fired (grid interaction mode only) whenever the active cell moves — by keyboard navigation, a click on a cell, Tab into the grid, or a `focusCell` call; also when it follows its record after a re-sort, filter change or table write, or parks on the column header because its record left the view. Never fires when the cell did not change (a clamped edge move, a click on the already-active cell). One-way notification; payload is `DataTableActiveCell` `{ rowIndex, colIndex, isHeader }` — `rowIndex` the absolute display-order index (before pagination), `null` on a header cell with `isHeader: true`.',
   'cell-edit-commit':

@@ -26,7 +26,7 @@ Each entry shows the Vue-template form and the React form, plus the per-target e
 | `ref(null)` / `useState(null)` for a bound `expanded` or `grouping`, and `=== null` checks on them | `ref({})` / `ref([])`, and compare to the empty value | `expanded` defaults to `{}` and `grouping` to `[]`; the callback types lose `\| null`. See "`expanded` and `grouping` default to empty values" below. |
 | `getByTestId('paste-announce')` / `[data-testid="paste-announce"]` | `[data-rdt-paste-announce]` | Same for `range-announce`, `sortfilter-announce` and `fill-handle` (`[data-rdt-range-announce]`, `[data-rdt-sortfilter-announce]`, `[data-rdt-fill-handle]`). See "Test ids become `data-rdt-*`" below. |
 | `.rdt-*` selectors outside `.rdt-th`, `.rdt-tr`, `.rdt-td`, `.rdt-toolbar`, `.rdt-pagination`, `.rdt-empty`, `.rdt-empty-cell` | a supported hook or a `--rozie-data-table-*` token | Only nine class hooks are supported now; see "Class hooks" below. |
-| `left:` / `right:` in a `columnPinning` value or `columns[]` entry, `pinned="left"` | `start:` / `end:`, `pinned="start"` | Logical edges; the old names still work with a development warning until 2.0. See "Column pinning uses `start`/`end`" below. |
+| `left:` / `right:` in a `columnPinning` value; `pinned: 'left'` / `'right'` in a `columns[]` entry; `pinned="left"` | `start:` / `end:`; `pinned: 'start'` / `'end'`; `pinned="start"` | Logical edges; the old names still work at runtime with a development warning until 2.0 (a `{ left, right }` `columnPinning` object is a TypeScript error). See "Column pinning uses `start`/`end`" below. |
 | `'left'` / `'right'` in `pinColumn(id, side)` | `'start'` / `'end'` | Same warning until 2.0. |
 | `VisibilityState` | `ColumnVisibilityState` | table-core 9 renamed the type. See "`VisibilityState` is now `ColumnVisibilityState`" below. |
 | `{ rowId: false }` in a `rowSelection` value | (omit the key) | `RowSelectionState` holds only `true`. |
@@ -66,7 +66,7 @@ Unpinned cells render exactly as in 0.9.x.
 
 **Why.** table-core 9 pins to `start` and `end`, and a physical `left` was wrong in right-to-left layouts.
 
-**Who is affected.** Anyone who writes or reads a `columnPinning` value, calls `pinColumn`, or declares `pinned`. The old values `'left'` and `'right'` (and `{ left, right }`) are still accepted as input and map to `start` and `end`. Each kind of call site logs one development-build `console.warn`; production is silent. This support is removed in 2.0. What you read back, such as the `pin-change` payload, is always `{ start, end }`.
+**Who is affected.** Anyone who writes or reads a `columnPinning` value, calls `pinColumn`, or declares `pinned`. The old values `'left'` and `'right'` (and `{ left, right }`) are still accepted as input at runtime and map to `start` and `end`. In TypeScript, `pinned="left"` and `pinColumn(id, 'left')` still compile, but a `{ left, right }` object passed to `columnPinning` is a compile error, because that prop is typed with table-core 9's `ColumnPinningState`. Any legacy input logs one development-build `console.warn` per table; production is silent. This support is removed in 2.0. What you read back, such as the `pin-change` payload, is always `{ start, end }`.
 
 The header menu's default labels stay "Pin left" and "Pin right". In an RTL app, localize them through `labels` (`pinStart`, `pinEnd`).
 
@@ -169,6 +169,20 @@ defs.find((d) => d.id === 'amount').aggregationFn // { aggregate: ({ columnId, r
 **Who is affected.** TypeScript consumers. Plain JavaScript is unaffected, and the runtime did not change.
 
 - `columns={…}` entries are checked. A typo such as `feild`, or a value outside a union, is now a compile error. It used to be a development-build `console.warn`.
+- A `columns` array kept in a `const` needs a type. Without one, TypeScript widens its literal values (`editor: 'select'`, `align`, `pinned`, and the `filterFn` / `sortingFn` / `aggregationFn` names) to `string`, and passing it to `columns` fails with `TS2322: Type 'string' is not assignable to type 'DataTableEditorType | undefined'`. Annotate the array as `DataTableColumnConfig[]`, or check it with `satisfies DataTableColumnConfig[]`. An array written inline in `columns` is unaffected.
+
+  ```ts
+  // Vue (<script setup lang="ts">)
+  import type { DataTableColumnConfig } from '@rozie-ui/data-table-vue'
+  const columns: DataTableColumnConfig[] = [{ field: 'status', editor: 'select', align: 'end' }]
+  ```
+
+  ```tsx
+  // React
+  import type { DataTableColumnConfig } from '@rozie-ui/data-table-react'
+  const columns = [{ field: 'status', editor: 'select', align: 'end' }] satisfies DataTableColumnConfig[]
+  <DataTable data={rows} columns={columns} />
+  ```
 - Group entries in `columns` take only `id`, `header` and `columns`, and need `id` or `header`. A leaf-only option on a group, such as `sortable`, is a type error. The runtime always ignored those options on a group, and it dropped a group that had neither `id` nor `header`; the types now say so.
 - `editor` is a closed union. `'color'` and other unlisted values are errors. `selectionMode` takes `'multiple'`, not `'multi'`.
 - `RowSelectionState` holds only `true` (see above).

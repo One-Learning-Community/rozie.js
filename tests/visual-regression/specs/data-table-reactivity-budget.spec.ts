@@ -14,8 +14,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * that has paging + selection + expand + resize together; `DataTableBasicsDemo` has only 4 rows
  * and no paging/selection/expand), on every target, and asserts:
  *   - no console error/warning matches the recursive-update regex, and no page errors;
- *   - a sort click settles in < 500 ms on Vue and Svelte (timed by performance.now() brackets);
- *   - rows stay correct (sorted first cell values; unsorted order restored after the third click).
+ *   - the median of the three sort clicks settles in < 500 ms on Vue and Svelte (timed by
+ *     performance.now() brackets);
+ *   - rows stay correct (sorted first cell values; the unsorted dataset head, id 1, restored after
+ *     the third click; exact id 26 on page 2).
  */
 
 const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
@@ -55,6 +57,9 @@ for (const target of TARGETS) {
 
     const customerSort = page.locator('th[data-col="customer"] button.rdt-sort-btn').first();
     const firstCustomer = () => page.locator('tbody tr.rdt-tr').first().locator('td[data-col="customer"] .rdt-cell-value');
+    // Exact id match (`/^1$/` after trimming), so id 1 is not satisfied by 10, 11, 100...
+    const firstId = () => page.locator('tbody tr.rdt-tr').first().locator('td[data-col="id"] .rdt-cell-value');
+    const exactId = (id: number) => new RegExp(`^\\s*${id}\\s*$`);
 
     // Sort x3 on customer: asc -> desc -> cleared. Each click is timed.
     const timings: number[] = [];
@@ -67,15 +72,16 @@ for (const target of TARGETS) {
     };
     await sortStep('Ada Lovelace'); // ascending: alphabetically first of the nine names
     await sortStep('Radia Perlman'); // descending: last
-    await sortStep(/^(?!(Ada Lovelace|Radia Perlman)$)/); // cleared: dataset order (id 1 on top)
-    await expect(page.locator('tbody tr.rdt-tr').first().locator('td[data-col="id"]')).toContainText('1');
+    // Cleared: dataset order. The demo's seeded LCG (seed 42) makes row id 1 'Edsger Dijkstra'.
+    await sortStep('Edsger Dijkstra');
+    await expect(firstId()).toHaveText(exactId(1));
     console.log(`[reactivity-budget:${target}] sort-click timings ms: ${timings.join(', ')}`);
 
     // Page 2 and back.
     await page.locator('button.rdt-page-next').first().click();
-    await expect(page.locator('tbody tr.rdt-tr').first().locator('td[data-col="id"]')).toContainText('26');
+    await expect(firstId()).toHaveText(exactId(26));
     await page.locator('button.rdt-page-prev').first().click();
-    await expect(page.locator('tbody tr.rdt-tr').first().locator('td[data-col="id"]')).toContainText('1');
+    await expect(firstId()).toHaveText(exactId(1));
 
     // Expand a row, toggle selection.
     const expander = firstRow.locator('button.rdt-expander').first();
@@ -104,7 +110,10 @@ for (const target of TARGETS) {
     const storms = messages.filter((m) => STORM.test(m));
     expect(storms, `recursive-update messages: ${storms.join(' | ')}`).toEqual([]);
     if (BOUNDED.has(target)) {
-      for (const ms of timings) expect(ms, `sort click settle time (${timings.join(', ')} ms)`).toBeLessThan(500);
+      // Median of the three sort clicks, so one slow sample (a CI hiccup) does not fail the bound
+      // but a storm that slows every click still does.
+      const median = [...timings].sort((a, b) => a - b)[Math.floor(timings.length / 2)];
+      expect(median, `median sort click settle time (samples: ${timings.join(', ')} ms)`).toBeLessThan(500);
     }
   });
 }

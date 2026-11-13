@@ -248,6 +248,16 @@ export const badOptions = <Column field="a" editorOptions={[{ value: 1 }]} />;
 export const badRowId = <DataTable defaultData={rows} getRowId={() => ({})} />;
 // @ts-expect-error — a pagination slice is `{ pageIndex, pageSize }`
 export const badPage = <DataTable defaultData={rows} pagination={{ page: 1 }} />;
+// A `columns` array held in a const: annotate it, or check it with `satisfies`, so its literal
+// values (`editor`, `align`, `pinned`, rule names) keep their union types.
+const annotatedCols: DataTableColumnConfig[] = [{ field: 'name', editor: 'select', align: 'end', pinned: 'start', filterFn: 'equals', sortingFn: 'text', aggregationFn: 'count' }];
+export const okAnnotatedCols = <DataTable defaultData={rows} columns={annotatedCols} />;
+const satisfiedCols = [{ field: 'name', editor: 'select', align: 'end', pinned: 'start' }] satisfies DataTableColumnConfig[];
+export const okSatisfiedCols = <DataTable defaultData={rows} columns={satisfiedCols} />;
+// Unannotated, TypeScript widens `editor: 'select'` to `string` (the documented migration case).
+const widenedCols = [{ field: 'name', editor: 'select' }];
+// @ts-expect-error — widened `editor: string` is not a DataTableEditorType; annotate or use `satisfies`
+export const badWidenedCols = <DataTable defaultData={rows} columns={widenedCols} />;
 declare const ref: { current: DataTableHandle | null };
 // @ts-expect-error — scrollToRow takes a number
 ref.current?.scrollToRow('abc');
