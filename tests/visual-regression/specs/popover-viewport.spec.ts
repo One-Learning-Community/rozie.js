@@ -47,6 +47,11 @@ for (const target of TARGETS) {
     runner(`popover-viewport reported case [${target}]`, async ({ page }) => {
       const pageErrors: string[] = [];
       page.on('pageerror', (err) => pageErrors.push(String(err)));
+      // Vue's and Angular's error handlers catch a throwing handler and only
+      // console.error it, so pageerror alone misses those two targets.
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') pageErrors.push(`console.error: ${msg.text()}`);
+      });
       await page.goto(`/?example=PopoverViewport&target=${target}`);
       await expect(page.getByTestId('rozie-mount')).toBeVisible();
       const W = page.viewportSize()!.width;
@@ -90,6 +95,11 @@ for (const target of TARGETS) {
     runner(`popover-viewport width limit [${target}]`, async ({ page }) => {
       const pageErrors: string[] = [];
       page.on('pageerror', (err) => pageErrors.push(String(err)));
+      // Vue's and Angular's error handlers catch a throwing handler and only
+      // console.error it, so pageerror alone misses those two targets.
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') pageErrors.push(`console.error: ${msg.text()}`);
+      });
       await page.goto(`/?example=PopoverViewport&target=${target}`);
       await expect(page.getByTestId('rozie-mount')).toBeVisible();
       const W = page.viewportSize()!.width;
@@ -127,6 +137,11 @@ for (const target of TARGETS) {
     runner(`popover-viewport desktop control [${target}]`, async ({ page }) => {
       const pageErrors: string[] = [];
       page.on('pageerror', (err) => pageErrors.push(String(err)));
+      // Vue's and Angular's error handlers catch a throwing handler and only
+      // console.error it, so pageerror alone misses those two targets.
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') pageErrors.push(`console.error: ${msg.text()}`);
+      });
       await page.goto(`/?example=PopoverViewport&target=${target}`);
       await expect(page.getByTestId('rozie-mount')).toBeVisible();
 

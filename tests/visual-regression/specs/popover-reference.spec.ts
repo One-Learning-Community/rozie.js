@@ -79,6 +79,11 @@ for (const target of TARGETS) {
   }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(String(err)));
+    // Vue's and Angular's error handlers catch a throwing handler and only
+    // console.error it, so pageerror alone misses those two targets.
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') pageErrors.push(`console.error: ${msg.text()}`);
+    });
     await page.goto(`/?example=PopoverReference&target=${target}`);
     await expect(page.getByTestId('rozie-mount')).toBeVisible();
 

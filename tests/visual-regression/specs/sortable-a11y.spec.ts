@@ -187,6 +187,11 @@ for (const target of TARGETS) {
     runner(`sortable-a11y [lit]: a list moved in the DOM still drags and reorders by keyboard`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(String(e)));
+      // Vue's and Angular's error handlers catch a throwing handler and only
+      // console.error it, so pageerror alone misses those two targets.
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+      });
       const { mount, items, aria } = await openKeys(page);
       // Twice: each reconnect sets the list up once, never doubled.
       await detachAndReattach(page);
@@ -255,6 +260,11 @@ for (const target of TARGETS) {
     runner(`sortable-a11y [lit]: a list moved in the DOM within one task keeps one setup and still works`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(String(e)));
+      // Vue's and Angular's error handlers catch a throwing handler and only
+      // console.error it, so pageerror alone misses those two targets.
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+      });
       const { mount, items, aria } = await openKeys(page);
       expect(await moveInOneTask(page)).toBe(1);
       expect(await moveInOneTask(page)).toBe(1);
@@ -290,6 +300,11 @@ for (const target of TARGETS) {
     runner(`sortable-a11y [lit]: option('sort', false) survives a move in the DOM for the mouse`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(String(e)));
+      // Vue's and Angular's error handlers catch a throwing handler and only
+      // console.error it, so pageerror alone misses those two targets.
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+      });
       const { mount, items } = await openKeys(page);
       await mount.getByTestId('sort-off').evaluate((b) => (b as HTMLElement).click());
       await detachAndReattach(page);

@@ -69,12 +69,17 @@ for (const target of TARGETS) {
   runner(`full-calendar-behavior [${target}]: new props + events + $expose handle`, async ({
     page,
   }) => {
-    // A clean integration emits zero uncaught errors. (We do not gate on
-    // console.error — FullCalendar v6 logs benign deprecation notices on some
-    // setOption paths; pageerror is the hard signal a handler threw.)
+    // A clean integration emits zero uncaught errors and zero console.error
+    // lines. (FullCalendar v6's deprecation notices are console.warn, which
+    // this gate ignores.)
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => {
       pageErrors.push(err.message);
+    });
+    // Vue's and Angular's error handlers catch a throwing handler and only
+    // console.error it, so pageerror alone misses those two targets.
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') pageErrors.push(`console.error: ${msg.text()}`);
     });
 
     await page.goto(`/?example=FullCalendarBehavior&target=${target}`);

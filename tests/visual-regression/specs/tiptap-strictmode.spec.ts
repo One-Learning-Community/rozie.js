@@ -29,6 +29,11 @@ test('tiptap StrictMode [react]: the lazy-extension construction path does not d
 }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (err) => pageErrors.push(err.message));
+  // Vue's and Angular's error handlers catch a throwing handler and only
+  // console.error it, so pageerror alone misses those two targets.
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') pageErrors.push(`console.error: ${msg.text()}`);
+  });
 
   // The DEV server's `base: '/react/'` (vite.config.ts, keyed on ROZIE_TARGET) serves the
   // react entry HTML at this path — unlike the production build, where build-cells.mjs

@@ -71,6 +71,11 @@ for (const target of TARGETS) {
   }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(String(err)));
+    // Vue's and Angular's error handlers catch a throwing handler and only
+    // console.error it, so pageerror alone misses those two targets.
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') pageErrors.push(`console.error: ${msg.text()}`);
+    });
 
     let feedRequests = 0;
     await page.route('**/fc-feed.json**', async (route) => {
