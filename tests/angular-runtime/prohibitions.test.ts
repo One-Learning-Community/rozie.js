@@ -104,7 +104,16 @@ function readExample(name: string): string {
 
 /**
  * The byte-identity baseline for every tracked Angular fixture (prohibition
- * 4b). Advanced to `26f79d865` (tstype-props final review M2): adds the new
+ * 4b). Advanced to `652573be3` (2026-11-13): every Angular input, output,
+ * model and event-output field now carries an explicit type annotation so a
+ * `strict: false` leaf build keeps `| undefined` / `| null` in its `.d.ts`,
+ * and `(T) | null` parenthesizes only a function type. The owed prohibition-5
+ * hand-diff (performed, not deferred): over the three tracked globs, 98 of 133
+ * fixtures changed, and each differs from `26f79d865` only by those
+ * annotations and the dropped parentheses (checked by stripping both and
+ * byte-comparing). The other 35 declare no input, output or model field, so
+ * none of them should have changed.
+ * Previously advanced to `26f79d865` (tstype-props final review M2): adds the new
  * regression fixture `regressions/tstype-discriminated-model-narrow` (a
  * `tsType` discriminated-union model prop, concise-arrow conditional now
  * hoisted to one `const v = this.sel()` read; tsc-gated by the Angular
@@ -205,7 +214,7 @@ function readExample(name: string): string {
 // contain this object, and every gate below then fails with
 // "Command failed: git show …" (134 of 144 tests, one root cause). The
 // angular-matrix workflow sets it explicitly; keep them in sync.
-const BASELINE_COMMIT = '26f79d865';
+const BASELINE_COMMIT = '652573be3';
 
 /** `git show <commit>:<path>` — throws if the path did not exist at that commit. */
 function readAtBaseline(relPath: string): string {
