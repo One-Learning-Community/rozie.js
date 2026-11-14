@@ -160,51 +160,51 @@ export class Tags {
    * @example
    * <rozie-tags [(modelValue)]="skills" placeholder="Add a skill…" />
    */
-  readonly __rozieModelIn_modelValue = input<any[] | undefined>(undefined, { alias: 'modelValue' });
-  modelValueChange = output<any[]>();
-  modelValue = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_modelValue, this.modelValueChange, (() => [])(), { signal, computed, untracked });
+  readonly __rozieModelIn_modelValue: import('@angular/core').InputSignal<any[] | undefined> = input<any[] | undefined>(undefined, { alias: 'modelValue' });
+  modelValueChange: import('@angular/core').OutputEmitterRef<any[]> = output<any[]>();
+  modelValue: import('@angular/core').ModelSignal<any[]> = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_modelValue, this.modelValueChange, (() => [])(), { signal, computed, untracked });
   /**
    * The keys that commit the current draft as a token (matched against the key event's `key`). Default `[',', 'Enter']`. Non-`'Enter'` entries also act as the split characters when pasting bulk text: a paste containing one is split and every part is added, and the parts that are rejected (by `validate` or `max`) are inserted at the caret, so the typed draft is kept. A paste with no split character is ordinary text. Use e.g. `[' ', 'Enter']` for a space-delimited input.
    */
-  delimiters = input<any[]>((() => [',', 'Enter'])());
+  delimiters: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [',', 'Enter'])());
   /**
    * Allow the same token value to be added more than once. Defaults to `false` — a candidate equal (case-sensitive) to an existing token is silently rejected on commit. Set `true` to permit duplicates.
    */
-  allowDuplicates = input<boolean>(false);
+  allowDuplicates: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Maximum number of tokens. Once the list reaches `max`, the input is disabled and further adds (type, paste, programmatic) are rejected. `null` (the default) means unlimited.
    */
-  max = input<(number) | null>(null);
+  max: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Disable the whole control — the text input is disabled, every remove button is disabled, and no token can be added or removed. Also sets the Angular CVA disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Render the tokens read-only — they remain visible but cannot be added or removed, and the text input is hidden. Unlike `disabled` it carries no disabled styling, so it reads as a display of committed values.
    */
-  readonly = input<boolean>(false);
+  readonly: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Optional per-token validator / normalizer. Called with `(candidate, tokens)` for each commit; return a (possibly normalized) **string** to accept it, or a falsy value (`false` / `null` / `""`) to reject the candidate. Runs before the dedup + `max` checks. Example: `v => /^\S+@\S+$/.test(v) ? v.toLowerCase() : false` for emails.
    * @example
    * validate: (v) => (v.length >= 2 ? v.trim() : false)
    */
-  validate = input<((...args: any[]) => any) | null>(null);
+  validate: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Placeholder text for the inline text input (e.g. `"Add a tag…"`).
    */
-  placeholder = input<string>('');
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Accessible name for the whole control (`role="group"`). The inline text input is labelled with the same name so assistive tech announces what is being entered. A visually-hidden live region announces the current token count on change.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   draft = signal('');
   root = viewChild<ElementRef<HTMLDivElement>>('root');
-  change = output<unknown>();
-  add = output<unknown>();
-  remove = output<unknown>();
+  change: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  add: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  remove: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('tag', { read: TemplateRef }) tagTpl?: TemplateRef<TagCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

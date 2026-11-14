@@ -18,7 +18,7 @@ import { clampD } from './wr01-helpers.js';
   `],
 })
 export class InlineEquivHostD {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   inner = computed(() => this.base() + 10);
   outer = computed(() => clampD(this.inner() + this.base()));

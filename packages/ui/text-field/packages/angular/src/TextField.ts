@@ -170,98 +170,98 @@ export class TextField {
    * @example
    * <rozie-text-field [(modelValue)]="email" label="Email" />
    */
-  readonly __rozieModelIn_modelValue = input<string | undefined>(undefined, { alias: 'modelValue' });
-  modelValueChange = output<string>();
-  modelValue = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_modelValue, this.modelValueChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_modelValue: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'modelValue' });
+  modelValueChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  modelValue: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_modelValue, this.modelValueChange, '', { signal, computed, untracked });
   /**
    * Visible label text, rendered as a `<label>` whose `for` points at the control. Leave it empty and set `ariaLabel` when the field has no visible label.
    */
-  label = input<string>('');
+  label: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Help text shown under the control and linked to it through `aria-describedby`, so screen readers announce it after the label.
    */
-  description = input<string>('');
+  description: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Error message. A non-empty value renders it under the control, links it through `aria-describedby`, and marks the control `aria-invalid="true"`. Clear it (empty string) once the value is valid again.
    * @example
    * <rozie-text-field [(modelValue)]="email" label="Email" [error]="emailError" />
    */
-  error = input<string>('');
+  error: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Mark the field invalid (`aria-invalid="true"` and the invalid styling) without showing a message, for example when the message is rendered elsewhere. A non-empty `error` implies this.
    */
-  invalid = input<boolean>(false);
+  invalid: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * The native input `type`: `'text'`, `'email'`, `'password'`, `'search'`, `'tel'` or `'url'`. Ignored when `multiline` is set.
    */
-  type = input<string>('text');
+  type: import('@angular/core').InputSignal<string> = input<string>('text');
   /**
    * Placeholder text shown while the field is empty. It is not a substitute for `label`: it disappears on input and many screen readers do not announce it.
    */
-  placeholder = input<string>('');
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The native `name` attribute, used when the field sits in a plain HTML `<form>`. On Lit the control is in a shadow root, so it does not join the outer form; bind `modelValue` there.
    */
-  name = input<string>('');
+  name: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The native `autocomplete` hint (e.g. `'email'`, `'current-password'`, `'off'`). Empty leaves the browser default.
    */
-  autocomplete = input<string>('');
+  autocomplete: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Mark the field required: sets the native `required` attribute (announced by screen readers) and shows a `*` after the label. The marker is `aria-hidden` so it is not read twice.
    */
-  required = input<boolean>(false);
+  required: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Disable the control. Also sets the Angular `ControlValueAccessor` disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Make the control read-only: the text is shown, focusable and selectable but cannot be edited.
    */
-  readonly = input<boolean>(false);
+  readonly: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Maximum number of characters, forwarded as the native `maxlength`. `null` (the default) means no limit. With `showCount`, the counter reads `n / maxLength`.
    */
-  maxLength = input<(number) | null>(null);
+  maxLength: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Show a character counter under the control (`n / maxLength`, or just `n` without a limit). The counter is linked through `aria-describedby`; it is not a live region, so it does not interrupt typing.
    */
-  showCount = input<boolean>(false);
+  showCount: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Render a `<textarea>` instead of an `<input>`.
    */
-  multiline = input<boolean>(false);
+  multiline: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Visible rows of a `multiline` field (the native `rows`). With `autosize` it is the minimum height.
    */
-  rows = input<number>(3);
+  rows: import('@angular/core').InputSignal<number> = input<number>(3);
   /**
    * Grow a `multiline` field to fit its content, from `rows` up to `maxRows`. It re-measures on input, on programmatic `modelValue` changes and when the field width changes.
    * @example
    * <rozie-text-field [(modelValue)]="notes" label="Notes" multiline autosize [maxRows]="8" />
    */
-  autosize = input<boolean>(false);
+  autosize: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * The tallest an `autosize` field grows, in rows; past it the textarea scrolls. `null` (the default) means no cap.
    */
-  maxRows = input<(number) | null>(null);
+  maxRows: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Accessible name for the control (`aria-label`) when there is no visible `label`.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Id base for the control and its text: the control is `idBase + '-input'`, and the description, error and counter are `-description`, `-error` and `-count`. Leave it empty (the default) and each instance generates a unique base after mount (`rozie-text-field-<n>`); set it when you need stable ids, for example to point an external element at the control. Named `idBase` (not `id`) to avoid shadowing `HTMLElement.id` on the Lit custom element.
    */
-  idBase = input<string>('');
+  idBase: import('@angular/core').InputSignal<string> = input<string>('');
   autoId = signal('');
   textareaEl = viewChild<ElementRef<HTMLTextAreaElement>>('textareaEl');
   inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
-  change = output<TextFieldValuePayload>();
-  enter = output<TextFieldValuePayload>();
+  change: import('@angular/core').OutputEmitterRef<TextFieldValuePayload> = output<TextFieldValuePayload>();
+  enter: import('@angular/core').OutputEmitterRef<TextFieldValuePayload> = output<TextFieldValuePayload>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('prefix', { read: TemplateRef }) prefixTpl?: TemplateRef<PrefixCtx>;
   @ContentChild('suffix', { read: TemplateRef }) suffixTpl?: TemplateRef<SuffixCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

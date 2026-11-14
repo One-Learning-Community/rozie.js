@@ -37,12 +37,12 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Counter {
-  readonly __rozieModelIn_value = input<number | undefined>(undefined, { alias: 'value' });
-  valueChange = output<number>();
-  value = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_value, this.valueChange, 0, { signal, computed, untracked });
-  step = input<number>(1);
-  min = input<number>(-Infinity);
-  max = input<number>(Infinity);
+  readonly __rozieModelIn_value: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'value' });
+  valueChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  value: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_value, this.valueChange, 0, { signal, computed, untracked });
+  step: import('@angular/core').InputSignal<number> = input<number>(1);
+  min: import('@angular/core').InputSignal<number> = input<number>(-Infinity);
+  max: import('@angular/core').InputSignal<number> = input<number>(Infinity);
   hovering = signal(false);
 
   constructor() {

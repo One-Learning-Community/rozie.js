@@ -75,40 +75,40 @@ export class Otp {
    * @example
    * <rozie-otp [(value)]="code" [length]="6" type="numeric" ariaLabel="Verification code" />
    */
-  readonly __rozieModelIn_value = input<string | undefined>(undefined, { alias: 'value' });
-  valueChange = output<string>();
-  value = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_value: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'value' });
+  valueChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  value: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
   /**
    * Number of input cells to render.
    */
-  length = input<number>(6);
+  length: import('@angular/core').InputSignal<number> = input<number>(6);
   /**
    * Allowed-character class plus the mobile keyboard hint: `'numeric'` permits digits only and sets `inputmode="numeric"`; `'alphanumeric'` permits `[A-Za-z0-9]` with `inputmode="text"`; `'text'` permits any non-space character with `inputmode="text"`. Characters that fail the test are rejected on type and filtered on paste.
    */
-  type = input<string>('numeric');
+  type: import('@angular/core').InputSignal<string> = input<string>('numeric');
   /**
    * Render the cells as masked dots (`type="password"`) for sensitive codes, while keeping the same keyboard and ARIA behavior.
    */
-  mask = input<boolean>(false);
+  mask: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Focus the first empty cell on mount.
    */
-  autoFocus = input<boolean>(false);
+  autoFocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Disable every cell. Also sets the Angular `ControlValueAccessor` disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Per-cell placeholder character shown in empty cells (e.g. `'•'` or `'0'`).
    */
-  placeholder = input<string>('');
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Accessible name for the whole group (`role="group"`, applied as `aria-label`). Each cell additionally gets an ordinal `aria-label` (`"Digit 1 of 6"`).
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   root = viewChild<ElementRef<HTMLDivElement>>('root');
-  change = output<unknown>();
-  complete = output<unknown>();
+  change: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  complete: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
 
   ngAfterViewInit() {

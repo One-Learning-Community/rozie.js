@@ -14,7 +14,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class FunctionPropDefaultValue {
-  onPick = input<(...args: any[]) => any>((() => {}));
+  onPick: import('@angular/core').InputSignal<(...args: any[]) => any> = input<(...args: any[]) => any>((() => {}));
   n = signal(0);
 
   bump = (): void => {

@@ -101,7 +101,7 @@ describe('README quick-starts work against the leaf', () => {
     const code = usage('angular');
     const src = leaf('angular', 'src/SortableList.ts');
     const contentRefs = [...src.matchAll(/@ContentChild\('(\w+)'/g)].map((m) => m[1]);
-    const outputs = [...src.matchAll(/^\s+(\w+) = output</gm)].map((m) => m[1]);
+    const outputs = [...src.matchAll(/^\s+(\w+): [^\n]*= output</gm)].map((m) => m[1]);
     const refs = [...code.matchAll(/<ng-template #(\w+)/g)].map((m) => m[1]);
     expect(refs.length).toBeGreaterThan(0);
     for (const r of refs) expect(contentRefs).toContain(r);
@@ -181,7 +181,7 @@ describe('README install and events sections match the leaf', () => {
     react: { names: ['onReorder', 'onAdd', 'onRemove', 'onStart', 'onEnd', 'onItemsChange'], file: 'src/SortableList.d.ts' },
     vue: { names: ["'reorder'", "'add'", "'remove'", "'start'", "'end'", "'update:items'"], file: 'src/SortableList.vue' },
     svelte: { names: ['onreorder', 'onadd', 'onremove', 'onstart', 'onend'], file: 'src/SortableList.svelte' },
-    angular: { names: ['reorder = output', 'add = output', 'remove = output', 'start = output', 'end = output', 'itemsChange = output'], file: 'src/SortableList.ts' },
+    angular: { names: ['reorder: ', 'add: ', 'remove: ', 'start: ', 'end: ', 'itemsChange: '].map((n) => `${n}import('@angular/core').OutputEmitterRef<`), file: 'src/SortableList.ts' },
     solid: { names: ['onReorder', 'onAdd', 'onRemove', 'onStart', 'onEnd', 'onItemsChange'], file: 'src/SortableList.tsx' },
     lit: { names: ['"reorder"', '"add"', '"remove"', '"start"', '"end"', "'items-change'"], file: 'src/SortableList.ts' },
   };

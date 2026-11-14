@@ -120,23 +120,23 @@ export class GroupBar {
   /**
    * The ordered active grouping key array (read-only source of truth from the `#groupBar` slot scope). This drop-in never keeps its own copy — it always reads this and writes through `applyGrouping` / `clearGrouping`.
    */
-  grouping = input<any[]>((() => [])());
+  grouping: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * The columns offered as grouping targets — `[{ id, label }]` — rendered as draggable chips.
    */
-  groupableColumns = input<any[]>((() => [])());
+  groupableColumns: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * `(cols: string[]) => void` — the only add/reorder writer for the grouping order. Null-guarded at call sites.
    */
-  applyGrouping = input<((...args: any[]) => any) | null>(null);
+  applyGrouping: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * `() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.
    */
-  clearGrouping = input<((...args: any[]) => any) | null>(null);
+  clearGrouping: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels = input<(GroupBarLabels) | null>(null);
+  labels: import('@angular/core').InputSignal<GroupBarLabels | null> = input<GroupBarLabels | null>(null);
   draggingId = signal('');
   isOver = signal(false);
   dragKind = signal('');

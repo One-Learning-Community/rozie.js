@@ -17,23 +17,23 @@ export class FilterText {
   /**
    * The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label`.
    */
-  columnId = input<string>('');
+  columnId: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The table-core column object (opaque passthrough from the `#filter` slot scope).
    */
-  column = input<(unknown) | null>(null);
+  column: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The current column filter value the local draft seeds from (setup-once).
    */
-  value = input<(unknown) | null>(null);
+  value: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * `(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.
    */
-  setFilter = input<((...args: any[]) => any) | null>(null);
+  setFilter: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
-  columnLabel = input<string>('');
+  columnLabel: import('@angular/core').InputSignal<string> = input<string>('');
   draft = signal('');
   touched = signal(false);
   private __rozieWatchInitial_0 = true;

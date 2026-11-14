@@ -513,96 +513,96 @@ export class FlowCanvas {
    * @example
    * <rozie-flow-canvas [(graph)]="graph" [validateTypes]="true" />
    */
-  readonly __rozieModelIn_graph = input<Record<string, any> | undefined>(undefined, { alias: 'graph' });
-  graphChange = output<Record<string, any>>();
-  graph = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_graph, this.graphChange, (() => ({
+  readonly __rozieModelIn_graph: import('@angular/core').InputSignal<Record<string, any> | undefined> = input<Record<string, any> | undefined>(undefined, { alias: 'graph' });
+  graphChange: import('@angular/core').OutputEmitterRef<Record<string, any>> = output<Record<string, any>>();
+  graph: import('@angular/core').ModelSignal<Record<string, any>> = rozieModel<Record<string, any>, import('@angular/core').ModelSignal<Record<string, any>>>(this.__rozieModelIn_graph, this.graphChange, (() => ({
     nodes: [],
     connections: []
   }))(), { signal, computed, untracked });
   /**
    * Automatic typed-socket validation (default ON). When `true`, the canvas resolves each endpoint's port type from the per-`<NodeType>` `<Port type>` schema and auto-rejects a type-mismatched connection (firing `connection-rejected`). `canConnect` survives as the optional custom-rule override that runs in addition. Set `false` for pure-`canConnect` (type as metadata only).
    */
-  validateTypes = input<boolean>(true);
+  validateTypes: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * The viewport zoom level (two-way `r-model`). Scroll/pinch writes the new zoom back through the model (echo-guarded against the wrapper's own programmatic zooms); a consumer write zooms the live area. There is deliberately no `zoom`/`zoomed` emit — a same-named emit collides with the model on Vue and Angular — so the two-way binding is the channel for zoom changes.
    */
-  readonly __rozieModelIn_zoom = input<number | undefined>(undefined, { alias: 'zoom' });
-  zoomChange = output<number>();
-  zoom = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_zoom, this.zoomChange, 1, { signal, computed, untracked });
+  readonly __rozieModelIn_zoom: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'zoom' });
+  zoomChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  zoom: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_zoom, this.zoomChange, 1, { signal, computed, untracked });
   /**
    * Whether the canvas can be panned by dragging the background. **Applied live** — flipping it after mount takes effect on the next gesture.
    */
-  pannable = input<boolean>(true);
+  pannable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Whether the canvas can be zoomed by scroll/pinch. **Applied live** — flipping it after mount takes effect on the next gesture.
    */
-  zoomable = input<boolean>(true);
+  zoomable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Whether nodes can be selected (click; ctrl-click to accumulate). Reflected as the `selected` flag in the `<NodeType>` `#body` scope and surfaced to the consumer via the `@selection-change` event. Applied live — turning it off after mount clears the current selection and blocks further picks (including marquee, edge selection and the keyboard shortcuts).
    */
-  selectable = input<boolean>(true);
+  selectable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Read-only viewer mode — no node drag, no connection editing, and no selection. Applied live. View-only zoom/fit (Controls, the `zoomTo`/`zoomToFit` verbs) stay enabled, as do the imperative `undo()`/`redo()` verbs; the Ctrl/Cmd+Z / +Y **keyboard shortcuts** are suppressed along with every other canvas shortcut.
    */
-  readonly = input<boolean>(false);
+  readonly: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Minimum zoom level — the lower bound of the area's zoom restrictor. `0` disables the bound.
    */
-  minZoom = input<number>(0.1);
+  minZoom: import('@angular/core').InputSignal<number> = input<number>(0.1);
   /**
    * Maximum zoom level — the upper bound of the area's zoom restrictor. `0` disables the bound.
    */
-  maxZoom = input<number>(4);
+  maxZoom: import('@angular/core').InputSignal<number> = input<number>(4);
   /**
    * Snap-to-grid size in pixels for node dragging. `0` turns snapping off. Applied live — changing it after mount affects the next drag. Snapping applies to user drags only; positions applied from the bound `graph` are never snapped.
    */
-  snapGrid = input<number>(0);
+  snapGrid: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * When selectable, hold Ctrl to add to the current selection instead of replacing it.
    */
-  accumulateOnCtrl = input<boolean>(true);
+  accumulateOnCtrl: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * The bezier curvature of connection paths (`classicConnectionPath`).
    */
-  curvature = input<number>(0.3);
+  curvature: import('@angular/core').InputSignal<number> = input<number>(0.3);
   /**
    * After the initial graph mounts, pan/zoom the viewport to fit all nodes (`AreaExtensions.zoomAt`).
    */
-  fitOnMount = input<boolean>(true);
+  fitOnMount: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Render the built-in Controls overlay — a zoom in / zoom out / fit-view button cluster (the React Flow `<Controls/>` parity). The buttons drive the same zoom/fit path as the `zoomTo`/`zoomToFit` handle verbs (clamped to `minZoom`/`maxZoom`) and stay enabled in `readonly`. Opt out with `:controls="false"`.
    */
-  controls = input<boolean>(true);
+  controls: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Render the built-in MiniMap overlay (opt-in, default OFF — the React Flow `<MiniMap/>` parity) — an absolute SVG panel (bottom-right) showing a scaled map of every node (sized from the measured engine node-view dims) plus the current viewport window (the area outside dimmed). It is pannable: dragging the minimap recenters the main viewport (via `setCenter`). Evaluated at construction — set it at mount time.
    */
-  minimap = input<boolean>(false);
+  minimap: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Canvas background pattern — 'dots' (default, today's grid) | 'lines' | 'cross' | 'none' (the React Flow <Background variant> parity). Gap/size/color stay CSS custom properties (--rozie-flow-grid-size, --rozie-flow-grid-dot-color, --rozie-flow-bg) — not separate props.
    */
-  background = input<string>('dots');
+  background: import('@angular/core').InputSignal<string> = input<string>('dots');
   /**
    * Connection-validation predicate `(conn) => boolean`, receiving the normalized candidate connection `{ source, sourceOutput, target, targetInput }`. Return `false` to reject the connection — no edge is committed, no ghost path is drawn, and `connection-rejected` fires. Runs in addition to the automatic `:validate-types` check (the custom-rule override) and gates all connection paths uniformly (drag-to-connect, imperative `addConnection`, graph reconcile). Absent/`null` imposes no custom rule. Note: the mid-drag incompatible-port hint (dimmed target sockets while dragging) is resolved from port TYPES only — this predicate is evaluated once, at connection time, and is deliberately not invoked per-socket during a drag.
    */
-  canConnect = input<((...args: any[]) => any) | null>(null);
+  canConnect: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Undo/redo, on by default. Every gesture (drag, connect, disconnect, delete) pushes ONE capped (~100) snapshot of the bound graph (nodes incl. x/y + connections; not the viewport), and `undo()`/`redo()` plus Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, and Ctrl/Cmd+Y restore it through the two-way `graph` model (echo-guarded). One gesture = one undo step; a fresh edit after an undo discards the redo branch. Opt out with `:history="false"` (the snapshot stack stays empty and the verbs no-op).
    */
-  history = input<boolean>(true);
+  history: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Two-way interaction mode (`r-model`) — the Figma-style pan ↔ select toggle, `'pan'` (default) or `'select'`. In `'pan'` an empty-canvas drag pans the viewport (unchanged). In `'select'` an empty-canvas drag draws a rubber-band marquee box that multi-selects the intersecting nodes (surfacing `@selection-change`). A node drag still drags the node in both modes — only the empty-canvas drag changes. The canvas writes it back when the built-in mode button toggles (see `marquee`).
    */
-  readonly __rozieModelIn_mode = input<string | undefined>(undefined, { alias: 'mode' });
-  modeChange = output<string>();
-  mode = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_mode, this.modeChange, 'pan', { signal, computed, untracked });
+  readonly __rozieModelIn_mode: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'mode' });
+  modeChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  mode: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_mode, this.modeChange, 'pan', { signal, computed, untracked });
   /**
    * Render the 4th Controls button — the pan ↔ select mode toggle (it two-way-writes `mode`). Default OFF so the default Controls overlay keeps its three buttons. The marquee behavior works whenever `mode === 'select'` regardless of this flag (a consumer can drive `mode` directly); this only governs the built-in button.
    */
-  marquee = input<boolean>(false);
+  marquee: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Render the opt-in NodeToolbar (default OFF) — a floating toolbar over the single selected node (positioned from the engine node-view rect + the area transform, re-tracked on pan/zoom/drag). Default content is Delete (cascading controlled-graph `deleteNode`) + Duplicate (clone the node spec at an offset with a new id into a fresh `graph` object); both fire `@node-action` (`name: 'delete' | 'duplicate'`). Override the content by filling the `#toolbar` reactive slot.
    */
-  nodeToolbar = input<boolean>(false);
+  nodeToolbar: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   typeReg = signal({});
   portReg = signal({});
   canvasEl = viewChild<ElementRef<HTMLDivElement>>('canvasEl');
@@ -613,22 +613,22 @@ export class FlowCanvas {
   resizeHandleSwEl = viewChild<ElementRef<HTMLDivElement>>('resizeHandleSwEl');
   resizeHandleSeEl = viewChild<ElementRef<HTMLDivElement>>('resizeHandleSeEl');
   toolbarEl = viewChild<ElementRef<HTMLDivElement>>('toolbarEl');
-  edgeClick = output<unknown>({ alias: 'edge-click' });
-  edgeSelected = output<unknown>({ alias: 'edge-selected' });
-  selectionChange = output<unknown>({ alias: 'selection-change' });
-  connectEnd = output<unknown>({ alias: 'connect-end' });
-  nodeAction = output<unknown>({ alias: 'node-action' });
-  connectionRejected = output<unknown>({ alias: 'connection-rejected' });
-  connectionCreated = output<unknown>({ alias: 'connection-created' });
-  connectionRemoved = output<unknown>({ alias: 'connection-removed' });
-  nodePicked = output<unknown>({ alias: 'node-picked' });
-  nodeMoved = output<unknown>({ alias: 'node-moved' });
-  translated = output<unknown>();
-  contextMenu = output<unknown>({ alias: 'context-menu' });
+  edgeClick: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'edge-click' });
+  edgeSelected: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'edge-selected' });
+  selectionChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'selection-change' });
+  connectEnd: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'connect-end' });
+  nodeAction: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'node-action' });
+  connectionRejected: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'connection-rejected' });
+  connectionCreated: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'connection-created' });
+  connectionRemoved: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'connection-removed' });
+  nodePicked: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'node-picked' });
+  nodeMoved: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'node-moved' });
+  translated: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  contextMenu: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'context-menu' });
   @ContentChild('node', { read: TemplateRef }) nodeTpl?: TemplateRef<NodeCtx>;
   @ContentChild('toolbar', { read: TemplateRef }) toolbarTpl?: TemplateRef<ToolbarCtx>;
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

@@ -45,11 +45,11 @@ interface ItemCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class ScopedSlotContext {
-  readonly __rozieModelIn_items = input<any[] | undefined>(undefined, { alias: 'items' });
-  itemsChange = output<any[]>();
-  items = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_items, this.itemsChange, (() => [])(), { signal, computed, untracked });
+  readonly __rozieModelIn_items: import('@angular/core').InputSignal<any[] | undefined> = input<any[] | undefined>(undefined, { alias: 'items' });
+  itemsChange: import('@angular/core').OutputEmitterRef<any[]> = output<any[]>();
+  items: import('@angular/core').ModelSignal<any[]> = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_items, this.itemsChange, (() => [])(), { signal, computed, untracked });
   @ContentChild('item', { read: TemplateRef }) itemTpl?: TemplateRef<ItemCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

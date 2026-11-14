@@ -468,67 +468,67 @@ export class DatePicker {
    * @example
    * <rozie-date-picker [(value)]="date" [min]="'2026-01-01'" (change)="onPick" />
    */
-  readonly __rozieModelIn_value = input<string | Record<string, any> | undefined>(undefined, { alias: 'value' });
-  valueChange = output<string | Record<string, any>>();
-  value = rozieModel<string | Record<string, any>, import('@angular/core').ModelSignal<string | Record<string, any>>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_value: import('@angular/core').InputSignal<string | Record<string, any> | undefined> = input<string | Record<string, any> | undefined>(undefined, { alias: 'value' });
+  valueChange: import('@angular/core').OutputEmitterRef<string | Record<string, any>> = output<string | Record<string, any>>();
+  value: import('@angular/core').ModelSignal<string | Record<string, any>> = rozieModel<string | Record<string, any>, import('@angular/core').ModelSignal<string | Record<string, any>>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
   /**
    * Selection mode: `'single'` (the default — `value` is one ISO `YYYY-MM-DD` string, fully backward-compatible) or `'range'` (`value` becomes a `{ start, end }` object selected with two clicks plus a live hover preview, direction-agnostic). In `range` mode a completed selection additionally emits `rangeComplete`.
    */
-  selectionMode = input<string>('single');
+  selectionMode: import('@angular/core').InputSignal<string> = input<string>('single');
   /**
    * Inclusive lower bound as an ISO `YYYY-MM-DD` string. Days before it are rendered disabled and cannot be selected or focused. `null` (the default) imposes no lower bound.
    */
-  min = input<(string) | null>(null);
+  min: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Inclusive upper bound as an ISO `YYYY-MM-DD` string. Days after it are rendered disabled and cannot be selected or focused. `null` (the default) imposes no upper bound.
    */
-  max = input<(string) | null>(null);
+  max: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * An array of ISO `YYYY-MM-DD` strings to disable individually (e.g. holidays or already-booked days), in addition to the `min`/`max` bounds. Disabled days are non-interactive and marked `aria-disabled`.
    */
-  disabledDates = input<any[]>((() => [])());
+  disabledDates: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * The first day of the week as a number, `0` = Sunday through `6` = Saturday. Rotates both the weekday header row and the grid columns (e.g. `1` for a Monday-first calendar).
    */
-  weekStartsOn = input<number>(0);
+  weekStartsOn: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * Disable the entire control — every day cell and the previous/next month buttons become non-interactive and are marked `aria-disabled`. Also sets the Angular `ControlValueAccessor` disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * BCP-47 locale tag used by `Intl.DateTimeFormat` to render the month-year heading and the short weekday header labels (e.g. `"fr-FR"`, `"ja-JP"`). Falls back to English names in a runtime without `Intl`.
    */
-  locale = input<string>('en-US');
+  locale: import('@angular/core').InputSignal<string> = input<string>('en-US');
   /**
    * Optional overrides for the 10 static English "chrome" strings, keyed by `root`, `previousMonth`, `nextMonth`, `changeMonthYear`, `changeYear`, `chooseMonth`, `chooseYear`, `presets`, `today`, `clear` (defaults: `"Date picker"`, `"Previous month"`, `"Next month"`, `"Change month and year"`, `"Change year"`, `"Choose month"`, `"Choose year"`, `"Date range presets"`, `"Today"`, `"Clear"`). **Honest split:** `Intl` is a date/number formatter, not a message catalog — it can localize a DATE but cannot translate the phrase "Previous month". The day-cell accessible name, each multi-month panel's own grid caption, the weekday header long names, and the month-year heading text are already Intl-derived from the `locale` prop and are NOT `labels` keys; the 10 chrome phrases above are English-static and only `labels` can translate them. An empty object (the default) yields the English defaults with zero config. **Lit caveat:** pass via a *property* binding (`.labels=${…}`), never a string attribute — the same rule already in force for `disabledDates`/`presetRanges`.
    * @example
    * <rozie-date-picker [labels]="{ previousMonth: 'Mois précédent' }" locale="fr-FR" />
    */
-  labels = input<Record<string, any>>((() => ({}))());
+  labels: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * Quick-pick presets for `range` mode — an array of `{ label, range }` where `range` is a literal `{ start, end }` value **or** a `() => { start, end }` thunk (the consumer owns the date math and i18n labels). Renders a default preset rail beneath the grid; the `#presets` slot overrides it. **Lit caveat:** pass via a *property* binding (`.presetRanges=${[…]}`) — thunks inside the array cannot survive a string attribute, same as `disabledDates`.
    */
-  presetRanges = input<any[]>((() => [])());
+  presetRanges: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Render the month-year heading as a clickable drill **button** that navigates days → months → years (and a year label that drills months → years). **Capability-on:** this is the documented exception to the boolean-default-`false` rule — the drill navigation is the ergonomic win of this feature, so it defaults to `true`. Set `:month-year-nav="false"` to restore the static heading `<span>` (byte-identical to the pre-navigation output).
    */
-  monthYearNav = input<boolean>(true);
+  monthYearNav: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * How many month grids to render side by side, anchored at the view month and stepping forward (e.g. `2` for a two-up range calendar). `1` (the default) emits exactly the single-month markup with no extra wrapper element.
    */
-  numberOfMonths = input<number>(1);
+  numberOfMonths: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Render a Today / Clear footer row beneath the calendar grid. `Today` selects (single mode) or navigates to (range mode) the current date; `Clear` deselects. The `#footer` slot fully overrides the default row, receiving `{ today, clear, todayIso }`.
    */
-  showFooter = input<boolean>(false);
+  showFooter: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * An array of weekday indices to disable, `Number[]` where `0` = Sunday through `6` = Saturday (e.g. `[0, 6]` disables every weekend). Serializable, so it passes fine as a plain attribute. Threaded through the single gating funnel, so disabled weekdays are non-interactive, non-focusable, and marked `aria-disabled` — in agreement with day cells, drill enablement, and keyboard focus.
    */
-  disabledDaysOfWeek = input<any[]>((() => [])());
+  disabledDaysOfWeek: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * A consumer predicate `(iso: string) => boolean` — return `true` to disable the given ISO `YYYY-MM-DD` date (e.g. custom holiday / blackout rules beyond `disabledDates`/`min`/`max`). Threaded through the single gating funnel so day cells, drill enablement, and focus all agree. **Lit caveat:** pass via a *property* binding (`.isDateDisabled=${fn}`), never a string attribute — a function cannot survive attribute serialization, the same rule already in force for `disabledDates`/`presetRanges`.
    */
-  isDateDisabled = input<((...args: any[]) => any) | null>(null);
+  isDateDisabled: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   viewIso = signal('');
   hoverIso = signal('');
   viewMode = signal('days');
@@ -537,13 +537,13 @@ export class DatePicker {
   activeMonth = signal(0);
   activeYear = signal(0);
   root = viewChild<ElementRef<HTMLDivElement>>('root');
-  change = output<unknown>();
-  rangeComplete = output<unknown>();
+  change: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  rangeComplete: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('header', { read: TemplateRef }) headerTpl?: TemplateRef<HeaderCtx>;
   @ContentChild('footer', { read: TemplateRef }) footerTpl?: TemplateRef<FooterCtx>;
   @ContentChild('presets', { read: TemplateRef }) presetsTpl?: TemplateRef<PresetsCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

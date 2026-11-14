@@ -15,7 +15,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class RHtml {
-  content = input<string>('<strong>safe</strong>');
+  content: import('@angular/core').InputSignal<string> = input<string>('<strong>safe</strong>');
 
   private __rozieDestroyRef = inject(DestroyRef);
 

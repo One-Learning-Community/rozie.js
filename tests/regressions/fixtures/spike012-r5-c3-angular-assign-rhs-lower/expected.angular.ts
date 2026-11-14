@@ -26,9 +26,9 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Spike012R5C3 {
-  readonly __rozieModelIn_value = input<string | undefined>(undefined, { alias: 'value' });
-  valueChange = output<string>();
-  value = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_value: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'value' });
+  valueChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  value: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
   n = signal(0);
   q = signal('');
 

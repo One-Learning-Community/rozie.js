@@ -25,7 +25,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class MemoBasic {
-  items = input<any[]>((() => [])());
+  items: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   query = signal('');
 
   filteredCache = {

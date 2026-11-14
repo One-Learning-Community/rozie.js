@@ -40,25 +40,25 @@ export class RecaptchaV3 {
   /**
    * Required. The public reCAPTCHA v3 site key from your Google admin console.
    */
-  sitekey = input.required<string>();
+  sitekey: import('@angular/core').InputSignal<string> = input.required<string>();
   /**
    * The default action label reported to reCAPTCHA's risk analysis (e.g. `submit`, `login`). Overridable per call via `execute(action)`.
    */
-  action = input<string>('submit');
+  action: import('@angular/core').InputSignal<string> = input<string>('submit');
   /**
    * The latest verification token (two-way `r-model`). As the sole `model: true` prop it drives the Angular `ControlValueAccessor`. Written on each successful `execute()` — read it to attach the fresh token to your request.
    * @example
    * <rozie-recaptcha-v3 [(token)]="token" sitekey="…" action="signup" />
    */
-  readonly __rozieModelIn_token = input<string | undefined>(undefined, { alias: 'token' });
-  tokenChange = output<string>();
-  token = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_token, this.tokenChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_token: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'token' });
+  tokenChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  token: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_token, this.tokenChange, '', { signal, computed, untracked });
   /**
    * Opt in to running one `execute()` at mount and emitting `@verify` with the initial token. Off by default — v3 is imperative-first and tokens are short-lived (~2 min), so fetch one at the moment of submission rather than eagerly at mount.
    */
-  executeOnMount = input<boolean>(false);
-  error = output<unknown>();
-  verify = output<unknown>();
+  executeOnMount: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
+  error: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  verify: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {

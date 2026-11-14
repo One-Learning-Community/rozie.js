@@ -66,57 +66,57 @@ export class Chart {
    * @example
    * <rozie-chart [data]="chartData" type="bar" />
    */
-  data = input<Record<string, any>>((() => ({
+  data: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({
     labels: [],
     datasets: []
   }))());
   /**
    * Chart.js options (scales, legend, plugins config, …). Merged over the wrapper's responsive defaults and reapplied wholesale on change with `update('none')`. A consumer-supplied `options.onClick`/`onHover` is **composed**, not clobbered.
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * The chart kind — any Chart.js controller (`line`/`bar`/`pie`/`doughnut`/`radar`/`polarArea`/`scatter`/`bubble`/…). Changing it **re-creates** the instance, since Chart.js has no stable runtime type-swap.
    */
-  type = input<string>('line');
+  type: import('@angular/core').InputSignal<string> = input<string>('line');
   /**
    * Chart height in pixels, applied to the wrapper's host box; the canvas fills it responsively.
    */
-  height = input<number>(240);
+  height: import('@angular/core').InputSignal<number> = input<number>(240);
   /**
    * Optional fixed chart width in pixels. Omit for the default full-width responsive box.
    */
-  width = input<number>(undefined);
+  width: import('@angular/core').InputSignal<number> = input<number>(undefined);
   /**
    * Per-instance Chart.js `Plugin[]` — the consumer-extensibility passthrough. Merged into the config; changing the array **re-creates** the instance, since Chart.js has no stable runtime plugin-swap.
    */
-  plugins = input<any[]>((() => [])());
+  plugins: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * The Chart.js `update` mode string used by the in-place data reconcile (e.g. `none` to skip the animation on every data tick).
    */
-  updateMode = input<string>(undefined);
+  updateMode: import('@angular/core').InputSignal<string> = input<string>(undefined);
   /**
    * When `true`, a `data` change **re-creates** the chart wholesale instead of reconciling in place — mirrors react-chartjs-2 `redraw` for charts whose plugins do not survive an in-place update.
    */
-  redraw = input<boolean>(false);
+  redraw: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Accessible label applied to the `<canvas role="img">`, since canvas charts are otherwise opaque to assistive tech. For richer fallback content, fill the `fallback` slot.
    */
-  ariaLabel = input<string>(undefined);
+  ariaLabel: import('@angular/core').InputSignal<string> = input<string>(undefined);
   /**
    * The dataset-identity key (react-chartjs-2 parity). Across data updates, datasets are matched by `dataset[datasetIdKey]`, falling back to array index when the key is absent, so a stable keyed dataset reconciles onto its prior slot even if its index moved — guarding the "first dataset copied over the others" hazard.
    */
-  datasetIdKey = input<string>('label');
+  datasetIdKey: import('@angular/core').InputSignal<string> = input<string>('label');
   /**
    * Milliseconds to defer `chart.destroy()` on unmount so an exit transition can finish (vue-chartjs parity). `0` (the default) destroys immediately.
    */
-  destroyDelay = input<number>(0);
+  destroyDelay: import('@angular/core').InputSignal<number> = input<number>(0);
   canvasElRef = viewChild<ElementRef<HTMLElement>>('canvasElRef');
-  click = output<unknown>();
-  datasetClick = output<unknown>();
-  hover = output<unknown>();
+  click: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  datasetClick: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  hover: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   @ContentChild('fallback', { read: TemplateRef }) fallbackTpl?: TemplateRef<FallbackCtx>;
   @ContentChild('tooltip', { read: TemplateRef }) tooltipTpl?: TemplateRef<TooltipCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

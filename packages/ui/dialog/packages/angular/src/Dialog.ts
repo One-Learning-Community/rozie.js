@@ -100,39 +100,39 @@ export class Dialog {
    * @example
    * <rozie-dialog [(open)]="confirmOpen" ariaLabelledby="confirm-title" />
    */
-  readonly __rozieModelIn_open = input<boolean | undefined>(undefined, { alias: 'open' });
-  openChange = output<boolean>();
-  open = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
+  readonly __rozieModelIn_open: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'open' });
+  openChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
+  open: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
   /**
    * Opt **out** of backdrop-click-to-dismiss. By default a click on the scrim (the `<dialog>` element itself, outside the content panel) closes the dialog with `reason: 'backdrop'`; set this to require an explicit action.
    */
-  disableBackdropClose = input<boolean>(false);
+  disableBackdropClose: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Opt **out** of Escape-to-dismiss. By default the native `cancel` event (Esc) closes with `reason: 'escape'`; the component `preventDefault()`s it so the close always flows through the `open` model. Set this to keep the dialog open on Escape (e.g. a required confirmation).
    */
-  disableEscapeClose = input<boolean>(false);
+  disableEscapeClose: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Opt **out** of locking `<html>` scroll while the dialog is open. By default `document.documentElement` `overflow` is set to `hidden` for the duration the dialog is shown; set this to leave background scrolling enabled.
    */
-  disableScrollLock = input<boolean>(false);
+  disableScrollLock: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * What to focus when the dialog opens: a CSS selector matched inside the dialog content, or an Element. By default the native `showModal()` choice applies: the first element with `autofocus`, otherwise the first focusable element. Use it to start on a specific field (e.g. `initialFocus="input[name=title]"`) without waiting for the dialog to mount. A selector that matches nothing, or an element that is not focusable, leaves the native choice in place.
    * @example
    * <rozie-dialog [(open)]="renameOpen" initialFocus="#label-name" />
    */
-  initialFocus = input<(string | Element) | null>(null);
+  initialFocus: import('@angular/core').InputSignal<string | Element | null> = input<string | Element | null>(null);
   /**
    * Accessible name for the dialog (`aria-label`) when there is no visible title to point at. Prefer `ariaLabelledby` when a visible heading exists.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * The `id` of the element that titles the dialog (`aria-labelledby`) — preferred over `ariaLabel` when a visible heading exists inside the dialog. On the Lit element the dialog lives in a shadow root while the heading is slotted light DOM, so the attribute alone cannot reach it; Dialog hands the browser the element directly (`ariaLabelledByElements`) where that is supported (Chrome/Edge 135+, Safari 16.4+) — elsewhere, use `ariaLabel` on Lit.
    */
-  ariaLabelledby = input<(string) | null>(null);
+  ariaLabelledby: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   panelEl = viewChild<ElementRef<HTMLDivElement>>('panelEl');
-  close = output<DialogClosePayload>();
+  close: import('@angular/core').OutputEmitterRef<DialogClosePayload> = output<DialogClosePayload>();
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

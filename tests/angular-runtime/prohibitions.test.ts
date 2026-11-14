@@ -379,9 +379,11 @@ describe("prohibition 3 — MUST NOT remove, narrow, or silently retype the prod
   it('the emitted record-path producer still declares the exact pre-phase `templates` signal input text', () => {
     const code = compileAngular(readFixture('ProducerRecordPath'), 'ProducerRecordPath.rozie');
     // Read verbatim from emitScript.ts rather than paraphrasing (per Task 3's
-    // explicit instruction) — packages/targets/angular/src/emit/emitScript.ts:1271.
+    // explicit instruction). The explicit `InputSignal<...>` annotation (2026-11-13)
+    // states the same type the initializer infers; it keeps `| undefined` in a
+    // `strict: false` build's `.d.ts`, and is not a retype.
     expect(code).toContain(
-      'templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);',
+      "templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);",
     );
   });
 });

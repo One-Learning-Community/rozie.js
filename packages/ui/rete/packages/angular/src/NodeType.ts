@@ -51,42 +51,42 @@ export class NodeType {
    * @example
    * <rozie-node-type type="source"><rozie-port output="num" type="number" /></rozie-node-type>
    */
-  type = input.required<string>();
+  type: import('@angular/core').InputSignal<string> = input.required<string>();
   /**
    * Opt this node TYPE into corner-handle resizing (default OFF). When true, selecting a node of this type shows 4 corner drag handles (the React Flow <NodeResizer/> parity); dragging one persists an explicit node.width/node.height (a fixed box, D-07) that overrides auto-sizing for that node instance. A double-click on a handle resets the node back to auto-size.
    */
-  resizable = input<boolean>(false);
+  resizable: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Fixed width (px) for EVERY node of this type — the design-consistency knob, so a node does not resize as its `#body` content changes. Unset (the default) auto-sizes to the body. A node instance's own `width` in the bound graph (what a `resizable` corner-drag persists) overrides this; `minWidth`/`maxWidth` clamp whichever wins. An explicit width also lowers the default 140px node floor, so a value below it renders as authored.
    * @example
    * <rozie-node-type type="task" [width]="240"><rozie-port output="out" /></rozie-node-type>
    */
-  width = input<(number) | null>(null);
+  width: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Fixed height (px) for EVERY node of this type. Unset (the default) auto-sizes to the body. Same precedence as `width`: a node instance's own `height` overrides it, and `minHeight`/`maxHeight` clamp the result.
    * @example
    * <rozie-node-type type="task" [height]="120"><rozie-port output="out" /></rozie-node-type>
    */
-  height = input<(number) | null>(null);
+  height: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Minimum width (px) for this type. Clamps the RENDERED box whatever its size came from — auto-sized body content, an authored `width`, or a resize gesture — and bounds how far a corner-drag may shrink it. Falls back to a small sane default (~40px) if resizable is true and this is unset, so a node can never be dragged to 0px.
    */
-  minWidth = input<(number) | null>(null);
+  minWidth: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Minimum height (px) for this type. Clamps the RENDERED box whatever its size came from, and bounds how far a corner-drag may shrink it. Falls back to a small sane default (~40px) if resizable is true and this is unset, so a node can never be dragged to 0px.
    */
-  minHeight = input<(number) | null>(null);
+  minHeight: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Maximum width (px) for this type. Clamps the RENDERED box whatever its size came from — auto-sized body content, an authored `width`, or a resize gesture — so body content can never stretch a node past it. Unset = unbounded.
    */
-  maxWidth = input<(number) | null>(null);
+  maxWidth: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Maximum height (px) for this type. Clamps the RENDERED box whatever its size came from, so body content can never stretch a node past it. Unset = unbounded.
    */
-  maxHeight = input<(number) | null>(null);
+  maxHeight: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   @ContentChild('body', { read: TemplateRef }) bodyTpl?: TemplateRef<BodyCtx>;
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

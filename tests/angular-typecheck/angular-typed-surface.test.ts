@@ -116,10 +116,10 @@ describe('ANGULAR-TYPED-SURFACE — typed outputs / <types> at module top / type
   const ng = compiled();
 
   it('emits typed outputs, <types> above @Component, and annotated handle members', () => {
-    expect(ng).toMatch(/ping = output<PingPayload>\(\);/);
-    expect(ng).toMatch(/reset = output<void>\(\);/);
-    expect(ng).toMatch(/select = output<number>\(\);/);
-    expect(ng).toMatch(/rowOpen = output<\{\s*index: number;?\s*\}>\(\{ alias: 'row-open' \}\);/);
+    expect(ng).toMatch(/ping: [^\n]*= output<PingPayload>\(\);/);
+    expect(ng).toMatch(/reset: [^\n]*= output<void>\(\);/);
+    expect(ng).toMatch(/select: [^\n]*= output<number>\(\);/);
+    expect(ng).toMatch(/rowOpen: [\s\S]*?= output<\{\s*index: number;?\s*\}>\(\{ alias: 'row-open' \}\);/);
     expect(ng.indexOf('export interface PingPayload')).toBeGreaterThanOrEqual(0);
     expect(ng.indexOf('export interface PingPayload')).toBeLessThan(ng.indexOf('@Component'));
     expect(ng).toMatch(/jump: \(to: number\) => void = \(\.\.\.a: any\[\]\) =>/);

@@ -126,126 +126,126 @@ export class SortableList {
    * @example
    * <rozie-sortable-list [(items)]="todos" itemKey="id" />
    */
-  readonly __rozieModelIn_items = input<any[] | undefined>(undefined, { alias: 'items' });
-  itemsChange = output<any[]>();
-  items = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_items, this.itemsChange, (() => [])(), { signal, computed, untracked });
+  readonly __rozieModelIn_items: import('@angular/core').InputSignal<any[] | undefined> = input<any[] | undefined>(undefined, { alias: 'items' });
+  itemsChange: import('@angular/core').OutputEmitterRef<any[]> = output<any[]>();
+  items: import('@angular/core').ModelSignal<any[]> = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_items, this.itemsChange, (() => [])(), { signal, computed, untracked });
   /**
    * The per-row key the framework reconciler tracks each item by across a reorder — either a property name (e.g. `itemKey="id"` reads `item.id`) or an `(item, index) => key` function. With neither, id-less object items get a stable synthetic key via an internal `WeakMap` (survives reorder by object identity); primitive items fall back to index — pass a function for reorderable duplicate primitives.
    */
-  itemKey = input<(string | ((...args: any[]) => any)) | null>(null);
+  itemKey: import('@angular/core').InputSignal<(string | ((...args: any[]) => any)) | null> = input<(string | ((...args: any[]) => any)) | null>(null);
   /**
    * CSS selector identifying the per-row drag handle, so a drag starts only from that element rather than anywhere in the row. Authored class names render literally on every target (React included), so a plain `.grip` works; `$classSelector('grip')` is an optional, typo-checked way to author it. `options.handle` and `option('handle', v)` win over this prop, for the keyboard (`keyboardTrigger: 'handle'`) as for the mouse.
    */
-  handle = input<(string) | null>(null);
+  handle: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * SortableJS group name enabling cross-list drag — two lists sharing a `group` accept items between each other (the source fires `remove`, the destination fires `add`). Set `cloneable: true` to flip a string group into clone-mode. Lists that share a `group` also exchange rows by keyboard: Shift+arrow while a row is lifted hops it to the previous or next list of the same group (in source order), subject to the same pull/put rules as a mouse drag. `options.group` takes precedence over this prop, for keyboard hops as for drags. Function-valued `pull`/`put` cannot be evaluated without a drag, so those lists are unreachable by keyboard. Set `itemKey` on grouped lists.
    */
-  group = input<(string) | null>(null);
+  group: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Reorder animation duration in milliseconds. `0` disables the animation. Reapplied live via `instance.option('animation', v)` (no remount). `options.animation`, and a runtime `option('animation', v)`, win over this prop.
    */
-  animation = input<number>(150);
+  animation: import('@angular/core').InputSignal<number> = input<number>(150);
   /**
    * Temporarily disable dragging without unmounting — reapplied live via `instance.option('disabled', v)` (no remount). Also suppresses keyboard reordering: a disabled list is not sortable by any input, so rows lose their `tabindex` and the keydown handler no-ops. Turning it on while a row is lifted ends the lift where the row is (`Lift ended`, and `end` fires); `options.disabled` and `option('disabled', v)` do the same.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Opt out of keyboard reordering (Space lift / Arrow move / Shift+Arrow hop between lists / Esc cancel / Enter drop) while leaving pointer drag enabled. Rows drop out of the tab order (no `tabindex`) and the keydown handler no-ops. Keyboard access is gated on `!disabled && !disableKeyboard`. Turning it on while a row is lifted ends the lift where the row is.
    */
-  disableKeyboard = input<boolean>(false);
+  disableKeyboard: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Which element drives keyboard reordering. `'row'` (default): rows are tab stops and the keys on the focused row drive reordering. `'handle'`: rows are NOT tab stops, and only keys pressed inside the element matched by `handle` (inside that row) drive the same Space/Enter lift-drop, Arrow move, Shift+Arrow hop and Escape cancel flow; handled keys call preventDefault so a handle `<button>`'s click does not fire. The consumer owns the handle markup (recommended: a `<button>` with its own aria-label such as "Reorder Hero banner") and the component adds no tabindex or role to slot content. `'handle'` without `handle` turns keyboard reordering off and logs a console warning. `disabled`/`disableKeyboard` still apply. Typed as `SortableKeyboardTrigger` (`'row' | 'handle'`); at runtime any value other than `'handle'` behaves as `'row'`.
    */
-  keyboardTrigger = input<SortableKeyboardTrigger>('row');
+  keyboardTrigger: import('@angular/core').InputSignal<SortableKeyboardTrigger> = input<SortableKeyboardTrigger>('row');
   /**
    * Verbatim SortableJS options pass-through for anything not covered by the named props. The named props win on key conflict but `options` lands AFTER them in the merge so consumers can override defaults; handler keys (`onStart`, `onEnd`, `onUpdate`, `onAdd`, `onRemove`, `onClone`) are stripped — the helper owns those paths. Runtime-updatable: when `options` changes, each key whose value changed is reapplied via `instance.option(key, v)` (no remount), so mouse and keyboard obey the same values; a key you drop goes back to its named prop (or, for `sort` and `draggable`, the component default), and any other dropped key keeps its last value until you set it. `forceFallback` is still read only at construction.
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * Optional `(item, idx) => string` returning the screen-reader label for the aria-live announcer during keyboard drag. Defaults to `item.label`; without a `label` field, the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`.
    */
-  labelFor = input<((...args: any[]) => any) | null>(null);
+  labelFor: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Class name applied to the drop-placeholder (ghost) element while dragging. Forwarded live via `instance.option`, so toggling it at runtime takes effect without a remount.
    */
-  ghostClass = input<(string) | null>(null);
+  ghostClass: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Class name applied to the currently-chosen item while dragging. Forwarded live via `instance.option` (no remount needed to change it).
    */
-  chosenClass = input<(string) | null>(null);
+  chosenClass: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Class name applied to the dragging element. Only takes effect in fallback mode (`forceFallback: true`). Forwarded live via `instance.option`.
    */
-  dragClass = input<(string) | null>(null);
+  dragClass: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * CSS selector that prevents drag initiation on matching rows (locked items). SortableJS checks it at `mousedown`/`touchstart` and aborts the drag if it matches. The keyboard honours it too: a row that matches (the row element, or its slot root: the row template's single element when nothing else sits beside it) cannot be lifted with Space/Enter; any other matching control (a `.js-remove` button, an `input`) blocks only presses on itself. `options.filter` (which may also be a SortableJS filter function) takes precedence. A `data-*` attribute selector (e.g. `[data-locked]`) is the most robust choice across all targets.
    */
-  filter = input<(string) | null>(null);
+  filter: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * CSS easing function for the reorder animation (e.g. `'ease-in'`, `'cubic-bezier(0.4, 0, 0.2, 1)'`). Runtime-updatable.
    */
-  easing = input<(string) | null>(null);
+  easing: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Force SortableJS's mouse-event drag path over HTML5 DnD — useful for touch devices, consistent cross-browser behavior, and synthetic test drivers (and `dragClass` only applies in this mode). **Construction-time only**: SortableJS reads it once at construction, so re-key the `<SortableList>` to toggle it at runtime.
    */
-  forceFallback = input<boolean>(false);
+  forceFallback: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * SortableJS swap threshold (0..1) — a lower value makes rows swap earlier as the dragged item overlaps a neighbor. Reapplied live via `instance.option('swapThreshold', v)` — SortableJS reads it on every dragover, so no remount is needed.
    */
-  swapThreshold = input<number>(1);
+  swapThreshold: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * High-level prop that REPLACES a string `group` with SortableJS's `{ name, pull: 'clone', put: false }` clone-mode object form — the source deposits a COPY onto the destination and keeps its own array unchanged, and takes nothing back: no row can be dropped or keyboard-hopped into it (the palette → canvas pattern). With `group: null` it is a no-op (a clone-mode list with no group name has no peer to clone into). Reapplied live — toggling `cloneable` (or changing `group`) recomputes the clone-mode shape and reapplies it via `instance.option('group', …)`, no remount.
    */
-  cloneable = input<boolean>(false);
+  cloneable: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Extra class(es) merged onto the list container (the SortableJS root) alongside the base `rozie-sortable-list` class. Accepts a `String`, `Array`, or `Object` (Vue-style class binding), normalized identically across all six targets — the hook for bridging a CSS framework (`.list-group`) or a flex/grid parent onto the component.
    */
-  listClass = input<string | any[] | Record<string, any>>('');
+  listClass: import('@angular/core').InputSignal<string | any[] | Record<string, any>> = input<string | any[] | Record<string, any>>('');
   /**
    * Extra class(es) merged onto every item row alongside the base `rozie-sortable-item` class. Accepts a `String`, `Array`, or `Object` (Vue-style class binding) applied uniformly, OR an `(item, index) => class` function for per-row classes evaluated at render time. Normalized identically across all six targets.
    */
-  itemClass = input<string | any[] | Record<string, any> | ((...args: any[]) => any)>('');
+  itemClass: import('@angular/core').InputSignal<string | any[] | Record<string, any> | ((...args: any[]) => any)> = input<string | any[] | Record<string, any> | ((...args: any[]) => any)>('');
   /**
    * The list's human name, such as `"Top sidebar"`. Sets `aria-label` on the list container (`role="list"`) and names the list in keyboard announcements when a row moves between lists (`Moved Hero banner to Top sidebar, position 1 of 4`, `Dropped Hero banner in Top sidebar at position 3 of 4`, `No list after Top sidebar`). Pass the same words as the zone's visible heading. With no label, announcements fall back to a neutral `list 2 of 3`, counting the mounted lists of the same group in hop (source) order.
    */
-  listLabel = input<(string) | null>(null);
+  listLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Which arrow keys move a lifted row within the list: `'vertical'` (default) uses ↑/↓, `'horizontal'` uses ←/→. A horizontal list's default spoken instructions say "Use the left and right arrow keys to move" (`role="list"` has no `aria-orientation`). Typed as `SortableOrientation` (`'vertical' | 'horizontal'`).
    */
-  orientation = input<SortableOrientation>('vertical');
+  orientation: import('@angular/core').InputSignal<SortableOrientation> = input<SortableOrientation>('vertical');
   /**
    * How many positions Page Up / Page Down move a lifted row. The move stops at the first or last position when fewer rows remain.
    */
-  pageStep = input<number>(5);
+  pageStep: import('@angular/core').InputSignal<number> = input<number>(5);
   /**
    * Replaces the spoken keyboard instructions. The text sits in a hidden element referenced by `aria-describedby` from each tabbable row (row mode) or from the consumer's handle via the `instructionsId` slot prop (handle mode). Default: "Press Space or Enter to pick up, and again to drop. Use the up and down arrow keys to move, Home and End to jump to the start or end, Page Up and Page Down to move several places, and Escape to cancel." (with `orientation: 'horizontal'`, "the left and right arrow keys"; a `sort: false` list says only "Press Space or Enter to pick up, and again to drop. Press Escape to cancel."). When another mounted list could take this list's rows (by the group rules of `group`, `options.group` or `option('group', v)`), the default adds "Hold Shift with an arrow key to move to another list." (updated as lists mount, unmount or change group).
    */
-  keyboardInstructions = input<(string) | null>(null);
+  keyboardInstructions: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Rewords or translates what the list says during keyboard reordering. An object of optional functions keyed by message kind (`lifted`, `moved`, `movedToList`, `dropped`, `droppedInList`, `atStart`, `atEnd`, `notSortable`, `noListBefore`, `noListAfter`, `cancelledReturnedToList`, `cancelledReturned`, `cancelledStays`, `cancelledRemoved`, `liftEnded`). Each receives a context (`label`, `item`, `list`, and for kinds with a position `position` (1-based) and `total`; `movedToList` also `fromList`) and returns the text to speak; `null` or `''` says nothing. Kinds without a function keep the default English text (see "Announcements"). Define the object in your script and bind it (Angular templates reject inline arrow functions), e.g. `const announcements = { moved: ({ label, position, total }) => label + ' → ' + position + '/' + total }`. Typed as `Announcements`, exported with `AnnouncementKind` and `AnnouncementContext`.
    * @example
    * <rozie-sortable-list [(items)]="todos" [announcements]="announcements" />
    */
-  announcements = input<(Announcements) | null>(null);
+  announcements: import('@angular/core').InputSignal<Announcements | null> = input<Announcements | null>(null);
   /**
    * Per-row inline style applied to the `.rozie-sortable-item` wrapper. Accepts a CSS `String`, a flat style object (`Record<string, string | number>`), or an `(item, index) => string | object` function for per-row styling. Because it lands on the wrapper — the direct child of the list container — it can drive CSS-grid placement (`grid-column` / `grid-row` / `align-self`) when `listClass` sets `display: grid`. Normalized per target; `null` / empty drops the attribute.
    */
-  itemStyle = input<(string | Record<string, any> | ((...args: any[]) => any)) | null>(null);
+  itemStyle: import('@angular/core').InputSignal<(string | Record<string, any> | ((...args: any[]) => any)) | null> = input<(string | Record<string, any> | ((...args: any[]) => any)) | null>(null);
   liftedIndex = signal<any>(null);
   ariaLiveText = signal('');
   instructionsId = signal<any>(null);
   optionOverrides = signal({});
   hasHopPeer = signal(false);
   listEl = viewChild<ElementRef<HTMLDivElement>>('listEl');
-  reorder = output<SortablePayload>();
-  add = output<SortablePayload>();
-  remove = output<SortablePayload>();
-  start = output<SortablePayload>();
-  end = output<SortablePayload>();
+  reorder: import('@angular/core').OutputEmitterRef<SortablePayload> = output<SortablePayload>();
+  add: import('@angular/core').OutputEmitterRef<SortablePayload> = output<SortablePayload>();
+  remove: import('@angular/core').OutputEmitterRef<SortablePayload> = output<SortablePayload>();
+  start: import('@angular/core').OutputEmitterRef<SortablePayload> = output<SortablePayload>();
+  end: import('@angular/core').OutputEmitterRef<SortablePayload> = output<SortablePayload>();
   @ContentChild('header', { read: TemplateRef }) headerTpl?: TemplateRef<HeaderCtx>;
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
   @ContentChild('footer', { read: TemplateRef }) footerTpl?: TemplateRef<FooterCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

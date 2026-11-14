@@ -525,8 +525,8 @@ function fireEdge() {
 </script>
 </rozie>`;
     const { code } = compileAngular(src, 'EdgeEmitter.rozie');
-    expect(code).toContain("sortChange = output<unknown>({ alias: 'sort-change' });");
-    expect(code).toContain('ready = output<void>();');
+    expect(code).toContain("sortChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'sort-change' });");
+    expect(code).toContain("ready: import('@angular/core').OutputEmitterRef<void> = output<void>();");
   });
 });
 
@@ -556,6 +556,6 @@ function fireEdge() { $emit('edge-click', null); }
 </script>
 </rozie>`;
     const { code } = compileAngular(src, 'EdgeEmitter.rozie');
-    expect(code).toContain("edgeClick = output<unknown>({ alias: 'edge-click' })");
+    expect(code).toContain("edgeClick: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'edge-click' })");
   });
 });

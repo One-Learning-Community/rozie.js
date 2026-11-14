@@ -17,7 +17,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class PartialInlineHostK {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   tickK = () => this.base() * 2;
   // columnChromeK — the run-LEADING comment that flows directly below the host `const tickK`

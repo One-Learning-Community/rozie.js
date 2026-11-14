@@ -36,131 +36,131 @@ export class Waveform {
    * @example
    * <rozie-waveform [src]="audioUrl" [(currentTime)]="time" />
    */
-  src = input<(string) | null>(null);
+  src: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Pre-computed waveform peaks (an array of channel sample arrays, or a single `number[]`). Renders the waveform without downloading or decoding audio — pair with `duration`. Construction-only.
    */
-  peaks = input<unknown>(undefined);
+  peaks: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   /**
    * The audio duration in seconds. Required alongside `peaks` when rendering without a decodable `src` (the timeline/ruler and region positions are derived from it). Construction-only.
    */
-  duration = input<(number) | null>(null);
+  duration: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * The waveform height in pixels. Reconciled at runtime via `setOptions`.
    */
-  height = input<number>(128);
+  height: import('@angular/core').InputSignal<number> = input<number>(128);
   /**
    * The color of the unplayed portion of the waveform. Reconciled at runtime via `setOptions`.
    */
-  waveColor = input<string>('#8a2be2');
+  waveColor: import('@angular/core').InputSignal<string> = input<string>('#8a2be2');
   /**
    * The color of the played (progress) portion of the waveform. Reconciled at runtime via `setOptions`.
    */
-  progressColor = input<string>('#5a189a');
+  progressColor: import('@angular/core').InputSignal<string> = input<string>('#5a189a');
   /**
    * The color of the playback cursor. Reconciled at runtime via `setOptions`.
    */
-  cursorColor = input<string>('#333333');
+  cursorColor: import('@angular/core').InputSignal<string> = input<string>('#333333');
   /**
    * The width of the playback cursor in pixels. Reconciled at runtime via `setOptions`.
    */
-  cursorWidth = input<number>(1);
+  cursorWidth: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Draw the waveform as bars of this pixel width. `null` (default) renders a continuous waveform. Reconciled at runtime via `setOptions`.
    */
-  barWidth = input<(unknown) | null>(null);
+  barWidth: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The pixel gap between bars (when `barWidth` is set). Reconciled at runtime via `setOptions`.
    */
-  barGap = input<(unknown) | null>(null);
+  barGap: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The corner radius of bars (when `barWidth` is set). Reconciled at runtime via `setOptions`.
    */
-  barRadius = input<(unknown) | null>(null);
+  barRadius: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The minimum pixels-per-second zoom level. Reconciled at runtime via `zoom`.
    */
-  minPxPerSec = input<number>(1);
+  minPxPerSec: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Playback volume (`0`–`1`). Reconciled at runtime via `setVolume`.
    */
-  volume = input<number>(1);
+  volume: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Playback speed multiplier. Reconciled at runtime via `setPlaybackRate`.
    */
-  playbackRate = input<number>(1);
+  playbackRate: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Begin playback as soon as the audio is ready. Construction-only.
    */
-  autoplay = input<boolean>(false);
+  autoplay: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Normalize the waveform by its largest peak (wavesurfer's `normalize` option). Reconciled at runtime via `setOptions`.
    */
-  normalizeAmplitude = input<boolean>(false);
+  normalizeAmplitude: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Hide the horizontal scrollbar when the waveform is zoomed wider than its container. Construction-only.
    */
-  hideScrollbar = input<boolean>(false);
+  hideScrollbar: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Disable click/seek interaction with the waveform (the engine defaults to interactive). Construction-only.
    */
-  disableInteraction = input<boolean>(false);
+  disableInteraction: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Disable drag-to-seek across the waveform (the engine defaults to drag-seekable). Construction-only.
    */
-  disableDragToSeek = input<boolean>(false);
+  disableDragToSeek: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Render a time-ruler beneath the waveform (the wavesurfer Timeline plugin). Live-toggleable — registers/unregisters on the running engine, no remount.
    */
-  timeline = input<boolean>(false);
+  timeline: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Show a hover cursor with a time label as the pointer moves over the waveform (the wavesurfer Hover plugin). Live-toggleable — registers/unregisters on the running engine, no remount.
    */
-  hover = input<boolean>(false);
+  hover: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * The line color of the Hover plugin cursor (only applies when `hover` is enabled). Read/applied when the Hover plugin is (re-)created — not live on an already-registered instance.
    */
-  hoverColor = input<(string) | null>(null);
+  hoverColor: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * The interactive regions as an array of `{ id?, start, end?, content?, color?, drag?, resize? }`. Providing an array (even empty) registers the Regions plugin — at construction if it's already an array, or lazily the first time `regions` transitions from `null`/`undefined` to an array. Two-way (`model: true`): user create / drag / resize / remove writes the updated array back (round-trip-guarded); a consumer write reconciles the live regions (add / update / remove by `id`).
    */
-  readonly __rozieModelIn_regions = input<unknown | undefined>(undefined, { alias: 'regions' });
-  regionsChange = output<unknown>();
-  regions = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_regions, this.regionsChange, undefined, { signal, computed, untracked });
+  readonly __rozieModelIn_regions: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined, { alias: 'regions' });
+  regionsChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  regions: import('@angular/core').ModelSignal<unknown> = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_regions, this.regionsChange, undefined, { signal, computed, untracked });
   /**
    * Allow drawing new regions by dragging over empty waveform space (Regions plugin `enableDragSelection`). Requires `regions` to be an array. Read/applied when the Regions plugin is (re-)created — not live on an already-registered instance.
    */
-  dragToCreateRegions = input<boolean>(false);
+  dragToCreateRegions: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Default fill color for drag-created regions (only applies when `dragToCreateRegions` is on). Read/applied when the Regions plugin is (re-)created — not live on an already-registered instance.
    */
-  regionColor = input<(string) | null>(null);
+  regionColor: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Raw wavesurfer `WaveSurferOptions` passthrough — spread into `WaveSurfer.create()` before the curated keys (explicit props win). Use it for any v7 option not surfaced as a first-class prop (`sampleRate`, `mediaControls`, `splitChannels`, `barHeight`, …).
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * The current playback position in seconds. The lone two-way `model: true` prop: playback writes the live position back on every `timeupdate` (round-trip-guarded so a programmatic write does not ping-pong), and a consumer write seeks the engine via `setTime`.
    */
-  readonly __rozieModelIn_currentTime = input<unknown | undefined>(undefined, { alias: 'currentTime' });
-  currentTimeChange = output<unknown>();
-  currentTime = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_currentTime, this.currentTimeChange, undefined, { signal, computed, untracked });
+  readonly __rozieModelIn_currentTime: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined, { alias: 'currentTime' });
+  currentTimeChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  currentTime: import('@angular/core').ModelSignal<unknown> = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_currentTime, this.currentTimeChange, undefined, { signal, computed, untracked });
   container = viewChild<ElementRef<HTMLDivElement>>('container');
-  regionCreated = output<unknown>();
-  regionUpdated = output<unknown>();
-  regionRemoved = output<unknown>();
-  regionClicked = output<unknown>();
-  regionIn = output<unknown>();
-  regionOut = output<unknown>();
-  ready = output<unknown>();
-  playing = output<void>();
-  paused = output<void>();
-  finished = output<void>();
-  timeupdate = output<unknown>();
-  seeking = output<unknown>();
-  interaction = output<unknown>();
-  loading = output<unknown>();
-  error = output<unknown>();
+  regionCreated: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  regionUpdated: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  regionRemoved: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  regionClicked: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  regionIn: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  regionOut: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  ready: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  playing: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  paused: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  finished: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  timeupdate: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  seeking: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  interaction: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  loading: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  error: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieDestroyRef = inject(DestroyRef);
   private __rozieWatchInitial_0 = true;
   private __rozieWatchInitial_1 = true;

@@ -33,9 +33,9 @@ describe('two-way prop, controlled while bound', () => {
 
   it('angular: an aliased input + valueChange output read through rozieModel', () => {
     const code = compile(SRC, { target: 'angular', filename: 'M.rozie' }).code;
-    expect(code).toContain("readonly __rozieModelIn_value = input<string | undefined>(undefined, { alias: 'value' });");
-    expect(code).toContain('valueChange = output<string>();');
-    expect(code).toContain("value = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_value, this.valueChange, 'a', { signal, computed, untracked });");
+    expect(code).toContain("readonly __rozieModelIn_value: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'value' });");
+    expect(code).toContain("valueChange: import('@angular/core').OutputEmitterRef<string> = output<string>();");
+    expect(code).toContain("value: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_value, this.valueChange, 'a', { signal, computed, untracked });");
     expect(code).toMatch(/import \{[^}]*\brozieModel\b[^}]*\} from '@rozie\/runtime-angular'/);
     expect(code).not.toMatch(/\bmodel</);
   });

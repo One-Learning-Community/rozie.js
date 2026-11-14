@@ -69,13 +69,13 @@ interface CellCtx {
   `],
 })
 export class DynamicSlots {
-  columns = input<any[]>((() => [])());
-  row = input<Record<string, any>>((() => ({}))());
-  total = input<number>(0);
-  heading = input<string>('Header');
+  columns: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
+  row: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
+  total: import('@angular/core').InputSignal<number> = input<number>(0);
+  heading: import('@angular/core').InputSignal<string> = input<string>('Header');
   freeSlotName = signal('freeform');
   @ContentChild('headerCell', { read: TemplateRef }) headerCellTpl?: TemplateRef<HeaderCellCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

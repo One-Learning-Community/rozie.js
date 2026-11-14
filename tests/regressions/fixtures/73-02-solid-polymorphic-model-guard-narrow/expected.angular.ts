@@ -24,9 +24,9 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class PolymorphicModelGuardNarrow {
-  readonly __rozieModelIn_value = input<string | Record<string, any> | undefined>(undefined, { alias: 'value' });
-  valueChange = output<string | Record<string, any>>();
-  value = rozieModel<string | Record<string, any>, import('@angular/core').ModelSignal<string | Record<string, any>>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_value: import('@angular/core').InputSignal<string | Record<string, any> | undefined> = input<string | Record<string, any> | undefined>(undefined, { alias: 'value' });
+  valueChange: import('@angular/core').OutputEmitterRef<string | Record<string, any>> = output<string | Record<string, any>>();
+  value: import('@angular/core').ModelSignal<string | Record<string, any>> = rozieModel<string | Record<string, any>, import('@angular/core').ModelSignal<string | Record<string, any>>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
 
   // project_solid_polymorphic_model_typeof_narrow_gap / emitter-hardening
   // backlog item #11: capturing the guard-and-reread pattern directly (no

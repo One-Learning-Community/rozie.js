@@ -16,7 +16,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class BareAttrChild {
-  combobox = input<boolean>(false);
+  combobox: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
 
   private __rozieDestroyRef = inject(DestroyRef);
 

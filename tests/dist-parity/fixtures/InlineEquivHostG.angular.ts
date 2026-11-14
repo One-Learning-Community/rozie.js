@@ -20,7 +20,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class InlineEquivHostG {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   headG = (n: number): number => n + 1;
   selectAllBoxG = this.headG(1);

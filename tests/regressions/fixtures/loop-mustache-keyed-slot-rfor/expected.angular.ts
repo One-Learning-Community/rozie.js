@@ -19,8 +19,8 @@ import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader } from '@
   `],
 })
 export class LoopMustacheKeyedSlotRfor {
-  rows = input<any[]>((() => [])());
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  rows: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

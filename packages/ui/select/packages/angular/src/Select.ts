@@ -409,111 +409,111 @@ export class Select {
   /**
    * The option set. Each entry is either a primitive (`string`/`number`) or an object; objects resolve their label, value, and disabled state via the `option*` resolver props, falling back to `.label` / `.value` / `.disabled`. An option is selected when its value is identical to the model value. Only when no option is identical does a value match by content, and only a plain object or an array: equal own properties, compared up to 32 levels deep and at most 2,000 object-pair comparisons per value pair, beyond which the two values count as different. That is how a plain-object value read back through reactive state (Vue `ref` / `reactive`, Svelte `$state`) still shows as selected. Every other object matches by identity only — a class instance, a `Map`, a `Set`, and a plain object created in another realm (an iframe). On Vue that means a class-instance or `Map` value held in reactive state never shows as selected. Two options whose plain-object values have equal contents cannot be told apart on Vue and Svelte. Mapping options to a primitive with `optionValue` is the robust choice. The list may grow or shrink in place (`push`, `splice`); to change an option, pass a new array.
    */
-  options = input<any[]>((() => [])());
+  options: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * The selected value (two-way `r-model`) — a scalar in single-select, an array of values in multi-select. As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so a Select **is** a form control (`[(ngModel)]` / `[formControl]` bind directly). How a value is matched to an option is described under `options`.
    * @example
    * <rozie-select [(value)]="fruit" [options]="fruits" />
    */
-  readonly __rozieModelIn_value = input<(unknown) | null | undefined>(undefined, { alias: 'value' });
-  valueChange = output<(unknown) | null>();
-  value = rozieModel<(unknown) | null, import('@angular/core').ModelSignal<(unknown) | null>>(this.__rozieModelIn_value, this.valueChange, null, { signal, computed, untracked });
+  readonly __rozieModelIn_value: import('@angular/core').InputSignal<unknown | null | undefined> = input<unknown | null | undefined>(undefined, { alias: 'value' });
+  valueChange: import('@angular/core').OutputEmitterRef<unknown | null> = output<unknown | null>();
+  value: import('@angular/core').ModelSignal<unknown | null> = rozieModel<unknown | null, import('@angular/core').ModelSignal<unknown | null>>(this.__rozieModelIn_value, this.valueChange, null, { signal, computed, untracked });
   /**
    * Enable multi-select: `value` becomes an array, selecting an option toggles its membership, and the popup stays open after each commit. Selected values render as removable chips inside the control (a value missing from `options` keeps a chip labelled by its raw value), and Backspace removes the last chip while the popup is closed. A value the array holds more than once shows a single chip; removing that chip, or picking its option again, removes every occurrence. Backspace removes the last chip shown.
    */
-  multiple = input<boolean>(false);
+  multiple: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Render the results list in normal flow (static) rather than as a floating popup. Use when embedding the select inside an `overflow:hidden` container (e.g. a command palette) so the list is not clipped. Defaults `false` (standalone dropdown behavior).
    */
-  inline = input<boolean>(false);
+  inline: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Disable the control entirely. Also sets the Angular `ControlValueAccessor` disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Placeholder text shown in the empty control.
    */
-  placeholder = input<string>('');
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Close the popup after a single-select commit. Defaults `true`; multi-select keeps the popup open regardless of this setting.
    */
-  closeOnSelect = input<boolean>(true);
+  closeOnSelect: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Resolver override for an object option's display label — `(option) => string`. Falls back to the option's `.label` property.
    */
-  optionLabel = input<((...args: any[]) => any) | null>(null);
+  optionLabel: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Resolver override for an object option's committed value — `(option) => value`. Falls back to the option's `.value` property. Returning a primitive (an id) is the robust way to use object options; see `options` for how values are matched.
    */
-  optionValue = input<((...args: any[]) => any) | null>(null);
+  optionValue: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Resolver override marking an option non-selectable — `(option) => boolean`. Falls back to the option's `.disabled` property.
    */
-  optionDisabled = input<((...args: any[]) => any) | null>(null);
+  optionDisabled: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Id base for the popup and option elements — `aria-activedescendant` needs real ids. Option ids are `idBase + "-opt-" + i`, the popup id is `idBase + "-list"`. Leave it empty (the default) and each instance generates a unique id base after mount (`rozie-select-<n>`). Named `idBase` (not `id`) to avoid shadowing `HTMLElement.id` on the Lit custom element.
    */
-  idBase = input<string>('');
+  idBase: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Show nothing instead of the empty state: when there are no options the popup is not shown, the control reports `aria-expanded="false"`, and Escape is left to the host.
    */
-  hideEmpty = input<boolean>(false);
+  hideEmpty: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Tab picks the highlighted option while the popup is open and an option is highlighted, then moves focus normally. Default `false` (Tab only closes the popup).
    */
-  selectOnTab = input<boolean>(false);
+  selectOnTab: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Show a clear button in the control whenever there is a value, and let Delete clear it from the keyboard while the popup is closed. In single-select Backspace clears too; in multi-select Delete clears every value while Backspace removes only the last chip.
    */
-  clearable = input<boolean>(false);
+  clearable: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Accessible name of the clear button (`aria-label`). Localise it.
    */
-  clearLabel = input<string>('Clear');
+  clearLabel: import('@angular/core').InputSignal<string> = input<string>('Clear');
   /**
    * Single-select only. On touch devices (primary pointer coarse), open the operating system's own picker instead of the custom popup. Custom `option`, `groupHeading` and `empty` slot content does not appear in the OS picker. The picker lists the `placeholder` as its first entry: with `clearable` choosing it clears the value; without `clearable` it is disabled once there is a value. Has no effect with a mouse, with `multiple`, with `virtual`, or with `inline`.
    */
-  nativePicker = input<boolean>(false);
+  nativePicker: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Floating UI placement of the popup relative to the control, forwarded to the composed `@rozie-ui/popover` leaf — one of `top`/`right`/`bottom`/`left`, each optionally suffixed `-start`/`-end`. Default `"bottom-start"` keeps the popup flush with the control's left edge. Ignored when `inline` is set.
    */
-  placement = input<string>('bottom-start');
+  placement: import('@angular/core').InputSignal<string> = input<string>('bottom-start');
   /**
    * Gap in pixels between the control and the popup, forwarded to the composed `@rozie-ui/popover` leaf. Default `4`. Ignored when `inline` is set (the in-flow gap is the `--rozie-select-list-gap` token).
    */
-  offset = input<number>(4);
+  offset: import('@angular/core').InputSignal<number> = input<number>(4);
   /**
    * Disable the popup's Floating UI `flip` middleware (forwarded to the composed `@rozie-ui/popover` leaf). By default the popup flips above the control when it would overflow the viewport below; set this to keep it pinned to `placement` regardless. Ignored when `inline` is set.
    */
-  disableFlip = input<boolean>(false);
+  disableFlip: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Disable the popup's Floating UI `shift` middleware (forwarded to the composed `@rozie-ui/popover` leaf). By default the popup shifts to stay within the viewport; set this to keep it strictly aligned to the control. Ignored when `inline` is set.
    */
-  disableShift = input<boolean>(false);
+  disableShift: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Fill the container: the root becomes `display: block; width: 100%`, the control stretches to that width, and the width-matched popup follows. Adds the `rozie-select--block` modifier class on the root. Default `false` keeps the fixed-width control (`--rozie-select-width`, `16rem` by default).
    */
-  block = input<boolean>(false);
+  block: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Ordered section list `[{ id, label }]` setting group order and heading text. Options are partitioned by their optional `group` string; groups present on options but absent here follow in first-appearance order. Empty (the default) renders a flat list. Ignored when `virtual` is on.
    */
-  groups = input<any[]>((() => [])());
+  groups: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Accessible name for the control (`aria-label`). This is how you name the select: the focusable control is a `role="combobox"` element, not a form input, so a `<label for>` cannot point at it. Set it to the text of your visible label.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Opt-in vertical **option windowing** for long lists. When `true`, only the visible slice of options renders inside a bounded scrolling list (leading/trailing spacers preserve the total scroll height). Default `false` renders every option. Set `maxHeight` to bound the scrolling list; windowing works in the floating popup and with `inline` alike. Grouping is not applied while `virtual` is on.
    */
-  virtual = input<boolean>(false);
+  virtual: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Estimated option row height (px) seeding the windowing engine before `measureElement` refines actual heights. Only consulted when `virtual` is on.
    */
-  estimateRowHeight = input<number>(36);
+  estimateRowHeight: import('@angular/core').InputSignal<number> = input<number>(36);
   /**
    * A CSS length string bounding the list scroll container when `virtual` is on (e.g. `'320px'`). Mirrored to the `--rozie-select-list-max-height` custom property; the prop wins, the token is the fallback. Ignored when `virtual` is off.
    */
-  maxHeight = input<string>('');
+  maxHeight: import('@angular/core').InputSignal<string> = input<string>('');
   autoId = signal('');
   open$local = signal(false);
   coarse = signal(false);
@@ -531,15 +531,15 @@ export class Select {
   triggerEl = viewChild<ElementRef<HTMLDivElement>>('triggerEl');
   listEl = viewChild<ElementRef<HTMLDivElement>>('listEl');
   __rozieRoot = viewChild<ElementRef<HTMLDivElement>>('__rozieRoot');
-  openChange = output<unknown>({ alias: 'open-change' });
-  change = output<unknown>();
+  openChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'open-change' });
+  change: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('chip', { read: TemplateRef }) chipTpl?: TemplateRef<ChipCtx>;
   @ContentChild('selected', { read: TemplateRef }) selectedTpl?: TemplateRef<SelectedCtx>;
   @ContentChild('option', { read: TemplateRef }) optionTpl?: TemplateRef<OptionCtx>;
   @ContentChild('empty', { read: TemplateRef }) emptyTpl?: TemplateRef<EmptyCtx>;
   @ContentChild('groupHeading', { read: TemplateRef }) groupHeadingTpl?: TemplateRef<GroupHeadingCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

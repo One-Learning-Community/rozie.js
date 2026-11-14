@@ -266,41 +266,41 @@ export class Toaster {
   /**
    * Which corner the toast stack renders in: `'top-left'`, `'top-right'`, `'top-center'`, `'bottom-left'`, `'bottom-right'`, or `'bottom-center'`. Drives the fixed-position layout and the stack direction.
    */
-  position = input<string>('bottom-right');
+  position: import('@angular/core').InputSignal<string> = input<string>('bottom-right');
   /**
    * Default auto-dismiss time in milliseconds, applied to any toast that does not pass its own `duration`. `0` (or a per-toast `duration` of `0`) makes the toast sticky — it stays until explicitly dismissed.
    */
-  duration = input<number>(4000);
+  duration: import('@angular/core').InputSignal<number> = input<number>(4000);
   /**
    * Maximum number of visible toasts (`0` = unlimited). When the queue exceeds this, the oldest toasts drop off the stack.
    */
-  max = input<number>(0);
+  max: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * Opt **out** of pausing the auto-dismiss timers while the pointer is over the stack. By default hovering pauses every timer and leaving restarts them; set this to keep toasts dismissing on schedule regardless of hover.
    */
-  disablePauseOnHover = input<boolean>(false);
+  disablePauseOnHover: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Accessible name for the toaster's landmark (`role="region"`), applied as its `aria-label`. Defaults to `'Notifications'` when not set, so assistive tech can navigate to the toast stack as a landmark.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Opt **out** of pointer swipe-to-dismiss. By default, dragging a toast past 45% of its own width/height (direction auto-derived from `position`) or a fast flick dismisses it with reason `'swipe'`; a short drag springs back. A drag starting on the close button (or any button/link) never swipes.
    */
-  disableSwipe = input<boolean>(false);
+  disableSwipe: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Opt **in** to a sonner-style collapsed stack: a single-cell grid overlay with depth-driven transforms (toasts at depth 3+ fade to invisible), newest on top. Hovering the region or moving keyboard focus into it expands to the normal flex-column stack; leaving re-collapses. `false` (default) renders the plain flex column at all times.
    */
-  stacked = input<boolean>(false);
+  stacked: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Opt **out** of the toaster's own announcements. By default the toaster keeps two visually hidden live regions mounted — a polite `role="status"` one and an assertive `role="alert"` one — and writes each toast's `message` into one of them (`error` toasts into the assertive region, every other type into the polite one). Set this when the `#toast` slot content supplies its own `role` / `aria-live`: the toaster then renders no live regions, so nothing is announced twice or nested.
    */
-  disableAnnounce = input<boolean>(false);
+  disableAnnounce: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   toasts = signal<any[]>([]);
   seq = signal(0);
   swipe = signal<any>(null);
-  dismissed = output<ToastDismissedPayload>();
+  dismissed: import('@angular/core').OutputEmitterRef<ToastDismissedPayload> = output<ToastDismissedPayload>();
   @ContentChild('toast', { read: TemplateRef }) toastTpl?: TemplateRef<ToastCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

@@ -71,7 +71,7 @@ describe('rangeComplete per-target consumer-prop casing (REQ-EVT)', () => {
 
   it('Angular declares rangeComplete = output()', () => {
     const code = emit('angular');
-    expect(code).toMatch(/rangeComplete\s*=\s*output\b/);
+    expect(code).toMatch(/rangeComplete: [^\n]*= output\b/);
     expect(code).toMatch(/this\.rangeComplete\.emit\(/);
   });
 

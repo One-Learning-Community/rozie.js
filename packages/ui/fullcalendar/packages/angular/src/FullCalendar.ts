@@ -168,55 +168,55 @@ export class FullCalendar {
   /**
    * The event objects rendered on the calendar. Each event is normalized: a missing `title` renders as an empty title (the wrapper never invents one from the event id; an untitled event gets an `aria-label` so it still has an accessible name), and a missing `color` inherits `defaultColor`. Runtime-updatable — changing the array replaces only the events this prop supplied; events from `options.eventSources` or added through the `addEvent` verb are kept.
    */
-  events = input<any[]>((() => [])());
+  events: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * The two-way active view name (`'dayGridMonth'`, `'timeGridWeek'`, `'timeGridDay'`, …) — the sole `model: true` prop. The calendar's own toolbar writes the new view name back through the two-way path, and a consumer write switches the view via `changeView`.
    * @example
    * <rozie-full-calendar [(view)]="view" [events]="events" />
    */
-  readonly __rozieModelIn_view = input<string | undefined>(undefined, { alias: 'view' });
-  viewChange = output<string>();
-  view = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_view, this.viewChange, 'dayGridMonth', { signal, computed, untracked });
+  readonly __rozieModelIn_view: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'view' });
+  viewChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  view: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_view, this.viewChange, 'dayGridMonth', { signal, computed, untracked });
   /**
    * Show the Saturday/Sunday columns. Runtime-updatable via `setOption`.
    */
-  weekends = input<boolean>(true);
+  weekends: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow events to be dragged and resized. Runtime-updatable via `setOption`.
    */
-  editable = input<boolean>(true);
+  editable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow date/time-range selection by click-drag. Runtime-updatable via `setOption`.
    */
-  selectable = input<boolean>(true);
+  selectable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * The calendar height: a pixel number (`480`) or any CSS height FullCalendar accepts (`'auto'`, `'100%'`, `'32rem'`, …). A purely numeric string (`'600'`, e.g. from a static attribute) is treated as pixels. An empty string, `null`, or a number that is not positive falls back to the default `480`. This curated prop wins over `options.height` at mount and after it (`:options` never applies a curated key), so size the calendar through `height` itself. Runtime-updatable via `setOption`.
    */
-  height = input<string | number>(480);
+  height: import('@angular/core').InputSignal<string | number> = input<string | number>(480);
   /**
    * Fallback event color stamped onto events that omit their own `color`.
    */
-  defaultColor = input<string>('#3b82f6');
+  defaultColor: import('@angular/core').InputSignal<string> = input<string>('#3b82f6');
   /**
    * FullCalendar locale code. Runtime-updatable. An object locale is an untyped runtime escape hatch — pass it through `setOption` via the imperative handle if needed.
    */
-  locale = input<string>('en');
+  locale: import('@angular/core').InputSignal<string> = input<string>('en');
   /**
    * First day of the week (`0` = Sunday … `1` = Monday). Leave it unset (`null`, the default) to use the `locale`'s first day, e.g. Monday for `de`. Runtime-updatable via `setOption`; setting it back to `null` after mount keeps the last applied day until remount.
    */
-  firstDay = input<(number) | null>(null);
+  firstDay: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Time-grid slot length in `HH:mm:ss`. Runtime-updatable via `setOption`.
    */
-  slotDuration = input<string>('00:30:00');
+  slotDuration: import('@angular/core').InputSignal<string> = input<string>('00:30:00');
   /**
    * Render the current-time indicator line in time-grid views. Runtime-updatable via `setOption`.
    */
-  nowIndicator = input<boolean>(false);
+  nowIndicator: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * The toolbar layout (`{ left, center, right }`). A consumer-passed object **fully replaces** the built-in default rather than merging with it. Runtime-updatable via `setOption`.
    */
-  headerToolbar = input<Record<string, any>>((() => ({
+  headerToolbar: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({
     left: 'prev,next today',
     center: 'title',
     right: 'dayGridMonth,timeGridWeek,timeGridDay'
@@ -224,19 +224,19 @@ export class FullCalendar {
   /**
    * Long-tail passthrough — an arbitrary bag of FullCalendar options/callbacks the curated surface does not special-case (`businessHours`, `dayMaxEvents`, `*DidMount` hooks, locale objects, …). Curated keys (the props above, `events`, every wrapped callback and filled `*Content` slot) always win: `:options` never overrides them, at mount or later. Runtime-updatable per key via `setOption`, and only for keys whose value actually changed — plain arrays and objects compare by content, so an inline literal re-created on every parent render (an inline `eventSources` list, say) does not refetch. Functions compare by identity. A removed key keeps its last applied value until remount; use `getApi()` for full imperative control. The `plugins` key is the one exception that **merges** with the baked-in defaults instead of overriding them, making the wrapper consumer-extensible.
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   __rozieRoot = viewChild<ElementRef<HTMLDivElement>>('__rozieRoot');
-  eventClick = output<FullCalendarEventClick>();
-  dateClick = output<FullCalendarDateClick>();
-  eventDrop = output<FullCalendarEventDrop>();
-  select = output<FullCalendarSelection>();
-  eventResize = output<FullCalendarEventResize>();
-  datesSet = output<FullCalendarDatesSet>();
-  eventMouseEnter = output<FullCalendarEventPointer>();
-  eventMouseLeave = output<FullCalendarEventPointer>();
-  unselect = output<FullCalendarUnselect>();
-  loading = output<FullCalendarLoading>();
-  eventsSet = output<FullCalendarEventsSet>();
+  eventClick: import('@angular/core').OutputEmitterRef<FullCalendarEventClick> = output<FullCalendarEventClick>();
+  dateClick: import('@angular/core').OutputEmitterRef<FullCalendarDateClick> = output<FullCalendarDateClick>();
+  eventDrop: import('@angular/core').OutputEmitterRef<FullCalendarEventDrop> = output<FullCalendarEventDrop>();
+  select: import('@angular/core').OutputEmitterRef<FullCalendarSelection> = output<FullCalendarSelection>();
+  eventResize: import('@angular/core').OutputEmitterRef<FullCalendarEventResize> = output<FullCalendarEventResize>();
+  datesSet: import('@angular/core').OutputEmitterRef<FullCalendarDatesSet> = output<FullCalendarDatesSet>();
+  eventMouseEnter: import('@angular/core').OutputEmitterRef<FullCalendarEventPointer> = output<FullCalendarEventPointer>();
+  eventMouseLeave: import('@angular/core').OutputEmitterRef<FullCalendarEventPointer> = output<FullCalendarEventPointer>();
+  unselect: import('@angular/core').OutputEmitterRef<FullCalendarUnselect> = output<FullCalendarUnselect>();
+  loading: import('@angular/core').OutputEmitterRef<FullCalendarLoading> = output<FullCalendarLoading>();
+  eventsSet: import('@angular/core').OutputEmitterRef<FullCalendarEventsSet> = output<FullCalendarEventsSet>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['select'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('event', { read: TemplateRef }) eventTpl?: TemplateRef<EventCtx>;
   @ContentChild('dayCell', { read: TemplateRef }) dayCellTpl?: TemplateRef<DayCellCtx>;
@@ -248,7 +248,7 @@ export class FullCalendar {
   @ContentChild('allDayContent', { read: TemplateRef }) allDayContentTpl?: TemplateRef<AllDayContentCtx>;
   @ContentChild('slotLaneContent', { read: TemplateRef }) slotLaneContentTpl?: TemplateRef<SlotLaneContentCtx>;
   @ContentChild('noEventsContent', { read: TemplateRef }) noEventsContentTpl?: TemplateRef<NoEventsContentCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

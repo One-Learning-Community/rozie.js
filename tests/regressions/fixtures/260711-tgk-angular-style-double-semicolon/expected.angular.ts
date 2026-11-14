@@ -22,7 +22,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class StyleDoubleSemicolon {
-  colId = input<string>('a');
+  colId: import('@angular/core').InputSignal<string> = input<string>('a');
   pad = signal('padding-left:8px');
 
   pinStyle = (id: any) => `z-index:1;`;

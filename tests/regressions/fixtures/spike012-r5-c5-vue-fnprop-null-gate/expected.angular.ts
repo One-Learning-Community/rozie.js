@@ -18,8 +18,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class FnPropNullGate {
-  onSave = input<(...args: any[]) => any>((() => {}));
-  onCancel = input<((...args: any[]) => any) | null>(null);
+  onSave: import('@angular/core').InputSignal<(...args: any[]) => any> = input<(...args: any[]) => any>((() => {}));
+  onCancel: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   n = signal(0);
 
   private __rozieDestroyRef = inject(DestroyRef);

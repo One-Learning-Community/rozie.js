@@ -45,7 +45,7 @@ import { WrapperModal } from './WrapperModal';
   `],
 })
 export class ModalConsumer {
-  title = input<string>('Confirm');
+  title: import('@angular/core').InputSignal<string> = input<string>('Confirm');
   open1 = signal(true);
   open2 = signal(true);
   open3 = signal(true);

@@ -91,20 +91,20 @@ interface FooterCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Modal {
-  readonly __rozieModelIn_open = input<boolean | undefined>(undefined, { alias: 'open' });
-  openChange = output<boolean>();
-  open = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
-  closeOnEscape = input<boolean>(true);
-  closeOnBackdrop = input<boolean>(true);
-  lockBodyScroll = input<boolean>(true);
-  title = input<string>('');
+  readonly __rozieModelIn_open: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'open' });
+  openChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
+  open: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
+  closeOnEscape: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
+  closeOnBackdrop: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
+  lockBodyScroll: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
+  title: import('@angular/core').InputSignal<string> = input<string>('');
   backdropEl = viewChild<ElementRef<HTMLDivElement>>('backdropEl');
   dialogEl = viewChild<ElementRef<HTMLDivElement>>('dialogEl');
-  close = output<void>();
+  close: import('@angular/core').OutputEmitterRef<void> = output<void>();
   @ContentChild('header', { read: TemplateRef }) headerTpl?: TemplateRef<HeaderCtx>;
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
   @ContentChild('footer', { read: TemplateRef }) footerTpl?: TemplateRef<FooterCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

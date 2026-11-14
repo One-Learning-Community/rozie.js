@@ -14,7 +14,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class ComputedAsCast {
-  raw = input<string>('');
+  raw: import('@angular/core').InputSignal<string> = input<string>('');
 
   label = computed(() => ((this.raw() + '!') as string));
 

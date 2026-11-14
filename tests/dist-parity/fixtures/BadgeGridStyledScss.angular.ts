@@ -59,7 +59,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class BadgeGridStyledScss {
-  badges = input<any[]>((() => [])());
+  badges: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
 
   private __rozieDestroyRef = inject(DestroyRef);
 

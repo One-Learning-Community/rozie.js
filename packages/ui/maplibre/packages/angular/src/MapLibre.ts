@@ -121,139 +121,139 @@ export class MapLibre {
    * @example
    * <rozie-map-libre [(center)]="center" [(zoom)]="zoom" />
    */
-  readonly __rozieModelIn_center = input<any[] | undefined>(undefined, { alias: 'center' });
-  centerChange = output<any[]>();
-  center = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_center, this.centerChange, (() => [0, 0])(), { signal, computed, untracked });
+  readonly __rozieModelIn_center: import('@angular/core').InputSignal<any[] | undefined> = input<any[] | undefined>(undefined, { alias: 'center' });
+  centerChange: import('@angular/core').OutputEmitterRef<any[]> = output<any[]>();
+  center: import('@angular/core').ModelSignal<any[]> = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_center, this.centerChange, (() => [0, 0])(), { signal, computed, untracked });
   /**
    * The zoom level. Two-way: scroll / pinch writes the new zoom back, and a consumer write `easeTo`s the camera. Echo-guarded against the wrapper's own programmatic moves.
    */
-  readonly __rozieModelIn_zoom = input<number | undefined>(undefined, { alias: 'zoom' });
-  zoomChange = output<number>();
-  zoom = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_zoom, this.zoomChange, 1, { signal, computed, untracked });
+  readonly __rozieModelIn_zoom: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'zoom' });
+  zoomChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  zoom: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_zoom, this.zoomChange, 1, { signal, computed, untracked });
   /**
    * The map rotation (bearing) in degrees. Two-way via the `rotateend` echo and the `easeTo` reconcile.
    */
-  readonly __rozieModelIn_bearing = input<number | undefined>(undefined, { alias: 'bearing' });
-  bearingChange = output<number>();
-  bearing = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_bearing, this.bearingChange, 0, { signal, computed, untracked });
+  readonly __rozieModelIn_bearing: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'bearing' });
+  bearingChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  bearing: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_bearing, this.bearingChange, 0, { signal, computed, untracked });
   /**
    * The map tilt (pitch) in degrees. Two-way via the `pitchend` echo and the `easeTo` reconcile.
    */
-  readonly __rozieModelIn_pitch = input<number | undefined>(undefined, { alias: 'pitch' });
-  pitchChange = output<number>();
-  pitch = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_pitch, this.pitchChange, 0, { signal, computed, untracked });
+  readonly __rozieModelIn_pitch: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'pitch' });
+  pitchChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  pitch: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_pitch, this.pitchChange, 0, { signal, computed, untracked });
   /**
    * The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component "just works" with zero config. Changing it calls `setStyle` and re-applies your `sources` / `layers` once the new style loads.
    */
-  mapStyle = input<unknown>(undefined);
+  mapStyle: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   /**
    * Minimum zoom level. Applied at construction and via `setMinZoom` on change.
    */
-  minZoom = input<number>(0);
+  minZoom: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * Maximum zoom level. Applied at construction and via `setMaxZoom` on change.
    */
-  maxZoom = input<number>(22);
+  maxZoom: import('@angular/core').InputSignal<number> = input<number>(22);
   /**
    * A `LngLatBoundsLike` the camera is constrained to. Applied via `setMaxBounds` on change (pass `undefined` to clear).
    */
-  maxBounds = input<unknown>(undefined);
+  maxBounds: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   /**
    * **Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`.
    */
-  bounds = input<unknown>(undefined);
+  bounds: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   /**
    * **Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.).
    */
-  fitBoundsOptions = input<Record<string, any>>((() => ({}))());
+  fitBoundsOptions: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * Toggle drag-to-pan. Applied at construction and reconciled live via the handler's `enable()` / `disable()`.
    */
-  dragPan = input<boolean>(true);
+  dragPan: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Toggle right-drag / ctrl-drag rotation. Applied at construction and reconciled live.
    */
-  dragRotate = input<boolean>(true);
+  dragRotate: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Toggle scroll-wheel zoom. Applied at construction and reconciled live.
    */
-  scrollZoom = input<boolean>(true);
+  scrollZoom: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Toggle double-click zoom. Applied at construction and reconciled live.
    */
-  doubleClickZoom = input<boolean>(true);
+  doubleClickZoom: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Toggle shift-drag box zoom. Applied at construction and reconciled live.
    */
-  boxZoom = input<boolean>(true);
+  boxZoom: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Toggle keyboard navigation. Applied at construction and reconciled live.
    */
-  keyboard = input<boolean>(true);
+  keyboard: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Toggle touch pinch-zoom + rotate. Applied at construction and reconciled live.
    */
-  touchZoomRotate = input<boolean>(true);
+  touchZoomRotate: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Toggle two-finger touch pitch. Applied at construction and reconciled live.
    */
-  touchPitch = input<boolean>(true);
+  touchPitch: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount. Only meaningful when the `marker` slot is filled.
    */
-  markers = input<any[]>((() => [])());
+  markers: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Only meaningful when the `popup` slot is filled.
    */
-  popups = input<any[]>((() => [])());
+  popups: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style (add / `setData` / remove) once the style has loaded. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).
    */
-  sources = input<any[]>((() => [])());
+  sources: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Declarative layers — `LayerSpecification[]` (each with an `id`). Reconciled into the live style (add / `setPaintProperty` / `setLayoutProperty` / remove) once the style has loaded; `beforeId` controls draw order.
    */
-  layers = input<any[]>((() => [])());
+  layers: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change.
    */
-  interactiveLayerIds = input<any[]>((() => [])());
+  interactiveLayerIds: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. Reconciled (remove-all + re-add) on change.
    */
-  controls = input<any[]>((() => [])());
+  controls: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * The raw `MapOptions` passthrough — spread into the `Map` constructor **before** the curated keys, so explicit props win. The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   sourceReg = signal({});
   layerReg = signal({});
   containerEl = viewChild<ElementRef<HTMLDivElement>>('containerEl');
-  mouseenter = output<unknown>();
-  mouseleave = output<unknown>();
-  load = output<unknown>();
-  idle = output<unknown>();
-  move = output<unknown>();
-  rotate = output<unknown>();
-  dragstart = output<unknown>();
-  drag = output<unknown>();
-  dragend = output<unknown>();
-  click = output<unknown>();
-  dblclick = output<unknown>();
-  contextmenu = output<unknown>();
-  mousemove = output<unknown>();
-  error = output<unknown>();
-  styledata = output<unknown>();
-  sourcedata = output<unknown>();
-  moveend = output<unknown>();
-  zoomend = output<unknown>();
-  rotateend = output<unknown>();
-  pitchend = output<unknown>();
+  mouseenter: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  mouseleave: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  load: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  idle: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  move: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  rotate: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  dragstart: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  drag: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  dragend: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  click: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  dblclick: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  contextmenu: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  mousemove: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  error: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  styledata: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  sourcedata: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  moveend: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  zoomend: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  rotateend: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  pitchend: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
   @ContentChild('marker', { read: TemplateRef }) markerTpl?: TemplateRef<MarkerCtx>;
   @ContentChild('popup', { read: TemplateRef }) popupTpl?: TemplateRef<PopupCtx>;
   @ContentChild('control', { read: TemplateRef }) controlTpl?: TemplateRef<ControlCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

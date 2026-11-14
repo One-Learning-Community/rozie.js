@@ -18,7 +18,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class InlineExprHandler {
-  closeOnBackdrop = input<boolean>(true);
+  closeOnBackdrop: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   open = signal(false);
 
   close = () => {

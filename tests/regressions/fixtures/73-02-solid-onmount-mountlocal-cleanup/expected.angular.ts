@@ -15,7 +15,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class OnMountMountLocalCleanup {
-  label = input<string>('');
+  label: import('@angular/core').InputSignal<string> = input<string>('');
   ticks = signal(0);
   private __rozieDestroyRef = inject(DestroyRef);
 

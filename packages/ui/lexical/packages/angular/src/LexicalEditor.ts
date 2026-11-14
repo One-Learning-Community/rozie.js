@@ -105,22 +105,22 @@ export class LexicalEditor {
   /**
    * Extra Lexical node classes to register at editor creation. Lexical requires every node class to be declared up front, so consumer node extensions are passed here and composed after the built-in RichText/List/Link + `@mention` `MentionNode` set (the reference DecoratorNode is registered by the shell itself; these consumer nodes are composed last so they win).
    */
-  nodes = input<any[]>((() => [])());
+  nodes: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * The Lexical editor `namespace` (scopes clipboard/collaboration). Falls back to `rozie-lexical` when left empty.
    */
-  namespace = input<string>('');
+  namespace: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Accessible name (`aria-label`) applied to the contenteditable host. Omitted from the DOM when unset — supply one for a labelled editing region.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Lexical `theme` object mapping node/format types to CSS class names. The styling hook for this deliberately-unstyled primitive (D-12) — bring your own design-system classes.
    */
-  theme = input<Record<string, any>>((() => ({}))());
+  theme: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   rootEl = viewChild<ElementRef<HTMLDivElement>>('rootEl');
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

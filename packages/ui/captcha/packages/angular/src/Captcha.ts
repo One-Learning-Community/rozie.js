@@ -36,39 +36,39 @@ export class Captcha {
   /**
    * Which widget to render: `recaptcha` (Google reCAPTCHA v2), `hcaptcha`, `turnstile` (Cloudflare), or `friendly` (Friendly Captcha). The first three share a near-identical explicit-render API; Friendly Captcha rides an internal `adapt()` bridge onto the same surface. Construction-time — re-key the component to switch it live.
    */
-  provider = input<string>('recaptcha');
+  provider: import('@angular/core').InputSignal<string> = input<string>('recaptcha');
   /**
    * Required. The public site key from your provider dashboard. Identifies your site to the chosen provider.
    */
-  sitekey = input.required<string>();
+  sitekey: import('@angular/core').InputSignal<string> = input.required<string>();
   /**
    * The verified response token (two-way `r-model`). As the sole `model: true` prop it drives the Angular `ControlValueAccessor`. Written by the widget on success and cleared on expire/reset, so reading it gives you the live response to send to your server for form submission.
    * @example
    * <rozie-captcha [(token)]="token" provider="recaptcha" sitekey="…" />
    */
-  readonly __rozieModelIn_token = input<string | undefined>(undefined, { alias: 'token' });
-  tokenChange = output<string>();
-  token = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_token, this.tokenChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_token: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'token' });
+  tokenChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  token: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_token, this.tokenChange, '', { signal, computed, untracked });
   /**
    * Widget color theme: `light` or `dark` (all three core providers), or `auto` (Turnstile only). Construction-time — re-key the component to change it live.
    */
-  theme = input<string>('light');
+  theme: import('@angular/core').InputSignal<string> = input<string>('light');
   /**
    * Widget size. reCAPTCHA/hCaptcha accept `normal`/`compact`/`invisible`; Turnstile accepts `normal`/`compact`/`flexible`. A no-op for Friendly Captcha (its `startMode` analog rides through the `options` escape hatch instead). Construction-time.
    */
-  size = input<string>('normal');
+  size: import('@angular/core').InputSignal<string> = input<string>('normal');
   /**
    * Optional tab index forwarded to the rendered widget. Omitted from the render config when left unset (`null`).
    */
-  tabindex = input<(number) | null>(null);
+  tabindex: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Escape hatch — provider-specific render options merged last (e.g. Turnstile `action`/`cData`/`retry`, hCaptcha `hl`, reCAPTCHA `badge`, Friendly Captcha `startMode`). Lets you reach keys this component does not promote to first-class props.
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   widgetEl = viewChild<ElementRef<HTMLDivElement>>('widgetEl');
-  verify = output<unknown>();
-  expire = output<unknown>();
-  error = output<unknown>();
+  verify: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  expire: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  error: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {

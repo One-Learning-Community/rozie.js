@@ -18,8 +18,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class ArrayStyleMerge {
-  base = input<Record<string, any>>((() => ({}))());
-  s = input<string>('');
+  base: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
+  s: import('@angular/core').InputSignal<string> = input<string>('');
 
   private __rozieDestroyRef = inject(DestroyRef);
 

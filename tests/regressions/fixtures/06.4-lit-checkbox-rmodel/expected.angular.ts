@@ -29,9 +29,9 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class CheckboxRModel {
-  readonly __rozieModelIn_checked = input<boolean | undefined>(undefined, { alias: 'checked' });
-  checkedChange = output<boolean>();
-  checked = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_checked, this.checkedChange, false, { signal, computed, untracked });
+  readonly __rozieModelIn_checked: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'checked' });
+  checkedChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
+  checked: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_checked, this.checkedChange, false, { signal, computed, untracked });
 
   private __rozieCvaOnChange: (v: boolean) => void = () => {};
   private __rozieCvaOnTouchedFn: () => void = () => {};

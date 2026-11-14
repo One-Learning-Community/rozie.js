@@ -95,8 +95,8 @@ const run = (template: string, members = '') =>
 
 describe('ANGULAR-TYPED-PROPS — strictTemplates host against PropsTsType', () => {
   it('prints the authored types on the component', () => {
-    expect(compiled).toContain("selectionMode = input<('none' | 'single' | 'multiple')>(");
-    expect(compiled).toContain('pageChange = output<PageState>();');
+    expect(compiled).toContain("selectionMode: import('@angular/core').InputSignal<('none' | 'single' | 'multiple')> = input<('none' | 'single' | 'multiple')>(");
+    expect(compiled).toContain("pageChange: import('@angular/core').OutputEmitterRef<PageState> = output<PageState>();");
   });
 
   it('a typed host (two-way [(page)], narrowed union, ColumnConfig[]) is clean', () => {

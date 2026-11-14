@@ -17,7 +17,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class InlineEquivHostM {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   ngAfterViewInit() {
     this.refreshRowModelM = this.gridKeydownHandlersM(1, this.headM(2));

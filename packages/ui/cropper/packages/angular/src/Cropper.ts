@@ -51,96 +51,96 @@ export class Cropper {
    * @example
    * <rozie-cropper [src]="imageUrl" [(data)]="crop" />
    */
-  src = input<string>('');
+  src: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The crop box — `{ x, y, width, height, rotate, scaleX, scaleY }`. The lone two-way `model: true` prop: dragging or resizing the crop box writes the new box back (round-trip-guarded so a programmatic write does not ping-pong), and a consumer write `setData`s the live cropper.
    */
-  readonly __rozieModelIn_data = input<unknown | undefined>(undefined, { alias: 'data' });
-  dataChange = output<unknown>();
-  data = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_data, this.dataChange, undefined, { signal, computed, untracked });
+  readonly __rozieModelIn_data: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined, { alias: 'data' });
+  dataChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  data: import('@angular/core').ModelSignal<unknown> = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_data, this.dataChange, undefined, { signal, computed, untracked });
   /**
    * The crop box aspect ratio. `NaN` (the default) is Cropper's sentinel for a free ratio. Reconciled at runtime via `setAspectRatio`.
    */
-  aspectRatio = input<number>(NaN);
+  aspectRatio: import('@angular/core').InputSignal<number> = input<number>(NaN);
   /**
    * The view constraint mode (`0`–`3`) that governs how the crop box is restricted to the canvas. Construction-only — Cropper.js v1 has no `setViewMode`.
    */
-  viewMode = input<number>(0);
+  viewMode: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * The drag behavior: `'crop'` draws a new box, `'move'` pans the canvas, `'none'` disables dragging. Reconciled at runtime via `setDragMode`.
    */
-  dragMode = input<string>('crop');
+  dragMode: import('@angular/core').InputSignal<string> = input<string>('crop');
   /**
    * Freeze the cropper so it no longer responds to user interaction. Reconciled at runtime via `enable()` / `disable()`.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Show the dashed guide lines over the crop box. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  guides = input<boolean>(true);
+  guides: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Show the center indicator inside the crop box. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  center = input<boolean>(true);
+  center: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Show the grid background behind the image. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  background = input<boolean>(true);
+  background: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow moving (panning) the image. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  movable = input<boolean>(true);
+  movable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow rotating the image. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  rotatable = input<boolean>(true);
+  rotatable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow scaling (flipping) the image. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  scalable = input<boolean>(true);
+  scalable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow zooming the image. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  zoomable = input<boolean>(true);
+  zoomable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow zooming the image via the mouse wheel. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  zoomOnWheel = input<boolean>(true);
+  zoomOnWheel: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow moving the crop box. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  cropBoxMovable = input<boolean>(true);
+  cropBoxMovable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Allow resizing the crop box. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  cropBoxResizable = input<boolean>(true);
+  cropBoxResizable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Render a crop box automatically when the cropper initializes. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  autoCrop = input<boolean>(true);
+  autoCrop: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * The initial crop-box size as a fraction of the canvas (`0`–`1`). Construction-only — Cropper.js v1 has no runtime setter.
    */
-  autoCropArea = input<number>(0.8);
+  autoCropArea: import('@angular/core').InputSignal<number> = input<number>(0.8);
   /**
    * Re-render the cropper on window resize to keep it responsive. Construction-only — Cropper.js v1 has no runtime setter.
    */
-  responsive = input<boolean>(true);
+  responsive: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Live crop-thumbnail target(s) — a selector string or element ref(s) (`HTMLElement`, array, or `NodeList`). Construction-only (v1 has no `setPreview`). On Lit prefer an element ref: a document selector cannot cross the wrapper's shadow boundary.
    */
-  preview = input<unknown>(undefined);
+  preview: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   /**
    * Raw Cropper.js `Options` passthrough — spread into the constructor before the curated keys (explicit props win). Use it for any v1 option not surfaced as a first-class prop (`modal`, `restore`, `minCropBoxWidth`, `wheelZoomRatio`, …).
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   imageEl = viewChild<ElementRef<HTMLImageElement>>('imageEl');
-  ready = output<void>();
-  cropstart = output<unknown>();
-  cropmove = output<unknown>();
-  cropend = output<unknown>();
-  crop = output<unknown>();
-  zoom = output<unknown>();
+  ready: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  cropstart: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  cropmove: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  cropend: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  crop: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  zoom: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieDestroyRef = inject(DestroyRef);
   private __rozieWatchInitial_0 = true;
   private __rozieWatchInitial_1 = true;

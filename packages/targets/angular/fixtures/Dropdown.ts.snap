@@ -58,16 +58,16 @@ interface DefaultCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Dropdown {
-  readonly __rozieModelIn_open = input<boolean | undefined>(undefined, { alias: 'open' });
-  openChange = output<boolean>();
-  open = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
-  closeOnOutsideClick = input<boolean>(true);
-  closeOnEscape = input<boolean>(true);
+  readonly __rozieModelIn_open: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'open' });
+  openChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
+  open: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
+  closeOnOutsideClick: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
+  closeOnEscape: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   triggerEl = viewChild<ElementRef<HTMLDivElement>>('triggerEl');
   panelEl = viewChild<ElementRef<HTMLDivElement>>('panelEl');
   @ContentChild('trigger', { read: TemplateRef }) triggerTpl?: TemplateRef<TriggerCtx>;
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

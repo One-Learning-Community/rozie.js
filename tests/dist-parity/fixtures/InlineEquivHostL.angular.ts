@@ -25,7 +25,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   ],
 })
 export class InlineEquivHostL {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   headL = () => this.base() + 1;
   // imperative handle (consumer-callable) — the run-LEADING comment block that is

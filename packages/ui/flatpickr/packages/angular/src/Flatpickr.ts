@@ -42,146 +42,146 @@ export class Flatpickr {
    * @example
    * <rozie-flatpickr [(date)]="picked" (change)="onChange" />
    */
-  readonly __rozieModelIn_date = input<string | undefined>(undefined, { alias: 'date' });
-  dateChange = output<string>();
-  date = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_date, this.dateChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_date: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'date' });
+  dateChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  date: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_date, this.dateChange, '', { signal, computed, untracked });
   /**
    * Selection mode: `'single'`, `'multiple'`, `'range'`, or `'time'`. In `'range'` mode the two-way `date` commits per `commitOn`. Runtime-updatable via flatpickr's `set()`.
    */
-  mode = input<string>('single');
+  mode: import('@angular/core').InputSignal<string> = input<string>('single');
   /**
    * flatpickr date-format token string controlling how the value is formatted and parsed. Runtime-updatable via `set()`.
    */
-  dateFormat = input<string>('Y-m-d');
+  dateFormat: import('@angular/core').InputSignal<string> = input<string>('Y-m-d');
   /**
    * Show a human-readable alt input (formatted with `altFormat`) while submitting the machine-format value. flatpickr creates a hidden mirror input and moves the original `name` onto it. **Construction-time only** — re-key the component to retune live.
    */
-  altInput = input<boolean>(false);
+  altInput: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Format token string for the human-readable alt input (used only when `altInput` is on).
    */
-  altFormat = input<string>('F j, Y');
+  altFormat: import('@angular/core').InputSignal<string> = input<string>('F j, Y');
   /**
    * Add a time picker alongside the calendar. **Construction-time only** — re-key the component to retune live.
    */
-  enableTime = input<boolean>(false);
+  enableTime: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Add a seconds input to the time picker (used with `enableTime`).
    */
-  enableSeconds = input<boolean>(false);
+  enableSeconds: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Display time in 24-hour format instead of the AM/PM clock.
    */
-  time24hr = input<boolean>(false);
+  time24hr: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Hide the calendar to make a time-only picker (pair with `enableTime`). **Construction-time only** — re-key the component to retune live.
    */
-  noCalendar = input<boolean>(false);
+  noCalendar: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Earliest selectable date (a `dateFormat`-formatted string). Runtime-updatable via `set()`.
    */
-  minDate = input<(string) | null>(null);
+  minDate: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Latest selectable date (a `dateFormat`-formatted string). Runtime-updatable via `set()`.
    */
-  maxDate = input<(string) | null>(null);
+  maxDate: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Placeholder text for the rendered input when no date is selected.
    */
-  placeholder = input<string>('Select a date…');
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('Select a date…');
   /**
    * Disable the underlying input so the picker cannot be opened or edited. On Angular it OR-merges with the form `setDisabledState`. Runtime-updatable.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * When to commit the two-way `date` in `mode="range"`: `'complete'` (the default — only once both ends are picked) or `'change'` (on every click, including the partial first click). The `change` event always fires on every click regardless, so partial ranges are observable off the event without polluting the two-way value.
    */
-  commitOn = input<string>('complete');
+  commitOn: import('@angular/core').InputSignal<string> = input<string>('complete');
   /**
    * Verbatim flatpickr options pass-through for anything the named props do not cover. It is spread **after** the named props, so a key here overrides the equivalent named prop on conflict.
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * HTML form-control `name` forwarded onto the rendered input — the forms drop-in, so `Flatpickr` submits like a native control. When `altInput` is on, flatpickr moves the `name` onto the hidden mirror input, so the submitted value carries it either way.
    */
-  name = input<string>('');
+  name: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Render an always-visible calendar inline instead of a popup — useful for dashboards and embedded pickers. **Construction-time only** — re-key the component to toggle live.
    */
-  inline = input<boolean>(false);
+  inline: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * flatpickr's `static` option — positions the calendar relative to the input rather than absolutely off `<body>`. Exposed as `staticPosition` because `static` is a JS reserved word. **Construction-time only**.
    */
-  staticPosition = input<boolean>(false);
+  staticPosition: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Calendar popup position: `'auto'`, `'above'`, `'below'`, or per-axis forms like `'above center'`. **Construction-time only**.
    */
-  position = input<string>('auto');
+  position: import('@angular/core').InputSignal<string> = input<string>('auto');
   /**
    * A DOM element to append the calendar popup to, useful for escaping `overflow: hidden` ancestors. **Construction-time only**.
    */
-  appendTo = input<(Record<string, any>) | null>(null);
+  appendTo: import('@angular/core').InputSignal<Record<string, any> | null> = input<Record<string, any> | null>(null);
   /**
    * Number of calendar months to render side by side. **Construction-time only**.
    */
-  showMonths = input<number>(1);
+  showMonths: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Show ISO week numbers down the left edge of the calendar. **Construction-time only**.
    */
-  weekNumbers = input<boolean>(false);
+  weekNumbers: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Month-selector style in the calendar header: `'dropdown'` or `'static'`. **Construction-time only**.
    */
-  monthSelectorType = input<string>('dropdown');
+  monthSelectorType: import('@angular/core').InputSignal<string> = input<string>('dropdown');
   /**
    * HTML string for the previous-month navigation arrow, overriding flatpickr's built-in SVG. **Construction-time only**.
    */
-  prevArrow = input<(string) | null>(null);
+  prevArrow: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * HTML string for the next-month navigation arrow, overriding flatpickr's built-in SVG. **Construction-time only**.
    */
-  nextArrow = input<(string) | null>(null);
+  nextArrow: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Allow the user to type a date directly into the input instead of only picking from the calendar. **Construction-time only**.
    */
-  allowInput = input<boolean>(false);
+  allowInput: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Dates to disable: a mixed array of `Date` objects, `"Y-m-d"` strings, `{ from, to }` range objects, and/or predicate functions `(date: Date) => boolean`. Runtime-updatable via `set()` — a runtime `disable: []` clears the exclusion set.
    */
-  disable = input<any[]>((() => [])());
+  disable: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Allow-list (the inverse of `disable`): when non-empty, ONLY these dates/ranges/predicates are selectable and everything else is disabled. Same element shapes as `disable`. Runtime-updatable via `set()`.
    */
-  enable = input<any[]>((() => [])());
+  enable: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * A flatpickr locale object (e.g. `import fr from 'flatpickr/dist/l10n/fr.js'`). The consumer lazy-imports it themselves — the wrapper adds no locale dependency. Runtime-updatable via `set('locale', …)`.
    */
-  locale = input<(Record<string, any>) | null>(null);
+  locale: import('@angular/core').InputSignal<Record<string, any> | null> = input<Record<string, any> | null>(null);
   /**
    * First weekday of the calendar (`0` = Sunday … `1` = Monday). Folded into the `locale` option and overrides the locale's own first weekday when set. Runtime-updatable.
    */
-  firstDayOfWeek = input<number>(0);
+  firstDayOfWeek: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * Custom parser `(dateStr: string, format: string) => Date` for input formats flatpickr's token grammar cannot express. **Construction-time only** — re-key the component to change it live.
    */
-  parseDate = input<((...args: any[]) => any) | null>(null);
+  parseDate: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Custom formatter `(date: Date, format: string, locale) => string` for output formats flatpickr's token grammar cannot express. **Construction-time only** — re-key the component to change it live.
    */
-  formatDate = input<((...args: any[]) => any) | null>(null);
+  formatDate: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * An array of flatpickr plugin instances (imported from `flatpickr/dist/plugins/…`); the headline use is `rangePlugin` for two-input ranges. **Construction-time only** — re-key the component to swap plugins live.
    */
-  plugins = input<any[]>((() => [])());
+  plugins: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
-  change = output<unknown>();
-  ready = output<unknown>();
-  open = output<void>();
-  close = output<void>();
-  monthChange = output<void>();
-  yearChange = output<void>();
-  valueUpdate = output<unknown>();
-  dayCreate = output<unknown>();
+  change: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  ready: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  open: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  close: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  monthChange: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  yearChange: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  valueUpdate: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  dayCreate: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   private __rozieDestroyRef = inject(DestroyRef);
   private __rozieWatchInitial_0 = true;

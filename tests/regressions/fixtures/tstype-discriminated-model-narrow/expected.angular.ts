@@ -36,9 +36,9 @@ export type Sel = {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class DiscriminatedModelNarrow {
-  readonly __rozieModelIn_sel = input<Sel | undefined>(undefined, { alias: 'sel' });
-  selChange = output<Sel>();
-  sel = rozieModel<Sel, import('@angular/core').ModelSignal<Sel>>(this.__rozieModelIn_sel, this.selChange, (() => ({
+  readonly __rozieModelIn_sel: import('@angular/core').InputSignal<Sel | undefined> = input<Sel | undefined>(undefined, { alias: 'sel' });
+  selChange: import('@angular/core').OutputEmitterRef<Sel> = output<Sel>();
+  sel: import('@angular/core').ModelSignal<Sel> = rozieModel<Sel, import('@angular/core').ModelSignal<Sel>>(this.__rozieModelIn_sel, this.selChange, (() => ({
     kind: 'none'
   }))(), { signal, computed, untracked });
 

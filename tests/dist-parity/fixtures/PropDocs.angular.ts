@@ -26,8 +26,8 @@ export class PropDocs {
    * @example
    * <rozie-prop-docs label="Save" />
    */
-  label = input<string>('');
-  count = input<number>(0);
+  label: import('@angular/core').InputSignal<string> = input<string>('');
+  count: import('@angular/core').InputSignal<number> = input<number>(0);
 
   private __rozieDestroyRef = inject(DestroyRef);
 

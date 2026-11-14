@@ -214,7 +214,7 @@ describe('Angular producer — content-collected fill map (Task 1)', () => {
     expect(code).toMatch(/import \{[^}]*\bRozieSlot\b[^}]*\} from '@rozie\/runtime-angular';/);
     // The `templates` input is still present and unchanged.
     expect(code).toContain(
-      'templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);',
+      "templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);",
     );
   });
 
@@ -236,13 +236,13 @@ describe('Angular producer — content-collected fill map (Task 1)', () => {
     // (the `[rozieSlot]` marker directive) staying absent for a slotless
     // producer — narrow to that rather than the whole-package assertion.
     expect(code).not.toContain('RozieSlot');
-    expect(code).not.toContain('templates = input<');
+    expect(code).not.toContain('templates: ');
   });
 
   it('the templates signal input is present and unchanged when a key-fillable slot is also present', () => {
     const code = compileAngular(RECORD_ONLY_PRODUCER, 'Cell.rozie');
     expect(code).toContain(
-      'templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);',
+      "templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);",
     );
   });
 

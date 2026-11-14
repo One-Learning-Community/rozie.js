@@ -223,7 +223,7 @@ describe('AC-N2 Layer 1 — dynamic :name-in-r-for record-key invariants (compil
         });
         it('the templates() input signature is unchanged by the fix (only the consuming expression changed)', () => {
           expect(code).toContain(
-            'templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);',
+            "templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);",
           );
         });
         it('does NOT still generate the old fixed default-slot ngTemplateContextGuard', () => {

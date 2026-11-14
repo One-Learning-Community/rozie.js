@@ -47,10 +47,10 @@ interface DefaultCtx {}
   `],
 })
 export class PortalOverlay {
-  open = input<boolean>(false);
-  to = input<boolean | string>(false);
+  open: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
+  to: import('@angular/core').InputSignal<boolean | string> = input<boolean | string>(false);
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

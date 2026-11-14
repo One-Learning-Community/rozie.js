@@ -146,12 +146,12 @@ describe('260929-ua4 — template/listeners-only $emit collection', () => {
 
     if (target === 'angular') {
       it.each(ORDERED)('declares exactly one %s output field', (name) => {
-        const matches = code.match(new RegExp(`^\\s*${esc(name)} = output<`, 'gm')) ?? [];
+        const matches = code.match(new RegExp(`^\\s*${esc(name)}: [^\\n]*= output<`, 'gm')) ?? [];
         expect(matches).toHaveLength(1);
       });
       it.each(ORDERED)('types the %s output by payload arity', (name) => {
         const type = WITH_PAYLOAD.has(name) ? 'unknown' : 'void';
-        expect(code).toMatch(new RegExp(`^\\s*${esc(name)} = output<${type}>\\(\\);$`, 'm'));
+        expect(code).toMatch(new RegExp(`^\\s*${esc(name)}: import\\('@angular/core'\\)\\.OutputEmitterRef<${type}> = output<${type}>\\(\\);$`, 'm'));
       });
     }
 

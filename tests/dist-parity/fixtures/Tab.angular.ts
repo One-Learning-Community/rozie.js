@@ -31,8 +31,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class Tab {
-  label = input<string>('');
-  index = input<number>(0);
+  label: import('@angular/core').InputSignal<string> = input<string>('');
+  index: import('@angular/core').InputSignal<number> = input<number>(0);
   tabs = inject(rozieToken('tabs'));
 
   private __rozieDestroyRef = inject(DestroyRef);

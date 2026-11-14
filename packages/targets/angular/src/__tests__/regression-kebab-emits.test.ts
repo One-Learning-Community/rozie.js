@@ -59,7 +59,7 @@ describe('Bug 2 — sanitizeEventName unit behaviour', () => {
 describe('Bug 2 — Angular kebab-case output() field emit', () => {
   it('Uppy.rozie emit contains no kebab-case `X-Y = output<` field declaration', () => {
     const code = compile('Uppy');
-    expect(code).not.toMatch(/[A-Za-z]+-[A-Za-z-]+\s*=\s*output</);
+    expect(code).not.toMatch(/^\s*[A-Za-z]+-[A-Za-z-]+\s*[:=][^\n]*output</m);
   });
 
   it('Uppy.rozie emit contains no `this.X-Y.emit` call', () => {
@@ -69,17 +69,17 @@ describe('Bug 2 — Angular kebab-case output() field emit', () => {
 
   it('Uppy.rozie emits aliased camelCase output fields for kebab events', () => {
     const code = compile('Uppy');
-    expect(code).toContain("fileAdded = output<unknown>({ alias: 'file-added' })");
-    expect(code).toContain("fileRemoved = output<unknown>({ alias: 'file-removed' })");
-    expect(code).toContain("uploadProgress = output<unknown>({ alias: 'upload-progress' })");
-    expect(code).toContain("restrictionFailed = output<unknown>({ alias: 'restriction-failed' })");
+    expect(code).toContain("fileAdded: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'file-added' })");
+    expect(code).toContain("fileRemoved: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'file-removed' })");
+    expect(code).toContain("uploadProgress: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'upload-progress' })");
+    expect(code).toContain("restrictionFailed: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias: 'restriction-failed' })");
   });
 
   it('Uppy.rozie emits the valid-identifier `complete` event with NO alias', () => {
     const code = compile('Uppy');
     // `complete` is already a valid identifier — byte-identical, no alias.
-    expect(code).toMatch(/\bcomplete = output<unknown>\(\);/);
-    expect(code).not.toContain('complete = output<unknown>({ alias:');
+    expect(code).toMatch(/\bcomplete: import\('@angular\/core'\)\.OutputEmitterRef<unknown> = output<unknown>\(\);/);
+    expect(code).not.toContain("complete: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>({ alias:");
   });
 
   it('Uppy.rozie emit parses cleanly via @babel/parser', () => {
@@ -95,7 +95,7 @@ describe('Bug 2 — Angular kebab-case output() field emit', () => {
   it("Modal.rozie ($emit('close')) emits `close = output<void>()` with NO alias (byte-identical)", () => {
     const code = compile('Modal');
     // `close` is a valid identifier — must stay byte-identical: no alias arg.
-    expect(code).toMatch(/\bclose = output<void>\(\);/);
+    expect(code).toMatch(/\bclose: import\('@angular\/core'\)\.OutputEmitterRef<void> = output<void>\(\);/);
     // (The two-way `open` prop's aliased INPUT carries an alias; no output does.)
     expect(code).not.toMatch(/output<[^>]*>\(\{ alias:/);
   });

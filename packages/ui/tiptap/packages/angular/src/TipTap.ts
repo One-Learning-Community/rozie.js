@@ -278,69 +278,69 @@ export class TipTap {
    * @example
    * <rozie-tip-tap [(html)]="content" placeholder="Start writing…" />
    */
-  readonly __rozieModelIn_html = input<string | undefined>(undefined, { alias: 'html' });
-  htmlChange = output<string>();
-  html = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_html, this.htmlChange, '<p>Start writing…</p>', { signal, computed, untracked });
+  readonly __rozieModelIn_html: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'html' });
+  htmlChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  html: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_html, this.htmlChange, '<p>Start writing…</p>', { signal, computed, untracked });
   /**
    * Whether the document is editable. Toggling it calls TipTap's `setEditable` with `emitUpdate: false` (no spurious `update`). When `false`, the internal toolbar is hidden and the wrapper gets an `is-readonly` class.
    */
-  editable = input<boolean>(true);
+  editable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Placeholder text, forwarded to the editor host as `data-placeholder` + `aria-placeholder` and painted as ghost text on the first empty node via the bundled Placeholder extension. An empty string adds no placeholder.
    */
-  placeholder = input<string>('');
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Whether to place the caret in the document on mount (TipTap's `autofocus` option).
    */
-  autofocus = input<boolean>(false);
+  autofocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * A CSS class applied to the contenteditable element (`editorProps.attributes.class`).
    */
-  editorClass = input<string>('');
+  editorClass: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The accessible name (`aria-label`) applied to the contenteditable element.
    */
-  ariaLabel = input<string>('Rich text editor');
+  ariaLabel: import('@angular/core').InputSignal<string> = input<string>('Rich text editor');
   /**
    * ProseMirror `editorProps` passthrough — `handleKeyDown`, `handlePaste`, a custom `attributes`, etc. Spread **last** so consumer `editorProps` win the wrapper's attribute defaults.
    */
-  editorProps = input<Record<string, any>>((() => ({}))());
+  editorProps: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * Extra TipTap extensions composed onto `StarterKit` — the consumer-extensibility passthrough (Link, Image, Mention, custom nodes/marks, …). Consumer extensions genuinely win for a StarterKit-bundled node or mark: a same-named custom extension (e.g. a custom `Link`) auto-disables the corresponding StarterKit key (unless explicitly configured via `starterKit`), and the final extension array is name-deduped keeping the last (consumer) occurrence — so a custom Link/Underline/OrderedList replaces StarterKit's without a "Duplicate extension names" warning.
    */
-  extensions = input<any[]>((() => [])());
+  extensions: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * StarterKit config passthrough — spread into `StarterKit.configure(...)`. Accepts per-extension option objects or `false` to disable an extension, e.g. `{ heading:false }`, `{ heading:{ levels:[1,2] } }`, `{ link:false }`. A StarterKit-bundled node/mark is auto-disabled when a same-named custom extension is supplied via `extensions`; an explicitly-set key here is always respected and never overridden by that auto-disable scan.
    */
-  starterKit = input<Record<string, any>>((() => ({}))());
+  starterKit: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * Custom ProseMirror node registration for the reactive `nodeView` portal slot — general facility, read ONCE at mount (setup-once construction, not reactive). Each entry: `{ name, tag, group, inline, atom, content, selectable, defining, attrs }` — `name` (required, unique node name), `tag` (required, parseHTML selector string | string[]), `group` (default `'block'`), `inline` (default `false`), `atom` (default `false` — no contentDOM), `content` (e.g. `'inline*'`; presence ⇒ the node gets an editable contentDOM), `selectable` (default `true`), `defining` (default `false`), `attrs` (`{ key: { default } }`, ProseMirror `addAttributes` shape). One `Node.create` is built per entry; all render through the SAME `nodeView` fragment, which dispatches on `scope.node.type.name`. An empty array (default) registers no custom nodes — zero overhead.
    * @example
    * <rozie-tip-tap [nodeSpecs]="[{ name: 'mention', tag: 'span[data-mention]', group: 'inline', inline: true, atom: true, attrs: { id: { default: null } } }]" />
    */
-  nodeSpecs = input<any[]>((() => [])());
+  nodeSpecs: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * An async image-upload hook, signature `(file: File) => Promise<...>`, resolving to the image URL, or to `{ src, alt }` to also set the alt text. When provided, the (otherwise-absent) Image extension is registered AND pasting/dropping image files uploads them via this function. Every pasted or dropped image file is uploaded at once, and each image is inserted as soon as its own upload finishes: at the caret / drop position, in file order, all of them together in the same place (the same list item or blockquote). A slow or failed upload does not hold back the others; a failed one is skipped. The caret is moved after the last inserted image only if you have not moved it or typed in the meantime, and inserting an image never focuses the editor. When `null` (default), the Image extension is absent and paste/drop are unchanged — zero overhead. The wrapper's paste/drop handling is a fallback: a consumer-supplied `editorProps.handlePaste` / `handleDrop` still wins.
    * @example
    * <rozie-tip-tap [uploadImage]="uploadFn" />
    */
-  uploadImage = input<((...args: any[]) => any) | null>(null);
+  uploadImage: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * A soft character-count threshold. `null` (default) registers NO CharacterCount extension and renders no counter — zero overhead. A number registers CharacterCount (gated — see `enforceMaxLength`) and renders a live `characters / maxLength` counter (overridable via the `#count` slot); once `$data.count.characters` exceeds it, the counter gets the `over` state. Overflow is still ALLOWED unless `enforceMaxLength` is also set.
    * @example
    * <rozie-tip-tap [maxLength]="500" />
    */
-  maxLength = input<(number) | null>(null);
+  maxLength: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Opts into a HARD cap at `maxLength` (negative-opt-out — `false` by default, soft mode). When `true` AND `maxLength` is set, CharacterCount is configured with `{ limit: maxLength }`, so ProseMirror itself refuses input past the limit — no overflow ever reaches the document. When `false` (default), the counter still tracks and surfaces the `over` state past `maxLength`, but typing/pasting is never blocked. Has no effect when `maxLength` is `null`.
    */
-  enforceMaxLength = input<boolean>(false);
+  enforceMaxLength: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * A custom `shouldShow` predicate for the GENERAL `bubbleMenu` slot — the TipTap signature `({ editor, view, state, oldState, from, to }) => boolean`. When provided, it REPLACES the general bubbleMenu's default predicate (show on a non-empty text selection), turning the `bubbleMenu` slot into a fully consumer-controllable selection-tooling surface (e.g. show only inside a table, or only for a specific mark). When `null` (default), the default non-empty-selection behavior applies. Orthogonal to the built-in link editor, which is its own bubble-menu surface with a link-aware trigger. NOTE: as a Function prop it lowers to a loosely-typed callable on some targets (React `any` / Angular `unknown`) — pass a correctly-typed predicate; the wrapper forwards it verbatim to `BubbleMenu.configure({ shouldShow })`.
    * @example
    * <rozie-tip-tap [bubbleMenuShouldShow]="({ editor }) => editor.isActive('table')" />
    */
-  bubbleMenuShouldShow = input<((...args: any[]) => any) | null>(null);
+  bubbleMenuShouldShow: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   active = signal({
     bold: false,
     italic: false,
@@ -361,19 +361,19 @@ export class TipTap {
   });
   toolbarEl = viewChild<ElementRef<HTMLDivElement>>('toolbarEl');
   editorEl = viewChild<ElementRef<HTMLDivElement>>('editorEl');
-  update = output<string>();
-  selectionUpdate = output<void>();
-  focus = output<void>();
-  blur = output<void>();
-  ready = output<Editor>();
-  error = output<TipTapErrorPayload>();
+  update: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  selectionUpdate: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  focus: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  blur: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  ready: import('@angular/core').OutputEmitterRef<Editor> = output<Editor>();
+  error: import('@angular/core').OutputEmitterRef<TipTapErrorPayload> = output<TipTapErrorPayload>();
   @ContentChild('count', { read: TemplateRef }) countTpl?: TemplateRef<CountCtx>;
   @ContentChild('toolbar', { read: TemplateRef }) toolbarTpl?: TemplateRef<ToolbarCtx>;
   @ContentChild('bubbleMenu', { read: TemplateRef }) bubbleMenuTpl?: TemplateRef<BubbleMenuCtx>;
   @ContentChild('floatingMenu', { read: TemplateRef }) floatingMenuTpl?: TemplateRef<FloatingMenuCtx>;
   @ContentChild('linkEditor', { read: TemplateRef }) linkEditorTpl?: TemplateRef<LinkEditorCtx>;
   @ContentChild('nodeView', { read: TemplateRef }) nodeViewTpl?: TemplateRef<NodeViewCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

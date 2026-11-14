@@ -24,9 +24,9 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieClass as __roz
   `],
 })
 export class ClassNormShapes {
-  variant = input<string>('primary');
-  arr = input<any[]>((() => [])());
-  flags = input<Record<string, any>>((() => ({}))());
+  variant: import('@angular/core').InputSignal<string> = input<string>('primary');
+  arr: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
+  flags: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   cond = signal(true);
 
   private __rozieDestroyRef = inject(DestroyRef);

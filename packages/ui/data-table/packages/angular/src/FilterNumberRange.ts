@@ -31,31 +31,31 @@ export class FilterNumberRange {
   /**
    * The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label` base.
    */
-  columnId = input<string>('');
+  columnId: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The table-core column object (opaque passthrough from the `#filter` slot scope).
    */
-  column = input<(unknown) | null>(null);
+  column: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The current column filter value (`[min, max]` tuple or null) the two inputs seed from (setup-once).
    */
-  value = input<(unknown) | null>(null);
+  value: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * `(columnId, value) => void` — apply the column filter as a `[min, max]` tuple (each side coerced to a Number or `undefined`, so a one-sided range works); both empty clears the filter. Null-guarded at call sites.
    */
-  setFilter = input<((...args: any[]) => any) | null>(null);
+  setFilter: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * The faceted `[min, max]` bounds for this column (`[number, number]` or null) — drives the input placeholders only.
    */
-  minMax = input<(unknown) | null>(null);
+  minMax: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.
    */
-  columnLabel = input<string>('');
+  columnLabel: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.
    */
-  labels = input<(FilterNumberRangeLabels) | null>(null);
+  labels: import('@angular/core').InputSignal<FilterNumberRangeLabels | null> = input<FilterNumberRangeLabels | null>(null);
   minDraft = signal('');
   maxDraft = signal('');
   touched = signal(false);

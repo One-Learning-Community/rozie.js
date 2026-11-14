@@ -22,89 +22,89 @@ export class Column {
   /**
    * The column id. Optional — defaults to `field` when omitted. Used as the key in the id-keyed registry union and in the `#cell` / `#colHeader` slot dispatch.
    */
-  id = input<string>('');
+  id: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The row field this column reads (table-core `accessorKey`). The plain accessor value renders when the `#cell` slot falls through.
    * @example
    * <rozie-column field="email" header="Email" />
    */
-  field = input<string>('');
+  field: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The header label, rendered when the parent `#colHeader` slot falls through to the plain label.
    */
-  header = input<string>('');
+  header: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Whether this column participates in click-to-sort. Default `false`. Bind `:sortable="true"` (a bare attr only coerces on Vue+Lit).
    */
-  sortable = input<boolean>(false);
+  sortable: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Whether this column participates in per-column filtering (the `#filter` slot / faceted filter chrome). Default `false`.
    */
-  filterable = input<boolean>(false);
+  filterable: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Initial pin side: `''` (unpinned) | `'start'` | `'end'`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Applied once as the table's starting `columnPinning` state, so `getIsPinned()` reports it and the column joins the matching sticky rail — which also reorders it, since visible cells are ordered `[start-pinned, center, end-pinned]`. Ignored if the consumer has already pinned something; an interactive unpin is never re-applied. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0.
    */
-  pinned = input<DataTableColumnPinInput>('');
+  pinned: import('@angular/core').InputSignal<DataTableColumnPinInput> = input<DataTableColumnPinInput>('');
   /**
    * Optional fixed/initial column width, applied as the column's starting size — a px number (`120`) or a px string (`'120px'`). Column sizing is numeric px, so other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) have no px value to apply and are ignored (with a console warning in development builds); the column keeps the default width. An interactive resize overrides this.
    */
-  width = input<string | number>('');
+  width: import('@angular/core').InputSignal<string | number> = input<string | number>('');
   /**
    * Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir="rtl"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.
    */
-  align = input<DataTableColumnAlign>('');
+  align: import('@angular/core').InputSignal<DataTableColumnAlign> = input<DataTableColumnAlign>('');
   /**
    * Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → table-core's default minimum (20px).
    */
-  minWidth = input<(number) | null>(null);
+  minWidth: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → no maximum.
    */
-  maxWidth = input<(number) | null>(null);
+  maxWidth: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.
    */
-  disableResize = input<boolean>(false);
+  disableResize: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Leave this column out of the toolbar Columns menu and drop "Hide column" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.
    */
-  disableHiding = input<boolean>(false);
+  disableHiding: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.
    */
-  disablePinning = input<boolean>(false);
+  disablePinning: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.
    */
-  disableGrouping = input<boolean>(false);
+  disableGrouping: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).
    */
-  aggregationFn = input<DataTableAggregationFn | null>(null);
+  aggregationFn: import('@angular/core').InputSignal<DataTableAggregationFn | null> = input<DataTableAggregationFn | null>(null);
   /**
    * The table-core filter rule for this column. Either a built-in name string (e.g. `'arrIncludesSome'`, `'equalsString'`) or a custom function `(value, filterValue, row) => boolean`, where `row` is the original data object. Null → table-core's auto rule for the column's value type.
    */
-  filterFn = input<DataTableFilterFn | null>(null);
+  filterFn: import('@angular/core').InputSignal<DataTableFilterFn | null> = input<DataTableFilterFn | null>(null);
   /**
    * The table-core sort rule for this column. Either a built-in name string (e.g. `'alphanumeric'`, `'basic'`) or a custom ascending comparator `(a, b, rowA, rowB) => number` over the cell values, with the original data objects as `rowA` / `rowB`. Null → table-core's auto rule for the column's value type.
    */
-  sortingFn = input<DataTableSortingFn | null>(null);
+  sortingFn: import('@angular/core').InputSignal<DataTableSortingFn | null> = input<DataTableSortingFn | null>(null);
   /**
    * Whether this column's cells are editable (opt-in). Default `false` → the column is read-only and the display↔editor branch never mounts an editor. Bind `:editable="true"` (a bare attr only coerces on Vue+Lit).
    */
-  editable = input<boolean>(false);
+  editable: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Editor type for this column: `'text'` | `'number'` | `'select'` | `'checkbox'` | `'date'` (built-in inputs; `'date'` is a native `<input type="date">` committing an ISO `YYYY-MM-DD` string), or `'custom'` to hand rendering to the `#editor` scoped slot (or a per-column `editor-<columnId>` fill). Default `'text'`. **`'custom'` is the gate:** a column left on a built-in type ignores any `#editor` fill and renders the built-in input. Requires `editable: true` — and, for any pointer or keyboard edit entry, `interactionMode="grid"` on the table.
    */
-  editor = input<DataTableEditorType>('text');
+  editor: import('@angular/core').InputSignal<DataTableEditorType> = input<DataTableEditorType>('text');
   /**
    * Options for `editor: 'select'` — `[{ value, label }]`. Empty for other editor types.
    */
-  editorOptions = input<DataTableEditorOption[]>((() => [])());
+  editorOptions: import('@angular/core').InputSignal<DataTableEditorOption[]> = input<DataTableEditorOption[]>((() => [])());
   /**
    * Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.
    */
-  validate = input<DataTableValidate | null>(null);
+  validate: import('@angular/core').InputSignal<DataTableValidate | null> = input<DataTableValidate | null>(null);
   registry = inject(rozieToken('data-table:columns'));
   private __rozieDestroyRef = inject(DestroyRef);
   private __rozieWatchInitial_0 = true;

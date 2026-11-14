@@ -30,13 +30,13 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class SearchInput {
-  placeholder = input<string>('Search…');
-  minLength = input<number>(2);
-  autofocus = input<boolean>(false);
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('Search…');
+  minLength: import('@angular/core').InputSignal<number> = input<number>(2);
+  autofocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   query = signal('');
   inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
-  search = output<unknown>();
-  clear = output<void>();
+  search: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  clear: import('@angular/core').OutputEmitterRef<void> = output<void>();
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {

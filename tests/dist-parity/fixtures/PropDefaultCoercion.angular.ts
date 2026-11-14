@@ -29,12 +29,12 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class PropDefaultCoercion {
-  a = input<(Record<string, any>) | null>(null);
-  b = input<number>(0);
-  c = input<string>('');
-  d = input<boolean>(false);
-  e = input<any[]>((() => [])());
-  f = input<Record<string, any>>((() => ({
+  a: import('@angular/core').InputSignal<Record<string, any> | null> = input<Record<string, any> | null>(null);
+  b: import('@angular/core').InputSignal<number> = input<number>(0);
+  c: import('@angular/core').InputSignal<string> = input<string>('');
+  d: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
+  e: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
+  f: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({
     k: 1
   }))());
   observed = signal<any>(null);

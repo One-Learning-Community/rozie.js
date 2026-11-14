@@ -33,13 +33,13 @@ export class Source {
    * @example
    * <rozie-source id="pts" [spec]="geojson"><rozie-layer id="circles" type="circle" /></rozie-source>
    */
-  id = input.required<string>();
+  id: import('@angular/core').InputSignal<string> = input.required<string>();
   /**
    * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled via `setData` (geojson) or re-add on change, once the style has loaded.
    */
-  spec = input<unknown>(undefined);
+  spec: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

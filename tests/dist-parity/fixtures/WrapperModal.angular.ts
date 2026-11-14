@@ -43,14 +43,14 @@ interface ActionsCtx {}
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class WrapperModal {
-  title = input<string>('Wrapped');
-  readonly __rozieModelIn_open = input<boolean | undefined>(undefined, { alias: 'open' });
-  openChange = output<boolean>();
-  open = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
+  title: import('@angular/core').InputSignal<string> = input<string>('Wrapped');
+  readonly __rozieModelIn_open: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'open' });
+  openChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
+  open: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
   @ContentChild('brand', { read: TemplateRef }) brandTpl?: TemplateRef<BrandCtx>;
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
   @ContentChild('actions', { read: TemplateRef }) actionsTpl?: TemplateRef<ActionsCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

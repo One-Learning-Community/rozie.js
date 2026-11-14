@@ -214,10 +214,13 @@ describe('DataTable default shapes (1.0 surface freeze)', () => {
     expect(svelte).not.toMatch(/\bexpanded\?: [^;\n]*\| null;/);
     expect(svelte).not.toMatch(/\bgrouping\?: [^;\n]*\| null;/);
     const angular = emit('angular');
-    expect(angular).not.toMatch(/__rozieModelIn_expanded = input<[^\n]*\| null/);
-    expect(angular).not.toMatch(/__rozieModelIn_grouping = input<[^\n]*\| null/);
-    expect(angular).not.toMatch(/\bexpanded = rozieModel<[^\n]*\| null/);
-    expect(angular).not.toMatch(/\bgrouping = rozieModel<[^\n]*\| null/);
+    // Anchors: the negative checks below need the fields to exist.
+    expect(angular).toMatch(/__rozieModelIn_expanded: [^\n]*= input</);
+    expect(angular).toMatch(/\bgrouping: [^\n]*= rozieModel</);
+    expect(angular).not.toMatch(/__rozieModelIn_expanded: [^\n]*\| null/);
+    expect(angular).not.toMatch(/__rozieModelIn_grouping: [^\n]*\| null/);
+    expect(angular).not.toMatch(/\bexpanded: [^\n]*= rozieModel<[^\n]*\| null/);
+    expect(angular).not.toMatch(/\bgrouping: [^\n]*= rozieModel<[^\n]*\| null/);
   });
   const DEFAULTS: Record<Target, RegExp[]> = {
     react: [/defaultValue: props\.defaultExpanded \?\? \(\(\) => \(\{\}\)\)\(\)/, /defaultValue: props\.defaultGrouping \?\? \(\(\) => \[\]\)\(\)/],
@@ -394,8 +397,8 @@ describe('DataTable typed state slices, columns and function props (A-04)', () =
   it('angular: the model input and its xChange output carry the state type', () => {
     const code = emit('angular');
     for (const [k, T] of SLICES) {
-      expect(code, k).toContain(`${k}Change = output<${T}>();`);
-      expect(code, k).toMatch(new RegExp(`__rozieModelIn_${k} = input<${esc(T)} \\| undefined>`));
+      expect(code, k).toContain(`${k}Change: import('@angular/core').OutputEmitterRef<${T}> = output<${T}>();`);
+      expect(code, k).toMatch(new RegExp(`__rozieModelIn_${k}: import\\('@angular/core'\\)\\.InputSignal<${esc(T)} \\| undefined> = input<${esc(T)} \\| undefined>`));
     }
   });
   it('lit: the xx-change event and the controllable property carry the state type', () => {
@@ -411,7 +414,7 @@ describe('DataTable typed state slices, columns and function props (A-04)', () =
     solid: ['columns?: DataTableColumnConfig[];', 'getRowId?: (DataTableGetRowId) | null;', 'getSubRows?: (DataTableGetSubRows) | null;', 'data?: any[];'],
     vue: ['columns?: DataTableColumnConfig[];', 'getRowId?: DataTableGetRowId | null;', 'getSubRows?: DataTableGetSubRows | null;'],
     svelte: ['columns?: DataTableColumnConfig[];', 'getRowId?: (DataTableGetRowId) | null;', 'getSubRows?: (DataTableGetSubRows) | null;'],
-    angular: ['columns = input<DataTableColumnConfig[]>(', 'getRowId = input<DataTableGetRowId | null>(null);', 'getSubRows = input<DataTableGetSubRows | null>(null);'],
+    angular: ["columns: import('@angular/core').InputSignal<DataTableColumnConfig[]> = input<DataTableColumnConfig[]>(", "getRowId: import('@angular/core').InputSignal<DataTableGetRowId | null> = input<DataTableGetRowId | null>(null);", "getSubRows: import('@angular/core').InputSignal<DataTableGetSubRows | null> = input<DataTableGetSubRows | null>(null);"],
     lit: ['columns: DataTableColumnConfig[] = [];', 'getRowId: DataTableGetRowId | null = null;', 'getSubRows: DataTableGetSubRows | null = null;'],
   };
   it.each(Object.keys(PROPS) as Target[])('%s: columns and the row functions carry the public types', (t) => {

@@ -17,27 +17,27 @@ export class Layer {
    * @example
    * <rozie-layer id="circles" type="circle" [paint]="{ 'circle-radius': 5 }" />
    */
-  id = input.required<string>();
+  id: import('@angular/core').InputSignal<string> = input.required<string>();
   /**
    * The `LayerSpecification.type` — `'circle'` / `'fill'` / `'line'` / `'symbol'` / `'raster'` / `'background'` / … A `'background'` layer needs no source; every other type requires a `source` (explicit or injected from a parent `<Source>`).
    */
-  type = input<string>(undefined);
+  type: import('@angular/core').InputSignal<string> = input<string>(undefined);
   /**
    * The layer's `paint` properties (the `LayerSpecification.paint` object, e.g. `{ 'line-color': '#e11', 'line-width': 3 }`). Changes are reconciled via `setPaintProperty` with no remount.
    */
-  paint = input<unknown>(undefined);
+  paint: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   /**
    * The layer's `layout` properties (the `LayerSpecification.layout` object, e.g. `{ 'line-cap': 'round' }`). Changes are reconciled via `setLayoutProperty` with no remount.
    */
-  layout = input<unknown>(undefined);
+  layout: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   /**
    * Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.
    */
-  source = input<string>(undefined);
+  source: import('@angular/core').InputSignal<string> = input<string>(undefined);
   /**
    * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top.
    */
-  beforeId = input<string>(undefined);
+  beforeId: import('@angular/core').InputSignal<string> = input<string>(undefined);
   srcCtx = inject(rozieToken('maplibre:source'), { optional: true }) ?? null;
   layers = inject(rozieToken('maplibre:layers'));
   private __rozieDestroyRef = inject(DestroyRef);

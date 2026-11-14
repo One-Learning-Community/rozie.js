@@ -17,7 +17,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class InlineEquivHostJ {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   ngAfterViewInit() {
     this.refreshRowModelJ = this.setColumnFilterJ(1, this.headJ(2));

@@ -21,39 +21,39 @@ export class EditorSelect {
   /**
    * The column id (mirrors the `#editor` slot scope). Used as the select `aria-label`.
    */
-  columnId = input<string>('');
+  columnId: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The table-core column object (opaque passthrough from the `#editor` slot scope).
    */
-  column = input<(unknown) | null>(null);
+  column: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The consumer's row data object (opaque passthrough from the `#editor` slot scope).
    */
-  row = input<(unknown) | null>(null);
+  row: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The current cell value the local draft seeds from (setup-once); String-coerced for the `<select>` binding.
    */
-  value = input<(unknown) | null>(null);
+  value: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * `(value) => void` — commit the cell with the selected value (Enter / blur). Null-guarded at call sites.
    */
-  commit = input<((...args: any[]) => any) | null>(null);
+  commit: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * `() => void` — revert the edit (Escape). Null-guarded at call sites.
    */
-  cancel = input<((...args: any[]) => any) | null>(null);
+  cancel: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * The select options — `[{ value, label }]`. Mirrors `<Column editorOptions>`.
    */
-  options = input<any[]>((() => [])());
+  options: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.
    */
-  autofocus = input<boolean>(false);
+  autofocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.
    */
-  columnLabel = input<string>('');
+  columnLabel: import('@angular/core').InputSignal<string> = input<string>('');
   draft = signal('');
   touched = signal(false);
   selectEl = viewChild<ElementRef<HTMLSelectElement>>('selectEl');

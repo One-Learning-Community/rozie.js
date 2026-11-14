@@ -109,7 +109,7 @@ describe('ANGULAR-FULLCALENDAR-TYPED-SURFACE — typed outputs, portal-slot ctx,
 
   it('compiles without errors and emits typed outputs', () => {
     expect(r0.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    expect(ng).toMatch(/eventClick = output<FullCalendarEventClick>\(\);/);
+    expect(ng).toMatch(/eventClick: [^\n]*= output<FullCalendarEventClick>\(\);/);
   });
 
   it('typed consumer tsc-checks clean', () => {

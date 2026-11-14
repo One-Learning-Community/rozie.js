@@ -94,26 +94,26 @@ export class Switch {
    * @example
    * <rozie-switch [(modelValue)]="on" ariaLabel="Wi-Fi" />
    */
-  readonly __rozieModelIn_modelValue = input<boolean | undefined>(undefined, { alias: 'modelValue' });
-  modelValueChange = output<boolean>();
-  modelValue = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_modelValue, this.modelValueChange, false, { signal, computed, untracked });
+  readonly __rozieModelIn_modelValue: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'modelValue' });
+  modelValueChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
+  modelValue: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_modelValue, this.modelValueChange, false, { signal, computed, untracked });
   /**
    * Disable the control entirely — it becomes non-focusable (`tabindex` is dropped), non-toggleable (click and keyboard are ignored), and `aria-disabled` is set. Also sets the Angular `ControlValueAccessor` disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Make the switch read-only — its state is shown and the control stays focusable, but the user cannot toggle it (click and keyboard are ignored). Reflected as `aria-readonly`.
    */
-  readonly = input<boolean>(false);
+  readonly: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Accessible name applied to the `role="switch"` control (`aria-label`). Provide this (or an external `<label>`) so the switch is announced.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   control = viewChild<ElementRef<HTMLButtonElement>>('control');
-  change = output<unknown>();
+  change: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

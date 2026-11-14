@@ -28,11 +28,11 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class ModelParamShadow {
-  readonly __rozieModelIn_token = input<string | undefined>(undefined, { alias: 'token' });
-  tokenChange = output<string>();
-  token = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_token, this.tokenChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_token: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'token' });
+  tokenChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  token: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_token, this.tokenChange, '', { signal, computed, untracked });
   status = signal('');
-  verify = output<unknown>();
+  verify: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
 
   label = computed(() => this.status() + '!');
 

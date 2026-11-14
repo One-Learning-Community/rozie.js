@@ -19,7 +19,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
 export class RefEmitDedup {
   n = signal(0);
   saveRef = viewChild<ElementRef<HTMLDivElement>>('saveRef');
-  save = output<unknown>();
+  save: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
 
   ngAfterViewInit() {
     void (this.saveRef()?.nativeElement as HTMLElement);

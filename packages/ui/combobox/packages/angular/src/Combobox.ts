@@ -552,139 +552,139 @@ export class Combobox {
    * @example
    * <rozie-combobox [(value)]="country" [options]="countries" />
    */
-  readonly __rozieModelIn_value = input<(unknown) | null | undefined>(undefined, { alias: 'value' });
-  valueChange = output<(unknown) | null>();
-  value = rozieModel<(unknown) | null, import('@angular/core').ModelSignal<(unknown) | null>>(this.__rozieModelIn_value, this.valueChange, null, { signal, computed, untracked });
+  readonly __rozieModelIn_value: import('@angular/core').InputSignal<unknown | null | undefined> = input<unknown | null | undefined>(undefined, { alias: 'value' });
+  valueChange: import('@angular/core').OutputEmitterRef<unknown | null> = output<unknown | null>();
+  value: import('@angular/core').ModelSignal<unknown | null> = rozieModel<unknown | null, import('@angular/core').ModelSignal<unknown | null>>(this.__rozieModelIn_value, this.valueChange, null, { signal, computed, untracked });
   /**
    * The option list — `[{ value, label, disabled?, group? }]`. `label` is the displayed text (and what client filtering matches against), `value` is what `r-model:value` reads and writes, an optional `disabled` flag makes an option non-selectable, and an optional `group` string buckets the option under a matching entry of the `groups` prop (or a first-appearance fallback section) when grouping is active.
    */
-  options = input<any[]>((() => [])());
+  options: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Placeholder text shown in the input while it is empty.
    */
-  placeholder = input<string>('');
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Disable the control — the input becomes non-interactive and the popup cannot be opened. Also sets the Angular `ControlValueAccessor` disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Opt **out** of built-in client filtering (async / server-side mode): render `options` exactly as supplied and rely on the `search` event to refetch. By default the component filters `options` by `label`, case-insensitively, against the typed query.
    */
-  disableFilter = input<boolean>(false);
+  disableFilter: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Accessible name for the input (`aria-label`), used when there is no visible `<label for>` pointing at it. Provide this (or an external label) so the combobox is announced.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Id base for the listbox, option and popup elements — `aria-activedescendant` needs real ids. Option ids are derived as `idBase + "-opt-" + i`, the listbox id is `idBase + "-list"`. Leave it empty (the default) and each instance generates a unique id base after mount (`rozie-combobox-<n>`); set it when you need stable, predictable ids. Named `idBase` (not `id`) to avoid shadowing `HTMLElement.id` on the Lit custom element.
    */
-  idBase = input<string>('');
+  idBase: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Render the results list in normal flow (static) rather than as an absolutely-positioned popup. Use when embedding the combobox inside an `overflow:hidden` container (e.g. a command palette) so the list is not clipped. Defaults `false` (standalone dropdown behavior).
    */
-  inline = input<boolean>(false);
+  inline: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Close the popup after a selection commits. Unset (default) resolves through `effectiveCloseOnSelect()`: `true` in single-select (today's default behavior) and `false` in `multiple` mode, where closing after every chip pick would make multi-select unusable. Pass an explicit `true` or `false` to override in either mode.
    */
-  closeOnSelect = input<(boolean) | null>(null);
+  closeOnSelect: import('@angular/core').InputSignal<boolean | null> = input<boolean | null>(null);
   /**
    * `value` widens to hold an **array** of selected values and remains the sole `model: true` prop, so the Angular `ControlValueAccessor` is preserved (a second model would forfeit it — `ROZ125`). Re-selecting an already-selected option toggles it off. Default `false` is byte-identical to single-select.
    */
-  multiple = input<boolean>(false);
+  multiple: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * When the user commits text matching no option (case-insensitive, trimmed, exact label equality — no Unicode normalization applied), combobox emits `create` with the query and writes NOTHING to `value` — the consumer adds the option to `options` and updates the model itself. Composes with `multiple`. Turning this on replaces the `#empty` fill with the `#create` row whenever the query is creatable (non-empty, no exact match); `#empty` still renders for an empty or whitespace-only query. Default `false` is byte-identical to today.
    */
-  creatable = input<boolean>(false);
+  creatable: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Resolver override for an object option's display label — `(option) => string`. Falls back to the option's `.label` property.
    */
-  optionLabel = input<((...args: any[]) => any) | null>(null);
+  optionLabel: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Resolver override for an object option's committed value — `(option) => value`. Falls back to the option's `.value` property.
    */
-  optionValue = input<((...args: any[]) => any) | null>(null);
+  optionValue: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Resolver override marking an option non-selectable — `(option) => boolean`. Falls back to the option's `.disabled` property.
    */
-  optionDisabled = input<((...args: any[]) => any) | null>(null);
+  optionDisabled: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Opt-in vertical **option windowing** for long lists. When `true`, only the visible slice of options renders inside a bounded scrolling popup (leading/trailing spacers preserve the total scroll height), windowing over the filtered option set. Default `false` is byte-identical to a non-windowed combobox. Pair with `inline` + `maxHeight` so the windowed scroll container is bounded.
    */
-  virtual = input<boolean>(false);
+  virtual: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Estimated option row height (px) seeding the windowing engine before `measureElement` refines actual heights. Only consulted when `virtual` is on.
    */
-  estimateRowHeight = input<number>(36);
+  estimateRowHeight: import('@angular/core').InputSignal<number> = input<number>(36);
   /**
    * A CSS length string bounding the popup scroll container when `virtual` is on (e.g. `'320px'`). Mirrored to the `--rozie-combobox-list-max-height` custom property; the prop wins, the token is the fallback. Ignored when `virtual` is off.
    */
-  maxHeight = input<string>('');
+  maxHeight: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Ordered section list `[{ id, label }]` setting group order + heading text. Options are partitioned by their optional `group?` string; groups present on options but absent here fall back to first-appearance order after the listed ones. Empty/absent ⇒ flat, ungrouped rendering (default).
    */
-  groups = input<any[]>((() => [])());
+  groups: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Cap each native section group to its first `groupCap` results, adding a keyboard-reachable '+N more' row that expands that group IN PLACE when activated. `0`/absent = uncapped (default). Only applies to the non-virtual grouped render (`groups` non-empty); ignored when `virtual` is on.
    */
-  groupCap = input<number>(0);
+  groupCap: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * Floating UI placement of the popup relative to the control, forwarded to the composed `@rozie-ui/popover` leaf — one of `top`/`right`/`bottom`/`left`, each optionally suffixed `-start`/`-end`. Default `"bottom-start"` matches the pre-Phase-86 static popup alignment (flush with the control's left edge). Ignored when `inline` is set.
    */
-  placement = input<string>('bottom-start');
+  placement: import('@angular/core').InputSignal<string> = input<string>('bottom-start');
   /**
    * Gap in pixels between the control and the popup, forwarded to the composed `@rozie-ui/popover` leaf. Default `4` preserves the pre-Phase-86 resting gap (`--rozie-combobox-list-gap`). Ignored when `inline` is set.
    */
-  offset = input<number>(4);
+  offset: import('@angular/core').InputSignal<number> = input<number>(4);
   /**
    * Disable the popup's Floating UI `flip` middleware (forwarded to the composed `@rozie-ui/popover` leaf). By default the popup flips above the control when it would overflow the viewport below; set this to keep it pinned to `placement` regardless. Ignored when `inline` is set.
    */
-  disableFlip = input<boolean>(false);
+  disableFlip: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Disable the popup's Floating UI `shift` middleware (forwarded to the composed `@rozie-ui/popover` leaf). By default the popup shifts to stay within the viewport; set this to keep it strictly aligned to the control. Ignored when `inline` is set.
    */
-  disableShift = input<boolean>(false);
+  disableShift: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Fill the container: the root becomes `display: block; width: 100%`, the control (chips + input) stretches to that width, and the width-matched popup follows. Adds the `rozie-combobox--block` modifier class on the root. Default `false` keeps the fixed `--rozie-combobox-width` sizing.
    */
-  block = input<boolean>(false);
+  block: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Chip rail layout under `multiple`: `'stacked'` (default) renders the chips above the input; `'inline'` puts the chips and the input on ONE wrapping row (the Tags layout), with the input taking the remaining width (`flex: 1`, never narrower than `--rozie-combobox-inline-input-min-width`). Only meaningful with `multiple`.
    */
-  chipLayout = input<string>('stacked');
+  chipLayout: import('@angular/core').InputSignal<string> = input<string>('stacked');
   /**
    * Do not open the list when the input gains focus. Typing and ArrowDown / ArrowUp still open it. Default `false` opens on focus.
    */
-  disableOpenOnFocus = input<boolean>(false);
+  disableOpenOnFocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Show nothing instead of the empty state: when there are no option rows and no create row, the popup is not shown, the input reports `aria-expanded="false"`, and Escape is left to the host (not `preventDefault`ed). This is the supported way to render no popup at all; filling the `empty` slot with nothing still renders the fallback on most targets.
    */
-  hideEmpty = input<boolean>(false);
+  hideEmpty: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Keys that commit the **typed text** as a value (matched against the key event's `key`), under `multiple` only — a delimiter never picks the highlighted option. Character entries (e.g. `[',', ';']`) also split pasted text: a paste containing a delimiter is split on them, every non-empty trimmed part that `validate` accepts is committed, and the rejected parts are inserted at the caret (replacing the selection) like an ordinary paste, so text typed before the paste is kept. Use `splitPaste` to replace this split. `'Enter'` and `'Tab'` are allowed; Enter then commits the typed text only when no option is highlighted. A non-empty list (or `validate`, `splitPaste` or `commitOnBlur`) turns on free-text commits, so Enter with no highlighted option commits the typed text too. Default `[]` (off).
    * @example
    * <rozie-combobox multiple [(value)]="to" [options]="contacts" [delimiters]="delims" />
    */
-  delimiters = input<any[]>((() => [])());
+  delimiters: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Free-text gate and normaliser, `(text: string) => string | boolean | null | undefined`, under `multiple` only. Called with the trimmed typed (or pasted) text before every free-text commit. Return the **string to store** (e.g. the bare address out of `Sam Roe <sam@x.test>`), `true` to store the text as typed, or a falsy value (`false` / `null` / `''`) to reject it — rejected text stays in the input. The same shape as Tags' `validate`. Setting it also turns on free-text commits (Enter with no highlighted option commits the typed text). A free-text commit appends the stored string to `value` (skipped when already present), clears the input, and emits `change` with `option: null` and the stored string as `text`.
    * @example
    * <rozie-combobox multiple [(value)]="to" [options]="contacts" [validate]="toAddress" />
    */
-  validate = input<((...args: any[]) => any) | null>(null);
+  validate: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Replaces the built-in paste split, `(text: string) => string[] | null`, under `multiple` only. Called with the clipboard text on every paste. Return the parts to commit — each is trimmed and passed through `validate`; accepted parts are committed and the rejected ones are inserted at the caret — or `null` to leave the paste to the browser untouched. Use it for syntax the delimiter split cannot know about, e.g. a quoted display name containing a comma (`"Roe, Sam" <sam@x.test>`). Setting it also turns on free-text commits.
    * @example
    * <rozie-combobox multiple [(value)]="to" [options]="contacts" [validate]="toAddress" [splitPaste]="splitAddresses" />
    */
-  splitPaste = input<((...args: any[]) => any) | null>(null);
+  splitPaste: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Commit the typed text when the input loses focus, under `multiple` only, through `validate` like every other free-text commit: accepted text is committed and the input cleared, rejected text stays. A blur into a pinned host sub-surface (`pinOpen(true)`) does not commit. Setting it also turns on free-text commits. Default `false`.
    */
-  commitOnBlur = input<boolean>(false);
+  commitOnBlur: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Tab picks the highlighted option while the popup is visible and an option is highlighted, keeping focus in the input. When nothing is picked, Tab moves focus normally. Default `false` (Tab always moves focus).
    */
-  selectOnTab = input<boolean>(false);
+  selectOnTab: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   inputText = signal('');
   isOpen = signal(false);
   activeIndex = signal(-1);
@@ -697,9 +697,9 @@ export class Combobox {
   autoId = signal('');
   inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
   __rozieRoot = viewChild<ElementRef<HTMLDivElement>>('__rozieRoot');
-  search = output<ComboboxSearchPayload>();
-  change = output<ComboboxChangePayload>();
-  create = output<ComboboxCreatePayload>();
+  search: import('@angular/core').OutputEmitterRef<ComboboxSearchPayload> = output<ComboboxSearchPayload>();
+  change: import('@angular/core').OutputEmitterRef<ComboboxChangePayload> = output<ComboboxChangePayload>();
+  create: import('@angular/core').OutputEmitterRef<ComboboxCreatePayload> = output<ComboboxCreatePayload>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('chip', { read: TemplateRef }) chipTpl?: TemplateRef<ChipCtx>;
   @ContentChild('option', { read: TemplateRef }) optionTpl?: TemplateRef<OptionCtx>;
@@ -707,7 +707,7 @@ export class Combobox {
   @ContentChild('create', { read: TemplateRef }) createTpl?: TemplateRef<CreateCtx>;
   @ContentChild('groupHeading', { read: TemplateRef }) groupHeadingTpl?: TemplateRef<GroupHeadingCtx>;
   @ContentChild('groupMore', { read: TemplateRef }) groupMoreTpl?: TemplateRef<GroupMoreCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

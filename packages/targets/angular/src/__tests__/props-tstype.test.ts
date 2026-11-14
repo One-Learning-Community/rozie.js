@@ -38,12 +38,12 @@ describe('props tsType — angular', () => {
   const code = emit(SRC);
 
   it('prints authored types in input / output / rozieModel', () => {
-    expect(code).toContain("selectionMode = input<('none' | 'single' | 'multiple')>(");
-    expect(code).toContain('pageChange = output<PageState>();');
+    expect(code).toContain("selectionMode: import('@angular/core').InputSignal<('none' | 'single' | 'multiple')> = input<('none' | 'single' | 'multiple')>(");
+    expect(code).toContain("pageChange: import('@angular/core').OutputEmitterRef<PageState> = output<PageState>();");
     expect(code).toContain("rozieModel<PageState, import('@angular/core').ModelSignal<PageState>>");
     expect(code).toContain('input<PageState | undefined>(undefined, { alias: \'page\' })');
-    expect(code).toContain('getRowId = input<((row: unknown, index: number) => string | null) | null>(null)');
-    expect(code).toContain('formatter = input<((value: number) => string)>();');
+    expect(code).toContain("getRowId: import('@angular/core').InputSignal<((row: unknown, index: number) => string | null) | null> = input<((row: unknown, index: number) => string | null) | null>(null)");
+    expect(code).toContain("formatter: import('@angular/core').InputSignal<((value: number) => string) | undefined> = input<((value: number) => string)>();");
   });
 
   it('sidecar class member agrees with the Props interface on `| null`', () => {
@@ -88,7 +88,7 @@ export interface Pt { x: number }
     const c = emit(src, 'ReqTs');
     expect(c).toContain("input.required<Pt>({ alias: 'value' })");
     expect(c).toContain('undefined as unknown as Pt');
-    expect(c).toContain('other = input.required<Pt>();');
+    expect(c).toContain("other: import('@angular/core').InputSignal<Pt> = input.required<Pt>();");
   });
 });
 

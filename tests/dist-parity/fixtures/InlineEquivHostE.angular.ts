@@ -17,7 +17,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class InlineEquivHostE {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   headE = (n: number): number => n + 1;
   usedNameE = (k: number): number => k * 2;

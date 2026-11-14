@@ -19,7 +19,7 @@ import { clamp } from './partial-helpers.js';
   `],
 })
 export class PartialInlineHostF {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   usedFirstF = computed(() => clamp(this.tickF + this.base()));
   usedSecondF = computed(() => clamp(this.usedFirstF() + 1));

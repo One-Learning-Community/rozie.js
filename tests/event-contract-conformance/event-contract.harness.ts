@@ -187,7 +187,7 @@ export function extractChildPublicNames(childCode: string, target: Target): Chil
         .sort((a, b) => a.name.localeCompare(b.name));
     }
     case 'angular': {
-      const fieldRe = /(\w+)\s*=\s*output<[^>]*>\(([^)]*)\)/g;
+      const fieldRe = /(\w+)(?::[^\n=]*?)?\s*=\s*output<[^>]*>\(([^)]*)\)/g;
       const emitFieldIds = [...childCode.matchAll(/this\.(\w+)\.emit\(/g)].map((m) => m[1]!);
       const entries: ChildNameEntry[] = [];
       for (const m of childCode.matchAll(fieldRe)) {

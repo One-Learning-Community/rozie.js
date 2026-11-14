@@ -168,102 +168,102 @@ export class Carousel {
    * @example
    * <rozie-carousel [slides]="['A', 'B', 'C']" [(selectedIndex)]="idx" />
    */
-  slides = input<any[]>((() => [])());
+  slides: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Wrap from the last snap back to the first (the Embla `loop` option). Runtime-updatable — toggling it re-inits the engine.
    */
-  loop = input<boolean>(false);
+  loop: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Snap alignment of slides within the viewport — one of `'start'`, `'center'`, or `'end'`. Runtime-updatable.
    */
-  align = input<string>('center');
+  align: import('@angular/core').InputSignal<string> = input<string>('center');
   /**
    * Scroll axis — `'x'` for a horizontal carousel or `'y'` for a vertical one. Runtime-updatable.
    */
-  axis = input<string>('x');
+  axis: import('@angular/core').InputSignal<string> = input<string>('x');
   /**
    * Number of slides advanced per snap (the Embla `slidesToScroll` option). Runtime-updatable.
    */
-  slidesToScroll = input<number>(1);
+  slidesToScroll: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Enable momentum/free-scroll dragging with no hard snapping (the Embla `dragFree` option). Runtime-updatable.
    */
-  dragFree = input<boolean>(false);
+  dragFree: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Enable pointer drag (mapped to the Embla `watchDrag` option — a Vue-clarity rename). Set `false` to disable dragging and leave only programmatic/arrow navigation. Runtime-updatable.
    */
-  draggable = input<boolean>(true);
+  draggable: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Edge-snap containment (the Embla `containScroll` option) — `''` (off), `'trimSnaps'`, or `'keepSnaps'`. Runtime-updatable.
    */
-  containScroll = input<string>('trimSnaps');
+  containScroll: import('@angular/core').InputSignal<string> = input<string>('trimSnaps');
   /**
    * Initial snap index the carousel starts at (the Embla `startIndex` option). Init-only — to move after mount use the `scrollToIndex()` handle verb or the `selectedIndex` model.
    */
-  startIndex = input<number>(0);
+  startIndex: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * Allow a fast flick to skip intermediate snaps (the Embla `skipSnaps` option). Runtime-updatable.
    */
-  skipSnaps = input<boolean>(false);
+  skipSnaps: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Scroll transition duration in Embla's relative unit (the `duration` option) — lower is snappier. Runtime-updatable.
    */
-  duration = input<number>(25);
+  duration: import('@angular/core').InputSignal<number> = input<number>(25);
   /**
    * Text/scroll direction — `'ltr'` or `'rtl'` (the Embla `direction` option). Runtime-updatable.
    */
-  direction = input<string>('ltr');
+  direction: import('@angular/core').InputSignal<string> = input<string>('ltr');
   /**
    * Mount the `embla-carousel-autoplay` plugin to auto-advance the carousel. Toggling it at runtime rebuilds the plugin set.
    */
-  autoplay = input<boolean>(false);
+  autoplay: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Delay in milliseconds between auto-advances when `autoplay` is on. Runtime-updatable.
    */
-  autoplayDelay = input<number>(4000);
+  autoplayDelay: import('@angular/core').InputSignal<number> = input<number>(4000);
   /**
    * Show built-in dot pagination — one dot per scroll snap, the active snap highlighted, and clicking a dot scrolls to it. Opt-in, off by default.
    */
-  dots = input<boolean>(false);
+  dots: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Show built-in prev/next arrow buttons overlaid on the viewport. The arrows disable at the ends unless `loop` is set. Opt-in, off by default.
    */
-  arrows = input<boolean>(false);
+  arrows: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Show a synced thumbnail strip below the carousel — its own Embla instance with one thumb per slide (config-array mode). Fill the `thumb` scoped slot for custom thumb content (falls back to the slide value). Clicking a thumb scrolls the main carousel; the main selection highlights and scrolls the active thumb. Opt-in, off by default.
    */
-  thumbnails = input<boolean>(false);
+  thumbnails: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Escape hatch — extra Embla plugins (Fade, Class Names, Wheel Gestures, …) appended verbatim after the built-in Autoplay plugin.
    */
-  plugins = input<any[]>((() => [])());
+  plugins: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Escape hatch — a raw `EmblaOptionsType` object spread last over the curated option props, so a consumer can override anything Embla supports.
    */
-  options = input<Record<string, any>>((() => ({}))());
+  options: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * The current scroll-snap index (two-way `r-model`). Dragging or scrolling writes the new index back (echo-guarded so a programmatic `scrollTo` does not ping-pong); a consumer write scrolls the carousel. Distinct from the `select` emit — a model prop must not share a name with an emit.
    * @example
    * <rozie-carousel [slides]="items" [(selectedIndex)]="idx" />
    */
-  readonly __rozieModelIn_selectedIndex = input<number | undefined>(undefined, { alias: 'selectedIndex' });
-  selectedIndexChange = output<number>();
-  selectedIndex = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_selectedIndex, this.selectedIndexChange, 0, { signal, computed, untracked });
+  readonly __rozieModelIn_selectedIndex: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'selectedIndex' });
+  selectedIndexChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  selectedIndex: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_selectedIndex, this.selectedIndexChange, 0, { signal, computed, untracked });
   snaps = signal<any[]>([]);
   selected = signal(0);
   canPrev = signal(false);
   canNext = signal(false);
   viewportEl = viewChild<ElementRef<HTMLDivElement>>('viewportEl');
   thumbsViewportEl = viewChild<ElementRef<HTMLDivElement>>('thumbsViewportEl');
-  select = output<unknown>();
-  settle = output<void>();
-  reInit = output<void>();
-  pointerDown = output<void>({ alias: 'pointer-down' });
+  select: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  settle: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  reInit: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  pointerDown: import('@angular/core').OutputEmitterRef<void> = output<void>({ alias: 'pointer-down' });
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['select'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('slide', { read: TemplateRef }) slideTpl?: TemplateRef<SlideCtx>;
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
   @ContentChild('thumb', { read: TemplateRef }) thumbTpl?: TemplateRef<ThumbCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

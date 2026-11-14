@@ -627,95 +627,95 @@ export class CommandPalette {
    * @example
    * <rozie-command-palette [(open)]="paletteOpen" [items]="commands" />
    */
-  readonly __rozieModelIn_open = input<boolean | undefined>(undefined, { alias: 'open' });
-  openChange = output<boolean>();
-  open = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
+  readonly __rozieModelIn_open: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'open' });
+  openChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
+  open: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
   /**
    * The current search text (two-way `r-model`). Two-way bind it to read the query, or pre-seed it by setting a value alongside `open` — an open no longer clears it, so the palette opens filtered to that query. The component ranks `items` by this string via `score` (fuzzy-subsequence by default, matched over each item `label` plus its `keywords`, label weighted above keywords). Reset to `""` when the palette closes, so each plain open starts with a fresh search box.
    */
-  readonly __rozieModelIn_query = input<string | undefined>(undefined, { alias: 'query' });
-  queryChange = output<string>();
-  query = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_query, this.queryChange, '', { signal, computed, untracked });
+  readonly __rozieModelIn_query: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'query' });
+  queryChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
+  query: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_query, this.queryChange, '', { signal, computed, untracked });
   /**
    * Custom ranking/exclusion hook: `(item, query, defaultScore) => number | null`. Return `null` to exclude an item from the results; otherwise higher numbers rank first. Leave unset (`default: null`) to use the built-in fuzzy-subsequence scorer (label weighted above keywords). The third argument is that built-in scorer, `(item, query) => number | null`, so a hook can adjust the default ranking instead of replacing it: a recency/frecency boost is `const base = defaultScore(item, query); return base === null ? null : base + recencyBonus(item.id)`, and a row pinned last (e.g. a synthetic "Create '…'" row) is `item.id === 'create' ? -Infinity : defaultScore(item, query)`. The `query` passed in is trimmed.
    * @example
    * <rozie-command-palette [score]="(item, q) => item.label.includes(q) ? 1 : null" [items]="commands" />
    */
-  score = input<((...args: any[]) => any) | null>(null);
+  score: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * The command list — `[{ id, label, group?, keywords?, disabled?, highlight?, icon?, actions? }]`. `label` is the displayed (and filtered) text; `id` is a stable key passed back on `select`; commands sharing an optional `group` string are bucketed under a labeled section heading (auto-derived, via the vendored combobox's native section groups) — commands with no `group` render first in a headingless block. The heading text is the `group` string itself; override its markup with the `#groupHeading` slot. Optional `keywords` are extra strings the query also matches; an optional `disabled` flag styles an item and skips it for selection/navigation. An optional `highlight` overrides which characters of the label are marked as matching the query: `false` marks none (e.g. a synthetic "Create '…'" row, whose label would otherwise highlight letters of "Create"), and an array of `[start, end)` index pairs into `label` marks those instead. The same ranges reach the `#option` slot as `matches`. The optional `icon` and `actions` fields are display-only — unused by ranking — surfaced through the `#icon` and `#actions` option-row slots.
    */
-  items = input<any[]>((() => [])());
+  items: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Items shown when the query is empty (the empty/home state), resolved PER LEVEL. This top-level prop is the ROOT level's home view; a navigating item's own `defaultItems` field (alongside its `children`/`source`) is that CHILD level's home view. They render grouped when they carry `group` fields (composes with native sections, same as `items`), and scoring never reorders them (the empty-query short-circuit preserves author order). Typing a query switches to scored `items`/`source` results; clearing the query returns to `defaultItems`. This is the first-class replacement for branching on `query === ''` inside a `source` function — and the natural home for a recents/frecency list (composes with the `score` prop's recency boost). Leave unset (`default: () => []`) for today's behavior — no defaultItems is byte-behavior-identical to the full source-order list.
    * @example
    * <rozie-command-palette [defaultItems]="recentCommands" [items]="commands" />
    */
-  defaultItems = input<any[]>((() => [])());
+  defaultItems: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
    * Placeholder text shown in the search input while the query is empty.
    */
-  placeholder = input<string>('Type a command…');
+  placeholder: import('@angular/core').InputSignal<string> = input<string>('Type a command…');
   /**
    * Text shown when the query matches no items. Override the whole empty state with the `empty` slot when you need richer markup.
    */
-  emptyText = input<string>('No results.');
+  emptyText: import('@angular/core').InputSignal<string> = input<string>('No results.');
   /**
    * Whether choosing an item closes the palette. Defaults to `true` (the cmdk convention); set to `false` to keep the palette open after a selection — e.g. for a multi-action menu where the user runs several commands in a row.
    */
-  closeOnSelect = input<boolean>(true);
+  closeOnSelect: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Accessible name for the dialog surface (`aria-label` on the `role="dialog"` panel). Override it to match the palette's purpose (e.g. "Search commands").
    */
-  ariaLabel = input<string>('Command palette');
+  ariaLabel: import('@angular/core').InputSignal<string> = input<string>('Command palette');
   /**
    * Id base for the combobox and option elements — `aria-activedescendant` needs real ids. Option ids are derived as `idBase + "-opt-" + i`. Leave it empty (the default) and the inner combobox generates a unique id base per instance after mount; set it when you need a stable, predictable id. Named `idBase` (not `id`) to avoid shadowing `HTMLElement.id` on the Lit custom element.
    */
-  idBase = input<string>('');
+  idBase: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * Debounce (ms) applied to a nested level's ASYNC `source(query)` keystroke refetch only — sync (`children`) levels re-rank locally on every keystroke with no debounce. Defaults to ~150ms (`internal/asyncSource.ts`'s `DEFAULT_SEARCH_DEBOUNCE`).
    * @example
    * <rozie-command-palette [searchDebounce]="300" [items]="commands" />
    */
-  searchDebounce = input<number>(150);
+  searchDebounce: import('@angular/core').InputSignal<number> = input<number>(150);
   /**
    * The keyboard shortcut that opens the highlighted row's action menu — a portable `$mod+<letter>` token (default `"$mod+k"`, i.e. ⌘K/Ctrl+K) matched via `(event.metaKey || event.ctrlKey) && event.key === <letter>`. A bare single-letter token (e.g. `"k"`) matches with no modifier required. Pressing it (or caret-at-end Right-arrow, or clicking the row's actions affordance) on a row with no `actions` is a no-op — the menu only opens for a row that has them.
    * @example
    * <rozie-command-palette actionKey="$mod+j" [items]="commands" />
    */
-  actionKey = input<string>('$mod+k');
+  actionKey: import('@angular/core').InputSignal<string> = input<string>('$mod+k');
   /**
    * Whether choosing an action closes the whole palette. Defaults to `true` — running an action ALWAYS closes the action menu itself; `closeOnAction` additionally decides whether the palette dismisses too (`false` returns to the result list with the palette still open, e.g. for firing several actions in a row).
    */
-  closeOnAction = input<boolean>(true);
+  closeOnAction: import('@angular/core').InputSignal<boolean> = input<boolean>(true);
   /**
    * Pass-through to the vendored combobox's `groupCap`: cap each command section to its first `groupCap` results with an expand-in-place '+N more' row. `0`/absent = uncapped (default). `groupCap` composes with per-row `actions`: the ⌘K/Right-arrow row action menu always anchors to the exact highlighted VISIBLE row (cap-aware, order-independent), and firing it on a '+N more' row is a no-op.
    */
-  groupCap = input<number>(0);
+  groupCap: import('@angular/core').InputSignal<number> = input<number>(0);
   /**
    * Where the overlay portals to, escaping an ancestor `overflow:hidden`/`transform`/`filter`/`contain` that would otherwise clip a `position:fixed` overlay (e.g. an embedding iframe/app-shell with its own layout chrome). `false`/absent (default) renders in place — byte-behavior-identical to every existing consumer, zero churn. `true` or `'body'` portals to `document.body`. A CSS selector string portals to the first element that selector matches. An `Element` reference portals to that element directly. SSR-safe: falls back to in-place when `document` is unavailable. Token-placement note: theming custom properties (`--rozie-command-palette-*`) must be set on `:root` (or the `appendTo` container itself) to reach a portalled overlay — a host-scoped token does not cross the portal on any target.
    * @example
    * <rozie-command-palette appendTo="body" [items]="commands" />
    */
-  appendTo = input<boolean | string>(false);
+  appendTo: import('@angular/core').InputSignal<boolean | string> = input<boolean | string>(false);
   /**
    * Opt-in vertical windowing for a long list, resolved PER LEVEL — this prop is the ROOT level; a navigating item's own `virtual` field windows THAT child level instead. A virtual level renders FLAT: the auto-derived groups + `groupCap` + `#groupHeading` are inactive for that level (the vendored combobox's `isGrouped` requires `!virtual`) — popping back to a grouped non-virtual level restores its groups. Windowing needs a bounded scroll height — pair with `virtualMaxHeight`. Default `false` is byte-behavior-identical to today (non-windowed).
    * @example
    * <rozie-command-palette virtual virtualMaxHeight="320px" [items]="longCommandList" />
    */
-  virtual = input<boolean>(false);
+  virtual: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * A CSS length string (e.g. `"320px"`) bounding the windowed scroll container while the active level is virtual, resolved PER LEVEL like `virtual` above — passed straight through to the vendored combobox's `maxHeight`. Distinct from and non-conflicting with the panel's own `--rozie-command-palette-max-height` token (that clips the WHOLE panel; this bounds the INNER windowed list). Ignored while the active level is not virtual.
    * @example
    * <rozie-command-palette virtual virtualMaxHeight="320px" [items]="longCommandList" />
    */
-  virtualMaxHeight = input<(string) | null>(null);
+  virtualMaxHeight: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   /**
    * Estimated option row height (px) seeding the windowing engine, resolved PER LEVEL like `virtual` above. Unset falls back to the vendored combobox's own default (36px) — but command-palette rows are typically taller (an icon + a right-aligned hotkey badge), so a consumer windowing a real palette level should usually raise this.
    * @example
    * <rozie-command-palette virtual [virtualEstimateRowHeight]="44" [items]="longCommandList" />
    */
-  virtualEstimateRowHeight = input<(number) | null>(null);
+  virtualEstimateRowHeight: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   activeValue = signal<any>(null);
   levelStack = signal<any[]>([]);
   activeSurface = signal('list');
@@ -727,10 +727,10 @@ export class CommandPalette {
   frame = viewChild<ElementRef<HTMLDivElement>>('frame');
   panel = viewChild<ElementRef<HTMLDivElement>>('panel');
   combobox = viewChild<Combobox>('combobox');
-  navigate = output<CommandPaletteNavigatePayload>();
-  back = output<void>();
-  select = output<CommandPaletteSelectPayload>();
-  actionSelect = output<CommandPaletteActionSelectPayload>({ alias: 'action-select' });
+  navigate: import('@angular/core').OutputEmitterRef<CommandPaletteNavigatePayload> = output<CommandPaletteNavigatePayload>();
+  back: import('@angular/core').OutputEmitterRef<void> = output<void>();
+  select: import('@angular/core').OutputEmitterRef<CommandPaletteSelectPayload> = output<CommandPaletteSelectPayload>();
+  actionSelect: import('@angular/core').OutputEmitterRef<CommandPaletteActionSelectPayload> = output<CommandPaletteActionSelectPayload>({ alias: 'action-select' });
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['select'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('breadcrumb', { read: TemplateRef }) breadcrumbTpl?: TemplateRef<BreadcrumbCtx>;
   @ContentChild('option', { read: TemplateRef }) optionTpl?: TemplateRef<OptionCtx>;
@@ -744,7 +744,7 @@ export class CommandPalette {
   @ContentChild('icon', { read: TemplateRef }) iconTpl?: TemplateRef<IconCtx>;
   @ContentChild('actions', { read: TemplateRef }) actionsTpl?: TemplateRef<ActionsCtx>;
   @ContentChild('trailing', { read: TemplateRef }) trailingTpl?: TemplateRef<TrailingCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

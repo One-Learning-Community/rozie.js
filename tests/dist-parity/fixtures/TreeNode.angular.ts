@@ -28,7 +28,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class TreeNode {
-  node = input<Record<string, any>>((() => ({
+  node: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({
     id: '',
     label: '',
     children: []

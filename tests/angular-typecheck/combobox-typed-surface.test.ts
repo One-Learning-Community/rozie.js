@@ -121,9 +121,9 @@ describe('ANGULAR-COMBOBOX-TYPED-SURFACE — typed outputs, slot ctx, token-inpu
 
   it('compiles without errors; outputs carry the declared payload types', () => {
     expect(r0.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    expect(ng).toMatch(/search = output<ComboboxSearchPayload>\(\);/);
-    expect(ng).toMatch(/change = output<ComboboxChangePayload>\(\);/);
-    expect(ng).toMatch(/create = output<ComboboxCreatePayload>\(\);/);
+    expect(ng).toMatch(/search: [^\n]*= output<ComboboxSearchPayload>\(\);/);
+    expect(ng).toMatch(/change: [^\n]*= output<ComboboxChangePayload>\(\);/);
+    expect(ng).toMatch(/create: [^\n]*= output<ComboboxCreatePayload>\(\);/);
   });
 
   it('typed consumer tsc-checks clean', () => {

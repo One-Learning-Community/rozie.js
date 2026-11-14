@@ -34,8 +34,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieClass as __roz
   `],
 })
 export class ThemedButton {
-  label = input<string>('Click me');
-  variant = input<string>('primary');
+  label: import('@angular/core').InputSignal<string> = input<string>('Click me');
+  variant: import('@angular/core').InputSignal<string> = input<string>('primary');
 
   private __rozieDestroyRef = inject(DestroyRef);
 

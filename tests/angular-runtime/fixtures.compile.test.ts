@@ -34,7 +34,7 @@ describe('fixtures.compile — every fixture routes down the record path', () =>
     const src = readFixture('ProducerRecordPath');
     const code = compileAngular(src, 'ProducerRecordPath.rozie');
     expect(code).toContain('templates');
-    expect(code).toMatch(/templates\s*=\s*input</);
+    expect(code).toMatch(/templates: [^\n]*= input</);
   });
 
   it.each(CONSUMER_FIXTURES)('%s compiles and declares no ContentChild capture for the fill name', (name) => {

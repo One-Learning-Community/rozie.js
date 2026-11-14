@@ -38,7 +38,7 @@ describe('emitScript — Counter signal mapping', () => {
   it('Counter $props with model:true emits a rozieModel over an aliased input', () => {
     const ir = loadIR('Counter');
     const { classBody } = emitScript(ir);
-    expect(classBody).toContain("value = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_value, this.valueChange, 0, { signal, computed, untracked })");
+    expect(classBody).toContain("value: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_value, this.valueChange, 0, { signal, computed, untracked })");
   });
 
   it('Counter $data emits hovering = signal(false)', () => {
@@ -143,10 +143,10 @@ describe('emitScript — SearchInput debounce + cleanup-return', () => {
     const ir = loadIR('SearchInput');
     const { classBody } = emitScript(ir);
     // `search` carries a payload (`$emit('search', query)`) → output<unknown>().
-    expect(classBody).toContain('search = output<unknown>()');
+    expect(classBody).toContain("search: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>()");
     // `clear` is payload-less (`$emit('clear')`) → output<void>() so a
     // no-arg `.emit()` typechecks (bug 4).
-    expect(classBody).toContain('clear = output<void>()');
+    expect(classBody).toContain("clear: import('@angular/core').OutputEmitterRef<void> = output<void>()");
   });
 });
 
@@ -350,7 +350,7 @@ describe('emitScript — §templates-merge intake (Phase 07.3.2 D-SV-16 port, A7
     const ir = loadIR('Modal');
     const { classBody } = emitScript(ir);
     expect(classBody).toContain(
-      'templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);',
+      "templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);",
     );
   });
 
@@ -370,7 +370,7 @@ describe('emitScript — §templates-merge intake (Phase 07.3.2 D-SV-16 port, A7
     const ir = loadIR('TodoList');
     const { classBody } = emitScript(ir);
     expect(classBody).toContain(
-      'templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);',
+      "templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);",
     );
   });
 

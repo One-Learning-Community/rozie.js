@@ -89,51 +89,51 @@ export class NumberField {
    * @example
    * <rozie-number-field [(modelValue)]="qty" [min]="0" [max]="10" />
    */
-  readonly __rozieModelIn_modelValue = input<(number) | null | undefined>(undefined, { alias: 'modelValue' });
-  modelValueChange = output<(number) | null>();
-  modelValue = rozieModel<(number) | null, import('@angular/core').ModelSignal<(number) | null>>(this.__rozieModelIn_modelValue, this.modelValueChange, null, { signal, computed, untracked });
+  readonly __rozieModelIn_modelValue: import('@angular/core').InputSignal<number | null | undefined> = input<number | null | undefined>(undefined, { alias: 'modelValue' });
+  modelValueChange: import('@angular/core').OutputEmitterRef<number | null> = output<number | null>();
+  modelValue: import('@angular/core').ModelSignal<number | null> = rozieModel<number | null, import('@angular/core').ModelSignal<number | null>>(this.__rozieModelIn_modelValue, this.modelValueChange, null, { signal, computed, untracked });
   /**
    * Inclusive lower bound. Every commit clamps the value to `>= min`, and the **Home** key jumps to `min`. `null` (the default) means no lower bound. Also emitted as `aria-valuemin`.
    */
-  min = input<(number) | null>(null);
+  min: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Inclusive upper bound. Every commit clamps the value to `<= max`, and the **End** key jumps to `max`. `null` (the default) means no upper bound. Also emitted as `aria-valuemax`.
    */
-  max = input<(number) | null>(null);
+  max: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * The increment/decrement granularity. **ArrowUp** / **ArrowDown** and the +/- buttons change the value by `step`, and every commit snaps the value to the nearest multiple of `step` measured from `min` (or `0` when `min` is `null`).
    */
-  step = input<number>(1);
+  step: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * The coarse step applied by **PageUp** / **PageDown**, for fast traversal of a wide range.
    */
-  largeStep = input<number>(10);
+  largeStep: import('@angular/core').InputSignal<number> = input<number>(10);
   /**
    * Options forwarded to `Intl.NumberFormat` for locale-aware **display** formatting (e.g. `{ style: "currency", currency: "USD" }` or `{ minimumFractionDigits: 2 }`). The displayed text is formatted while the field is unfocused; on commit the formatting is stripped back off and the raw number is parsed.
    * @example
    * :formatOptions="{ style: 'currency', currency: 'USD' }"
    */
-  formatOptions = input<Record<string, any>>((() => ({}))());
+  formatOptions: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
   /**
    * Opt in to **scrub-on-drag**: press and drag horizontally on the field to change the value by `step` per few pixels (a power-user affordance). Off by default.
    */
-  allowScrub = input<boolean>(false);
+  allowScrub: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Disable the whole control — the input, both steppers, the keyboard, and scrubbing. Also sets the Angular `ControlValueAccessor` disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Make the field read-only — the value is shown and focusable but cannot be changed by typing, the steppers, the keyboard, or scrubbing.
    */
-  readonly = input<boolean>(false);
+  readonly: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Accessible name applied to the `role="spinbutton"` input (`aria-label`). Provide this (or an external `<label>`) so the control is announced.
    */
-  ariaLabel = input<(string) | null>(null);
+  ariaLabel: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   text = signal('');
   focused = signal(false);
   input = viewChild<ElementRef<HTMLInputElement>>('input');
-  change = output<unknown>();
+  change: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   private __rozieDestroyRef = inject(DestroyRef);
 

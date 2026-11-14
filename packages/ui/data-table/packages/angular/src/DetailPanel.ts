@@ -25,7 +25,7 @@ export class DetailPanel {
   /**
    * The raw row object (the `#detail` slot scope `row` = `row.original`). This drop-in walks its own enumerable keys and String-coerces each value into a key/value definition list; a null row renders an empty list.
    */
-  row = input<(unknown) | null>(null);
+  row: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
 
   // Plain setup-once helper (NOT $computed — a $computed can't be aliased; the
   // EditorSelect plain-function lesson). Build `[{ key, value }]` from the row's own

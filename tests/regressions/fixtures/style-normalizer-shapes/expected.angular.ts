@@ -18,8 +18,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class StyleNormShapes {
-  s = input<string>('');
-  obj = input<Record<string, any>>((() => ({}))());
+  s: import('@angular/core').InputSignal<string> = input<string>('');
+  obj: import('@angular/core').InputSignal<Record<string, any>> = input<Record<string, any>>((() => ({}))());
 
   private __rozieDestroyRef = inject(DestroyRef);
 

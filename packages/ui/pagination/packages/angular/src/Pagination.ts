@@ -170,45 +170,45 @@ export class Pagination {
   /**
    * The 1-based current page (two-way model). Clamped into `[1, totalPages]`. Bind it with `r-model:modelValue` / `v-model:modelValue` / `modelValue` + `onModelValueChange`; it is also the Angular ControlValueAccessor control value.
    */
-  readonly __rozieModelIn_modelValue = input<number | undefined>(undefined, { alias: 'modelValue' });
-  modelValueChange = output<number>();
-  modelValue = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_modelValue, this.modelValueChange, 1, { signal, computed, untracked });
+  readonly __rozieModelIn_modelValue: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'modelValue' });
+  modelValueChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  modelValue: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_modelValue, this.modelValueChange, 1, { signal, computed, untracked });
   /**
    * Explicit total page count. When provided (> 0) it takes precedence over `total` + `pageSize`. Use it when the backend already reports the page count.
    */
-  totalPages = input<(number) | null>(null);
+  totalPages: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Total item count. Combined with `pageSize` to derive the page count (`ceil(total / pageSize)`) when `totalPages` is not given.
    */
-  total = input<(number) | null>(null);
+  total: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Items per page. Combined with `total` to derive the page count when `totalPages` is not given.
    */
-  pageSize = input<(number) | null>(null);
+  pageSize: import('@angular/core').InputSignal<number | null> = input<number | null>(null);
   /**
    * Number of page buttons shown on each side of the current page (the sibling window). Larger values show more context around the current page.
    */
-  siblingCount = input<number>(1);
+  siblingCount: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Number of page buttons always shown at each boundary (the first and last `boundaryCount` pages), regardless of the current page.
    */
-  boundaryCount = input<number>(1);
+  boundaryCount: import('@angular/core').InputSignal<number> = input<number>(1);
   /**
    * Disable the entire control — every page button and the prev/next controls become non-interactive and are marked `aria-disabled`.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Accessible name for the surrounding `<nav>` landmark (its `aria-label`). Defaults to `"Pagination"`.
    */
-  ariaLabel = input<string>('Pagination');
+  ariaLabel: import('@angular/core').InputSignal<string> = input<string>('Pagination');
   nav = viewChild<ElementRef<HTMLElement>>('nav');
-  change = output<PaginationChangePayload>();
+  change: import('@angular/core').OutputEmitterRef<PaginationChangePayload> = output<PaginationChangePayload>();
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
   @ContentChild('prevControl', { read: TemplateRef }) prevControlTpl?: TemplateRef<PrevControlCtx>;
   @ContentChild('ellipsis', { read: TemplateRef }) ellipsisTpl?: TemplateRef<EllipsisCtx>;
   @ContentChild('item', { read: TemplateRef }) itemTpl?: TemplateRef<ItemCtx>;
   @ContentChild('nextControl', { read: TemplateRef }) nextControlTpl?: TemplateRef<NextControlCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

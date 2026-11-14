@@ -26,7 +26,7 @@ export class HistoryPlugin {
   /**
    * Coalescing window in milliseconds for the history stack — edits landing within `delay` ms of each other collapse into a single undo step. The `registerHistory` delay argument. Lower values make undo more granular; 0 records every keystroke separately.
    */
-  delay = input<number>(300);
+  delay: import('@angular/core').InputSignal<number> = input<number>(300);
   editorCtx = inject(rozieToken('rozie-lexical-editor'));
   private __rozieDestroyRef = inject(DestroyRef);
 

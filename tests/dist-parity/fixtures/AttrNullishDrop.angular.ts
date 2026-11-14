@@ -20,7 +20,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class AttrNullishDrop {
-  maybeNullProp = input<(string) | null>(null);
+  maybeNullProp: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
   cond = signal(false);
   maybeNull = signal<any>(null);
   loopItems = signal(['a', 'b']);

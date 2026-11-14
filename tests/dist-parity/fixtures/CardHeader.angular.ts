@@ -21,8 +21,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class CardHeader {
-  title = input<string>('');
-  onClose = input<((...args: any[]) => any) | null>(null);
+  title: import('@angular/core').InputSignal<string> = input<string>('');
+  onClose: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
 
   private __rozieDestroyRef = inject(DestroyRef);
 

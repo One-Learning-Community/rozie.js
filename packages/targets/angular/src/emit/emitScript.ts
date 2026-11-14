@@ -1120,8 +1120,9 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
     // would otherwise bind `| null` inside its return type.
     if (hasExplicitNullDefault(p)) {
       // The authored-type printer is already paren-safe (safe to suffix with
-      // `| null`), so only the runtime-type fallback needs the wrapper.
-      tsType = p.tsType ? `${tsType} | null` : `(${tsType}) | null`;
+      // `| null`), so only a function type from the runtime-type fallback
+      // needs the wrapper.
+      tsType = !p.tsType && tsType.includes('=>') ? `(${tsType}) | null` : `${tsType} | null`;
     }
     // Phase 58 (SC-2/SC-3) — class-field JSDoc above each input()/model(),
     // gated on `p.docs` (returns '' for a docless prop → byte-identical, SC-5).
@@ -1132,6 +1133,19 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
     if (jsdoc) {
       for (const jl of jsdoc.replace(/\n$/, '').split('\n')) fieldLines.push(jl);
     }
+    // Each prop field carries an explicit type annotation. Angular leaves
+    // compile without `strictNullChecks`, and TypeScript then prints an
+    // INFERRED field type into the published `.d.ts` with `null` and
+    // `undefined` erased (`input<T | undefined>()` became `InputSignal<T>`),
+    // so a strict consumer could not bind `undefined` to an optional input.
+    // An explicit annotation is copied into the `.d.ts` as written.
+    const ng = "import('@angular/core')";
+    // `T | undefined`. A bare function type from the runtime-type fallback is
+    // parenthesized, or `| undefined` would bind inside its return type (the
+    // authored-type printer is already paren-safe).
+    const tsTypeOrUndefined = !p.tsType && tsType.includes('=>')
+      ? `(${tsType}) | undefined`
+      : `${tsType} | undefined`;
     if (p.isModel) {
       // A two-way prop is an aliased input + its `<name>Change` output (the
       // pair `[(name)]` binds), read and written through `rozieModel`: a
@@ -1144,28 +1158,28 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
       // signals this component's change detection would not see.
       const inField = angularModelInputField(p.name);
       const inputDecl = p.required && !defaultVal
-        ? `input.required<${tsType}>({ alias: '${p.name}' })`
-        : `input<${tsType} | undefined>(undefined, { alias: '${p.name}' })`;
+        ? `${ng}.InputSignal<${tsType}> = input.required<${tsType}>({ alias: '${p.name}' })`
+        : `${ng}.InputSignal<${tsTypeOrUndefined}> = input<${tsTypeOrUndefined}>(undefined, { alias: '${p.name}' })`;
       // Public: Angular rejects a private input (NG1053).
-      fieldLines.push(`readonly ${inField} = ${inputDecl};`);
-      fieldLines.push(`${p.name}Change = output<${tsType}>();`);
+      fieldLines.push(`readonly ${inField}: ${inputDecl};`);
+      fieldLines.push(`${p.name}Change: ${ng}.OutputEmitterRef<${tsType}> = output<${tsType}>();`);
       const initial = defaultVal || (p.required ? `undefined as unknown as ${tsType}` : 'undefined');
-      const modelType = defaultVal || p.required ? tsType : `${tsType} | undefined`;
+      const modelType = defaultVal || p.required ? tsType : tsTypeOrUndefined;
       fieldLines.push(
-        `${p.name} = rozieModel<${modelType}, import('@angular/core').ModelSignal<${modelType}>>(this.${inField}, this.${p.name}Change, ${initial}, { signal, computed, untracked });`,
+        `${p.name}: ${ng}.ModelSignal<${modelType}> = rozieModel<${modelType}, ${ng}.ModelSignal<${modelType}>>(this.${inField}, this.${p.name}Change, ${initial}, { signal, computed, untracked });`,
       );
     } else if (defaultVal) {
-      fieldLines.push(`${p.name} = ${fnName}<${tsType}>(${defaultVal});`);
+      fieldLines.push(`${p.name}: ${ng}.InputSignal<${tsType}> = ${fnName}<${tsType}>(${defaultVal});`);
     } else if (p.required) {
       // 260521-oao — `p.required` is the SOLE optionality determinant. A
       // `required: true` no-default prop emits `input.required<T>()` /
       // `model.required<T>()` (consumer MUST pass it).
-      fieldLines.push(`${p.name} = ${fnName}.required<${tsType}>();`);
+      fieldLines.push(`${p.name}: ${ng}.InputSignal<${tsType}> = ${fnName}.required<${tsType}>();`);
     } else {
       // 260521-oao — a plain no-default prop is OPTIONAL: emit `input<T>()` /
       // `model<T>()` (the initializerless signal is `T | undefined`). Angular
       // no longer treats no-default as required — `required` does that.
-      fieldLines.push(`${p.name} = ${fnName}<${tsType}>();`);
+      fieldLines.push(`${p.name}: ${ng}.InputSignal<${tsTypeOrUndefined}> = ${fnName}<${tsType}>();`);
     }
   }
 
@@ -1278,11 +1292,14 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
   //     identifiers — sanitize the field id and preserve the consumer-facing
   //     event name via `output()`'s optional `{ alias }` argument. Names that
   //     are already valid identifiers stay byte-identical (no alias arg).
+  //     Annotated like the prop fields (6a), so a payload type that admits
+  //     `null` or `undefined` keeps it in a `strict: false` build's `.d.ts`.
   for (const { fieldId, alias, outputType } of angularOutputDecls(ir, emitsWithPayload)) {
+    const field = `${fieldId}: import('@angular/core').OutputEmitterRef<${outputType}>`;
     if (alias === null) {
-      fieldLines.push(`${fieldId} = output<${outputType}>();`);
+      fieldLines.push(`${field} = output<${outputType}>();`);
     } else {
-      fieldLines.push(`${fieldId} = output<${outputType}>({ alias: '${alias}' });`);
+      fieldLines.push(`${field} = output<${outputType}>({ alias: '${alias}' });`);
     }
   }
   // 6d.bis An output named like a native event that bubbles but is not composed
@@ -1327,7 +1344,7 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
   // read becomes `templates()?.['<X>']` (signal call) — NOT `templates?.['<X>']`.
   if (ir.slots.length > 0) {
     fieldLines.push(
-      'templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);',
+      "templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);",
     );
     // Defensive `input` import — Section 6a's `hasNonModelProps` path adds
     // `input` for components with any non-model prop; a slot-only component

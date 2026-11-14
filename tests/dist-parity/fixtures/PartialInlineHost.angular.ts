@@ -18,7 +18,7 @@ import { clamp } from './partial-helpers.js';
   `],
 })
 export class PartialInlineHost {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   usedName = computed(() => clamp(this.double(this.base())));
 

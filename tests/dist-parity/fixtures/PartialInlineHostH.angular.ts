@@ -19,7 +19,7 @@ import { clampH } from './partial-helpers.js';
   `],
 })
 export class PartialInlineHostH {
-  base = input<number>(1);
+  base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   ngAfterViewInit() {
     this.editTransitionH = 2;

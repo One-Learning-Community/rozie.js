@@ -24,9 +24,9 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Counter {
-  readonly __rozieModelIn_value = input<number | undefined>(undefined, { alias: 'value' });
-  valueChange = output<number>();
-  value = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_value, this.valueChange, 0, { signal, computed, untracked });
+  readonly __rozieModelIn_value: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'value' });
+  valueChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  value: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_value, this.valueChange, 0, { signal, computed, untracked });
 
   // 07-01 carry-forward (rozie-counter tag collision): pins the deterministic
   // Angular selector / Lit @customElement tag a component named `Counter` emits

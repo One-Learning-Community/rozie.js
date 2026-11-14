@@ -144,36 +144,36 @@ export class Resizable {
    * @example
    * <rozie-resizable [(size)]="split" [min]="20" [max]="80" direction="horizontal" />
    */
-  readonly __rozieModelIn_size = input<number | undefined>(undefined, { alias: 'size' });
-  sizeChange = output<number>();
-  size = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_size, this.sizeChange, 50, { signal, computed, untracked });
+  readonly __rozieModelIn_size: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'size' });
+  sizeChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
+  size: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_size, this.sizeChange, 50, { signal, computed, untracked });
   /**
    * The split axis. `'horizontal'` (default) lays the two panels out side-by-side with a vertical drag handle between them (`size` is the first panel's **width**); `'vertical'` stacks them with a horizontal handle (`size` is the first panel's **height**). Also sets the handle's `aria-orientation`.
    */
-  direction = input<string>('horizontal');
+  direction: import('@angular/core').InputSignal<string> = input<string>('horizontal');
   /**
    * The minimum `size` percent — the first panel can never be dragged or nudged below this. Clamps every commit.
    */
-  min = input<number>(10);
+  min: import('@angular/core').InputSignal<number> = input<number>(10);
   /**
    * The maximum `size` percent — the first panel can never be dragged or nudged beyond this (so the second panel keeps at least `100 - max` percent). Clamps every commit.
    */
-  max = input<number>(90);
+  max: import('@angular/core').InputSignal<number> = input<number>(90);
   /**
    * Disable resizing — the handle becomes non-interactive (pointer drag and keyboard are ignored) and the panels lock at the current `size`. Also sets the Angular `ControlValueAccessor` disabled state.
    */
-  disabled = input<boolean>(false);
+  disabled: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * Accessible name applied to the `role="separator"` handle (its `aria-label`). The handle has no visible text of its own, so a screen reader needs this to announce it. Defaults to `"Resize panels"`.
    */
-  ariaLabel = input<string>('Resize panels');
+  ariaLabel: import('@angular/core').InputSignal<string> = input<string>('Resize panels');
   dragging = signal(false);
   root = viewChild<ElementRef<HTMLDivElement>>('root');
-  resize = output<unknown>();
+  resize: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   @ContentChild('start', { read: TemplateRef }) startTpl?: TemplateRef<StartCtx>;
   @ContentChild('handle', { read: TemplateRef }) handleTpl?: TemplateRef<HandleCtx>;
   @ContentChild('end', { read: TemplateRef }) endTpl?: TemplateRef<EndCtx>;
-  templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
+  templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
   __rozieFills = contentChildren(RozieSlot, { descendants: true });
   __rozieFillMap = computed(() => {
     const map = Object.create(null) as Record<string, TemplateRef<unknown>>;

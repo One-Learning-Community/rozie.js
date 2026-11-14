@@ -167,13 +167,22 @@ export type SliceTypes = [
   Expect<Same<In<DataTable['columnPinning']>, ColumnPinningState>>,
   Expect<Same<Out<DataTable['columnPinningChange']>, ColumnPinningState>>,
   Expect<Same<In<DataTable['columns']>, DataTableColumnConfig[]>>,
-  Expect<Same<In<DataTable['getRowId']>, DataTableGetRowId>>,
-  Expect<Same<In<DataTable['getSubRows']>, DataTableGetSubRows>>,
-  Expect<Same<In<Column['filterFn']>, DataTableFilterFn>>,
-  Expect<Same<In<Column['sortingFn']>, DataTableSortingFn>>,
-  Expect<Same<In<Column['aggregationFn']>, DataTableAggregationFn>>,
-  Expect<Same<In<Column['validate']>, DataTableValidate>>,
+  Expect<Same<In<DataTable['getRowId']>, DataTableGetRowId | null>>,
+  Expect<Same<In<DataTable['getSubRows']>, DataTableGetSubRows | null>>,
+  Expect<Same<In<Column['filterFn']>, DataTableFilterFn | null>>,
+  Expect<Same<In<Column['sortingFn']>, DataTableSortingFn | null>>,
+  Expect<Same<In<Column['aggregationFn']>, DataTableAggregationFn | null>>,
+  Expect<Same<In<Column['validate']>, DataTableValidate | null>>,
   Expect<Same<In<Column['editorOptions']>, DataTableEditorOption[]>>,
+];
+// A `default: null` prop keeps `| null` in the published type, and a two-way prop's bound
+// input takes `undefined` (unbound), so `[pagination]="maybe"` compiles. The leaves build
+// with `strict: false`; before the emitter annotated its fields, the `.d.ts` dropped both.
+export type NullabilityTypes = [
+  Expect<Same<In<DataTable['__rozieModelIn_pagination']>, PaginationState | undefined>>,
+  Expect<Same<In<DataTable['__rozieModelIn_sorting']>, SortingState | undefined>>,
+  Expect<Same<In<DataTable['rowClass']>, DataTableRowClass | null>>,
+  Expect<Same<In<DataTable['rowCount']>, number | null>>,
 ];
 // @ts-expect-error — typo in a column key
 export const badCol: NonNullable<In<DataTable['columns']>> = [{ feild: 'name' }];

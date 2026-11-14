@@ -122,7 +122,7 @@ describe('Angular producer — static-identifier-only producer must still collec
     // but no `__rozieFillMap()` is precisely the shape that lets a
     // dynamic consumer fill vanish silently.
     const hasTemplatesInput = code.includes(
-      'templates = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);',
+      "templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);",
     );
     expect(hasTemplatesInput).toBe(true);
     expect(code).toContain('__rozieFillMap');

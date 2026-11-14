@@ -104,7 +104,7 @@ describe('Angular reserved-member deconfliction (Phase 61 Plan 04, SC-2)', () =>
     expect(out).toContain('offset$import');
     expect(out).toContain("from '@floating-ui/dom'");
     // The author prop `offset` stays a real input — never renamed.
-    expect(out).toContain('offset = input');
+    expect(out).toContain("offset: import('@angular/core').InputSignal<");
     // The middleware object references the aliased import, NOT this.offset().
     expect(out).toMatch(/offset:\s*offset\$import/);
   });
@@ -113,7 +113,7 @@ describe('Angular reserved-member deconfliction (Phase 61 Plan 04, SC-2)', () =>
     // Sanity: the renamed names are ONLY the colliding ones; the prop `value`
     // (public contract) keeps its name.
     const out = compileAngular(SRC, FILE);
-    expect(out).toContain('value = rozieModel');
+    expect(out).toContain("value: import('@angular/core').ModelSignal<");
     expect(out).not.toContain('value$local');
   });
 

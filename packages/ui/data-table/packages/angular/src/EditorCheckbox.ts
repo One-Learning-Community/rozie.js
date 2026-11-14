@@ -17,35 +17,35 @@ export class EditorCheckbox {
   /**
    * The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.
    */
-  columnId = input<string>('');
+  columnId: import('@angular/core').InputSignal<string> = input<string>('');
   /**
    * The table-core column object (opaque passthrough from the `#editor` slot scope).
    */
-  column = input<(unknown) | null>(null);
+  column: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The consumer's row data object (opaque passthrough from the `#editor` slot scope).
    */
-  row = input<(unknown) | null>(null);
+  row: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * The current cell value — coerced to a real boolean via `!!` to seed the checkbox `checked` state.
    */
-  value = input<(unknown) | null>(null);
+  value: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
    * `(value) => void` — commit the cell. This editor immediately commits the boolean checked state on `@change`. Null-guarded at call sites.
    */
-  commit = input<((...args: any[]) => any) | null>(null);
+  commit: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * `() => void` — revert the edit (Escape). Null-guarded at call sites.
    */
-  cancel = input<((...args: any[]) => any) | null>(null);
+  cancel: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
    * Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.
    */
-  autofocus = input<boolean>(false);
+  autofocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
    * The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.
    */
-  columnLabel = input<string>('');
+  columnLabel: import('@angular/core').InputSignal<string> = input<string>('');
   inputEl = viewChild<ElementRef<HTMLInputElement>>('inputEl');
   private __rozieWatchInitial_0 = true;
 
