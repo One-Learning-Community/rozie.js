@@ -1,0 +1,3317 @@
+{
+  "schemaVersion": "2.1.0",
+  "readme": "",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "dist/index.mjs",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-data-table>` — a headless WAI-ARIA data table on `@tanstack/table-core`, compiled from one Rozie source: sorting, global and per-column filtering, pagination, row selection, column visibility/sizing/order/pinning, grouping, expandable rows, cell and row editing, grid mode with range selection, virtualization, two-way state slices and an imperative handle.",
+          "name": "DataTable",
+          "tagName": "rozie-data-table",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "data",
+              "description": "The row data — `model: true`, so a committed cell/row edit writes a **fresh** array back through the two-way `data` binding; a one-way `:data` stays uncontrolled (edits are kept internally). On React and Solid the uncontrolled form is `defaultData` with no `data` prop. A stable reference per Rozie's setup-once model — fed directly into table-core (never map/cloned in the watcher).",
+              "type": {
+                "text": "any[]"
+              },
+              "attribute": "data",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "description": "Config-array column fallback (lower precedence than `<Column>` children). A leaf entry needs `field` or `id` and accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`. A group entry takes only `id`, `header` and `columns` (its children, entries of this same shape) and needs `id` or `header`; leaf options on a group are a type error (the runtime always ignored them), and a group with neither `id` nor `header` is dropped. `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'start'` or `'end'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[start-pinned, center, end-pinned]`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.",
+              "type": {
+                "text": "DataTableColumnConfig[]"
+              },
+              "attribute": "columns",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "selectionMode",
+              "description": "Row-selection mode: `'none'` | `'single'` | `'multiple'`. `'multiple'` auto-injects a leading checkbox column with a select-all header.",
+              "type": {
+                "text": "DataTableSelectionMode"
+              },
+              "attribute": "selection-mode",
+              "default": "\"none\""
+            },
+            {
+              "kind": "field",
+              "name": "sorting",
+              "description": "`SortingState` — `[{ id, desc }]`. Uncontrolled fallback when unbound. Two-way: writes funnel a fresh value through the `sort-change` event regardless of binding.",
+              "type": {
+                "text": "SortingState"
+              },
+              "attribute": "sorting",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "globalFilter",
+              "description": "The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "global-filter",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "columnFilters",
+              "description": "`ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.",
+              "type": {
+                "text": "ColumnFiltersState"
+              },
+              "attribute": "column-filters",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "pagination",
+              "description": "`{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginatedRowModel()`). Two-way: funnels a fresh object through `page-change`.",
+              "type": {
+                "text": "PaginationState"
+              },
+              "attribute": "pagination"
+            },
+            {
+              "kind": "field",
+              "name": "manual",
+              "description": "Server-side hook: sets `manualPagination` / `manualFiltering` / `manualSorting` so table-core trusts the consumer-supplied rows and only emits the change events (the consumer fetches each page).",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "manual",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "rowCount",
+              "description": "Total server-side row count for `manual` pagination; lets the table compute page count when it doesn't hold the full dataset.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "row-count",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "pageCount",
+              "description": "Explicit total page count for `manual` pagination; overrides rowCount-derived count.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "page-count",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "disableToolbar",
+              "description": "Hide the toolbar above the table (the search box and the Columns menu). Default `false`. The `globalFilter` model still filters rows.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "disable-toolbar",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "disableColumnMenu",
+              "description": "Hide both column menus: the toolbar Columns menu (show/hide columns) and the ⋯ options menu in each header (pin and hide). Default `false`. The search box stays; the `columnVisibility` / `columnPinning` models and the `toggleColumnVisibility()` / `pinColumn()` handle verbs still work.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "disable-column-menu",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "disablePager",
+              "description": "Hide the pager controls (Prev / Next, the page status and the rows-per-page select). Default `false`. Pagination still applies, so the body shows one page of `pageSize` rows; to show every row, set a `pageSize` at least as large as the data. Drive the page yourself through the `pagination` model or the `setPage()` / `setPageSize()` handle verbs.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "disable-pager",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "pageSizeOptions",
+              "description": "The choices in the rows-per-page select, as positive whole numbers. Default `[10, 25, 50, 100]`. If the current page size is not in the list it is added, and the list is shown in ascending order.",
+              "type": {
+                "text": "any[]"
+              },
+              "attribute": "page-size-options"
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "description": "Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Binding a new object updates the text in place, without a remount; on Vue, Svelte and Solid a key changed in place on a reactive object also updates it, while React, Angular and Lit need a new object. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).",
+              "type": {
+                "text": "DataTableLabelsInput"
+              },
+              "attribute": "labels",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "loading",
+              "description": "Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy=\"true\"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "loading",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "rowClass",
+              "description": "Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination (the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).",
+              "type": {
+                "text": "DataTableRowClass"
+              },
+              "attribute": "row-class",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "expandable",
+              "description": "Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "expandable",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "expanded",
+              "description": "`ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.",
+              "type": {
+                "text": "ExpandedState"
+              },
+              "attribute": "expanded",
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "getRowId",
+              "description": "Row identity `(originalRow, index, parentRow?) => string | number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`\"0\"`, `\"1\"`, … and `\"0.1\"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string.",
+              "type": {
+                "text": "DataTableGetRowId"
+              },
+              "attribute": "get-row-id",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "getSubRows",
+              "description": "Table-level child-row accessor `(originalRow, index) => TData[] | undefined` that drives nested sub-rows. When supplied (with `expandable`), table-core flattens the hierarchy and the expand seam reveals depth-indented child rows. Null → the `#detail` scoped slot is the expand mode.",
+              "type": {
+                "text": "DataTableGetSubRows"
+              },
+              "attribute": "get-sub-rows",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "groupable",
+              "description": "Opt-in gate for the **headless `#groupBar`** host region. Default `false` is byte-identical-off. `getGroupedRowModel` is wired unconditionally (inert when `grouping` is empty), so grouping is driven by the `grouping` model; this flag only gates the consumer-facing group-bar surface (the component ships **no** built-in drag UI).",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "groupable",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "grouping",
+              "description": "`GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.",
+              "type": {
+                "text": "GroupingState"
+              },
+              "attribute": "grouping",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "rowSelection",
+              "description": "`RowSelectionState` — `{ [rowId]: true }`. Checkbox-only toggle (the row body does not select). Driven by the `selectionMode` chrome. Two-way: fires `selection-change` regardless of binding.",
+              "type": {
+                "text": "RowSelectionState"
+              },
+              "attribute": "row-selection",
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "columnVisibility",
+              "description": "`ColumnVisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.",
+              "type": {
+                "text": "ColumnVisibilityState"
+              },
+              "attribute": "column-visibility",
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "columnSizing",
+              "description": "`ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.",
+              "type": {
+                "text": "ColumnSizingState"
+              },
+              "attribute": "column-sizing",
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "columnOrder",
+              "description": "`ColumnOrderState` — `string[]`. A fresh order array on reorder (never an in-place splice). Two-way: fires `reorder-change`.",
+              "type": {
+                "text": "ColumnOrderState"
+              },
+              "attribute": "column-order",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "columnPinning",
+              "description": "`ColumnPinningState` — `{ start: string[], end: string[] }`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. Pinned columns get `position: sticky` + computed `inset-inline-start` / `inset-inline-end` offsets. Defaults to `{ start: [], end: [] }`. A pre-1.0 `{ left, right }` value is still accepted (read as `{ start, end }`) with a development-build deprecation warning, and stops working in 2.0; `pin-change` and the two-way value always use `{ start, end }`. Two-way: fires `pin-change`.",
+              "type": {
+                "text": "ColumnPinningState"
+              },
+              "attribute": "column-pinning"
+            },
+            {
+              "kind": "field",
+              "name": "stickyHeader",
+              "description": "Pure-CSS sticky header: the `<thead>` sticks to the top of the scroll container.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "sticky-header",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "columnLines",
+              "description": "Draw a line between columns, plus an outer line at the start of each row and above the header row. The colour follows `--rozie-data-table-border-color` unless `--rozie-data-table-column-border-color` is set. Each line takes 1px inside the cell, so outside column windowing a column renders 1px wider than without lines; pinned and windowed columns keep their declared width.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "column-lines",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "interactionMode",
+              "description": "`'table'` (default, row-oriented, byte-behaviorally identical to a plain accessible table) | `'grid'` — lights up the full WAI-ARIA **[grid interaction mode](/components/data-table-grid-mode)**: `role=\"grid\"`, a roving single tab-stop, 2-D APG arrow-key cell navigation, range selection, and clipboard support.",
+              "type": {
+                "text": "DataTableInteractionMode"
+              },
+              "attribute": "interaction-mode",
+              "default": "\"table\""
+            },
+            {
+              "kind": "field",
+              "name": "singleClickEdit",
+              "description": "Grid mode only. When `true`, a plain click on an **editable** cell opens its editor immediately (single-click-to-edit) instead of just activating the cell. Default `false` keeps click-to-activate (double-click opens the editor). Shift+click (range selection) and clicks on non-editable cells are unaffected.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "single-click-edit",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "undoable",
+              "description": "Grid mode. When `true`, every committed data mutation (cell/row edit, paste, fill, cut, clear) becomes one undo step: Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z redoes. Default `false` records no history and Ctrl+Z/Y are inert.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "undoable",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "undoLimit",
+              "description": "The maximum number of undo steps retained (oldest evicted past this depth). Only consulted when `undoable` is `true`.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "undo-limit",
+              "default": "100"
+            },
+            {
+              "kind": "field",
+              "name": "holdView",
+              "description": "When `true`, the table holds its current view through its own writes (edit, paste, fill, range fill, cut, clear, the boolean toggle, undo and redo): rows keep the membership and order they had before the write and new values render in place, so an edited row does not jump or vanish under an active sort or filter. The view is re-derived (and both mismatch counts reset to 0) when `sorting`, `columnFilters` or `globalFilter` change, when `refreshView()` is called, when the dataset is swapped externally, or when `holdView` is toggled. Paging, page size, column visibility/order/pinning/sizing and expanding rows move through the held rows; a table write or `refreshView()` never changes the page (a sort, filter or grouping change returns to the first page). Falls back to live behaviour (with one console warning) while grouping is active, in `manual` mode, or with tree data (`getSubRows`). Passing a fresh `data` array that did not come from the table (for example reloading from the server after a save) is an external swap: it re-derives the view and clears undo history. Track mismatches with `view-state-change` / `getViewState()`.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "hold-view",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "virtual",
+              "description": "Opt-in windowing grammar: `false` (default, off — byte-identical to a non-virtual table) | `true` or `'rows'` (vertical row windowing; `true` is byte-behavior-identical to every existing consumer, zero churn) | `'columns'` (horizontal column windowing) | `'both'` (both axes windowed). Row windowing renders only the visible slice of rows inside a bounded `rdt-scroll` container (with leading/trailing spacer rows preserving total scroll height), windowing over the full filtered + sorted (pre-pagination) model and suppressing the client pagination chrome. Column windowing renders only the visible slice of leaf columns inside the same `rdt-scroll` container. An unrecognised string behaves as `false`. Choose it when the table mounts: changing `virtual` afterwards is not supported (remount the table instead).",
+              "type": {
+                "text": "DataTableVirtual"
+              },
+              "attribute": "virtual",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "estimateRowHeight",
+              "description": "Estimated row height (px) — the first-paint seed for the windowing engine before any row has been measured. Only consulted when rows are windowed. When `autoMeasure` is `true`, later renders progressively refine the estimate from measured content; when `autoMeasure` is `false` this remains the explicit override for every render.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "estimate-row-height",
+              "default": "40"
+            },
+            {
+              "kind": "field",
+              "name": "autoMeasure",
+              "description": "Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today's behavior).",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "auto-measure",
+              "default": "false"
+            },
+            {
+              "kind": "method",
+              "name": "sortColumn",
+              "description": "Toggle (or set) the sort for a column — `sortColumn(columnId, desc?)`. Drives table-core so `sort-change` fires with the fresh `SortingState`."
+            },
+            {
+              "kind": "method",
+              "name": "clearSorting",
+              "description": "Clear all sorting — `clearSorting()`. Resets to the unsorted core row model and fires `sort-change`."
+            },
+            {
+              "kind": "method",
+              "name": "toggleRowExpanded",
+              "description": "Toggle ONE row's expanded state — `toggleRowExpanded(rowId)` where `rowId` is the consumer's row `id` (the data field) OR the table-core row id (both resolve). Scans the core flat-row set so a collapsed parent is still resolvable. Drives table-core so `expand-change` fires with the fresh `ExpandedState`. Multi-expand: it does not collapse other open rows."
+            },
+            {
+              "kind": "method",
+              "name": "expandAll",
+              "description": "Open every expandable row — `expandAll()`. Drives table-core (`toggleAllRowsExpanded(true)`) so `expand-change` fires; the payload may be the `true` expand-all literal."
+            },
+            {
+              "kind": "method",
+              "name": "collapseAll",
+              "description": "Collapse every row — `collapseAll()`. Resets the expanded set to a blank state (`resetExpanded(true)` → `{}`) and fires `expand-change` with `{}`."
+            },
+            {
+              "kind": "method",
+              "name": "getExpandedRows",
+              "description": "Return the original row data for the currently-expanded rows — `getExpandedRows()` → `unknown[]` (empty when nothing is expanded). The read-verb twin of the `expand-change` event."
+            },
+            {
+              "kind": "method",
+              "name": "applyGrouping",
+              "description": "Set the full grouping — `applyGrouping(cols)` where `cols` is a fresh ORDERED `string[]` of column ids (multi-column → nested groups, e.g. `[\"region\",\"category\"]`). Drives table-core (`table.setGrouping`) so `group-change` fires with the fresh `GroupingState`. (Named `applyGrouping`, not `setGrouping`: a `set<ModelProp>` verb collides with React`s auto-generated `grouping` useState setter and an $expose verb is rename-protected — ROZ524; same `applyColumnOrder` precedent.)"
+            },
+            {
+              "kind": "method",
+              "name": "clearGrouping",
+              "description": "Clear all grouping — `clearGrouping()`. Resets to the ungrouped (flat) row model (`table.setGrouping([])`) and fires `group-change` with `[]`."
+            },
+            {
+              "kind": "method",
+              "name": "getFacetedUniqueValues",
+              "description": "Return a column's CROSS-FILTERED distinct values — `getFacetedUniqueValues(columnId)` → `unknown[]` of distinct values (KEYS ONLY — occurrence counts are deliberately NOT exposed). Resolves the column via `table.getColumn(columnId)` and reads table-core's faceted unique-value map, returning `Array.from(map.keys())`. Cross-filtered: the values reflect rows passing all OTHER active column filters and update when an upstream filter changes. Empty array when the column/table is missing. Inert (the faceted models stay off-path) until this verb or the `#filter` slot reads a facet."
+            },
+            {
+              "kind": "method",
+              "name": "getFacetedMinMaxValues",
+              "description": "Return a numeric column's CROSS-FILTERED `[min, max]` range — `getFacetedMinMaxValues(columnId)` → `[number, number] | null`. Resolves the column via `table.getColumn(columnId)` and reads table-core's faceted min/max. Cross-filtered (reflects rows passing all OTHER active column filters) and updates when an upstream filter changes. `null` when unavailable. The read twin handed to the `#filter` scoped slot so a consumer builds a numeric range slider purely from exposed values."
+            },
+            {
+              "kind": "method",
+              "name": "getColumnDefs",
+              "description": "Return the resolved `ColumnDef[]` (the id-keyed LWW union of the `columns` config array and the `<Column>` children) — `getColumnDefs()`."
+            },
+            {
+              "kind": "method",
+              "name": "toggleAllRows",
+              "description": "Select or clear all (filtered) rows — `toggleAllRows(value)`. Drives table-core so `selection-change` fires with the fresh `RowSelectionState`."
+            },
+            {
+              "kind": "method",
+              "name": "clearSelection",
+              "description": "Clear the row selection — `clearSelection()`. Fires `selection-change` with `{}`."
+            },
+            {
+              "kind": "method",
+              "name": "getSelectedRows",
+              "description": "Return the original row data for the currently-selected rows — `getSelectedRows()` → `unknown[]` (empty when nothing is selected)."
+            },
+            {
+              "kind": "method",
+              "name": "setPage",
+              "description": "Go to a 0-based page index — `setPage(index)`. Drives table-core so `page-change` fires with the fresh `{ pageIndex, pageSize }`."
+            },
+            {
+              "kind": "method",
+              "name": "setPageSize",
+              "description": "Set the page size — `setPageSize(size)`. Fires `page-change` with the fresh pagination object."
+            },
+            {
+              "kind": "method",
+              "name": "toggleColumnVisibility",
+              "description": "Show/hide a column — `toggleColumnVisibility(columnId)`. Drives table-core so `visibility-change` fires with the fresh `ColumnVisibilityState`."
+            },
+            {
+              "kind": "method",
+              "name": "applyColumnOrder",
+              "description": "Set the full column order — `applyColumnOrder(order)` where `order` is a fresh `string[]`. Fires `reorder-change`. (Named `applyColumnOrder`, not `setColumnOrder`: a `set<ModelProp>` verb collides with React`s auto-generated `columnOrder` setter and an $expose verb is rename-protected — ROZ524.)"
+            },
+            {
+              "kind": "method",
+              "name": "resetColumnSizing",
+              "description": "Reset all column widths to their defaults — `resetColumnSizing()`. Fires `resize-change`."
+            },
+            {
+              "kind": "method",
+              "name": "pinColumn",
+              "description": "Pin a column to a side or unpin it — `pinColumn(columnId, side)` where `side` is `'start'` | `'end'` | `false` (logical edges: under `dir=\"rtl\"` the start rail is on the right). The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0. Fires `pin-change` with the fresh `ColumnPinningState` (`{ start, end }`)."
+            },
+            {
+              "kind": "method",
+              "name": "focusCell",
+              "description": "Move + focus the active cell (grid interaction mode) — `focusCell(rowIndex, colIndex)`. `rowIndex` is the ABSOLUTE display-order position in `getPrePaginatedRowModel().rows` (filter+sort+expand applied, BEFORE pagination/windowing), in BOTH paginated and virtual modes: a paginated `focusCell(abs)` switches to `Math.floor(abs/pageSize)` then focuses; a virtual `focusCell(abs)` scrolls-then-focuses. Args coerced to integers + clamped to bounds. Fires `active-cell-change` with the absolute `rowIndex`. (Named `focusCell`, not `focus`: a bare `focus` verb shadows the inherited `HTMLElement.focus` on Lit — ROZ137.)"
+            },
+            {
+              "kind": "method",
+              "name": "getActiveCell",
+              "description": "Return the current active-cell position — `getActiveCell()` → `{ rowIndex, colIndex, isHeader }`. For a body cell `rowIndex` is the ABSOLUTE display-order index (matching `focusCell` / `active-cell-change`) and `isHeader` is `false`; for a header-active cell `rowIndex` is `null` and `isHeader` is `true` (integers only — no row data, no DOM node)."
+            },
+            {
+              "kind": "method",
+              "name": "clearActiveCell",
+              "description": "Reset the roving active-cell position to the entry cell and exit interaction mode — `clearActiveCell()`. The next Tab-in re-enters at the entry cell. (Named `clearActiveCell`, not `clear`: distinct from the listbox `clear` selection verb.)"
+            },
+            {
+              "kind": "method",
+              "name": "scrollToRow",
+              "description": "Scroll a row into view on a `virtual` table — `scrollToRow(index, options?)` where `options` mirrors TanStack virtual-core's own `ScrollToOptions` (`{ align?: 'start'|'center'|'end'|'auto', behavior?: 'auto'|'smooth'|'instant' }`) and is forwarded UNCHANGED to `virtualizer.scrollToIndex`. INDEPENDENT of grid-mode focus: never moves the roving active cell and never fires `active-cell-change`, callable in either `interactionMode`. `index` is coerced to an integer (never range-clamped here — virtual-core's own `scrollToIndex` already clamps to `[0, options.count-1]`). A no-op when rows are not windowed (`virtual` off, or `'columns'`-only)."
+            },
+            {
+              "kind": "method",
+              "name": "getScrollElement",
+              "description": "Return the scroll-container DOM node the row and column virtualizer(s) observe — `getScrollElement()` → `HTMLElement | null`. The supported replacement for reaching into the internal `.rdt-scroll` class selector. Returns `null` when nothing is windowed."
+            },
+            {
+              "kind": "method",
+              "name": "getRowIndexRelativeToPage",
+              "description": "Convert an ABSOLUTE display-order row index (the `focusCell` / `getActiveCell` / `active-cell-change` space) to the PAGE-RELATIVE index — `getRowIndexRelativeToPage(absRow?)` → `number`. With no argument it converts the current active cell (`abs - pageIndex*pageSize`). In virtual mode (no pagination) it returns the absolute index unchanged. Mirrors MUI `getRowIndexRelativeToVisibleRows`. (Named `getRowIndexRelativeToPage`: collision-clean against the verb/event/prop and Lit ROZ137 reserved sets.)"
+            },
+            {
+              "kind": "method",
+              "name": "editCell",
+              "description": "Programmatically open the editor on a cell — `editCell(rowIndex, colIndex)`, addressed by index over the visible model (args coerced to integers + clamped). No-op on a non-editable cell. (Named `editCell`, not `edit`: collision-clean against the verb/event/prop and Lit ROZ137 reserved sets.)"
+            },
+            {
+              "kind": "method",
+              "name": "commitEditing",
+              "description": "Programmatically commit the open editor — `commitEditing()`. Runs the column validator; on success writes the two-way `data` model and fires one `cell-edit-commit`; on a validation failure keeps the editor open. No-op when no cell is editing. (Named `commitEditing`, not `commit`.)"
+            },
+            {
+              "kind": "method",
+              "name": "cancelEditing",
+              "description": "Programmatically cancel the open editor — `cancelEditing()`. Closes an open cell editor or full-row editor without committing, the same path as `Escape`: the draft is discarded, the two-way `data` model is not written, no `cell-edit-commit` / `row-edit-commit` fires, and focus returns to the cell. Also drops an `editCell` / `editRow` request still waiting for its page switch, so the editor does not open afterwards. No-op when nothing is open. (Named `cancelEditing`, the twin of `commitEditing`.)"
+            },
+            {
+              "kind": "method",
+              "name": "editRow",
+              "description": "Programmatically enter FULL-ROW edit on a body row — `editRow(rowIndex)`, addressed by index over the visible model (args coerced to integers + clamped). The API twin of the `Shift+F2` shortcut: every editable cell in the row enters edit at once. A later save commits the whole row in one two-way `data` model write + one `row-edit-commit`; `Escape` reverts the row as a unit. No-op on a row with no editable columns. (Named `editRow`, not `edit`/`editColumn`: collision-clean against the verb/event/prop and Lit ROZ137 reserved sets.)"
+            },
+            {
+              "kind": "method",
+              "name": "getSelectedRange",
+              "description": "Return the current rectangular cell-range selection — `getSelectedRange()` → `{ anchor, focus }` where each corner is a `{ rowIndex, colIndex }` index pair over the visible model (integers only — no row data, no DOM node), or `{ anchor: null, focus: null }` when no range is set. The range is extended by `Shift+Arrow` / `Shift+Click` and is ONE-WAY (this read verb + the `range-change` event), NOT a `model:true` slice. (Named `getSelectedRange`, not `getRange`/`getSelection`: collision-clean against `getSelectedRows`, the verb/event/prop, and the Lit ROZ137 reserved sets.)"
+            },
+            {
+              "kind": "method",
+              "name": "cut",
+              "description": "Cut the current cell-range selection — `cut()`. Copies the range to the clipboard as TSV (the same escaped serialization `Ctrl+C` produces) THEN clears the source cells through the two-way `data` model write-funnel in a single `writeData` (each cell coerced to its column empty — `null` on a numeric column, the empty string on text — under the editable + validator skip rule, firing one `cell-edit-commit` per cleared cell). The API twin of the `Ctrl/Cmd+X` shortcut. A no-op while a header cell is active (the reusable clipboard guard). (Named `cut`, the spreadsheet-standard verb: collision-clean against the verb/event/prop, the React auto-setter set, and the Lit ROZ137 reserved DOM members — `cut` is not on `HTMLElement`.)"
+            },
+            {
+              "kind": "method",
+              "name": "undo",
+              "description": "Undo the most recent data mutation (grid-wide undo/redo) — `undo()`. Only meaningful when `undoable` is `true`. Pops the most recent pre-mutation snapshot, pushes the current data onto the redo stack, and replays the snapshot through the SAME `writeData` funnel every edit/paste/fill/cut/clear commits through — so the two-way `data` model writeback keeps working with zero new code. Fires `history-change` once per call. A no-op when nothing is undoable (`canUndo()` is `false`). The API twin of the `Ctrl/Cmd+Z` shortcut."
+            },
+            {
+              "kind": "method",
+              "name": "redo",
+              "description": "Redo the most recently undone data mutation — `redo()`. Symmetric to `undo()`: pops the redo stack, pushes the current data back onto the undo stack, replays through the same `writeData` seam, fires `history-change` once. A no-op when nothing is redoable (`canRedo()` is `false`). The API twin of the `Ctrl/Cmd+Y` / `Ctrl/Cmd+Shift+Z` shortcuts."
+            },
+            {
+              "kind": "method",
+              "name": "canUndo",
+              "description": "Return whether an undo step is available — `canUndo()` → `boolean`. Reflects the undo stack depth; use alongside the `history-change` event to drive a toolbar button`s disabled state without polling."
+            },
+            {
+              "kind": "method",
+              "name": "canRedo",
+              "description": "Return whether a redo step is available — `canRedo()` → `boolean`. Reflects the redo stack depth; cleared by any new edit after an undo (standard undo semantics)."
+            },
+            {
+              "kind": "method",
+              "name": "clearHistory",
+              "description": "Discard all undo/redo history — `clearHistory()`. Empties both stacks (`canUndo()`/`canRedo()` become `false`). Also called internally on an external data-reference swap (a dataset the component itself did not write), since undoing across a dataset boundary is incoherent."
+            },
+            {
+              "kind": "method",
+              "name": "refreshView",
+              "description": "Re-derive the view from the current filters and sort — `refreshView()`. Releases a held view (`holdView`) and resets both mismatch counts to 0, so rows the held view kept on screen leave and re-sort. Works with `holdView` off too: it forces custom `filterFn`/`sortingFn` rules (for example a closure over outside state, or a rule whose logic changed) to re-run, since table-core does not re-filter or re-sort when only a column rule changes."
+            },
+            {
+              "kind": "method",
+              "name": "getViewState",
+              "description": "Return the held-view state — `getViewState()` → `{ held, filterMismatches, sortMismatches }` (the `view-state-change` payload). `held` is `false` when `holdView` is off or the table fell back to live behaviour (grouping, `manual`, tree data); a non-zero count means `refreshView()` would change what is on screen."
+            }
+          ],
+          "attributes": [
+            {
+              "name": "data",
+              "description": "The row data — `model: true`, so a committed cell/row edit writes a **fresh** array back through the two-way `data` binding; a one-way `:data` stays uncontrolled (edits are kept internally). On React and Solid the uncontrolled form is `defaultData` with no `data` prop. A stable reference per Rozie's setup-once model — fed directly into table-core (never map/cloned in the watcher).",
+              "type": {
+                "text": "any[]"
+              },
+              "fieldName": "data",
+              "default": "[]"
+            },
+            {
+              "name": "columns",
+              "description": "Config-array column fallback (lower precedence than `<Column>` children). A leaf entry needs `field` or `id` and accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`. A group entry takes only `id`, `header` and `columns` (its children, entries of this same shape) and needs `id` or `header`; leaf options on a group are a type error (the runtime always ignored them), and a group with neither `id` nor `header` is dropped. `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'start'` or `'end'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[start-pinned, center, end-pinned]`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.",
+              "type": {
+                "text": "DataTableColumnConfig[]"
+              },
+              "fieldName": "columns",
+              "default": "[]"
+            },
+            {
+              "name": "selection-mode",
+              "description": "Row-selection mode: `'none'` | `'single'` | `'multiple'`. `'multiple'` auto-injects a leading checkbox column with a select-all header.",
+              "type": {
+                "text": "DataTableSelectionMode"
+              },
+              "fieldName": "selectionMode",
+              "default": "\"none\""
+            },
+            {
+              "name": "sorting",
+              "description": "`SortingState` — `[{ id, desc }]`. Uncontrolled fallback when unbound. Two-way: writes funnel a fresh value through the `sort-change` event regardless of binding.",
+              "type": {
+                "text": "SortingState"
+              },
+              "fieldName": "sorting",
+              "default": "[]"
+            },
+            {
+              "name": "global-filter",
+              "description": "The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "globalFilter",
+              "default": "\"\""
+            },
+            {
+              "name": "column-filters",
+              "description": "`ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.",
+              "type": {
+                "text": "ColumnFiltersState"
+              },
+              "fieldName": "columnFilters",
+              "default": "[]"
+            },
+            {
+              "name": "pagination",
+              "description": "`{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginatedRowModel()`). Two-way: funnels a fresh object through `page-change`.",
+              "type": {
+                "text": "PaginationState"
+              },
+              "fieldName": "pagination"
+            },
+            {
+              "name": "manual",
+              "description": "Server-side hook: sets `manualPagination` / `manualFiltering` / `manualSorting` so table-core trusts the consumer-supplied rows and only emits the change events (the consumer fetches each page).",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "manual",
+              "default": "false"
+            },
+            {
+              "name": "row-count",
+              "description": "Total server-side row count for `manual` pagination; lets the table compute page count when it doesn't hold the full dataset.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "rowCount",
+              "default": "null"
+            },
+            {
+              "name": "page-count",
+              "description": "Explicit total page count for `manual` pagination; overrides rowCount-derived count.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "pageCount",
+              "default": "null"
+            },
+            {
+              "name": "disable-toolbar",
+              "description": "Hide the toolbar above the table (the search box and the Columns menu). Default `false`. The `globalFilter` model still filters rows.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "disableToolbar",
+              "default": "false"
+            },
+            {
+              "name": "disable-column-menu",
+              "description": "Hide both column menus: the toolbar Columns menu (show/hide columns) and the ⋯ options menu in each header (pin and hide). Default `false`. The search box stays; the `columnVisibility` / `columnPinning` models and the `toggleColumnVisibility()` / `pinColumn()` handle verbs still work.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "disableColumnMenu",
+              "default": "false"
+            },
+            {
+              "name": "disable-pager",
+              "description": "Hide the pager controls (Prev / Next, the page status and the rows-per-page select). Default `false`. Pagination still applies, so the body shows one page of `pageSize` rows; to show every row, set a `pageSize` at least as large as the data. Drive the page yourself through the `pagination` model or the `setPage()` / `setPageSize()` handle verbs.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "disablePager",
+              "default": "false"
+            },
+            {
+              "name": "page-size-options",
+              "description": "The choices in the rows-per-page select, as positive whole numbers. Default `[10, 25, 50, 100]`. If the current page size is not in the list it is added, and the list is shown in ascending order.",
+              "type": {
+                "text": "any[]"
+              },
+              "fieldName": "pageSizeOptions"
+            },
+            {
+              "name": "labels",
+              "description": "Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Binding a new object updates the text in place, without a remount; on Vue, Svelte and Solid a key changed in place on a reactive object also updates it, while React, Angular and Lit need a new object. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).",
+              "type": {
+                "text": "DataTableLabelsInput"
+              },
+              "fieldName": "labels",
+              "default": "null"
+            },
+            {
+              "name": "loading",
+              "description": "Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy=\"true\"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "loading",
+              "default": "false"
+            },
+            {
+              "name": "row-class",
+              "description": "Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination (the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).",
+              "type": {
+                "text": "DataTableRowClass"
+              },
+              "fieldName": "rowClass",
+              "default": "null"
+            },
+            {
+              "name": "expandable",
+              "description": "Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "expandable",
+              "default": "false"
+            },
+            {
+              "name": "expanded",
+              "description": "`ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.",
+              "type": {
+                "text": "ExpandedState"
+              },
+              "fieldName": "expanded",
+              "default": "{}"
+            },
+            {
+              "name": "get-row-id",
+              "description": "Row identity `(originalRow, index, parentRow?) => string | number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`\"0\"`, `\"1\"`, … and `\"0.1\"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string.",
+              "type": {
+                "text": "DataTableGetRowId"
+              },
+              "fieldName": "getRowId",
+              "default": "null"
+            },
+            {
+              "name": "get-sub-rows",
+              "description": "Table-level child-row accessor `(originalRow, index) => TData[] | undefined` that drives nested sub-rows. When supplied (with `expandable`), table-core flattens the hierarchy and the expand seam reveals depth-indented child rows. Null → the `#detail` scoped slot is the expand mode.",
+              "type": {
+                "text": "DataTableGetSubRows"
+              },
+              "fieldName": "getSubRows",
+              "default": "null"
+            },
+            {
+              "name": "groupable",
+              "description": "Opt-in gate for the **headless `#groupBar`** host region. Default `false` is byte-identical-off. `getGroupedRowModel` is wired unconditionally (inert when `grouping` is empty), so grouping is driven by the `grouping` model; this flag only gates the consumer-facing group-bar surface (the component ships **no** built-in drag UI).",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "groupable",
+              "default": "false"
+            },
+            {
+              "name": "grouping",
+              "description": "`GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.",
+              "type": {
+                "text": "GroupingState"
+              },
+              "fieldName": "grouping",
+              "default": "[]"
+            },
+            {
+              "name": "row-selection",
+              "description": "`RowSelectionState` — `{ [rowId]: true }`. Checkbox-only toggle (the row body does not select). Driven by the `selectionMode` chrome. Two-way: fires `selection-change` regardless of binding.",
+              "type": {
+                "text": "RowSelectionState"
+              },
+              "fieldName": "rowSelection",
+              "default": "{}"
+            },
+            {
+              "name": "column-visibility",
+              "description": "`ColumnVisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.",
+              "type": {
+                "text": "ColumnVisibilityState"
+              },
+              "fieldName": "columnVisibility",
+              "default": "{}"
+            },
+            {
+              "name": "column-sizing",
+              "description": "`ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.",
+              "type": {
+                "text": "ColumnSizingState"
+              },
+              "fieldName": "columnSizing",
+              "default": "{}"
+            },
+            {
+              "name": "column-order",
+              "description": "`ColumnOrderState` — `string[]`. A fresh order array on reorder (never an in-place splice). Two-way: fires `reorder-change`.",
+              "type": {
+                "text": "ColumnOrderState"
+              },
+              "fieldName": "columnOrder",
+              "default": "[]"
+            },
+            {
+              "name": "column-pinning",
+              "description": "`ColumnPinningState` — `{ start: string[], end: string[] }`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. Pinned columns get `position: sticky` + computed `inset-inline-start` / `inset-inline-end` offsets. Defaults to `{ start: [], end: [] }`. A pre-1.0 `{ left, right }` value is still accepted (read as `{ start, end }`) with a development-build deprecation warning, and stops working in 2.0; `pin-change` and the two-way value always use `{ start, end }`. Two-way: fires `pin-change`.",
+              "type": {
+                "text": "ColumnPinningState"
+              },
+              "fieldName": "columnPinning"
+            },
+            {
+              "name": "sticky-header",
+              "description": "Pure-CSS sticky header: the `<thead>` sticks to the top of the scroll container.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "stickyHeader",
+              "default": "false"
+            },
+            {
+              "name": "column-lines",
+              "description": "Draw a line between columns, plus an outer line at the start of each row and above the header row. The colour follows `--rozie-data-table-border-color` unless `--rozie-data-table-column-border-color` is set. Each line takes 1px inside the cell, so outside column windowing a column renders 1px wider than without lines; pinned and windowed columns keep their declared width.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "columnLines",
+              "default": "false"
+            },
+            {
+              "name": "interaction-mode",
+              "description": "`'table'` (default, row-oriented, byte-behaviorally identical to a plain accessible table) | `'grid'` — lights up the full WAI-ARIA **[grid interaction mode](/components/data-table-grid-mode)**: `role=\"grid\"`, a roving single tab-stop, 2-D APG arrow-key cell navigation, range selection, and clipboard support.",
+              "type": {
+                "text": "DataTableInteractionMode"
+              },
+              "fieldName": "interactionMode",
+              "default": "\"table\""
+            },
+            {
+              "name": "single-click-edit",
+              "description": "Grid mode only. When `true`, a plain click on an **editable** cell opens its editor immediately (single-click-to-edit) instead of just activating the cell. Default `false` keeps click-to-activate (double-click opens the editor). Shift+click (range selection) and clicks on non-editable cells are unaffected.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "singleClickEdit",
+              "default": "false"
+            },
+            {
+              "name": "undoable",
+              "description": "Grid mode. When `true`, every committed data mutation (cell/row edit, paste, fill, cut, clear) becomes one undo step: Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z redoes. Default `false` records no history and Ctrl+Z/Y are inert.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "undoable",
+              "default": "false"
+            },
+            {
+              "name": "undo-limit",
+              "description": "The maximum number of undo steps retained (oldest evicted past this depth). Only consulted when `undoable` is `true`.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "undoLimit",
+              "default": "100"
+            },
+            {
+              "name": "hold-view",
+              "description": "When `true`, the table holds its current view through its own writes (edit, paste, fill, range fill, cut, clear, the boolean toggle, undo and redo): rows keep the membership and order they had before the write and new values render in place, so an edited row does not jump or vanish under an active sort or filter. The view is re-derived (and both mismatch counts reset to 0) when `sorting`, `columnFilters` or `globalFilter` change, when `refreshView()` is called, when the dataset is swapped externally, or when `holdView` is toggled. Paging, page size, column visibility/order/pinning/sizing and expanding rows move through the held rows; a table write or `refreshView()` never changes the page (a sort, filter or grouping change returns to the first page). Falls back to live behaviour (with one console warning) while grouping is active, in `manual` mode, or with tree data (`getSubRows`). Passing a fresh `data` array that did not come from the table (for example reloading from the server after a save) is an external swap: it re-derives the view and clears undo history. Track mismatches with `view-state-change` / `getViewState()`.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "holdView",
+              "default": "false"
+            },
+            {
+              "name": "virtual",
+              "description": "Opt-in windowing grammar: `false` (default, off — byte-identical to a non-virtual table) | `true` or `'rows'` (vertical row windowing; `true` is byte-behavior-identical to every existing consumer, zero churn) | `'columns'` (horizontal column windowing) | `'both'` (both axes windowed). Row windowing renders only the visible slice of rows inside a bounded `rdt-scroll` container (with leading/trailing spacer rows preserving total scroll height), windowing over the full filtered + sorted (pre-pagination) model and suppressing the client pagination chrome. Column windowing renders only the visible slice of leaf columns inside the same `rdt-scroll` container. An unrecognised string behaves as `false`. Choose it when the table mounts: changing `virtual` afterwards is not supported (remount the table instead).",
+              "type": {
+                "text": "DataTableVirtual"
+              },
+              "fieldName": "virtual",
+              "default": "false"
+            },
+            {
+              "name": "estimate-row-height",
+              "description": "Estimated row height (px) — the first-paint seed for the windowing engine before any row has been measured. Only consulted when rows are windowed. When `autoMeasure` is `true`, later renders progressively refine the estimate from measured content; when `autoMeasure` is `false` this remains the explicit override for every render.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "estimateRowHeight",
+              "default": "40"
+            },
+            {
+              "name": "auto-measure",
+              "description": "Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today's behavior).",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "autoMeasure",
+              "default": "false"
+            }
+          ],
+          "events": [
+            {
+              "name": "active-cell-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired (grid interaction mode only) whenever the active cell moves — by keyboard navigation, a click on a cell, Tab into the grid, or a `focusCell` call; also when it follows its record after a re-sort, filter change or table write, or parks on the column header because its record left the view. Never fires when the cell did not change (a clamped edge move, a click on the already-active cell). One-way notification; payload is `DataTableActiveCell` `{ rowIndex, colIndex, isHeader }` — `rowIndex` the absolute display-order index (before pagination), `null` on a header cell with `isHeader: true`."
+            },
+            {
+              "name": "cell-edit-commit",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when an editable cell commits a NEW, validated value — once per committed cell, from the single `commitEdit` call site (a rejected/invalid commit fires nothing). Pairs with the two-way `data` write (one fresh-array replace per commit). Payload is `{ rowId, columnId, oldValue, newValue }`. `cancel`/`Escape` and a validation failure emit nothing."
+            },
+            {
+              "name": "expand-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the expanded-row set changes (an expander chevron toggle — click / Enter / Space — or a `toggleRowExpanded`/`expandAll`/`collapseAll` call). Fires exactly once per change (the echo-guarded write funnel dedups the React multi-render re-entry) and REGARDLESS of whether the two-way `expanded` model is bound. Payload is the fresh `ExpandedState` — a `{ [rowId]: true }` object, or the `true` literal after `expandAll` (passed through verbatim — never `Object.keys` it without a `=== true` guard). Named `expand-change` (not `expanded-change`): the model:true `expanded` prop owns the `onExpandedChange` callback on the React/Solid Props interface, so the event stems off a distinct name to avoid a duplicate-identifier collision (the house convention every slice follows)."
+            },
+            {
+              "name": "search-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the global search string changes (the toolbar search box, or a `globalFilter` write). Payload is the fresh search string itself. Named `search-change` (not `global-filter-change`): the `globalFilter` model owns that name on Lit and `onGlobalFilterChange` on React/Solid, so the notification event stems off a distinct name."
+            },
+            {
+              "name": "column-search-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the per-column filters change. Payload is the fresh `ColumnFiltersState` array `[{ id, value }]` itself. Named `column-search-change` (not `column-filters-change`): the `columnFilters` model owns that name on Lit and `onColumnFiltersChange` on React/Solid, so the notification event stems off a distinct name, pairing with `search-change`."
+            },
+            {
+              "name": "group-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the grouping state changes (a consumer-built `#groupBar` apply/clear, mutating the `grouping` model, or an `applyGrouping`/`clearGrouping` call). Fires exactly once per change (the echo-guarded write funnel dedups the React multi-render re-entry) and REGARDLESS of whether the two-way `grouping` model is bound. Payload is the fresh `GroupingState` — an ORDERED `string[]` of column ids (e.g. `[\"region\",\"category\"]` for nested groups), or `[]` when cleared. Named `group-change` (not `grouping-change`): the model:true `grouping` prop owns the `onGroupingChange` callback on the React/Solid Props interface, so the event stems off a distinct name to avoid a duplicate-identifier collision (the house convention every slice follows — sorting→sort-change, expanded→expand-change)."
+            },
+            {
+              "name": "history-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when undo/redo AVAILABILITY changes (one unified grid-wide undo/redo stack, not scoped per-cell or per-row) — EDGE-triggered (only when `canUndo`/`canRedo` actually flip, not on every recorded edit) so a toolbar can enable/disable its buttons without polling. Only meaningful when `undoable` is `true`. Payload is `{ canUndo, canRedo }` booleans. No `history` model prop exists, so there is no model-prop==emit-name duplicate-identifier collision."
+            },
+            {
+              "name": "page-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setPageSize` call). Payload is the fresh `{ pageIndex, pageSize }` object."
+            },
+            {
+              "name": "pin-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when a column is pinned/unpinned (the per-header pin buttons or a `pinColumn` call). Payload is the fresh `ColumnPinningState` `{ start: string[], end: string[] }` object."
+            },
+            {
+              "name": "range-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired whenever the rectangular cell-range selection changes — extended by `Shift+Arrow` / `Shift+Click` from the single `extendRange`/`setRangeFocus` call sites (React multi-emit dedup). One-way notification (the range is NOT a `model:true` slice — the model:true count stays at 12, leaving the Angular multi-model-CVA condition untouched); it is a SEPARATE layer from the row-selection slice and the two never corrupt each other. Payload is `getSelectedRange()` → `{ anchor, focus }` where each corner is a `{ rowIndex, colIndex }` index pair over the visible model (integers only — no row data, no DOM node), or `{ anchor: null, focus: null }` when no range is set."
+            },
+            {
+              "name": "reorder-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the column order changes. Column reorder is programmatic only — an `applyColumnOrder` call or a two-way `columnOrder` write; the component ships NO drag or menu affordance for it. Payload is the fresh `ColumnOrderState` `string[]`."
+            },
+            {
+              "name": "resize-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired live during a column resize drag (`columnResizeMode: \"onChange\"`). Payload is the fresh `ColumnSizingState` `{ [columnId]: number }` object."
+            },
+            {
+              "name": "row-activate",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the user opens a row (list-style \"open this item\" — oinbox's email thread). A plain click on a body data row, outside any control in the clicked cell (the selection checkbox, the expander, links, inputs, drop-in widgets and an open editor do NOT activate), in both interaction modes; not a shift/ctrl/meta click (selection gestures), the end of a drag-select, or a `singleClickEdit` click on an editable grid cell (that opens the editor). In grid mode also Enter on a non-editable cell that has no controls of its own (Enter on an editable cell still begins the edit; Enter on a cell with controls still enters them). Group-header and detail rows never activate. Payload is `{ row, index, trigger }` — `row` the original data object, `index` its position in the rendered model (page-relative; the full model when virtual), `trigger` `'click'` or `'keyboard'`."
+            },
+            {
+              "name": "row-edit-commit",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when a FULL-ROW edit commits — once per row save, from the single `commitRow` call site (React multi-emit dedup). A row enters full-row edit via `Shift+F2` or the `editRow` verb (every editable cell edits at once); one save validates every edited cell (a single failure blocks the whole row and emits nothing) then writes the two-way `data` model ONCE (a single fresh-array row-object replace with all changes applied) and fires this event ONCE. `Escape` reverts the whole row as a unit and emits nothing. Payload is `{ rowId, changes }` where `changes` is `[{ columnId, oldValue, newValue }]` for ONLY the columns whose value actually changed."
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the row selection changes (a row/select-all checkbox toggle or a `toggleAllRows`/`clearSelection` call). Payload is the fresh `RowSelectionState` `{ [rowId]: true }` object."
+            },
+            {
+              "name": "sort-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the sort state changes (header click / shift-click multi-sort / a `sortColumn`/`clearSorting` call). Payload is the fresh `SortingState` array `[{ id, desc }]`."
+            },
+            {
+              "name": "visibility-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when a column is shown/hidden (the column-toggle menu or a `toggleColumnVisibility` call). Payload is the fresh `ColumnVisibilityState` `{ [columnId]: boolean }` object."
+            },
+            {
+              "name": "view-state-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the held-view state changes (`holdView`) — EDGE-triggered (only when `held`, `filterMismatches` or `sortMismatches` changes). Payload `{ held, filterMismatches, sortMismatches }`: `held` is whether the view is held right now (`false` when `holdView` is off or the table fell back to live behaviour under grouping, `manual` or tree data — both counts are then 0); `filterMismatches` counts rows whose membership differs from the current filters in either direction; `sortMismatches` counts rows written since the last re-derive whose held position differs from the live sort. Call `refreshView()` to re-derive."
+            },
+            {
+              "name": "visible-range-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired when the RENDERED row window changes under row windowing (`virtual`) — the window the table actually renders, overscan included — and once after mount. Payload `{ start, end }` over the full row space (`end` exclusive; with lazy rows that space is `rowCount` long). Deduped: a scroll that does not move the window emits nothing. Pair with `manual` + `rowCount` and sparse `data` to fetch the rows the viewport needs."
+            },
+            {
+              "name": "data-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `data` (`event.detail`) when it changes."
+            },
+            {
+              "name": "sorting-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `sorting` (`event.detail`) when it changes."
+            },
+            {
+              "name": "global-filter-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `globalFilter` (`event.detail`) when it changes."
+            },
+            {
+              "name": "column-filters-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `columnFilters` (`event.detail`) when it changes."
+            },
+            {
+              "name": "pagination-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `pagination` (`event.detail`) when it changes."
+            },
+            {
+              "name": "expanded-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `expanded` (`event.detail`) when it changes."
+            },
+            {
+              "name": "grouping-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `grouping` (`event.detail`) when it changes."
+            },
+            {
+              "name": "row-selection-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `rowSelection` (`event.detail`) when it changes."
+            },
+            {
+              "name": "column-visibility-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `columnVisibility` (`event.detail`) when it changes."
+            },
+            {
+              "name": "column-sizing-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `columnSizing` (`event.detail`) when it changes."
+            },
+            {
+              "name": "column-order-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `columnOrder` (`event.detail`) when it changes."
+            },
+            {
+              "name": "column-pinning-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `columnPinning` (`event.detail`) when it changes."
+            }
+          ],
+          "slots": [
+            {
+              "name": ""
+            },
+            {
+              "name": "toolbar",
+              "description": "Scoped slot — props: globalFilter, setGlobalFilter, columns, toggleColumn."
+            },
+            {
+              "name": "groupBar",
+              "description": "Scoped slot — props: grouping, groupableColumns, applyGrouping, clearGrouping, labels."
+            },
+            {
+              "name": "loadingIndicator"
+            },
+            {
+              "name": "selectAll",
+              "description": "Scoped slot — props: checked, indeterminate, toggle."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, label."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, label."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels."
+            },
+            {
+              "name": "placeholder",
+              "description": "Scoped slot — props: index, columnId."
+            },
+            {
+              "name": "selectCell",
+              "description": "Scoped slot — props: row, checked, toggle."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, row, value."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, row, value."
+            },
+            {
+              "name": "detail",
+              "description": "Scoped slot — props: row."
+            },
+            {
+              "name": "empty"
+            },
+            {
+              "name": "selectAll",
+              "description": "Scoped slot — props: checked, indeterminate, toggle."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, label."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, label."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels."
+            },
+            {
+              "name": "selectCell",
+              "description": "Scoped slot — props: row, checked, toggle."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, row, value."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
+            },
+            {
+              "name": "",
+              "description": "Scoped slot — props: columnId, column, row, value."
+            },
+            {
+              "name": "detail",
+              "description": "Scoped slot — props: row."
+            },
+            {
+              "name": "empty"
+            },
+            {
+              "name": "pager",
+              "description": "Scoped slot — props: pageIndex, pageCount, pageSize, pageSizeOptions, canPrev, canNext, prev, next, setPage, setPageSize."
+            },
+            {
+              "name": "colHeader",
+              "description": "Scoped slot — props: columnId, column, label."
+            },
+            {
+              "name": "filter",
+              "description": "Scoped slot — props: columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels."
+            },
+            {
+              "name": "cell",
+              "description": "Scoped slot — props: columnId, column, row, value."
+            },
+            {
+              "name": "editor",
+              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-column>` — a declarative column definition for the enclosing data table — `field`, `header`, sorting, filtering, pinning, sizing and editor metadata for ONE column. Renderless: it contributes configuration, not markup.",
+          "name": "Column",
+          "tagName": "rozie-column",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "description": "The column id. Optional — defaults to `field` when omitted. Used as the key in the id-keyed registry union and in the `#cell` / `#colHeader` slot dispatch.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "field",
+              "description": "The row field this column reads (table-core `accessorKey`). The plain accessor value renders when the `#cell` slot falls through.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "field",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "header",
+              "description": "The header label, rendered when the parent `#colHeader` slot falls through to the plain label.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "header",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "sortable",
+              "description": "Whether this column participates in click-to-sort. Default `false`. Bind `:sortable=\"true\"` (a bare attr only coerces on Vue+Lit).",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "sortable",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "filterable",
+              "description": "Whether this column participates in per-column filtering (the `#filter` slot / faceted filter chrome). Default `false`.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "filterable",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "pinned",
+              "description": "Initial pin side: `''` (unpinned) | `'start'` | `'end'`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. Applied once as the table's starting `columnPinning` state, so `getIsPinned()` reports it and the column joins the matching sticky rail — which also reorders it, since visible cells are ordered `[start-pinned, center, end-pinned]`. Ignored if the consumer has already pinned something; an interactive unpin is never re-applied. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0.",
+              "type": {
+                "text": "DataTableColumnPinInput"
+              },
+              "attribute": "pinned",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "description": "Optional fixed/initial column width, applied as the column's starting size — a px number (`120`) or a px string (`'120px'`). Column sizing is numeric px, so other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) have no px value to apply and are ignored (with a console warning in development builds); the column keeps the default width. An interactive resize overrides this.",
+              "type": {
+                "text": "string | number"
+              },
+              "attribute": "width",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "align",
+              "description": "Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir=\"rtl\"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.",
+              "type": {
+                "text": "DataTableColumnAlign"
+              },
+              "attribute": "align",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "minWidth",
+              "description": "Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → table-core's default minimum (20px).",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "min-width",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "maxWidth",
+              "description": "Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → no maximum.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "max-width",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "disableResize",
+              "description": "Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "disable-resize",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "disableHiding",
+              "description": "Leave this column out of the toolbar Columns menu and drop \"Hide column\" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "disable-hiding",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "disablePinning",
+              "description": "Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "disable-pinning",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "disableGrouping",
+              "description": "Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "disable-grouping",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "aggregationFn",
+              "description": "The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).",
+              "type": {
+                "text": "DataTableAggregationFn"
+              },
+              "attribute": "aggregation-fn",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "filterFn",
+              "description": "The table-core filter rule for this column. Either a built-in name string (e.g. `'arrIncludesSome'`, `'equalsString'`) or a custom function `(value, filterValue, row) => boolean`, where `row` is the original data object. Null → table-core's auto rule for the column's value type.",
+              "type": {
+                "text": "DataTableFilterFn"
+              },
+              "attribute": "filter-fn",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "sortingFn",
+              "description": "The table-core sort rule for this column. Either a built-in name string (e.g. `'alphanumeric'`, `'basic'`) or a custom ascending comparator `(a, b, rowA, rowB) => number` over the cell values, with the original data objects as `rowA` / `rowB`. Null → table-core's auto rule for the column's value type.",
+              "type": {
+                "text": "DataTableSortingFn"
+              },
+              "attribute": "sorting-fn",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "editable",
+              "description": "Whether this column's cells are editable (opt-in). Default `false` → the column is read-only and the display↔editor branch never mounts an editor. Bind `:editable=\"true\"` (a bare attr only coerces on Vue+Lit).",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "editable",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "editor",
+              "description": "Editor type for this column: `'text'` | `'number'` | `'select'` | `'checkbox'` | `'date'` (built-in inputs; `'date'` is a native `<input type=\"date\">` committing an ISO `YYYY-MM-DD` string), or `'custom'` to hand rendering to the `#editor` scoped slot (or a per-column `editor-<columnId>` fill). Default `'text'`. **`'custom'` is the gate:** a column left on a built-in type ignores any `#editor` fill and renders the built-in input. Requires `editable: true` — and, for any pointer or keyboard edit entry, `interactionMode=\"grid\"` on the table.",
+              "type": {
+                "text": "DataTableEditorType"
+              },
+              "attribute": "editor",
+              "default": "\"text\""
+            },
+            {
+              "kind": "field",
+              "name": "editorOptions",
+              "description": "Options for `editor: 'select'` — `[{ value, label }]`. Empty for other editor types.",
+              "type": {
+                "text": "DataTableEditorOption[]"
+              },
+              "attribute": "editor-options",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "description": "Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.",
+              "type": {
+                "text": "DataTableValidate"
+              },
+              "attribute": "validate",
+              "default": "null"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "id",
+              "description": "The column id. Optional — defaults to `field` when omitted. Used as the key in the id-keyed registry union and in the `#cell` / `#colHeader` slot dispatch.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "id",
+              "default": "\"\""
+            },
+            {
+              "name": "field",
+              "description": "The row field this column reads (table-core `accessorKey`). The plain accessor value renders when the `#cell` slot falls through.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "field",
+              "default": "\"\""
+            },
+            {
+              "name": "header",
+              "description": "The header label, rendered when the parent `#colHeader` slot falls through to the plain label.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "header",
+              "default": "\"\""
+            },
+            {
+              "name": "sortable",
+              "description": "Whether this column participates in click-to-sort. Default `false`. Bind `:sortable=\"true\"` (a bare attr only coerces on Vue+Lit).",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "sortable",
+              "default": "false"
+            },
+            {
+              "name": "filterable",
+              "description": "Whether this column participates in per-column filtering (the `#filter` slot / faceted filter chrome). Default `false`.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "filterable",
+              "default": "false"
+            },
+            {
+              "name": "pinned",
+              "description": "Initial pin side: `''` (unpinned) | `'start'` | `'end'`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. Applied once as the table's starting `columnPinning` state, so `getIsPinned()` reports it and the column joins the matching sticky rail — which also reorders it, since visible cells are ordered `[start-pinned, center, end-pinned]`. Ignored if the consumer has already pinned something; an interactive unpin is never re-applied. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0.",
+              "type": {
+                "text": "DataTableColumnPinInput"
+              },
+              "fieldName": "pinned",
+              "default": "\"\""
+            },
+            {
+              "name": "width",
+              "description": "Optional fixed/initial column width, applied as the column's starting size — a px number (`120`) or a px string (`'120px'`). Column sizing is numeric px, so other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) have no px value to apply and are ignored (with a console warning in development builds); the column keeps the default width. An interactive resize overrides this.",
+              "type": {
+                "text": "string | number"
+              },
+              "fieldName": "width",
+              "default": "\"\""
+            },
+            {
+              "name": "align",
+              "description": "Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir=\"rtl\"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.",
+              "type": {
+                "text": "DataTableColumnAlign"
+              },
+              "fieldName": "align",
+              "default": "\"\""
+            },
+            {
+              "name": "min-width",
+              "description": "Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → table-core's default minimum (20px).",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "minWidth",
+              "default": "null"
+            },
+            {
+              "name": "max-width",
+              "description": "Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → no maximum.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "maxWidth",
+              "default": "null"
+            },
+            {
+              "name": "disable-resize",
+              "description": "Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "disableResize",
+              "default": "false"
+            },
+            {
+              "name": "disable-hiding",
+              "description": "Leave this column out of the toolbar Columns menu and drop \"Hide column\" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "disableHiding",
+              "default": "false"
+            },
+            {
+              "name": "disable-pinning",
+              "description": "Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "disablePinning",
+              "default": "false"
+            },
+            {
+              "name": "disable-grouping",
+              "description": "Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "disableGrouping",
+              "default": "false"
+            },
+            {
+              "name": "aggregation-fn",
+              "description": "The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).",
+              "type": {
+                "text": "DataTableAggregationFn"
+              },
+              "fieldName": "aggregationFn",
+              "default": "null"
+            },
+            {
+              "name": "filter-fn",
+              "description": "The table-core filter rule for this column. Either a built-in name string (e.g. `'arrIncludesSome'`, `'equalsString'`) or a custom function `(value, filterValue, row) => boolean`, where `row` is the original data object. Null → table-core's auto rule for the column's value type.",
+              "type": {
+                "text": "DataTableFilterFn"
+              },
+              "fieldName": "filterFn",
+              "default": "null"
+            },
+            {
+              "name": "sorting-fn",
+              "description": "The table-core sort rule for this column. Either a built-in name string (e.g. `'alphanumeric'`, `'basic'`) or a custom ascending comparator `(a, b, rowA, rowB) => number` over the cell values, with the original data objects as `rowA` / `rowB`. Null → table-core's auto rule for the column's value type.",
+              "type": {
+                "text": "DataTableSortingFn"
+              },
+              "fieldName": "sortingFn",
+              "default": "null"
+            },
+            {
+              "name": "editable",
+              "description": "Whether this column's cells are editable (opt-in). Default `false` → the column is read-only and the display↔editor branch never mounts an editor. Bind `:editable=\"true\"` (a bare attr only coerces on Vue+Lit).",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "editable",
+              "default": "false"
+            },
+            {
+              "name": "editor",
+              "description": "Editor type for this column: `'text'` | `'number'` | `'select'` | `'checkbox'` | `'date'` (built-in inputs; `'date'` is a native `<input type=\"date\">` committing an ISO `YYYY-MM-DD` string), or `'custom'` to hand rendering to the `#editor` scoped slot (or a per-column `editor-<columnId>` fill). Default `'text'`. **`'custom'` is the gate:** a column left on a built-in type ignores any `#editor` fill and renders the built-in input. Requires `editable: true` — and, for any pointer or keyboard edit entry, `interactionMode=\"grid\"` on the table.",
+              "type": {
+                "text": "DataTableEditorType"
+              },
+              "fieldName": "editor",
+              "default": "\"text\""
+            },
+            {
+              "name": "editor-options",
+              "description": "Options for `editor: 'select'` — `[{ value, label }]`. Empty for other editor types.",
+              "type": {
+                "text": "DataTableEditorOption[]"
+              },
+              "fieldName": "editorOptions",
+              "default": "[]"
+            },
+            {
+              "name": "validate",
+              "description": "Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.",
+              "type": {
+                "text": "DataTableValidate"
+              },
+              "fieldName": "validate",
+              "default": "null"
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-editor-text>` — a ready-made text cell editor for the data table’s `#editor` slot. Forward the slot scope; Enter/blur commit, Escape cancels.",
+          "name": "EditorText",
+          "tagName": "rozie-editor-text",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "columnId",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label` fallback.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "column",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "row",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "description": "The current cell value the editor seeds its local draft from (setup-once).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "value",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "commit",
+              "description": "`(value) => void` — commit the edited cell value (from the `#editor` slot scope). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "commit",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "cancel",
+              "description": "`() => void` — revert the edit and close the editor (from the `#editor` slot scope). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "cancel",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "autofocus",
+              "description": "Focus this editor's primary input when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "autofocus",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "columnLabel",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-label",
+              "default": "\"\""
+            }
+          ],
+          "attributes": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label` fallback.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnId",
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "column",
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "row",
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value the editor seeds its local draft from (setup-once).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "value",
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the edited cell value (from the `#editor` slot scope). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "commit",
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit and close the editor (from the `#editor` slot scope). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "cancel",
+              "default": "null"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary input when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "autofocus",
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnLabel",
+              "default": "\"\""
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-editor-number>` — a ready-made numeric cell editor for the data table’s `#editor` slot. Commits a coerced number; Enter/blur commit, Escape cancels.",
+          "name": "EditorNumber",
+          "tagName": "rozie-editor-number",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "columnId",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "column",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "row",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "description": "The current cell value the local draft string seeds from (setup-once).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "value",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "commit",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "cancel",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "autofocus",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "columnLabel",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-label",
+              "default": "\"\""
+            }
+          ],
+          "attributes": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnId",
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "column",
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "row",
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value the local draft string seeds from (setup-once).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "value",
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "commit",
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "cancel",
+              "default": "null"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "autofocus",
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnLabel",
+              "default": "\"\""
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-editor-select>` — a ready-made `<select>` cell editor for the data table’s `#editor` slot, built from an `options` array of `{ value, label }`. Enter/blur commit, Escape cancels.",
+          "name": "EditorSelect",
+          "tagName": "rozie-editor-select",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "columnId",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the select `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "column",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "row",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "description": "The current cell value the local draft seeds from (setup-once); String-coerced for the `<select>` binding.",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "value",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell with the selected value (Enter / blur). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "commit",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "cancel",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "description": "The select options — `[{ value, label }]`. Mirrors `<Column editorOptions>`.",
+              "type": {
+                "text": "any[]"
+              },
+              "attribute": "options",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "autofocus",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "columnLabel",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-label",
+              "default": "\"\""
+            }
+          ],
+          "attributes": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the select `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnId",
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "column",
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "row",
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value the local draft seeds from (setup-once); String-coerced for the `<select>` binding.",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "value",
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell with the selected value (Enter / blur). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "commit",
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "cancel",
+              "default": "null"
+            },
+            {
+              "name": "options",
+              "description": "The select options — `[{ value, label }]`. Mirrors `<Column editorOptions>`.",
+              "type": {
+                "text": "any[]"
+              },
+              "fieldName": "options",
+              "default": "[]"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "autofocus",
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnLabel",
+              "default": "\"\""
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-editor-checkbox>` — a ready-made checkbox cell editor for the data table’s `#editor` slot. Commits the checked state on change; Escape cancels.",
+          "name": "EditorCheckbox",
+          "tagName": "rozie-editor-checkbox",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "columnId",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "column",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "row",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "description": "The current cell value — coerced to a real boolean via `!!` to seed the checkbox `checked` state.",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "value",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell. This editor immediately commits the boolean checked state on `@change`. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "commit",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "cancel",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "autofocus",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "columnLabel",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-label",
+              "default": "\"\""
+            }
+          ],
+          "attributes": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnId",
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "column",
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "row",
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value — coerced to a real boolean via `!!` to seed the checkbox `checked` state.",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "value",
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell. This editor immediately commits the boolean checked state on `@change`. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "commit",
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "cancel",
+              "default": "null"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "autofocus",
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnLabel",
+              "default": "\"\""
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-editor-date>` — a ready-made native date-input cell editor for the data table’s `#editor` slot. Commits an ISO `YYYY-MM-DD` string; Enter/blur commit, Escape cancels.",
+          "name": "EditorDate",
+          "tagName": "rozie-editor-date",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "columnId",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "column",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "row",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "description": "The current cell value the local draft seeds from (setup-once); String-coerced to an ISO `YYYY-MM-DD` string for the native date input.",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "value",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell with the ISO `YYYY-MM-DD` string (Enter / blur). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "commit",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "cancel",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "autofocus",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "columnLabel",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-label",
+              "default": "\"\""
+            }
+          ],
+          "attributes": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnId",
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "column",
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "row",
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value the local draft seeds from (setup-once); String-coerced to an ISO `YYYY-MM-DD` string for the native date input.",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "value",
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell with the ISO `YYYY-MM-DD` string (Enter / blur). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "commit",
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "cancel",
+              "default": "null"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "autofocus",
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnLabel",
+              "default": "\"\""
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-filter-text>` — a ready-made text column filter for the data table’s `#filter` slot. Forward the slot scope.",
+          "name": "FilterText",
+          "tagName": "rozie-filter-text",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "columnId",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "column",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "description": "The current column filter value the local draft seeds from (setup-once).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "value",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "setFilter",
+              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "set-filter",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "columnLabel",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-label",
+              "default": "\"\""
+            }
+          ],
+          "attributes": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnId",
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "column",
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current column filter value the local draft seeds from (setup-once).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "value",
+              "default": "null"
+            },
+            {
+              "name": "set-filter",
+              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "setFilter",
+              "default": "null"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnLabel",
+              "default": "\"\""
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-filter-number-range>` — a ready-made `[min, max]` numeric range column filter for the data table’s `#filter` slot (table-core’s `inNumberRange` shape).",
+          "name": "FilterNumberRange",
+          "tagName": "rozie-filter-number-range",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "columnId",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label` base.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "column",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "description": "The current column filter value (`[min, max]` tuple or null) the two inputs seed from (setup-once).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "value",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "setFilter",
+              "description": "`(columnId, value) => void` — apply the column filter as a `[min, max]` tuple (each side coerced to a Number or `undefined`, so a one-sided range works); both empty clears the filter. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "set-filter",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "minMax",
+              "description": "The faceted `[min, max]` bounds for this column (`[number, number]` or null) — drives the input placeholders only.",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "min-max",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "columnLabel",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-label",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "description": "The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "type": {
+                "text": "FilterNumberRangeLabels"
+              },
+              "attribute": "labels",
+              "default": "null"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label` base.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnId",
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "column",
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current column filter value (`[min, max]` tuple or null) the two inputs seed from (setup-once).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "value",
+              "default": "null"
+            },
+            {
+              "name": "set-filter",
+              "description": "`(columnId, value) => void` — apply the column filter as a `[min, max]` tuple (each side coerced to a Number or `undefined`, so a one-sided range works); both empty clears the filter. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "setFilter",
+              "default": "null"
+            },
+            {
+              "name": "min-max",
+              "description": "The faceted `[min, max]` bounds for this column (`[number, number]` or null) — drives the input placeholders only.",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "minMax",
+              "default": "null"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnLabel",
+              "default": "\"\""
+            },
+            {
+              "name": "labels",
+              "description": "The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "type": {
+                "text": "FilterNumberRangeLabels"
+              },
+              "fieldName": "labels",
+              "default": "null"
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-filter-select>` — a ready-made faceted `<select>` column filter for the data table’s `#filter` slot, with options built from the column’s unique values.",
+          "name": "FilterSelect",
+          "tagName": "rozie-filter-select",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "columnId",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the select `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-id",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "column",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "description": "The current column filter value the select seeds from (String-coerced).",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "value",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "setFilter",
+              "description": "`(columnId, value) => void` — apply the column filter on change; the leading empty \"All\" option clears it. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "set-filter",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "uniqueValues",
+              "description": "The faceted distinct keys for this column (cross-filtered, keys only — no occurrence counts) used to build the `<option>` list.",
+              "type": {
+                "text": "any[]"
+              },
+              "attribute": "unique-values",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "columnLabel",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "column-label",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "description": "The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "type": {
+                "text": "FilterSelectLabels"
+              },
+              "attribute": "labels",
+              "default": "null"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the select `aria-label`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnId",
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "column",
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current column filter value the select seeds from (String-coerced).",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "value",
+              "default": "null"
+            },
+            {
+              "name": "set-filter",
+              "description": "`(columnId, value) => void` — apply the column filter on change; the leading empty \"All\" option clears it. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "setFilter",
+              "default": "null"
+            },
+            {
+              "name": "unique-values",
+              "description": "The faceted distinct keys for this column (cross-filtered, keys only — no occurrence counts) used to build the `<option>` list.",
+              "type": {
+                "text": "any[]"
+              },
+              "fieldName": "uniqueValues",
+              "default": "[]"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "columnLabel",
+              "default": "\"\""
+            },
+            {
+              "name": "labels",
+              "description": "The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "type": {
+                "text": "FilterSelectLabels"
+              },
+              "fieldName": "labels",
+              "default": "null"
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-group-bar>` — a ready-made drag-to-group bar for the data table’s `#groupBar` slot (native HTML5 drag and drop, no extra dependencies).",
+          "name": "GroupBar",
+          "tagName": "rozie-group-bar",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "grouping",
+              "description": "The ordered active grouping key array (read-only source of truth from the `#groupBar` slot scope). This drop-in never keeps its own copy — it always reads this and writes through `applyGrouping` / `clearGrouping`.",
+              "type": {
+                "text": "any[]"
+              },
+              "attribute": "grouping",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "groupableColumns",
+              "description": "The columns offered as grouping targets — `[{ id, label }]` — rendered as draggable chips.",
+              "type": {
+                "text": "any[]"
+              },
+              "attribute": "groupable-columns",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "applyGrouping",
+              "description": "`(cols: string[]) => void` — the only add/reorder writer for the grouping order. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "apply-grouping",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "clearGrouping",
+              "description": "`() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "attribute": "clear-grouping",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "description": "The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "type": {
+                "text": "GroupBarLabels"
+              },
+              "attribute": "labels",
+              "default": "null"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "grouping",
+              "description": "The ordered active grouping key array (read-only source of truth from the `#groupBar` slot scope). This drop-in never keeps its own copy — it always reads this and writes through `applyGrouping` / `clearGrouping`.",
+              "type": {
+                "text": "any[]"
+              },
+              "fieldName": "grouping",
+              "default": "[]"
+            },
+            {
+              "name": "groupable-columns",
+              "description": "The columns offered as grouping targets — `[{ id, label }]` — rendered as draggable chips.",
+              "type": {
+                "text": "any[]"
+              },
+              "fieldName": "groupableColumns",
+              "default": "[]"
+            },
+            {
+              "name": "apply-grouping",
+              "description": "`(cols: string[]) => void` — the only add/reorder writer for the grouping order. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "applyGrouping",
+              "default": "null"
+            },
+            {
+              "name": "clear-grouping",
+              "description": "`() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.",
+              "type": {
+                "text": "((...args: any[]) => any)"
+              },
+              "fieldName": "clearGrouping",
+              "default": "null"
+            },
+            {
+              "name": "labels",
+              "description": "The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "type": {
+                "text": "GroupBarLabels"
+              },
+              "fieldName": "labels",
+              "default": "null"
+            }
+          ],
+          "events": [],
+          "slots": []
+        },
+        {
+          "kind": "class",
+          "description": "Idiomatic Lit `<rozie-detail-panel>` — a forkable starter panel for the data table’s `#detail` slot (expandable rows): renders the open row’s fields as a key/value list.",
+          "name": "DetailPanel",
+          "tagName": "rozie-detail-panel",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "row",
+              "description": "The raw row object (the `#detail` slot scope `row` = `row.original`). This drop-in walks its own enumerable keys and String-coerces each value into a key/value definition list; a null row renders an empty list.",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "row",
+              "default": "null"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "row",
+              "description": "The raw row object (the `#detail` slot scope `row` = `row.original`). This drop-in walks its own enumerable keys and String-coerces each value into a key/value definition list; a null row renders an empty list.",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "row",
+              "default": "null"
+            }
+          ],
+          "events": [],
+          "slots": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "DataTable",
+          "declaration": {
+            "name": "DataTable",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "default",
+          "declaration": {
+            "name": "DataTable",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-data-table",
+          "declaration": {
+            "name": "DataTable",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Column",
+          "declaration": {
+            "name": "Column",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-column",
+          "declaration": {
+            "name": "Column",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "EditorText",
+          "declaration": {
+            "name": "EditorText",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-editor-text",
+          "declaration": {
+            "name": "EditorText",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "EditorNumber",
+          "declaration": {
+            "name": "EditorNumber",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-editor-number",
+          "declaration": {
+            "name": "EditorNumber",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "EditorSelect",
+          "declaration": {
+            "name": "EditorSelect",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-editor-select",
+          "declaration": {
+            "name": "EditorSelect",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "EditorCheckbox",
+          "declaration": {
+            "name": "EditorCheckbox",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-editor-checkbox",
+          "declaration": {
+            "name": "EditorCheckbox",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "EditorDate",
+          "declaration": {
+            "name": "EditorDate",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-editor-date",
+          "declaration": {
+            "name": "EditorDate",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "FilterText",
+          "declaration": {
+            "name": "FilterText",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-filter-text",
+          "declaration": {
+            "name": "FilterText",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "FilterNumberRange",
+          "declaration": {
+            "name": "FilterNumberRange",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-filter-number-range",
+          "declaration": {
+            "name": "FilterNumberRange",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "FilterSelect",
+          "declaration": {
+            "name": "FilterSelect",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-filter-select",
+          "declaration": {
+            "name": "FilterSelect",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "GroupBar",
+          "declaration": {
+            "name": "GroupBar",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-group-bar",
+          "declaration": {
+            "name": "GroupBar",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "DetailPanel",
+          "declaration": {
+            "name": "DetailPanel",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-detail-panel",
+          "declaration": {
+            "name": "DetailPanel",
+            "module": "dist/index.mjs"
+          }
+        }
+      ]
+    }
+  ]
+}

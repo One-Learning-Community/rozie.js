@@ -153,7 +153,7 @@ describe('lit leaf — custom-elements.json manifest', () => {
     expect(attrs.map((a) => a.fieldName)).toEqual(ir.props.map((p: { name: string }) => p.name));
     for (const a of attrs) {
       const explicit = litSource.includes(`attribute: '${a.name}'`);
-      const defaulted = new RegExp(`@property\\(\\{[^}]*\\}\\)\\s+${a.fieldName}\\b`).test(litSource);
+      const defaulted = new RegExp(`@property\\(\\{[^\\n]*\\}\\)\\s+${a.fieldName}\\b`).test(litSource);
       expect(explicit || (defaulted && a.name === a.fieldName.toLowerCase()), `attribute ${a.name}`).toBe(true);
     }
   });

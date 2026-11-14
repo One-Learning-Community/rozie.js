@@ -58,7 +58,8 @@
  *   4. copy src/themes/ → each leaf src/themes/ (+ src/helpers/ → each leaf src/helpers/,
  *      D-22 — the pure-helper modules a hoisted `.rzts`-partial import resolves against)
  *   5. render each leaf README from the IR + the hand-kept event/handle manifests
- *   6. vendor the repo LICENSE per leaf
+ *   6. vendor the repo LICENSE per leaf (+ the Vue leaf's web-types.json and the Lit
+ *      leaf's custom-elements.json IDE sidecars, wiring their package.json fields)
  *   7. VALIDATE-NOT-OVERWRITE the docs props-table against docs/components/data-table.md
  *        (THROWS on structural drift; ROZIE_DATA_TABLE_SKIP_GUIDE=1 relaxes the
  *        absent-guide throw to a skip while the docs page is a later wave)
@@ -73,9 +74,11 @@ import { resolve } from 'node:path';
 import { compile, createDefaultRegistry, lowerToIR, ProducerResolver, parse } from '@rozie/core';
 import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
 import { typedSurfaceBarrelLines } from '../../typed-surface-barrel.mjs';
+import { buildCustomElementsManifest } from './cem.mjs';
 import { eventManifest } from './event-manifest.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { derivePeerLabel, renderReadme, validateDocsPropsTable } from './readme.mjs';
+import { buildWebTypes } from './web-types.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..'); // packages/ui/data-table
 const REPO_ROOT = resolve(ROOT, '..', '..', '..'); // monorepo root
@@ -105,6 +108,67 @@ const COMPONENTS = [
   'GroupBar',
   'DetailPanel',
 ];
+
+// IDE metadata sidecars: the Vue leaf's JetBrains `web-types.json` and the Lit
+// leaf's Custom Elements Manifest (`custom-elements.json`), generated below from
+// the same IRs the READMEs render from, so they cannot drift from the source.
+// Both builders are single-component; data-table ships twelve components, so each
+// builder runs once per component and the results are merged into one document
+// (the rete/chartjs merge). Descriptions are keyed by COMPONENTS name; the docs URL
+// matches every other family's sidecars.
+const IDE_SIDECAR_DOC_URL = 'https://github.com/One-Learning-Community/rozie.js#readme';
+
+/** One-line role of each component, framework-neutral; the per-target prefix is added below. */
+const IDE_SIDECAR_ROLES = {
+  DataTable:
+    'a headless WAI-ARIA data table on `@tanstack/table-core`, compiled from one Rozie ' +
+    'source: sorting, global and per-column filtering, pagination, row selection, column ' +
+    'visibility/sizing/order/pinning, grouping, expandable rows, cell and row editing, grid ' +
+    'mode with range selection, virtualization, two-way state slices and an imperative handle.',
+  Column:
+    'a declarative column definition for the enclosing data table — `field`, `header`, ' +
+    'sorting, filtering, pinning, sizing and editor metadata for ONE column. Renderless: it ' +
+    'contributes configuration, not markup.',
+  EditorText:
+    'a ready-made text cell editor for the data table’s `#editor` slot. Forward the slot ' +
+    'scope; Enter/blur commit, Escape cancels.',
+  EditorNumber:
+    'a ready-made numeric cell editor for the data table’s `#editor` slot. Commits a ' +
+    'coerced number; Enter/blur commit, Escape cancels.',
+  EditorSelect:
+    'a ready-made `<select>` cell editor for the data table’s `#editor` slot, built from an ' +
+    '`options` array of `{ value, label }`. Enter/blur commit, Escape cancels.',
+  EditorCheckbox:
+    'a ready-made checkbox cell editor for the data table’s `#editor` slot. Commits the ' +
+    'checked state on change; Escape cancels.',
+  EditorDate:
+    'a ready-made native date-input cell editor for the data table’s `#editor` slot. ' +
+    'Commits an ISO `YYYY-MM-DD` string; Enter/blur commit, Escape cancels.',
+  FilterText:
+    'a ready-made text column filter for the data table’s `#filter` slot. Forward the ' +
+    'slot scope.',
+  FilterNumberRange:
+    'a ready-made `[min, max]` numeric range column filter for the data table’s `#filter` ' +
+    'slot (table-core’s `inNumberRange` shape).',
+  FilterSelect:
+    'a ready-made faceted `<select>` column filter for the data table’s `#filter` slot, ' +
+    'with options built from the column’s unique values.',
+  GroupBar:
+    'a ready-made drag-to-group bar for the data table’s `#groupBar` slot (native HTML5 ' +
+    'drag and drop, no extra dependencies).',
+  DetailPanel:
+    'a forkable starter panel for the data table’s `#detail` slot (expandable rows): ' +
+    'renders the open row’s fields as a key/value list.',
+};
+
+/** The sidecar description: `Idiomatic Vue <name> — <role>` / `Idiomatic Lit <tag> — <role>`. */
+function ideSidecarDescription(target, name) {
+  const label =
+    target === 'lit'
+      ? `\`<rozie-${name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}>\``
+      : `\`${name}\``;
+  return `Idiomatic ${target === 'lit' ? 'Lit' : 'Vue'} ${label} — ${IDE_SIDECAR_ROLES[name]}`;
+}
 
 /**
  * Per-target leaf dir + emitted file extension (`build` mode is informational).
@@ -413,14 +477,21 @@ function main() {
     }
   }
 
-  // Which non-PARENT components declare a `<types>` block (their names go on the barrel).
+  // Lower every non-PARENT component once. The IRs feed the barrel (which children
+  // declare a `<types>` block — their names go on the barrel) and the IDE sidecars.
+  const irs = {
+    [PARENT]: ir,
+    ...Object.fromEntries(
+      COMPONENTS.filter((n) => n !== PARENT).map((n) => {
+        const filename = resolve(ROOT, 'src', `${n}.rozie`);
+        const { ast: childAst } = parse(sources[n], { filename });
+        const { ir: childIr } = lowerToIR(childAst, { modifierRegistry: createDefaultRegistry(), filename, resolver });
+        return [n, childIr];
+      }),
+    ),
+  };
   const childHasTypes = Object.fromEntries(
-    COMPONENTS.filter((n) => n !== PARENT).map((n) => {
-      const filename = resolve(ROOT, 'src', `${n}.rozie`);
-      const { ast: childAst } = parse(sources[n], { filename });
-      const { ir: childIr } = lowerToIR(childAst, { modifierRegistry: createDefaultRegistry(), filename, resolver });
-      return [n, Boolean(childIr.types?.exportedNames?.length)];
-    }),
+    COMPONENTS.filter((n) => n !== PARENT).map((n) => [n, Boolean(irs[n].types?.exportedNames?.length)]),
   );
 
   // F-01: fail fast if the duplicated :host wiring and base.css disagree.
@@ -554,6 +625,81 @@ function main() {
     // (6) vendor the repo LICENSE into each published leaf.
     cpSync(resolve(REPO_ROOT, 'LICENSE'), resolve(ROOT, 'packages', cfg.dir, 'LICENSE'));
 
+    // (6b) JetBrains web-types sidecar for the Vue leaf. PhpStorm/WebStorm read this
+    // (NOT vue-tsc's `__VLS_` .d.ts, WEB-57769) for prop/event/slot/v-model
+    // completion. MULTI-COMPONENT MERGE: buildWebTypes returns one
+    // `vue-components` entry; call it per component and splice the twelve entries
+    // into ONE document, in COMPONENTS order (DataTable first), keeping DataTable's
+    // document as the base (its name/version/framework are the leaf's). The version
+    // is read from the leaf package.json AT GENERATION TIME, so a version bump must
+    // be followed by a regen — tests/sidecars.test.ts turns a stale sidecar into a
+    // red test. Codegen does not otherwise rewrite the leaf package.json, so the
+    // `web-types` field + `files` entry are wired idempotently here.
+    if (target === 'vue') {
+      const leafDir = resolve(ROOT, 'packages', cfg.dir);
+      const vuePkgPath = resolve(leafDir, 'package.json');
+      const vuePkg = JSON.parse(readFileSync(vuePkgPath, 'utf8'));
+      const perComponent = COMPONENTS.map((name) =>
+        buildWebTypes({
+          ir: irs[name],
+          pkgName: vuePkg.name,
+          version: vuePkg.version,
+          componentName: name,
+          description: ideSidecarDescription('vue', name),
+          docUrl: IDE_SIDECAR_DOC_URL,
+          eventManifest: name === PARENT ? eventManifest : {},
+        }),
+      );
+      const webTypesDoc = perComponent[0];
+      webTypesDoc.contributions.html['vue-components'] = perComponent.map(
+        (d) => d.contributions.html['vue-components'][0],
+      );
+      writeFileSync(resolve(leafDir, 'web-types.json'), `${JSON.stringify(webTypesDoc, null, 2)}\n`);
+      vuePkg['web-types'] = './web-types.json';
+      if (!vuePkg.files.includes('web-types.json')) {
+        vuePkg.files = [...vuePkg.files, 'web-types.json'];
+      }
+      writeFileSync(vuePkgPath, `${JSON.stringify(vuePkg, null, 2)}\n`);
+    }
+
+    // (6c) Custom Elements Manifest for the Lit leaf, read by VS Code (lit-plugin)
+    // and JetBrains for `<rozie-data-table>` / `<rozie-column>` / the drop-in tags.
+    // MULTI-COMPONENT MERGE: every component lives in ONE published module
+    // (`dist/index.mjs`, the barrel), so append each child's class declaration and
+    // its `{kind:'js'}` + `{kind:'custom-element-definition'}` exports, but DROP each
+    // child's `{kind:'js', name:'default'}` — the barrel's only default is DataTable.
+    // The event/handle manifests describe DataTable only. Wired idempotently, like
+    // the Vue branch.
+    if (target === 'lit') {
+      const leafDir = resolve(ROOT, 'packages', cfg.dir);
+      const litPkgPath = resolve(leafDir, 'package.json');
+      const litPkg = JSON.parse(readFileSync(litPkgPath, 'utf8'));
+      const perComponent = COMPONENTS.map((name) =>
+        buildCustomElementsManifest({
+          ir: irs[name],
+          componentName: name,
+          description: ideSidecarDescription('lit', name),
+          eventManifest: name === PARENT ? eventManifest : {},
+          handleManifest: name === PARENT ? handleManifest : {},
+        }),
+      );
+      const cem = perComponent[0];
+      const mod = cem.modules[0];
+      for (const child of perComponent.slice(1)) {
+        const childMod = child.modules[0];
+        mod.declarations.push(childMod.declarations[0]);
+        mod.exports.push(
+          ...childMod.exports.filter((e) => !(e.kind === 'js' && e.name === 'default')),
+        );
+      }
+      writeFileSync(resolve(leafDir, 'custom-elements.json'), `${JSON.stringify(cem, null, 2)}\n`);
+      litPkg.customElements = 'custom-elements.json';
+      if (!litPkg.files.includes('custom-elements.json')) {
+        litPkg.files = [...litPkg.files, 'custom-elements.json'];
+      }
+      writeFileSync(litPkgPath, `${JSON.stringify(litPkg, null, 2)}\n`);
+    }
+
     const sidecars = target === 'react' ? ' (+ .css/.global.css)' : '';
     const files = COMPONENTS.map((n) => `${n}.${cfg.ext}`).join(', ');
     console.log(
@@ -601,7 +747,7 @@ function main() {
 
   console.log(
     `codegen: done — ${COMPONENTS.length} components × 6 targets emitted (${COMPONENTS.join(', ')}), ` +
-      `themes vendored, 6 READMEs rendered, 6 LICENSEs vendored.`,
+      `themes vendored, 6 READMEs rendered, 6 LICENSEs vendored, Vue web-types + Lit CEM sidecars written.`,
   );
 }
 

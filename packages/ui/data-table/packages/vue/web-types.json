@@ -1,0 +1,1619 @@
+{
+  "$schema": "https://raw.githubusercontent.com/JetBrains/web-types/master/schema/web-types.json",
+  "name": "@rozie-ui/data-table-vue",
+  "version": "0.9.3",
+  "description-markup": "markdown",
+  "framework": "vue",
+  "contributions": {
+    "html": {
+      "vue-components": [
+        {
+          "name": "DataTable",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "DataTable"
+          },
+          "description": "Idiomatic Vue `DataTable` — a headless WAI-ARIA data table on `@tanstack/table-core`, compiled from one Rozie source: sorting, global and per-column filtering, pagination, row selection, column visibility/sizing/order/pinning, grouping, expandable rows, cell and row editing, grid mode with range selection, virtualization, two-way state slices and an imperative handle.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "data",
+              "description": "The row data — `model: true`, so a committed cell/row edit writes a **fresh** array back through the two-way `data` binding; a one-way `:data` stays uncontrolled (edits are kept internally). On React and Solid the uncontrolled form is `defaultData` with no `data` prop. A stable reference per Rozie's setup-once model — fed directly into table-core (never map/cloned in the watcher).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "array"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "columns",
+              "description": "Config-array column fallback (lower precedence than `<Column>` children). A leaf entry needs `field` or `id` and accepts: `id`, `field`, `header`, `sortable`, `filterable`, `filterFn`, `sortingFn`, `pinned`, `width` (px), `minWidth` / `maxWidth` (px), `align`, `disableResize`, `disableHiding`, `disablePinning`, `disableGrouping`, `aggregationFn`, `editable`, `editor`, `editorOptions`, `validate`. A group entry takes only `id`, `header` and `columns` (its children, entries of this same shape) and needs `id` or `header`; leaf options on a group are a type error (the runtime always ignored them), and a group with neither `id` nor `header` is dropped. `filterFn`/`sortingFn` take a table-core built-in name or a custom function. An unrecognised key is ignored and logs a `console.warn` in development builds (silent in production). Columns may come from this array, from `<Column>` children, or both (id-keyed last-write-wins union). A `pinned` value of `'start'` or `'end'` is applied once as the table's initial `columnPinning` state — identical to `<Column pinned>` — which also REORDERS that column, since table-core orders visible cells `[start-pinned, center, end-pinned]`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0. A consumer who has already expressed a pin (an initial two-way `columnPinning` model value or an interactive pin) owns the slice and this declaration is ignored.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableColumnConfig[]"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "selection-mode",
+              "description": "Row-selection mode: `'none'` | `'single'` | `'multiple'`. `'multiple'` auto-injects a leading checkbox column with a select-all header.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableSelectionMode"
+              ],
+              "default": "\"none\""
+            },
+            {
+              "name": "sorting",
+              "description": "`SortingState` — `[{ id, desc }]`. Uncontrolled fallback when unbound. Two-way: writes funnel a fresh value through the `sort-change` event regardless of binding.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "SortingState"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "global-filter",
+              "description": "The global search string — narrows all columns. Feeds `getFilteredRowModel()`. Notification event: `search-change`. Two-way: fires `search-change` regardless of binding.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column-filters",
+              "description": "`ColumnFiltersState` — `[{ id, value }]` per-column narrowing (gated by each column's `filterable`). Two-way: whole-array replace on write, fires `column-search-change`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "ColumnFiltersState"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "pagination",
+              "description": "`{ pageIndex, pageSize }`. Defaults to `{ pageIndex: 0, pageSize: 10 }`; feeds the prev/next + page-size chrome (and `getPaginatedRowModel()`). Two-way: funnels a fresh object through `page-change`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "PaginationState"
+              ]
+            },
+            {
+              "name": "manual",
+              "description": "Server-side hook: sets `manualPagination` / `manualFiltering` / `manualSorting` so table-core trusts the consumer-supplied rows and only emits the change events (the consumer fetches each page).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "row-count",
+              "description": "Total server-side row count for `manual` pagination; lets the table compute page count when it doesn't hold the full dataset.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "page-count",
+              "description": "Explicit total page count for `manual` pagination; overrides rowCount-derived count.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "disable-toolbar",
+              "description": "Hide the toolbar above the table (the search box and the Columns menu). Default `false`. The `globalFilter` model still filters rows.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "disable-column-menu",
+              "description": "Hide both column menus: the toolbar Columns menu (show/hide columns) and the ⋯ options menu in each header (pin and hide). Default `false`. The search box stays; the `columnVisibility` / `columnPinning` models and the `toggleColumnVisibility()` / `pinColumn()` handle verbs still work.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "disable-pager",
+              "description": "Hide the pager controls (Prev / Next, the page status and the rows-per-page select). Default `false`. Pagination still applies, so the body shows one page of `pageSize` rows; to show every row, set a `pageSize` at least as large as the data. Drive the page yourself through the `pagination` model or the `setPage()` / `setPageSize()` handle verbs.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "page-size-options",
+              "description": "The choices in the rows-per-page select, as positive whole numbers. Default `[10, 25, 50, 100]`. If the current page size is not in the list it is added, and the list is shown in ascending order.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "array"
+              ]
+            },
+            {
+              "name": "labels",
+              "description": "Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Binding a new object updates the text in place, without a remount; on Vue, Svelte and Solid a key changed in place on a reactive object also updates it, while React, Angular and Lit need a new object. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "datatablelabelsinput"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "loading",
+              "description": "Show the loading indicator (the `#loadingIndicator` slot, default text `labels.loading`) above the table and set `aria-busy=\"true\"` on the `<table>`. Rows already rendered stay in place (dimmed); while `loading` is true the empty state is not shown. Default `false`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "row-class",
+              "description": "Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination (the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "datatablerowclass"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "expandable",
+              "description": "Opt-in **expandable rows**. When `true`, a leading chevron expander column auto-injects (after the select column) and `getExpandedRowModel` activates; default `false` is byte-identical-off. Every row can expand to reveal a `#detail` panel unless `getSubRows` is supplied (then only rows with children expand). Pass `expandable` as a real boolean — a valueless attribute only coerces to `true` on Vue and Lit.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "expanded",
+              "description": "`ExpandedState` — `{ [rowId]: true }`, or the `true` literal after `expandAll` (declared `type: [Object, Boolean]`). Multi-expand (multiple rows open at once). Surfaces through `expand-change`; defaults to `{}` (nothing expanded). When grouping is active and `expanded` is still empty and untouched, group subtrees auto-expand.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "ExpandedState"
+              ],
+              "default": "{}"
+            },
+            {
+              "name": "get-row-id",
+              "description": "Row identity `(originalRow, index, parentRow?) => string | number` — the key `rowSelection`, `expanded` and the per-row caches use. Default null → table-core keys rows by position (`\"0\"`, `\"1\"`, … and `\"0.1\"` for sub-rows), so inserting or removing rows above a selected or expanded row moves that state onto whatever row now sits at its index. Supply it whenever rows can be added or removed while state is held (server push, live lists); the result is coerced to a string.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableGetRowId"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "get-sub-rows",
+              "description": "Table-level child-row accessor `(originalRow, index) => TData[] | undefined` that drives nested sub-rows. When supplied (with `expandable`), table-core flattens the hierarchy and the expand seam reveals depth-indented child rows. Null → the `#detail` scoped slot is the expand mode.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableGetSubRows"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "groupable",
+              "description": "Opt-in gate for the **headless `#groupBar`** host region. Default `false` is byte-identical-off. `getGroupedRowModel` is wired unconditionally (inert when `grouping` is empty), so grouping is driven by the `grouping` model; this flag only gates the consumer-facing group-bar surface (the component ships **no** built-in drag UI).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "grouping",
+              "description": "`GroupingState` — an ordered `string[]` of column ids (multi-column → nested groups, e.g. `['region','category']`). An empty/unbound list is ungrouped (byte-identical-off). Group-header rows are collapsible (they ride the expand model). Surfaces through `group-change`; defaults to `[]`. All reads are null-guarded, so table-core still receives an array.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "GroupingState"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "row-selection",
+              "description": "`RowSelectionState` — `{ [rowId]: true }`. Checkbox-only toggle (the row body does not select). Driven by the `selectionMode` chrome. Two-way: fires `selection-change` regardless of binding.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "RowSelectionState"
+              ],
+              "default": "{}"
+            },
+            {
+              "name": "column-visibility",
+              "description": "`ColumnVisibilityState` — `{ [columnId]: boolean }`. Hidden columns drop automatically from header + body. Two-way: funnels a fresh object through `visibility-change`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "ColumnVisibilityState"
+              ],
+              "default": "{}"
+            },
+            {
+              "name": "column-sizing",
+              "description": "`ColumnSizingState` — `{ [columnId]: number }`. Driven live by the pointer-drag resize handle (`columnResizeMode: 'onChange'`). Two-way: fires `resize-change`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "ColumnSizingState"
+              ],
+              "default": "{}"
+            },
+            {
+              "name": "column-order",
+              "description": "`ColumnOrderState` — `string[]`. A fresh order array on reorder (never an in-place splice). Two-way: fires `reorder-change`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "ColumnOrderState"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "column-pinning",
+              "description": "`ColumnPinningState` — `{ start: string[], end: string[] }`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. Pinned columns get `position: sticky` + computed `inset-inline-start` / `inset-inline-end` offsets. Defaults to `{ start: [], end: [] }`. A pre-1.0 `{ left, right }` value is still accepted (read as `{ start, end }`) with a development-build deprecation warning, and stops working in 2.0; `pin-change` and the two-way value always use `{ start, end }`. Two-way: fires `pin-change`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "ColumnPinningState"
+              ]
+            },
+            {
+              "name": "sticky-header",
+              "description": "Pure-CSS sticky header: the `<thead>` sticks to the top of the scroll container.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "column-lines",
+              "description": "Draw a line between columns, plus an outer line at the start of each row and above the header row. The colour follows `--rozie-data-table-border-color` unless `--rozie-data-table-column-border-color` is set. Each line takes 1px inside the cell, so outside column windowing a column renders 1px wider than without lines; pinned and windowed columns keep their declared width.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "interaction-mode",
+              "description": "`'table'` (default, row-oriented, byte-behaviorally identical to a plain accessible table) | `'grid'` — lights up the full WAI-ARIA **[grid interaction mode](/components/data-table-grid-mode)**: `role=\"grid\"`, a roving single tab-stop, 2-D APG arrow-key cell navigation, range selection, and clipboard support.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableInteractionMode"
+              ],
+              "default": "\"table\""
+            },
+            {
+              "name": "single-click-edit",
+              "description": "Grid mode only. When `true`, a plain click on an **editable** cell opens its editor immediately (single-click-to-edit) instead of just activating the cell. Default `false` keeps click-to-activate (double-click opens the editor). Shift+click (range selection) and clicks on non-editable cells are unaffected.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "undoable",
+              "description": "Grid mode. When `true`, every committed data mutation (cell/row edit, paste, fill, cut, clear) becomes one undo step: Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z redoes. Default `false` records no history and Ctrl+Z/Y are inert.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "undo-limit",
+              "description": "The maximum number of undo steps retained (oldest evicted past this depth). Only consulted when `undoable` is `true`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "100"
+            },
+            {
+              "name": "hold-view",
+              "description": "When `true`, the table holds its current view through its own writes (edit, paste, fill, range fill, cut, clear, the boolean toggle, undo and redo): rows keep the membership and order they had before the write and new values render in place, so an edited row does not jump or vanish under an active sort or filter. The view is re-derived (and both mismatch counts reset to 0) when `sorting`, `columnFilters` or `globalFilter` change, when `refreshView()` is called, when the dataset is swapped externally, or when `holdView` is toggled. Paging, page size, column visibility/order/pinning/sizing and expanding rows move through the held rows; a table write or `refreshView()` never changes the page (a sort, filter or grouping change returns to the first page). Falls back to live behaviour (with one console warning) while grouping is active, in `manual` mode, or with tree data (`getSubRows`). Passing a fresh `data` array that did not come from the table (for example reloading from the server after a save) is an external swap: it re-derives the view and clears undo history. Track mismatches with `view-state-change` / `getViewState()`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "virtual",
+              "description": "Opt-in windowing grammar: `false` (default, off — byte-identical to a non-virtual table) | `true` or `'rows'` (vertical row windowing; `true` is byte-behavior-identical to every existing consumer, zero churn) | `'columns'` (horizontal column windowing) | `'both'` (both axes windowed). Row windowing renders only the visible slice of rows inside a bounded `rdt-scroll` container (with leading/trailing spacer rows preserving total scroll height), windowing over the full filtered + sorted (pre-pagination) model and suppressing the client pagination chrome. Column windowing renders only the visible slice of leaf columns inside the same `rdt-scroll` container. An unrecognised string behaves as `false`. Choose it when the table mounts: changing `virtual` afterwards is not supported (remount the table instead).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableVirtual"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "estimate-row-height",
+              "description": "Estimated row height (px) — the first-paint seed for the windowing engine before any row has been measured. Only consulted when rows are windowed. When `autoMeasure` is `true`, later renders progressively refine the estimate from measured content; when `autoMeasure` is `false` this remains the explicit override for every render.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "40"
+            },
+            {
+              "name": "auto-measure",
+              "description": "Opt-in content-driven row-size estimation. When `true`, the windowing engine feeds `estimateSize()` a running mean of measured row heights instead of the fixed `estimateRowHeight` seed, so `getTotalSize()` converges to the true content total on a large table with variable-height rows. Falls back to `estimateRowHeight` before any row has been measured. Default `false` keeps the estimate fixed at `estimateRowHeight` for every render (today's behavior).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            }
+          ],
+          "js": {
+            "events": [
+              {
+                "name": "active-cell-change",
+                "description": "Fired (grid interaction mode only) whenever the active cell moves — by keyboard navigation, a click on a cell, Tab into the grid, or a `focusCell` call; also when it follows its record after a re-sort, filter change or table write, or parks on the column header because its record left the view. Never fires when the cell did not change (a clamped edge move, a click on the already-active cell). One-way notification; payload is `DataTableActiveCell` `{ rowIndex, colIndex, isHeader }` — `rowIndex` the absolute display-order index (before pagination), `null` on a header cell with `isHeader: true`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "cell-edit-commit",
+                "description": "Fired when an editable cell commits a NEW, validated value — once per committed cell, from the single `commitEdit` call site (a rejected/invalid commit fires nothing). Pairs with the two-way `data` write (one fresh-array replace per commit). Payload is `{ rowId, columnId, oldValue, newValue }`. `cancel`/`Escape` and a validation failure emit nothing.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "expand-change",
+                "description": "Fired when the expanded-row set changes (an expander chevron toggle — click / Enter / Space — or a `toggleRowExpanded`/`expandAll`/`collapseAll` call). Fires exactly once per change (the echo-guarded write funnel dedups the React multi-render re-entry) and REGARDLESS of whether the two-way `expanded` model is bound. Payload is the fresh `ExpandedState` — a `{ [rowId]: true }` object, or the `true` literal after `expandAll` (passed through verbatim — never `Object.keys` it without a `=== true` guard). Named `expand-change` (not `expanded-change`): the model:true `expanded` prop owns the `onExpandedChange` callback on the React/Solid Props interface, so the event stems off a distinct name to avoid a duplicate-identifier collision (the house convention every slice follows).",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "search-change",
+                "description": "Fired when the global search string changes (the toolbar search box, or a `globalFilter` write). Payload is the fresh search string itself. Named `search-change` (not `global-filter-change`): the `globalFilter` model owns that name on Lit and `onGlobalFilterChange` on React/Solid, so the notification event stems off a distinct name.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "column-search-change",
+                "description": "Fired when the per-column filters change. Payload is the fresh `ColumnFiltersState` array `[{ id, value }]` itself. Named `column-search-change` (not `column-filters-change`): the `columnFilters` model owns that name on Lit and `onColumnFiltersChange` on React/Solid, so the notification event stems off a distinct name, pairing with `search-change`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "group-change",
+                "description": "Fired when the grouping state changes (a consumer-built `#groupBar` apply/clear, mutating the `grouping` model, or an `applyGrouping`/`clearGrouping` call). Fires exactly once per change (the echo-guarded write funnel dedups the React multi-render re-entry) and REGARDLESS of whether the two-way `grouping` model is bound. Payload is the fresh `GroupingState` — an ORDERED `string[]` of column ids (e.g. `[\"region\",\"category\"]` for nested groups), or `[]` when cleared. Named `group-change` (not `grouping-change`): the model:true `grouping` prop owns the `onGroupingChange` callback on the React/Solid Props interface, so the event stems off a distinct name to avoid a duplicate-identifier collision (the house convention every slice follows — sorting→sort-change, expanded→expand-change).",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "history-change",
+                "description": "Fired when undo/redo AVAILABILITY changes (one unified grid-wide undo/redo stack, not scoped per-cell or per-row) — EDGE-triggered (only when `canUndo`/`canRedo` actually flip, not on every recorded edit) so a toolbar can enable/disable its buttons without polling. Only meaningful when `undoable` is `true`. Payload is `{ canUndo, canRedo }` booleans. No `history` model prop exists, so there is no model-prop==emit-name duplicate-identifier collision.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "page-change",
+                "description": "Fired when pagination changes (prev/next, a page-size change, or a `setPage`/`setPageSize` call). Payload is the fresh `{ pageIndex, pageSize }` object.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "pin-change",
+                "description": "Fired when a column is pinned/unpinned (the per-header pin buttons or a `pinColumn` call). Payload is the fresh `ColumnPinningState` `{ start: string[], end: string[] }` object.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "range-change",
+                "description": "Fired whenever the rectangular cell-range selection changes — extended by `Shift+Arrow` / `Shift+Click` from the single `extendRange`/`setRangeFocus` call sites (React multi-emit dedup). One-way notification (the range is NOT a `model:true` slice — the model:true count stays at 12, leaving the Angular multi-model-CVA condition untouched); it is a SEPARATE layer from the row-selection slice and the two never corrupt each other. Payload is `getSelectedRange()` → `{ anchor, focus }` where each corner is a `{ rowIndex, colIndex }` index pair over the visible model (integers only — no row data, no DOM node), or `{ anchor: null, focus: null }` when no range is set.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "reorder-change",
+                "description": "Fired when the column order changes. Column reorder is programmatic only — an `applyColumnOrder` call or a two-way `columnOrder` write; the component ships NO drag or menu affordance for it. Payload is the fresh `ColumnOrderState` `string[]`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "resize-change",
+                "description": "Fired live during a column resize drag (`columnResizeMode: \"onChange\"`). Payload is the fresh `ColumnSizingState` `{ [columnId]: number }` object.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "row-activate",
+                "description": "Fired when the user opens a row (list-style \"open this item\" — oinbox's email thread). A plain click on a body data row, outside any control in the clicked cell (the selection checkbox, the expander, links, inputs, drop-in widgets and an open editor do NOT activate), in both interaction modes; not a shift/ctrl/meta click (selection gestures), the end of a drag-select, or a `singleClickEdit` click on an editable grid cell (that opens the editor). In grid mode also Enter on a non-editable cell that has no controls of its own (Enter on an editable cell still begins the edit; Enter on a cell with controls still enters them). Group-header and detail rows never activate. Payload is `{ row, index, trigger }` — `row` the original data object, `index` its position in the rendered model (page-relative; the full model when virtual), `trigger` `'click'` or `'keyboard'`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "row-edit-commit",
+                "description": "Fired when a FULL-ROW edit commits — once per row save, from the single `commitRow` call site (React multi-emit dedup). A row enters full-row edit via `Shift+F2` or the `editRow` verb (every editable cell edits at once); one save validates every edited cell (a single failure blocks the whole row and emits nothing) then writes the two-way `data` model ONCE (a single fresh-array row-object replace with all changes applied) and fires this event ONCE. `Escape` reverts the whole row as a unit and emits nothing. Payload is `{ rowId, changes }` where `changes` is `[{ columnId, oldValue, newValue }]` for ONLY the columns whose value actually changed.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "selection-change",
+                "description": "Fired when the row selection changes (a row/select-all checkbox toggle or a `toggleAllRows`/`clearSelection` call). Payload is the fresh `RowSelectionState` `{ [rowId]: true }` object.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "sort-change",
+                "description": "Fired when the sort state changes (header click / shift-click multi-sort / a `sortColumn`/`clearSorting` call). Payload is the fresh `SortingState` array `[{ id, desc }]`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "visibility-change",
+                "description": "Fired when a column is shown/hidden (the column-toggle menu or a `toggleColumnVisibility` call). Payload is the fresh `ColumnVisibilityState` `{ [columnId]: boolean }` object.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "view-state-change",
+                "description": "Fired when the held-view state changes (`holdView`) — EDGE-triggered (only when `held`, `filterMismatches` or `sortMismatches` changes). Payload `{ held, filterMismatches, sortMismatches }`: `held` is whether the view is held right now (`false` when `holdView` is off or the table fell back to live behaviour under grouping, `manual` or tree data — both counts are then 0); `filterMismatches` counts rows whose membership differs from the current filters in either direction; `sortMismatches` counts rows written since the last re-derive whose held position differs from the live sort. Call `refreshView()` to re-derive.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "visible-range-change",
+                "description": "Fired when the RENDERED row window changes under row windowing (`virtual`) — the window the table actually renders, overscan included — and once after mount. Payload `{ start, end }` over the full row space (`end` exclusive; with lazy rows that space is `rowCount` long). Deduped: a scroll that does not move the window emits nothing. Pair with `manual` + `rowCount` and sparse `data` to fetch the rows the viewport needs.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:data",
+                "description": "Emitted with the updated `data` value; powers `v-model:data`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:sorting",
+                "description": "Emitted with the updated `sorting` value; powers `v-model:sorting`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:globalFilter",
+                "description": "Emitted with the updated `globalFilter` value; powers `v-model:globalFilter`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:columnFilters",
+                "description": "Emitted with the updated `columnFilters` value; powers `v-model:columnFilters`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:pagination",
+                "description": "Emitted with the updated `pagination` value; powers `v-model:pagination`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:expanded",
+                "description": "Emitted with the updated `expanded` value; powers `v-model:expanded`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:grouping",
+                "description": "Emitted with the updated `grouping` value; powers `v-model:grouping`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:rowSelection",
+                "description": "Emitted with the updated `rowSelection` value; powers `v-model:rowSelection`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:columnVisibility",
+                "description": "Emitted with the updated `columnVisibility` value; powers `v-model:columnVisibility`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:columnSizing",
+                "description": "Emitted with the updated `columnSizing` value; powers `v-model:columnSizing`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:columnOrder",
+                "description": "Emitted with the updated `columnOrder` value; powers `v-model:columnOrder`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:columnPinning",
+                "description": "Emitted with the updated `columnPinning` value; powers `v-model:columnPinning`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              }
+            ]
+          },
+          "slots": [
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+            },
+            {
+              "name": "toolbar",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ globalFilter: any; setGlobalFilter: any; columns: any; toggleColumn: any }"
+            },
+            {
+              "name": "groupBar",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ grouping: any; groupableColumns: any; applyGrouping: any; clearGrouping: any; labels: any }"
+            },
+            {
+              "name": "loadingIndicator",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+            },
+            {
+              "name": "selectAll",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ checked: any; indeterminate: any; toggle: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; label: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; label: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; value: any; uniqueValues: any; minMax: any; columnLabel: any; setFilter: any; labels: any }"
+            },
+            {
+              "name": "placeholder",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ index: any; columnId: any }"
+            },
+            {
+              "name": "selectCell",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ row: any; checked: any; toggle: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; row: any; value: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; rangeSize: any; labels: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; row: any; value: any }"
+            },
+            {
+              "name": "detail",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ row: any }"
+            },
+            {
+              "name": "empty",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+            },
+            {
+              "name": "selectAll",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ checked: any; indeterminate: any; toggle: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; label: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; label: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; value: any; uniqueValues: any; minMax: any; columnLabel: any; setFilter: any; labels: any }"
+            },
+            {
+              "name": "selectCell",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ row: any; checked: any; toggle: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; row: any; value: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; rangeSize: any; labels: any }"
+            },
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; row: any; value: any }"
+            },
+            {
+              "name": "detail",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ row: any }"
+            },
+            {
+              "name": "empty",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+            },
+            {
+              "name": "pager",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ pageIndex: any; pageCount: any; pageSize: any; pageSizeOptions: any; canPrev: any; canNext: any; prev: any; next: any; setPage: any; setPageSize: any }"
+            },
+            {
+              "name": "colHeader",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; label: any }"
+            },
+            {
+              "name": "filter",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; value: any; uniqueValues: any; minMax: any; columnLabel: any; setFilter: any; labels: any }"
+            },
+            {
+              "name": "cell",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; row: any; value: any }"
+            },
+            {
+              "name": "editor",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; rangeSize: any; labels: any }"
+            }
+          ]
+        },
+        {
+          "name": "Column",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "Column"
+          },
+          "description": "Idiomatic Vue `Column` — a declarative column definition for the enclosing data table — `field`, `header`, sorting, filtering, pinning, sizing and editor metadata for ONE column. Renderless: it contributes configuration, not markup.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "id",
+              "description": "The column id. Optional — defaults to `field` when omitted. Used as the key in the id-keyed registry union and in the `#cell` / `#colHeader` slot dispatch.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "field",
+              "description": "The row field this column reads (table-core `accessorKey`). The plain accessor value renders when the `#cell` slot falls through.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "header",
+              "description": "The header label, rendered when the parent `#colHeader` slot falls through to the plain label.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "sortable",
+              "description": "Whether this column participates in click-to-sort. Default `false`. Bind `:sortable=\"true\"` (a bare attr only coerces on Vue+Lit).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "filterable",
+              "description": "Whether this column participates in per-column filtering (the `#filter` slot / faceted filter chrome). Default `false`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "pinned",
+              "description": "Initial pin side: `''` (unpinned) | `'start'` | `'end'`. Start and end are logical edges: under `dir=\"rtl\"` the start rail is on the right. Applied once as the table's starting `columnPinning` state, so `getIsPinned()` reports it and the column joins the matching sticky rail — which also reorders it, since visible cells are ordered `[start-pinned, center, end-pinned]`. Ignored if the consumer has already pinned something; an interactive unpin is never re-applied. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableColumnPinInput"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "width",
+              "description": "Optional fixed/initial column width, applied as the column's starting size — a px number (`120`) or a px string (`'120px'`). Column sizing is numeric px, so other CSS lengths (`'12rem'`, `'20%'`, `'auto'`) have no px value to apply and are ignored (with a console warning in development builds); the column keeps the default width. An interactive resize overrides this.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string",
+                "number"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "align",
+              "description": "Horizontal alignment of the header and body cells: `'start'` | `'center'` | `'end'` (logical, so they follow `dir=\"rtl\"`). Default `''` keeps the stylesheet's alignment. Any other value is ignored.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableColumnAlign"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "min-width",
+              "description": "Smallest width the column takes, in px (a number). A drag-resize stops here, and a smaller `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → table-core's default minimum (20px).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "max-width",
+              "description": "Largest width the column takes, in px (a number). A drag-resize stops here, and a larger `width` or `columnSizing` value renders at this width (the value you pass is not rewritten). Null → no maximum.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "disable-resize",
+              "description": "Remove this column's resize handle. Default `false`. A `columnSizing` model value or `resetColumnSizing()` still applies.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "disable-hiding",
+              "description": "Leave this column out of the toolbar Columns menu and drop \"Hide column\" from its header menu. Default `false`. The `toggleColumnVisibility()` handle verb and the `columnVisibility` model still hide it.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "disable-pinning",
+              "description": "Drop the Pin left / Pin right / Unpin actions from this column's header menu. Default `false`. The `pinColumn()` handle verb, the `columnPinning` model and `pinned` still pin it. A column with both `disableHiding` and `disablePinning` shows no header menu at all.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "disable-grouping",
+              "description": "Opt this column out of the headless `#groupBar` grouping-target list. Default `false` (every data column is offered); this only filters the groupable-columns list. Whether grouping is engaged is driven by the parent's `grouping` model, never this flag.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "aggregation-fn",
+              "description": "The table-core aggregation for this column inside a group-header cell. Either a built-in name string — `'sum'` | `'min'` | `'max'` | `'extent'` | `'mean'` | `'median'` | `'unique'` | `'uniqueCount'` | `'count'` | `'first'` | `'last'` — or a custom function `(columnId, leafRows, childRows) => any` (defensively wrapped by the parent so a throw cannot crash grouping). Null → no aggregation (the group-header cell renders as a placeholder).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableAggregationFn"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "filter-fn",
+              "description": "The table-core filter rule for this column. Either a built-in name string (e.g. `'arrIncludesSome'`, `'equalsString'`) or a custom function `(value, filterValue, row) => boolean`, where `row` is the original data object. Null → table-core's auto rule for the column's value type.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableFilterFn"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "sorting-fn",
+              "description": "The table-core sort rule for this column. Either a built-in name string (e.g. `'alphanumeric'`, `'basic'`) or a custom ascending comparator `(a, b, rowA, rowB) => number` over the cell values, with the original data objects as `rowA` / `rowB`. Null → table-core's auto rule for the column's value type.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableSortingFn"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "editable",
+              "description": "Whether this column's cells are editable (opt-in). Default `false` → the column is read-only and the display↔editor branch never mounts an editor. Bind `:editable=\"true\"` (a bare attr only coerces on Vue+Lit).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "editor",
+              "description": "Editor type for this column: `'text'` | `'number'` | `'select'` | `'checkbox'` | `'date'` (built-in inputs; `'date'` is a native `<input type=\"date\">` committing an ISO `YYYY-MM-DD` string), or `'custom'` to hand rendering to the `#editor` scoped slot (or a per-column `editor-<columnId>` fill). Default `'text'`. **`'custom'` is the gate:** a column left on a built-in type ignores any `#editor` fill and renders the built-in input. Requires `editable: true` — and, for any pointer or keyboard edit entry, `interactionMode=\"grid\"` on the table.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableEditorType"
+              ],
+              "default": "\"text\""
+            },
+            {
+              "name": "editor-options",
+              "description": "Options for `editor: 'select'` — `[{ value, label }]`. Empty for other editor types.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableEditorOption[]"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "validate",
+              "description": "Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "DataTableValidate"
+              ],
+              "default": "null"
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "EditorText",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "EditorText"
+          },
+          "description": "Idiomatic Vue `EditorText` — a ready-made text cell editor for the data table’s `#editor` slot. Forward the slot scope; Enter/blur commit, Escape cancels.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label` fallback.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value the editor seeds its local draft from (setup-once).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the edited cell value (from the `#editor` slot scope). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit and close the editor (from the `#editor` slot scope). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary input when true — the host sets it for the one editor that should hold focus; reactive.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "EditorNumber",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "EditorNumber"
+          },
+          "description": "Idiomatic Vue `EditorNumber` — a ready-made numeric cell editor for the data table’s `#editor` slot. Commits a coerced number; Enter/blur commit, Escape cancels.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value the local draft string seeds from (setup-once).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "EditorSelect",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "EditorSelect"
+          },
+          "description": "Idiomatic Vue `EditorSelect` — a ready-made `<select>` cell editor for the data table’s `#editor` slot, built from an `options` array of `{ value, label }`. Enter/blur commit, Escape cancels.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the select `aria-label`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value the local draft seeds from (setup-once); String-coerced for the `<select>` binding.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell with the selected value (Enter / blur). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "options",
+              "description": "The select options — `[{ value, label }]`. Mirrors `<Column editorOptions>`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "array"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "EditorCheckbox",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "EditorCheckbox"
+          },
+          "description": "Idiomatic Vue `EditorCheckbox` — a ready-made checkbox cell editor for the data table’s `#editor` slot. Commits the checked state on change; Escape cancels.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value — coerced to a real boolean via `!!` to seed the checkbox `checked` state.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell. This editor immediately commits the boolean checked state on `@change`. Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "EditorDate",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "EditorDate"
+          },
+          "description": "Idiomatic Vue `EditorDate` — a ready-made native date-input cell editor for the data table’s `#editor` slot. Commits an ISO `YYYY-MM-DD` string; Enter/blur commit, Escape cancels.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#editor` slot scope). Used as the input `aria-label`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "row",
+              "description": "The consumer's row data object (opaque passthrough from the `#editor` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current cell value the local draft seeds from (setup-once); String-coerced to an ISO `YYYY-MM-DD` string for the native date input.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "commit",
+              "description": "`(value) => void` — commit the cell with the ISO `YYYY-MM-DD` string (Enter / blur). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "cancel",
+              "description": "`() => void` — revert the edit (Escape). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "autofocus",
+              "description": "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "false"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "FilterText",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "FilterText"
+          },
+          "description": "Idiomatic Vue `FilterText` — a ready-made text column filter for the data table’s `#filter` slot. Forward the slot scope.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current column filter value the local draft seeds from (setup-once).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "set-filter",
+              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "FilterNumberRange",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "FilterNumberRange"
+          },
+          "description": "Idiomatic Vue `FilterNumberRange` — a ready-made `[min, max]` numeric range column filter for the data table’s `#filter` slot (table-core’s `inNumberRange` shape).",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label` base.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current column filter value (`[min, max]` tuple or null) the two inputs seed from (setup-once).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "set-filter",
+              "description": "`(columnId, value) => void` — apply the column filter as a `[min, max]` tuple (each side coerced to a Number or `undefined`, so a one-sided range works); both empty clears the filter. Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "min-max",
+              "description": "The faceted `[min, max]` bounds for this column (`[number, number]` or null) — drives the input placeholders only.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "labels",
+              "description": "The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "filternumberrangelabels"
+              ],
+              "default": "null"
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "FilterSelect",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "FilterSelect"
+          },
+          "description": "Idiomatic Vue `FilterSelect` — a ready-made faceted `<select>` column filter for the data table’s `#filter` slot, with options built from the column’s unique values.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "column-id",
+              "description": "The column id (mirrors the `#filter` slot scope) — used as the filter key and the select `aria-label`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "column",
+              "description": "The table-core column object (opaque passthrough from the `#filter` slot scope).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "value",
+              "description": "The current column filter value the select seeds from (String-coerced).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "set-filter",
+              "description": "`(columnId, value) => void` — apply the column filter on change; the leading empty \"All\" option clears it. Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "unique-values",
+              "description": "The faceted distinct keys for this column (cross-filtered, keys only — no occurrence counts) used to build the `<option>` list.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "array"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "column-label",
+              "description": "The column's human header, forwarded by the `#filter` slot scope — used as the control's accessible name in place of the internal column id.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "\"\""
+            },
+            {
+              "name": "labels",
+              "description": "The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "filterselectlabels"
+              ],
+              "default": "null"
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "GroupBar",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "GroupBar"
+          },
+          "description": "Idiomatic Vue `GroupBar` — a ready-made drag-to-group bar for the data table’s `#groupBar` slot (native HTML5 drag and drop, no extra dependencies).",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "grouping",
+              "description": "The ordered active grouping key array (read-only source of truth from the `#groupBar` slot scope). This drop-in never keeps its own copy — it always reads this and writes through `applyGrouping` / `clearGrouping`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "array"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "groupable-columns",
+              "description": "The columns offered as grouping targets — `[{ id, label }]` — rendered as draggable chips.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "array"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "apply-grouping",
+              "description": "`(cols: string[]) => void` — the only add/reorder writer for the grouping order. Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "clear-grouping",
+              "description": "`() => void` — the only clear writer; resets grouping to empty. Null-guarded at call sites.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "function"
+              ],
+              "default": "null"
+            },
+            {
+              "name": "labels",
+              "description": "The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "groupbarlabels"
+              ],
+              "default": "null"
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        },
+        {
+          "name": "DetailPanel",
+          "source": {
+            "module": "@rozie-ui/data-table-vue",
+            "symbol": "DetailPanel"
+          },
+          "description": "Idiomatic Vue `DetailPanel` — a forkable starter panel for the data table’s `#detail` slot (expandable rows): renders the open row’s fields as a key/value list.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "row",
+              "description": "The raw row object (the `#detail` slot scope `row` = `row.original`). This drop-in walks its own enumerable keys and String-coerces each value into a key/value definition list; a null row renders an empty list.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "null"
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        }
+      ]
+    }
+  }
+}
