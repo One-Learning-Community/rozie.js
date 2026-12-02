@@ -673,6 +673,9 @@ private __rozieFirstUpdateDone = false;
         this.teardownVirtualizer();
       }
     })(); }
+    if (this.__rozieFirstUpdateDone && (changedProperties.has('disabled'))) { const __watchVal = (() => this.disabled)(); (() => {
+      if (this.disabled && !this._pinned.value) this._isOpen.value = false;
+    })(); }
     this.__rozieFirstUpdateDone = true;
   }
 

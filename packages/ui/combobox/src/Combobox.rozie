@@ -1773,6 +1773,14 @@ $watch(() => $props.virtual, () => {
   }
 })
 
+// Disabling closes an open popup unless it is pinned. Browsers fire no `blur` when the
+// focused input becomes disabled, so onBlur() never runs, and without this the list
+// would reappear on re-enable with nothing focused. A pinned popup stays open, because
+// its host owns when it closes; popupVisible() hides it until the control is enabled.
+$watch(() => $props.disabled, () => {
+  if ($props.disabled && !$data.pinned) $data.isOpen = false
+})
+
 // Tear down the virtualizer's scroll-element ResizeObserver on unmount (no-op when
 // virtual was off — cleanup stays null).
 $onUnmount(() => {
