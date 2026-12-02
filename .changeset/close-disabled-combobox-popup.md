@@ -7,4 +7,4 @@
 "@rozie-ui/combobox-lit": patch
 ---
 
-Prevent selecting options from a pinned Combobox popup while the Combobox is disabled.
+A disabled Combobox no longer accepts a selection from its popup. Disabling closes an open popup; a popup pinned open with `pinOpen(true)` is hidden instead and comes back when the Combobox is enabled again.

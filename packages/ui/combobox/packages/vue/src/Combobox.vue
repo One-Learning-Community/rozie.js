@@ -2006,6 +2006,9 @@ watch(() => props.virtual, () => {
     teardownVirtualizer();
   }
 }, { flush: 'post' });
+watch(() => props.disabled, () => {
+  if (props.disabled && !pinned.value) isOpen.value = false;
+}, { flush: 'post' });
 
 defineExpose({ focus, clear, seedQuery, pinOpen, activeOption, query } as ComboboxHandle);
 </script>

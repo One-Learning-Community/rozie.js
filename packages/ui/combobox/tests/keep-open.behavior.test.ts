@@ -123,6 +123,29 @@ describe('Combobox pinOpen — imperative handle verb (behavioral)', () => {
     app.unmount();
   });
 
+  it('disabling closes an unpinned popup, and re-enabling does not reopen it', async () => {
+    const { app, host, disabled } = mountCombobox();
+    const input = host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+
+    input.dispatchEvent(new Event('focus'));
+    await nextTick();
+    expect(host.querySelector('[role="option"]')).not.toBeNull();
+
+    // No blur: browsers fire none when the focused input becomes disabled.
+    disabled.value = true;
+    await nextTick();
+    await nextTick();
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+
+    disabled.value = false;
+    await nextTick();
+    await nextTick();
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[role="option"]')).toBeNull();
+
+    app.unmount();
+  });
+
   it('blur while pinned keeps the popup open', async () => {
     const { app, host, handle } = mountCombobox();
 

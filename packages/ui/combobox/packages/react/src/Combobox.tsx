@@ -330,6 +330,7 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
   const _watch0First = useRef(true);
   const _watch1First = useRef(true);
   const _watch2First = useRef(true);
+  const _watch3First = useRef(true);
 
   // ══ Shared headless LIST SPINE (Phase 64, D-06) — the target-agnostic list-core bridge ══
   // Lifted verbatim from Listbox.rozie's <script> (the monolithic pure-Rozie list logic). This
@@ -2081,6 +2082,10 @@ const Combobox = forwardRef<ComboboxHandle, ComboboxProps>(function Combobox(_pr
       teardownVirtualizer();
     }
   }, [props.virtual]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (_watch3First.current) { _watch3First.current = false; return; }
+    if (props.disabled && !pinned) setIsOpen(false);
+  }, [props.disabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const _rozieExposeRef = useRef({ focus, clear, seedQuery, pinOpen, activeOption, query });
   _rozieExposeRef.current = { focus, clear, seedQuery, pinOpen, activeOption, query };

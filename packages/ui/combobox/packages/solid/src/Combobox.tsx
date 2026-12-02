@@ -517,6 +517,9 @@ export default function Combobox(_props: ComboboxProps): JSX.Element {
       teardownVirtualizer();
     }
   })()), { defer: true }));
+  createEffect(on(() => (() => local.disabled)(), (v) => untrack(() => (() => {
+    if (local.disabled && !pinned()) setIsOpen(false);
+  })()), { defer: true }));
   onMount(() => {
     if (!local.idBase) setAutoId('rozie-combobox-' + nextAutoId());
     syncQueryToValue();

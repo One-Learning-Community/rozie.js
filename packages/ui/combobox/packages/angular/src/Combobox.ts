@@ -722,6 +722,7 @@ export class Combobox {
   private __rozieWatchInitial_0 = true;
   private __rozieWatchInitial_1 = true;
   private __rozieWatchInitial_2 = true;
+  private __rozieWatchInitial_3 = true;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -747,6 +748,9 @@ export class Combobox {
       } else {
         this.teardownVirtualizer();
       }
+    })(); }); });
+    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => {
+      if ((this.disabled() || this.__rozieCvaDisabled()) && !this.pinned()) this.isOpen.set(false);
     })(); }); });
   }
 

@@ -1937,6 +1937,10 @@ $effect(() => { (() => virtual)(); untrack(() => { if (__rozieWatchInitial_2) { 
     teardownVirtualizer();
   }
 })(); }); });
+let __rozieWatchInitial_3 = true;
+$effect(() => { (() => disabled)(); untrack(() => { if (__rozieWatchInitial_3) { __rozieWatchInitial_3 = false; return; } (() => {
+  if (disabled && !pinned) isOpen = false;
+})(); }); });
 
 onMount(() => {
   if (!idBase) autoId = 'rozie-combobox-' + nextAutoId();
