@@ -111,6 +111,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # `changeset status` diffs against the config's baseBranch, as a LOCAL
+      # branch named `main`. A pull_request checkout is a detached merge ref
+      # with only origin/main, so status aborts with "Failed to find where HEAD
+      # diverged from main" (first seen on PR #7). Push runs already have it.
+      - name: Ensure a local main branch
+        run: git show-ref --verify --quiet refs/heads/main || git branch main origin/main
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
