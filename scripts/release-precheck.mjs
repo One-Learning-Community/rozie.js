@@ -110,6 +110,17 @@ const TARBALL_DRIFT_ALLOWLIST = {
 // `continue-on-error` on the CI step.
 const CHANGESET_COVERAGE_ALLOWLIST = {};
 
+// No-major preflight allowlist: a major bump that is MEANT to ship. Keyed
+// `name@newVersion` like the allowlists above, so an entry stops matching once
+// that version is released and any later major needs a fresh entry.
+const DATA_TABLE_1_0 = {
+  reason: 'data-table 1.0 freezes the public API; declared `major` on purpose',
+  ref: '.changeset/data-table-1-0-surface-freeze.md',
+};
+const INTENDED_MAJOR_ALLOWLIST = Object.fromEntries(
+  ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'].map((t) => [`@rozie-ui/data-table-${t}@1.0.0`, DATA_TABLE_1_0]),
+);
+
 // The known-positive this check's --self-test replays against real history
 // (RELEASING.md's "Design facts measured before planning" table).
 const SELF_TEST_HISTORICAL_COMMIT = '592096a75';
@@ -1176,6 +1187,32 @@ function runSelfTest() {
     }
   }
 
+  // 12. A package already past 0.x taking a minor (1.0.0 -> 1.1.0) is not a
+  //     major bump and MUST produce OK. Before this, any newVersion >= 1
+  //     failed, so every release after a 1.0 would have tripped the gate.
+  {
+    const releases = [{ name: '@rozie-ui/data-table-react', type: 'minor', oldVersion: '1.0.0', newVersion: '1.1.0' }];
+    const res = evaluateNoMajorRelease(releases, {});
+    if (res.status === 'OK') {
+      notes.push('no-major (post-1.0 minor): 1.0.0 -> 1.1.0 -> OK');
+    } else {
+      fail('NO-MAJOR-POST-1.0: expected OK for 1.0.0 -> 1.1.0', `got status=${res.status} detail=${res.detail}`);
+    }
+  }
+
+  // 13. An allowlisted major MUST produce OK and name the package; the same
+  //     payload without the entry MUST still FAIL (the allowlist is exact).
+  {
+    const releases = [{ name: '@rozie-ui/demo-react', type: 'major', oldVersion: '0.9.0', newVersion: '1.0.0' }];
+    const allowed = evaluateNoMajorRelease(releases, { '@rozie-ui/demo-react@1.0.0': { reason: 'test', ref: 'test' } });
+    const other = evaluateNoMajorRelease(releases, { '@rozie-ui/demo-react@2.0.0': { reason: 'test', ref: 'test' } });
+    if (allowed.status === 'OK' && allowed.detail.includes('@rozie-ui/demo-react') && other.status === 'FAIL') {
+      notes.push('no-major (allowlist): exact name@version entry -> OK; other version -> FAIL');
+    } else {
+      fail('NO-MAJOR-ALLOWLIST: expected OK when allowlisted and FAIL for a different version', `got ${allowed.status} / ${other.status}`);
+    }
+  }
+
   if (failures.length) {
     console.error('release-precheck --self-test: FAILED');
     for (const f of failures) console.error(`  - ${f}`);
@@ -1188,7 +1225,7 @@ function runSelfTest() {
 
 // ---------------------------------------------------------------------------
 // NO-MAJOR PREFLIGHT — repo-wide check (Task 2, quick 260904-6ix). A pending
-// changesets wave would land something outside 0.x, most likely because
+// changesets wave would bump a major version by accident, most likely because
 // `___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH.
 // onlyUpdatePeerDependentsWhenOutOfRange: true` promotes a peer dependent to
 // MAJOR when the dependency's new version falls outside the dependent's
@@ -1214,33 +1251,41 @@ function runSelfTest() {
 // emits one entry per publishable package INCLUDING no-ops (226 entries for
 // a 98-package wave observed 2026-09-04). Every downstream count, list, and
 // message derives from the filtered array only.
-function evaluateNoMajorRelease(releases) {
+function evaluateNoMajorRelease(releases, allowlist = INTENDED_MAJOR_ALLOWLIST) {
   const pending = (releases || []).filter((r) => r.type !== 'none');
   if (pending.length === 0) {
     return { status: 'OK', detail: 'no pending releases' };
   }
+  const majorOf = (v) => (v ? parseInt(String(v).split('.')[0], 10) : NaN);
   const majors = [];
+  const intended = [];
   for (const rel of pending) {
     // Field names confirmed against a real synthetic changeset (not
     // assumed): `changeset status --output` emits { name, type, oldVersion,
     // newVersion, changesets } per release entry.
-    const nextVersion = rel.newVersion;
-    const majorNum = nextVersion ? parseInt(String(nextVersion).split('.')[0], 10) : NaN;
-    if (Number.isFinite(majorNum) && majorNum > 0) {
-      majors.push(`${rel.name}: ${rel.oldVersion ?? '?'} -> ${nextVersion}`);
-    }
+    // A release is a major bump when its major number goes UP (0.9.3 -> 1.0.0).
+    // A release that is already past 0.x (1.0.0 -> 1.1.0) is not.
+    const nextMajor = majorOf(rel.newVersion);
+    const prevMajor = majorOf(rel.oldVersion);
+    const bumped = Number.isFinite(prevMajor) ? nextMajor > prevMajor : nextMajor > 0;
+    if (!Number.isFinite(nextMajor) || !bumped) continue;
+    const line = `${rel.name}: ${rel.oldVersion ?? '?'} -> ${rel.newVersion}`;
+    if (allowlist[`${rel.name}@${rel.newVersion}`]) intended.push(line);
+    else majors.push(line);
   }
   if (majors.length) {
     return {
       status: 'FAIL',
       detail:
-        `pending release lands outside 0.x: ${majors.join('; ')} — ` +
+        `pending release bumps a major version: ${majors.join('; ')} — ` +
         'onlyUpdatePeerDependentsWhenOutOfRange promotes a peer dependent to MAJOR when the ' +
         "dependency's new version falls outside the dependent's declared peer range; the fix is " +
-        'usually to widen the peer range in the same wave, not to accept the major',
+        'usually to widen the peer range in the same wave, not to accept the major. A major that ' +
+        'is meant to ship goes in INTENDED_MAJOR_ALLOWLIST',
     };
   }
-  return { status: 'OK', detail: `${pending.length} pending release(s), all within 0.x` };
+  const allowed = intended.length ? `; ${intended.length} allowlisted major(s): ${intended.join('; ')}` : '';
+  return { status: 'OK', detail: `${pending.length} pending release(s), no unintended major bump${allowed}` };
 }
 
 function checkNoMajorRelease() {

@@ -42,8 +42,8 @@ name: Changeset Guard
 # `pnpm release:ready` adds two registry-free gates on top of the two above:
 # changeset coverage (check g — a publishable, non-ignored package's shipped
 # files drifted since its own last version-bump commit with no pending
-# changeset naming it) and the no-major preflight (a pending wave would land
-# something outside 0.x). `release-precheck.mjs --self-test` proves neither
+# changeset naming it) and the no-major preflight (a pending wave would bump
+# a major version by accident). `release-precheck.mjs --self-test` proves neither
 # check can go vacuous — a gate that silently stops working is worth nothing,
 # so the proof runs as its own blocking step alongside the gate it proves.
 #
