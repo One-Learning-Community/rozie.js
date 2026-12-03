@@ -1,5 +1,12 @@
 # @rozie-ui/otp-vue
 
+## 0.1.13
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-vue@0.11.0
+
 ## 0.1.12
 
 ### Patch Changes

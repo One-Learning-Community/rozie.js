@@ -1,5 +1,12 @@
 # @rozie-ui/rete-solid
 
+## 0.3.12
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-solid@0.11.0
+
 ## 0.3.11
 
 ### Patch Changes

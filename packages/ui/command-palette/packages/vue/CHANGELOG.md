@@ -1,5 +1,12 @@
 # @rozie-ui/command-palette-vue
 
+## 0.5.5
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-vue@0.11.0
+
 ## 0.5.4
 
 ### Patch Changes

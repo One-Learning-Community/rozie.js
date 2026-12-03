@@ -1,5 +1,12 @@
 # @rozie-ui/select-vue
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-vue@0.11.0
+
 ## 0.1.3
 
 ### Patch Changes

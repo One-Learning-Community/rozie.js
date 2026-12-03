@@ -1,5 +1,12 @@
 # @rozie-ui/popover-lit
 
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.3.4
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @rozie-ui/toast-svelte
 
+## 0.4.3
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-svelte@0.11.0
+
 ## 0.4.2
 
 ### Patch Changes

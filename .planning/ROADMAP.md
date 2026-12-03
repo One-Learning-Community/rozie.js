@@ -3431,3 +3431,16 @@ Plans:
 - **No PNG baselines on the new specs** (88-03, 88-05) — both new specs are DOM-assertion only. A screenshot cannot distinguish a correct distribution from a coincidentally identical fallback render.
 - **Linux-rendered VR baselines** (88-03, 88-05, 88-09) — any PNG work runs through the containerized runner; a macOS baseline fails every CI cell.
 - **Two release waves, human-gated** (88-02, 88-09) — the `@rozie/*` toolchain patch publishes before the `@rozie-ui/data-table` 0.4.0 ×6 leaf wave. Both release checkpoints are `gate="blocking-human"`, so an unattended run cannot publish.
+
+### Phase 89: Typed-surface Phase 2 — tsType on props across all six targets
+
+**Goal:** A `<props>` entry can carry `tsType: '<TS type>'` that narrows the emitted static prop type (and a model prop's change handler) on all six targets while the runtime `type:` keeps driving behaviour, so `@rozie-ui/data-table` 1.0 can ship literal-union enum props, table-core-typed state slices, a `DataTableColumnConfig` for `columns`, and real callback signatures. Prerequisite for data-table 1.0 (`.planning/audits/261111-data-table-1.0-PLAN.md`, Wave 3a).
+**Sources:** spec `docs/superpowers/specs/2026-09-29-typed-public-surface-design.md` §3.5; spike `.planning/spikes/021-tstype-props/README.md` (file list, per-target emission table, breakdown: core IR/parse/shared printer/manifest/ROZ026 → React+Solid → Vue+Svelte → Angular+Lit → tooling/docs → data-table adoption).
+**Locked decisions (2026-11-11):** Vue Boolean guard prints `true | (T)`; a Boolean runtime `type:` with a `tsType` that cannot be `true` is a compile ERROR; React inline (`any`) and `.d.ts` (`unknown`) fallback types made to agree in a separate commit; components without `tsType` compile byte-identically; row positions stay `any` (keeps a later `DataTable<Row = any>` additive). Data-table adoption: Column `editor` closed union; `expanded`/`grouping` defaults `{}`/`[]`; slice types come from table-core 9 (the 9 migration lands first or together — see spike 020).
+**Requirements**: TBD
+**Depends on:** none (independent of Phase 88)
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 89 to break down)

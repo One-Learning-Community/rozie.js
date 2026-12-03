@@ -1,5 +1,12 @@
 # @rozie-ui/command-palette-solid
 
+## 0.5.5
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-solid@0.11.0
+
 ## 0.5.4
 
 ### Patch Changes

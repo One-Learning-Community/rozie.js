@@ -1,5 +1,13 @@
 # @rozie-ui/combobox-solid
 
+## 0.8.4
+
+### Patch Changes
+
+- 77e41d0: A disabled Combobox no longer accepts a selection from its popup. Disabling closes an open popup; a popup pinned open with `pinOpen(true)` is hidden instead and comes back when the Combobox is enabled again.
+- Updated dependencies [affd555]
+  - @rozie/runtime-solid@0.11.0
+
 ## 0.8.3
 
 ### Patch Changes

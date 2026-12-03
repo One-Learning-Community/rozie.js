@@ -1,5 +1,12 @@
 # @rozie-ui/dialog-lit
 
+## 0.2.7
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.2.6
 
 ### Patch Changes

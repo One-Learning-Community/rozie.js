@@ -1,5 +1,13 @@
 # @rozie-ui/sortable-list-react
 
+## 0.3.2
+
+### Patch Changes
+
+- 4652f93: The `.d.ts` / `.d.rozie.ts` sidecars now type `Array` props as `any[]` and `Object` props as `Record<string, any>`, matching the compiled component (they said `unknown[]` / `Record<string, unknown>`). Types only.
+- Updated dependencies [affd555]
+  - @rozie/runtime-react@0.11.0
+
 ## 0.3.1
 
 ### Patch Changes

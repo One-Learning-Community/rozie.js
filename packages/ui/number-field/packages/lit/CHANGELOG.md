@@ -1,5 +1,12 @@
 # @rozie-ui/number-field-lit
 
+## 0.1.9
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.1.8
 
 ### Patch Changes

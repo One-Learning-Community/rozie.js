@@ -1,5 +1,13 @@
 # @rozie-ui/dialog-vue
 
+## 0.2.7
+
+### Patch Changes
+
+- b4481d7: `web-types.json` now reports the package's own version. The 0.2.6 release shipped it still saying 0.2.5, which IDEs show in the component's details.
+- Updated dependencies [affd555]
+  - @rozie/runtime-vue@0.11.0
+
 ## 0.2.6
 
 ### Patch Changes

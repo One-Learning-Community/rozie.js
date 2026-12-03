@@ -1,5 +1,12 @@
 # @rozie-ui/resizable-svelte
 
+## 0.1.9
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-svelte@0.11.0
+
 ## 0.1.8
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @rozie-ui/resizable-lit
 
+## 0.1.10
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.1.9
 
 ### Patch Changes

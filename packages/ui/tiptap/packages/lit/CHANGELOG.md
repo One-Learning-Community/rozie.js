@@ -1,5 +1,12 @@
 # @rozie-ui/tiptap-lit
 
+## 0.5.7
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.5.6
 
 ### Patch Changes

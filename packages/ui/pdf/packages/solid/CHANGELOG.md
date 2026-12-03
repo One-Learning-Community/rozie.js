@@ -1,5 +1,12 @@
 # @rozie-ui/pdf-solid
 
+## 0.2.16
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-solid@0.11.0
+
 ## 0.2.15
 
 ### Patch Changes

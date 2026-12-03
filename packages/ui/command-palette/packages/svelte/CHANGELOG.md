@@ -1,5 +1,12 @@
 # @rozie-ui/command-palette-svelte
 
+## 0.5.4
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-svelte@0.11.0
+
 ## 0.5.3
 
 ### Patch Changes

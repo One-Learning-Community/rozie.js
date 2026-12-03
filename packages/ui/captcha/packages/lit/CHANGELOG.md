@@ -1,5 +1,12 @@
 # @rozie-ui/captcha-lit
 
+## 0.1.17
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.1.16
 
 ### Patch Changes

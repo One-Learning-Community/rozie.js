@@ -1,5 +1,13 @@
 # @rozie-ui/flatpickr-react
 
+## 0.1.16
+
+### Patch Changes
+
+- 4652f93: The `.d.ts` / `.d.rozie.ts` sidecars now type `Array` props as `any[]` and `Object` props as `Record<string, any>`, matching the compiled component (they said `unknown[]` / `Record<string, unknown>`). Types only.
+- Updated dependencies [affd555]
+  - @rozie/runtime-react@0.11.0
+
 ## 0.1.15
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @rozie-ui/embla-lit
 
+## 0.1.19
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.1.18
 
 ### Patch Changes

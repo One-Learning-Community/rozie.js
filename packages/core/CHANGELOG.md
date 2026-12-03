@@ -1,5 +1,58 @@
 # @rozie/core
 
+## 0.11.0
+
+### Minor Changes
+
+- 7c26db9: Authors can add `tsType:` to a `<props>` entry to narrow a constructor-typed prop in place, keeping the runtime `type:`:
+
+  ```rozie
+  selectionMode: { type: String, tsType: "'none' | 'single' | 'multiple'", default: 'none' },
+  ```
+
+  The value is a string literal holding one TypeScript type (names from `<types>`, DOM/lib types and TS built-ins resolve). Every target prints it where it printed the loose constructor type: React and Solid props interfaces and React's `.d.ts`, Vue `defineProps<…>` / `defineModel<T>`, Svelte `Props`, Angular `input<T>()`, and the Lit field, accessor and controllable generic. The Lit `.d.rozie.ts` sidecar now also declares every prop on the element class, so `document.querySelector('rozie-x')!.prop = …` is typed. A model prop's change handler carries the same type on every target: React/Solid `onXChange`, Vue `update:x`, Svelte's synthesized `on<x>change` (for a model re-exposed through a child `bind:`), Angular `xChange = output<T>()`, Lit `CustomEvent<T>`. Lit now emits its typed event map and `addEventListener` overloads when any model prop has a `tsType` (previously only with `<emits>`). The component manifest carries `props[].tsType`, and the Vue web-types and Lit custom-elements sidecars and the language server use it.
+  - `default: null` still widens with `| null` on top of the `tsType`, handlers included, unless the `tsType` already admits `null`.
+  - New diagnostics: ROZ026 (warning) when the `tsType` visibly contradicts the runtime `type:`, ROZ027 (error) when `type:` includes `Boolean` but the `tsType` cannot be `true`. ROZ022 now also covers a `tsType` that is not one valid TypeScript type.
+  - When `type:` includes `Boolean`, Vue prints `true | (T)` so `@vue/compiler-sfc` keeps Boolean casting and a bare attribute still means `true`.
+  - Angular strict templates: a bare boolean attribute (`<rozie-grid virtual>`) on a prop whose `tsType` narrows a Boolean union type-checks as `""` and is rejected. Use `[virtual]="true"`. This is documented behaviour; no `booleanAttribute` transform is added.
+  - The Lit `@property` token and attribute converter are unchanged. A Lit `default: null` model prop's `<prop>-change` event detail is now `T | null`, matching its accessor and the other targets.
+  - `.d.rozie.ts` sidecars (CLI/unplugin) make a prop with no default that is not `model: true` required, not optional; the Lit sidecar's element class adds `| null` to a `Function` prop with no default (Lit initialises it to `null`).
+  - Vue caveat: `@vue/compiler-sfc` derives the runtime prop check from the printed type, so the `tsType` union's member order decides Boolean casting (`type: [String, Boolean]` with `tsType: "boolean | 'x'"` makes a bare attribute `true` instead of `''`). Order the `tsType` union to match `type:`.
+  - Solid and Angular bind one local before a guard on a `tsType` model prop (including a discriminant check such as `$model.sel.kind === 'one'`), so a discriminated-union `tsType` narrows in the emitted body.
+
+  Types only, apart from the Vue caveat above. Components that do not use `tsType` compile byte-identically.
+
+### Patch Changes
+
+- 652573b: Angular: the published `.d.ts` now keeps `undefined` and `null` in input, output and model types. When a library compiled the output without `strictNullChecks` (the @rozie-ui Angular leaves do), TypeScript printed each inferred field type with `null` and `undefined` erased: an optional input `input<T | undefined>()` was published as `InputSignal<T>`, a `default: null` prop as `InputSignal<T>`, and a two-way prop's bound input as `InputSignal<T>`.
+
+  **Who is affected:** Angular consumers using `strictTemplates` (the Angular CLI default). Binding `undefined` to an optional input (`[pagination]="maybePage"`) or `null` to a `default: null` input was rejected, and an `xChange` handler for a `default: null` model prop was typed without `null`. Reading an input inside a component built from these types could also skip a needed null check.
+
+  No runtime change. Each emitted input, output and model field now carries an explicit type annotation, which TypeScript copies into the `.d.ts` as written.
+
+  Before: `rowCount: InputSignal<number>`, `__rozieModelIn_pagination: InputSignal<PaginationState>`.
+
+  After: `rowCount: InputSignal<number | null>`, `__rozieModelIn_pagination: InputSignal<PaginationState | undefined>`.
+
+- 86f7c3e: CLI/unplugin-emitted Angular `.d.rozie.ts` sidecars: class members for props with `default: null` now include `| null`, matching the component's inputs. Published `@rozie-ui/*-angular` packages ship ngtsc-generated `.d.ts` and are unaffected. Types only.
+- 9c0f451: Angular: an inline template `$refs.X.method()` call now reads the component's ref instead of the template variable. It emits `this.X()!` (DOM refs: `this.X()!.nativeElement`).
+
+  **Why:** every `ref="X"` is emitted both as a `#X` template variable and as an `X = viewChild(...)` class member. Inside an Angular template the variable shadows the member, so `X()` called the child instance or the DOM element and threw `X is not a function`.
+
+  **Who is affected:** Angular components with a `$refs.X.method()` call in a template expression (an event handler, a binding, an `r-if`) where `#X` is in scope. `<script>` reads were already correct, and the other five targets are unchanged.
+
+  A template member access on a DOM ref whose element is not rendered now throws. `foo()?.nativeElement.focus()` used to short-circuit to a silent no-op; the emitted `this.foo()!.nativeElement.focus()` throws a `TypeError`. React, Vue and the Angular `<script>` path already threw here. Guard the call (`r-if`, or a check in a `<script>` method) if the element can be absent.
+
+  Before: `(click)="api().pinColumn('amount', 'end')"` threw at click time.
+
+  After: `(click)="this.api()!.pinColumn('amount', 'end')"` calls the component's `viewChild`.
+
+- 4652f93: The `.d.ts` / `.d.rozie.ts` sidecars now type `Array` props as `any[]` and `Object` props as `Record<string, any>`, matching the compiled component (they said `unknown[]` / `Record<string, unknown>`). Types only.
+- affd555: Three React fixes:
+  - `$emit` now calls the consumer's current handler. A `<script>` `$emit`, or an inline `$emit` in a `<listeners>` entry, read the handler prop from the render that created the calling function, so a function that outlives its render (handed to a third-party library from `$watch` or `$onMount`, or a document listener subscribed once) kept calling an old handler: a handler added or replaced after mount was never called, and an inline consumer arrow saw stale state. The other five targets already called the current handler. `$emit('x', …)` now reads `onX` through a ref updated on every render.
+  - A static `key="x"` attribute is kept, on a component and on a native element. It was dropped from the React output. A bound `:key="'x'"` already worked on a component; on a native element outside an `r-for`, React output still drops a bound `:key` (unchanged by this release), so use a static `key` there.
+  - The branches of an `r-if` / `r-else-if` / `r-else` chain (and of an `r-match`) remount when they switch. When two branches rendered the same component or the same native tag, React reused one instance across the switch, so it carried over: a component's state (two `<DataTable>` branches shared one table, with its page, sort, filter and selection), and for native elements the DOM node itself — an `<input>` kept its typed value and focus, and a CSS transition or animation did not restart. The other five targets remount. Such branches now get distinct keys (`rozie-if-<chain>-<branch>`), unless the author gave a `key`; inside an unkeyed `r-for` the key also carries the row index, so a switch in one row remounts only that row. A lone `r-if`, and chains whose branches are different tags, are unchanged. Hand-written React JSX (`cond ? <X /> : <X />`) still shares one instance by React's rules; give each a different `key`.
+
 ## 0.10.3
 
 ### Patch Changes

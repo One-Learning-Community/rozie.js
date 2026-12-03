@@ -1,5 +1,12 @@
 # @rozie-ui/slider-vue
 
+## 0.1.9
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-vue@0.11.0
+
 ## 0.1.8
 
 ### Patch Changes

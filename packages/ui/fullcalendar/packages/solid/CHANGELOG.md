@@ -1,5 +1,12 @@
 # @rozie-ui/fullcalendar-solid
 
+## 0.2.5
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-solid@0.11.0
+
 ## 0.2.4
 
 ### Patch Changes

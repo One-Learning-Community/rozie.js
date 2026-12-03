@@ -1,5 +1,12 @@
 # @rozie-ui/command-palette-lit
 
+## 0.5.5
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.5.4
 
 ### Patch Changes

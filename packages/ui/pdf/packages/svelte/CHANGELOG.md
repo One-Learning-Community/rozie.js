@@ -1,5 +1,12 @@
 # @rozie-ui/pdf-svelte
 
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-svelte@0.11.0
+
 ## 0.3.3
 
 ### Patch Changes

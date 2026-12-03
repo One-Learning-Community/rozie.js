@@ -1,5 +1,12 @@
 # @rozie-ui/rete-vue
 
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-vue@0.11.0
+
 ## 0.3.6
 
 ### Patch Changes

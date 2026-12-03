@@ -1,5 +1,12 @@
 # @rozie-ui/chartjs-lit
 
+## 0.1.16
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.1.15
 
 ### Patch Changes

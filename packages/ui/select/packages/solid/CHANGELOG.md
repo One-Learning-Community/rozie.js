@@ -1,5 +1,12 @@
 # @rozie-ui/select-solid
 
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-solid@0.11.0
+
 ## 0.1.2
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @rozie-ui/combobox-react
 
+## 0.8.6
+
+### Patch Changes
+
+- 77e41d0: A disabled Combobox no longer accepts a selection from its popup. Disabling closes an open popup; a popup pinned open with `pinOpen(true)` is hidden instead and comes back when the Combobox is enabled again.
+- 4652f93: The `.d.ts` / `.d.rozie.ts` sidecars now type `Array` props as `any[]` and `Object` props as `Record<string, any>`, matching the compiled component (they said `unknown[]` / `Record<string, unknown>`). Types only.
+- d964275: Regenerated with the React compiler fixes. The component now always calls your current event handler: before, a handler prop (`onChange`, `onSelect`, `onReady`, …) added or replaced after mount could be skipped in favor of an earlier one when the event came from a callback registered at mount (an engine or library event, a timer, a document listener), and an inline arrow function that reads your state could see old state. No code change is needed. In `@rozie-ui/command-palette-react` and `@rozie-ui/select-react`, elements that switch between two same-tag variants (the loading / error panels, the selected-label / placeholder span) are now separate elements, so each variant mounts fresh.
+- Updated dependencies [affd555]
+  - @rozie/runtime-react@0.11.0
+
 ## 0.8.5
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @rozie-ui/cropper-lit
 
+## 0.1.14
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-lit@0.11.0
+
 ## 0.1.13
 
 ### Patch Changes

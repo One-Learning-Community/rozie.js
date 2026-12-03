@@ -1,5 +1,12 @@
 # @rozie-ui/cropper-svelte
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [affd555]
+  - @rozie/runtime-svelte@0.11.0
+
 ## 0.2.3
 
 ### Patch Changes
