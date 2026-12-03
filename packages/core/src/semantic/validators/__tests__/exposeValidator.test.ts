@@ -392,5 +392,5 @@ describe('$expose ROZ121 — compile-level + repo-wide sweep (Quick 260601-jsy)'
     // packages building+testing in parallel the sweep was observed at ~67s on a
     // loaded machine (it completes in ~7s in isolation) — still a pure
     // CPU-starvation deadline, not an assertion of speed.
-  }, 120_000);
+  }, 300_000); // whole-corpus compile: ~30s alone, >120s beside the full suite on CI
 });

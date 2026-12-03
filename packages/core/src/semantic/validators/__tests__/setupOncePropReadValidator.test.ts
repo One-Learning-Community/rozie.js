@@ -246,7 +246,7 @@ describe('setupOncePropReadValidator — repo-wide sweep', () => {
     expect(collectRozieFiles(path.join(repoRoot, 'packages/ui')).length).toBeGreaterThan(0);
     const offenders = offendersIn(['packages/ui']);
     expect(offenders, `setup-once $props/$model read in shipped code: ${offenders.join(', ')}`).toEqual([]);
-  }, 120_000);
+  }, 300_000); // whole-corpus compile: ~30s alone, >120s beside the full suite on CI
 
   it('SWEEP: the whole repo produces exactly the three enumerated fixture sites', () => {
     // These are deliberate compile-shape TEST FIXTURES — the dist-parity
@@ -261,5 +261,5 @@ describe('setupOncePropReadValidator — repo-wide sweep', () => {
       'examples/PartialInlineHostF.rozie $props.base',
       'tests/regressions/fixtures/260712-ig6-solid-null-widened-prop/input.rozie $props.label',
     ]);
-  }, 120_000);
+  }, 300_000); // whole-corpus compile: ~30s alone, >120s beside the full suite on CI
 });

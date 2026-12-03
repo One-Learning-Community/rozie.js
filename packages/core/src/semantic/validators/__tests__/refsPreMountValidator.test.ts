@@ -305,5 +305,5 @@ describe('refsPreMountValidator — repo-wide sweep (ZERO ROZ123)', () => {
     // observed at ~64s on a loaded machine (~7s in isolation) — pure
     // CPU-starvation headroom, not a speed assertion; the offenders check is
     // unchanged and still fails on any real latent ROZ123.
-  }, 120_000);
+  }, 300_000); // whole-corpus compile: ~30s alone, >120s beside the full suite on CI
 });

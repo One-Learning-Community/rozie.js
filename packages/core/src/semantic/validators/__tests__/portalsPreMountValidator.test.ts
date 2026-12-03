@@ -304,5 +304,5 @@ describe('portalsPreMountValidator — repo-wide sweep (ZERO ROZ149)', () => {
     // 120s deadline: matches the refsPreMountValidator sweep's rationale —
     // analyzeAST now runs one more validator per .rozie, and a full cold
     // `turbo run test` sweep races past the 5s default under CPU starvation.
-  }, 120_000);
+  }, 300_000); // whole-corpus compile: ~30s alone, >120s beside the full suite on CI
 });
