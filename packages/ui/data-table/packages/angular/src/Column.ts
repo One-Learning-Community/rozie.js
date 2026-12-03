@@ -42,7 +42,7 @@ export class Column {
    */
   filterable: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
-   * Initial pin side: `''` (unpinned) | `'start'` | `'end'`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Applied once as the table's starting `columnPinning` state, so `getIsPinned()` reports it and the column joins the matching sticky rail — which also reorders it, since visible cells are ordered `[start-pinned, center, end-pinned]`. Ignored if the consumer has already pinned something; an interactive unpin is never re-applied. The pre-1.0 `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0.
+   * Initial pin side: `''` (unpinned) | `'start'` | `'end'`. Start and end are logical edges: under `dir="rtl"` the start rail is on the right. Applied once as the table's starting `columnPinning` state, so `getIsPinned()` reports it and the column joins the matching sticky rail — which also reorders it, since visible cells are ordered `[start-pinned, center, end-pinned]`. Ignored if the consumer has already pinned something; an interactive unpin is never re-applied. The older `'left'` / `'right'` are still accepted (as `'start'` / `'end'`) with a development-build deprecation warning, and stop working in 2.0.
    */
   pinned: import('@angular/core').InputSignal<DataTableColumnPinInput> = input<DataTableColumnPinInput>('');
   /**

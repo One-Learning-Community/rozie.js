@@ -1,5 +1,5 @@
 // Logical column pinning (table-core 9): a column pins to the inline `'start'` or `'end'` edge,
-// which flips with the writing direction. The pre-1.0 physical names `'left'` / `'right'` are
+// which flips with the writing direction. The older physical names `'left'` / `'right'` are
 // still accepted as INPUT (`pinned`, `pinColumn`, a bound `columnPinning` object) and mapped
 // to `'start'` / `'end'` with one dev-only warning per table instance. Removed in 2.0.
 import { isProductionEnv } from './columnDefUtils'

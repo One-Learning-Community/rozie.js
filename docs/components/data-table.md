@@ -41,7 +41,7 @@ Each package carries **three required peers** besides its framework peer (`react
 npm i @rozie-ui/data-table-react @tanstack/table-core@^9.3 @tanstack/virtual-core @rozie-ui/popover-react
 ```
 
-data-table 1.0 requires `@tanstack/table-core` 9. If you are on table-core 8, stay on `@rozie-ui/data-table@0.9`. See [Migrating to 1.0](/components/data-table-migrating-to-1.0#table-core-9-is-required) for the module-format notes.
+data-table 0.10 requires `@tanstack/table-core` 9. If you are on table-core 8, stay on `@rozie-ui/data-table@0.9`. See [Migrating to 0.10](/components/data-table-migrating-to-1.0#table-core-9-is-required) for the module-format notes.
 
 Each leaf imports **only** `@tanstack/table-core`, never a `@tanstack/<framework>-table` adapter; the single-core, no-adapter design is the whole point of the family.
 
@@ -60,7 +60,7 @@ This page is the front door. Each concept below has its own page — start at **
 - [**Editing**](/components/data-table-editing) — editable cells and full-row edit, four built-in editor types (`text` / `number` / `select` / `checkbox`) plus `editor="custom"`, validation, and the `#editor` slot + drop-in editor components.
 - [**Grid mode & keyboard**](/components/data-table-grid-mode) — the opt-in WAI-ARIA grid pattern (`role="grid"`, roving tab-stop, 2-D arrow-key navigation, cell range selection) and the accessibility contract.
 - [**API reference**](/components/data-table-api) — the dense Props / Models / Events / Imperative handle / Slots tables.
-- [**Migrating to 1.0**](/components/data-table-migrating-to-1.0) — every breaking change in the 1.0 surface freeze, with before/after code.
+- [**Migrating to 0.10**](/components/data-table-migrating-to-1.0) — every breaking change in the 0.10 surface freeze, with before/after code.
 - [**Theming**](/components/data-table-theming) — the `--rozie-data-table-*` CSS custom properties and the shadcn / Material 3 / Bootstrap 5 design-system bridges.
 - [**Comparison**](/components/data-table-comparison) — how `@rozie-ui/data-table` stacks up against TanStack Table, AG Grid, PrimeVue, Material, and the per-framework grids.
 - [**Per-framework usage code**](/components/data-table-usage) — the idiomatic consumption snippet for each of the six targets.

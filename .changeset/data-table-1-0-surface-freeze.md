@@ -1,13 +1,13 @@
 ---
-"@rozie-ui/data-table-react": major
-"@rozie-ui/data-table-vue": major
-"@rozie-ui/data-table-svelte": major
-"@rozie-ui/data-table-angular": major
-"@rozie-ui/data-table-solid": major
-"@rozie-ui/data-table-lit": major
+"@rozie-ui/data-table-react": minor
+"@rozie-ui/data-table-vue": minor
+"@rozie-ui/data-table-svelte": minor
+"@rozie-ui/data-table-angular": minor
+"@rozie-ui/data-table-solid": minor
+"@rozie-ui/data-table-lit": minor
 ---
 
-data-table 1.0 freezes the public API. This release contains breaking changes; see the [migration guide](https://one-learning-community.github.io/rozie.js/components/data-table-migrating-to-1.0).
+data-table 0.10 freezes the public API ahead of 1.0. This release contains breaking changes; see the [migration guide](https://one-learning-community.github.io/rozie.js/components/data-table-migrating-to-1.0).
 
 #### Breaking changes
 

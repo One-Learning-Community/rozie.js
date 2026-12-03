@@ -113,13 +113,10 @@ const CHANGESET_COVERAGE_ALLOWLIST = {};
 // No-major preflight allowlist: a major bump that is MEANT to ship. Keyed
 // `name@newVersion` like the allowlists above, so an entry stops matching once
 // that version is released and any later major needs a fresh entry.
-const DATA_TABLE_1_0 = {
-  reason: 'data-table 1.0 freezes the public API; declared `major` on purpose',
-  ref: '.changeset/data-table-1-0-surface-freeze.md',
-};
-const INTENDED_MAJOR_ALLOWLIST = Object.fromEntries(
-  ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'].map((t) => [`@rozie-ui/data-table-${t}@1.0.0`, DATA_TABLE_1_0]),
-);
+// Empty between majors. Add an entry like
+//   '@rozie-ui/data-table-react@1.0.0': { reason: '...', ref: '.changeset/<file>.md' },
+// when a major is meant to ship.
+const INTENDED_MAJOR_ALLOWLIST = {};
 
 // The known-positive this check's --self-test replays against real history
 // (RELEASING.md's "Design facts measured before planning" table).

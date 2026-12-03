@@ -1,10 +1,10 @@
 ---
-title: Migrating to 1.0
+title: Migrating to 0.10
 ---
 
-# Migrating to 1.0
+# Migrating to 0.10
 
-`@rozie-ui/data-table` 1.0 freezes the public API. Some props, events, and slots were renamed or reshaped on the way there. This page lists every change and what to do about it.
+`@rozie-ui/data-table` 0.10 freezes the public API ahead of 1.0. Some props, events, and slots were renamed or reshaped on the way there. This page lists every change and what to do about it.
 
 Each entry shows the Vue-template form and the React form, plus the per-target event names where they differ.
 
@@ -200,7 +200,7 @@ defs.find((d) => d.id === 'amount').aggregationFn // { aggregate: ({ columnId, r
 
 ### Every public row index is absolute
 
-**What changed.** `editCell`, `editRow`, the `row-activate` event's `index`, `getSelectedRange()` and the `range-change` event now all use the **absolute row index**: the row's position after sorting, filtering, grouping and expansion, before pagination. This is the index `focusCell` and `getActiveCell` already used. Before 1.0 these five used the row's position on the current page. See [Row indices](/components/data-table-api#row-indices).
+**What changed.** `editCell`, `editRow`, the `row-activate` event's `index`, `getSelectedRange()` and the `range-change` event now all use the **absolute row index**: the row's position after sorting, filtering, grouping and expansion, before pagination. This is the index `focusCell` and `getActiveCell` already used. Before 0.10 these five used the row's position on the current page. See [Row indices](/components/data-table-api#row-indices).
 
 **Why.** The two sets of APIs disagreed on page 2 and later, so passing an index from one to the other hit the wrong row.
 
