@@ -545,6 +545,7 @@
 @swc/counter
 @swc/helpers
 @swc/types
+@tanstack/store
 @tanstack/table-core
 @tanstack/virtual-core
 @testing-library/dom
