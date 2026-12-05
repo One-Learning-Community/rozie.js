@@ -176,3 +176,76 @@ for (const target of TARGETS) {
     }
   });
 }
+
+/**
+ * Quick 261205-8kw — map-prefixed pointer emits.
+ *
+ * MapLibre's pointer emits (click, dblclick, contextmenu, mousemove, mouseenter,
+ * mouseleave) were renamed mapClick / mapDblclick / ... because a same-named emit
+ * collides with the NATIVE DOM event that bubbles out of the map canvas: an
+ * Angular host `(click)` binds the component OUTPUT *and* the native listener, and
+ * Lit's component listener unwraps `CustomEvent.detail`, so a native click hands
+ * the consumer `MouseEvent.detail` (the click count) instead of the map payload.
+ *
+ * `MapLibreDemo` carries a native-named `@click` probe AND a `@map-click` probe on
+ * `<MapLibre>`. One click on the canvas must fire map-click EXACTLY ONCE with the
+ * structured payload, and the native-named listener must never receive the map
+ * payload (readout-click-payload stays 0). Red against the unrenamed source:
+ * readout-mapclick stays 0 and readout-click-payload is 1; clickCalls is 2 on
+ * Angular + Lit (map output plus native click) and 1 elsewhere.
+ */
+for (const target of TARGETS) {
+  const built = existsSync(
+    resolve(__dirname, `../dist/${target}/host/entry.${target}.html`),
+  );
+  const runner = !built || KNOWN_FAILING.has(target) ? test.fixme : test;
+  runner(`maplibre-map [${target}]: map pointer events are map-prefixed — mapClick fires once with the payload, a native-named click listener never gets it`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=MapLibre&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+
+    const canvas = page.locator('.maplibregl-canvas').first();
+    await expect(canvas).toBeVisible({ timeout: 15_000 });
+
+    // Readiness: the 3 marker pins mounted, so the map + wrapper are fully live.
+    await expect
+      .poll(async () => await page.locator('.rozie-demo-pin').count(), {
+        timeout: 10_000,
+        intervals: [200, 400, 800, 1600],
+      })
+      .toBe(3);
+
+    const mapClick = mount.getByTestId('readout-mapclick');
+    const clickPayload = mount.getByTestId('readout-click-payload');
+    const clickCalls = mount.getByTestId('readout-click-calls');
+    const mapClickLng = mount.getByTestId('readout-mapclick-lng');
+    await expect(mapClick).toHaveText('0');
+    await expect(clickPayload).toHaveText('0');
+
+    // Top-left canvas corner: clear of the markers (near centre) and both
+    // controls (top-right). Map centre is lng -77 at bearing 0, so lng < -77.
+    await canvas.click({ position: { x: 30, y: 30 } });
+
+    // Soft assertions so a red run reports every readout, not just the first.
+    await expect
+      .soft(mapClick, 'map-click fired with the structured payload')
+      .toHaveText('1', { timeout: 5_000 });
+    await page.waitForTimeout(750);
+    await expect.soft(mapClick, 'map-click fired exactly once').toHaveText('1');
+    await expect
+      .soft(clickPayload, 'native-named click listener never got the map payload')
+      .toHaveText('0');
+    const lng = Number((await mapClickLng.textContent())?.trim());
+    expect.soft(Number.isFinite(lng), 'payload lngLat.lng is a finite number').toBe(true);
+    expect.soft(lng, 'top-left click is west of the map centre').toBeLessThan(-77);
+
+    console.log(
+      `[map-pointer-probe] ${target}: mapClick=${(await mapClick.textContent())?.trim()} ` +
+        `clickPayload=${(await clickPayload.textContent())?.trim()} ` +
+        `clickCalls=${(await clickCalls.textContent())?.trim()} ` +
+        `mapClickLng=${(await mapClickLng.textContent())?.trim()}`,
+    );
+  });
+}

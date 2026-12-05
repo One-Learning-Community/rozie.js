@@ -20,6 +20,10 @@
     - <template #control> fills the MOUNT-ONCE custom-control portal with a
       framework-native button (a zoom-in via the $expose handle), proving the
       mount-once control portal.
+    - Pointer-emit probe (quick 261205-8kw): <MapLibre> carries BOTH a native-named
+      @click listener and a @map-click listener. The map pointer emits are
+      map-prefixed (mapClick, ...) so the native-named listener must never see the
+      map payload and map-click must fire exactly once per click.
 
   Container needs explicit height (the wrapper's host fills it).
 
@@ -44,6 +48,10 @@
     { id: 2, lng: -75, lat: 38.0, label: 'B' },
     { id: 3, lng: -79, lat: 37.5, label: 'C' },
   ],
+  clickPayloadHits: 0,
+  clickCalls: 0,
+  mapClickHits: 0,
+  mapClickLng: '',
 }
 </data>
 
@@ -81,6 +89,24 @@ const zoomIn = () => { $data.zoom = Math.min($data.zoom + 1, 18) }
 // The custom-control slot button drives the $expose handle (grabbed via
 // ref="map"). On the 5 ref-resolving targets it calls through; Angular's
 // component ref is the host element, so the optional chain no-ops.
+// Pointer-emit probe. onClickProbe is bound to the NATIVE-named `click` on the
+// <MapLibre> host: it counts every call, and separately counts calls whose
+// argument carried the map payload (a non-null lngLat) — that must stay 0.
+const onClickProbe = (arg) => {
+  $data.clickCalls = $data.clickCalls + 1
+  if (arg && typeof arg === 'object' && arg.lngLat != null) {
+    $data.clickPayloadHits = $data.clickPayloadHits + 1
+  }
+}
+// onMapClickProbe is bound to the map-prefixed `map-click` emit: exactly one
+// structured { lngLat, ... } payload per map click.
+const onMapClickProbe = (arg) => {
+  if (arg?.lngLat) {
+    $data.mapClickHits = $data.mapClickHits + 1
+    $data.mapClickLng = arg.lngLat.lng.toFixed(2)
+  }
+}
+
 const controlZoomIn = () => { $refs.map?.flyTo?.({ zoom: ($refs.map?.getZoom?.() ?? $data.zoom) + 1 }) }
 </script>
 
@@ -91,6 +117,10 @@ const controlZoomIn = () => { $refs.map?.flyTo?.({ zoom: ($refs.map?.getZoom?.()
   <div class="controls">
     <button type="button" data-testid="zoom-in" @click="zoomIn">Zoom in</button>
     <span class="readout" data-testid="readout-zoom">{{ $data.zoom }}</span>
+    <span class="readout" data-testid="readout-click-calls">{{ $data.clickCalls }}</span>
+    <span class="readout" data-testid="readout-click-payload">{{ $data.clickPayloadHits }}</span>
+    <span class="readout" data-testid="readout-mapclick">{{ $data.mapClickHits }}</span>
+    <span class="readout" data-testid="readout-mapclick-lng">{{ $data.mapClickLng }}</span>
   </div>
 
   <div class="map-wrap" style="height: 320px">
@@ -101,6 +131,8 @@ const controlZoomIn = () => { $refs.map?.flyTo?.({ zoom: ($refs.map?.getZoom?.()
       :map-style="OFFLINE_STYLE"
       :controls="['navigation']"
       :markers="$data.markers"
+      @click="onClickProbe"
+      @map-click="onMapClickProbe"
     >
       <template #marker="{ marker }">
         <div class="rozie-demo-pin">{{ marker.label }}</div>
