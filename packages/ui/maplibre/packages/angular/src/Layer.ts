@@ -1,6 +1,12 @@
 import { Component, DestroyRef, ViewEncapsulation, effect, inject, input, untracked } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
+// Typed public surface: the style-spec types of maplibre-gl, indexed rather than
+// hand-rolled. Nothing is exported from here (the family types live in MapLibre.rozie,
+// whose barrel carries them), so the six leaf barrels cannot hit a duplicate-export
+// collision.
+import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
+
 @Component({
   selector: 'rozie-layer',
   standalone: true,
@@ -21,15 +27,15 @@ export class Layer {
   /**
    * The `LayerSpecification.type` — `'circle'` / `'fill'` / `'line'` / `'symbol'` / `'raster'` / `'background'` / … A `'background'` layer needs no source; every other type requires a `source` (explicit or injected from a parent `<Source>`).
    */
-  type: import('@angular/core').InputSignal<string> = input<string>(undefined);
+  type: import('@angular/core').InputSignal<LayerSpecification['type']> = input<LayerSpecification['type']>(undefined);
   /**
    * The layer's `paint` properties (the `LayerSpecification.paint` object, e.g. `{ 'line-color': '#e11', 'line-width': 3 }`). Changes are reconciled via `setPaintProperty` with no remount.
    */
-  paint: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
+  paint: import('@angular/core').InputSignal<LayerSpecification['paint']> = input<LayerSpecification['paint']>(undefined);
   /**
    * The layer's `layout` properties (the `LayerSpecification.layout` object, e.g. `{ 'line-cap': 'round' }`). Changes are reconciled via `setLayoutProperty` with no remount.
    */
-  layout: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
+  layout: import('@angular/core').InputSignal<LayerSpecification['layout']> = input<LayerSpecification['layout']>(undefined);
   /**
    * Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.
    */
@@ -41,7 +47,7 @@ export class Layer {
   /**
    * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
    */
-  filter: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
+  filter: import('@angular/core').InputSignal<FilterSpecification> = input<FilterSpecification>(undefined);
   /**
    * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
    */

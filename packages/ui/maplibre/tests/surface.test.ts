@@ -207,6 +207,23 @@ describe('Layer.rozie / Source.rozie surface gate', () => {
     }
   });
 
+  // Typed public surface: every non-scalar Source / Layer prop carries a `tsType`
+  // (maplibre-gl's own spec types), so none leaks out loose on any target.
+  const sourceIr = lowerToIR(parse(sourceSrc, { filename: 'Source.rozie' }).ast, {
+    modifierRegistry: createDefaultRegistry(),
+  }).ir;
+  it.each([['Layer', layerIr], ['Source', sourceIr]] as const)(
+    '%s: every prop whose runtime type is not String / Number / Boolean has a tsType',
+    (_name, childIr) => {
+      const SCALAR = new Set(['String', 'Number', 'Boolean']);
+      const loose = (childIr.props as Array<{ name: string; tsType?: unknown; typeAnnotation?: { kind: string; name?: string } }>)
+        .filter((p) => !(p.typeAnnotation?.kind === 'identifier' && SCALAR.has(p.typeAnnotation.name ?? '')))
+        .filter((p) => !p.tsType)
+        .map((p) => p.name);
+      expect(loose, 'props with a loose static type').toEqual([]);
+    },
+  );
+
   const TARGETS_CHILD = ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const;
   it.each(TARGETS_CHILD)('compile(%s) Layer + Source emit zero error diagnostics', (target) => {
     for (const [file, src] of [['Layer.rozie', layerSrc], ['Source.rozie', sourceSrc]] as const) {

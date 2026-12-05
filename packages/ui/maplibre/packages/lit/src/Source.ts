@@ -3,6 +3,11 @@ import { customElement, property, queryAssignedElements, state } from 'lit/decor
 import { SignalWatcher, effect, untracked } from '@lit-labs/preact-signals';
 import { ContextConsumer, ContextProvider, createContext } from '@lit/context';
 
+// Typed public surface: `spec` is maplibre-gl's own `SourceSpecification`. Nothing is
+// exported from here (the family types live in MapLibre.rozie, whose barrel carries
+// them), so the six leaf barrels cannot hit a duplicate-export collision.
+import type { SourceSpecification } from 'maplibre-gl';
+
 const __rozieCtx_maplibre_source = createContext(Symbol.for("rozie:maplibre:source"));
 
 const __rozieCtx_maplibre_sources = createContext(Symbol.for("rozie:maplibre:sources"));
@@ -22,7 +27,7 @@ export default class Source extends SignalWatcher(LitElement) {
   /**
    * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.
    */
-  @property({ type: Object }) spec?: unknown;
+  @property({ type: Object }) spec?: SourceSpecification;
 private __rozieWatchInitial_0 = true;
 private __rozieFirstUpdateDone = false;
 private __rozieCtxProvider_maplibre_source = new ContextProvider(this, { context: __rozieCtx_maplibre_source, initialValue: ((__rozieCtxHost) => ({

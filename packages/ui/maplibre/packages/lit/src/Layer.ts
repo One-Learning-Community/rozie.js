@@ -3,6 +3,12 @@ import { customElement, property } from 'lit/decorators.js';
 import { SignalWatcher, effect, untracked } from '@lit-labs/preact-signals';
 import { ContextConsumer, createContext } from '@lit/context';
 
+// Typed public surface: the style-spec types of maplibre-gl, indexed rather than
+// hand-rolled. Nothing is exported from here (the family types live in MapLibre.rozie,
+// whose barrel carries them), so the six leaf barrels cannot hit a duplicate-export
+// collision.
+import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
+
 const __rozieCtx_maplibre_source = createContext(Symbol.for("rozie:maplibre:source"));
 
 const __rozieCtx_maplibre_layers = createContext(Symbol.for("rozie:maplibre:layers"));
@@ -22,15 +28,15 @@ export default class Layer extends SignalWatcher(LitElement) {
   /**
    * The `LayerSpecification.type` — `'circle'` / `'fill'` / `'line'` / `'symbol'` / `'raster'` / `'background'` / … A `'background'` layer needs no source; every other type requires a `source` (explicit or injected from a parent `<Source>`).
    */
-  @property({ type: String, reflect: true }) type?: string;
+  @property({ type: String, reflect: true }) type?: LayerSpecification['type'];
   /**
    * The layer's `paint` properties (the `LayerSpecification.paint` object, e.g. `{ 'line-color': '#e11', 'line-width': 3 }`). Changes are reconciled via `setPaintProperty` with no remount.
    */
-  @property({ type: Object }) paint?: unknown;
+  @property({ type: Object }) paint?: LayerSpecification['paint'];
   /**
    * The layer's `layout` properties (the `LayerSpecification.layout` object, e.g. `{ 'line-cap': 'round' }`). Changes are reconciled via `setLayoutProperty` with no remount.
    */
-  @property({ type: Object }) layout?: unknown;
+  @property({ type: Object }) layout?: LayerSpecification['layout'];
   /**
    * Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.
    */
@@ -42,7 +48,7 @@ export default class Layer extends SignalWatcher(LitElement) {
   /**
    * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
    */
-  @property({ type: Object }) filter?: unknown;
+  @property({ type: Object }) filter?: FilterSpecification;
   /**
    * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
    */

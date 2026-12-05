@@ -1,6 +1,12 @@
 import { useCallback, useContext, useEffect, useRef } from 'react';
 import { rozieContext } from '@rozie/runtime-react';
 
+// Typed public surface: the style-spec types of maplibre-gl, indexed rather than
+// hand-rolled. Nothing is exported from here (the family types live in MapLibre.rozie,
+// whose barrel carries them), so the six leaf barrels cannot hit a duplicate-export
+// collision.
+import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
+
 interface LayerProps {
   /**
    * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.
@@ -11,15 +17,15 @@ interface LayerProps {
   /**
    * The `LayerSpecification.type` — `'circle'` / `'fill'` / `'line'` / `'symbol'` / `'raster'` / `'background'` / … A `'background'` layer needs no source; every other type requires a `source` (explicit or injected from a parent `<Source>`).
    */
-  type?: string;
+  type?: LayerSpecification['type'];
   /**
    * The layer's `paint` properties (the `LayerSpecification.paint` object, e.g. `{ 'line-color': '#e11', 'line-width': 3 }`). Changes are reconciled via `setPaintProperty` with no remount.
    */
-  paint?: unknown;
+  paint?: LayerSpecification['paint'];
   /**
    * The layer's `layout` properties (the `LayerSpecification.layout` object, e.g. `{ 'line-cap': 'round' }`). Changes are reconciled via `setLayoutProperty` with no remount.
    */
-  layout?: unknown;
+  layout?: LayerSpecification['layout'];
   /**
    * Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.
    */
@@ -31,7 +37,7 @@ interface LayerProps {
   /**
    * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
    */
-  filter?: unknown;
+  filter?: FilterSpecification;
   /**
    * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
    */
@@ -53,7 +59,7 @@ interface LayerProps {
 export default function Layer(_props: LayerProps): JSX.Element {
   const srcCtx = useContext(rozieContext("maplibre:source")) ?? null;
   const layers = useContext(rozieContext("maplibre:layers"));
-  const props: Omit<LayerProps, 'type' | 'paint' | 'layout' | 'source' | 'sourceLayer' | 'filter' | 'minzoom' | 'maxzoom' | 'metadata' | 'beforeId'> & { type: string; paint: unknown; layout: unknown; source: string; sourceLayer: string; filter: unknown; minzoom: number; maxzoom: number; metadata: unknown; beforeId: string } = {
+  const props: Omit<LayerProps, 'type' | 'paint' | 'layout' | 'source' | 'sourceLayer' | 'filter' | 'minzoom' | 'maxzoom' | 'metadata' | 'beforeId'> & { type: LayerSpecification['type']; paint: LayerSpecification['paint']; layout: LayerSpecification['layout']; source: string; sourceLayer: string; filter: FilterSpecification; minzoom: number; maxzoom: number; metadata: unknown; beforeId: string } = {
     ..._props,
     type: _props.type ?? undefined,
     paint: _props.paint ?? undefined,

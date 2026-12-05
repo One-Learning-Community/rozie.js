@@ -27,6 +27,13 @@
 -->
 <rozie name="Source">
 
+<types>
+// Typed public surface: `spec` is maplibre-gl's own `SourceSpecification`. Nothing is
+// exported from here (the family types live in MapLibre.rozie, whose barrel carries
+// them), so the six leaf barrels cannot hit a duplicate-export collision.
+import type { SourceSpecification } from 'maplibre-gl';
+</types>
+
 <props>
 {
   // The MapLibre source id (LayerSpecification.source references this string).
@@ -41,9 +48,11 @@
     },
   },
   // The SourceSpecification (geojson / vector / raster / …). No `type:` — it is a
-  // union object, so it emits as `unknown`; the default is therefore `undefined`.
+  // union object, so the runtime type key is omitted and the default is `undefined`;
+  // `tsType` carries the real public type.
   spec: {
     default: undefined,
+    tsType: 'SourceSpecification',
     docs: {
       description:
         'The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.',
