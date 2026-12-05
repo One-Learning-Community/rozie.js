@@ -38,7 +38,7 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | Sources / layers | ✅ `<Source>` / `<Layer>` | ✅ `MglGeoJSONSource` / `Mgl…Layer` | ✅ source / layer directives | ✅ `<Source>` / `<Layer>` | ⚠️ | ❌ | ✅ `<Source>` / `<Layer>` children **and** `:sources` / `:layers` config props (see below) |
 | Interactive-layer hover (`features`) | ✅ `interactiveLayerIds` | ✅ | ✅ | ✅ | ⚠️ | ❌ | ✅ `:interactiveLayerIds` + `@map-mouseenter`/`@map-mouseleave`; map-level click / mousemove events fill `features` from the same layers |
 | Imperative handle (`getMap` etc.) | ✅ `useMap` / ref | ✅ `useMap` | ✅ `MapService` / ref | ✅ | ⚠️ | hand-roll | ✅ uniform `$expose` handle |
-| TypeScript | ✅ | ✅ | ✅ | ✅ | ⚠️ | — | ⚠️ typed prop and event names; value and payload types are loose (`any`) in this release |
+| TypeScript | ✅ | ✅ | ✅ | ✅ | ⚠️ | — | ✅ typed props, event payloads, slot params and handle; maplibre-gl's own spec and option types re-exported |
 | Same API on all 6 frameworks | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 ## Where Rozie wins today

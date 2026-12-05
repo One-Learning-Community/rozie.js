@@ -162,7 +162,7 @@ const zoom = ref(2);
   angular: {
     lang: 'ts',
     code: `import { Component } from '@angular/core';
-import { MapLibre } from '@rozie-ui/maplibre-angular';
+import { MapLibre, type MapLibrePointerPayload } from '@rozie-ui/maplibre-angular';
 // Add 'maplibre-gl/dist/maplibre-gl.css' to your global styles.
 
 @Component({
@@ -183,7 +183,7 @@ import { MapLibre } from '@rozie-ui/maplibre-angular';
 export class DemoComponent {
   center: [number, number] = [0, 0];
   zoom = 2;
-  onMapClick(e: any) { console.log(e.lngLat); }
+  onMapClick(e: MapLibrePointerPayload) { console.log(e.lngLat); }
 }`,
   },
   solid: {

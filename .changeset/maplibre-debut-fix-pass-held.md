@@ -32,5 +32,13 @@ Behaviour changes a `@rozie-ui/maplibre-solid` 0.1.7 consumer will notice:
 - `options` now beats a curated prop that is left at its default (`options: { dragRotate: false }` stays disabled). A curated prop set to a non-default value still wins over `options`.
 - `'attribution'` in `controls` replaces the default attribution control instead of adding a second one, and `controls` is only re-applied when its content changes.
 - The four map-level pointer events (`mapClick`, `mapDblclick`, `mapContextmenu`, `mapMousemove`) now fill `features` by hit-testing the `interactiveLayerIds` layers under the pointer; it was always `[]`.
+- Props, events, the handle and slot params are now typed, so code that leaned on the old loose `any` types may need annotations. For example `center` is the `[lng, lat]` tuple (`MapLibreLngLat`), not `number[]`, and an event handler's parameter is its payload type rather than `any`.
 
 Vue and Svelte watch `markers`, `popups`, `sources` and `layers` shallowly: replace the array (or the GeoJSON `data` object) instead of mutating it in place.
+
+Typed public surface:
+
+- Every prop, event payload, slot parameter and handle verb now has a real TypeScript type on all six targets. `center` and its change event are the `[lng, lat]` tuple `MapLibreLngLat`; the six pointer events carry `MapLibrePointerPayload`; `popupClose`, `markerDragend` and `error` carry `MapLibrePopupClosePayload`, `MapLibreMarkerDragendPayload` and `MapLibreErrorPayload`; the other 13 events carry maplibre-gl's own `MapEventType` payloads. The 15 handle verbs take and return maplibre-gl's option and result types.
+- `mapStyle`, `bounds`, `maxBounds`, `fitBoundsOptions`, `markers`, `popups`, `sources`, `layers`, `interactiveLayerIds`, `controls` and `options` are typed, as are the `marker`, `popup` and `control` slot parameters and every `<Source>` / `<Layer>` prop (`type` / `paint` / `layout` from `LayerSpecification`, `filter` from `FilterSpecification`, `spec` from `SourceSpecification`).
+- The family types (`MapLibreLngLat`, `MapLibrePointerPayload`, `MapLibreMarkerEntry`, `MapLibrePopupEntry`, `MapLibreSourceEntry`, `MapLibreLayerEntry`, `MapLibreControl`, `MapLibreStyle`, and the rest) and the maplibre-gl types they build on (`LngLatLike`, `LayerSpecification`, `SourceSpecification`, `StyleSpecification`, ...) are importable from each package entry. `MapLibreHandle` is exported on React, Solid and Vue; Lit exports `RozieMapLibreEventMap`.
+- `@rozie-ui/maplibre-vue` ships a JetBrains `web-types.json` and `@rozie-ui/maplibre-lit` ships a Custom Elements Manifest (`custom-elements.json`), each covering `MapLibre`, `Source` and `Layer`, for completion in PhpStorm, WebStorm and VS Code.

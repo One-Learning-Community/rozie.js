@@ -36,6 +36,8 @@
  *   2. parse() + lowerToIR() ONCE → ir (props/slots/emits/expose) for docs tables
  *   3. for each of the 6 targets: compile() → write leaf src/<file>
  *        (React only: also write MapLibre.css + MapLibre.global.css + MapLibre.d.ts)
+ *        (Vue: web-types.json; Lit: custom-elements.json — the IDE sidecars, all
+ *        three components merged, wired into the leaf package.json once)
  *   4. render each leaf README from the IR + the hand-kept handle manifest (the
  *        event descriptions come from the `<emits>` block, `ir.emitDecls`)
  *   5. ENFORCE validateDocsPropsTable against docs/components/maplibre.md
@@ -52,8 +54,10 @@ import { resolve } from 'node:path';
 import { compile, createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
 import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
 import { typedSurfaceBarrelLines } from '../../typed-surface-barrel.mjs';
+import { buildCustomElementsManifest } from './cem.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { renderReadme, validateDocsPropsTable } from './readme.mjs';
+import { buildWebTypes } from './web-types.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..'); // packages/ui/maplibre
 const REPO_ROOT = resolve(ROOT, '..', '..', '..'); // monorepo root
@@ -66,6 +70,25 @@ const REPO_ROOT = resolve(ROOT, '..', '..', '..'); // monorepo root
 // $expose / docs page); the children are pure additions.
 const PARENT = 'MapLibre';
 const COMPONENTS = [PARENT, 'Source', 'Layer'];
+
+// IDE sidecars (quick 261205-jx6, D-02): JetBrains web-types for the Vue leaf and a
+// Custom Elements Manifest for the Lit leaf, both covering all three components
+// (merged at the call site in the @rozie-ui/rete shape). PhpStorm / WebStorm read
+// `web-types` (NOT vue-tsc's `__VLS_` .d.ts, WEB-57769); VS Code (lit-plugin) and
+// JetBrains both read the CEM for `<rozie-map-libre>` / `<rozie-source>` /
+// `<rozie-layer>` completion.
+const IDE_SIDECAR_DOC_URL = 'https://github.com/One-Learning-Community/rozie.js#readme';
+const IDE_SIDECAR_DESCRIPTIONS = {
+  MapLibre:
+    'Data-bound interactive map wrapping MapLibre GL JS — two-way `center` / `zoom` / `bearing` / `pitch`, ' +
+    'declarative markers, popups, sources, layers and controls, 22 typed map events, and a 15-verb imperative handle.',
+  Source:
+    'Declarative map source for `<MapLibre>` — registers its `spec` (a MapLibre `SourceSpecification`) under its `id` ' +
+    'and lets nested `<Layer>` children bind to that id automatically.',
+  Layer:
+    'Declarative map layer for `<MapLibre>` — draws a `source` (or the enclosing `<Source>`) with a MapLibre `LayerSpecification` ' +
+    'type, `paint`, `layout` and `filter`.',
+};
 
 /** Per-target leaf dir + emitted file extension (build mode is informational). */
 //
@@ -100,6 +123,14 @@ function main() {
   // handle-manifest + docs-table validation gates apply to MapLibre only.
   const { ast } = parse(sources[PARENT], { filename: `${PARENT}.rozie` });
   const { ir } = lowerToIR(ast, { modifierRegistry: createDefaultRegistry() });
+
+  // The IDE sidecars cover all three components, so lower each child once too
+  // (the MapLibre entry reuses the parent IR above).
+  const irs = { [PARENT]: ir };
+  for (const name of COMPONENTS.filter((n) => n !== PARENT)) {
+    const parsed = parse(sources[name], { filename: `${name}.rozie` });
+    irs[name] = lowerToIR(parsed.ast, { modifierRegistry: createDefaultRegistry() }).ir;
+  }
 
   // The typed public surface (quick 261205-jx6): every emit is declared in the
   // source's `<emits>` block with a typed payload and a description. The README
@@ -225,12 +256,100 @@ function main() {
     const readme = renderReadme(target, ir, pkgName, handleManifest, eventDescriptions);
     writeFileSync(resolve(ROOT, 'packages', cfg.dir, 'README.md'), readme);
 
+    // JetBrains web-types sidecar for the Vue leaf — emitted from the same IRs the
+    // README uses so it never drifts. MULTI-COMPONENT MERGE (the @rozie-ui/rete
+    // shape): buildWebTypes is single-component by construction, so call it once per
+    // component and splice the three `vue-components` entries into ONE document in
+    // COMPONENTS order, keeping MapLibre's document as the base (its name / version /
+    // framework are the leaf's). The version is read from the leaf package.json AT
+    // GENERATION TIME, so a version bump must be followed by a regen —
+    // tests/sidecars.test.ts turns the stale-sidecar failure mode into a red test.
+    // The Vue codegen does not otherwise rewrite the leaf package.json, so wire the
+    // `web-types` field + `files` entry idempotently.
+    if (target === 'vue') {
+      const leafDir = resolve(ROOT, 'packages', cfg.dir);
+      const vuePkgPath = resolve(leafDir, 'package.json');
+      const vuePkg = JSON.parse(readFileSync(vuePkgPath, 'utf8'));
+      const perComponent = COMPONENTS.map((name) =>
+        buildWebTypes({
+          ir: irs[name],
+          pkgName: vuePkg.name,
+          version: vuePkg.version,
+          componentName: name,
+          description: IDE_SIDECAR_DESCRIPTIONS[name],
+          docUrl: IDE_SIDECAR_DOC_URL,
+          eventManifest: name === PARENT ? eventDescriptions : {},
+        }),
+      );
+      const webTypesDoc = perComponent[0];
+      webTypesDoc.contributions.html['vue-components'] = perComponent.map(
+        (d) => d.contributions.html['vue-components'][0],
+      );
+      writeFileSync(
+        resolve(leafDir, 'web-types.json'),
+        `${JSON.stringify(webTypesDoc, null, 2)}\n`,
+      );
+      vuePkg['web-types'] = './web-types.json';
+      if (!vuePkg.files.includes('web-types.json')) {
+        vuePkg.files = [...vuePkg.files, 'web-types.json'];
+      }
+      writeFileSync(vuePkgPath, `${JSON.stringify(vuePkg, null, 2)}\n`);
+    }
+
+    // Lit leaf: a Custom Elements Manifest (`custom-elements.json`) from the same IRs
+    // + the leaf package.json wiring (`customElements` field + `files` entry).
+    //
+    // MULTI-COMPONENT MERGE: buildCustomElementsManifest is single-component by
+    // construction (`declarations: [ one ]`). All three genuinely live in ONE module
+    // (`dist/index.mjs`) because the barrel re-exports all three, so the merge is a
+    // faithful description of the published shape: append each child's class
+    // declaration and its `{kind:'js'}` + `{kind:'custom-element-definition'}`
+    // exports, but DROP each child's `{kind:'js', name:'default'}` (three `default`
+    // exports would be a malformed manifest; the barrel's default is MapLibre). The
+    // handle descriptions and the event descriptions belong to the PARENT only.
+    if (target === 'lit') {
+      const leafDir = resolve(ROOT, 'packages', cfg.dir);
+      const litPkgPath = resolve(leafDir, 'package.json');
+      const litPkg = JSON.parse(readFileSync(litPkgPath, 'utf8'));
+      const perComponent = COMPONENTS.map((name) =>
+        buildCustomElementsManifest({
+          ir: irs[name],
+          componentName: name,
+          description: IDE_SIDECAR_DESCRIPTIONS[name],
+          eventManifest: name === PARENT ? eventDescriptions : {},
+          handleManifest: name === PARENT ? handleManifest : {},
+        }),
+      );
+      const cem = perComponent[0];
+      const mod = cem.modules[0];
+      for (const child of perComponent.slice(1)) {
+        const childMod = child.modules[0];
+        mod.declarations.push(childMod.declarations[0]);
+        mod.exports.push(
+          ...childMod.exports.filter((e) => !(e.kind === 'js' && e.name === 'default')),
+        );
+      }
+      writeFileSync(resolve(leafDir, 'custom-elements.json'), `${JSON.stringify(cem, null, 2)}\n`);
+      litPkg.customElements = 'custom-elements.json';
+      if (!litPkg.files.includes('custom-elements.json')) {
+        litPkg.files = [...litPkg.files, 'custom-elements.json'];
+      }
+      writeFileSync(litPkgPath, `${JSON.stringify(litPkg, null, 2)}\n`);
+    }
+
     // Vendor the repo LICENSE into each published leaf so the tarball carries
     // its own MIT license text (the root LICENSE does not propagate into
     // per-package tarballs). Copy-from-root keeps the 6 copies from drifting.
     cpSync(resolve(REPO_ROOT, 'LICENSE'), resolve(ROOT, 'packages', cfg.dir, 'LICENSE'));
 
-    const sidecars = target === 'react' ? ' (+ .css + .global.css + .d.ts)' : '';
+    const sidecars =
+      target === 'react'
+        ? ' (+ .css + .global.css + .d.ts)'
+        : target === 'vue'
+          ? ' (+ web-types.json)'
+          : target === 'lit'
+            ? ' (+ custom-elements.json)'
+            : '';
     const files = COMPONENTS.map((n) => `${n}.${cfg.ext}`).join(', ');
     console.log(`codegen: ${target.padEnd(8)} → ${cfg.dir}/src/{${files}}${sidecars}  ✓`);
   }
@@ -286,7 +405,7 @@ function main() {
   validateDocsSurfaceNames(ir, 'maplibre', REPO_ROOT);
 
   console.log(
-    `codegen: done — ${COMPONENTS.length} components × 6 targets emitted (${COMPONENTS.join(', ')}), 6 READMEs rendered, 6 LICENSEs vendored.`,
+    `codegen: done — ${COMPONENTS.length} components × 6 targets emitted (${COMPONENTS.join(', ')}), 6 READMEs rendered, 6 LICENSEs vendored, Vue web-types + Lit CEM sidecars written.`,
   );
 }
 

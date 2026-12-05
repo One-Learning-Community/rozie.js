@@ -1,0 +1,1115 @@
+{
+  "schemaVersion": "2.1.0",
+  "readme": "",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "dist/index.mjs",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Data-bound interactive map wrapping MapLibre GL JS — two-way `center` / `zoom` / `bearing` / `pitch`, declarative markers, popups, sources, layers and controls, 22 typed map events, and a 15-verb imperative handle.",
+          "name": "MapLibre",
+          "tagName": "rozie-map-libre",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "center",
+              "description": "The map center as `[lng, lat]` — **longitude first** (MapLibre's convention, not Leaflet's `[lat, lng]`). Two-way: panning the map writes the new center back through the model path (echo-guarded), and a consumer write `easeTo`s the live map. The `moveend` echo reads `getCenter()` as `[lng, lat]`.",
+              "type": {
+                "text": "MapLibreLngLat"
+              },
+              "attribute": "center"
+            },
+            {
+              "kind": "field",
+              "name": "zoom",
+              "description": "The zoom level. Two-way: scroll / pinch writes the new zoom back, and a consumer write `easeTo`s the camera. Echo-guarded against the wrapper's own programmatic moves.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "zoom",
+              "default": "1"
+            },
+            {
+              "kind": "field",
+              "name": "bearing",
+              "description": "The map rotation (bearing) in degrees. Two-way via the `rotateend` echo and the `easeTo` reconcile.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "bearing",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "pitch",
+              "description": "The map tilt (pitch) in degrees. Two-way via the `pitchend` echo and the `easeTo` reconcile.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "pitch",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "mapStyle",
+              "description": "The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component \"just works\" with zero config. Changing it calls `setStyle` (skipped when the new value has the same content) and your `sources` / `layers` are re-applied on the style's `style.load`, so they survive the swap.",
+              "type": {
+                "text": "MapLibreStyle"
+              },
+              "attribute": "map-style",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "minZoom",
+              "description": "Minimum zoom level. Applied at construction and via `setMinZoom` on change.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "min-zoom",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "maxZoom",
+              "description": "Maximum zoom level. Applied at construction and via `setMaxZoom` on change.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "max-zoom",
+              "default": "22"
+            },
+            {
+              "kind": "field",
+              "name": "maxBounds",
+              "description": "A `LngLatBoundsLike` the camera is constrained to. Applied via `setMaxBounds` on change (pass `undefined` to clear).",
+              "type": {
+                "text": "LngLatBoundsLike"
+              },
+              "attribute": "max-bounds",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "bounds",
+              "description": "**Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. The fitted camera is written back into the bound `center` / `zoom` models right after mount.",
+              "type": {
+                "text": "LngLatBoundsLike"
+              },
+              "attribute": "bounds",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "fitBoundsOptions",
+              "description": "**Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.).",
+              "type": {
+                "text": "FitBoundsOptions"
+              },
+              "attribute": "fit-bounds-options",
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "dragPan",
+              "description": "Toggle drag-to-pan. Applied at construction and reconciled live via the handler's `enable()` / `disable()`.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "drag-pan",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "dragRotate",
+              "description": "Toggle right-drag / ctrl-drag rotation. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "drag-rotate",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "scrollZoom",
+              "description": "Toggle scroll-wheel zoom. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "scroll-zoom",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "doubleClickZoom",
+              "description": "Toggle double-click zoom. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "double-click-zoom",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "boxZoom",
+              "description": "Toggle shift-drag box zoom. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "box-zoom",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "keyboard",
+              "description": "Toggle keyboard navigation. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "keyboard",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "touchZoomRotate",
+              "description": "Toggle touch pinch-zoom + rotate. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "touch-zoom-rotate",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "touchPitch",
+              "description": "Toggle two-finger touch pitch. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "attribute": "touch-pitch",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "markers",
+              "description": "The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount (position, offset and draggable update in place; an anchor change swaps the engine marker under the same slot content). Controlled semantics: a draggable marker emits `markerDragend` with `{ id, index, lngLat }` — write the new position back into the entry, or the next reconcile restores the array value. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `marker` slot is filled.",
+              "type": {
+                "text": "MapLibreMarkerEntry[]"
+              },
+              "attribute": "markers",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "popups",
+              "description": "The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Controlled semantics: closing a popup (its X button, or `closeOnClick`) emits `popupClose` with `{ id, index }` and leaves the entry in place, closed — remove the entry from the array to keep it closed; re-supplying the array reopens a closed entry. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `popup` slot is filled.",
+              "type": {
+                "text": "MapLibrePopupEntry[]"
+              },
+              "attribute": "popups",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "sources",
+              "description": "Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style once it has loaded (`style.load`): a new id is added; a GeoJSON source gets `setData` only when its `data` **reference** changes; any other spec change (a vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them; a removed id is removed (its layers first). A source with no `spec` / no `type` yet is skipped; a malformed one surfaces through `error` and never aborts the rest. Replace the array (or the `data` object) rather than mutating it in place — Vue / Svelte watch it shallowly. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).",
+              "type": {
+                "text": "MapLibreSourceEntry[]"
+              },
+              "attribute": "sources",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "layers",
+              "description": "Declarative layers — `LayerSpecification[]` (each with an `id`; the standard `'source-layer'`, `filter`, `minzoom`, `maxzoom` and `metadata` keys are honored, and `beforeId` controls draw order). Reconciled into the live style once it has loaded: a new layer is added; an existing one gets its changed `paint` / `layout` keys set (removed keys reset), `setFilter`, `setLayerZoomRange` and `moveLayer` as needed; a `type` / `source` / `source-layer` / `metadata` change removes and re-adds it at the same position; a removed layer is removed. Replace the array rather than mutating it in place — Vue / Svelte watch it shallowly.",
+              "type": {
+                "text": "MapLibreLayerEntry[]"
+              },
+              "attribute": "layers",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "interactiveLayerIds",
+              "description": "Layer ids that are interactive: their feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`), and the four map-level pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove`) fill their `features` payload by hit-testing exactly these layers under the pointer (`[]` when none are set or none exist yet). Registered / unregistered per id on change.",
+              "type": {
+                "text": "string[]"
+              },
+              "attribute": "interactive-layer-ids",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "controls",
+              "description": "Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. The wrapper adds the default attribution control itself, so listing `'attribution'` **replaces** it (one control, not two; `options.attributionControl: false` removes the default). Reconciled (remove-all + re-add) only when the controls deeply change — an inline literal re-created on every render is a no-op.",
+              "type": {
+                "text": "MapLibreControl[]"
+              },
+              "attribute": "controls",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "description": "The raw `MapOptions` passthrough — **construction-only**, spread into the `Map` constructor. A curated prop that differs from its declared default wins over the same `options` key; a curated prop left at its default does not (so `options: { dragRotate: false }` stays disabled). The MapLibre analog of an options bag for anything the curated surface doesn't special-case.",
+              "type": {
+                "text": "Partial<MapOptions>"
+              },
+              "attribute": "options",
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "getMap",
+              "description": "Return the underlying MapLibre GL `Map` instance for direct API access (the engine escape hatch)."
+            },
+            {
+              "kind": "method",
+              "name": "flyTo",
+              "description": "Animate the camera along a curved flight path — `flyTo(opts)` (MapLibre `FlyToOptions`)."
+            },
+            {
+              "kind": "method",
+              "name": "easeTo",
+              "description": "Animate the camera with an eased transition — `easeTo(opts)` (MapLibre `EaseToOptions`)."
+            },
+            {
+              "kind": "method",
+              "name": "jumpTo",
+              "description": "Move the camera instantly with no animation — `jumpTo(opts)` (MapLibre `JumpToOptions`)."
+            },
+            {
+              "kind": "method",
+              "name": "fitBounds",
+              "description": "Pan and zoom to contain the given bounds — `fitBounds(bounds, opts)`."
+            },
+            {
+              "kind": "method",
+              "name": "getCenter",
+              "description": "Return the current map center as `[lng, lat]` (lng FIRST), or null before mount."
+            },
+            {
+              "kind": "method",
+              "name": "getZoom",
+              "description": "Return the current zoom level as a number, or null before mount."
+            },
+            {
+              "kind": "method",
+              "name": "resize",
+              "description": "Re-read the container size and resize the map — call after a layout change reveals the container."
+            },
+            {
+              "kind": "method",
+              "name": "queryRenderedFeatures",
+              "description": "Hit-test rendered features at a point/box (or the whole viewport) — `queryRenderedFeatures(geometry?, options?)`. Click-to-inspect, selection, custom tooltips. `[]` before mount."
+            },
+            {
+              "kind": "method",
+              "name": "project",
+              "description": "Project a geographic `[lng, lat]` / `LngLat` to pixel `{ x, y }` container coordinates — for positioning framework DOM overlays. null before mount."
+            },
+            {
+              "kind": "method",
+              "name": "unproject",
+              "description": "Unproject pixel `[x, y]` / `Point` container coordinates back to a geographic `LngLat`. null before mount."
+            },
+            {
+              "kind": "method",
+              "name": "getBounds",
+              "description": "Return the current visible viewport as a `LngLatBounds` (lazy-fetch data for the live view) — distinct from the construction-only `bounds` prop. null before mount."
+            },
+            {
+              "kind": "method",
+              "name": "zoomIn",
+              "description": "Increase the zoom by one level with animation — `zoomIn(opts?)` (for a consumer’s own zoom control)."
+            },
+            {
+              "kind": "method",
+              "name": "zoomOut",
+              "description": "Decrease the zoom by one level with animation — `zoomOut(opts?)`."
+            },
+            {
+              "kind": "method",
+              "name": "panBy",
+              "description": "Pan the map by a pixel offset — `panBy([x, y], opts?)` — not expressible through the absolute-center model."
+            }
+          ],
+          "attributes": [
+            {
+              "name": "center",
+              "description": "The map center as `[lng, lat]` — **longitude first** (MapLibre's convention, not Leaflet's `[lat, lng]`). Two-way: panning the map writes the new center back through the model path (echo-guarded), and a consumer write `easeTo`s the live map. The `moveend` echo reads `getCenter()` as `[lng, lat]`.",
+              "type": {
+                "text": "MapLibreLngLat"
+              },
+              "fieldName": "center"
+            },
+            {
+              "name": "zoom",
+              "description": "The zoom level. Two-way: scroll / pinch writes the new zoom back, and a consumer write `easeTo`s the camera. Echo-guarded against the wrapper's own programmatic moves.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "zoom",
+              "default": "1"
+            },
+            {
+              "name": "bearing",
+              "description": "The map rotation (bearing) in degrees. Two-way via the `rotateend` echo and the `easeTo` reconcile.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "bearing",
+              "default": "0"
+            },
+            {
+              "name": "pitch",
+              "description": "The map tilt (pitch) in degrees. Two-way via the `pitchend` echo and the `easeTo` reconcile.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "pitch",
+              "default": "0"
+            },
+            {
+              "name": "map-style",
+              "description": "The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component \"just works\" with zero config. Changing it calls `setStyle` (skipped when the new value has the same content) and your `sources` / `layers` are re-applied on the style's `style.load`, so they survive the swap.",
+              "type": {
+                "text": "MapLibreStyle"
+              },
+              "fieldName": "mapStyle",
+              "default": "undefined"
+            },
+            {
+              "name": "min-zoom",
+              "description": "Minimum zoom level. Applied at construction and via `setMinZoom` on change.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "minZoom",
+              "default": "0"
+            },
+            {
+              "name": "max-zoom",
+              "description": "Maximum zoom level. Applied at construction and via `setMaxZoom` on change.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "maxZoom",
+              "default": "22"
+            },
+            {
+              "name": "max-bounds",
+              "description": "A `LngLatBoundsLike` the camera is constrained to. Applied via `setMaxBounds` on change (pass `undefined` to clear).",
+              "type": {
+                "text": "LngLatBoundsLike"
+              },
+              "fieldName": "maxBounds",
+              "default": "undefined"
+            },
+            {
+              "name": "bounds",
+              "description": "**Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. The fitted camera is written back into the bound `center` / `zoom` models right after mount.",
+              "type": {
+                "text": "LngLatBoundsLike"
+              },
+              "fieldName": "bounds",
+              "default": "undefined"
+            },
+            {
+              "name": "fit-bounds-options",
+              "description": "**Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.).",
+              "type": {
+                "text": "FitBoundsOptions"
+              },
+              "fieldName": "fitBoundsOptions",
+              "default": "{}"
+            },
+            {
+              "name": "drag-pan",
+              "description": "Toggle drag-to-pan. Applied at construction and reconciled live via the handler's `enable()` / `disable()`.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "dragPan",
+              "default": "true"
+            },
+            {
+              "name": "drag-rotate",
+              "description": "Toggle right-drag / ctrl-drag rotation. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "dragRotate",
+              "default": "true"
+            },
+            {
+              "name": "scroll-zoom",
+              "description": "Toggle scroll-wheel zoom. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "scrollZoom",
+              "default": "true"
+            },
+            {
+              "name": "double-click-zoom",
+              "description": "Toggle double-click zoom. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "doubleClickZoom",
+              "default": "true"
+            },
+            {
+              "name": "box-zoom",
+              "description": "Toggle shift-drag box zoom. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "boxZoom",
+              "default": "true"
+            },
+            {
+              "name": "keyboard",
+              "description": "Toggle keyboard navigation. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "keyboard",
+              "default": "true"
+            },
+            {
+              "name": "touch-zoom-rotate",
+              "description": "Toggle touch pinch-zoom + rotate. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "touchZoomRotate",
+              "default": "true"
+            },
+            {
+              "name": "touch-pitch",
+              "description": "Toggle two-finger touch pitch. Applied at construction and reconciled live.",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "touchPitch",
+              "default": "true"
+            },
+            {
+              "name": "markers",
+              "description": "The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount (position, offset and draggable update in place; an anchor change swaps the engine marker under the same slot content). Controlled semantics: a draggable marker emits `markerDragend` with `{ id, index, lngLat }` — write the new position back into the entry, or the next reconcile restores the array value. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `marker` slot is filled.",
+              "type": {
+                "text": "MapLibreMarkerEntry[]"
+              },
+              "fieldName": "markers",
+              "default": "[]"
+            },
+            {
+              "name": "popups",
+              "description": "The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Controlled semantics: closing a popup (its X button, or `closeOnClick`) emits `popupClose` with `{ id, index }` and leaves the entry in place, closed — remove the entry from the array to keep it closed; re-supplying the array reopens a closed entry. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `popup` slot is filled.",
+              "type": {
+                "text": "MapLibrePopupEntry[]"
+              },
+              "fieldName": "popups",
+              "default": "[]"
+            },
+            {
+              "name": "sources",
+              "description": "Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style once it has loaded (`style.load`): a new id is added; a GeoJSON source gets `setData` only when its `data` **reference** changes; any other spec change (a vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them; a removed id is removed (its layers first). A source with no `spec` / no `type` yet is skipped; a malformed one surfaces through `error` and never aborts the rest. Replace the array (or the `data` object) rather than mutating it in place — Vue / Svelte watch it shallowly. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).",
+              "type": {
+                "text": "MapLibreSourceEntry[]"
+              },
+              "fieldName": "sources",
+              "default": "[]"
+            },
+            {
+              "name": "layers",
+              "description": "Declarative layers — `LayerSpecification[]` (each with an `id`; the standard `'source-layer'`, `filter`, `minzoom`, `maxzoom` and `metadata` keys are honored, and `beforeId` controls draw order). Reconciled into the live style once it has loaded: a new layer is added; an existing one gets its changed `paint` / `layout` keys set (removed keys reset), `setFilter`, `setLayerZoomRange` and `moveLayer` as needed; a `type` / `source` / `source-layer` / `metadata` change removes and re-adds it at the same position; a removed layer is removed. Replace the array rather than mutating it in place — Vue / Svelte watch it shallowly.",
+              "type": {
+                "text": "MapLibreLayerEntry[]"
+              },
+              "fieldName": "layers",
+              "default": "[]"
+            },
+            {
+              "name": "interactive-layer-ids",
+              "description": "Layer ids that are interactive: their feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`), and the four map-level pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove`) fill their `features` payload by hit-testing exactly these layers under the pointer (`[]` when none are set or none exist yet). Registered / unregistered per id on change.",
+              "type": {
+                "text": "string[]"
+              },
+              "fieldName": "interactiveLayerIds",
+              "default": "[]"
+            },
+            {
+              "name": "controls",
+              "description": "Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. The wrapper adds the default attribution control itself, so listing `'attribution'` **replaces** it (one control, not two; `options.attributionControl: false` removes the default). Reconciled (remove-all + re-add) only when the controls deeply change — an inline literal re-created on every render is a no-op.",
+              "type": {
+                "text": "MapLibreControl[]"
+              },
+              "fieldName": "controls",
+              "default": "[]"
+            },
+            {
+              "name": "options",
+              "description": "The raw `MapOptions` passthrough — **construction-only**, spread into the `Map` constructor. A curated prop that differs from its declared default wins over the same `options` key; a curated prop left at its default does not (so `options: { dragRotate: false }` stays disabled). The MapLibre analog of an options bag for anything the curated surface doesn't special-case.",
+              "type": {
+                "text": "Partial<MapOptions>"
+              },
+              "fieldName": "options",
+              "default": "{}"
+            }
+          ],
+          "events": [
+            {
+              "name": "error",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The map hit an error. Either the engine `ErrorEvent` (tile or style load failure, ...), or `{ type: \"error\", error, sourceId }` / `{ type: \"error\", error, layerId }` when the wrapper's own `sources` / `layers` reconcile caught a malformed spec — the rest of the reconcile still runs."
+            },
+            {
+              "name": "marker-dragend",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "A draggable marker was dropped. Payload `{ id, index, lngLat: { lng, lat } }`. Controlled usage: write the new position back into the `markers` entry, or the next reconcile restores the array value."
+            },
+            {
+              "name": "popup-close",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "A popup was closed by the user (its X button or `closeOnClick`). Payload `{ id, index }`. The entry stays in `popups`, closed; remove it to keep it closed (re-supplying the array reopens it). Never fires for removals the wrapper makes itself."
+            },
+            {
+              "name": "map-mouseenter",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The pointer entered a feature of an `interactiveLayerIds` layer. Payload `{ lngLat, point, features, originalEvent }` with the engine's own `features`."
+            },
+            {
+              "name": "map-mouseleave",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The pointer left a feature of an `interactiveLayerIds` layer. Payload `{ lngLat, point, features, originalEvent }`."
+            },
+            {
+              "name": "load",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The map's style and initial resources finished loading. Payload: the engine event."
+            },
+            {
+              "name": "idle",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The map settled: no pending transitions, all tiles loaded. Payload: the engine event."
+            },
+            {
+              "name": "move",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The camera is moving; fires continuously during a pan / zoom / rotate / pitch. Payload: the engine event. (The continuous `zoom` and `pitch` events are not emitted: they would collide with the `zoom` / `pitch` models. Use the models, `zoomend` or `pitchend`.)"
+            },
+            {
+              "name": "rotate",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The bearing is changing; fires continuously during a rotation. Payload: the engine event."
+            },
+            {
+              "name": "map-dragstart",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "A drag-pan started (engine `dragstart`, `map`-prefixed so it cannot collide with the native HTML5 `dragstart` bubbling out of draggable marker content). Payload: the engine event."
+            },
+            {
+              "name": "map-drag",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The map is being drag-panned (engine `drag`, `map`-prefixed like `mapDragstart`). Fires continuously. Payload: the engine event."
+            },
+            {
+              "name": "map-dragend",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "A drag-pan ended (engine `dragend`, `map`-prefixed like `mapDragstart`). Payload: the engine event."
+            },
+            {
+              "name": "map-click",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The map was clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` is filled by hit-testing the `interactiveLayerIds` layers under the pointer (`[]` when none are set)."
+            },
+            {
+              "name": "map-dblclick",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The map was double-clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`."
+            },
+            {
+              "name": "map-contextmenu",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The map was right-clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`."
+            },
+            {
+              "name": "map-mousemove",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The pointer moved over the map. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`."
+            },
+            {
+              "name": "styledata",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "The map's style data loaded or changed. Payload: the engine event."
+            },
+            {
+              "name": "sourcedata",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "One of the map's sources loaded or changed. Payload: the engine event."
+            },
+            {
+              "name": "moveend",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "A camera move ended. Payload: the engine event. Also drives the two-way `center` / `zoom` models (echo-guarded)."
+            },
+            {
+              "name": "zoomend",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "A zoom change ended. Payload: the engine event. Drives the two-way `zoom` model."
+            },
+            {
+              "name": "rotateend",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "A rotation ended. Payload: the engine event. Drives the two-way `bearing` model."
+            },
+            {
+              "name": "pitchend",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "A pitch change ended. Payload: the engine event. Drives the two-way `pitch` model."
+            },
+            {
+              "name": "center-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `center` (`event.detail`) when it changes."
+            },
+            {
+              "name": "zoom-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `zoom` (`event.detail`) when it changes."
+            },
+            {
+              "name": "bearing-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `bearing` (`event.detail`) when it changes."
+            },
+            {
+              "name": "pitch-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "Fired with the updated `pitch` (`event.detail`) when it changes."
+            }
+          ],
+          "slots": [
+            {
+              "name": ""
+            },
+            {
+              "name": "marker",
+              "description": "Scoped slot — props: marker, index."
+            },
+            {
+              "name": "popup",
+              "description": "Scoped slot — props: popup, index."
+            },
+            {
+              "name": "control",
+              "description": "Scoped slot — props: map."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "description": "Declarative map source for `<MapLibre>` — registers its `spec` (a MapLibre `SourceSpecification`) under its `id` and lets nested `<Layer>` children bind to that id automatically.",
+          "name": "Source",
+          "tagName": "rozie-source",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "description": "The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive. Changing it unregisters the old id (the old source and its layers are removed) and registers the new one.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "id"
+            },
+            {
+              "kind": "field",
+              "name": "spec",
+              "description": "The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.",
+              "type": {
+                "text": "SourceSpecification"
+              },
+              "attribute": "spec",
+              "default": "undefined"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "id",
+              "description": "The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive. Changing it unregisters the old id (the old source and its layers are removed) and registers the new one.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "id"
+            },
+            {
+              "name": "spec",
+              "description": "The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.",
+              "type": {
+                "text": "SourceSpecification"
+              },
+              "fieldName": "spec",
+              "default": "undefined"
+            }
+          ],
+          "events": [],
+          "slots": [
+            {
+              "name": ""
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "description": "Declarative map layer for `<MapLibre>` — draws a `source` (or the enclosing `<Source>`) with a MapLibre `LayerSpecification` type, `paint`, `layout` and `filter`.",
+          "name": "Layer",
+          "tagName": "rozie-layer",
+          "customElement": true,
+          "superclass": {
+            "name": "LitElement",
+            "package": "lit"
+          },
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "description": "The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "id"
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "description": "The `LayerSpecification.type` — `'circle'` / `'fill'` / `'line'` / `'symbol'` / `'raster'` / `'background'` / … A `'background'` layer needs no source; every other type requires a `source` (explicit or injected from a parent `<Source>`).",
+              "type": {
+                "text": "LayerSpecification['type']"
+              },
+              "attribute": "type",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "paint",
+              "description": "The layer's `paint` properties (the `LayerSpecification.paint` object, e.g. `{ 'line-color': '#e11', 'line-width': 3 }`). Changes are reconciled via `setPaintProperty` with no remount.",
+              "type": {
+                "text": "LayerSpecification['paint']"
+              },
+              "attribute": "paint",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "layout",
+              "description": "The layer's `layout` properties (the `LayerSpecification.layout` object, e.g. `{ 'line-cap': 'round' }`). Changes are reconciled via `setLayoutProperty` with no remount.",
+              "type": {
+                "text": "LayerSpecification['layout']"
+              },
+              "attribute": "layout",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "source",
+              "description": "Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "source",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "sourceLayer",
+              "description": "The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "source-layer",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "description": "A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.",
+              "type": {
+                "text": "FilterSpecification"
+              },
+              "attribute": "filter",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "minzoom",
+              "description": "The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "minzoom",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "maxzoom",
+              "description": "The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "maxzoom",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "metadata",
+              "description": "Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.",
+              "type": {
+                "text": "unknown"
+              },
+              "attribute": "metadata",
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "beforeId",
+              "description": "Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "before-id",
+              "default": "undefined"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "id",
+              "description": "The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "id"
+            },
+            {
+              "name": "type",
+              "description": "The `LayerSpecification.type` — `'circle'` / `'fill'` / `'line'` / `'symbol'` / `'raster'` / `'background'` / … A `'background'` layer needs no source; every other type requires a `source` (explicit or injected from a parent `<Source>`).",
+              "type": {
+                "text": "LayerSpecification['type']"
+              },
+              "fieldName": "type",
+              "default": "undefined"
+            },
+            {
+              "name": "paint",
+              "description": "The layer's `paint` properties (the `LayerSpecification.paint` object, e.g. `{ 'line-color': '#e11', 'line-width': 3 }`). Changes are reconciled via `setPaintProperty` with no remount.",
+              "type": {
+                "text": "LayerSpecification['paint']"
+              },
+              "fieldName": "paint",
+              "default": "undefined"
+            },
+            {
+              "name": "layout",
+              "description": "The layer's `layout` properties (the `LayerSpecification.layout` object, e.g. `{ 'line-cap': 'round' }`). Changes are reconciled via `setLayoutProperty` with no remount.",
+              "type": {
+                "text": "LayerSpecification['layout']"
+              },
+              "fieldName": "layout",
+              "default": "undefined"
+            },
+            {
+              "name": "source",
+              "description": "Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "source",
+              "default": "undefined"
+            },
+            {
+              "name": "source-layer",
+              "description": "The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "sourceLayer",
+              "default": "undefined"
+            },
+            {
+              "name": "filter",
+              "description": "A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.",
+              "type": {
+                "text": "FilterSpecification"
+              },
+              "fieldName": "filter",
+              "default": "undefined"
+            },
+            {
+              "name": "minzoom",
+              "description": "The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "minzoom",
+              "default": "undefined"
+            },
+            {
+              "name": "maxzoom",
+              "description": "The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.",
+              "type": {
+                "text": "number"
+              },
+              "fieldName": "maxzoom",
+              "default": "undefined"
+            },
+            {
+              "name": "metadata",
+              "description": "Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.",
+              "type": {
+                "text": "unknown"
+              },
+              "fieldName": "metadata",
+              "default": "undefined"
+            },
+            {
+              "name": "before-id",
+              "description": "Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "beforeId",
+              "default": "undefined"
+            }
+          ],
+          "events": [],
+          "slots": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "MapLibre",
+          "declaration": {
+            "name": "MapLibre",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "default",
+          "declaration": {
+            "name": "MapLibre",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-map-libre",
+          "declaration": {
+            "name": "MapLibre",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Source",
+          "declaration": {
+            "name": "Source",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-source",
+          "declaration": {
+            "name": "Source",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Layer",
+          "declaration": {
+            "name": "Layer",
+            "module": "dist/index.mjs"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "rozie-layer",
+          "declaration": {
+            "name": "Layer",
+            "module": "dist/index.mjs"
+          }
+        }
+      ]
+    }
+  ]
+}

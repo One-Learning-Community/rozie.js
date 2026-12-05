@@ -113,7 +113,7 @@ const zoom = ref(9);
 
 ```ts
 import { Component } from '@angular/core';
-import { MapLibre } from '@rozie-ui/maplibre-angular';
+import { MapLibre, type MapLibrePointerPayload } from '@rozie-ui/maplibre-angular';
 // Add 'maplibre-gl/dist/maplibre-gl.css' to your global styles.
 
 @Component({
@@ -134,7 +134,7 @@ import { MapLibre } from '@rozie-ui/maplibre-angular';
 export class DemoComponent {
   center: [number, number] = [-74.5, 40];
   zoom = 9;
-  onMapClick(e: any) { console.log(e.lngLat); }
+  onMapClick(e: MapLibrePointerPayload) { console.log(e.lngLat); }
 }
 ```
 
@@ -284,6 +284,27 @@ map.current?.flyTo({ center: [-74.5, 40], zoom: 9 });
 const [lng, lat] = map.current?.getCenter() ?? [0, 0];
 const raw = map.current?.getMap();   // the raw MapLibre Map instance
 ```
+
+### TypeScript
+
+The props, the 22 event payloads, the portal-slot parameters and the imperative handle are typed from one declaration in the Rozie source, so every target sees the same types. Import them from the leaf's package entry, for example `import type { MapLibrePointerPayload } from '@rozie-ui/maplibre-react'`.
+
+| Type | What it types |
+| --- | --- |
+| `MapLibreLngLat` | The `[lng, lat]` tuple (longitude first): the `center` model, its change event and `getCenter()`. |
+| `MapLibreLngLatLiteral` | A `{ lng, lat }` object, as carried in pointer and drag payloads. |
+| `MapLibrePointerPayload` | The payload of `mapClick`, `mapDblclick`, `mapContextmenu`, `mapMousemove`, `mapMouseenter` and `mapMouseleave`: `lngLat`, `point`, `features`, `originalEvent`. |
+| `MapLibrePopupClosePayload` | The `popupClose` payload: the popup's `id` and `index`. |
+| `MapLibreMarkerDragendPayload` | The `markerDragend` payload: `id`, `index` and the dropped `lngLat`. |
+| `MapLibreErrorPayload` | The `error` payload: MapLibre's own error event, or `MapLibreReconcileError` for a source or layer the wrapper could not apply. |
+| `MapLibreMarkerEntry`, `MapLibrePopupEntry` | One item of the `markers` / `popups` props, and the `marker` / `popup` slot parameter. Extra keys are allowed. |
+| `MapLibreSourceEntry`, `MapLibreLayerEntry` | One item of the `sources` / `layers` props. |
+| `MapLibreControl`, `MapLibreControlType` | One item of the `controls` prop: a control name, or an object with a `position` and that control's own options. |
+| `MapLibreStyle` | The `mapStyle` prop: a style URL or a full style document. |
+
+The wrapper re-exports the maplibre-gl types it builds on (`LngLatLike`, `LngLatBoundsLike`, `LayerSpecification`, `SourceSpecification`, `StyleSpecification`, `FilterSpecification`, `MapOptions`, `FlyToOptions`, `FitBoundsOptions` and the rest), so you can name them without a second import. They come from your own `maplibre-gl` install.
+
+The handle type depends on the target: `MapLibreHandle` on React, Solid and Vue; the `<rozie-map-libre>` element itself on Lit (its events are typed by `RozieMapLibreEventMap`); the component instance on Angular and Svelte.
 
 ## Slots
 

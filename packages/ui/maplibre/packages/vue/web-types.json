@@ -1,0 +1,555 @@
+{
+  "$schema": "https://raw.githubusercontent.com/JetBrains/web-types/master/schema/web-types.json",
+  "name": "@rozie-ui/maplibre-vue",
+  "version": "0.1.6",
+  "description-markup": "markdown",
+  "framework": "vue",
+  "contributions": {
+    "html": {
+      "vue-components": [
+        {
+          "name": "MapLibre",
+          "source": {
+            "module": "@rozie-ui/maplibre-vue",
+            "symbol": "MapLibre"
+          },
+          "description": "Data-bound interactive map wrapping MapLibre GL JS — two-way `center` / `zoom` / `bearing` / `pitch`, declarative markers, popups, sources, layers and controls, 22 typed map events, and a 15-verb imperative handle.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "center",
+              "description": "The map center as `[lng, lat]` — **longitude first** (MapLibre's convention, not Leaflet's `[lat, lng]`). Two-way: panning the map writes the new center back through the model path (echo-guarded), and a consumer write `easeTo`s the live map. The `moveend` echo reads `getCenter()` as `[lng, lat]`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "MapLibreLngLat"
+              ]
+            },
+            {
+              "name": "zoom",
+              "description": "The zoom level. Two-way: scroll / pinch writes the new zoom back, and a consumer write `easeTo`s the camera. Echo-guarded against the wrapper's own programmatic moves.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "1"
+            },
+            {
+              "name": "bearing",
+              "description": "The map rotation (bearing) in degrees. Two-way via the `rotateend` echo and the `easeTo` reconcile.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "0"
+            },
+            {
+              "name": "pitch",
+              "description": "The map tilt (pitch) in degrees. Two-way via the `pitchend` echo and the `easeTo` reconcile.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "0"
+            },
+            {
+              "name": "map-style",
+              "description": "The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component \"just works\" with zero config. Changing it calls `setStyle` (skipped when the new value has the same content) and your `sources` / `layers` are re-applied on the style's `style.load`, so they survive the swap.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "MapLibreStyle"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "min-zoom",
+              "description": "Minimum zoom level. Applied at construction and via `setMinZoom` on change.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "0"
+            },
+            {
+              "name": "max-zoom",
+              "description": "Maximum zoom level. Applied at construction and via `setMaxZoom` on change.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "22"
+            },
+            {
+              "name": "max-bounds",
+              "description": "A `LngLatBoundsLike` the camera is constrained to. Applied via `setMaxBounds` on change (pass `undefined` to clear).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "LngLatBoundsLike"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "bounds",
+              "description": "**Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. The fitted camera is written back into the bound `center` / `zoom` models right after mount.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "LngLatBoundsLike"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "fit-bounds-options",
+              "description": "**Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "FitBoundsOptions"
+              ],
+              "default": "{}"
+            },
+            {
+              "name": "drag-pan",
+              "description": "Toggle drag-to-pan. Applied at construction and reconciled live via the handler's `enable()` / `disable()`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "true"
+            },
+            {
+              "name": "drag-rotate",
+              "description": "Toggle right-drag / ctrl-drag rotation. Applied at construction and reconciled live.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "true"
+            },
+            {
+              "name": "scroll-zoom",
+              "description": "Toggle scroll-wheel zoom. Applied at construction and reconciled live.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "true"
+            },
+            {
+              "name": "double-click-zoom",
+              "description": "Toggle double-click zoom. Applied at construction and reconciled live.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "true"
+            },
+            {
+              "name": "box-zoom",
+              "description": "Toggle shift-drag box zoom. Applied at construction and reconciled live.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "true"
+            },
+            {
+              "name": "keyboard",
+              "description": "Toggle keyboard navigation. Applied at construction and reconciled live.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "true"
+            },
+            {
+              "name": "touch-zoom-rotate",
+              "description": "Toggle touch pinch-zoom + rotate. Applied at construction and reconciled live.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "true"
+            },
+            {
+              "name": "touch-pitch",
+              "description": "Toggle two-finger touch pitch. Applied at construction and reconciled live.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "boolean"
+              ],
+              "default": "true"
+            },
+            {
+              "name": "markers",
+              "description": "The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount (position, offset and draggable update in place; an anchor change swaps the engine marker under the same slot content). Controlled semantics: a draggable marker emits `markerDragend` with `{ id, index, lngLat }` — write the new position back into the entry, or the next reconcile restores the array value. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `marker` slot is filled.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "MapLibreMarkerEntry[]"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "popups",
+              "description": "The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Controlled semantics: closing a popup (its X button, or `closeOnClick`) emits `popupClose` with `{ id, index }` and leaves the entry in place, closed — remove the entry from the array to keep it closed; re-supplying the array reopens a closed entry. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `popup` slot is filled.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "MapLibrePopupEntry[]"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "sources",
+              "description": "Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style once it has loaded (`style.load`): a new id is added; a GeoJSON source gets `setData` only when its `data` **reference** changes; any other spec change (a vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them; a removed id is removed (its layers first). A source with no `spec` / no `type` yet is skipped; a malformed one surfaces through `error` and never aborts the rest. Replace the array (or the `data` object) rather than mutating it in place — Vue / Svelte watch it shallowly. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "MapLibreSourceEntry[]"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "layers",
+              "description": "Declarative layers — `LayerSpecification[]` (each with an `id`; the standard `'source-layer'`, `filter`, `minzoom`, `maxzoom` and `metadata` keys are honored, and `beforeId` controls draw order). Reconciled into the live style once it has loaded: a new layer is added; an existing one gets its changed `paint` / `layout` keys set (removed keys reset), `setFilter`, `setLayerZoomRange` and `moveLayer` as needed; a `type` / `source` / `source-layer` / `metadata` change removes and re-adds it at the same position; a removed layer is removed. Replace the array rather than mutating it in place — Vue / Svelte watch it shallowly.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "MapLibreLayerEntry[]"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "interactive-layer-ids",
+              "description": "Layer ids that are interactive: their feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`), and the four map-level pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove`) fill their `features` payload by hit-testing exactly these layers under the pointer (`[]` when none are set or none exist yet). Registered / unregistered per id on change.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string[]"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "controls",
+              "description": "Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. The wrapper adds the default attribution control itself, so listing `'attribution'` **replaces** it (one control, not two; `options.attributionControl: false` removes the default). Reconciled (remove-all + re-add) only when the controls deeply change — an inline literal re-created on every render is a no-op.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "MapLibreControl[]"
+              ],
+              "default": "[]"
+            },
+            {
+              "name": "options",
+              "description": "The raw `MapOptions` passthrough — **construction-only**, spread into the `Map` constructor. A curated prop that differs from its declared default wins over the same `options` key; a curated prop left at its default does not (so `options: { dragRotate: false }` stays disabled). The MapLibre analog of an options bag for anything the curated surface doesn't special-case.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "Partial<MapOptions>"
+              ],
+              "default": "{}"
+            }
+          ],
+          "js": {
+            "events": [
+              {
+                "name": "error",
+                "description": "The map hit an error. Either the engine `ErrorEvent` (tile or style load failure, ...), or `{ type: \"error\", error, sourceId }` / `{ type: \"error\", error, layerId }` when the wrapper's own `sources` / `layers` reconcile caught a malformed spec — the rest of the reconcile still runs.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "markerDragend",
+                "description": "A draggable marker was dropped. Payload `{ id, index, lngLat: { lng, lat } }`. Controlled usage: write the new position back into the `markers` entry, or the next reconcile restores the array value.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "popupClose",
+                "description": "A popup was closed by the user (its X button or `closeOnClick`). Payload `{ id, index }`. The entry stays in `popups`, closed; remove it to keep it closed (re-supplying the array reopens it). Never fires for removals the wrapper makes itself.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapMouseenter",
+                "description": "The pointer entered a feature of an `interactiveLayerIds` layer. Payload `{ lngLat, point, features, originalEvent }` with the engine's own `features`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapMouseleave",
+                "description": "The pointer left a feature of an `interactiveLayerIds` layer. Payload `{ lngLat, point, features, originalEvent }`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "load",
+                "description": "The map's style and initial resources finished loading. Payload: the engine event.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "idle",
+                "description": "The map settled: no pending transitions, all tiles loaded. Payload: the engine event.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "move",
+                "description": "The camera is moving; fires continuously during a pan / zoom / rotate / pitch. Payload: the engine event. (The continuous `zoom` and `pitch` events are not emitted: they would collide with the `zoom` / `pitch` models. Use the models, `zoomend` or `pitchend`.)",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "rotate",
+                "description": "The bearing is changing; fires continuously during a rotation. Payload: the engine event.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapDragstart",
+                "description": "A drag-pan started (engine `dragstart`, `map`-prefixed so it cannot collide with the native HTML5 `dragstart` bubbling out of draggable marker content). Payload: the engine event.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapDrag",
+                "description": "The map is being drag-panned (engine `drag`, `map`-prefixed like `mapDragstart`). Fires continuously. Payload: the engine event.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapDragend",
+                "description": "A drag-pan ended (engine `dragend`, `map`-prefixed like `mapDragstart`). Payload: the engine event.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapClick",
+                "description": "The map was clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` is filled by hit-testing the `interactiveLayerIds` layers under the pointer (`[]` when none are set).",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapDblclick",
+                "description": "The map was double-clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapContextmenu",
+                "description": "The map was right-clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "mapMousemove",
+                "description": "The pointer moved over the map. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "styledata",
+                "description": "The map's style data loaded or changed. Payload: the engine event.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "sourcedata",
+                "description": "One of the map's sources loaded or changed. Payload: the engine event.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "moveend",
+                "description": "A camera move ended. Payload: the engine event. Also drives the two-way `center` / `zoom` models (echo-guarded).",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "zoomend",
+                "description": "A zoom change ended. Payload: the engine event. Drives the two-way `zoom` model.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "rotateend",
+                "description": "A rotation ended. Payload: the engine event. Drives the two-way `bearing` model.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "pitchend",
+                "description": "A pitch change ended. Payload: the engine event. Drives the two-way `pitch` model.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:center",
+                "description": "Emitted with the updated `center` value; powers `v-model:center`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:zoom",
+                "description": "Emitted with the updated `zoom` value; powers `v-model:zoom`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:bearing",
+                "description": "Emitted with the updated `bearing` value; powers `v-model:bearing`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              },
+              {
+                "name": "update:pitch",
+                "description": "Emitted with the updated `pitch` value; powers `v-model:pitch`.",
+                "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+              }
+            ]
+          },
+          "slots": [
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+            },
+            {
+              "name": "marker",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ marker: any; index: any }"
+            },
+            {
+              "name": "popup",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ popup: any; index: any }"
+            },
+            {
+              "name": "control",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": "{ map: any }"
+            }
+          ]
+        },
+        {
+          "name": "Source",
+          "source": {
+            "module": "@rozie-ui/maplibre-vue",
+            "symbol": "Source"
+          },
+          "description": "Declarative map source for `<MapLibre>` — registers its `spec` (a MapLibre `SourceSpecification`) under its `id` and lets nested `<Layer>` children bind to that id automatically.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "id",
+              "description": "The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive. Changing it unregisters the old id (the old source and its layers are removed) and registers the new one.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "required": true,
+              "type": [
+                "string"
+              ]
+            },
+            {
+              "name": "spec",
+              "description": "The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "SourceSpecification"
+              ],
+              "default": "undefined"
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": [
+            {
+              "name": "default",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
+            }
+          ]
+        },
+        {
+          "name": "Layer",
+          "source": {
+            "module": "@rozie-ui/maplibre-vue",
+            "symbol": "Layer"
+          },
+          "description": "Declarative map layer for `<MapLibre>` — draws a `source` (or the enclosing `<Source>`) with a MapLibre `LayerSpecification` type, `paint`, `layout` and `filter`.",
+          "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+          "props": [
+            {
+              "name": "id",
+              "description": "The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "required": true,
+              "type": [
+                "string"
+              ]
+            },
+            {
+              "name": "type",
+              "description": "The `LayerSpecification.type` — `'circle'` / `'fill'` / `'line'` / `'symbol'` / `'raster'` / `'background'` / … A `'background'` layer needs no source; every other type requires a `source` (explicit or injected from a parent `<Source>`).",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "LayerSpecification['type']"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "paint",
+              "description": "The layer's `paint` properties (the `LayerSpecification.paint` object, e.g. `{ 'line-color': '#e11', 'line-width': 3 }`). Changes are reconciled via `setPaintProperty` with no remount.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "LayerSpecification['paint']"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "layout",
+              "description": "The layer's `layout` properties (the `LayerSpecification.layout` object, e.g. `{ 'line-cap': 'round' }`). Changes are reconciled via `setLayoutProperty` with no remount.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "LayerSpecification['layout']"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "source",
+              "description": "Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "source-layer",
+              "description": "The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "filter",
+              "description": "A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "FilterSpecification"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "minzoom",
+              "description": "The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "maxzoom",
+              "description": "The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "number"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "metadata",
+              "description": "Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "unknown"
+              ],
+              "default": "undefined"
+            },
+            {
+              "name": "before-id",
+              "description": "Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "undefined"
+            }
+          ],
+          "js": {
+            "events": []
+          },
+          "slots": []
+        }
+      ]
+    }
+  }
+}
