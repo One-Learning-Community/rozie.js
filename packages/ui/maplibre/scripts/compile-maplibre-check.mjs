@@ -34,12 +34,16 @@ const EXPECT = {
   // `zoomend`/`pitchend` carry the event need; `move`/`rotate` stay (no clash).
   emits: [
     'load', 'idle', 'move', 'rotate', 'dragstart', 'drag',
-    'dragend', 'click', 'dblclick', 'contextmenu', 'mousemove', 'error',
+    'dragend', 'mapClick', 'mapDblclick', 'mapContextmenu', 'mapMousemove', 'error',
     'styledata', 'sourcedata', 'moveend', 'zoomend', 'rotateend', 'pitchend',
-    'mouseenter', 'mouseleave',
+    'mapMouseenter', 'mapMouseleave',
   ],
-  slots: ['marker', 'popup', 'control'],
-  expose: ['getMap', 'flyTo', 'easeTo', 'jumpTo', 'fitBounds', 'getCenter', 'getZoom', 'resize'],
+  // '' = the default slot hosting the Phase 37 declarative <Source>/<Layer> children.
+  slots: ['', 'marker', 'popup', 'control'],
+  expose: [
+    'getMap', 'flyTo', 'easeTo', 'jumpTo', 'fitBounds', 'getCenter', 'getZoom', 'resize',
+    'queryRenderedFeatures', 'project', 'unproject', 'getBounds', 'zoomIn', 'zoomOut', 'panBy',
+  ],
 };
 
 const fail = (msg) => { console.error(`✗ ${msg}`); process.exitCode = 1; };

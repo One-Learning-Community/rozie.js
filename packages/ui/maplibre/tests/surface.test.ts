@@ -38,9 +38,9 @@ const EXPECT = {
   // carry the need). move/rotate stay (center/bearing models ≠ those names).
   emits: [
     'load', 'idle', 'move', 'rotate', 'dragstart', 'drag',
-    'dragend', 'click', 'dblclick', 'contextmenu', 'mousemove', 'error',
+    'dragend', 'mapClick', 'mapDblclick', 'mapContextmenu', 'mapMousemove', 'error',
     'styledata', 'sourcedata', 'moveend', 'zoomend', 'rotateend', 'pitchend',
-    'mouseenter', 'mouseleave',
+    'mapMouseenter', 'mapMouseleave',
   ],
   // marker/popup/control = the reactive portal slots (config-array path); '' = the
   // default slot that hosts the Phase 37 declarative <Source>/<Layer> children (added
@@ -83,6 +83,19 @@ describe('MapLibre.rozie surface gate', () => {
 
   it('emits surface matches (20 emits)', () => {
     expect(sorted(ir.emits)).toEqual(sorted(EXPECT.emits));
+  });
+
+  it('no pointer emit shares a name with a native DOM event', () => {
+    // click / dblclick / contextmenu / mousemove / mouseenter / mouseleave were
+    // renamed map* because a same-named emit collides with the NATIVE DOM event
+    // bubbling out of the canvas (Angular host `(click)` binds output AND native
+    // listener; Lit's component listener unwraps `.detail`, so a native click hands
+    // the consumer the click count). The drag-family / load / error names are
+    // deliberately kept per the owner decision.
+    const emits = ir.emits as string[];
+    for (const n of ['click', 'dblclick', 'contextmenu', 'mousemove', 'mouseenter', 'mouseleave']) {
+      expect(emits, `${n} must be map-prefixed`).not.toContain(n);
+    }
   });
 
   it('slots surface matches (marker/popup/control)', () => {
