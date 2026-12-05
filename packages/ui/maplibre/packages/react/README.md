@@ -36,7 +36,7 @@ export function Demo() {
         zoom={zoom}
         onZoomChange={setZoom}
         controls={['navigation', 'scale']}
-        onClick={(e) => console.log(e.lngLat)}
+        onMapClick={(e) => console.log(e.lngLat)}
       />
     </div>
   );
@@ -93,8 +93,8 @@ const geojsonSource = { type: 'geojson', data: { type: 'FeatureCollection', feat
 
 | Event | Description |
 | --- | --- |
-| `mouseenter` | |
-| `mouseleave` | |
+| `mapMouseenter` | |
+| `mapMouseleave` | |
 | `load` | |
 | `idle` | |
 | `move` | |
@@ -102,10 +102,10 @@ const geojsonSource = { type: 'geojson', data: { type: 'FeatureCollection', feat
 | `dragstart` | |
 | `drag` | |
 | `dragend` | |
-| `click` | |
-| `dblclick` | |
-| `contextmenu` | |
-| `mousemove` | |
+| `mapClick` | |
+| `mapDblclick` | |
+| `mapContextmenu` | |
+| `mapMousemove` | |
 | `error` | |
 | `styledata` | |
 | `sourcedata` | |

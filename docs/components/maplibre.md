@@ -57,7 +57,7 @@ export function Demo() {
         zoom={zoom}
         onZoomChange={setZoom}
         controls={['navigation', 'scale']}
-        onClick={(e) => console.log(e.lngLat)}
+        onMapClick={(e) => console.log(e.lngLat)}
       />
     </div>
   );
@@ -82,7 +82,7 @@ const zoom = ref(9);
       v-model:center="center"
       v-model:zoom="zoom"
       :controls="['navigation', 'scale']"
-      @click="(e) => console.log(e.lngLat)"
+      @map-click="(e) => console.log(e.lngLat)"
     />
   </div>
 </template>
@@ -104,7 +104,7 @@ const zoom = ref(9);
     bind:center
     bind:zoom
     controls={['navigation', 'scale']}
-    onclick={(e) => console.log(e.lngLat)}
+    onmapclick={(e) => console.log(e.lngLat)}
   />
 </div>
 ```
@@ -126,7 +126,7 @@ import { MapLibre } from '@rozie-ui/maplibre-angular';
         [(center)]="center"
         [(zoom)]="zoom"
         [controls]="['navigation', 'scale']"
-        (click)="onClick($event)"
+        (mapClick)="onMapClick($event)"
       />
     </div>
   `,
@@ -134,7 +134,7 @@ import { MapLibre } from '@rozie-ui/maplibre-angular';
 export class DemoComponent {
   center: [number, number] = [-74.5, 40];
   zoom = 9;
-  onClick(e: any) { console.log(e.lngLat); }
+  onMapClick(e: any) { console.log(e.lngLat); }
 }
 ```
 
@@ -156,7 +156,7 @@ export function Demo() {
         zoom={zoom()}
         onZoomChange={setZoom}
         controls={['navigation', 'scale']}
-        onClick={(e) => console.log(e.lngLat)}
+        onMapClick={(e) => console.log(e.lngLat)}
       />
     </div>
   );
@@ -176,7 +176,7 @@ el.center = [-74.5, 40];
 el.zoom = 9;
 el.controls = ['navigation', 'scale'];
 el.addEventListener('center-change', (e) => { el.center = e.detail; });
-el.addEventListener('click', (e) => console.log(e.detail.lngLat));
+el.addEventListener('map-click', (e) => console.log(e.detail.lngLat));
 ```
 
 ## API
@@ -209,13 +209,15 @@ The four camera props (`center` / `zoom` / `bearing` / `pitch`) are **two-way** 
 | `popups` | `Array` | `[]` | | The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Only meaningful when the `popup` slot is filled. |
 | `sources` | `Array` | `[]` | | Declarative [GeoJSON / vector / raster sources](https://maplibre.org/maplibre-style-spec/sources/) — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style (add / `setData` / remove) once the style has loaded. The config-array authoring shape for sources; declarative [`<Source>` / `<Layer>` children](#declarative-source-layer-children) are the alternative shape (both feed the same registry). |
 | `layers` | `Array` | `[]` | | Declarative [layers](https://maplibre.org/maplibre-style-spec/layers/) — `LayerSpecification[]` (each with an `id`). Reconciled into the live style (add / `setPaintProperty` / `setLayoutProperty` / remove) once the style has loaded; `beforeId` controls draw order. |
-| `interactiveLayerIds` | `Array` | `[]` | | Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change. |
+| `interactiveLayerIds` | `Array` | `[]` | | Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change. |
 | `controls` | `Array` | `[]` | | Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. Reconciled (remove-all + re-add) on change. |
 | `options` | `Object` | `{}` | | The raw [`MapOptions`](https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/MapOptions/) passthrough — spread into the `Map` constructor **before** the curated keys, so explicit props win. The MapLibre analog of an options bag for anything the curated surface doesn't special-case. |
 
 ### Events
 
-MapLibre is event-ful, and the wrapper forwards **20** structured events. The four camera-lifecycle events (`moveend` / `zoomend` / `rotateend` / `pitchend`) also drive the two-way camera model; the pointer events (`click` / `dblclick` / `contextmenu` / `mousemove` / `mouseenter` / `mouseleave`) carry a structured payload (`{ lngLat, point, features, originalEvent }`) so the raw engine event (with its circular `target: Map`) is never handed to consumers.
+MapLibre is event-ful, and the wrapper forwards **20** structured events. The four camera-lifecycle events (`moveend` / `zoomend` / `rotateend` / `pitchend`) also drive the two-way camera model; the pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove` / `mapMouseenter` / `mapMouseleave`) carry a structured payload (`{ lngLat, point, features, originalEvent }`) so the raw engine event (with its circular `target: Map`) is never handed to consumers.
+
+The pointer events carry a `map` prefix so they never collide with the native DOM event that bubbles out of the map canvas: a same-named emit would make an Angular host `(click)` binding or a Lit `addEventListener('click')` fire twice, once with the map payload and once with the native `MouseEvent`. Each target spells `mapClick` its own way: React / Solid `onMapClick`, Vue `@map-click`, Svelte `onmapclick`, Angular `(mapClick)`, Lit `map-click`. The other pointer events follow the same pattern (`mapDblclick`, `mapContextmenu`, `mapMousemove`, `mapMouseenter`, `mapMouseleave`).
 
 | Event | Payload | Fires when |
 | --- | --- | --- |
@@ -229,12 +231,12 @@ MapLibre is event-ful, and the wrapper forwards **20** structured events. The fo
 | `dragstart` | engine event | A drag-pan starts. |
 | `drag` | engine event | The map is being dragged. |
 | `dragend` | engine event | A drag-pan ends. |
-| `click` | `{ lngLat, point, features, originalEvent }` | The map is clicked. |
-| `dblclick` | `{ lngLat, point, features, originalEvent }` | The map is double-clicked. |
-| `contextmenu` | `{ lngLat, point, features, originalEvent }` | The map is right-clicked. |
-| `mousemove` | `{ lngLat, point, features, originalEvent }` | The pointer moves over the map. |
-| `mouseenter` | `{ lngLat, point, features, originalEvent }` | The pointer enters a feature in an `interactiveLayerIds` layer (`features` populated). |
-| `mouseleave` | `{ lngLat, point, features, originalEvent }` | The pointer leaves a feature in an `interactiveLayerIds` layer. |
+| `mapClick` | `{ lngLat, point, features, originalEvent }` | The map is clicked. |
+| `mapDblclick` | `{ lngLat, point, features, originalEvent }` | The map is double-clicked. |
+| `mapContextmenu` | `{ lngLat, point, features, originalEvent }` | The map is right-clicked. |
+| `mapMousemove` | `{ lngLat, point, features, originalEvent }` | The pointer moves over the map. |
+| `mapMouseenter` | `{ lngLat, point, features, originalEvent }` | The pointer enters a feature in an `interactiveLayerIds` layer (`features` populated). |
+| `mapMouseleave` | `{ lngLat, point, features, originalEvent }` | The pointer leaves a feature in an `interactiveLayerIds` layer. |
 | `idle` | engine event | The map has settled — no pending transitions, all tiles loaded. |
 | `error` | engine event | The map encountered an error (tile load failure, etc.). |
 | `styledata` | engine event | The map's style data is loaded or changed. |
@@ -254,7 +256,7 @@ Beyond props, the component exposes imperative methods declared once in the Rozi
 | `getCenter` | Return the current center as `[lng, lat]` (longitude first) — normalized from MapLibre's `LngLat`. |
 | `getZoom` | Return the current zoom level as a number. |
 | `resize` | Resize the map to its container (call after the container's size changes). |
-| `queryRenderedFeatures` | Hit-test the rendered features under a pixel point or box: `queryRenderedFeatures(geometry?, options?)` returns the hit features (`[]` before mount). Click-to-inspect and selection beyond the per-layer `mouseenter`/`mouseleave` events. |
+| `queryRenderedFeatures` | Hit-test the rendered features under a pixel point or box: `queryRenderedFeatures(geometry?, options?)` returns the hit features (`[]` before mount). Click-to-inspect and selection beyond the per-layer `mapMouseenter`/`mapMouseleave` events. |
 | `project` | Convert a geographic coordinate to a screen pixel point: `project(lngLat)` (`null` before mount). For positioning framework DOM overlays over map coordinates. |
 | `unproject` | Convert a screen pixel point back to a geographic coordinate: `unproject(point)` (`null` before mount). |
 | `getBounds` | Return the live visible viewport bounds (`null` before mount). Distinct from the construction-only `bounds` prop; use it to lazy-fetch data for the current view. |
@@ -266,7 +268,7 @@ Beyond props, the component exposes imperative methods declared once in the Rozi
 The `$expose` camera verbs (`flyTo` / `easeTo` / `jumpTo` / `fitBounds` / `zoomIn` / `zoomOut` / `panBy`) deliberately **do not** pass the wrapper's programmatic echo-guard marker, so an imperative `flyTo()` echoes back into the bound `center` / `zoom` / `bearing` / `pitch` model — and the prop `$watch` then no-ops (the camera already matches). This keeps the handle and the two-way binding consistent. The internal prop-driven reconcile *does* mark its moves, so a consumer state write never bounces.
 :::
 
-The handle method names are clear of all three collision classes: none is a React auto-generated model setter (`setCenter` / `setZoom` / `setBearing` / `setPitch` would be the auto-generated ones — none here), none is an emitted event name (`zoomIn` / `zoomOut` differ from the `zoomend` emit; `move` / `rotate` / `pitch` / `drag` / `click` / `idle` / `error` all differ from the verbs), and none shadows a LitElement lifecycle method (`update` / `render` / `requestUpdate` / …).
+The handle method names are clear of all three collision classes: none is a React auto-generated model setter (`setCenter` / `setZoom` / `setBearing` / `setPitch` would be the auto-generated ones — none here), none is an emitted event name (`zoomIn` / `zoomOut` differ from the `zoomend` emit; `move` / `rotate` / `pitch` / `drag` / `mapClick` / `idle` / `error` all differ from the verbs), and none shadows a LitElement lifecycle method (`update` / `render` / `requestUpdate` / …).
 
 **React example:**
 

@@ -34,7 +34,7 @@ const zoom = ref(2);
       v-model:center="center"
       v-model:zoom="zoom"
       :controls="['navigation', 'scale']"
-      @click="(e) => console.log(e.lngLat)"
+      @map-click="(e) => console.log(e.lngLat)"
     />
   </div>
 </template>
@@ -94,8 +94,8 @@ const geojsonSource = { type: 'geojson', data: { type: 'FeatureCollection', feat
 
 | Event | Description |
 | --- | --- |
-| `mouseenter` | |
-| `mouseleave` | |
+| `mapMouseenter` | |
+| `mapMouseleave` | |
 | `load` | |
 | `idle` | |
 | `move` | |
@@ -103,10 +103,10 @@ const geojsonSource = { type: 'geojson', data: { type: 'FeatureCollection', feat
 | `dragstart` | |
 | `drag` | |
 | `dragend` | |
-| `click` | |
-| `dblclick` | |
-| `contextmenu` | |
-| `mousemove` | |
+| `mapClick` | |
+| `mapDblclick` | |
+| `mapContextmenu` | |
+| `mapMousemove` | |
 | `error` | |
 | `styledata` | |
 | `sourcedata` | |

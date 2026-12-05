@@ -59,15 +59,15 @@ Every `@rozie-ui/maplibre-*` package exports `Source` and `Layer` next to `MapLi
 
 ## Hit-testing layer features
 
-Set `:interactiveLayerIds` to the layer ids you want hover events on; `@mouseenter` / `@mouseleave` then fire with the hit `features` in the payload:
+Set `:interactiveLayerIds` to the layer ids you want hover events on; `@map-mouseenter` / `@map-mouseleave` then fire with the hit `features` in the payload:
 
 ```vue
 <MapLibre
   :sources="sources"
   :layers="layers"
   :interactive-layer-ids="['route-line']"
-  @mouseenter="(e) => (hovered = e.features[0]?.id)"
-  @mouseleave="() => (hovered = null)"
+  @map-mouseenter="(e) => (hovered = e.features[0]?.id)"
+  @map-mouseleave="() => (hovered = null)"
 />
 ```
 

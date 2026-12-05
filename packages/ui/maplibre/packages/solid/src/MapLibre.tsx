@@ -26,7 +26,7 @@ interface PopupSlotCtx { popup: any; index: any; }
 
 interface ControlSlotCtx { map: any; }
 
-interface MapLibreProps extends Omit<import('solid-js').ComponentProps<'div'>, 'center' | 'defaultCenter' | 'onCenterChange' | 'zoom' | 'defaultZoom' | 'onZoomChange' | 'bearing' | 'defaultBearing' | 'onBearingChange' | 'pitch' | 'defaultPitch' | 'onPitchChange' | 'mapStyle' | 'minZoom' | 'maxZoom' | 'maxBounds' | 'bounds' | 'fitBoundsOptions' | 'dragPan' | 'dragRotate' | 'scrollZoom' | 'doubleClickZoom' | 'boxZoom' | 'keyboard' | 'touchZoomRotate' | 'touchPitch' | 'markers' | 'popups' | 'sources' | 'layers' | 'interactiveLayerIds' | 'controls' | 'options' | 'onMouseenter' | 'onMouseleave' | 'onLoad' | 'onIdle' | 'onMove' | 'onRotate' | 'onDragstart' | 'onDrag' | 'onDragend' | 'onClick' | 'onDblclick' | 'onContextmenu' | 'onMousemove' | 'onError' | 'onStyledata' | 'onSourcedata' | 'onMoveend' | 'onZoomend' | 'onRotateend' | 'onPitchend' | 'children' | 'markerSlot' | 'popupSlot' | 'controlSlot' | 'slots' | 'ref' | 'innerHTML' | 'innerText' | 'textContent'> {
+interface MapLibreProps extends Omit<import('solid-js').ComponentProps<'div'>, 'center' | 'defaultCenter' | 'onCenterChange' | 'zoom' | 'defaultZoom' | 'onZoomChange' | 'bearing' | 'defaultBearing' | 'onBearingChange' | 'pitch' | 'defaultPitch' | 'onPitchChange' | 'mapStyle' | 'minZoom' | 'maxZoom' | 'maxBounds' | 'bounds' | 'fitBoundsOptions' | 'dragPan' | 'dragRotate' | 'scrollZoom' | 'doubleClickZoom' | 'boxZoom' | 'keyboard' | 'touchZoomRotate' | 'touchPitch' | 'markers' | 'popups' | 'sources' | 'layers' | 'interactiveLayerIds' | 'controls' | 'options' | 'onMapMouseenter' | 'onMapMouseleave' | 'onLoad' | 'onIdle' | 'onMove' | 'onRotate' | 'onDragstart' | 'onDrag' | 'onDragend' | 'onMapClick' | 'onMapDblclick' | 'onMapContextmenu' | 'onMapMousemove' | 'onError' | 'onStyledata' | 'onSourcedata' | 'onMoveend' | 'onZoomend' | 'onRotateend' | 'onPitchend' | 'children' | 'markerSlot' | 'popupSlot' | 'controlSlot' | 'slots' | 'ref' | 'innerHTML' | 'innerText' | 'textContent'> {
   /**
    * The map center as `[lng, lat]` — **longitude first** (MapLibre's convention, not Leaflet's `[lat, lng]`). Two-way: panning the map writes the new center back through the model path (echo-guarded), and a consumer write `easeTo`s the live map. The `moveend` echo reads `getCenter()` as `[lng, lat]`.
    * @example
@@ -126,7 +126,7 @@ interface MapLibreProps extends Omit<import('solid-js').ComponentProps<'div'>, '
    */
   layers?: any[];
   /**
-   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change.
+   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change.
    */
   interactiveLayerIds?: any[];
   /**
@@ -137,8 +137,8 @@ interface MapLibreProps extends Omit<import('solid-js').ComponentProps<'div'>, '
    * The raw `MapOptions` passthrough — spread into the `Map` constructor **before** the curated keys, so explicit props win. The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
    */
   options?: Record<string, any>;
-  onMouseenter?: (...args: any[]) => void;
-  onMouseleave?: (...args: any[]) => void;
+  onMapMouseenter?: (...args: any[]) => void;
+  onMapMouseleave?: (...args: any[]) => void;
   onLoad?: (...args: any[]) => void;
   onIdle?: (...args: any[]) => void;
   onMove?: (...args: any[]) => void;
@@ -146,10 +146,10 @@ interface MapLibreProps extends Omit<import('solid-js').ComponentProps<'div'>, '
   onDragstart?: (...args: any[]) => void;
   onDrag?: (...args: any[]) => void;
   onDragend?: (...args: any[]) => void;
-  onClick?: (...args: any[]) => void;
-  onDblclick?: (...args: any[]) => void;
-  onContextmenu?: (...args: any[]) => void;
-  onMousemove?: (...args: any[]) => void;
+  onMapClick?: (...args: any[]) => void;
+  onMapDblclick?: (...args: any[]) => void;
+  onMapContextmenu?: (...args: any[]) => void;
+  onMapMousemove?: (...args: any[]) => void;
   onError?: (...args: any[]) => void;
   onStyledata?: (...args: any[]) => void;
   onSourcedata?: (...args: any[]) => void;
@@ -186,7 +186,7 @@ export interface MapLibreHandle {
 
 export default function MapLibre(_props: MapLibreProps): JSX.Element {
   const _merged = mergeProps({ mapStyle: undefined, minZoom: 0, maxZoom: 22, maxBounds: undefined, bounds: undefined, fitBoundsOptions: (() => ({}))() as Record<string, any>, dragPan: true, dragRotate: true, scrollZoom: true, doubleClickZoom: true, boxZoom: true, keyboard: true, touchZoomRotate: true, touchPitch: true, markers: (() => [])() as any[], popups: (() => [])() as any[], sources: (() => [])() as any[], layers: (() => [])() as any[], interactiveLayerIds: (() => [])() as any[], controls: (() => [])() as any[], options: (() => ({}))() as Record<string, any> }, _props);
-  const [local, attrs] = splitProps(_merged, ['center', 'zoom', 'bearing', 'pitch', 'mapStyle', 'minZoom', 'maxZoom', 'maxBounds', 'bounds', 'fitBoundsOptions', 'dragPan', 'dragRotate', 'scrollZoom', 'doubleClickZoom', 'boxZoom', 'keyboard', 'touchZoomRotate', 'touchPitch', 'markers', 'popups', 'sources', 'layers', 'interactiveLayerIds', 'controls', 'options', 'children', 'ref', 'onMouseenter', 'onMouseleave', 'onLoad', 'onIdle', 'onMove', 'onRotate', 'onDragstart', 'onDrag', 'onDragend', 'onClick', 'onDblclick', 'onContextmenu', 'onMousemove', 'onError', 'onStyledata', 'onSourcedata', 'onMoveend', 'onZoomend', 'onRotateend', 'onPitchend', 'markerSlot', 'popupSlot', 'controlSlot', 'slots']);
+  const [local, attrs] = splitProps(_merged, ['center', 'zoom', 'bearing', 'pitch', 'mapStyle', 'minZoom', 'maxZoom', 'maxBounds', 'bounds', 'fitBoundsOptions', 'dragPan', 'dragRotate', 'scrollZoom', 'doubleClickZoom', 'boxZoom', 'keyboard', 'touchZoomRotate', 'touchPitch', 'markers', 'popups', 'sources', 'layers', 'interactiveLayerIds', 'controls', 'options', 'children', 'ref', 'onMapMouseenter', 'onMapMouseleave', 'onLoad', 'onIdle', 'onMove', 'onRotate', 'onDragstart', 'onDrag', 'onDragend', 'onMapClick', 'onMapDblclick', 'onMapContextmenu', 'onMapMousemove', 'onError', 'onStyledata', 'onSourcedata', 'onMoveend', 'onZoomend', 'onRotateend', 'onPitchend', 'markerSlot', 'popupSlot', 'controlSlot', 'slots']);
   const resolved = () => local.children;
   onMount(() => { local.ref?.({ getMap, flyTo, easeTo, jumpTo, fitBounds, getCenter, getZoom, resize, queryRenderedFeatures, project, unproject, getBounds, zoomIn, zoomOut, panBy }); });
 
@@ -378,10 +378,18 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
     instance.on('dragstart', (e: any) => _props.onDragstart?.(e));
     instance.on('drag', (e: any) => _props.onDrag?.(e));
     instance.on('dragend', (e: any) => _props.onDragend?.(e));
-    instance.on('click', (e: any) => _props.onClick?.(payload(e)));
-    instance.on('dblclick', (e: any) => _props.onDblclick?.(payload(e)));
-    instance.on('contextmenu', (e: any) => _props.onContextmenu?.(payload(e)));
-    instance.on('mousemove', (e: any) => _props.onMousemove?.(payload(e)));
+    // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+    // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+    // same-named emit collides with the NATIVE DOM event that bubbles out of the
+    // canvas — on Angular a host `(click)` binds the component output AND the native
+    // listener, and on Lit `addEventListener('click')` hears both (the component
+    // listener unwraps `.detail`, so a native click hands over the click count). Same
+    // collision-class family as the zoom/pitch model note above. The ENGINE event
+    // names passed to `instance.on` stay as MapLibre spells them.
+    instance.on('click', (e: any) => _props.onMapClick?.(payload(e)));
+    instance.on('dblclick', (e: any) => _props.onMapDblclick?.(payload(e)));
+    instance.on('contextmenu', (e: any) => _props.onMapContextmenu?.(payload(e)));
+    instance.on('mousemove', (e: any) => _props.onMapMousemove?.(payload(e)));
     instance.on('error', (e: any) => _props.onError?.(e));
     instance.on('styledata', (e: any) => _props.onStyledata?.(e));
     instance.on('sourcedata', (e: any) => _props.onSourcedata?.(e));
@@ -799,8 +807,8 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
     }
     for (const id of want as any) {
       if (featureListeners.has(id)) continue;
-      const enter = (e: any) => _props.onMouseenter?.(payload(e));
-      const leave = (e: any) => _props.onMouseleave?.(payload(e));
+      const enter = (e: any) => _props.onMapMouseenter?.(payload(e));
+      const leave = (e: any) => _props.onMapMouseleave?.(payload(e));
       instance.on('mouseenter', id, enter);
       instance.on('mouseleave', id, leave);
       featureListeners.set(id, {
@@ -813,7 +821,7 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
   // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
   // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
   // NOT a Lit lifecycle name (update/render/firstUpdated/updated/willUpdate/
-  // requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/click/
+  // requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/mapClick/
   // idle/error — getCenter/getZoom/resize/flyTo/easeTo/jumpTo/fitBounds/getMap all
   // differ; zoomIn/zoomOut differ from the `zoomend` emit). The camera verbs
   // deliberately omit PROGRAMMATIC so an imperative move echoes into $model (the
@@ -823,7 +831,7 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
   // below is what a consumer needs to build custom controls, overlays, and click
   // interactivity — none reachable via prop/model/event:
   //   - queryRenderedFeatures: hit-test "what's under this pixel/box" (click-to-
-  //     inspect, selection beyond per-layer mouseenter/leave).
+  //     inspect, selection beyond per-layer mapMouseenter/mapMouseleave).
   //   - project / unproject: convert geo<->screen for positioning framework DOM
   //     overlays over map coordinates.
   //   - getBounds: read the live visible viewport bbox (lazy-fetch data for the

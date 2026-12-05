@@ -90,7 +90,7 @@ const props = withDefaults(
      */
     layers?: any[];
     /**
-     * Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change.
+     * Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change.
      */
     interactiveLayerIds?: any[];
     /**
@@ -149,8 +149,8 @@ const pitch = computed<number>({
 });
 
 const emit = defineEmits<{
-  mouseenter: [...args: any[]];
-  mouseleave: [...args: any[]];
+  mapMouseenter: [...args: any[]];
+  mapMouseleave: [...args: any[]];
   load: [...args: any[]];
   idle: [...args: any[]];
   move: [...args: any[]];
@@ -158,10 +158,10 @@ const emit = defineEmits<{
   dragstart: [...args: any[]];
   drag: [...args: any[]];
   dragend: [...args: any[]];
-  click: [...args: any[]];
-  dblclick: [...args: any[]];
-  contextmenu: [...args: any[]];
-  mousemove: [...args: any[]];
+  mapClick: [...args: any[]];
+  mapDblclick: [...args: any[]];
+  mapContextmenu: [...args: any[]];
+  mapMousemove: [...args: any[]];
   error: [...args: any[]];
   styledata: [...args: any[]];
   sourcedata: [...args: any[]];
@@ -573,8 +573,8 @@ const reconcileInteractive = (ids: any) => {
   }
   for (const id of want as any) {
     if (featureListeners.has(id)) continue;
-    const enter = (e: any) => emit('mouseenter', payload(e));
-    const leave = (e: any) => emit('mouseleave', payload(e));
+    const enter = (e: any) => emit('mapMouseenter', payload(e));
+    const leave = (e: any) => emit('mapMouseleave', payload(e));
     instance.on('mouseenter', id, enter);
     instance.on('mouseleave', id, leave);
     featureListeners.set(id, {
@@ -587,7 +587,7 @@ const reconcileInteractive = (ids: any) => {
 // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
 // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
 // NOT a Lit lifecycle name (update/render/firstUpdated/updated/willUpdate/
-// requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/click/
+// requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/mapClick/
 // idle/error — getCenter/getZoom/resize/flyTo/easeTo/jumpTo/fitBounds/getMap all
 // differ; zoomIn/zoomOut differ from the `zoomend` emit). The camera verbs
 // deliberately omit PROGRAMMATIC so an imperative move echoes into $model (the
@@ -597,7 +597,7 @@ const reconcileInteractive = (ids: any) => {
 // below is what a consumer needs to build custom controls, overlays, and click
 // interactivity — none reachable via prop/model/event:
 //   - queryRenderedFeatures: hit-test "what's under this pixel/box" (click-to-
-//     inspect, selection beyond per-layer mouseenter/leave).
+//     inspect, selection beyond per-layer mapMouseenter/mapMouseleave).
 //   - project / unproject: convert geo<->screen for positioning framework DOM
 //     overlays over map coordinates.
 //   - getBounds: read the live visible viewport bbox (lazy-fetch data for the
@@ -751,10 +751,18 @@ onMounted(() => {
   instance.on('dragstart', (e: any) => emit('dragstart', e));
   instance.on('drag', (e: any) => emit('drag', e));
   instance.on('dragend', (e: any) => emit('dragend', e));
-  instance.on('click', (e: any) => emit('click', payload(e)));
-  instance.on('dblclick', (e: any) => emit('dblclick', payload(e)));
-  instance.on('contextmenu', (e: any) => emit('contextmenu', payload(e)));
-  instance.on('mousemove', (e: any) => emit('mousemove', payload(e)));
+  // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+  // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+  // same-named emit collides with the NATIVE DOM event that bubbles out of the
+  // canvas — on Angular a host `(click)` binds the component output AND the native
+  // listener, and on Lit `addEventListener('click')` hears both (the component
+  // listener unwraps `.detail`, so a native click hands over the click count). Same
+  // collision-class family as the zoom/pitch model note above. The ENGINE event
+  // names passed to `instance.on` stay as MapLibre spells them.
+  instance.on('click', (e: any) => emit('mapClick', payload(e)));
+  instance.on('dblclick', (e: any) => emit('mapDblclick', payload(e)));
+  instance.on('contextmenu', (e: any) => emit('mapContextmenu', payload(e)));
+  instance.on('mousemove', (e: any) => emit('mapMousemove', payload(e)));
   instance.on('error', (e: any) => emit('error', e));
   instance.on('styledata', (e: any) => emit('styledata', e));
   instance.on('sourcedata', (e: any) => emit('sourcedata', e));

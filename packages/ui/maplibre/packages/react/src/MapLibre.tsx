@@ -13,7 +13,7 @@ interface PopupCtx { popup: any; index: any; }
 
 interface ControlCtx { map: any; }
 
-interface MapLibreProps extends Omit<import('react').ComponentPropsWithoutRef<'div'>, 'center' | 'defaultCenter' | 'onCenterChange' | 'zoom' | 'defaultZoom' | 'onZoomChange' | 'bearing' | 'defaultBearing' | 'onBearingChange' | 'pitch' | 'defaultPitch' | 'onPitchChange' | 'mapStyle' | 'minZoom' | 'maxZoom' | 'maxBounds' | 'bounds' | 'fitBoundsOptions' | 'dragPan' | 'dragRotate' | 'scrollZoom' | 'doubleClickZoom' | 'boxZoom' | 'keyboard' | 'touchZoomRotate' | 'touchPitch' | 'markers' | 'popups' | 'sources' | 'layers' | 'interactiveLayerIds' | 'controls' | 'options' | 'onMouseenter' | 'onMouseleave' | 'onLoad' | 'onIdle' | 'onMove' | 'onRotate' | 'onDragstart' | 'onDrag' | 'onDragend' | 'onClick' | 'onDblclick' | 'onContextmenu' | 'onMousemove' | 'onError' | 'onStyledata' | 'onSourcedata' | 'onMoveend' | 'onZoomend' | 'onRotateend' | 'onPitchend' | 'children' | 'renderMarker' | 'renderPopup' | 'renderControl' | 'slots' | 'dangerouslySetInnerHTML'> {
+interface MapLibreProps extends Omit<import('react').ComponentPropsWithoutRef<'div'>, 'center' | 'defaultCenter' | 'onCenterChange' | 'zoom' | 'defaultZoom' | 'onZoomChange' | 'bearing' | 'defaultBearing' | 'onBearingChange' | 'pitch' | 'defaultPitch' | 'onPitchChange' | 'mapStyle' | 'minZoom' | 'maxZoom' | 'maxBounds' | 'bounds' | 'fitBoundsOptions' | 'dragPan' | 'dragRotate' | 'scrollZoom' | 'doubleClickZoom' | 'boxZoom' | 'keyboard' | 'touchZoomRotate' | 'touchPitch' | 'markers' | 'popups' | 'sources' | 'layers' | 'interactiveLayerIds' | 'controls' | 'options' | 'onMapMouseenter' | 'onMapMouseleave' | 'onLoad' | 'onIdle' | 'onMove' | 'onRotate' | 'onDragstart' | 'onDrag' | 'onDragend' | 'onMapClick' | 'onMapDblclick' | 'onMapContextmenu' | 'onMapMousemove' | 'onError' | 'onStyledata' | 'onSourcedata' | 'onMoveend' | 'onZoomend' | 'onRotateend' | 'onPitchend' | 'children' | 'renderMarker' | 'renderPopup' | 'renderControl' | 'slots' | 'dangerouslySetInnerHTML'> {
   /**
    * The map center as `[lng, lat]` — **longitude first** (MapLibre's convention, not Leaflet's `[lat, lng]`). Two-way: panning the map writes the new center back through the model path (echo-guarded), and a consumer write `easeTo`s the live map. The `moveend` echo reads `getCenter()` as `[lng, lat]`.
    * @example
@@ -113,7 +113,7 @@ interface MapLibreProps extends Omit<import('react').ComponentPropsWithoutRef<'d
    */
   layers?: any[];
   /**
-   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change.
+   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change.
    */
   interactiveLayerIds?: any[];
   /**
@@ -124,8 +124,8 @@ interface MapLibreProps extends Omit<import('react').ComponentPropsWithoutRef<'d
    * The raw `MapOptions` passthrough — spread into the `Map` constructor **before** the curated keys, so explicit props win. The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
    */
   options?: Record<string, any>;
-  onMouseenter?: (...args: any[]) => void;
-  onMouseleave?: (...args: any[]) => void;
+  onMapMouseenter?: (...args: any[]) => void;
+  onMapMouseleave?: (...args: any[]) => void;
   onLoad?: (...args: any[]) => void;
   onIdle?: (...args: any[]) => void;
   onMove?: (...args: any[]) => void;
@@ -133,10 +133,10 @@ interface MapLibreProps extends Omit<import('react').ComponentPropsWithoutRef<'d
   onDragstart?: (...args: any[]) => void;
   onDrag?: (...args: any[]) => void;
   onDragend?: (...args: any[]) => void;
-  onClick?: (...args: any[]) => void;
-  onDblclick?: (...args: any[]) => void;
-  onContextmenu?: (...args: any[]) => void;
-  onMousemove?: (...args: any[]) => void;
+  onMapClick?: (...args: any[]) => void;
+  onMapDblclick?: (...args: any[]) => void;
+  onMapContextmenu?: (...args: any[]) => void;
+  onMapMousemove?: (...args: any[]) => void;
   onError?: (...args: any[]) => void;
   onStyledata?: (...args: any[]) => void;
   onSourcedata?: (...args: any[]) => void;
@@ -206,8 +206,8 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     options: _props.options ?? __defaultOptions,
   };
   const attrs: Record<string, unknown> = (() => {
-    const { center, zoom, bearing, pitch, mapStyle, minZoom, maxZoom, maxBounds, bounds, fitBoundsOptions, dragPan, dragRotate, scrollZoom, doubleClickZoom, boxZoom, keyboard, touchZoomRotate, touchPitch, markers, popups, sources, layers, interactiveLayerIds, controls, options, defaultValue, onCenterChange, defaultCenter, onZoomChange, defaultZoom, onBearingChange, defaultBearing, onPitchChange, defaultPitch, onMouseenter, onMouseleave, onLoad, onIdle, onMove, onRotate, onDragstart, onDrag, onDragend, onClick, onDblclick, onContextmenu, onMousemove, onError, onStyledata, onSourcedata, onMoveend, onZoomend, onRotateend, onPitchend, children, renderMarker, renderPopup, renderControl, slots, ...rest } = _props as MapLibreProps & Record<string, unknown>;
-    void center; void zoom; void bearing; void pitch; void mapStyle; void minZoom; void maxZoom; void maxBounds; void bounds; void fitBoundsOptions; void dragPan; void dragRotate; void scrollZoom; void doubleClickZoom; void boxZoom; void keyboard; void touchZoomRotate; void touchPitch; void markers; void popups; void sources; void layers; void interactiveLayerIds; void controls; void options; void defaultValue; void onCenterChange; void defaultCenter; void onZoomChange; void defaultZoom; void onBearingChange; void defaultBearing; void onPitchChange; void defaultPitch; void onMouseenter; void onMouseleave; void onLoad; void onIdle; void onMove; void onRotate; void onDragstart; void onDrag; void onDragend; void onClick; void onDblclick; void onContextmenu; void onMousemove; void onError; void onStyledata; void onSourcedata; void onMoveend; void onZoomend; void onRotateend; void onPitchend; void children; void renderMarker; void renderPopup; void renderControl; void slots;
+    const { center, zoom, bearing, pitch, mapStyle, minZoom, maxZoom, maxBounds, bounds, fitBoundsOptions, dragPan, dragRotate, scrollZoom, doubleClickZoom, boxZoom, keyboard, touchZoomRotate, touchPitch, markers, popups, sources, layers, interactiveLayerIds, controls, options, defaultValue, onCenterChange, defaultCenter, onZoomChange, defaultZoom, onBearingChange, defaultBearing, onPitchChange, defaultPitch, onMapMouseenter, onMapMouseleave, onLoad, onIdle, onMove, onRotate, onDragstart, onDrag, onDragend, onMapClick, onMapDblclick, onMapContextmenu, onMapMousemove, onError, onStyledata, onSourcedata, onMoveend, onZoomend, onRotateend, onPitchend, children, renderMarker, renderPopup, renderControl, slots, ...rest } = _props as MapLibreProps & Record<string, unknown>;
+    void center; void zoom; void bearing; void pitch; void mapStyle; void minZoom; void maxZoom; void maxBounds; void bounds; void fitBoundsOptions; void dragPan; void dragRotate; void scrollZoom; void doubleClickZoom; void boxZoom; void keyboard; void touchZoomRotate; void touchPitch; void markers; void popups; void sources; void layers; void interactiveLayerIds; void controls; void options; void defaultValue; void onCenterChange; void defaultCenter; void onZoomChange; void defaultZoom; void onBearingChange; void defaultBearing; void onPitchChange; void defaultPitch; void onMapMouseenter; void onMapMouseleave; void onLoad; void onIdle; void onMove; void onRotate; void onDragstart; void onDrag; void onDragend; void onMapClick; void onMapDblclick; void onMapContextmenu; void onMapMousemove; void onError; void onStyledata; void onSourcedata; void onMoveend; void onZoomend; void onRotateend; void onPitchend; void children; void renderMarker; void renderPopup; void renderControl; void slots;
     return rest;
   })();
   const _renderMarkerRef = useRef(props.renderMarker);
@@ -331,12 +331,6 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
   _maxZoomRef.current = props.maxZoom;
   const _minZoomRef = useRef(props.minZoom);
   _minZoomRef.current = props.minZoom;
-  const _onClickRef = useRef(props.onClick);
-  _onClickRef.current = props.onClick;
-  const _onContextmenuRef = useRef(props.onContextmenu);
-  _onContextmenuRef.current = props.onContextmenu;
-  const _onDblclickRef = useRef(props.onDblclick);
-  _onDblclickRef.current = props.onDblclick;
   const _onDragRef = useRef(props.onDrag);
   _onDragRef.current = props.onDrag;
   const _onDragendRef = useRef(props.onDragend);
@@ -349,12 +343,18 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
   _onIdleRef.current = props.onIdle;
   const _onLoadRef = useRef(props.onLoad);
   _onLoadRef.current = props.onLoad;
-  const _onMouseenterRef = useRef(props.onMouseenter);
-  _onMouseenterRef.current = props.onMouseenter;
-  const _onMouseleaveRef = useRef(props.onMouseleave);
-  _onMouseleaveRef.current = props.onMouseleave;
-  const _onMousemoveRef = useRef(props.onMousemove);
-  _onMousemoveRef.current = props.onMousemove;
+  const _onMapClickRef = useRef(props.onMapClick);
+  _onMapClickRef.current = props.onMapClick;
+  const _onMapContextmenuRef = useRef(props.onMapContextmenu);
+  _onMapContextmenuRef.current = props.onMapContextmenu;
+  const _onMapDblclickRef = useRef(props.onMapDblclick);
+  _onMapDblclickRef.current = props.onMapDblclick;
+  const _onMapMouseenterRef = useRef(props.onMapMouseenter);
+  _onMapMouseenterRef.current = props.onMapMouseenter;
+  const _onMapMouseleaveRef = useRef(props.onMapMouseleave);
+  _onMapMouseleaveRef.current = props.onMapMouseleave;
+  const _onMapMousemoveRef = useRef(props.onMapMousemove);
+  _onMapMousemoveRef.current = props.onMapMousemove;
   const _onMoveRef = useRef(props.onMove);
   _onMoveRef.current = props.onMove;
   const _onMoveendRef = useRef(props.onMoveend);
@@ -727,8 +727,8 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     }
     for (const id of want as any) {
       if (featureListeners.has(id)) continue;
-      const enter = (e: any) => _onMouseenterRef.current && _onMouseenterRef.current(payload(e));
-      const leave = (e: any) => _onMouseleaveRef.current && _onMouseleaveRef.current(payload(e));
+      const enter = (e: any) => _onMapMouseenterRef.current && _onMapMouseenterRef.current(payload(e));
+      const leave = (e: any) => _onMapMouseleaveRef.current && _onMapMouseleaveRef.current(payload(e));
       instance.current.on('mouseenter', id, enter);
       instance.current.on('mouseleave', id, leave);
       featureListeners.set(id, {
@@ -741,7 +741,7 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
   // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
   // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
   // NOT a Lit lifecycle name (update/render/firstUpdated/updated/willUpdate/
-  // requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/click/
+  // requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/mapClick/
   // idle/error — getCenter/getZoom/resize/flyTo/easeTo/jumpTo/fitBounds/getMap all
   // differ; zoomIn/zoomOut differ from the `zoomend` emit). The camera verbs
   // deliberately omit PROGRAMMATIC so an imperative move echoes into $model (the
@@ -751,7 +751,7 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
   // below is what a consumer needs to build custom controls, overlays, and click
   // interactivity — none reachable via prop/model/event:
   //   - queryRenderedFeatures: hit-test "what's under this pixel/box" (click-to-
-  //     inspect, selection beyond per-layer mouseenter/leave).
+  //     inspect, selection beyond per-layer mapMouseenter/mapMouseleave).
   //   - project / unproject: convert geo<->screen for positioning framework DOM
   //     overlays over map coordinates.
   //   - getBounds: read the live visible viewport bbox (lazy-fetch data for the
@@ -874,10 +874,18 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     instance.current.on('dragstart', (e: any) => _onDragstartRef.current && _onDragstartRef.current(e));
     instance.current.on('drag', (e: any) => _onDragRef.current && _onDragRef.current(e));
     instance.current.on('dragend', (e: any) => _onDragendRef.current && _onDragendRef.current(e));
-    instance.current.on('click', (e: any) => _onClickRef.current && _onClickRef.current(payload(e)));
-    instance.current.on('dblclick', (e: any) => _onDblclickRef.current && _onDblclickRef.current(payload(e)));
-    instance.current.on('contextmenu', (e: any) => _onContextmenuRef.current && _onContextmenuRef.current(payload(e)));
-    instance.current.on('mousemove', (e: any) => _onMousemoveRef.current && _onMousemoveRef.current(payload(e)));
+    // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+    // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+    // same-named emit collides with the NATIVE DOM event that bubbles out of the
+    // canvas — on Angular a host `(click)` binds the component output AND the native
+    // listener, and on Lit `addEventListener('click')` hears both (the component
+    // listener unwraps `.detail`, so a native click hands over the click count). Same
+    // collision-class family as the zoom/pitch model note above. The ENGINE event
+    // names passed to `instance.on` stay as MapLibre spells them.
+    instance.current.on('click', (e: any) => _onMapClickRef.current && _onMapClickRef.current(payload(e)));
+    instance.current.on('dblclick', (e: any) => _onMapDblclickRef.current && _onMapDblclickRef.current(payload(e)));
+    instance.current.on('contextmenu', (e: any) => _onMapContextmenuRef.current && _onMapContextmenuRef.current(payload(e)));
+    instance.current.on('mousemove', (e: any) => _onMapMousemoveRef.current && _onMapMousemoveRef.current(payload(e)));
     instance.current.on('error', (e: any) => _onErrorRef.current && _onErrorRef.current(e));
     instance.current.on('styledata', (e: any) => _onStyledataRef.current && _onStyledataRef.current(e));
     instance.current.on('sourcedata', (e: any) => _onSourcedataRef.current && _onSourcedataRef.current(e));

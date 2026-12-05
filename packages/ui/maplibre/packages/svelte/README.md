@@ -34,7 +34,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
     bind:center
     bind:zoom
     controls={['navigation', 'scale']}
-    onclick={(e) => console.log(e.lngLat)}
+    onmapclick={(e) => console.log(e.lngLat)}
   />
 </div>
 ```
@@ -91,8 +91,8 @@ The package also exports the `Source` and `Layer` child components. Nest a `Laye
 
 | Event | Description |
 | --- | --- |
-| `mouseenter` | |
-| `mouseleave` | |
+| `mapMouseenter` | |
+| `mapMouseleave` | |
 | `load` | |
 | `idle` | |
 | `move` | |
@@ -100,10 +100,10 @@ The package also exports the `Source` and `Layer` child components. Nest a `Laye
 | `dragstart` | |
 | `drag` | |
 | `dragend` | |
-| `click` | |
-| `dblclick` | |
-| `contextmenu` | |
-| `mousemove` | |
+| `mapClick` | |
+| `mapDblclick` | |
+| `mapContextmenu` | |
+| `mapMousemove` | |
 | `error` | |
 | `styledata` | |
 | `sourcedata` | |

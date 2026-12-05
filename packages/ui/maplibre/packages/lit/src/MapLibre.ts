@@ -144,7 +144,7 @@ export default class MapLibre extends SignalWatcher(LitElement) {
    */
   @property({ type: Array }) layers: any[] = [];
   /**
-   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change.
+   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change.
    */
   @property({ type: Array, attribute: 'interactive-layer-ids' }) interactiveLayerIds: any[] = [];
   /**
@@ -524,22 +524,30 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
       bubbles: false,
       composed: false
     })));
-    this.instance.on('click', (e: any) => this.dispatchEvent(new CustomEvent("click", {
+    // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+    // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+    // same-named emit collides with the NATIVE DOM event that bubbles out of the
+    // canvas — on Angular a host `(click)` binds the component output AND the native
+    // listener, and on Lit `addEventListener('click')` hears both (the component
+    // listener unwraps `.detail`, so a native click hands over the click count). Same
+    // collision-class family as the zoom/pitch model note above. The ENGINE event
+    // names passed to `instance.on` stay as MapLibre spells them.
+    this.instance.on('click', (e: any) => this.dispatchEvent(new CustomEvent("map-click", {
       detail: this.payload(e),
       bubbles: false,
       composed: false
     })));
-    this.instance.on('dblclick', (e: any) => this.dispatchEvent(new CustomEvent("dblclick", {
+    this.instance.on('dblclick', (e: any) => this.dispatchEvent(new CustomEvent("map-dblclick", {
       detail: this.payload(e),
       bubbles: false,
       composed: false
     })));
-    this.instance.on('contextmenu', (e: any) => this.dispatchEvent(new CustomEvent("contextmenu", {
+    this.instance.on('contextmenu', (e: any) => this.dispatchEvent(new CustomEvent("map-contextmenu", {
       detail: this.payload(e),
       bubbles: false,
       composed: false
     })));
-    this.instance.on('mousemove', (e: any) => this.dispatchEvent(new CustomEvent("mousemove", {
+    this.instance.on('mousemove', (e: any) => this.dispatchEvent(new CustomEvent("map-mousemove", {
       detail: this.payload(e),
       bubbles: false,
       composed: false
@@ -1050,12 +1058,12 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
   }
   for (const id of want as any) {
     if (this.featureListeners.has(id)) continue;
-    const enter = (e: any) => this.dispatchEvent(new CustomEvent("mouseenter", {
+    const enter = (e: any) => this.dispatchEvent(new CustomEvent("map-mouseenter", {
       detail: this.payload(e),
       bubbles: false,
       composed: false
     }));
-    const leave = (e: any) => this.dispatchEvent(new CustomEvent("mouseleave", {
+    const leave = (e: any) => this.dispatchEvent(new CustomEvent("map-mouseleave", {
       detail: this.payload(e),
       bubbles: false,
       composed: false
@@ -1073,7 +1081,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
   // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
   // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
   // NOT a Lit lifecycle name (update/render/firstUpdated/updated/willUpdate/
-  // requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/click/
+  // requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/mapClick/
   // idle/error — getCenter/getZoom/resize/flyTo/easeTo/jumpTo/fitBounds/getMap all
   // differ; zoomIn/zoomOut differ from the `zoomend` emit). The camera verbs
   // deliberately omit PROGRAMMATIC so an imperative move echoes into $model (the
@@ -1083,7 +1091,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
   // below is what a consumer needs to build custom controls, overlays, and click
   // interactivity — none reachable via prop/model/event:
   //   - queryRenderedFeatures: hit-test "what's under this pixel/box" (click-to-
-  //     inspect, selection beyond per-layer mouseenter/leave).
+  //     inspect, selection beyond per-layer mapMouseenter/mapMouseleave).
   //   - project / unproject: convert geo<->screen for positioning framework DOM
   //     overlays over map coordinates.
   //   - getBounds: read the live visible viewport bbox (lazy-fetch data for the

@@ -31,7 +31,7 @@ el.center = [0, 0];
 el.zoom = 2;
 el.controls = ['navigation', 'scale'];
 el.addEventListener('center-change', (e) => { el.center = e.detail; });
-el.addEventListener('click', (e) => console.log(e.detail.lngLat));
+el.addEventListener('map-click', (e) => console.log(e.detail.lngLat));
 ```
 
 ## Declarative sources and layers
@@ -82,10 +82,12 @@ document.querySelector('rozie-layer').paint = { 'circle-radius': 5 };
 
 ## Events
 
+`addEventListener` name — the Lit target dispatches multi-word event names kebab-cased.
+
 | Event | Description |
 | --- | --- |
-| `mouseenter` | |
-| `mouseleave` | |
+| `map-mouseenter` | |
+| `map-mouseleave` | |
 | `load` | |
 | `idle` | |
 | `move` | |
@@ -93,10 +95,10 @@ document.querySelector('rozie-layer').paint = { 'circle-radius': 5 };
 | `dragstart` | |
 | `drag` | |
 | `dragend` | |
-| `click` | |
-| `dblclick` | |
-| `contextmenu` | |
-| `mousemove` | |
+| `map-click` | |
+| `map-dblclick` | |
+| `map-contextmenu` | |
+| `map-mousemove` | |
 | `error` | |
 | `styledata` | |
 | `sourcedata` | |

@@ -35,7 +35,7 @@ import { MapLibre } from '@rozie-ui/maplibre-angular';
         [(center)]="center"
         [(zoom)]="zoom"
         [controls]="['navigation', 'scale']"
-        (click)="onClick($event)"
+        (mapClick)="onMapClick($event)"
       />
     </div>
   `,
@@ -43,7 +43,7 @@ import { MapLibre } from '@rozie-ui/maplibre-angular';
 export class DemoComponent {
   center: [number, number] = [0, 0];
   zoom = 2;
-  onClick(e: any) { console.log(e.lngLat); }
+  onMapClick(e: any) { console.log(e.lngLat); }
 }
 ```
 
@@ -106,8 +106,8 @@ export class PointsComponent {
 
 | Event | Description |
 | --- | --- |
-| `mouseenter` | |
-| `mouseleave` | |
+| `mapMouseenter` | |
+| `mapMouseleave` | |
 | `load` | |
 | `idle` | |
 | `move` | |
@@ -115,10 +115,10 @@ export class PointsComponent {
 | `dragstart` | |
 | `drag` | |
 | `dragend` | |
-| `click` | |
-| `dblclick` | |
-| `contextmenu` | |
-| `mousemove` | |
+| `mapClick` | |
+| `mapDblclick` | |
+| `mapContextmenu` | |
+| `mapMousemove` | |
 | `error` | |
 | `styledata` | |
 | `sourcedata` | |

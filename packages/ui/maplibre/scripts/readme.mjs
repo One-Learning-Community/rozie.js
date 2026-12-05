@@ -107,7 +107,7 @@ export function Demo() {
         zoom={zoom}
         onZoomChange={setZoom}
         controls={['navigation', 'scale']}
-        onClick={(e) => console.log(e.lngLat)}
+        onMapClick={(e) => console.log(e.lngLat)}
       />
     </div>
   );
@@ -130,7 +130,7 @@ const zoom = ref(2);
       v-model:center="center"
       v-model:zoom="zoom"
       :controls="['navigation', 'scale']"
-      @click="(e) => console.log(e.lngLat)"
+      @map-click="(e) => console.log(e.lngLat)"
     />
   </div>
 </template>`,
@@ -150,7 +150,7 @@ const zoom = ref(2);
     bind:center
     bind:zoom
     controls={['navigation', 'scale']}
-    onclick={(e) => console.log(e.lngLat)}
+    onmapclick={(e) => console.log(e.lngLat)}
   />
 </div>`,
   },
@@ -170,7 +170,7 @@ import { MapLibre } from '@rozie-ui/maplibre-angular';
         [(center)]="center"
         [(zoom)]="zoom"
         [controls]="['navigation', 'scale']"
-        (click)="onClick($event)"
+        (mapClick)="onMapClick($event)"
       />
     </div>
   \`,
@@ -178,7 +178,7 @@ import { MapLibre } from '@rozie-ui/maplibre-angular';
 export class DemoComponent {
   center: [number, number] = [0, 0];
   zoom = 2;
-  onClick(e: any) { console.log(e.lngLat); }
+  onMapClick(e: any) { console.log(e.lngLat); }
 }`,
   },
   solid: {
@@ -198,7 +198,7 @@ export function Demo() {
         zoom={zoom()}
         onZoomChange={setZoom}
         controls={['navigation', 'scale']}
-        onClick={(e) => console.log(e.lngLat)}
+        onMapClick={(e) => console.log(e.lngLat)}
       />
     </div>
   );
@@ -216,7 +216,7 @@ el.center = [0, 0];
 el.zoom = 2;
 el.controls = ['navigation', 'scale'];
 el.addEventListener('center-change', (e) => { el.center = e.detail; });
-el.addEventListener('click', (e) => console.log(e.detail.lngLat));`,
+el.addEventListener('map-click', (e) => console.log(e.detail.lngLat));`,
   },
 };
 

@@ -215,7 +215,7 @@ export class MapLibre {
    */
   layers: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
-   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change.
+   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change.
    */
   interactiveLayerIds: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   /**
@@ -229,8 +229,8 @@ export class MapLibre {
   sourceReg = signal({});
   layerReg = signal({});
   containerEl = viewChild<ElementRef<HTMLDivElement>>('containerEl');
-  mouseenter: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
-  mouseleave: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  mapMouseenter: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  mapMouseleave: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   load: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   idle: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   move: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
@@ -238,10 +238,10 @@ export class MapLibre {
   dragstart: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   drag: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   dragend: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
-  click: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
-  dblclick: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
-  contextmenu: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
-  mousemove: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  mapClick: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  mapDblclick: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  mapContextmenu: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
+  mapMousemove: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   error: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   styledata: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   sourcedata: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
@@ -495,10 +495,26 @@ export class MapLibre {
     this.instance.on('dragstart', (e: any) => this.dragstart.emit(e));
     this.instance.on('drag', (e: any) => this.drag.emit(e));
     this.instance.on('dragend', (e: any) => this.dragend.emit(e));
-    this.instance.on('click', (e: any) => this.click.emit(this.payload(e)));
-    this.instance.on('dblclick', (e: any) => this.dblclick.emit(this.payload(e)));
-    this.instance.on('contextmenu', (e: any) => this.contextmenu.emit(this.payload(e)));
-    this.instance.on('mousemove', (e: any) => this.mousemove.emit(this.payload(e)));
+    // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+    // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+    // same-named emit collides with the NATIVE DOM event that bubbles out of the
+    // canvas — on Angular a host `(click)` binds the component output AND the native
+    // listener, and on Lit `addEventListener('click')` hears both (the component
+    // listener unwraps `.detail`, so a native click hands over the click count). Same
+    // collision-class family as the zoom/pitch model note above. The ENGINE event
+    // names passed to `instance.on` stay as MapLibre spells them.
+    // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+    // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+    // same-named emit collides with the NATIVE DOM event that bubbles out of the
+    // canvas — on Angular a host `(click)` binds the component output AND the native
+    // listener, and on Lit `addEventListener('click')` hears both (the component
+    // listener unwraps `.detail`, so a native click hands over the click count). Same
+    // collision-class family as the zoom/pitch model note above. The ENGINE event
+    // names passed to `instance.on` stay as MapLibre spells them.
+    this.instance.on('click', (e: any) => this.mapClick.emit(this.payload(e)));
+    this.instance.on('dblclick', (e: any) => this.mapDblclick.emit(this.payload(e)));
+    this.instance.on('contextmenu', (e: any) => this.mapContextmenu.emit(this.payload(e)));
+    this.instance.on('mousemove', (e: any) => this.mapMousemove.emit(this.payload(e)));
     this.instance.on('error', (e: any) => this.error.emit(e));
     this.instance.on('styledata', (e: any) => this.styledata.emit(e));
     this.instance.on('sourcedata', (e: any) => this.sourcedata.emit(e));
@@ -894,8 +910,8 @@ export class MapLibre {
     }
     for (const id of want as any) {
       if (this.featureListeners.has(id)) continue;
-      const enter = (e: any) => this.mouseenter.emit(this.payload(e));
-      const leave = (e: any) => this.mouseleave.emit(this.payload(e));
+      const enter = (e: any) => this.mapMouseenter.emit(this.payload(e));
+      const leave = (e: any) => this.mapMouseleave.emit(this.payload(e));
       this.instance.on('mouseenter', id, enter);
       this.instance.on('mouseleave', id, leave);
       this.featureListeners.set(id, {
@@ -908,7 +924,7 @@ export class MapLibre {
   // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
   // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
   // NOT a Lit lifecycle name (update/render/firstUpdated/updated/willUpdate/
-  // requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/click/
+  // requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/mapClick/
   // idle/error — getCenter/getZoom/resize/flyTo/easeTo/jumpTo/fitBounds/getMap all
   // differ; zoomIn/zoomOut differ from the `zoomend` emit). The camera verbs
   // deliberately omit PROGRAMMATIC so an imperative move echoes into $model (the
@@ -918,7 +934,7 @@ export class MapLibre {
   // below is what a consumer needs to build custom controls, overlays, and click
   // interactivity — none reachable via prop/model/event:
   //   - queryRenderedFeatures: hit-test "what's under this pixel/box" (click-to-
-  //     inspect, selection beyond per-layer mouseenter/leave).
+  //     inspect, selection beyond per-layer mapMouseenter/mapMouseleave).
   //   - project / unproject: convert geo<->screen for positioning framework DOM
   //     overlays over map coordinates.
   //   - getBounds: read the live visible viewport bbox (lazy-fetch data for the

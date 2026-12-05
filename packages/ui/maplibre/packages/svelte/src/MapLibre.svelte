@@ -7,7 +7,7 @@ import PortalHost from '@rozie/runtime-svelte/PortalHost.svelte';
 import PortalHostReactive from '@rozie/runtime-svelte/PortalHostReactive.svelte';
 import { onMount, setContext, untrack } from 'svelte';
 
-interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div'], 'center' | 'zoom' | 'bearing' | 'pitch' | 'mapStyle' | 'minZoom' | 'maxZoom' | 'maxBounds' | 'bounds' | 'fitBoundsOptions' | 'dragPan' | 'dragRotate' | 'scrollZoom' | 'doubleClickZoom' | 'boxZoom' | 'keyboard' | 'touchZoomRotate' | 'touchPitch' | 'markers' | 'popups' | 'sources' | 'layers' | 'interactiveLayerIds' | 'controls' | 'options' | 'children' | 'marker' | 'popup' | 'control' | 'snippets' | 'onmouseenter' | 'onmouseleave' | 'onload' | 'onidle' | 'onmove' | 'onrotate' | 'ondragstart' | 'ondrag' | 'ondragend' | 'onclick' | 'ondblclick' | 'oncontextmenu' | 'onmousemove' | 'onerror' | 'onstyledata' | 'onsourcedata' | 'onmoveend' | 'onzoomend' | 'onrotateend' | 'onpitchend'> {
+interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div'], 'center' | 'zoom' | 'bearing' | 'pitch' | 'mapStyle' | 'minZoom' | 'maxZoom' | 'maxBounds' | 'bounds' | 'fitBoundsOptions' | 'dragPan' | 'dragRotate' | 'scrollZoom' | 'doubleClickZoom' | 'boxZoom' | 'keyboard' | 'touchZoomRotate' | 'touchPitch' | 'markers' | 'popups' | 'sources' | 'layers' | 'interactiveLayerIds' | 'controls' | 'options' | 'children' | 'marker' | 'popup' | 'control' | 'snippets' | 'onmapmouseenter' | 'onmapmouseleave' | 'onload' | 'onidle' | 'onmove' | 'onrotate' | 'ondragstart' | 'ondrag' | 'ondragend' | 'onmapclick' | 'onmapdblclick' | 'onmapcontextmenu' | 'onmapmousemove' | 'onerror' | 'onstyledata' | 'onsourcedata' | 'onmoveend' | 'onzoomend' | 'onrotateend' | 'onpitchend'> {
   /**
    * The map center as `[lng, lat]` — **longitude first** (MapLibre's convention, not Leaflet's `[lat, lng]`). Two-way: panning the map writes the new center back through the model path (echo-guarded), and a consumer write `easeTo`s the live map. The `moveend` echo reads `getCenter()` as `[lng, lat]`.
    * @example
@@ -99,7 +99,7 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
    */
   layers?: any[];
   /**
-   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `@mouseenter` / `@mouseleave` events (populating `e.features`). Registered / unregistered per id on change.
+   * Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change.
    */
   interactiveLayerIds?: any[];
   /**
@@ -115,8 +115,8 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
   popup?: Snippet<[{ popup: any; index: any }]>;
   control?: Snippet<[{ map: any }]>;
   snippets?: Record<string, any>;
-  onmouseenter?: (...args: any[]) => void;
-  onmouseleave?: (...args: any[]) => void;
+  onmapmouseenter?: (...args: any[]) => void;
+  onmapmouseleave?: (...args: any[]) => void;
   onload?: (...args: any[]) => void;
   onidle?: (...args: any[]) => void;
   onmove?: (...args: any[]) => void;
@@ -124,10 +124,10 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
   ondragstart?: (...args: any[]) => void;
   ondrag?: (...args: any[]) => void;
   ondragend?: (...args: any[]) => void;
-  onclick?: (...args: any[]) => void;
-  ondblclick?: (...args: any[]) => void;
-  oncontextmenu?: (...args: any[]) => void;
-  onmousemove?: (...args: any[]) => void;
+  onmapclick?: (...args: any[]) => void;
+  onmapdblclick?: (...args: any[]) => void;
+  onmapcontextmenu?: (...args: any[]) => void;
+  onmapmousemove?: (...args: any[]) => void;
   onerror?: (...args: any[]) => void;
   onstyledata?: (...args: any[]) => void;
   onsourcedata?: (...args: any[]) => void;
@@ -177,8 +177,8 @@ let {
   popup: __popupProp,
   control: __controlProp,
   snippets,
-  onmouseenter,
-  onmouseleave,
+  onmapmouseenter,
+  onmapmouseleave,
   onload,
   onidle,
   onmove,
@@ -186,10 +186,10 @@ let {
   ondragstart,
   ondrag,
   ondragend,
-  onclick,
-  ondblclick,
-  oncontextmenu,
-  onmousemove,
+  onmapclick,
+  onmapdblclick,
+  onmapcontextmenu,
+  onmapmousemove,
   onerror,
   onstyledata,
   onsourcedata,
@@ -595,8 +595,8 @@ const reconcileInteractive = (ids: any) => {
   }
   for (const id of want as any) {
     if (featureListeners.has(id)) continue;
-    const enter = (e: any) => onmouseenter?.(payload(e));
-    const leave = (e: any) => onmouseleave?.(payload(e));
+    const enter = (e: any) => onmapmouseenter?.(payload(e));
+    const leave = (e: any) => onmapmouseleave?.(payload(e));
     instance.on('mouseenter', id, enter);
     instance.on('mouseleave', id, leave);
     featureListeners.set(id, {
@@ -609,7 +609,7 @@ const reconcileInteractive = (ids: any) => {
 // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
 // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
 // NOT a Lit lifecycle name (update/render/firstUpdated/updated/willUpdate/
-// requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/click/
+// requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/mapClick/
 // idle/error — getCenter/getZoom/resize/flyTo/easeTo/jumpTo/fitBounds/getMap all
 // differ; zoomIn/zoomOut differ from the `zoomend` emit). The camera verbs
 // deliberately omit PROGRAMMATIC so an imperative move echoes into $model (the
@@ -619,7 +619,7 @@ const reconcileInteractive = (ids: any) => {
 // below is what a consumer needs to build custom controls, overlays, and click
 // interactivity — none reachable via prop/model/event:
 //   - queryRenderedFeatures: hit-test "what's under this pixel/box" (click-to-
-//     inspect, selection beyond per-layer mouseenter/leave).
+//     inspect, selection beyond per-layer mapMouseenter/mapMouseleave).
 //   - project / unproject: convert geo<->screen for positioning framework DOM
 //     overlays over map coordinates.
 //   - getBounds: read the live visible viewport bbox (lazy-fetch data for the
@@ -861,10 +861,18 @@ onMount(() => {
   instance.on('dragstart', (e: any) => ondragstart?.(e));
   instance.on('drag', (e: any) => ondrag?.(e));
   instance.on('dragend', (e: any) => ondragend?.(e));
-  instance.on('click', (e: any) => onclick?.(payload(e)));
-  instance.on('dblclick', (e: any) => ondblclick?.(payload(e)));
-  instance.on('contextmenu', (e: any) => oncontextmenu?.(payload(e)));
-  instance.on('mousemove', (e: any) => onmousemove?.(payload(e)));
+  // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+  // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+  // same-named emit collides with the NATIVE DOM event that bubbles out of the
+  // canvas — on Angular a host `(click)` binds the component output AND the native
+  // listener, and on Lit `addEventListener('click')` hears both (the component
+  // listener unwraps `.detail`, so a native click hands over the click count). Same
+  // collision-class family as the zoom/pitch model note above. The ENGINE event
+  // names passed to `instance.on` stay as MapLibre spells them.
+  instance.on('click', (e: any) => onmapclick?.(payload(e)));
+  instance.on('dblclick', (e: any) => onmapdblclick?.(payload(e)));
+  instance.on('contextmenu', (e: any) => onmapcontextmenu?.(payload(e)));
+  instance.on('mousemove', (e: any) => onmapmousemove?.(payload(e)));
   instance.on('error', (e: any) => onerror?.(e));
   instance.on('styledata', (e: any) => onstyledata?.(e));
   instance.on('sourcedata', (e: any) => onsourcedata?.(e));
