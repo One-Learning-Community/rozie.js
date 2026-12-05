@@ -4,13 +4,13 @@ import { rozieContext } from '@rozie/runtime-solid';
 
 interface SourceProps {
   /**
-   * The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive.
+   * The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive. Changing it unregisters the old id (the old source and its layers are removed) and registers the new one.
    * @example
    * <Source id="pts" spec={geojson}><Layer id="circles" type="circle" /></Source>
    */
   id: string;
   /**
-   * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled via `setData` (geojson) or re-add on change, once the style has loaded.
+   * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.
    */
   spec?: unknown;
   // D-131: default slot resolved via children() at body top
@@ -29,14 +29,24 @@ export default function Source(_props: SourceProps): JSX.Element {
     if (didRegister || live == null) return;
     reg = live;
     didRegister = true;
+    registeredId = local.id;
     reg.register(local.id, {
       id: local.id,
       spec: local.spec
     });
   })(v)), { defer: true }));
+  createEffect(on(() => (() => local.id)(), (v) => untrack(() => ((next: any) => {
+    if (!reg || registeredId == null || next === registeredId) return;
+    reg.unregister(registeredId);
+    registeredId = next;
+    reg.register(next, {
+      id: next,
+      spec: local.spec
+    });
+  })(v)), { defer: true }));
   createEffect(on(() => (() => local.spec)(), (v) => untrack(() => ((v: any) => {
-    if (reg) reg.update(local.id, {
-      id: local.id,
+    if (reg && registeredId != null) reg.update(registeredId, {
+      id: registeredId,
       spec: v
     });
   })(v)), { defer: true }));
@@ -48,6 +58,7 @@ export default function Source(_props: SourceProps): JSX.Element {
     // context, REQ-30) — the $onUpdate below registers once it resolves.
     if (reg && !didRegister) {
       didRegister = true;
+      registeredId = local.id;
       reg.register(local.id, {
         id: local.id,
         spec: local.spec
@@ -57,7 +68,8 @@ export default function Source(_props: SourceProps): JSX.Element {
   })() as unknown;
     if (_cleanup) onCleanup(_cleanup as () => void);
     onCleanup(() => {
-    if (reg) reg.unregister(local.id);
+    if (reg && registeredId != null) reg.unregister(registeredId);
+    registeredId = null;
   });
   });
 
@@ -77,6 +89,11 @@ export default function Source(_props: SourceProps): JSX.Element {
   // idempotency flag so the $onMount register and the late-context $onUpdate path
   // (Lit async, REQ-30) never double-register the source.
   let didRegister = false;
+
+  // The id this source is CURRENTLY registered under (module-scope null-let; see `reg`).
+  // An `id` change must unregister the OLD id and register the NEW one; teardown
+  // unregisters this tracked id, never `$props.id`.
+  let registeredId: any = null;
 
   return (
     <__ctx_maplibre_source.Provider value={{

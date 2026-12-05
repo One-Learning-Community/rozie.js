@@ -3,7 +3,7 @@ import { rozieContext } from '@rozie/runtime-react';
 
 interface LayerProps {
   /**
-   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style.
+   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.
    * @example
    * <Layer id="circles" type="circle" paint={{ 'circle-radius': 5 }} />
    */
@@ -25,7 +25,27 @@ interface LayerProps {
    */
   source?: string;
   /**
-   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top.
+   * The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.
+   */
+  sourceLayer?: string;
+  /**
+   * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
+   */
+  filter?: unknown;
+  /**
+   * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  minzoom?: number;
+  /**
+   * The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  maxzoom?: number;
+  /**
+   * Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.
+   */
+  metadata?: unknown;
+  /**
+   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.
    */
   beforeId?: string;
 }
@@ -33,22 +53,28 @@ interface LayerProps {
 export default function Layer(_props: LayerProps): JSX.Element {
   const srcCtx = useContext(rozieContext("maplibre:source")) ?? null;
   const layers = useContext(rozieContext("maplibre:layers"));
-  const props: Omit<LayerProps, 'type' | 'paint' | 'layout' | 'source' | 'beforeId'> & { type: string; paint: unknown; layout: unknown; source: string; beforeId: string } = {
+  const props: Omit<LayerProps, 'type' | 'paint' | 'layout' | 'source' | 'sourceLayer' | 'filter' | 'minzoom' | 'maxzoom' | 'metadata' | 'beforeId'> & { type: string; paint: unknown; layout: unknown; source: string; sourceLayer: string; filter: unknown; minzoom: number; maxzoom: number; metadata: unknown; beforeId: string } = {
     ..._props,
     type: _props.type ?? undefined,
     paint: _props.paint ?? undefined,
     layout: _props.layout ?? undefined,
     source: _props.source ?? undefined,
+    sourceLayer: _props.sourceLayer ?? undefined,
+    filter: _props.filter ?? undefined,
+    minzoom: _props.minzoom ?? undefined,
+    maxzoom: _props.maxzoom ?? undefined,
+    metadata: _props.metadata ?? undefined,
     beforeId: _props.beforeId ?? undefined,
   };
   const attrs: Record<string, unknown> = (() => {
-    const { id, type, paint, layout, source, beforeId, ...rest } = _props as LayerProps & Record<string, unknown>;
-    void id; void type; void paint; void layout; void source; void beforeId;
+    const { id, type, paint, layout, source, sourceLayer, filter, minzoom, maxzoom, metadata, beforeId, ...rest } = _props as LayerProps & Record<string, unknown>;
+    void id; void type; void paint; void layout; void source; void sourceLayer; void filter; void minzoom; void maxzoom; void metadata; void beforeId;
     return rest;
   })();
   const reg = useRef<any>(null);
   const didRegister = useRef(false);
   const appliedSource = useRef<any>(null);
+  const registeredId = useRef<any>(null);
   const ctx = useRef<any>(null);
   const _idRef = useRef(props.id);
   _idRef.current = props.id;
@@ -56,6 +82,13 @@ export default function Layer(_props: LayerProps): JSX.Element {
   const _watch1First = useRef(true);
   const _watch2First = useRef(true);
   const _watch3First = useRef(true);
+  const _watch4First = useRef(true);
+  const _watch5First = useRef(true);
+  const _watch6First = useRef(true);
+  const _watch7First = useRef(true);
+  const _watch8First = useRef(true);
+  const _watch9First = useRef(true);
+  const _watch10First = useRef(true);
 
   reg.current = layers;
   ctx.current = srcCtx;
@@ -78,8 +111,22 @@ export default function Layer(_props: LayerProps): JSX.Element {
     paint: props.paint,
     layout: props.layout,
     source: resolveSource(),
-    beforeId: props.beforeId
-  }), [props.beforeId, props.id, props.layout, props.paint, props.type, resolveSource]);
+    beforeId: props.beforeId,
+    sourceLayer: props.sourceLayer,
+    filter: props.filter,
+    minzoom: props.minzoom,
+    maxzoom: props.maxzoom,
+    metadata: props.metadata
+  }), [props.beforeId, props.filter, props.id, props.layout, props.maxzoom, props.metadata, props.minzoom, props.paint, props.sourceLayer, props.type, resolveSource]);
+  // The id this layer is CURRENTLY registered under (module-scope null-let, same reason
+  // as `reg`/`ctx` above). An `id` change must unregister the OLD id and register the
+  // NEW one; teardown unregisters this tracked id, never `$props.id` (which has already
+  // moved on by then).
+  // React to spec-prop changes (lazy $watch — post-mount transitions). Every one
+  // re-publishes the WHOLE spec through buildSpec(); the parent's reconcile diffs it.
+  function republish() {
+    if (reg.current && registeredId.current != null) reg.current.update(registeredId.current, buildSpec());
+  }
 
   const _buildSpecRef = useRef(buildSpec);
   _buildSpecRef.current = buildSpec;
@@ -89,52 +136,66 @@ export default function Layer(_props: LayerProps): JSX.Element {
     if (reg.current) {
       didRegister.current = true;
       appliedSource.current = _resolveSourceRef.current();
+      registeredId.current = _idRef.current;
       reg.current.register(_idRef.current, _buildSpecRef.current());
     }
     return () => {
-      if (reg.current) reg.current.unregister(_idRef.current);
+      if (reg.current && registeredId.current != null) reg.current.unregister(registeredId.current);
+      registeredId.current = null;
     };
   }, []);
   useEffect(() => {
     if (_watch0First.current) { _watch0First.current = false; return; }
+    const next = props.id;
+    if (!reg.current || registeredId.current == null || next === registeredId.current) return;
+    reg.current.unregister(registeredId.current);
+    registeredId.current = next;
+    appliedSource.current = resolveSource();
+    reg.current.register(next, buildSpec());
+  }, [props.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (_watch1First.current) { _watch1First.current = false; return; }
     const src = resolveSource();
     if (!reg.current || src == null || src === appliedSource.current) return;
     appliedSource.current = src;
     reg.current.update(props.id, buildSpec());
   }, [resolveSource]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
-    if (reg.current) reg.current.update(props.id, {
-      id: props.id,
-      type: props.type,
-      paint: props.paint,
-      layout: props.layout,
-      source: resolveSource(),
-      beforeId: props.beforeId
-    });
+    if (_watch2First.current) { _watch2First.current = false; return; }
+    republish();
   }, [props.paint]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
-    if (reg.current) reg.current.update(props.id, {
-      id: props.id,
-      type: props.type,
-      paint: props.paint,
-      layout: props.layout,
-      source: resolveSource(),
-      beforeId: props.beforeId
-    });
+    if (_watch3First.current) { _watch3First.current = false; return; }
+    republish();
   }, [props.layout]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
-    if (reg.current) reg.current.update(props.id, {
-      id: props.id,
-      type: props.type,
-      paint: props.paint,
-      layout: props.layout,
-      source: resolveSource(),
-      beforeId: props.beforeId
-    });
+    if (_watch4First.current) { _watch4First.current = false; return; }
+    republish();
   }, [props.type]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (_watch5First.current) { _watch5First.current = false; return; }
+    republish();
+  }, [props.beforeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (_watch6First.current) { _watch6First.current = false; return; }
+    republish();
+  }, [props.sourceLayer]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (_watch7First.current) { _watch7First.current = false; return; }
+    republish();
+  }, [props.filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (_watch8First.current) { _watch8First.current = false; return; }
+    republish();
+  }, [props.minzoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (_watch9First.current) { _watch9First.current = false; return; }
+    republish();
+  }, [props.maxzoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (_watch10First.current) { _watch10First.current = false; return; }
+    republish();
+  }, [props.metadata]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     null

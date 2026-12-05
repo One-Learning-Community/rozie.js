@@ -1,5 +1,5 @@
 ---
-surface_hash: 0b9fc5ea6daf
+surface_hash: 7e12232e638d
 ---
 
 # MapLibre libraries comparison
@@ -18,7 +18,7 @@ How `@rozie-ui/maplibre` compares to the existing per-framework [MapLibre GL JS]
 | **Angular** | `@maplibre/ngx-maplibre-gl` (official org) | 22.1.0 | MapLibre org | **deep** | ✅ `mgl-marker` / `mgl-popup` | — |
 | **Solid** | `solid-maplibre` | 0.5.0 (npm 2025-03) | community | **thin** | ⚠️ partial / sparse docs | low adoption, stale |
 | **Lit** | `@trailstash/maplibre-component` | 1.0.1 (2024) | community | **minimal** | ❌ none | a single thin `<map-libre>` element |
-| **Rozie** | `@rozie-ui/maplibre-*` | pre-1.0 | One Learning Community | **deep** | ✅ `marker` / `popup` reactive portal slots (all 6) | ✅ full surface on both Solid and Lit |
+| **Rozie** | `@rozie-ui/maplibre-*` | pre-1.0 | One Learning Community | **curated** | ✅ `marker` / `popup` reactive portal slots (all 6) | ✅ full surface on both Solid and Lit |
 
 On its home framework each of the four big wrappers is a solid pick. The case for Rozie is the two underserved targets: Solid's only dedicated wrapper (`solid-maplibre`) is stale (last npm publish 2025-03), low-adoption, and sparsely documented, while the more mature `solid-map-gl` is Mapbox-first rather than a clean MapLibre wrapper; Lit / web components have no real option (the only named package, `@trailstash/maplibre-component`, is a single thin `<map-libre>` element with no declarative markers / popups / sources / layers, last touched 2024). Rozie ships Solid and Lit the same full-surface wrapper the four big frameworks get.
 
@@ -30,15 +30,15 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Mount map | ✅ | ✅ | ✅ | ✅ | ⚠️ | hand-roll | ✅ |
 | **Two-way camera** (center / zoom / bearing / pitch) | ✅ controlled `viewState` | ✅ `v-model` (4) | ✅ inputs + outputs | ✅ `bind:` (4) | ⚠️ | hand-roll | ✅ 4 `r-model` props (echo-guarded) |
-| Full event set | ✅ | ✅ | ✅ | ✅ | ⚠️ | hand-roll | ✅ 20 structured events |
+| Full event set | ✅ | ✅ | ✅ | ✅ | ⚠️ | hand-roll | ⚠️ a curated 22 structured events (camera lifecycle, pointer, drag-pan, `popupClose` / `markerDragend`, `load` / `idle` / `error` / `styledata` / `sourcedata`); no continuous `zoom` / `pitch` emit (use the models), other engine events via `getMap().on` |
 | **Markers** (framework component) | ✅ `<Marker>` | ✅ `MglMarker` | ✅ `mgl-marker` | ✅ `<Marker>` | ⚠️ | ❌ | ✅ `marker` reactive portal slot (all 6) |
 | **Popups** (framework component) | ✅ `<Popup>` | ✅ `MglPopup` | ✅ `mgl-popup` | ✅ `<Popup>` | ⚠️ | ❌ | ✅ `popup` reactive portal slot (all 6) |
 | Custom control (framework component) | ✅ `useControl` | ✅ `MglCustomControl` | ✅ control directives | ✅ | ⚠️ | ❌ | ✅ `control` mount-once portal slot (all 6) |
 | Standard controls | ✅ | ✅ | ✅ | ✅ | ⚠️ | ❌ | ✅ `:controls` prop (all 6) |
 | Sources / layers | ✅ `<Source>` / `<Layer>` | ✅ `MglGeoJSONSource` / `Mgl…Layer` | ✅ source / layer directives | ✅ `<Source>` / `<Layer>` | ⚠️ | ❌ | ✅ `<Source>` / `<Layer>` children **and** `:sources` / `:layers` config props (see below) |
-| Interactive-layer hover (`features`) | ✅ `interactiveLayerIds` | ✅ | ✅ | ✅ | ⚠️ | ❌ | ✅ `:interactiveLayerIds` + `@map-mouseenter`/`@map-mouseleave` |
+| Interactive-layer hover (`features`) | ✅ `interactiveLayerIds` | ✅ | ✅ | ✅ | ⚠️ | ❌ | ✅ `:interactiveLayerIds` + `@map-mouseenter`/`@map-mouseleave`; map-level click / mousemove events fill `features` from the same layers |
 | Imperative handle (`getMap` etc.) | ✅ `useMap` / ref | ✅ `useMap` | ✅ `MapService` / ref | ✅ | ⚠️ | hand-roll | ✅ uniform `$expose` handle |
-| TypeScript | ✅ | ✅ | ✅ | ✅ | ⚠️ | — | ✅ |
+| TypeScript | ✅ | ✅ | ✅ | ✅ | ⚠️ | — | ⚠️ typed prop and event names; value and payload types are loose (`any`) in this release |
 | Same API on all 6 frameworks | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 ## Where Rozie wins today
@@ -61,7 +61,7 @@ Sources and layers can be authored as declarative `<Source>` / `<Layer>` childre
 
 ## Try it
 
-The [`@rozie-ui/maplibre` showcase + API reference](/components/maplibre) documents the `@rozie-ui/maplibre-*` packages — designed as one pre-compiled, per-framework install each, but today only `@rozie-ui/maplibre-solid` (`npm i @rozie-ui/maplibre-solid maplibre-gl`) is on npm — the other five targets are still in dogfooding — plus the `import 'maplibre-gl/dist/maplibre-gl.css'` the engine DOM needs. The showcase walks the four two-way camera bindings, the 20-event surface, the imperative handle, both the `<Source>` / `<Layer>` declarative children and the `:sources` / `:layers` config-array passthroughs, and the per-target recipe for the `marker` / `popup` / `control` portal slots.
+The [`@rozie-ui/maplibre` showcase + API reference](/components/maplibre) documents the `@rozie-ui/maplibre-*` packages — designed as one pre-compiled, per-framework install each, but today only `@rozie-ui/maplibre-solid` (`npm i @rozie-ui/maplibre-solid maplibre-gl`) is on npm — the other five targets are still in dogfooding — plus the `import 'maplibre-gl/dist/maplibre-gl.css'` the engine DOM needs. The showcase walks the four two-way camera bindings, the 22-event surface, the imperative handle, both the `<Source>` / `<Layer>` declarative children and the `:sources` / `:layers` config-array passthroughs, and the per-target recipe for the `marker` / `popup` / `control` portal slots.
 
 ## Cross-references
 

@@ -3,7 +3,7 @@ import { getContext, onMount, untrack } from 'svelte';
 
 interface Props {
   /**
-   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style.
+   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.
    * @example
    * <Layer id="circles" type="circle" paint={{ 'circle-radius': 5 }} />
    */
@@ -25,7 +25,27 @@ interface Props {
    */
   source?: string;
   /**
-   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top.
+   * The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.
+   */
+  sourceLayer?: string;
+  /**
+   * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
+   */
+  filter?: unknown;
+  /**
+   * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  minzoom?: number;
+  /**
+   * The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  maxzoom?: number;
+  /**
+   * Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.
+   */
+  metadata?: unknown;
+  /**
+   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.
    */
   beforeId?: string;
   [key: string]: unknown;
@@ -37,6 +57,11 @@ let {
   paint = undefined,
   layout = undefined,
   source = undefined,
+  sourceLayer = undefined,
+  filter = undefined,
+  minzoom = undefined,
+  maxzoom = undefined,
+  metadata = undefined,
   beforeId = undefined,
   ...__rozieAttrs
 }: Props = $props();
@@ -76,57 +101,67 @@ const buildSpec = () => ({
   paint: paint,
   layout: layout,
   source: resolveSource(),
-  beforeId: beforeId
+  beforeId: beforeId,
+  sourceLayer: sourceLayer,
+  filter: filter,
+  minzoom: minzoom,
+  maxzoom: maxzoom,
+  metadata: metadata
 });
+// The id this layer is CURRENTLY registered under (module-scope null-let, same reason
+// as `reg`/`ctx` above). An `id` change must unregister the OLD id and register the
+// NEW one; teardown unregisters this tracked id, never `$props.id` (which has already
+// moved on by then).
+let registeredId: any = null;
+// React to spec-prop changes (lazy $watch — post-mount transitions). Every one
+// re-publishes the WHOLE spec through buildSpec(); the parent's reconcile diffs it.
+const republish = () => {
+  if (reg && registeredId != null) reg.update(registeredId, buildSpec());
+};
 
 let __rozieWatchInitial_0 = true;
-$effect(() => { const __watchVal = (() => resolveSource())(); untrack(() => { if (__rozieWatchInitial_0) { __rozieWatchInitial_0 = false; return; } ((src: any) => {
+$effect(() => { const __watchVal = (() => id)(); untrack(() => { if (__rozieWatchInitial_0) { __rozieWatchInitial_0 = false; return; } ((next: any) => {
+  if (!reg || registeredId == null || next === registeredId) return;
+  reg.unregister(registeredId);
+  registeredId = next;
+  appliedSource = resolveSource();
+  reg.register(next, buildSpec());
+})(__watchVal); }); });
+let __rozieWatchInitial_1 = true;
+$effect(() => { const __watchVal = (() => resolveSource())(); untrack(() => { if (__rozieWatchInitial_1) { __rozieWatchInitial_1 = false; return; } ((src: any) => {
   if (!reg || src == null || src === appliedSource) return;
   appliedSource = src;
   reg.update(id, buildSpec());
 })(__watchVal); }); });
-let __rozieWatchInitial_1 = true;
-$effect(() => { (() => paint)(); untrack(() => { if (__rozieWatchInitial_1) { __rozieWatchInitial_1 = false; return; } (() => {
-  if (reg) reg.update(id, {
-    id: id,
-    type: type,
-    paint: paint,
-    layout: layout,
-    source: resolveSource(),
-    beforeId: beforeId
-  });
-})(); }); });
 let __rozieWatchInitial_2 = true;
-$effect(() => { (() => layout)(); untrack(() => { if (__rozieWatchInitial_2) { __rozieWatchInitial_2 = false; return; } (() => {
-  if (reg) reg.update(id, {
-    id: id,
-    type: type,
-    paint: paint,
-    layout: layout,
-    source: resolveSource(),
-    beforeId: beforeId
-  });
-})(); }); });
+$effect(() => { (() => paint)(); untrack(() => { if (__rozieWatchInitial_2) { __rozieWatchInitial_2 = false; return; } (() => republish())(); }); });
 let __rozieWatchInitial_3 = true;
-$effect(() => { (() => type)(); untrack(() => { if (__rozieWatchInitial_3) { __rozieWatchInitial_3 = false; return; } (() => {
-  if (reg) reg.update(id, {
-    id: id,
-    type: type,
-    paint: paint,
-    layout: layout,
-    source: resolveSource(),
-    beforeId: beforeId
-  });
-})(); }); });
+$effect(() => { (() => layout)(); untrack(() => { if (__rozieWatchInitial_3) { __rozieWatchInitial_3 = false; return; } (() => republish())(); }); });
+let __rozieWatchInitial_4 = true;
+$effect(() => { (() => type)(); untrack(() => { if (__rozieWatchInitial_4) { __rozieWatchInitial_4 = false; return; } (() => republish())(); }); });
+let __rozieWatchInitial_5 = true;
+$effect(() => { (() => beforeId)(); untrack(() => { if (__rozieWatchInitial_5) { __rozieWatchInitial_5 = false; return; } (() => republish())(); }); });
+let __rozieWatchInitial_6 = true;
+$effect(() => { (() => sourceLayer)(); untrack(() => { if (__rozieWatchInitial_6) { __rozieWatchInitial_6 = false; return; } (() => republish())(); }); });
+let __rozieWatchInitial_7 = true;
+$effect(() => { (() => filter)(); untrack(() => { if (__rozieWatchInitial_7) { __rozieWatchInitial_7 = false; return; } (() => republish())(); }); });
+let __rozieWatchInitial_8 = true;
+$effect(() => { (() => minzoom)(); untrack(() => { if (__rozieWatchInitial_8) { __rozieWatchInitial_8 = false; return; } (() => republish())(); }); });
+let __rozieWatchInitial_9 = true;
+$effect(() => { (() => maxzoom)(); untrack(() => { if (__rozieWatchInitial_9) { __rozieWatchInitial_9 = false; return; } (() => republish())(); }); });
+let __rozieWatchInitial_10 = true;
+$effect(() => { (() => metadata)(); untrack(() => { if (__rozieWatchInitial_10) { __rozieWatchInitial_10 = false; return; } (() => republish())(); }); });
 
 onMount(() => {
   if (reg) {
     didRegister = true;
     appliedSource = resolveSource();
+    registeredId = id;
     reg.register(id, buildSpec());
   }
   return () => {
-    if (reg) reg.unregister(id);
+    if (reg && registeredId != null) reg.unregister(registeredId);
+    registeredId = null;
   };
 });
 </script>

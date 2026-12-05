@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 export interface LayerProps {
   /**
-   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style.
+   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.
    * @example
    * <Layer id="circles" type="circle" paint={{ 'circle-radius': 5 }} />
    */
@@ -24,7 +24,27 @@ export interface LayerProps {
    */
   source?: string;
   /**
-   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top.
+   * The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.
+   */
+  sourceLayer?: string;
+  /**
+   * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
+   */
+  filter?: unknown;
+  /**
+   * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  minzoom?: number;
+  /**
+   * The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  maxzoom?: number;
+  /**
+   * Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.
+   */
+  metadata?: unknown;
+  /**
+   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.
    */
   beforeId?: string;
 }

@@ -2,7 +2,7 @@
 
 `MapLibre` is Rozie's data-bound port of [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) — the open-source (BSD-3) WebGL map engine, the community fork of Mapbox GL JS v1. The per-framework ecosystem is **uneven**: [react-map-gl / @vis.gl/react-maplibre](https://visgl.github.io/react-map-gl/) is deep, [@indoorequal/vue-maplibre-gl](https://indoorequal.github.io/vue-maplibre-gl/), [svelte-maplibre-gl](https://svelte-maplibre-gl.mierune.dev/) and [@maplibre/ngx-maplibre-gl](https://maplibre.org/ngx-maplibre-gl/) are solid — but **Solid has only a stale/Mapbox-first option and Lit has no real wrapper at all**. Rozie ships the same `<MapLibre>` (same props, events, two-way camera bindings, and imperative handle) in React, Vue, Svelte, Angular, Solid, and Lit. See the [MapLibre libraries comparison](/components/maplibre-comparison) for the full per-framework matrix.
 
-This page is the **show-and-tell**: the API surface, per-framework quick starts, the 20 map events, the four two-way camera bindings, the imperative handle, the consumer-extensible `:sources` / `:layers` / `:options` passthroughs, and the per-target recipe for the reactive `marker` / `popup` portal slots and the mount-once `control` slot.
+This page is the **show-and-tell**: the API surface, per-framework quick starts, the 22 map events, the four two-way camera bindings, the imperative handle, the consumer-extensible `:sources` / `:layers` / `:options` passthroughs, and the per-target recipe for the reactive `marker` / `popup` portal slots and the mount-once `control` slot.
 
 The full source for `MapLibre.rozie` lives in the [`@rozie-ui/maplibre` package](https://github.com/One-Learning-Community/rozie.js/blob/main/packages/ui/maplibre/src/MapLibre.rozie).
 
@@ -21,7 +21,7 @@ The full source for `MapLibre.rozie` lives in the [`@rozie-ui/maplibre` package]
 | `@rozie-ui/maplibre-solid` | `npm i @rozie-ui/maplibre-solid` | [solid/README](https://github.com/One-Learning-Community/rozie.js/blob/main/packages/ui/maplibre/packages/solid/README.md) |
 | `@rozie-ui/maplibre-lit` | *not yet published (dogfooding)* | [lit/README](https://github.com/One-Learning-Community/rozie.js/blob/main/packages/ui/maplibre/packages/lit/README.md) |
 
-Each package carries the **`maplibre-gl` engine peer** (`^5`) plus its framework peer (`react + react-dom`, `vue`, `svelte`, `@angular/core + @angular/common`, `solid-js`, or `lit + @lit-labs/preact-signals + @preact/signals-core`). Install the engine peer alongside the framework package — today that's only the Solid package (see the notice above):
+Each package carries the **`maplibre-gl` engine peer** (`^5`) plus its framework peer (`react + react-dom`, `vue`, `svelte`, `@angular/core + @angular/common`, `solid-js`, or `lit + @lit/context + @lit-labs/preact-signals + @preact/signals-core`). Install the engine peer alongside the framework package — today that's only the Solid package (see the notice above):
 
 ```bash
 npm i @rozie-ui/maplibre-solid maplibre-gl
@@ -183,7 +183,7 @@ el.addEventListener('map-click', (e) => console.log(e.detail.lngLat));
 
 ### Props
 
-The four camera props (`center` / `zoom` / `bearing` / `pitch`) are **two-way** (bind with `r-model` / `v-model` / `bind:` / `[(…)]` / `onXChange`). All props except the construction-only `bounds` and `fitBoundsOptions` reconcile into the live map on change — no remount.
+The four camera props (`center` / `zoom` / `bearing` / `pitch`) are **two-way** (bind with `r-model` / `v-model` / `bind:` / `[(…)]` / `onXChange`). `options`, `bounds` and `fitBoundsOptions` are **construction-only**: they are read once when the map is created (`bounds` then writes the fitted camera back into the `center` / `zoom` models right after mount). Every other prop reconciles into the live map on change — no remount. `sources`, `layers`, `markers`, `popups` and `controls` reconcile by content: Vue and Svelte watch them shallowly, so [replace the array rather than mutating it](#replace-arrays-dont-mutate-them).
 
 | Name | Type | Default | Two-way (model) | Description |
 | --- | --- | --- | :---: | --- |
@@ -191,11 +191,11 @@ The four camera props (`center` / `zoom` / `bearing` / `pitch`) are **two-way** 
 | `zoom` | `Number` | `1` | ✓ | The zoom level. Two-way: scroll / pinch writes the new zoom back; a consumer write `easeTo`s the camera. Echo-guarded against the wrapper's own programmatic moves. |
 | `bearing` | `Number` | `0` | ✓ | The map rotation (bearing) in degrees. Two-way via the `rotateend` echo / `easeTo` reconcile. |
 | `pitch` | `Number` | `0` | ✓ | The map tilt (pitch) in degrees. Two-way via the `pitchend` echo / `easeTo` reconcile. |
-| `mapStyle` | `unknown` | `undefined` | | The map style — a [StyleSpecification](https://maplibre.org/maplibre-style-spec/) object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component "just works" with zero config. Changing it calls `setStyle` and re-applies your `:sources` / `:layers` once the new style loads. |
+| `mapStyle` | `unknown` | `undefined` | | The map style — a [StyleSpecification](https://maplibre.org/maplibre-style-spec/) object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component "just works" with zero config. Changing it calls `setStyle` (skipped when the new value has the same content) and your `sources` / `layers` are re-applied on the style's `style.load`, so they survive the swap. |
 | `minZoom` | `Number` | `0` | | Minimum zoom level. Applied at construction and via `setMinZoom` on change. |
 | `maxZoom` | `Number` | `22` | | Maximum zoom level. Applied at construction and via `setMaxZoom` on change. |
 | `maxBounds` | `unknown` | `undefined` | | A [`LngLatBoundsLike`](https://maplibre.org/maplibre-gl-js/docs/API/types/LngLatBoundsLike/) the camera is constrained to. Applied via `setMaxBounds` on change (pass `undefined` to clear). |
-| `bounds` | `unknown` | `undefined` | | **Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. |
+| `bounds` | `unknown` | `undefined` | | **Construction-only** initial fit — a [`LngLatBoundsLike`](https://maplibre.org/maplibre-gl-js/docs/API/types/LngLatBoundsLike/) the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. The fitted camera is written back into the bound `center` / `zoom` models right after mount. |
 | `fitBoundsOptions` | `Object` | `{}` | | **Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.). |
 | `dragPan` | `Boolean` | `true` | | Toggle drag-to-pan. Applied at construction and reconciled live via the handler's `enable()` / `disable()`. |
 | `dragRotate` | `Boolean` | `true` | | Toggle right-drag / ctrl-drag rotation. Live-reconciled. |
@@ -205,19 +205,19 @@ The four camera props (`center` / `zoom` / `bearing` / `pitch`) are **two-way** 
 | `keyboard` | `Boolean` | `true` | | Toggle keyboard navigation. Live-reconciled. |
 | `touchZoomRotate` | `Boolean` | `true` | | Toggle touch pinch-zoom + rotate. Live-reconciled. |
 | `touchPitch` | `Boolean` | `true` | | Toggle two-finger touch pitch. Live-reconciled. |
-| `markers` | `Array` | `[]` | | The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount. Only meaningful when the `marker` slot is filled. |
-| `popups` | `Array` | `[]` | | The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Only meaningful when the `popup` slot is filled. |
-| `sources` | `Array` | `[]` | | Declarative [GeoJSON / vector / raster sources](https://maplibre.org/maplibre-style-spec/sources/) — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style (add / `setData` / remove) once the style has loaded. The config-array authoring shape for sources; declarative [`<Source>` / `<Layer>` children](#declarative-source-layer-children) are the alternative shape (both feed the same registry). |
-| `layers` | `Array` | `[]` | | Declarative [layers](https://maplibre.org/maplibre-style-spec/layers/) — `LayerSpecification[]` (each with an `id`). Reconciled into the live style (add / `setPaintProperty` / `setLayoutProperty` / remove) once the style has loaded; `beforeId` controls draw order. |
-| `interactiveLayerIds` | `Array` | `[]` | | Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change. |
-| `controls` | `Array` | `[]` | | Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. Reconciled (remove-all + re-add) on change. |
-| `options` | `Object` | `{}` | | The raw [`MapOptions`](https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/MapOptions/) passthrough — spread into the `Map` constructor **before** the curated keys, so explicit props win. The MapLibre analog of an options bag for anything the curated surface doesn't special-case. |
+| `markers` | `Array` | `[]` | | The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount (position, offset and draggable update in place; an anchor change swaps the engine marker under the same slot content). Controlled semantics: a draggable marker emits `markerDragend` with `{ id, index, lngLat }` — write the new position back into the entry, or the next reconcile restores the array value. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `marker` slot is filled. |
+| `popups` | `Array` | `[]` | | The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Controlled semantics: closing a popup (its X button, or `closeOnClick`) emits `popupClose` with `{ id, index }` and leaves the entry in place, closed — remove the entry from the array to keep it closed; re-supplying the array reopens a closed entry. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `popup` slot is filled. |
+| `sources` | `Array` | `[]` | | Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style once it has loaded (`style.load`): a new id is added; a GeoJSON source gets `setData` only when its `data` **reference** changes; any other spec change (a vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them; a removed id is removed (its layers first). A source with no `spec` / no `type` yet is skipped; a malformed one surfaces through `error` and never aborts the rest. Replace the array (or the `data` object) rather than mutating it in place — Vue / Svelte watch it shallowly. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry). |
+| `layers` | `Array` | `[]` | | Declarative layers — `LayerSpecification[]` (each with an `id`; the standard `'source-layer'`, `filter`, `minzoom`, `maxzoom` and `metadata` keys are honored, and `beforeId` controls draw order). Reconciled into the live style once it has loaded: a new layer is added; an existing one gets its changed `paint` / `layout` keys set (removed keys reset), `setFilter`, `setLayerZoomRange` and `moveLayer` as needed; a `type` / `source` / `source-layer` / `metadata` change removes and re-adds it at the same position; a removed layer is removed. Replace the array rather than mutating it in place — Vue / Svelte watch it shallowly. |
+| `interactiveLayerIds` | `Array` | `[]` | | Layer ids that are interactive: their feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`), and the four map-level pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove`) fill their `features` payload by hit-testing exactly these layers under the pointer (`[]` when none are set or none exist yet). Registered / unregistered per id on change. |
+| `controls` | `Array` | `[]` | | Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. The wrapper adds the default attribution control itself, so listing `'attribution'` **replaces** it (one control, not two; `options.attributionControl: false` removes the default). Reconciled (remove-all + re-add) only when the controls deeply change — an inline literal re-created on every render is a no-op. |
+| `options` | `Object` | `{}` | | The raw [`MapOptions`](https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/MapOptions/) passthrough — **construction-only**, spread into the `Map` constructor. A curated prop that differs from its declared default wins over the same `options` key; a curated prop left at its default does not (so `options: { dragRotate: false }` stays disabled). The MapLibre analog of an options bag for anything the curated surface doesn't special-case. |
 
 ### Events
 
-MapLibre is event-ful, and the wrapper forwards **20** structured events. The four camera-lifecycle events (`moveend` / `zoomend` / `rotateend` / `pitchend`) also drive the two-way camera model; the pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove` / `mapMouseenter` / `mapMouseleave`) carry a structured payload (`{ lngLat, point, features, originalEvent }`) so the raw engine event (with its circular `target: Map`) is never handed to consumers.
+MapLibre is event-ful, and the wrapper forwards **22** structured events. The four camera-lifecycle events (`moveend` / `zoomend` / `rotateend` / `pitchend`) also drive the two-way camera model; the pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove` / `mapMouseenter` / `mapMouseleave`) carry a structured payload (`{ lngLat, point, features, originalEvent }`) so the raw engine event (with its circular `target: Map`) is never handed to consumers. On the four map-level pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove`) `features` is **filled** by hit-testing the `interactiveLayerIds` layers under the pointer (`[]` when none are set or none exist yet); `mapMouseenter` / `mapMouseleave` carry the engine's own `features` for the layer they fired on. Two overlay events, `popupClose` and `markerDragend`, support controlled popups and draggable markers (see the recipes below).
 
-The pointer events carry a `map` prefix so they never collide with the native DOM event that bubbles out of the map canvas: a same-named emit would make an Angular host `(click)` binding or a Lit `addEventListener('click')` fire twice, once with the map payload and once with the native `MouseEvent`. Each target spells `mapClick` its own way: React / Solid `onMapClick`, Vue `@map-click`, Svelte `onmapclick`, Angular `(mapClick)`, Lit `map-click`. The other pointer events follow the same pattern (`mapDblclick`, `mapContextmenu`, `mapMousemove`, `mapMouseenter`, `mapMouseleave`).
+The pointer events and the drag-pan family carry a `map` prefix so they never collide with a native DOM event that bubbles out of the map: a same-named emit would make an Angular host `(click)` binding or a Lit `addEventListener('click')` fire twice, once with the map payload and once with the native event. Pointer events collide with the `click` / `dblclick` / `contextmenu` / `mousemove` / `mouseenter` / `mouseleave` that bubble out of the canvas; the drag family collides with the HTML5 `dragstart` / `drag` / `dragend` that bubble out of draggable content such as an `<img>` inside a marker slot. Each target spells `mapClick` its own way: React / Solid `onMapClick`, Vue `@map-click`, Svelte `onmapclick`, Angular `(mapClick)`, Lit `map-click`. The other pointer events follow the same pattern (`mapDblclick`, `mapContextmenu`, `mapMousemove`, `mapMouseenter`, `mapMouseleave`), and so does the drag family: `mapDragstart` is React / Solid `onMapDragstart`, Vue `@map-dragstart`, Svelte `onmapdragstart`, Angular `(mapDragstart)`, Lit `map-dragstart` (likewise `mapDrag` and `mapDragend`). The new overlay events follow the usual spelling: `popupClose` is `onPopupClose` / `@popup-close` / `onpopupclose` / `(popupClose)` / `popup-close`, and `markerDragend` is `onMarkerDragend` / `@marker-dragend` / `onmarkerdragend` / `(markerDragend)` / `marker-dragend`.
 
 | Event | Payload | Fires when |
 | --- | --- | --- |
@@ -228,17 +228,19 @@ The pointer events carry a `map` prefix so they never collide with the native DO
 | `rotate` | engine event | The bearing is changing. |
 | `rotateend` | engine event | A rotation ends. Drives the two-way `bearing` model. |
 | `pitchend` | engine event | A pitch change ends. Drives the two-way `pitch` model. (The continuous `pitch` event is **not** emitted — same `pitch`-model collision; track pitch via `r-model:pitch` or `pitchend`.) |
-| `dragstart` | engine event | A drag-pan starts. |
-| `drag` | engine event | The map is being dragged. |
-| `dragend` | engine event | A drag-pan ends. |
-| `mapClick` | `{ lngLat, point, features, originalEvent }` | The map is clicked. |
+| `mapDragstart` | engine event | A drag-pan starts (the engine's `dragstart`). |
+| `mapDrag` | engine event | The map is being drag-panned (the engine's `drag`; fires continuously). |
+| `mapDragend` | engine event | A drag-pan ends (the engine's `dragend`). |
+| `mapClick` | `{ lngLat, point, features, originalEvent }` | The map is clicked. `features` are the `interactiveLayerIds` features under the pointer. |
 | `mapDblclick` | `{ lngLat, point, features, originalEvent }` | The map is double-clicked. |
 | `mapContextmenu` | `{ lngLat, point, features, originalEvent }` | The map is right-clicked. |
 | `mapMousemove` | `{ lngLat, point, features, originalEvent }` | The pointer moves over the map. |
 | `mapMouseenter` | `{ lngLat, point, features, originalEvent }` | The pointer enters a feature in an `interactiveLayerIds` layer (`features` populated). |
 | `mapMouseleave` | `{ lngLat, point, features, originalEvent }` | The pointer leaves a feature in an `interactiveLayerIds` layer. |
+| `popupClose` | `{ id, index }` | A popup is closed by the user (X button or `closeOnClick`). The entry stays in `popups`, closed; remove it to keep it closed. Never fires for removals the wrapper makes itself. |
+| `markerDragend` | `{ id, index, lngLat }` | A draggable marker is dropped. Write the new position back into the `markers` entry or the next reconcile restores the array value. |
 | `idle` | engine event | The map has settled — no pending transitions, all tiles loaded. |
-| `error` | engine event | The map encountered an error (tile load failure, etc.). |
+| `error` | engine `ErrorEvent`, or `{ type, error, sourceId }` / `{ type, error, layerId }` | The map encountered an error (tile load failure, etc.), or the wrapper's own `sources` / `layers` reconcile caught a malformed spec (the rest of the reconcile still runs). |
 | `styledata` | engine event | The map's style data is loaded or changed. |
 | `sourcedata` | engine event | One of the map's sources loads or changes. |
 
@@ -268,7 +270,7 @@ Beyond props, the component exposes imperative methods declared once in the Rozi
 The `$expose` camera verbs (`flyTo` / `easeTo` / `jumpTo` / `fitBounds` / `zoomIn` / `zoomOut` / `panBy`) deliberately **do not** pass the wrapper's programmatic echo-guard marker, so an imperative `flyTo()` echoes back into the bound `center` / `zoom` / `bearing` / `pitch` model — and the prop `$watch` then no-ops (the camera already matches). This keeps the handle and the two-way binding consistent. The internal prop-driven reconcile *does* mark its moves, so a consumer state write never bounces.
 :::
 
-The handle method names are clear of all three collision classes: none is a React auto-generated model setter (`setCenter` / `setZoom` / `setBearing` / `setPitch` would be the auto-generated ones — none here), none is an emitted event name (`zoomIn` / `zoomOut` differ from the `zoomend` emit; `move` / `rotate` / `pitch` / `drag` / `mapClick` / `idle` / `error` all differ from the verbs), and none shadows a LitElement lifecycle method (`update` / `render` / `requestUpdate` / …).
+The handle method names are clear of all three collision classes: none is a React auto-generated model setter (`setCenter` / `setZoom` / `setBearing` / `setPitch` would be the auto-generated ones — none here), none is an emitted event name (`zoomIn` / `zoomOut` differ from the `zoomend` emit; `move` / `rotate` / `pitch` / `mapDrag` / `mapClick` / `popupClose` / `markerDragend` / `idle` / `error` all differ from the verbs), and none shadows a LitElement lifecycle method (`update` / `render` / `requestUpdate` / …).
 
 **React example:**
 
@@ -314,7 +316,7 @@ Portal slots unlock the "foreign-engine cell rendering" pattern: MapLibre owns t
 />
 ```
 
-**Solid** (render prop — note the scope is an **accessor**, `ctx()`, for fine-grained reactivity):
+**Solid** (render prop — note the `markerSlot` / `popupSlot` scope is an **accessor**, `ctx()`, for fine-grained reactivity; `controlSlot` receives the plain `{ map }` object instead):
 
 ```tsx
 <MapLibre
@@ -363,7 +365,7 @@ el.markers = [{ id: 'a', lng: -74.5, lat: 40, label: 'NYC' }];
 el.marker = ({ marker }) => html`<span class="pin" title=${marker.label}>📍</span>`;
 ```
 
-On every target the wrapper's `$portals.marker(node, { marker, index })` closure mounts the consumer's fragment into the engine-owned `Marker` element and returns the reactive `{ update, dispose }` handle the wrapper calls as the marker data changes or the marker is removed. The `popup` and `control` slots mirror it exactly, with the same per-target fill API: a render prop on **React** (`renderMarker` / `renderPopup` / `renderControl`) and **Solid** (`markerSlot` / `popupSlot` / `controlSlot` — scope passed as an accessor), a scoped slot on **Vue** (`#marker` / `#popup` / `#control`), a snippet on **Svelte**, an `<ng-template #…>` content child on **Angular**, and an `attribute: false` property on **Lit** (`.marker` / `.popup` / `.control`). The `popup` scope is `{ popup, index }`; the `control` scope is `{ map }`.
+On every target the wrapper's `$portals.marker(node, { marker, index })` closure mounts the consumer's fragment into the engine-owned `Marker` element and returns the reactive `{ update, dispose }` handle the wrapper calls as the marker data changes or the marker is removed. The `popup` and `control` slots mirror it exactly, with the same per-target fill API: a render prop on **React** (`renderMarker` / `renderPopup` / `renderControl`) and **Solid** (`markerSlot` / `popupSlot` scope passed as an accessor, `controlSlot` as the plain `{ map }` object), a scoped slot on **Vue** (`#marker` / `#popup` / `#control`), a snippet on **Svelte**, an `<ng-template #…>` content child on **Angular**, and an `attribute: false` property on **Lit** (`.marker` / `.popup` / `.control`). The `popup` scope is `{ popup, index }`; the `control` scope is `{ map }`.
 
 ## Recipes
 
@@ -407,6 +409,49 @@ The `popup` slot mirrors `marker` exactly — drive it with the `popups` prop (e
   popups={[{ id: 'nyc', lng: -74.006, lat: 40.7128, title: 'New York' }]}
   renderPopup={({ popup }) => <strong>{popup.title}</strong>}
 />
+```
+
+Popups are **controlled**. When the user closes one (its X button, or `closeOnClick`), the wrapper emits `popupClose` with `{ id, index }` and leaves the entry in `popups`, closed. Remove the entry from the array to keep it closed; re-supplying the array (a new array containing the entry) reopens it:
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+const popups = ref([{ id: 'nyc', lng: -74.006, lat: 40.7128, title: 'New York' }]);
+const onPopupClose = ({ id }: { id: string }) => {
+  popups.value = popups.value.filter((p) => p.id !== id); // keep it closed
+};
+const reopen = () => {
+  popups.value = [{ id: 'nyc', lng: -74.006, lat: 40.7128, title: 'New York' }];
+};
+</script>
+
+<template>
+  <MapLibre :popups="popups" @popup-close="onPopupClose">
+    <template #popup="{ popup }"><strong>{{ popup.title }}</strong></template>
+  </MapLibre>
+</template>
+```
+
+Give popups a stable `id`: the wrapper keys them by `id`, falling back to the array index (an id-less entry is keyed separately from an entry whose id happens to equal its index).
+
+### Draggable markers
+
+Set `draggable: true` on a `markers` entry and the marker can be dragged. Dropping it emits `markerDragend` with `{ id, index, lngLat: { lng, lat } }`. Markers are **controlled** the same way as popups: write the dropped position back into the entry, or the next reconcile moves the marker back to the array value. Position, `offset` and `draggable` update in place on an existing marker; changing `anchor` swaps the engine marker underneath the same slot content:
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+const markers = ref([{ id: 'a', lng: -74.5, lat: 40, draggable: true }]);
+const onMarkerDragend = ({ id, lngLat }: { id: string; lngLat: { lng: number; lat: number } }) => {
+  markers.value = markers.value.map((m) => (m.id === id ? { ...m, lng: lngLat.lng, lat: lngLat.lat } : m));
+};
+</script>
+
+<template>
+  <MapLibre :markers="markers" @marker-dragend="onMarkerDragend">
+    <template #marker="{ marker }"><span class="pin">📍</span></template>
+  </MapLibre>
+</template>
 ```
 
 ### Two-way camera binding
@@ -478,6 +523,18 @@ A two-way camera binding can ping-pong: the wrapper's own `easeTo` fires a `move
 ### Import the engine CSS yourself
 
 The component's `<style>` is scoped, so it cannot ship the `.maplibregl-*` selectors — the engine-rendered control / popup / marker DOM never carries Rozie's `[data-rozie-s-*]` scope attribute. You must `import 'maplibre-gl/dist/maplibre-gl.css'` at your app entry (or `<link>` the CDN copy). The wrapper's own marker / control affordances reach that engine DOM through the `:root { }` engine-DOM escape hatch, but the base MapLibre styles are the engine's responsibility.
+
+### Replace arrays, don't mutate them {#replace-arrays-dont-mutate-them}
+
+`markers`, `popups`, `sources`, `layers` (and `controls`) reconcile from the prop **value**. React, Solid, Angular and Lit see any new reference, but Vue and Svelte watch these props **shallowly**: pushing onto the array, splicing it, or editing an entry in place does not trigger the reconcile. Assign a new array (`markers.value = [...markers.value, next]` / `markers = [...markers, next]`). The same goes for a GeoJSON source: a source's `data` is re-sent with `setData` only when its `data` **reference** changes, on every target, so replace the `data` object rather than editing its `features` in place.
+
+### Sources and layers wait for `style.load`
+
+`sources` / `layers` (and `<Source>` / `<Layer>` children) are applied once the style has loaded, and re-applied automatically after every `mapStyle` swap, because the wrapper tracks readiness from the style's own `styledataloading` / `style.load` events. They are **not** gated on `map.isStyleLoaded()`: in maplibre-gl 5 that is `false` while any tile is loading, which used to drop updates made during a pan or the initial fetch. A spec that is not ready yet (a `<Source :spec>` still `undefined`) is skipped silently; a malformed one reports through the `error` event and never aborts the rest of the reconcile.
+
+### `'attribution'` in `controls` replaces the default
+
+The wrapper adds the engine's default attribution control itself. Listing `'attribution'` in `controls` configures that control instead of adding a second one (pass `options: { attributionControl: false }` to drop it entirely). `controls` is re-applied only when it deeply changes, so an inline literal created on every render is a no-op.
 
 ### The container needs a height
 

@@ -50,6 +50,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 
 const center = ref<[number, number]>([0, 0]);
 const zoom = ref(2);
+// Vue watches `markers` / `popups` / `sources` / `layers` shallowly: REPLACE the array
+// (markers.value = [...markers.value, next]), don't push / splice it in place.
 </script>
 
 <template>
@@ -72,6 +74,8 @@ const zoom = ref(2);
 
   let center = $state<[number, number]>([0, 0]);
   let zoom = $state(2);
+  // Svelte watches `markers` / `popups` / `sources` / `layers` shallowly: REPLACE the array
+  // (markers = [...markers, next]), don't push / splice it in place.
 </script>
 
 <div style="height: 400px">
@@ -225,6 +229,6 @@ const raw = el.getMap();
 
 ## See also
 
-- [MapLibre — showcase & API](/components/maplibre) — the full prop / event / slot / handle reference, and theming.
+- [MapLibre — showcase & API](/components/maplibre) — the full prop / event / slot / handle reference.
 - [MapLibre comparison](/components/maplibre-comparison) — how it stacks up against the per-framework libraries.
 - [MapLibre — live demo](/components/maplibre-demo) — the real package running in the page, plus the one `.rozie` source and all six generated outputs.

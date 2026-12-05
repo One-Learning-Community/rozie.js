@@ -73,6 +73,6 @@ export function Editor() {
 
 ## See also
 
-- [LexicalEditor — showcase & API](/components/lexical) — the full prop / event / slot / handle reference, and theming.
+- [LexicalEditor — showcase & API](/components/lexical) — the full prop / event / slot / handle reference.
 - [LexicalEditor comparison](/components/lexical-comparison) — how it stacks up against the per-framework libraries.
 - [LexicalEditor — live demo](/components/lexical-demo) — the real package running in the page, plus the one `.rozie` source and all six generated outputs.

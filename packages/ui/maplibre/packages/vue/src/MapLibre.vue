@@ -18,7 +18,7 @@ import { Fragment, computed, getCurrentInstance, h, onBeforeUnmount, onMounted, 
 const props = withDefaults(
   defineProps<{
     /**
-     * The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component "just works" with zero config. Changing it calls `setStyle` and re-applies your `sources` / `layers` once the new style loads.
+     * The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component "just works" with zero config. Changing it calls `setStyle` (skipped when the new value has the same content) and your `sources` / `layers` are re-applied on the style's `style.load`, so they survive the swap.
      */
     mapStyle?: unknown;
     /**
@@ -34,7 +34,7 @@ const props = withDefaults(
      */
     maxBounds?: unknown;
     /**
-     * **Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`.
+     * **Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. The fitted camera is written back into the bound `center` / `zoom` models right after mount.
      */
     bounds?: unknown;
     /**
@@ -74,31 +74,31 @@ const props = withDefaults(
      */
     touchPitch?: boolean;
     /**
-     * The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount. Only meaningful when the `marker` slot is filled.
+     * The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount (position, offset and draggable update in place; an anchor change swaps the engine marker under the same slot content). Controlled semantics: a draggable marker emits `markerDragend` with `{ id, index, lngLat }` — write the new position back into the entry, or the next reconcile restores the array value. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `marker` slot is filled.
      */
     markers?: any[];
     /**
-     * The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Only meaningful when the `popup` slot is filled.
+     * The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Controlled semantics: closing a popup (its X button, or `closeOnClick`) emits `popupClose` with `{ id, index }` and leaves the entry in place, closed — remove the entry from the array to keep it closed; re-supplying the array reopens a closed entry. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `popup` slot is filled.
      */
     popups?: any[];
     /**
-     * Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style (add / `setData` / remove) once the style has loaded. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).
+     * Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style once it has loaded (`style.load`): a new id is added; a GeoJSON source gets `setData` only when its `data` **reference** changes; any other spec change (a vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them; a removed id is removed (its layers first). A source with no `spec` / no `type` yet is skipped; a malformed one surfaces through `error` and never aborts the rest. Replace the array (or the `data` object) rather than mutating it in place — Vue / Svelte watch it shallowly. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).
      */
     sources?: any[];
     /**
-     * Declarative layers — `LayerSpecification[]` (each with an `id`). Reconciled into the live style (add / `setPaintProperty` / `setLayoutProperty` / remove) once the style has loaded; `beforeId` controls draw order.
+     * Declarative layers — `LayerSpecification[]` (each with an `id`; the standard `'source-layer'`, `filter`, `minzoom`, `maxzoom` and `metadata` keys are honored, and `beforeId` controls draw order). Reconciled into the live style once it has loaded: a new layer is added; an existing one gets its changed `paint` / `layout` keys set (removed keys reset), `setFilter`, `setLayerZoomRange` and `moveLayer` as needed; a `type` / `source` / `source-layer` / `metadata` change removes and re-adds it at the same position; a removed layer is removed. Replace the array rather than mutating it in place — Vue / Svelte watch it shallowly.
      */
     layers?: any[];
     /**
-     * Layer ids whose feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`). Registered / unregistered per id on change.
+     * Layer ids that are interactive: their feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`), and the four map-level pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove`) fill their `features` payload by hit-testing exactly these layers under the pointer (`[]` when none are set or none exist yet). Registered / unregistered per id on change.
      */
     interactiveLayerIds?: any[];
     /**
-     * Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. Reconciled (remove-all + re-add) on change.
+     * Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. The wrapper adds the default attribution control itself, so listing `'attribution'` **replaces** it (one control, not two; `options.attributionControl: false` removes the default). Reconciled (remove-all + re-add) only when the controls deeply change — an inline literal re-created on every render is a no-op.
      */
     controls?: any[];
     /**
-     * The raw `MapOptions` passthrough — spread into the `Map` constructor **before** the curated keys, so explicit props win. The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
+     * The raw `MapOptions` passthrough — **construction-only**, spread into the `Map` constructor. A curated prop that differs from its declared default wins over the same `options` key; a curated prop left at its default does not (so `options: { dragRotate: false }` stays disabled). The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
      */
     options?: Record<string, any>;
   }>(),
@@ -149,20 +149,22 @@ const pitch = computed<number>({
 });
 
 const emit = defineEmits<{
+  error: [...args: any[]];
+  markerDragend: [...args: any[]];
+  popupClose: [...args: any[]];
   mapMouseenter: [...args: any[]];
   mapMouseleave: [...args: any[]];
   load: [...args: any[]];
   idle: [...args: any[]];
   move: [...args: any[]];
   rotate: [...args: any[]];
-  dragstart: [...args: any[]];
-  drag: [...args: any[]];
-  dragend: [...args: any[]];
+  mapDragstart: [...args: any[]];
+  mapDrag: [...args: any[]];
+  mapDragend: [...args: any[]];
   mapClick: [...args: any[]];
   mapDblclick: [...args: any[]];
   mapContextmenu: [...args: any[]];
   mapMousemove: [...args: any[]];
-  error: [...args: any[]];
   styledata: [...args: any[]];
   sourcedata: [...args: any[]];
   moveend: [...args: any[]];
@@ -264,11 +266,36 @@ const PROGRAMMATIC = {
   rozieProgrammatic: true
 };
 // Live entry maps for the REACTIVE MULTI-INSTANCE portal slots — keyed by
-// entry.id ?? index. Each value: { engine, handle, el }. COMPONENT-scope (not
+// 'id:<entry.id>' (an entry with an id) or 'idx:<index>' (an id-less entry), so an
+// id-less entry at index 1 can never collide with an entry whose id is 1. Each
+// value: { engine, handle, el, data, index, ... }. COMPONENT-scope (not
 // $onMount-local) so the $onMount-returned teardown — which the Solid emitter
 // hoists into a sibling onCleanup() OUTSIDE the mount IIFE — keeps them in scope.
 const markerEntries = new Map();
 const popupEntries = new Map();
+// ─── style readiness (F1) ────────────────────────────────────────────────────
+// `map.isStyleLoaded()` is NOT a safe gate for addSource/addLayer/setData: in
+// maplibre-gl 5 it is false while ANY tile manager is loading, but those calls only
+// need the style object itself to be loaded. So the wrapper tracks readiness from the
+// style's own lifecycle instead: `styledataloading` (a brand-new Style object started
+// loading — constructor / full rebuild) clears the flag, `style.load` (a load finished,
+// or a diff setStyle applied its operations) sets it and re-runs the reconcile. Both
+// listeners are persistent and registered right after construction; teardown resets
+// the flag so a Lit reconnect / React StrictMode remount starts clean.
+let styleReady = false;
+// last-applied keys (null-lets → `any`) so a prop that merely got a fresh identity
+// (an inline literal re-created every React render) does not re-run the engine call.
+let lastStyleKey: any = null;
+let lastControlsKey: any = null;
+let lastMaxBoundsKey: any = null;
+// true only for the synchronous window around `instance.stop()` — the echo handlers
+// skip those interrupted-animation `*end` events (the flag is set and cleared in the
+// same tick, never read asynchronously).
+let suppressEcho = false;
+// per-id last-applied records for the source/layer reconcile. Values are plain
+// objects; `new Map()` is `Map<any, any>` so no shape typing is needed.
+const sourceRecords = new Map();
+const layerRecords = new Map();
 
 // ─── declarative-children registry (Phase 37 $provide/$inject dogfood) ───────
 // Publish the source/layer register-API the <Source>/<Layer> children $inject and
@@ -299,6 +326,74 @@ let appliedLayerIds: any = null;
 let appliedSourceIds: any = null;
 // ─── pure helpers (no sigils → safe at top level) ───────────────────────────
 const sameCenter = (a: any, b: any) => Array.isArray(a) && Array.isArray(b) && a[0] === b[0] && a[1] === b[1];
+// JSON-based stable key. `null` means "could not serialize" and is treated as
+// CHANGED by sameKey (so an unserializable value is simply re-applied, never skipped).
+const keyOf = (v: any) => {
+  if (v === undefined) return 'undefined';
+  try {
+    return JSON.stringify(v);
+  } catch (e: any) {
+    return null;
+  }
+};
+const sameKey = (a: any, b: any) => a !== null && b !== null && a === b;
+// a source entry is `{ id, spec }` (the registry / config-array shape) or a bare
+// SourceSpecification carrying an `id`.
+const specOf = (s: any) => s && Object.prototype.hasOwnProperty.call(s, 'spec') ? s.spec : s;
+// the part of a source spec whose change requires a remove + re-add. For a GeoJSON
+// source the `data` is excluded (it goes through setData, compared by reference).
+const specKey = (spec: any) => {
+  let rest: any = null;
+  rest = {
+    ...spec
+  };
+  if (spec.type === 'geojson') delete rest.data;
+  return keyOf(rest);
+};
+// { propName: keyOf(value) } for a paint / layout object.
+const keysOf = (obj: any) => {
+  let out: any = null;
+  out = {};
+  if (obj) for (const k in obj) out[k] = keyOf(obj[k]);
+  return out;
+};
+// A CLEAN LayerSpecification from a registry / config-array entry: every key except
+// `beforeId` (the addLayer 2nd argument, not a spec key), the camelCase `sourceLayer`
+// (the <Layer> prop spelling) mapped onto the standard `'source-layer'` key unless that
+// key is already set, undefined / null keys dropped (MapLibre v5 rejects an undefined
+// `layout`), and `source` dropped for a background layer (v5 rejects ANY source key
+// on one). null-let → `any` so the dynamic key writes type-check on the strict leaves.
+const buildClean = (l: any) => {
+  let clean: any = null;
+  clean = {};
+  for (const k in l) {
+    if (k === 'beforeId') continue;
+    if (l[k] === undefined || l[k] === null) continue;
+    clean[k] = l[k];
+  }
+  if (clean.sourceLayer !== undefined) {
+    if (clean['source-layer'] === undefined) clean['source-layer'] = clean.sourceLayer;
+    delete clean.sourceLayer;
+  }
+  if (l.type === 'background') delete clean.source;
+  return clean;
+};
+const structKeyOf = (clean: any) => keyOf({
+  t: clean.type,
+  s: clean.source,
+  sl: clean['source-layer'],
+  m: clean.metadata
+});
+// the last-applied record for a layer just added to the engine; `before` is the beforeId
+// it was actually placed with (null = on top / auto position).
+const layerRecordOf = (clean: any, struct: any, before: any) => ({
+  struct,
+  paint: keysOf(clean.paint),
+  layout: keysOf(clean.layout),
+  filter: keyOf(clean.filter),
+  zoom: keyOf([clean.minzoom, clean.maxzoom]),
+  beforeUsed: before !== undefined ? before : null
+});
 // structured pointer-event payload — stable across targets, avoids handing the
 // raw engine event (with its circular `target: Map`) to consumers.
 const payload = (e: any) => ({
@@ -313,6 +408,35 @@ const payload = (e: any) => ({
   features: e.features || [],
   originalEvent: e.originalEvent
 });
+// surface a reconcile failure through the `error` emit and keep going (one bad
+// spec must never abort the rest of the reconcile).
+const reportError = (err: any, key: any, id: any) => emit('error', {
+  type: 'error',
+  error: err,
+  [key]: id
+});
+// MAP-LEVEL pointer payload: `features` is filled by hit-testing the interactive
+// layers under the pointer (the documented contract of `interactiveLayerIds`). The
+// layer-scoped mapMouseenter / mapMouseleave keep the engine's own `e.features`.
+const mapPayload = (e: any) => {
+  let features = [];
+  if (instance && e && e.point) {
+    const ids = (Array.isArray(props.interactiveLayerIds) ? props.interactiveLayerIds : []).filter((id: any) => id && instance.getLayer(id));
+    if (ids.length > 0) {
+      try {
+        features = instance.queryRenderedFeatures(e.point, {
+          layers: ids
+        });
+      } catch (err: any) {
+        features = [];
+      }
+    }
+  }
+  return {
+    ...payload(e),
+    features
+  };
+};
 const buildControl = (spec: any) => {
   const type = typeof spec === 'string' ? spec : spec.type;
   const opts = typeof spec === 'object' && spec.options || {};
@@ -325,13 +449,29 @@ const buildControl = (spec: any) => {
 };
 // Standard controls reconcile — no reactive-portal handle to manage here, so
 // nothing ever needed mount scope (this was never a $portals/$emit constraint —
-// $emit never forces mount scope on any target). Remove-all + re-add from the
-// config (controls rarely change; cheap and order-correct).
-const applyControls = () => {
+// $emit never forces mount scope on any target). Remove-all + re-add, but ONLY when
+// the controls actually changed (stable key) or on the mount call (`force`): an inline
+// literal re-created on every React render must not tear the controls down each time.
+// The wrapper owns the DEFAULT attribution control (the constructor is always given
+// `attributionControl: false`): when `controls` has no 'attribution' entry and
+// `options.attributionControl` is not false, it adds one as part of the managed set, so
+// listing 'attribution' REPLACES the default instead of stacking a second one.
+const applyControls = (force: any) => {
   if (!instance) return;
+  const list = Array.isArray(props.controls) ? props.controls : [];
+  const key = keyOf(list);
+  if (!force && sameKey(key, lastControlsKey)) return;
+  lastControlsKey = key;
   for (const c of controlInstances as any) instance.removeControl(c);
   controlInstances = [];
-  for (const spec of props.controls as any) {
+  const wantsAttribution = list.some((s: any) => s && (s === 'attribution' || s.type === 'attribution'));
+  const attributionOpt = props.options ? props.options.attributionControl : undefined;
+  if (!wantsAttribution && attributionOpt !== false) {
+    const dflt = new maplibregl.AttributionControl(attributionOpt && typeof attributionOpt === 'object' ? attributionOpt : undefined);
+    instance.addControl(dflt);
+    controlInstances.push(dflt);
+  }
+  for (const spec of list as any) {
     if (!spec) continue;
     const ctrl = buildControl(spec);
     if (!ctrl) continue;
@@ -356,11 +496,42 @@ const applyInteractionToggles = () => {
   set('touchZoomRotate', props.touchZoomRotate);
   set('touchPitch', props.touchPitch);
 };
-// Style-load-gated source/layer reconcile. Order matters: drop removed layers
-// FIRST, then add/update sources, then add/update layers, then drop removed
-// sources (after their layers are gone).
+// remove every style layer that reads from `sourceId` (a source cannot be removed or
+// re-added while a layer still uses it).
+const removeLayersOf = (sourceId: any) => {
+  for (const lid of instance.getLayersOrder() as any) {
+    const lyr = instance.getLayer(lid);
+    if (lyr && lyr.source === sourceId) {
+      instance.removeLayer(lid);
+      layerRecords.delete(lid);
+    }
+  }
+};
+// diff a paint / layout object against the last-applied key map: set changed keys,
+// reset removed keys (value undefined), and return the new key map. A missing record
+// (adopting an engine-owned layer) diffs against `{}` so every key is applied once.
+const reconcileProps = (id: any, next: any, prev: any, setOne: any) => {
+  let keys: any = null;
+  keys = {};
+  const want = next || {};
+  for (const k in want) {
+    const kk = keyOf(want[k]);
+    keys[k] = kk;
+    if (!sameKey(prev[k], kk)) setOne(id, k, want[k]);
+  }
+  for (const k in prev) {
+    if (!(k in want)) setOne(id, k, undefined);
+  }
+  return keys;
+};
+const setPaintOne = (id: any, k: any, v: any) => instance.setPaintProperty(id, k, v);
+// `visibility` has no undefined default — a removed one goes back to 'visible'.
+const setLayoutOne = (id: any, k: any, v: any) => instance.setLayoutProperty(id, k, v === undefined && k === 'visibility' ? 'visible' : v);
+// Style-ready-gated source/layer reconcile. Order matters: drop removed layers
+// FIRST, then add/update sources, then add/update layers, then settle draw order,
+// then drop removed sources (after their layers are gone).
 const applyLayers = () => {
-  if (!instance || !instance.isStyleLoaded()) return;
+  if (!instance || !styleReady) return;
 
   // ─── union the config-array props with the declarative-children registry ────
   // (registry ∪ props), keyed by id. D-02: the registry (declarative children) is
@@ -409,65 +580,178 @@ const applyLayers = () => {
 
   // 1. drop removed layers
   for (const id of appliedLayerIds as any) {
-    if (!wantLayerIds.includes(id) && instance.getLayer(id)) instance.removeLayer(id);
+    if (wantLayerIds.includes(id)) continue;
+    try {
+      if (instance.getLayer(id)) instance.removeLayer(id);
+    } catch (e: any) {
+      reportError(e, 'layerId', id);
+    }
+    layerRecords.delete(id);
   }
-  // 2. add/update sources
+
+  // 2. add / re-add / update sources. A spec that is missing or has no `type` (a
+  // not-yet-loaded <Source :spec>) is skipped silently; every engine call is wrapped so
+  // one malformed source can never abort the rest of the reconcile.
   for (const s of mergedSources as any) {
     if (!s || !s.id) continue;
-    const spec = s.spec || s;
+    const spec = specOf(s);
+    if (!spec || !spec.type) continue;
+    const key = specKey(spec);
+    const rec = sourceRecords.get(s.id);
     const existing = instance.getSource(s.id);
-    if (!existing) instance.addSource(s.id, spec);else if (spec.type === 'geojson' && spec.data) existing.setData(spec.data);
+    try {
+      if (existing && rec && !sameKey(rec.key, key)) {
+        // a non-GeoJSON spec change (or a changed GeoJSON option such as `cluster`)
+        // re-adds the source, dependent layers first; step 3 re-adds those layers.
+        removeLayersOf(s.id);
+        instance.removeSource(s.id);
+        sourceRecords.delete(s.id);
+        instance.addSource(s.id, spec);
+        sourceRecords.set(s.id, {
+          key,
+          data: spec.data
+        });
+      } else if (!existing) {
+        instance.addSource(s.id, spec);
+        sourceRecords.set(s.id, {
+          key,
+          data: spec.data
+        });
+      } else if (!rec) {
+        // an engine-owned source with this id — adopt it without touching its data.
+        sourceRecords.set(s.id, {
+          key,
+          data: spec.data
+        });
+      } else if (spec.type === 'geojson' && spec.data && spec.data !== rec.data) {
+        // setData runs only when the data REFERENCE differs from the last one applied
+        // (an unchanged source must never be re-parsed — F2).
+        existing.setData(spec.data);
+        rec.data = spec.data;
+      }
+    } catch (e: any) {
+      reportError(e, 'sourceId', s.id);
+    }
   }
-  // 3. add/update layers. DEFENSIVE: a non-background layer whose `source` is not
+
+  // 3. add / update layers. DEFENSIVE: a non-background layer whose `source` is not
   // (yet) present in the engine is SKIPPED rather than added — a declarative
   // <Layer> may register before its <Source> parent has supplied the source id
   // (child-before-parent mount order on React/Vue/Svelte/Angular), in which case
   // addLayer would throw "source ... doesn't exist" / read null `.type` and abort
   // the whole loop (dropping later layers like `bg`). The <Layer> re-registers with
   // the resolved source on $onUpdate, re-running this reconcile, so the layer lands
-  // on the next tick. Background layers need no source. addLayer is wrapped so any
-  // single malformed spec can't abort the rest of the loop either.
+  // on the next tick. Background layers need no source. Each layer's work is wrapped
+  // so any single malformed spec can't abort the rest of the loop either.
   for (const l of mergedLayers as any) {
     if (!l || !l.id) continue;
-    if (!instance.getLayer(l.id)) {
-      const needsSource = l.type !== 'background';
-      if (needsSource && (l.source == null || !instance.getSource(l.source))) continue;
-      // Build a CLEAN LayerSpecification: a declarative <Layer> registry spec carries
-      // a `beforeId` (not a LayerSpecification key — it is the addLayer 2nd arg) and
-      // explicit `source: undefined` / `layout: undefined` keys (the prop defaults).
-      // MapLibre v5 rejects a background layer that has ANY `source` key, and an
-      // undefined `layout` — so emit only the keys MapLibre expects (the config-array
-      // path is unaffected: those specs are already clean, this just re-emits them).
-      // null-let → typeNeutralize `any` so the dynamic key assignments below
-      // type-check on the strict bundled leaves (the `let x = null` idiom).
-      let clean: any = null;
-      clean = {
-        id: l.id,
-        type: l.type
-      };
-      if (needsSource) clean.source = l.source;
-      if (l.paint != null) clean.paint = l.paint;
-      if (l.layout != null) clean.layout = l.layout;
-      if (l.sourceLayer != null) clean['source-layer'] = l.sourceLayer;
-      if (l.filter != null) clean.filter = l.filter;
-      if (l.minzoom != null) clean.minzoom = l.minzoom;
-      if (l.maxzoom != null) clean.maxzoom = l.maxzoom;
-      try {
-        instance.addLayer(clean, l.beforeId);
-      } catch (e: any) {
-        // surfaced via the `error` emit path; skip so later layers still apply.
+    const needsSource = l.type !== 'background';
+    if (needsSource && (l.source == null || !instance.getSource(l.source))) continue;
+    try {
+      const clean = buildClean(l);
+      const struct = structKeyOf(clean);
+      const rec = layerRecords.get(l.id);
+      // `beforeId` only when that layer exists (else on top; the order pass below
+      // moves it once the target lands).
+      const explicitBefore = l.beforeId != null && instance.getLayer(l.beforeId) ? l.beforeId : undefined;
+      if (!instance.getLayer(l.id)) {
+        instance.addLayer(clean, explicitBefore);
+        if (instance.getLayer(l.id)) {
+          layerRecords.set(l.id, layerRecordOf(clean, struct, explicitBefore));
+        }
+      } else if (rec && !sameKey(rec.struct, struct)) {
+        // type / source / source-layer / metadata cannot be changed in place: re-add at
+        // the SAME position (the next layer in the draw order, unless beforeId is set).
+        const order = instance.getLayersOrder();
+        const at = order.indexOf(l.id);
+        const before = explicitBefore !== undefined ? explicitBefore : at >= 0 ? order[at + 1] : undefined;
+        instance.removeLayer(l.id);
+        layerRecords.delete(l.id);
+        instance.addLayer(clean, before);
+        if (instance.getLayer(l.id)) {
+          layerRecords.set(l.id, layerRecordOf(clean, struct, explicitBefore));
+        }
+      } else {
+        // in-place reconcile: paint / layout (changed keys set, removed keys reset),
+        // filter, zoom range. A layer present without a record (an engine-owned layer
+        // with this id) is adopted: its paint/layout are applied once, its filter /
+        // zoom only when specified.
+        const prev = rec || {
+          struct,
+          paint: {},
+          layout: {},
+          filter: keyOf(undefined),
+          zoom: keyOf([undefined, undefined]),
+          beforeUsed: null
+        };
+        const paintKeys = reconcileProps(l.id, clean.paint, prev.paint, setPaintOne);
+        const layoutKeys = reconcileProps(l.id, clean.layout, prev.layout, setLayoutOne);
+        const filterKey = keyOf(clean.filter);
+        if (!sameKey(prev.filter, filterKey)) {
+          instance.setFilter(l.id, clean.filter != null ? clean.filter : null);
+        }
+        const zoomKey = keyOf([clean.minzoom, clean.maxzoom]);
+        if (!sameKey(prev.zoom, zoomKey)) {
+          instance.setLayerZoomRange(l.id, clean.minzoom != null ? clean.minzoom : 0, clean.maxzoom != null ? clean.maxzoom : 24);
+        }
+        layerRecords.set(l.id, {
+          struct,
+          paint: paintKeys,
+          layout: layoutKeys,
+          filter: filterKey,
+          zoom: zoomKey,
+          beforeUsed: prev.beforeUsed
+        });
       }
-    } else {
-      if (l.paint) for (const k in l.paint) instance.setPaintProperty(l.id, k, l.paint[k]);
-      if (l.layout) for (const k in l.layout) instance.setLayoutProperty(l.id, k, l.layout[k]);
+    } catch (e: any) {
+      reportError(e, 'layerId', l.id);
     }
   }
-  // 4. drop removed sources (their layers are gone)
-  for (const id of appliedSourceIds as any) {
-    if (!wantSourceIds.includes(id) && instance.getSource(id)) instance.removeSource(id);
+
+  // 3b. settle draw order: move a layer whose requested `beforeId` differs from the
+  // one it was placed with (the target may have landed in this very pass, or the
+  // consumer changed / removed the beforeId).
+  for (const l of mergedLayers as any) {
+    if (!l || !l.id) continue;
+    const rec = layerRecords.get(l.id);
+    if (!rec || !instance.getLayer(l.id)) continue;
+    const want = l.beforeId != null ? l.beforeId : null;
+    if (want === rec.beforeUsed) continue;
+    try {
+      if (want === null) {
+        instance.moveLayer(l.id);
+        rec.beforeUsed = null;
+      } else if (instance.getLayer(want)) {
+        instance.moveLayer(l.id, want);
+        rec.beforeUsed = want;
+      }
+    } catch (e: any) {
+      reportError(e, 'layerId', l.id);
+    }
   }
-  appliedLayerIds = wantLayerIds;
-  appliedSourceIds = wantSourceIds;
+
+  // 4. drop removed sources — any layer still reading from one goes first.
+  for (const id of appliedSourceIds as any) {
+    if (wantSourceIds.includes(id)) continue;
+    try {
+      removeLayersOf(id);
+      if (instance.getSource(id)) instance.removeSource(id);
+    } catch (e: any) {
+      reportError(e, 'sourceId', id);
+    }
+    sourceRecords.delete(id);
+  }
+
+  // provenance = the wanted ids that are actually present; records for anything that
+  // is no longer in the engine are dropped (a style swap wipes user sources/layers).
+  appliedLayerIds = wantLayerIds.filter((id: any) => !!instance.getLayer(id));
+  appliedSourceIds = wantSourceIds.filter((id: any) => !!instance.getSource(id));
+  for (const [id] of layerRecords as any) {
+    if (!instance.getLayer(id)) layerRecords.delete(id);
+  }
+  for (const [id] of sourceRecords as any) {
+    if (!instance.getSource(id)) sourceRecords.delete(id);
+  }
 };
 // ─── REACTIVE MULTI-INSTANCE marker portal slot ───────────────────────────
 // One reactive portal handle per markers[] entry, reconciled keep/update/dispose
@@ -475,6 +759,32 @@ const applyLayers = () => {
 // reconcilers are called from top-level $watches with no other downstream guard
 // and their bodies touch `instance` unconditionally (`.addTo(instance)`,
 // `instance.off(...)`, `instance.on(...)`).
+//
+// Each entry keeps its latest `data` + `index` so the engine-bound `dragend`
+// listener (which outlives any one reconcile) always reports the CURRENT entry id.
+// The engine marker is built by buildMarker(); an anchor change has no engine setter
+// (Marker has no setAnchor), so it replaces the engine marker on the SAME element node.
+const buildMarker = (rec: any) => {
+  const m = rec.data;
+  const engine = new maplibregl.Marker({
+    element: rec.el,
+    anchor: m.anchor,
+    offset: m.offset,
+    draggable: m.draggable
+  }).setLngLat([m.lng, m.lat]).addTo(instance);
+  engine.on('dragend', () => {
+    const ll = engine.getLngLat();
+    emit('markerDragend', {
+      id: rec.data.id,
+      index: rec.index,
+      lngLat: {
+        lng: ll.lng,
+        lat: ll.lat
+      }
+    });
+  });
+  return engine;
+};
 const reconcileMarkers = (list: any) => {
   if (!instance) return;
   if (!slots.marker) return;
@@ -482,7 +792,7 @@ const reconcileMarkers = (list: any) => {
   const seen = new Set();
   arr.forEach((m: any, index: any) => {
     if (!m || typeof m.lng !== 'number' || typeof m.lat !== 'number') return;
-    const key = m.id != null ? m.id : index;
+    const key = m.id != null ? 'id:' + m.id : 'idx:' + index;
     seen.add(key);
     const scope = {
       marker: m,
@@ -490,23 +800,41 @@ const reconcileMarkers = (list: any) => {
     };
     const entry = markerEntries.get(key);
     if (entry) {
-      entry.engine.setLngLat([m.lng, m.lat]);
+      entry.data = m;
+      entry.index = index;
+      if ((m.anchor || 'center') !== entry.anchor) {
+        entry.engine.remove();
+        entry.anchor = m.anchor || 'center';
+        entry.offsetKey = keyOf(m.offset);
+        entry.engine = buildMarker(entry);
+      } else {
+        const at = entry.engine.getLngLat();
+        if (at.lng !== m.lng || at.lat !== m.lat) entry.engine.setLngLat([m.lng, m.lat]);
+        const offsetKey = keyOf(m.offset);
+        if (!sameKey(offsetKey, entry.offsetKey)) {
+          entry.offsetKey = offsetKey;
+          entry.engine.setOffset(m.offset || [0, 0]);
+        }
+        if (!!m.draggable !== entry.engine.isDraggable()) entry.engine.setDraggable(!!m.draggable);
+      }
       entry.handle.update(scope);
     } else {
       const node = document.createElement('div');
       node.className = 'rozie-maplibre-marker';
       const handle = portals.marker(node, scope);
-      const engine = new maplibregl.Marker({
-        element: node,
-        anchor: m.anchor,
-        offset: m.offset,
-        draggable: m.draggable
-      }).setLngLat([m.lng, m.lat]).addTo(instance);
-      markerEntries.set(key, {
-        engine,
+      // null-let → `any`: the record's `engine` is assigned after construction.
+      let rec: any = null;
+      rec = {
+        engine: null,
         handle,
-        el: node
-      });
+        el: node,
+        data: m,
+        index,
+        anchor: m.anchor || 'center',
+        offsetKey: keyOf(m.offset)
+      };
+      rec.engine = buildMarker(rec);
+      markerEntries.set(key, rec);
     }
   });
   for (const [key, entry] of markerEntries as any) {
@@ -518,6 +846,30 @@ const reconcileMarkers = (list: any) => {
   }
 };
 // ─── REACTIVE MULTI-INSTANCE popup portal slot ────────────────────────────
+// The engine `close` event (the X button, closeOnClick) emits `popupClose`; the entry
+// STAYS in the map, so re-supplying the popups array reopens it (controlled usage:
+// remove the entry from the array on popupClose to keep it closed). The wrapper's own
+// removals unbind `close` first (dropPopup) so they never emit.
+const buildPopup = (rec: any) => {
+  const p = rec.data;
+  const engine = new maplibregl.Popup({
+    closeButton: p.closeButton !== undefined ? p.closeButton : true,
+    closeOnClick: p.closeOnClick !== undefined ? p.closeOnClick : false,
+    anchor: p.anchor,
+    offset: p.offset
+  }).setLngLat([p.lng, p.lat]).setDOMContent(rec.el).addTo(instance);
+  rec.onClose = () => emit('popupClose', {
+    id: rec.data.id,
+    index: rec.index
+  });
+  engine.on('close', rec.onClose);
+  return engine;
+};
+const dropPopup = (rec: any) => {
+  rec.engine.off('close', rec.onClose);
+  rec.engine.remove();
+};
+const popupShapeKey = (p: any) => keyOf([p.anchor, p.closeButton, p.closeOnClick]);
 const reconcilePopups = (list: any) => {
   if (!instance) return;
   if (!slots.popup) return;
@@ -525,7 +877,7 @@ const reconcilePopups = (list: any) => {
   const seen = new Set();
   arr.forEach((p: any, index: any) => {
     if (!p || typeof p.lng !== 'number' || typeof p.lat !== 'number') return;
-    const key = p.id != null ? p.id : index;
+    const key = p.id != null ? 'id:' + p.id : 'idx:' + index;
     seen.add(key);
     const scope = {
       popup: p,
@@ -533,29 +885,52 @@ const reconcilePopups = (list: any) => {
     };
     const entry = popupEntries.get(key);
     if (entry) {
-      entry.engine.setLngLat([p.lng, p.lat]);
+      entry.data = p;
+      entry.index = index;
+      const shapeKey = popupShapeKey(p);
+      if (!sameKey(shapeKey, entry.shapeKey)) {
+        // anchor / closeButton / closeOnClick are constructor options: recreate the
+        // popup on the same content node.
+        dropPopup(entry);
+        entry.shapeKey = shapeKey;
+        entry.offsetKey = keyOf(p.offset);
+        entry.engine = buildPopup(entry);
+      } else {
+        const at = entry.engine.getLngLat();
+        if (at.lng !== p.lng || at.lat !== p.lat) entry.engine.setLngLat([p.lng, p.lat]);
+        const offsetKey = keyOf(p.offset);
+        if (!sameKey(offsetKey, entry.offsetKey)) {
+          entry.offsetKey = offsetKey;
+          entry.engine.setOffset(p.offset);
+        }
+        // a popup closed through its X (or closeOnClick) stays in the map, closed:
+        // re-supplying the entry reopens it.
+        if (!entry.engine.isOpen()) entry.engine.addTo(instance);
+      }
       entry.handle.update(scope);
     } else {
       const node = document.createElement('div');
       node.className = 'rozie-maplibre-popup-body';
       const handle = portals.popup(node, scope);
-      const engine = new maplibregl.Popup({
-        closeButton: p.closeButton !== undefined ? p.closeButton : true,
-        closeOnClick: p.closeOnClick !== undefined ? p.closeOnClick : false,
-        anchor: p.anchor,
-        offset: p.offset
-      }).setLngLat([p.lng, p.lat]).setDOMContent(node).addTo(instance);
-      popupEntries.set(key, {
-        engine,
+      let rec: any = null;
+      rec = {
+        engine: null,
         handle,
-        el: node
-      });
+        el: node,
+        data: p,
+        index,
+        shapeKey: popupShapeKey(p),
+        offsetKey: keyOf(p.offset),
+        onClose: null
+      };
+      rec.engine = buildPopup(rec);
+      popupEntries.set(key, rec);
     }
   });
   for (const [key, entry] of popupEntries as any) {
     if (!seen.has(key)) {
       entry.handle.dispose();
-      entry.engine.remove();
+      dropPopup(entry);
       popupEntries.delete(key);
     }
   }
@@ -583,13 +958,28 @@ const reconcileInteractive = (ids: any) => {
     });
   }
 };
+// Stop an in-flight camera animation (a handle flyTo / easeTo) BEFORE a prop write is
+// applied, so the write wins instead of being overwritten by the interrupted
+// animation's mid-flight `*end` echo. The suppress flag covers exactly the synchronous
+// `stop()` window (stop() fires the interrupted animation's moveend/zoomend/... right
+// there); it is cleared in the same tick, so it is never read across a flush.
+const haltMotion = () => {
+  if (!instance || !instance.isMoving()) return;
+  suppressEcho = true;
+  try {
+    instance.stop();
+  } finally {
+    suppressEcho = false;
+  }
+};
 // ─── imperative handle (Phase 21 $expose) ───────────────────────────────────
 // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
 // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
 // NOT a Lit lifecycle name (update/render/firstUpdated/updated/willUpdate/
-// requestUpdate); NOT an emitted event name (move/zoom/rotate/pitch/drag/mapClick/
-// idle/error — getCenter/getZoom/resize/flyTo/easeTo/jumpTo/fitBounds/getMap all
-// differ; zoomIn/zoomOut differ from the `zoomend` emit). The camera verbs
+// requestUpdate); NOT an emitted event name (move/rotate/idle/error/popupClose/
+// markerDragend/mapClick/mapDrag/mapDragstart/mapDragend — getCenter/getZoom/resize/
+// flyTo/easeTo/jumpTo/fitBounds/getMap all differ; zoomIn/zoomOut differ from the
+// `zoomend` emit). The camera verbs
 // deliberately omit PROGRAMMATIC so an imperative move echoes into $model (the
 // prop $watch then no-ops, getCenter already matching).
 //
@@ -704,127 +1094,184 @@ onMounted(() => {
   appliedLayerIds = [];
   appliedSourceIds = [];
 
-  // mapOptions is a null-let so the bundled-leaf typeNeutralize pass annotates it
-  // `any` — MapLibre's MapOptions strict-types center (LngLatLike tuple), style
-  // (string|StyleSpecification) and maxBounds/bounds (LngLatBoundsLike), which the
-  // loosely-typed .rozie props (any[] / unknown) don't satisfy under the strict
-  // react/solid/lit tsc. Routing the construction through an `any` options object
-  // is the .rozie-native fix (no codegen type-aid, no lang="ts") — the same
-  // null-let idiom `let instance = null` already relies on.
-  let mapOptions: any = null;
-  mapOptions = {
-    container: el,
-    ...props.options,
-    style: props.mapStyle ?? DEFAULT_STYLE,
-    center: center.value,
-    zoom: zoom.value,
-    bearing: bearing.value,
-    pitch: pitch.value,
-    minZoom: props.minZoom,
-    maxZoom: props.maxZoom,
-    maxBounds: props.maxBounds,
-    bounds: props.bounds,
-    fitBoundsOptions: props.fitBoundsOptions,
-    dragPan: props.dragPan,
-    dragRotate: props.dragRotate,
-    scrollZoom: props.scrollZoom,
-    doubleClickZoom: props.doubleClickZoom,
-    boxZoom: props.boxZoom,
-    keyboard: props.keyboard,
-    touchZoomRotate: props.touchZoomRotate,
-    touchPitch: props.touchPitch
-  };
-  instance = new maplibregl.Map(mapOptions);
-
-  // ─── forward map events ─────────────────────────────────────────────────
-  // NOTE: the CONTINUOUS `zoom` and `pitch` events are deliberately NOT forwarded
-  // — `zoom` and `pitch` are also two-way `model: true` camera props, and a same-
-  // named emit collides with the model on Vue (defineModel vs defineEmits) and
-  // Angular (ModelSignal vs OutputEmitterRef). The two-way binding already conveys
-  // zoom/pitch changes; consumers wanting an event get the terminal `zoomend` /
-  // `pitchend` below. `move`/`rotate` have no such clash (the models are `center`
-  // and `bearing`, not `move`/`rotate`), so those continuous events stay.
-  instance.on('load', (e: any) => emit('load', e));
-  instance.on('idle', (e: any) => emit('idle', e));
-  instance.on('move', (e: any) => emit('move', e));
-  instance.on('rotate', (e: any) => emit('rotate', e));
-  instance.on('dragstart', (e: any) => emit('dragstart', e));
-  instance.on('drag', (e: any) => emit('drag', e));
-  instance.on('dragend', (e: any) => emit('dragend', e));
-  // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
-  // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
-  // same-named emit collides with the NATIVE DOM event that bubbles out of the
-  // canvas — on Angular a host `(click)` binds the component output AND the native
-  // listener, and on Lit `addEventListener('click')` hears both (the component
-  // listener unwraps `.detail`, so a native click hands over the click count). Same
-  // collision-class family as the zoom/pitch model note above. The ENGINE event
-  // names passed to `instance.on` stay as MapLibre spells them.
-  instance.on('click', (e: any) => emit('mapClick', payload(e)));
-  instance.on('dblclick', (e: any) => emit('mapDblclick', payload(e)));
-  instance.on('contextmenu', (e: any) => emit('mapContextmenu', payload(e)));
-  instance.on('mousemove', (e: any) => emit('mapMousemove', payload(e)));
-  instance.on('error', (e: any) => emit('error', e));
-  instance.on('styledata', (e: any) => emit('styledata', e));
-  instance.on('sourcedata', (e: any) => emit('sourcedata', e));
-
-  // ─── camera-lifecycle + two-way echo (echo-guarded) ─────────────────────
-  instance.on('moveend', (e: any) => {
-    emit('moveend', e);
-    if (e.rozieProgrammatic) return;
-    const c = instance.getCenter();
-    const next = [c.lng, c.lat];
-    if (!sameCenter(next, center.value)) center.value = next;
-    const z = instance.getZoom();
-    if (z !== zoom.value) zoom.value = z;
-  });
-  instance.on('zoomend', (e: any) => {
-    emit('zoomend', e);
-    if (e.rozieProgrammatic) return;
-    const z = instance.getZoom();
-    if (z !== zoom.value) zoom.value = z;
-  });
-  instance.on('rotateend', (e: any) => {
-    emit('rotateend', e);
-    if (e.rozieProgrammatic) return;
-    const b = instance.getBearing();
-    if (b !== bearing.value) bearing.value = b;
-  });
-  instance.on('pitchend', (e: any) => {
-    emit('pitchend', e);
-    if (e.rozieProgrammatic) return;
-    const p = instance.getPitch();
-    if (p !== pitch.value) pitch.value = p;
-  });
-
-  // ─── mount-once custom CONTROL portal slot ──────────────────────────────
-  if (slots.control) {
-    const host = document.createElement('div');
-    host.className = 'maplibregl-ctrl rozie-maplibre-control';
-    customControl = {
-      onAdd() {
-        return host;
-      },
-      onRemove() {
-        if (host.parentNode) host.parentNode.removeChild(host);
-      }
+  // SSR / detached-container fence: the engine needs a real DOM. Wrapped in a
+  // condition (not an early return) so the trailing teardown stays the single
+  // returned function — the Solid emitter hoists that return into a sibling cleanup.
+  if (el && typeof window !== 'undefined') {
+    // mapOptions is a null-let so the bundled-leaf typeNeutralize pass annotates it
+    // `any` — MapLibre's MapOptions strict-types center (LngLatLike tuple), style
+    // (string|StyleSpecification) and maxBounds/bounds (LngLatBoundsLike), which the
+    // loosely-typed .rozie props (any[] / unknown) don't satisfy under the strict
+    // react/solid/lit tsc. Routing the construction through an `any` options object
+    // is the .rozie-native fix (no codegen type-aid, no lang="ts") — the same
+    // null-let idiom `let instance = null` already relies on.
+    //
+    // Precedence: engine default style < `options` passthrough < every curated prop
+    // that differs from its DECLARED DEFAULT. A curated prop left at its default must
+    // not beat an `options` key (that is what "passthrough" means).
+    let mapOptions: any = null;
+    mapOptions = {
+      container: el,
+      style: DEFAULT_STYLE,
+      ...props.options,
+      // the wrapper owns the default attribution control (see applyControls).
+      attributionControl: false
     };
-    instance.addControl(customControl, 'top-right');
-    controlDispose = portals.control(host, {
-      map: instance
+    if (props.mapStyle !== undefined) mapOptions.style = props.mapStyle;
+    if (!sameCenter(center.value, [0, 0])) mapOptions.center = center.value;
+    if (zoom.value !== 1) mapOptions.zoom = zoom.value;
+    if (bearing.value !== 0) mapOptions.bearing = bearing.value;
+    if (pitch.value !== 0) mapOptions.pitch = pitch.value;
+    if (props.minZoom !== 0) mapOptions.minZoom = props.minZoom;
+    if (props.maxZoom !== 22) mapOptions.maxZoom = props.maxZoom;
+    if (props.maxBounds != null) mapOptions.maxBounds = props.maxBounds;
+    if (props.bounds != null) mapOptions.bounds = props.bounds;
+    if (props.fitBoundsOptions && Object.keys(props.fitBoundsOptions).length > 0) {
+      mapOptions.fitBoundsOptions = props.fitBoundsOptions;
+    }
+    if (props.dragPan === false) mapOptions.dragPan = false;
+    if (props.dragRotate === false) mapOptions.dragRotate = false;
+    if (props.scrollZoom === false) mapOptions.scrollZoom = false;
+    if (props.doubleClickZoom === false) mapOptions.doubleClickZoom = false;
+    if (props.boxZoom === false) mapOptions.boxZoom = false;
+    if (props.keyboard === false) mapOptions.keyboard = false;
+    if (props.touchZoomRotate === false) mapOptions.touchZoomRotate = false;
+    if (props.touchPitch === false) mapOptions.touchPitch = false;
+    lastStyleKey = keyOf(mapOptions.style);
+    lastMaxBoundsKey = keyOf(mapOptions.maxBounds || null);
+    instance = new maplibregl.Map(mapOptions);
+    const created = instance;
+
+    // style readiness (F1) — registered FIRST. The constructor's initial style load is
+    // asynchronous, so these catch it; a mapStyle swap that takes the synchronous diff
+    // path fires its `style.load` inside setStyle(), which only a listener registered
+    // BEFORE the swap (this one) can see.
+    instance.on('styledataloading', () => {
+      styleReady = false;
     });
+    instance.on('style.load', () => {
+      styleReady = true;
+      applyLayers();
+    });
+
+    // ─── forward map events ─────────────────────────────────────────────────
+    // NOTE: the CONTINUOUS `zoom` and `pitch` events are deliberately NOT forwarded
+    // — `zoom` and `pitch` are also two-way `model: true` camera props, and a same-
+    // named emit collides with the model on Vue (defineModel vs defineEmits) and
+    // Angular (ModelSignal vs OutputEmitterRef). The two-way binding already conveys
+    // zoom/pitch changes; consumers wanting an event get the terminal `zoomend` /
+    // `pitchend` below. `move`/`rotate` have no such clash (the models are `center`
+    // and `bearing`, not `move`/`rotate`), so those continuous events stay.
+    instance.on('load', (e: any) => emit('load', e));
+    instance.on('idle', (e: any) => emit('idle', e));
+    instance.on('move', (e: any) => emit('move', e));
+    instance.on('rotate', (e: any) => emit('rotate', e));
+    // The map drag-pan family carries a `map` prefix too (mapDragstart / mapDrag /
+    // mapDragend): a same-named emit collides with the NATIVE HTML5 drag events
+    // (dragstart / drag / dragend) that bubble out of draggable content — e.g. an
+    // `<img>` inside a marker slot — which on Angular binds the component OUTPUT and the
+    // native listener, and on Lit is heard by the same addEventListener. The ENGINE
+    // event names passed to `instance.on` stay as MapLibre spells them.
+    instance.on('dragstart', (e: any) => emit('mapDragstart', e));
+    instance.on('drag', (e: any) => emit('mapDrag', e));
+    instance.on('dragend', (e: any) => emit('mapDragend', e));
+    // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+    // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+    // same-named emit collides with the NATIVE DOM event that bubbles out of the
+    // canvas — on Angular a host `(click)` binds the component output AND the native
+    // listener, and on Lit `addEventListener('click')` hears both (the component
+    // listener unwraps `.detail`, so a native click hands over the click count). Same
+    // collision-class family as the zoom/pitch model note above. The ENGINE event
+    // names passed to `instance.on` stay as MapLibre spells them. The four MAP-level
+    // ones fill `features` by hit-testing `interactiveLayerIds` (mapPayload).
+    instance.on('click', (e: any) => emit('mapClick', mapPayload(e)));
+    instance.on('dblclick', (e: any) => emit('mapDblclick', mapPayload(e)));
+    instance.on('contextmenu', (e: any) => emit('mapContextmenu', mapPayload(e)));
+    instance.on('mousemove', (e: any) => emit('mapMousemove', mapPayload(e)));
+    instance.on('error', (e: any) => emit('error', e));
+    instance.on('styledata', (e: any) => emit('styledata', e));
+    instance.on('sourcedata', (e: any) => emit('sourcedata', e));
+
+    // ─── camera-lifecycle + two-way echo (echo-guarded) ─────────────────────
+    instance.on('moveend', (e: any) => {
+      emit('moveend', e);
+      if (e.rozieProgrammatic || suppressEcho) return;
+      const c = instance.getCenter();
+      const next = [c.lng, c.lat];
+      if (!sameCenter(next, center.value)) center.value = next;
+      const z = instance.getZoom();
+      if (z !== zoom.value) zoom.value = z;
+    });
+    instance.on('zoomend', (e: any) => {
+      emit('zoomend', e);
+      if (e.rozieProgrammatic || suppressEcho) return;
+      const z = instance.getZoom();
+      if (z !== zoom.value) zoom.value = z;
+    });
+    instance.on('rotateend', (e: any) => {
+      emit('rotateend', e);
+      if (e.rozieProgrammatic || suppressEcho) return;
+      const b = instance.getBearing();
+      if (b !== bearing.value) bearing.value = b;
+    });
+    instance.on('pitchend', (e: any) => {
+      emit('pitchend', e);
+      if (e.rozieProgrammatic || suppressEcho) return;
+      const p = instance.getPitch();
+      if (p !== pitch.value) pitch.value = p;
+    });
+
+    // Camera write-back (F10): construction can leave the live camera somewhere the
+    // models do not say — `bounds` fits it (the fit's moveend fires inside the
+    // constructor, before any listener exists), `options` may carry camera keys, and
+    // the engine clamps against minZoom/maxZoom/maxBounds. Write the live values back
+    // ONCE, deferred a microtask so the model write stays out of the mount lifecycle
+    // (Angular NG0100, Lit change-in-update, React setState-in-effect), and only while
+    // this is still the live instance (React StrictMode / Lit reconnect replace it).
+    Promise.resolve().then(() => {
+      if (instance !== created) return;
+      const c = created.getCenter();
+      if (Math.abs(c.lng - center.value[0]) > 1e-9 || Math.abs(c.lat - center.value[1]) > 1e-9) {
+        center.value = [c.lng, c.lat];
+      }
+      const z = created.getZoom();
+      if (Math.abs(z - zoom.value) > 1e-9) zoom.value = z;
+      const b = created.getBearing();
+      if (Math.abs(b - bearing.value) > 1e-9) bearing.value = b;
+      const p = created.getPitch();
+      if (Math.abs(p - pitch.value) > 1e-9) pitch.value = p;
+    });
+
+    // ─── mount-once custom CONTROL portal slot ──────────────────────────────
+    if (slots.control) {
+      const host = document.createElement('div');
+      host.className = 'maplibregl-ctrl rozie-maplibre-control';
+      customControl = {
+        onAdd() {
+          return host;
+        },
+        onRemove() {
+          if (host.parentNode) host.parentNode.removeChild(host);
+        }
+      };
+      instance.addControl(customControl, 'top-right');
+      controlDispose = portals.control(host, {
+        map: instance
+      });
+    }
+
+    // standard controls don't need style load. Interaction toggles are NOT re-applied
+    // here: construction already applied them, and re-applying the PROP values would
+    // re-enable a handler that `options` disabled.
+    applyControls(true);
+
+    // markers/popups/interactive are DOM/event overlays — no style-load gate.
+    reconcileMarkers(props.markers);
+    reconcilePopups(props.popups);
+    reconcileInteractive(props.interactiveLayerIds);
+
+    // sources/layers apply from the `style.load` listener above (styleReady gate).
   }
-
-  // standard controls + interaction toggles don't need style load.
-  applyControls();
-  applyInteractionToggles();
-
-  // markers/popups/interactive are DOM/event overlays — no style-load gate.
-  reconcileMarkers(props.markers);
-  reconcilePopups(props.popups);
-  reconcileInteractive(props.interactiveLayerIds);
-
-  // sources/layers need the style loaded.
-  if (instance.isStyleLoaded()) applyLayers();else instance.on('load', applyLayers);
   _cleanup_0 = () => {
     for (const [, entry] of markerEntries as any) {
       entry.handle.dispose();
@@ -833,11 +1280,27 @@ onMounted(() => {
     markerEntries.clear();
     for (const [, entry] of popupEntries as any) {
       entry.handle.dispose();
-      entry.engine.remove();
+      dropPopup(entry);
     }
     popupEntries.clear();
+    featureListeners.clear();
     if (controlDispose) controlDispose();
+    controlDispose = null;
+    customControl = null;
+    controlInstances = [];
+    appliedLayerIds = [];
+    appliedSourceIds = [];
+    sourceRecords.clear();
+    layerRecords.clear();
+    styleReady = false;
+    lastStyleKey = null;
+    lastControlsKey = null;
+    lastMaxBoundsKey = null;
+    suppressEcho = false;
     if (instance) instance.remove();
+    // the docs promise getMap() returns null after destroy; Lit re-runs the mount on
+    // a reconnect with the SAME element, so nothing may leak from the old instance.
+    instance = null;
   };
 });
 onBeforeUnmount(() => { _cleanup_0?.(); });
@@ -846,40 +1309,52 @@ watch(() => center.value, (v: any) => {
   if (!instance || !Array.isArray(v) || v.length !== 2) return;
   const c = instance.getCenter();
   if (v[0] === c.lng && v[1] === c.lat) return;
+  haltMotion();
   instance.easeTo({
     center: v,
     animate: false
   }, PROGRAMMATIC);
+  const c2 = instance.getCenter();
+  if (Math.abs(c2.lng - v[0]) > 1e-9 || Math.abs(c2.lat - v[1]) > 1e-9) center.value = [c2.lng, c2.lat];
 }, { flush: 'post' });
 watch(() => zoom.value, (v: any) => {
   if (!instance || typeof v !== 'number' || v === instance.getZoom()) return;
+  haltMotion();
   instance.easeTo({
     zoom: v,
     animate: false
   }, PROGRAMMATIC);
+  const z = instance.getZoom();
+  if (Math.abs(z - v) > 1e-9) zoom.value = z;
 }, { flush: 'post' });
 watch(() => bearing.value, (v: any) => {
   if (!instance || typeof v !== 'number' || v === instance.getBearing()) return;
+  haltMotion();
   instance.easeTo({
     bearing: v,
     animate: false
   }, PROGRAMMATIC);
+  const b = instance.getBearing();
+  if (Math.abs(b - v) > 1e-9) bearing.value = b;
 }, { flush: 'post' });
 watch(() => pitch.value, (v: any) => {
   if (!instance || typeof v !== 'number' || v === instance.getPitch()) return;
+  haltMotion();
   instance.easeTo({
     pitch: v,
     animate: false
   }, PROGRAMMATIC);
+  const p = instance.getPitch();
+  if (Math.abs(p - v) > 1e-9) pitch.value = p;
 }, { flush: 'post' });
 watch(() => props.mapStyle, (v: any) => {
   if (!instance) return;
-  // a new style wipes imperatively-added sources/layers — reset the applied
-  // tracking and re-apply once the new style loads.
-  appliedLayerIds = [];
-  appliedSourceIds = [];
-  instance.setStyle(v ?? DEFAULT_STYLE);
-  instance.once('styledata', () => applyLayers());
+  const opts = props.options;
+  const next = v ?? (opts ? opts.style : undefined) ?? DEFAULT_STYLE;
+  const key = keyOf(next);
+  if (sameKey(key, lastStyleKey)) return;
+  lastStyleKey = key;
+  instance.setStyle(next);
 }, { flush: 'post' });
 watch(() => props.minZoom, (v: any) => {
   if (instance && typeof v === 'number') instance.setMinZoom(v);
@@ -888,7 +1363,12 @@ watch(() => props.maxZoom, (v: any) => {
   if (instance && typeof v === 'number') instance.setMaxZoom(v);
 }, { flush: 'post' });
 watch(() => props.maxBounds, (v: any) => {
-  if (instance) instance.setMaxBounds(v || null);
+  if (!instance) return;
+  const next = v || null;
+  const key = keyOf(next);
+  if (sameKey(key, lastMaxBoundsKey)) return;
+  lastMaxBoundsKey = key;
+  instance.setMaxBounds(next);
 }, { flush: 'post' });
 watch(() => props.markers, (v: any) => reconcileMarkers(v), { flush: 'post' });
 watch(() => props.popups, (v: any) => reconcilePopups(v), { flush: 'post' });
@@ -897,7 +1377,7 @@ watch(() => props.layers, () => applyLayers(), { flush: 'post' });
 watch(() => sourceReg.value, () => applyLayers(), { flush: 'post' });
 watch(() => layerReg.value, () => applyLayers(), { flush: 'post' });
 watch(() => props.interactiveLayerIds, (v: any) => reconcileInteractive(v), { flush: 'post' });
-watch(() => props.controls, () => applyControls(), { flush: 'post' });
+watch(() => props.controls, () => applyControls(false), { flush: 'post' });
 watch(() => props.dragPan, () => applyInteractionToggles(), { flush: 'post' });
 watch(() => props.dragRotate, () => applyInteractionToggles(), { flush: 'post' });
 watch(() => props.scrollZoom, () => applyInteractionToggles(), { flush: 'post' });

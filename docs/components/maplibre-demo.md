@@ -92,11 +92,11 @@ You author the component **once** as a `.rozie` file:
 
 :::
 
-Each is a real component for its framework — React `forwardRef` + hooks, Vue `<script setup>` + `defineModel`, Svelte 5 runes, an Angular standalone component with `model()` signals, a Solid component, and a Lit custom element. Same props, same 20 events, same eight-verb imperative handle, same reactive `marker` / `popup` / `control` portal slots, identical on every target.
+Each is a real component for its framework — React `forwardRef` + hooks, Vue `<script setup>` + `defineModel`, Svelte 5 runes, an Angular standalone component with `model()` signals, a Solid component, and a Lit custom element. Same props, same 22 events, same 15-verb imperative handle, same reactive `marker` / `popup` / `control` portal slots, identical on every target.
 
 ## See also
 
-- [MapLibre — showcase & API](/components/maplibre) — install, per-framework quick starts, the 20 events, the four two-way camera bindings, the imperative handle, and the portal slots.
+- [MapLibre — showcase & API](/components/maplibre) — install, per-framework quick starts, the 22 events, the four two-way camera bindings, the imperative handle, and the portal slots.
 - [MapLibre libraries comparison](/components/maplibre-comparison) — how `@rozie-ui/maplibre` stacks up against the per-framework wrappers (and the Solid / Lit gap it closes).
 
 <style scoped>

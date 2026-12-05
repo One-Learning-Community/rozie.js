@@ -4,7 +4,7 @@ import { rozieContext } from '@rozie/runtime-solid';
 
 interface LayerProps {
   /**
-   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style.
+   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.
    * @example
    * <Layer id="circles" type="circle" paint={{ 'circle-radius': 5 }} />
    */
@@ -26,63 +26,71 @@ interface LayerProps {
    */
   source?: string;
   /**
-   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top.
+   * The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.
+   */
+  sourceLayer?: string;
+  /**
+   * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
+   */
+  filter?: unknown;
+  /**
+   * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  minzoom?: number;
+  /**
+   * The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  maxzoom?: number;
+  /**
+   * Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.
+   */
+  metadata?: unknown;
+  /**
+   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.
    */
   beforeId?: string;
 }
 
 export default function Layer(_props: LayerProps): JSX.Element {
-  const _merged = mergeProps({ type: undefined, paint: undefined, layout: undefined, source: undefined, beforeId: undefined }, _props);
-  const [local, attrs] = splitProps(_merged, ['id', 'type', 'paint', 'layout', 'source', 'beforeId']);
+  const _merged = mergeProps({ type: undefined, paint: undefined, layout: undefined, source: undefined, sourceLayer: undefined, filter: undefined, minzoom: undefined, maxzoom: undefined, metadata: undefined, beforeId: undefined }, _props);
+  const [local, attrs] = splitProps(_merged, ['id', 'type', 'paint', 'layout', 'source', 'sourceLayer', 'filter', 'minzoom', 'maxzoom', 'metadata', 'beforeId']);
 
   const srcCtx = useContext(rozieContext("maplibre:source")) ?? null;
   const layers = useContext(rozieContext("maplibre:layers"));
+  createEffect(on(() => (() => local.id)(), (v) => untrack(() => ((next: any) => {
+    if (!reg || registeredId == null || next === registeredId) return;
+    reg.unregister(registeredId);
+    registeredId = next;
+    appliedSource = resolveSource();
+    reg.register(next, buildSpec());
+  })(v)), { defer: true }));
   createEffect(on(() => (() => resolveSource())(), (v) => untrack(() => ((src: any) => {
     if (!reg || src == null || src === appliedSource) return;
     appliedSource = src;
     reg.update(local.id, buildSpec());
   })(v)), { defer: true }));
-  createEffect(on(() => (() => local.paint)(), (v) => untrack(() => (() => {
-    if (reg) reg.update(local.id, {
-      id: local.id,
-      type: local.type,
-      paint: local.paint,
-      layout: local.layout,
-      source: resolveSource(),
-      beforeId: local.beforeId
-    });
-  })()), { defer: true }));
-  createEffect(on(() => (() => local.layout)(), (v) => untrack(() => (() => {
-    if (reg) reg.update(local.id, {
-      id: local.id,
-      type: local.type,
-      paint: local.paint,
-      layout: local.layout,
-      source: resolveSource(),
-      beforeId: local.beforeId
-    });
-  })()), { defer: true }));
-  createEffect(on(() => (() => local.type)(), (v) => untrack(() => (() => {
-    if (reg) reg.update(local.id, {
-      id: local.id,
-      type: local.type,
-      paint: local.paint,
-      layout: local.layout,
-      source: resolveSource(),
-      beforeId: local.beforeId
-    });
-  })()), { defer: true }));
+  createEffect(on(() => (() => local.paint)(), (v) => untrack(() => (() => republish())()), { defer: true }));
+  createEffect(on(() => (() => local.layout)(), (v) => untrack(() => (() => republish())()), { defer: true }));
+  createEffect(on(() => (() => local.type)(), (v) => untrack(() => (() => republish())()), { defer: true }));
+  createEffect(on(() => (() => local.beforeId)(), (v) => untrack(() => (() => republish())()), { defer: true }));
+  createEffect(on(() => (() => local.sourceLayer)(), (v) => untrack(() => (() => republish())()), { defer: true }));
+  createEffect(on(() => (() => local.filter)(), (v) => untrack(() => (() => republish())()), { defer: true }));
+  createEffect(on(() => (() => local.minzoom)(), (v) => untrack(() => (() => republish())()), { defer: true }));
+  createEffect(on(() => (() => local.maxzoom)(), (v) => untrack(() => (() => republish())()), { defer: true }));
+  createEffect(on(() => (() => local.metadata)(), (v) => untrack(() => (() => republish())()), { defer: true }));
   onMount(() => {
     const _cleanup = (() => {
     if (reg) {
       didRegister = true;
       appliedSource = resolveSource();
+      registeredId = local.id;
       reg.register(local.id, buildSpec());
     }
   })() as unknown;
     if (_cleanup) onCleanup(_cleanup as () => void);
     onCleanup(() => {
-    if (reg) reg.unregister(local.id);
+    if (reg && registeredId != null) reg.unregister(registeredId);
+    registeredId = null;
   });
   });
 
@@ -123,8 +131,24 @@ export default function Layer(_props: LayerProps): JSX.Element {
       paint: local.paint,
       layout: local.layout,
       source: resolveSource(),
-      beforeId: local.beforeId
+      beforeId: local.beforeId,
+      sourceLayer: local.sourceLayer,
+      filter: local.filter,
+      minzoom: local.minzoom,
+      maxzoom: local.maxzoom,
+      metadata: local.metadata
     };
+  }
+
+  // The id this layer is CURRENTLY registered under (module-scope null-let, same reason
+  // as `reg`/`ctx` above). An `id` change must unregister the OLD id and register the
+  // NEW one; teardown unregisters this tracked id, never `$props.id` (which has already
+  // moved on by then).
+  let registeredId: any = null;
+  // React to spec-prop changes (lazy $watch — post-mount transitions). Every one
+  // re-publishes the WHOLE spec through buildSpec(); the parent's reconcile diffs it.
+  function republish() {
+    if (reg && registeredId != null) reg.update(registeredId, buildSpec());
   }
 
   return (

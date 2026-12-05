@@ -14,13 +14,13 @@ export default class Source extends SignalWatcher(LitElement) {
 `;
 
   /**
-   * The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive.
+   * The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive. Changing it unregisters the old id (the old source and its layers are removed) and registers the new one.
    * @example
    * <rozie-source id="pts" .spec=${geojson}><rozie-layer id="circles" type="circle"></rozie-layer></rozie-source>
    */
   @property({ type: String, reflect: true }) id!: string;
   /**
-   * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled via `setData` (geojson) or re-add on change, once the style has loaded.
+   * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.
    */
   @property({ type: Object }) spec?: unknown;
 private __rozieWatchInitial_0 = true;
@@ -70,13 +70,15 @@ private get sources() { return this.__rozieCtxConsumer_maplibre_sources.value; }
     this.reg = this.sources;
 
     this._disconnectCleanups.push((() => {
-      if (this.reg) this.reg.unregister(this.id);
+      if (this.reg && this.registeredId != null) this.reg.unregister(this.registeredId);
+      this.registeredId = null;
     }));
 
     this._disconnectCleanups.push(effect(() => { const __watchVal = (() => this.sources)(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((live: any) => {
       if (this.didRegister || live == null) return;
       this.reg = live;
       this.didRegister = true;
+      this.registeredId = this.id;
       this.reg.register(this.id, {
         id: this.id,
         spec: this.spec
@@ -89,6 +91,7 @@ private get sources() { return this.__rozieCtxConsumer_maplibre_sources.value; }
     // context, REQ-30) — the $onUpdate below registers once it resolves.
     if (this.reg && !this.didRegister) {
       this.didRegister = true;
+      this.registeredId = this.id;
       this.reg.register(this.id, {
         id: this.id,
         spec: this.spec
@@ -98,9 +101,18 @@ private get sources() { return this.__rozieCtxConsumer_maplibre_sources.value; }
   }
 
   updated(changedProperties: Map<string, unknown>): void {
+    if (this.__rozieFirstUpdateDone && (changedProperties.has('id'))) { const __watchVal = (() => this.id)(); ((next: any) => {
+      if (!this.reg || this.registeredId == null || next === this.registeredId) return;
+      this.reg.unregister(this.registeredId);
+      this.registeredId = next;
+      this.reg.register(next, {
+        id: next,
+        spec: this.spec
+      });
+    })(__watchVal); }
     if (this.__rozieFirstUpdateDone && (changedProperties.has('spec'))) { const __watchVal = (() => this.spec)(); ((v: any) => {
-      if (this.reg) this.reg.update(this.id, {
-        id: this.id,
+      if (this.reg && this.registeredId != null) this.reg.update(this.registeredId, {
+        id: this.registeredId,
         spec: v
       });
     })(__watchVal); }
@@ -139,4 +151,9 @@ private get sources() { return this.__rozieCtxConsumer_maplibre_sources.value; }
   // idempotency flag so the $onMount register and the late-context $onUpdate path
   // (Lit async, REQ-30) never double-register the source.
   didRegister = false;
+
+  // The id this source is CURRENTLY registered under (module-scope null-let; see `reg`).
+  // An `id` change must unregister the OLD id and register the NEW one; teardown
+  // unregisters this tracked id, never `$props.id`.
+  registeredId: any = null;
 }

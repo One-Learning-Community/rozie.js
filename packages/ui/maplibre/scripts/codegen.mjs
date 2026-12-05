@@ -49,6 +49,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { resolve } from 'node:path';
 import { compile, createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
 import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
+import { eventManifest } from './event-manifest.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { renderReadme, validateDocsPropsTable } from './readme.mjs';
 
@@ -97,6 +98,23 @@ function main() {
   // handle-manifest + docs-table validation gates apply to MapLibre only.
   const { ast } = parse(sources[PARENT], { filename: `${PARENT}.rozie` });
   const { ir } = lowerToIR(ast, { modifierRegistry: createDefaultRegistry() });
+
+  // Keep the hand-kept event manifest in lockstep with ir.emits (quick 261205-9ly):
+  // every emitted event needs a description for the README Events table.
+  for (const ev of ir.emits) {
+    if (!eventManifest[ev]) {
+      throw new Error(
+        `codegen: event "${ev}" is emitted by the source but has no entry in event-manifest.mjs`,
+      );
+    }
+  }
+  for (const ev of Object.keys(eventManifest)) {
+    if (!ir.emits.includes(ev)) {
+      throw new Error(
+        `codegen: event-manifest.mjs describes "${ev}" but the source does not emit it (stale entry)`,
+      );
+    }
+  }
 
   // Keep the hand-kept handle manifest in lockstep with ir.expose (Phase 21).
   for (const m of ir.expose) {
@@ -178,7 +196,7 @@ function main() {
 
     // (4) README from the single PARENT IR parse.
     const pkgName = leafPkgName(cfg.dir);
-    const readme = renderReadme(target, ir, pkgName, handleManifest);
+    const readme = renderReadme(target, ir, pkgName, handleManifest, eventManifest);
     writeFileSync(resolve(ROOT, 'packages', cfg.dir, 'README.md'), readme);
 
     // Vendor the repo LICENSE into each published leaf so the tarball carries

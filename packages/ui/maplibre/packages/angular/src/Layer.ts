@@ -13,7 +13,7 @@ import { rozieToken } from '@rozie/runtime-angular';
 })
 export class Layer {
   /**
-   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style.
+   * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.
    * @example
    * <rozie-layer id="circles" type="circle" [paint]="{ 'circle-radius': 5 }" />
    */
@@ -35,7 +35,27 @@ export class Layer {
    */
   source: import('@angular/core').InputSignal<string> = input<string>(undefined);
   /**
-   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top.
+   * The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.
+   */
+  sourceLayer: import('@angular/core').InputSignal<string> = input<string>(undefined);
+  /**
+   * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
+   */
+  filter: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
+  /**
+   * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  minzoom: import('@angular/core').InputSignal<number> = input<number>(undefined);
+  /**
+   * The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.
+   */
+  maxzoom: import('@angular/core').InputSignal<number> = input<number>(undefined);
+  /**
+   * Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.
+   */
+  metadata: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
+  /**
+   * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.
    */
   beforeId: import('@angular/core').InputSignal<string> = input<string>(undefined);
   srcCtx = inject(rozieToken('maplibre:source'), { optional: true }) ?? null;
@@ -45,58 +65,51 @@ export class Layer {
   private __rozieWatchInitial_1 = true;
   private __rozieWatchInitial_2 = true;
   private __rozieWatchInitial_3 = true;
+  private __rozieWatchInitial_4 = true;
+  private __rozieWatchInitial_5 = true;
+  private __rozieWatchInitial_6 = true;
+  private __rozieWatchInitial_7 = true;
+  private __rozieWatchInitial_8 = true;
+  private __rozieWatchInitial_9 = true;
+  private __rozieWatchInitial_10 = true;
 
   constructor() {
     this.reg = this.layers;
     this.ctx = this.srcCtx;
-    effect(() => { const __watchVal = (() => this.resolveSource())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((src: any) => {
+    effect(() => { const __watchVal = (() => this.id())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((next: any) => {
+      if (!this.reg || this.registeredId == null || next === this.registeredId) return;
+      this.reg.unregister(this.registeredId);
+      this.registeredId = next;
+      this.appliedSource = this.resolveSource();
+      this.reg.register(next, this.buildSpec());
+    })(__watchVal); }); });
+    effect(() => { const __watchVal = (() => this.resolveSource())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((src: any) => {
       if (!this.reg || src == null || src === this.appliedSource) return;
       this.appliedSource = src;
       this.reg.update(this.id(), this.buildSpec());
     })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.paint())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => {
-      const __id = this.id();
-      if (this.reg) this.reg.update(__id, {
-        id: __id,
-        type: this.type(),
-        paint: this.paint(),
-        layout: this.layout(),
-        source: this.resolveSource(),
-        beforeId: this.beforeId()
-      });
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.layout())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => {
-      const __id = this.id();
-      if (this.reg) this.reg.update(__id, {
-        id: __id,
-        type: this.type(),
-        paint: this.paint(),
-        layout: this.layout(),
-        source: this.resolveSource(),
-        beforeId: this.beforeId()
-      });
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.type())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => {
-      const __id = this.id();
-      if (this.reg) this.reg.update(__id, {
-        id: __id,
-        type: this.type(),
-        paint: this.paint(),
-        layout: this.layout(),
-        source: this.resolveSource(),
-        beforeId: this.beforeId()
-      });
-    })(); }); });
+    effect(() => { const __watchVal = (() => this.paint())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => this.republish())(); }); });
+    effect(() => { const __watchVal = (() => this.layout())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => this.republish())(); }); });
+    effect(() => { const __watchVal = (() => this.type())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } (() => this.republish())(); }); });
+    effect(() => { const __watchVal = (() => this.beforeId())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } (() => this.republish())(); }); });
+    effect(() => { const __watchVal = (() => this.sourceLayer())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } (() => this.republish())(); }); });
+    effect(() => { const __watchVal = (() => this.filter())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } (() => this.republish())(); }); });
+    effect(() => { const __watchVal = (() => this.minzoom())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } (() => this.republish())(); }); });
+    effect(() => { const __watchVal = (() => this.maxzoom())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } (() => this.republish())(); }); });
+    effect(() => { const __watchVal = (() => this.metadata())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } (() => this.republish())(); }); });
   }
 
   ngAfterViewInit() {
+    const __id = this.id();
     if (this.reg) {
       this.didRegister = true;
       this.appliedSource = this.resolveSource();
-      this.reg.register(this.id(), this.buildSpec());
+      this.registeredId = __id;
+      this.reg.register(__id, this.buildSpec());
     }
     this.__rozieDestroyRef.onDestroy(() => {
-      if (this.reg) this.reg.unregister(this.id());
+      if (this.reg && this.registeredId != null) this.reg.unregister(this.registeredId);
+      this.registeredId = null;
     });
   }
 
@@ -130,8 +143,23 @@ export class Layer {
     paint: this.paint(),
     layout: this.layout(),
     source: this.resolveSource(),
-    beforeId: this.beforeId()
+    beforeId: this.beforeId(),
+    sourceLayer: this.sourceLayer(),
+    filter: this.filter(),
+    minzoom: this.minzoom(),
+    maxzoom: this.maxzoom(),
+    metadata: this.metadata()
   });
+  // The id this layer is CURRENTLY registered under (module-scope null-let, same reason
+  // as `reg`/`ctx` above). An `id` change must unregister the OLD id and register the
+  // NEW one; teardown unregisters this tracked id, never `$props.id` (which has already
+  // moved on by then).
+  registeredId: any = null;
+  // React to spec-prop changes (lazy $watch — post-mount transitions). Every one
+  // re-publishes the WHOLE spec through buildSpec(); the parent's reconcile diffs it.
+  republish = () => {
+    if (this.reg && this.registeredId != null) this.reg.update(this.registeredId, this.buildSpec());
+  };
 }
 
 export default Layer;

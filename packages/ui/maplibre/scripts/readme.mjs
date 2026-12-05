@@ -16,6 +16,7 @@
  * engine peer dependency.)
  */
 
+import { renderPropDescription } from '@rozie/core';
 import { litEventName, litEventNamesDiverge, LIT_EVENT_NOTE } from '../../lit-event-name.mjs';
 import { runtimeDepNote } from '../../runtime-dep-note.mjs';
 
@@ -122,6 +123,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 
 const center = ref<[number, number]>([0, 0]);
 const zoom = ref(2);
+// Vue watches \`markers\` / \`popups\` / \`sources\` / \`layers\` shallowly: REPLACE the array
+// (markers.value = [...markers.value, next]), don't push / splice it in place.
 </script>
 
 <template>
@@ -143,6 +146,8 @@ const zoom = ref(2);
 
   let center = $state<[number, number]>([0, 0]);
   let zoom = $state(2);
+  // Svelte watches \`markers\` / \`popups\` / \`sources\` / \`layers\` shallowly: REPLACE the array
+  // (markers = [...markers, next]), don't push / splice it in place.
 </script>
 
 <div style="height: 400px">
@@ -241,6 +246,8 @@ const geojsonSource = { type: 'geojson', data: { type: 'FeatureCollection', feat
 import { MapLibre, Source, Layer } from '@rozie-ui/maplibre-vue';
 
 const geojsonSource = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };
+// To update the source, assign a NEW \`data\` object (the source re-sends only when the
+// reference changes) — don't mutate \`features\` in place: Vue watches the prop shallowly.
 </script>
 
 <template>
@@ -257,6 +264,8 @@ const geojsonSource = { type: 'geojson', data: { type: 'FeatureCollection', feat
   import { MapLibre, Source, Layer } from '@rozie-ui/maplibre-svelte';
 
   const geojsonSource = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };
+  // To update the source, assign a NEW \`data\` object (the source re-sends only when the
+  // reference changes) — don't mutate \`features\` in place: Svelte watches the prop shallowly.
 </script>
 
 <MapLibre center={[0, 0]} zoom={2}>
@@ -318,7 +327,7 @@ const FRAMEWORK_PEER_LABEL = {
   svelte: 'svelte',
   angular: '@angular/core + @angular/common',
   solid: 'solid-js',
-  lit: 'lit + @lit-labs/preact-signals + @preact/signals-core',
+  lit: 'lit + @lit/context + @lit-labs/preact-signals + @preact/signals-core',
 };
 
 // ---------------------------------------------------------------------------
@@ -392,7 +401,7 @@ const raw = el.getMap();`,
 // README rendering.
 // ---------------------------------------------------------------------------
 
-export function renderReadme(target, ir, pkgName, handleManifest = {}) {
+export function renderReadme(target, ir, pkgName, handleManifest = {}, eventManifest = {}) {
   const usage = USAGE[target];
   if (!usage) throw new Error(`renderReadme: no usage snippet for target "${target}"`);
 
@@ -461,19 +470,26 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
     lines.push(children.code);
     lines.push('```');
     lines.push('');
+    lines.push(
+      '`Source` takes `id` and `spec` (a `SourceSpecification`). `Layer` takes `id`, `type`, `paint`, ' +
+        '`layout`, `source` (flat shape), `sourceLayer` (vector sources), `filter`, `minzoom`, `maxzoom`, ' +
+        '`metadata` and `beforeId`. Changing a `Source` / `Layer` `id` moves its registration.',
+    );
+    lines.push('');
   }
 
   // Props
   lines.push('## Props');
   lines.push('');
-  lines.push('| Name | Type | Default | Two-way (model) | Required |');
-  lines.push('| --- | --- | --- | :---: | :---: |');
+  lines.push('| Name | Type | Default | Two-way (model) | Required | Description |');
+  lines.push('| --- | --- | --- | :---: | :---: | --- |');
   for (const p of ir.props) {
     const type = renderPropType(p.typeAnnotation);
     const def = renderPropDefault(p.defaultValue);
     const model = p.isModel ? '✓' : '';
     const required = p.required ? '✓' : '';
-    lines.push(`| \`${p.name}\` | \`${type}\` | \`${def}\` | ${model} | ${required} |`);
+    const desc = renderPropDescription(p);
+    lines.push(`| \`${p.name}\` | \`${type}\` | \`${def}\` | ${model} | ${required} | ${desc} |`);
   }
   lines.push('');
 
@@ -490,7 +506,9 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
     lines.push('| --- | --- |');
     for (const ev of ir.emits) {
       const eventCol = target === 'lit' ? litEventName(ev) : ev;
-      lines.push(`| \`${eventCol}\` | |`);
+      const desc = eventManifest[ev];
+      if (!desc) throw new Error(`renderReadme: event "${ev}" missing from event-manifest`);
+      lines.push(`| \`${eventCol}\` | ${desc} |`);
     }
     lines.push('');
   }

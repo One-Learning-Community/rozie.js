@@ -29,13 +29,13 @@ interface DefaultCtx {}
 })
 export class Source {
   /**
-   * The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive.
+   * The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive. Changing it unregisters the old id (the old source and its layers are removed) and registers the new one.
    * @example
    * <rozie-source id="pts" [spec]="geojson"><rozie-layer id="circles" type="circle" /></rozie-source>
    */
   id: import('@angular/core').InputSignal<string> = input.required<string>();
   /**
-   * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled via `setData` (geojson) or re-add on change, once the style has loaded.
+   * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.
    */
   spec: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
@@ -55,6 +55,7 @@ export class Source {
   private __rozieDestroyRef = inject(DestroyRef);
   private __rozieWatchInitial_0 = true;
   private __rozieWatchInitial_1 = true;
+  private __rozieWatchInitial_2 = true;
 
   constructor() {
     this.reg = this.sources;
@@ -63,15 +64,24 @@ export class Source {
       if (this.didRegister || live == null) return;
       this.reg = live;
       this.didRegister = true;
+      this.registeredId = __id;
       this.reg.register(__id, {
         id: __id,
         spec: this.spec()
       });
     })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.spec())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((v: any) => {
-      const __id = this.id();
-      if (this.reg) this.reg.update(__id, {
-        id: __id,
+    effect(() => { const __watchVal = (() => this.id())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((next: any) => {
+      if (!this.reg || this.registeredId == null || next === this.registeredId) return;
+      this.reg.unregister(this.registeredId);
+      this.registeredId = next;
+      this.reg.register(next, {
+        id: next,
+        spec: this.spec()
+      });
+    })(__watchVal); }); });
+    effect(() => { const __watchVal = (() => this.spec())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } ((v: any) => {
+      if (this.reg && this.registeredId != null) this.reg.update(this.registeredId, {
+        id: this.registeredId,
         spec: v
       });
     })(__watchVal); }); });
@@ -85,6 +95,7 @@ export class Source {
     // context, REQ-30) — the $onUpdate below registers once it resolves.
     if (this.reg && !this.didRegister) {
       this.didRegister = true;
+      this.registeredId = __id;
       this.reg.register(__id, {
         id: __id,
         spec: this.spec()
@@ -92,7 +103,8 @@ export class Source {
     }
     // unregister on unmount so the parent reaps this source (its layers first).
     this.__rozieDestroyRef.onDestroy(() => {
-      if (this.reg) this.reg.unregister(__id);
+      if (this.reg && this.registeredId != null) this.reg.unregister(this.registeredId);
+      this.registeredId = null;
     });
   }
 
@@ -110,6 +122,10 @@ export class Source {
   // idempotency flag so the $onMount register and the late-context $onUpdate path
   // (Lit async, REQ-30) never double-register the source.
   didRegister = false;
+  // The id this source is CURRENTLY registered under (module-scope null-let; see `reg`).
+  // An `id` change must unregister the OLD id and register the NEW one; teardown
+  // unregisters this tracked id, never `$props.id`.
+  registeredId: any = null;
 
   static ngTemplateContextGuard(
     _dir: Source,

@@ -8,7 +8,7 @@ import { inject, onBeforeUnmount, onMounted, watch } from 'vue';
 const props = withDefaults(
   defineProps<{
     /**
-     * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style.
+     * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.
      * @example
      * <Layer id="circles" type="circle" :paint="{ 'circle-radius': 5 }" />
      */
@@ -30,11 +30,31 @@ const props = withDefaults(
      */
     source?: string;
     /**
-     * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top.
+     * The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.
+     */
+    sourceLayer?: string;
+    /**
+     * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
+     */
+    filter?: unknown;
+    /**
+     * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
+     */
+    minzoom?: number;
+    /**
+     * The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.
+     */
+    maxzoom?: number;
+    /**
+     * Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.
+     */
+    metadata?: unknown;
+    /**
+     * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.
      */
     beforeId?: string;
   }>(),
-  { type: undefined, paint: undefined, layout: undefined, source: undefined, beforeId: undefined }
+  { type: undefined, paint: undefined, layout: undefined, source: undefined, sourceLayer: undefined, filter: undefined, minzoom: undefined, maxzoom: undefined, metadata: undefined, beforeId: undefined }
 );
 
 const srcCtx = inject('maplibre:source', null);
@@ -72,55 +92,58 @@ const buildSpec = () => ({
   paint: props.paint,
   layout: props.layout,
   source: resolveSource(),
-  beforeId: props.beforeId
+  beforeId: props.beforeId,
+  sourceLayer: props.sourceLayer,
+  filter: props.filter,
+  minzoom: props.minzoom,
+  maxzoom: props.maxzoom,
+  metadata: props.metadata
 });
+// The id this layer is CURRENTLY registered under (module-scope null-let, same reason
+// as `reg`/`ctx` above). An `id` change must unregister the OLD id and register the
+// NEW one; teardown unregisters this tracked id, never `$props.id` (which has already
+// moved on by then).
+let registeredId: any = null;
+// React to spec-prop changes (lazy $watch — post-mount transitions). Every one
+// re-publishes the WHOLE spec through buildSpec(); the parent's reconcile diffs it.
+const republish = () => {
+  if (reg && registeredId != null) reg.update(registeredId, buildSpec());
+};
 
 let _cleanup_0: (() => void) | undefined;
 onMounted(() => {
   if (reg) {
     didRegister = true;
     appliedSource = resolveSource();
+    registeredId = props.id;
     reg.register(props.id, buildSpec());
   }
   _cleanup_0 = () => {
-    if (reg) reg.unregister(props.id);
+    if (reg && registeredId != null) reg.unregister(registeredId);
+    registeredId = null;
   };
 });
 onBeforeUnmount(() => { _cleanup_0?.(); });
 
+watch(() => props.id, (next: any) => {
+  if (!reg || registeredId == null || next === registeredId) return;
+  reg.unregister(registeredId);
+  registeredId = next;
+  appliedSource = resolveSource();
+  reg.register(next, buildSpec());
+}, { flush: 'post' });
 watch(() => resolveSource(), (src: any) => {
   if (!reg || src == null || src === appliedSource) return;
   appliedSource = src;
   reg.update(props.id, buildSpec());
 }, { flush: 'post' });
-watch(() => props.paint, () => {
-  if (reg) reg.update(props.id, {
-    id: props.id,
-    type: props.type,
-    paint: props.paint,
-    layout: props.layout,
-    source: resolveSource(),
-    beforeId: props.beforeId
-  });
-}, { flush: 'post' });
-watch(() => props.layout, () => {
-  if (reg) reg.update(props.id, {
-    id: props.id,
-    type: props.type,
-    paint: props.paint,
-    layout: props.layout,
-    source: resolveSource(),
-    beforeId: props.beforeId
-  });
-}, { flush: 'post' });
-watch(() => props.type, () => {
-  if (reg) reg.update(props.id, {
-    id: props.id,
-    type: props.type,
-    paint: props.paint,
-    layout: props.layout,
-    source: resolveSource(),
-    beforeId: props.beforeId
-  });
-}, { flush: 'post' });
+watch(() => props.paint, () => republish(), { flush: 'post' });
+watch(() => props.layout, () => republish(), { flush: 'post' });
+watch(() => props.type, () => republish(), { flush: 'post' });
+watch(() => props.beforeId, () => republish(), { flush: 'post' });
+watch(() => props.sourceLayer, () => republish(), { flush: 'post' });
+watch(() => props.filter, () => republish(), { flush: 'post' });
+watch(() => props.minzoom, () => republish(), { flush: 'post' });
+watch(() => props.maxzoom, () => republish(), { flush: 'post' });
+watch(() => props.metadata, () => republish(), { flush: 'post' });
 </script>

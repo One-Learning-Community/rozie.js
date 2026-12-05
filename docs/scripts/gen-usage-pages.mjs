@@ -102,10 +102,31 @@ function hasAccessibilitySection(slug) {
   return /^##\s+Accessibility\b/m.test(readFileSync(page, 'utf8'));
 }
 
+/** Whether the family documents theming anywhere a reader can reach: a dedicated
+ * `<slug>-theming.md` page, or a `## Theming` / `### Theming` heading inside
+ * `<slug>.md`. Checked so the "showcase & API" link never promises a theming
+ * section that does not exist (twelve families — captcha, chartjs, codemirror,
+ * cropper, fullcalendar, lexical, maplibre, pdf, sortable-list, tiptap,
+ * wavesurfer — have neither). */
+function hasThemingDocs(slug) {
+  if (existsSync(resolve(COMPONENTS_DIR, `${slug}-theming.md`))) return true;
+  const page = resolve(COMPONENTS_DIR, `${slug}.md`);
+  if (!existsSync(page)) return false;
+  return /^#{2,3}\s+Theming\b/m.test(readFileSync(page, 'utf8'));
+}
+
 function relatedLinks(slug, name) {
-  const tail = hasAccessibilitySection(slug) ? 'theming, and accessibility.' : 'and theming.';
+  const extras = [];
+  if (hasThemingDocs(slug)) extras.push('theming');
+  if (hasAccessibilitySection(slug)) extras.push('accessibility');
+  const tail =
+    extras.length === 0
+      ? ''
+      : extras.length === 1
+        ? `, and ${extras[0]}`
+        : `, ${extras[0]}, and ${extras[1]}`;
   const links = [
-    `- [${name} — showcase & API](/components/${slug}) — the full prop / event / slot / handle reference, ${tail}`,
+    `- [${name} — showcase & API](/components/${slug}) — the full prop / event / slot / handle reference${tail}.`,
   ];
   if (existsSync(resolve(COMPONENTS_DIR, `${slug}-theming.md`))) {
     links.push(`- [${name} theming](/components/${slug}-theming) — the complete customizable-token table.`);
