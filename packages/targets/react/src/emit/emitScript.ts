@@ -3831,6 +3831,7 @@ export function emitScript(
     // (operator precedence: `??` has higher precedence than the arrow's `=>`).
     // Wrap in parens unconditionally for arrow / function-expression defaults.
     let dflt: string;
+    let controllableTypeArg: string | null = null;
     if (p.defaultValue === null) {
       // 260521-oao — a no-default model prop (notably a `required: true`
       // model prop) has no author `default:`. `useControllableState`'s
@@ -3858,6 +3859,16 @@ export function emitScript(
         // Invoke the factory: `(() => [])()` → `[]`. The user's default is
         // intended as a per-instance fresh value (avoiding shared-mutable-default).
         dflt = `${dflt}()`;
+        // quick 261205-jx6 — an authored `tsType` + an ARRAY-literal factory seed
+        // (e.g. a `[lng, lat]` tuple model with `default: () => [0, 0]`): the IIFE
+        // gives the literal no tuple context, so it is typed `number[]`, and the
+        // contravariant `onValueChange` candidate (the tuple) then wins `T`
+        // inference and rejects it (TS2322). Pass `T` explicitly so the seed is
+        // contextually typed. Scoped to exactly this shape: no tsType, or an
+        // object-literal factory, keeps the byte-identical untyped call.
+        if (p.tsType && t.isArrayExpression(p.defaultValue.body)) {
+          controllableTypeArg = renderPropStaticType(p, renderType);
+        }
       }
     }
     // D-84 model:true triplet — the public seed prop is keyed to the model
@@ -3866,7 +3877,7 @@ export function emitScript(
     // `defaultChecked` convention. The `useControllableState` OPTION key stays
     // `defaultValue` — that's the runtime hook's own API, not the public prop.
     hookLines.push(
-      `const [${p.name}, ${setterName}] = useControllableState({\n` +
+      `const [${p.name}, ${setterName}] = useControllableState${controllableTypeArg ? `<${controllableTypeArg}>` : ''}({\n` +
         `  value: props.${p.name},\n` +
         `  defaultValue: props.default${capitalize(p.name)} ?? ${dflt},\n` +
         `  onValueChange: props.on${capitalize(p.name)}Change,\n` +

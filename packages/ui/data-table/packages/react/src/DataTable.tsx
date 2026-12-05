@@ -647,7 +647,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     defaultValue: props.defaultData ?? (() => [])(),
     onValueChange: props.onDataChange,
   });
-  const [sorting, setSorting] = useControllableState({
+  const [sorting, setSorting] = useControllableState<SortingState>({
     value: props.sorting,
     defaultValue: props.defaultSorting ?? (() => [])(),
     onValueChange: props.onSortingChange,
@@ -657,7 +657,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     defaultValue: props.defaultGlobalFilter ?? '',
     onValueChange: props.onGlobalFilterChange,
   });
-  const [columnFilters, setColumnFilters] = useControllableState({
+  const [columnFilters, setColumnFilters] = useControllableState<ColumnFiltersState>({
     value: props.columnFilters,
     defaultValue: props.defaultColumnFilters ?? (() => [])(),
     onValueChange: props.onColumnFiltersChange,
@@ -675,7 +675,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     defaultValue: props.defaultExpanded ?? (() => ({}))(),
     onValueChange: props.onExpandedChange,
   });
-  const [grouping, setGrouping] = useControllableState({
+  const [grouping, setGrouping] = useControllableState<GroupingState>({
     value: props.grouping,
     defaultValue: props.defaultGrouping ?? (() => [])(),
     onValueChange: props.onGroupingChange,
@@ -695,7 +695,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     defaultValue: props.defaultColumnSizing ?? (() => ({}))(),
     onValueChange: props.onColumnSizingChange,
   });
-  const [columnOrder, setColumnOrder] = useControllableState({
+  const [columnOrder, setColumnOrder] = useControllableState<ColumnOrderState>({
     value: props.columnOrder,
     defaultValue: props.defaultColumnOrder ?? (() => [])(),
     onValueChange: props.onColumnOrderChange,
