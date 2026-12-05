@@ -1,3 +1,109 @@
+<script module lang="ts">
+// The typed public surface (always TypeScript, whatever the script lang).
+// Engine types come from the `maplibre-gl` peer and are re-exported so a consumer
+// can name them from the package entry. Payload types describe what the wrapper
+// ACTUALLY emits (the structured pointer payload, never the raw engine event with
+// its circular `target: Map`). Every exported family name carries the `MapLibre`
+// prefix (the tuple is `MapLibreLngLat`, not `LngLat`, so it cannot shadow
+// maplibre-gl's own `LngLat` class in a consumer that imports both).
+import type { AnimationOptions, ControlPosition, EaseToOptions, FilterSpecification, FitBoundsOptions, FlyToOptions, JumpToOptions, LayerSpecification, LngLat, LngLatBounds, LngLatBoundsLike, LngLatLike, MapGeoJSONFeature, MapEventType, MapLibreMap, MapOptions, MarkerOptions, NavigationControlOptions, GeolocateControlOptions, ScaleControlOptions, FullscreenControlOptions, AttributionControlOptions, Point, PointLike, PopupOptions, QueryRenderedFeaturesOptions, SourceSpecification, StyleSpecification } from 'maplibre-gl';
+/** A `[lng, lat]` pair — longitude FIRST (MapLibre's order, not Leaflet's `[lat, lng]`). */
+export type MapLibreLngLat = [lng: number, lat: number];
+/** A `{ lng, lat }` coordinate literal, as the wrapper puts it into event payloads. */
+export interface MapLibreLngLatLiteral {
+  lng: number;
+  lat: number;
+}
+/** The pointer payload of the six `map*` pointer events — `lngLat` / `point` are `null` when the engine event carries none. */
+export interface MapLibrePointerPayload {
+  lngLat: MapLibreLngLatLiteral | null;
+  point: {
+    x: number;
+    y: number;
+  } | null;
+  features: MapGeoJSONFeature[];
+  originalEvent: MouseEvent;
+}
+/** `popupClose` payload — the closed popup's `id` (`undefined` for an id-less entry) and its index in `popups`. */
+export interface MapLibrePopupClosePayload {
+  id: string | number | undefined;
+  index: number;
+}
+/** `markerDragend` payload — the dragged marker's `id` / `index` and the dropped position. */
+export interface MapLibreMarkerDragendPayload {
+  id: string | number | undefined;
+  index: number;
+  lngLat: MapLibreLngLatLiteral;
+}
+/** The `error` payload the wrapper builds when its own `sources` / `layers` reconcile caught a malformed spec. */
+export interface MapLibreReconcileError {
+  type: 'error';
+  error: Error;
+  sourceId?: string;
+  layerId?: string;
+}
+/** The `error` event payload — the engine `ErrorEvent`, or a wrapper reconcile error. */
+export type MapLibreErrorPayload = MapEventType['error'] | MapLibreReconcileError;
+/** One `markers` entry — extra fields (a label) ride along on the index signature. */
+export interface MapLibreMarkerEntry {
+  lng: number;
+  lat: number;
+  id?: string | number;
+  anchor?: MarkerOptions['anchor'];
+  offset?: MarkerOptions['offset'];
+  draggable?: boolean;
+  [extra: string]: unknown;
+}
+/** One `popups` entry — extra fields ride along on the index signature. */
+export interface MapLibrePopupEntry {
+  lng: number;
+  lat: number;
+  id?: string | number;
+  anchor?: PopupOptions['anchor'];
+  offset?: PopupOptions['offset'];
+  closeButton?: boolean;
+  closeOnClick?: boolean;
+  [extra: string]: unknown;
+}
+/** One `sources` entry — `{ id, spec }`, or a bare `SourceSpecification` carrying an `id`. */
+export type MapLibreSourceEntry = {
+  id: string;
+  spec?: SourceSpecification | null;
+} | (SourceSpecification & {
+  id: string;
+});
+/** One `layers` entry — a `LayerSpecification` (with its `id`), plus `beforeId` for draw order. */
+export type MapLibreLayerEntry = LayerSpecification & {
+  beforeId?: string;
+};
+/** The five standard controls the wrapper can build. */
+export type MapLibreControlType = 'navigation' | 'geolocate' | 'scale' | 'fullscreen' | 'attribution';
+/** One `controls` entry — a control name, or `{ type, position?, options? }` with that control's own options type. */
+export type MapLibreControl = MapLibreControlType | {
+  type: 'navigation';
+  position?: ControlPosition;
+  options?: NavigationControlOptions;
+} | {
+  type: 'geolocate';
+  position?: ControlPosition;
+  options?: GeolocateControlOptions;
+} | {
+  type: 'scale';
+  position?: ControlPosition;
+  options?: ScaleControlOptions;
+} | {
+  type: 'fullscreen';
+  position?: ControlPosition;
+  options?: FullscreenControlOptions;
+} | {
+  type: 'attribution';
+  position?: ControlPosition;
+  options?: AttributionControlOptions;
+};
+/** The `mapStyle` value — a `StyleSpecification` object or a style URL. */
+export type MapLibreStyle = StyleSpecification | string;
+export type { AnimationOptions, ControlPosition, EaseToOptions, FilterSpecification, FitBoundsOptions, FlyToOptions, JumpToOptions, LayerSpecification, LngLat, LngLatBounds, LngLatBoundsLike, LngLatLike, MapGeoJSONFeature, MapEventType, MapLibreMap, MapOptions, MarkerOptions, NavigationControlOptions, GeolocateControlOptions, ScaleControlOptions, FullscreenControlOptions, AttributionControlOptions, Point, PointLike, PopupOptions, QueryRenderedFeaturesOptions, SourceSpecification, StyleSpecification };
+</script>
 <script lang="ts">
 import { applyListeners } from '@rozie/runtime-svelte';
 
@@ -13,7 +119,7 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
    * @example
    * <MapLibre bind:center bind:zoom />
    */
-  center?: any[];
+  center?: MapLibreLngLat;
   /**
    * The zoom level. Two-way: scroll / pinch writes the new zoom back, and a consumer write `easeTo`s the camera. Echo-guarded against the wrapper's own programmatic moves.
    */
@@ -29,7 +135,7 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
   /**
    * The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component "just works" with zero config. Changing it calls `setStyle` (skipped when the new value has the same content) and your `sources` / `layers` are re-applied on the style's `style.load`, so they survive the swap.
    */
-  mapStyle?: unknown;
+  mapStyle?: MapLibreStyle;
   /**
    * Minimum zoom level. Applied at construction and via `setMinZoom` on change.
    */
@@ -41,15 +147,15 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
   /**
    * A `LngLatBoundsLike` the camera is constrained to. Applied via `setMaxBounds` on change (pass `undefined` to clear).
    */
-  maxBounds?: unknown;
+  maxBounds?: LngLatBoundsLike;
   /**
    * **Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. The fitted camera is written back into the bound `center` / `zoom` models right after mount.
    */
-  bounds?: unknown;
+  bounds?: LngLatBoundsLike;
   /**
    * **Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.).
    */
-  fitBoundsOptions?: any;
+  fitBoundsOptions?: FitBoundsOptions;
   /**
    * Toggle drag-to-pan. Applied at construction and reconciled live via the handler's `enable()` / `disable()`.
    */
@@ -85,58 +191,58 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
   /**
    * The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount (position, offset and draggable update in place; an anchor change swaps the engine marker under the same slot content). Controlled semantics: a draggable marker emits `markerDragend` with `{ id, index, lngLat }` — write the new position back into the entry, or the next reconcile restores the array value. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `marker` slot is filled.
    */
-  markers?: any[];
+  markers?: MapLibreMarkerEntry[];
   /**
    * The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Controlled semantics: closing a popup (its X button, or `closeOnClick`) emits `popupClose` with `{ id, index }` and leaves the entry in place, closed — remove the entry from the array to keep it closed; re-supplying the array reopens a closed entry. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `popup` slot is filled.
    */
-  popups?: any[];
+  popups?: MapLibrePopupEntry[];
   /**
    * Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style once it has loaded (`style.load`): a new id is added; a GeoJSON source gets `setData` only when its `data` **reference** changes; any other spec change (a vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them; a removed id is removed (its layers first). A source with no `spec` / no `type` yet is skipped; a malformed one surfaces through `error` and never aborts the rest. Replace the array (or the `data` object) rather than mutating it in place — Vue / Svelte watch it shallowly. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).
    */
-  sources?: any[];
+  sources?: MapLibreSourceEntry[];
   /**
    * Declarative layers — `LayerSpecification[]` (each with an `id`; the standard `'source-layer'`, `filter`, `minzoom`, `maxzoom` and `metadata` keys are honored, and `beforeId` controls draw order). Reconciled into the live style once it has loaded: a new layer is added; an existing one gets its changed `paint` / `layout` keys set (removed keys reset), `setFilter`, `setLayerZoomRange` and `moveLayer` as needed; a `type` / `source` / `source-layer` / `metadata` change removes and re-adds it at the same position; a removed layer is removed. Replace the array rather than mutating it in place — Vue / Svelte watch it shallowly.
    */
-  layers?: any[];
+  layers?: MapLibreLayerEntry[];
   /**
    * Layer ids that are interactive: their feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`), and the four map-level pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove`) fill their `features` payload by hit-testing exactly these layers under the pointer (`[]` when none are set or none exist yet). Registered / unregistered per id on change.
    */
-  interactiveLayerIds?: any[];
+  interactiveLayerIds?: string[];
   /**
    * Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. The wrapper adds the default attribution control itself, so listing `'attribution'` **replaces** it (one control, not two; `options.attributionControl: false` removes the default). Reconciled (remove-all + re-add) only when the controls deeply change — an inline literal re-created on every render is a no-op.
    */
-  controls?: any[];
+  controls?: MapLibreControl[];
   /**
    * The raw `MapOptions` passthrough — **construction-only**, spread into the `Map` constructor. A curated prop that differs from its declared default wins over the same `options` key; a curated prop left at its default does not (so `options: { dragRotate: false }` stays disabled). The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
    */
-  options?: any;
+  options?: Partial<MapOptions>;
   children?: Snippet;
-  marker?: Snippet<[{ marker: any; index: any }]>;
-  popup?: Snippet<[{ popup: any; index: any }]>;
-  control?: Snippet<[{ map: any }]>;
+  marker?: Snippet<[{ marker: MapLibreMarkerEntry; index: number }]>;
+  popup?: Snippet<[{ popup: MapLibrePopupEntry; index: number }]>;
+  control?: Snippet<[{ map: MapLibreMap }]>;
   snippets?: Record<string, any>;
-  onerror?: (...args: any[]) => void;
-  onmarkerdragend?: (...args: any[]) => void;
-  onpopupclose?: (...args: any[]) => void;
-  onmapmouseenter?: (...args: any[]) => void;
-  onmapmouseleave?: (...args: any[]) => void;
-  onload?: (...args: any[]) => void;
-  onidle?: (...args: any[]) => void;
-  onmove?: (...args: any[]) => void;
-  onrotate?: (...args: any[]) => void;
-  onmapdragstart?: (...args: any[]) => void;
-  onmapdrag?: (...args: any[]) => void;
-  onmapdragend?: (...args: any[]) => void;
-  onmapclick?: (...args: any[]) => void;
-  onmapdblclick?: (...args: any[]) => void;
-  onmapcontextmenu?: (...args: any[]) => void;
-  onmapmousemove?: (...args: any[]) => void;
-  onstyledata?: (...args: any[]) => void;
-  onsourcedata?: (...args: any[]) => void;
-  onmoveend?: (...args: any[]) => void;
-  onzoomend?: (...args: any[]) => void;
-  onrotateend?: (...args: any[]) => void;
-  onpitchend?: (...args: any[]) => void;
+  onerror?: (payload: MapLibreErrorPayload) => void;
+  onmarkerdragend?: (payload: MapLibreMarkerDragendPayload) => void;
+  onpopupclose?: (payload: MapLibrePopupClosePayload) => void;
+  onmapmouseenter?: (payload: MapLibrePointerPayload) => void;
+  onmapmouseleave?: (payload: MapLibrePointerPayload) => void;
+  onload?: (payload: MapEventType['load']) => void;
+  onidle?: (payload: MapEventType['idle']) => void;
+  onmove?: (payload: MapEventType['move']) => void;
+  onrotate?: (payload: MapEventType['rotate']) => void;
+  onmapdragstart?: (payload: MapEventType['dragstart']) => void;
+  onmapdrag?: (payload: MapEventType['drag']) => void;
+  onmapdragend?: (payload: MapEventType['dragend']) => void;
+  onmapclick?: (payload: MapLibrePointerPayload) => void;
+  onmapdblclick?: (payload: MapLibrePointerPayload) => void;
+  onmapcontextmenu?: (payload: MapLibrePointerPayload) => void;
+  onmapmousemove?: (payload: MapLibrePointerPayload) => void;
+  onstyledata?: (payload: MapEventType['styledata']) => void;
+  onsourcedata?: (payload: MapEventType['sourcedata']) => void;
+  onmoveend?: (payload: MapEventType['moveend']) => void;
+  onzoomend?: (payload: MapEventType['zoomend']) => void;
+  onrotateend?: (payload: MapEventType['rotateend']) => void;
+  onpitchend?: (payload: MapEventType['pitchend']) => void;
 }
 
 let __defaultFitBoundsOptions = (() => ({}))();
@@ -220,7 +326,7 @@ interface ReactivePortalHandle {
 }
 const portalInstances = new Set<Record<string, unknown>>();
 const portals = {
-  marker: (container: HTMLElement, scope: { marker: unknown; index: unknown }): ReactivePortalHandle => {
+  marker: (container: HTMLElement, scope: { marker: MapLibreMarkerEntry; index: number }): ReactivePortalHandle => {
     if (!marker) return { update() {}, dispose() {} };
     // Spike 004: portal-scope attribute injection.
     container.setAttribute('data-rozie-portal-marker', 'f1ee1082');
@@ -239,7 +345,7 @@ const portals = {
       },
     };
   },
-  popup: (container: HTMLElement, scope: { popup: unknown; index: unknown }): ReactivePortalHandle => {
+  popup: (container: HTMLElement, scope: { popup: MapLibrePopupEntry; index: number }): ReactivePortalHandle => {
     if (!popup) return { update() {}, dispose() {} };
     // Spike 004: portal-scope attribute injection.
     container.setAttribute('data-rozie-portal-popup', 'f1ee1082');
@@ -258,7 +364,7 @@ const portals = {
       },
     };
   },
-  control: (container: HTMLElement, scope: { map: unknown }): (() => void) => {
+  control: (container: HTMLElement, scope: { map: MapLibreMap }): (() => void) => {
     if (!control) return () => {};
     // Spike 004: portal-scope attribute injection.
     container.setAttribute('data-rozie-portal-control', 'f1ee1082');
@@ -996,6 +1102,7 @@ const haltMotion = () => {
     suppressEcho = false;
   }
 };
+export function getMap(): MapLibreMap | null;
 // ─── imperative handle (Phase 21 $expose) ───────────────────────────────────
 // 15 verbs. Collision-clear across all 3 classes: NOT a React model-setter
 // (setCenter/setZoom/setBearing/setPitch are the auto-gen'd ones — none here);
@@ -1020,47 +1127,63 @@ const haltMotion = () => {
 export function getMap() {
   return instance;
 }
+export function flyTo(options: FlyToOptions): void;
 export function flyTo(opts: any) {
   if (instance) instance.flyTo(opts);
 }
+export function easeTo(options: EaseToOptions): void;
 export function easeTo(opts: any) {
   if (instance) instance.easeTo(opts);
 }
+export function jumpTo(options: JumpToOptions): void;
 export function jumpTo(opts: any) {
   if (instance) instance.jumpTo(opts);
 }
+export function fitBounds(bounds: LngLatBoundsLike, options?: FitBoundsOptions): void;
 export function fitBounds(bounds: any, opts: any) {
   if (instance) instance.fitBounds(bounds, opts);
 }
+export function getCenter(): MapLibreLngLat | null;
+// LngLat#toArray() is exactly `[lng, lat]` (and, `instance` being an untyped null-let, is not
+// inferred as `number[]` — which would conflict with the `MapLibreLngLat` signature).
 export function getCenter() {
   if (!instance) return null;
   const c = instance.getCenter();
-  return [c.lng, c.lat];
+  return c.toArray();
 }
+export function getZoom(): number | null;
 export function getZoom() {
   return instance ? instance.getZoom() : null;
 }
+export function resize(): void;
 export function resize() {
   if (instance) instance.resize();
 }
+export function queryRenderedFeatures(geometryOrOptions?: PointLike | [PointLike, PointLike] | QueryRenderedFeaturesOptions, options?: QueryRenderedFeaturesOptions): MapGeoJSONFeature[];
 export function queryRenderedFeatures(geometry: any, options: any) {
   return instance ? instance.queryRenderedFeatures(geometry, options) : [];
 }
+export function project(lngLat: LngLatLike): Point | null;
 export function project(lngLat: any) {
   return instance ? instance.project(lngLat) : null;
 }
+export function unproject(point: PointLike): LngLat | null;
 export function unproject(point: any) {
   return instance ? instance.unproject(point) : null;
 }
+export function getBounds(): LngLatBounds | null;
 export function getBounds() {
   return instance ? instance.getBounds() : null;
 }
+export function zoomIn(options?: AnimationOptions): void;
 export function zoomIn(opts: any) {
   if (instance) instance.zoomIn(opts);
 }
+export function zoomOut(options?: AnimationOptions): void;
 export function zoomOut(opts: any) {
   if (instance) instance.zoomOut(opts);
 }
+export function panBy(offset: PointLike, options?: EaseToOptions): void;
 export function panBy(offset: any, opts: any) {
   if (instance) instance.panBy(offset, opts);
 }
@@ -1327,7 +1450,8 @@ onMount(() => {
       if (e.rozieProgrammatic || suppressEcho) return;
       const c = instance.getCenter();
       const next = [c.lng, c.lat];
-      if (!sameCenter(next, center)) center = next;
+      // literal written inline so it is contextually typed as the `[lng, lat]` tuple
+      if (!sameCenter(next, center)) center = [c.lng, c.lat];
       const z = instance.getZoom();
       if (z !== zoom) zoom = z;
     });

@@ -28,11 +28,45 @@ declare module '@uppy/core';
 declare module '@uppy/xhr-upload';
 // MapLibre (Phase 35). The MapLibre.rozie wrapper does `import maplibregl from
 // 'maplibre-gl'` and constructs `new maplibregl.Map(...)` / `.Marker(...)` /
-// `.Popup(...)` / `.NavigationControl(...)` etc. This gate verifies the emitted
-// scaffolding type-checks, not that maplibre-gl is correctly typed, so the
-// default export resolves to `any`. (The REAL maplibre type validation is the
-// leaf strict typecheck over the emitted per-target output.)
-declare module 'maplibre-gl';
+// `.Popup(...)` / `.NavigationControl(...)` etc. Its `<types>` block (typed-surface
+// quick 261205-jx6) also `import type`s engine types, which a shorthand
+// `declare module` cannot supply as TYPES ("Cannot use namespace 'X' as a type",
+// TS2709), so the default export and each imported name resolve to the loose type
+// here. This gate verifies the emitted scaffolding type-checks, not that
+// maplibre-gl is correctly typed; the typed-surface consumer test
+// (maplibre-typed-surface.test.ts) resolves the REAL maplibre-gl types instead.
+declare module 'maplibre-gl' {
+  const maplibregl: any;
+  export default maplibregl;
+  export type AnimationOptions = any;
+  export type ControlPosition = any;
+  export type EaseToOptions = any;
+  export type FilterSpecification = any;
+  export type FitBoundsOptions = any;
+  export type FlyToOptions = any;
+  export type JumpToOptions = any;
+  export type LayerSpecification = any;
+  export type LngLat = any;
+  export type LngLatBounds = any;
+  export type LngLatBoundsLike = any;
+  export type LngLatLike = any;
+  export type MapGeoJSONFeature = any;
+  export type MapEventType = any;
+  export type MapLibreMap = any;
+  export type MapOptions = any;
+  export type MarkerOptions = any;
+  export type NavigationControlOptions = any;
+  export type GeolocateControlOptions = any;
+  export type ScaleControlOptions = any;
+  export type FullscreenControlOptions = any;
+  export type AttributionControlOptions = any;
+  export type Point = any;
+  export type PointLike = any;
+  export type PopupOptions = any;
+  export type QueryRenderedFeaturesOptions = any;
+  export type SourceSpecification = any;
+  export type StyleSpecification = any;
+}
 
 // `@floating-ui/dom` — imported by the Phase 61 Plan 04 collision fixture
 // (`AngularDataReserved.rozie`) to exercise the import-binding-vs-prop alias

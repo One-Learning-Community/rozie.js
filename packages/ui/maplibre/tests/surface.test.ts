@@ -138,6 +138,46 @@ describe('MapLibre.rozie surface gate', () => {
     expect(sorted(exposeNames)).toEqual(sorted(EXPECT.expose));
   });
 
+  // Typed public surface (quick 261205-jx6, audit F13): the component declares its
+  // payloads, handle signatures, slot params and non-scalar prop types in the SOURCE,
+  // so a loosening (a dropped `tsType`, an `<emits>` entry without a payload) fails here.
+  describe('typed public surface completeness', () => {
+    it('<emits> is declared: names equal ir.emits, every payload typed, every entry described', () => {
+      expect(ir.emitDecls).not.toBeNull();
+      const decls = ir.emitDecls as Array<{ name: string; payload: unknown; docs?: { description?: string } }>;
+      expect(sorted(decls.map((d) => d.name))).toEqual(sorted(ir.emits));
+      for (const d of decls) {
+        expect(d.payload, `${d.name} has no payload type`).not.toBeNull();
+        expect(d.payload, `${d.name} has no payload type`).toBeDefined();
+        expect((d.docs?.description ?? '').trim().length, `${d.name} has no description`).toBeGreaterThan(0);
+      }
+    });
+
+    it('every $expose verb has a typed signature', () => {
+      for (const e of ir.expose as Array<{ name: string; signature?: unknown }>) {
+        expect(e.signature, `${e.name} has no $expose signature`).toBeDefined();
+      }
+    });
+
+    it('every prop whose runtime type is not String / Number / Boolean has a tsType', () => {
+      const SCALAR = new Set(['String', 'Number', 'Boolean']);
+      const loose = (ir.props as Array<{ name: string; tsType?: unknown; typeAnnotation?: { kind: string; name?: string } }>)
+        .filter((p) => !(p.typeAnnotation?.kind === 'identifier' && SCALAR.has(p.typeAnnotation.name ?? '')))
+        .filter((p) => !p.tsType)
+        .map((p) => p.name);
+      expect(loose, 'props with a loose static type').toEqual([]);
+    });
+
+    it('marker / popup / control slots carry authored param types', () => {
+      const byName = Object.fromEntries(
+        (ir.slots as Array<{ name: string; paramTypesAuthored?: boolean }>).map((s) => [s.name, s]),
+      );
+      for (const n of ['marker', 'popup', 'control']) {
+        expect(byName[n]?.paramTypesAuthored, `${n} slot has no :param-types`).toBe(true);
+      }
+    });
+  });
+
   const TARGETS = ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const;
   it.each(TARGETS)('compile(%s) emits zero error diagnostics + non-empty code', (target) => {
     const r = compile(source, { target, filename: FILENAME });

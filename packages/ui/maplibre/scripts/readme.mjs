@@ -401,7 +401,7 @@ const raw = el.getMap();`,
 // README rendering.
 // ---------------------------------------------------------------------------
 
-export function renderReadme(target, ir, pkgName, handleManifest = {}, eventManifest = {}) {
+export function renderReadme(target, ir, pkgName, handleManifest = {}, eventDescriptions = {}) {
   const usage = USAGE[target];
   if (!usage) throw new Error(`renderReadme: no usage snippet for target "${target}"`);
 
@@ -506,8 +506,8 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}, eventMani
     lines.push('| --- | --- |');
     for (const ev of ir.emits) {
       const eventCol = target === 'lit' ? litEventName(ev) : ev;
-      const desc = eventManifest[ev];
-      if (!desc) throw new Error(`renderReadme: event "${ev}" missing from event-manifest`);
+      const desc = eventDescriptions[ev];
+      if (!desc) throw new Error(`renderReadme: event "${ev}" has no description (the <emits> block)`);
       lines.push(`| \`${eventCol}\` | ${desc} |`);
     }
     lines.push('');

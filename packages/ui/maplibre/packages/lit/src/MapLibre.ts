@@ -5,6 +5,140 @@ import { adoptDocumentStyles, createLitControllableProperty, injectGlobalStyles,
 import { ContextProvider, createContext } from '@lit/context';
 import maplibregl from 'maplibre-gl';
 
+// The typed public surface (always TypeScript, whatever the script lang).
+// Engine types come from the `maplibre-gl` peer and are re-exported so a consumer
+// can name them from the package entry. Payload types describe what the wrapper
+// ACTUALLY emits (the structured pointer payload, never the raw engine event with
+// its circular `target: Map`). Every exported family name carries the `MapLibre`
+// prefix (the tuple is `MapLibreLngLat`, not `LngLat`, so it cannot shadow
+// maplibre-gl's own `LngLat` class in a consumer that imports both).
+import type { AnimationOptions, ControlPosition, EaseToOptions, FilterSpecification, FitBoundsOptions, FlyToOptions, JumpToOptions, LayerSpecification, LngLat, LngLatBounds, LngLatBoundsLike, LngLatLike, MapGeoJSONFeature, MapEventType, MapLibreMap, MapOptions, MarkerOptions, NavigationControlOptions, GeolocateControlOptions, ScaleControlOptions, FullscreenControlOptions, AttributionControlOptions, Point, PointLike, PopupOptions, QueryRenderedFeaturesOptions, SourceSpecification, StyleSpecification } from 'maplibre-gl';
+/** A `[lng, lat]` pair — longitude FIRST (MapLibre's order, not Leaflet's `[lat, lng]`). */
+export type MapLibreLngLat = [lng: number, lat: number];
+/** A `{ lng, lat }` coordinate literal, as the wrapper puts it into event payloads. */
+export interface MapLibreLngLatLiteral {
+  lng: number;
+  lat: number;
+}
+/** The pointer payload of the six `map*` pointer events — `lngLat` / `point` are `null` when the engine event carries none. */
+export interface MapLibrePointerPayload {
+  lngLat: MapLibreLngLatLiteral | null;
+  point: {
+    x: number;
+    y: number;
+  } | null;
+  features: MapGeoJSONFeature[];
+  originalEvent: MouseEvent;
+}
+/** `popupClose` payload — the closed popup's `id` (`undefined` for an id-less entry) and its index in `popups`. */
+export interface MapLibrePopupClosePayload {
+  id: string | number | undefined;
+  index: number;
+}
+/** `markerDragend` payload — the dragged marker's `id` / `index` and the dropped position. */
+export interface MapLibreMarkerDragendPayload {
+  id: string | number | undefined;
+  index: number;
+  lngLat: MapLibreLngLatLiteral;
+}
+/** The `error` payload the wrapper builds when its own `sources` / `layers` reconcile caught a malformed spec. */
+export interface MapLibreReconcileError {
+  type: 'error';
+  error: Error;
+  sourceId?: string;
+  layerId?: string;
+}
+/** The `error` event payload — the engine `ErrorEvent`, or a wrapper reconcile error. */
+export type MapLibreErrorPayload = MapEventType['error'] | MapLibreReconcileError;
+/** One `markers` entry — extra fields (a label) ride along on the index signature. */
+export interface MapLibreMarkerEntry {
+  lng: number;
+  lat: number;
+  id?: string | number;
+  anchor?: MarkerOptions['anchor'];
+  offset?: MarkerOptions['offset'];
+  draggable?: boolean;
+  [extra: string]: unknown;
+}
+/** One `popups` entry — extra fields ride along on the index signature. */
+export interface MapLibrePopupEntry {
+  lng: number;
+  lat: number;
+  id?: string | number;
+  anchor?: PopupOptions['anchor'];
+  offset?: PopupOptions['offset'];
+  closeButton?: boolean;
+  closeOnClick?: boolean;
+  [extra: string]: unknown;
+}
+/** One `sources` entry — `{ id, spec }`, or a bare `SourceSpecification` carrying an `id`. */
+export type MapLibreSourceEntry = {
+  id: string;
+  spec?: SourceSpecification | null;
+} | (SourceSpecification & {
+  id: string;
+});
+/** One `layers` entry — a `LayerSpecification` (with its `id`), plus `beforeId` for draw order. */
+export type MapLibreLayerEntry = LayerSpecification & {
+  beforeId?: string;
+};
+/** The five standard controls the wrapper can build. */
+export type MapLibreControlType = 'navigation' | 'geolocate' | 'scale' | 'fullscreen' | 'attribution';
+/** One `controls` entry — a control name, or `{ type, position?, options? }` with that control's own options type. */
+export type MapLibreControl = MapLibreControlType | {
+  type: 'navigation';
+  position?: ControlPosition;
+  options?: NavigationControlOptions;
+} | {
+  type: 'geolocate';
+  position?: ControlPosition;
+  options?: GeolocateControlOptions;
+} | {
+  type: 'scale';
+  position?: ControlPosition;
+  options?: ScaleControlOptions;
+} | {
+  type: 'fullscreen';
+  position?: ControlPosition;
+  options?: FullscreenControlOptions;
+} | {
+  type: 'attribution';
+  position?: ControlPosition;
+  options?: AttributionControlOptions;
+};
+/** The `mapStyle` value — a `StyleSpecification` object or a style URL. */
+export type MapLibreStyle = StyleSpecification | string;
+export type { AnimationOptions, ControlPosition, EaseToOptions, FilterSpecification, FitBoundsOptions, FlyToOptions, JumpToOptions, LayerSpecification, LngLat, LngLatBounds, LngLatBoundsLike, LngLatLike, MapGeoJSONFeature, MapEventType, MapLibreMap, MapOptions, MarkerOptions, NavigationControlOptions, GeolocateControlOptions, ScaleControlOptions, FullscreenControlOptions, AttributionControlOptions, Point, PointLike, PopupOptions, QueryRenderedFeaturesOptions, SourceSpecification, StyleSpecification };
+
+export interface RozieMapLibreEventMap extends Omit<HTMLElementEventMap, 'error' | 'marker-dragend' | 'popup-close' | 'map-mouseenter' | 'map-mouseleave' | 'load' | 'idle' | 'move' | 'rotate' | 'map-dragstart' | 'map-drag' | 'map-dragend' | 'map-click' | 'map-dblclick' | 'map-contextmenu' | 'map-mousemove' | 'styledata' | 'sourcedata' | 'moveend' | 'zoomend' | 'rotateend' | 'pitchend' | 'center-change' | 'zoom-change' | 'bearing-change' | 'pitch-change'> {
+  'error': CustomEvent<MapLibreErrorPayload>;
+  'marker-dragend': CustomEvent<MapLibreMarkerDragendPayload>;
+  'popup-close': CustomEvent<MapLibrePopupClosePayload>;
+  'map-mouseenter': CustomEvent<MapLibrePointerPayload>;
+  'map-mouseleave': CustomEvent<MapLibrePointerPayload>;
+  'load': CustomEvent<MapEventType['load']>;
+  'idle': CustomEvent<MapEventType['idle']>;
+  'move': CustomEvent<MapEventType['move']>;
+  'rotate': CustomEvent<MapEventType['rotate']>;
+  'map-dragstart': CustomEvent<MapEventType['dragstart']>;
+  'map-drag': CustomEvent<MapEventType['drag']>;
+  'map-dragend': CustomEvent<MapEventType['dragend']>;
+  'map-click': CustomEvent<MapLibrePointerPayload>;
+  'map-dblclick': CustomEvent<MapLibrePointerPayload>;
+  'map-contextmenu': CustomEvent<MapLibrePointerPayload>;
+  'map-mousemove': CustomEvent<MapLibrePointerPayload>;
+  'styledata': CustomEvent<MapEventType['styledata']>;
+  'sourcedata': CustomEvent<MapEventType['sourcedata']>;
+  'moveend': CustomEvent<MapEventType['moveend']>;
+  'zoomend': CustomEvent<MapEventType['zoomend']>;
+  'rotateend': CustomEvent<MapEventType['rotateend']>;
+  'pitchend': CustomEvent<MapEventType['pitchend']>;
+  'center-change': CustomEvent<MapLibreLngLat>;
+  'zoom-change': CustomEvent<number>;
+  'bearing-change': CustomEvent<number>;
+  'pitch-change': CustomEvent<number>;
+}
+
 interface ReactivePortalHandle {
   update(scope: unknown): void;
   dispose(): void;
@@ -15,17 +149,17 @@ const __rozieCtx_maplibre_sources = createContext(Symbol.for("rozie:maplibre:sou
 const __rozieCtx_maplibre_layers = createContext(Symbol.for("rozie:maplibre:layers"));
 
 interface RozieMarkerSlotCtx {
-  marker: any;
-  index: any;
+  marker: MapLibreMarkerEntry;
+  index: number;
 }
 
 interface RoziePopupSlotCtx {
-  popup: any;
-  index: any;
+  popup: MapLibrePopupEntry;
+  index: number;
 }
 
 interface RozieControlSlotCtx {
-  map: any;
+  map: MapLibreMap;
 }
 
 @customElement('rozie-map-libre')
@@ -54,8 +188,8 @@ export default class MapLibre extends SignalWatcher(LitElement) {
    * @example
    * <rozie-map-libre .center=${center} @center-change=${…} .zoom=${zoom} @zoom-change=${…}></rozie-map-libre>
    */
-  @property({ type: Array, attribute: 'center' }) _center_attr: any[] = [0, 0];
-  private _centerControllable = createLitControllableProperty<any[]>({ host: this, eventName: 'center-change', defaultValue: [0, 0], initialControlledValue: undefined });
+  @property({ type: Array, attribute: 'center' }) _center_attr: MapLibreLngLat = [0, 0];
+  private _centerControllable = createLitControllableProperty<MapLibreLngLat>({ host: this, eventName: 'center-change', defaultValue: [0, 0], initialControlledValue: undefined });
   /**
    * The zoom level. Two-way: scroll / pinch writes the new zoom back, and a consumer write `easeTo`s the camera. Echo-guarded against the wrapper's own programmatic moves.
    */
@@ -74,7 +208,7 @@ export default class MapLibre extends SignalWatcher(LitElement) {
   /**
    * The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component "just works" with zero config. Changing it calls `setStyle` (skipped when the new value has the same content) and your `sources` / `layers` are re-applied on the style's `style.load`, so they survive the swap.
    */
-  @property({ type: Object, attribute: 'map-style' }) mapStyle?: unknown;
+  @property({ type: Object, attribute: 'map-style' }) mapStyle?: MapLibreStyle;
   /**
    * Minimum zoom level. Applied at construction and via `setMinZoom` on change.
    */
@@ -86,15 +220,15 @@ export default class MapLibre extends SignalWatcher(LitElement) {
   /**
    * A `LngLatBoundsLike` the camera is constrained to. Applied via `setMaxBounds` on change (pass `undefined` to clear).
    */
-  @property({ type: Object, attribute: 'max-bounds' }) maxBounds?: unknown;
+  @property({ type: Object, attribute: 'max-bounds' }) maxBounds?: LngLatBoundsLike;
   /**
    * **Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. The fitted camera is written back into the bound `center` / `zoom` models right after mount.
    */
-  @property({ type: Object }) bounds?: unknown;
+  @property({ type: Object }) bounds?: LngLatBoundsLike;
   /**
    * **Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.).
    */
-  @property({ type: Object, attribute: 'fit-bounds-options' }) fitBoundsOptions: any = {};
+  @property({ type: Object, attribute: 'fit-bounds-options' }) fitBoundsOptions: FitBoundsOptions = {};
   /**
    * Toggle drag-to-pan. Applied at construction and reconciled live via the handler's `enable()` / `disable()`.
    */
@@ -130,31 +264,31 @@ export default class MapLibre extends SignalWatcher(LitElement) {
   /**
    * The marker data that drives the reactive multi-instance `marker` slot — one entry per marker (`{ lng, lat, id?, anchor?, offset?, draggable?, ... }`). One portal handle mounts per entry; changing the array reconciles markers keep / update / dispose with no remount (position, offset and draggable update in place; an anchor change swaps the engine marker under the same slot content). Controlled semantics: a draggable marker emits `markerDragend` with `{ id, index, lngLat }` — write the new position back into the entry, or the next reconcile restores the array value. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `marker` slot is filled.
    */
-  @property({ type: Array }) markers: any[] = [];
+  @property({ type: Array }) markers: MapLibreMarkerEntry[] = [];
   /**
    * The popup data that drives the reactive multi-instance `popup` slot — one entry per popup (`{ lng, lat, id?, anchor?, offset?, closeButton?, closeOnClick?, ... }`). One portal handle mounts per entry. Controlled semantics: closing a popup (its X button, or `closeOnClick`) emits `popupClose` with `{ id, index }` and leaves the entry in place, closed — remove the entry from the array to keep it closed; re-supplying the array reopens a closed entry. Replace the array rather than mutating it in place (Vue / Svelte watch it shallowly). Only meaningful when the `popup` slot is filled.
    */
-  @property({ type: Array }) popups: any[] = [];
+  @property({ type: Array }) popups: MapLibrePopupEntry[] = [];
   /**
    * Declarative GeoJSON / vector / raster sources — `[{ id, spec }]` (or a bare `SourceSpecification` carrying an `id`). Reconciled into the live style once it has loaded (`style.load`): a new id is added; a GeoJSON source gets `setData` only when its `data` **reference** changes; any other spec change (a vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them; a removed id is removed (its layers first). A source with no `spec` / no `type` yet is skipped; a malformed one surfaces through `error` and never aborts the rest. Replace the array (or the `data` object) rather than mutating it in place — Vue / Svelte watch it shallowly. The config-array authoring shape for sources; declarative `<Source>` / `<Layer>` children are the alternative shape (both feed the same registry).
    */
-  @property({ type: Array }) sources: any[] = [];
+  @property({ type: Array }) sources: MapLibreSourceEntry[] = [];
   /**
    * Declarative layers — `LayerSpecification[]` (each with an `id`; the standard `'source-layer'`, `filter`, `minzoom`, `maxzoom` and `metadata` keys are honored, and `beforeId` controls draw order). Reconciled into the live style once it has loaded: a new layer is added; an existing one gets its changed `paint` / `layout` keys set (removed keys reset), `setFilter`, `setLayerZoomRange` and `moveLayer` as needed; a `type` / `source` / `source-layer` / `metadata` change removes and re-adds it at the same position; a removed layer is removed. Replace the array rather than mutating it in place — Vue / Svelte watch it shallowly.
    */
-  @property({ type: Array }) layers: any[] = [];
+  @property({ type: Array }) layers: MapLibreLayerEntry[] = [];
   /**
    * Layer ids that are interactive: their feature `mouseenter` / `mouseleave` fire the `mapMouseenter` / `mapMouseleave` events (populating `e.features`), and the four map-level pointer events (`mapClick` / `mapDblclick` / `mapContextmenu` / `mapMousemove`) fill their `features` payload by hit-testing exactly these layers under the pointer (`[]` when none are set or none exist yet). Registered / unregistered per id on change.
    */
-  @property({ type: Array, attribute: 'interactive-layer-ids' }) interactiveLayerIds: any[] = [];
+  @property({ type: Array, attribute: 'interactive-layer-ids' }) interactiveLayerIds: string[] = [];
   /**
    * Standard map controls — strings (`'navigation'` / `'geolocate'` / `'scale'` / `'fullscreen'` / `'attribution'`) or `{ type, position?, options? }` objects. The wrapper adds the default attribution control itself, so listing `'attribution'` **replaces** it (one control, not two; `options.attributionControl: false` removes the default). Reconciled (remove-all + re-add) only when the controls deeply change — an inline literal re-created on every render is a no-op.
    */
-  @property({ type: Array }) controls: any[] = [];
+  @property({ type: Array }) controls: MapLibreControl[] = [];
   /**
    * The raw `MapOptions` passthrough — **construction-only**, spread into the `Map` constructor. A curated prop that differs from its declared default wins over the same `options` key; a curated prop left at its default does not (so `options: { dragRotate: false }` stays disabled). The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
    */
-  @property({ type: Object }) options: any = {};
+  @property({ type: Object }) options: Partial<MapOptions> = {};
   private _sourceReg = signal<any>({});
   private _layerReg = signal<any>({});
   @query('[data-rozie-ref="containerEl"]') private _refContainerEl!: HTMLElement;
@@ -167,43 +301,43 @@ private __rozieWatchInitial_13 = true;
 private __rozieFirstUpdateDone = false;
 private _portalContainers = new Set<HTMLElement>();
 private portals = {
-  marker: (container: HTMLElement, scope: { marker: unknown; index: unknown }): ReactivePortalHandle => {
+  marker: (container: HTMLElement, scope: { marker: MapLibreMarkerEntry; index: number }): ReactivePortalHandle => {
     const tpl = this.marker;
     if (typeof tpl !== 'function') return { update() {}, dispose() {} };
     // Spike 004: portal-scope attribute injection.
     container.setAttribute('data-rozie-portal-marker', 'f1ee1082');
-    const renderScope = (s: { marker: unknown; index: unknown }): void => {
+    const renderScope = (s: { marker: MapLibreMarkerEntry; index: number }): void => {
       render(tpl(s), container);
     };
     renderScope(scope);
     this._portalContainers.add(container);
     return {
-      update: (s: { marker: unknown; index: unknown }): void => renderScope(s),
+      update: (s: { marker: MapLibreMarkerEntry; index: number }): void => renderScope(s),
       dispose: (): void => {
         render(nothing, container);
         this._portalContainers.delete(container);
       },
     };
   },
-  popup: (container: HTMLElement, scope: { popup: unknown; index: unknown }): ReactivePortalHandle => {
+  popup: (container: HTMLElement, scope: { popup: MapLibrePopupEntry; index: number }): ReactivePortalHandle => {
     const tpl = this.popup;
     if (typeof tpl !== 'function') return { update() {}, dispose() {} };
     // Spike 004: portal-scope attribute injection.
     container.setAttribute('data-rozie-portal-popup', 'f1ee1082');
-    const renderScope = (s: { popup: unknown; index: unknown }): void => {
+    const renderScope = (s: { popup: MapLibrePopupEntry; index: number }): void => {
       render(tpl(s), container);
     };
     renderScope(scope);
     this._portalContainers.add(container);
     return {
-      update: (s: { popup: unknown; index: unknown }): void => renderScope(s),
+      update: (s: { popup: MapLibrePopupEntry; index: number }): void => renderScope(s),
       dispose: (): void => {
         render(nothing, container);
         this._portalContainers.delete(container);
       },
     };
   },
-  control: (container: HTMLElement, scope: { map: unknown }): (() => void) => {
+  control: (container: HTMLElement, scope: { map: MapLibreMap }): (() => void) => {
     const tpl = this.control;
     if (typeof tpl !== 'function') return () => {};
     // Spike 004: portal-scope attribute injection.
@@ -263,13 +397,13 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
   @queryAssignedElements({ flatten: true }) private _slotDefaultElements!: Element[];
   @state() private _hasSlotMarker = false;
   @queryAssignedElements({ slot: 'marker', flatten: true }) private _slotMarkerElements!: Element[];
-  @property({ attribute: false }) marker?: (scope: { marker: any; index: any }) => unknown;
+  @property({ attribute: false }) marker?: (scope: { marker: MapLibreMarkerEntry; index: number }) => unknown;
   @state() private _hasSlotPopup = false;
   @queryAssignedElements({ slot: 'popup', flatten: true }) private _slotPopupElements!: Element[];
-  @property({ attribute: false }) popup?: (scope: { popup: any; index: any }) => unknown;
+  @property({ attribute: false }) popup?: (scope: { popup: MapLibrePopupEntry; index: number }) => unknown;
   @state() private _hasSlotControl = false;
   @queryAssignedElements({ slot: 'control', flatten: true }) private _slotControlElements!: Element[];
-  @property({ attribute: false }) control?: (scope: { map: any }) => unknown;
+  @property({ attribute: false }) control?: (scope: { map: MapLibreMap }) => unknown;
   // Phase 79 Plan 08 (R4) contract for 79-09: the record intake for
   // record-routed slot fills. 79-09's consumer-side emitSlotFiller
   // accumulates an object literal onto the SAME `.rozieSlots=${{ ... }}`
@@ -545,22 +679,22 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
       // zoom/pitch changes; consumers wanting an event get the terminal `zoomend` /
       // `pitchend` below. `move`/`rotate` have no such clash (the models are `center`
       // and `bearing`, not `move`/`rotate`), so those continuous events stay.
-      this.instance.on('load', (e: any) => this.dispatchEvent(new CustomEvent("load", {
+      this.instance.on('load', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['load']>("load", {
         detail: e,
         bubbles: false,
         composed: false
       })));
-      this.instance.on('idle', (e: any) => this.dispatchEvent(new CustomEvent("idle", {
+      this.instance.on('idle', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['idle']>("idle", {
         detail: e,
         bubbles: false,
         composed: false
       })));
-      this.instance.on('move', (e: any) => this.dispatchEvent(new CustomEvent("move", {
+      this.instance.on('move', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['move']>("move", {
         detail: e,
         bubbles: false,
         composed: false
       })));
-      this.instance.on('rotate', (e: any) => this.dispatchEvent(new CustomEvent("rotate", {
+      this.instance.on('rotate', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['rotate']>("rotate", {
         detail: e,
         bubbles: false,
         composed: false
@@ -571,17 +705,17 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
       // `<img>` inside a marker slot — which on Angular binds the component OUTPUT and the
       // native listener, and on Lit is heard by the same addEventListener. The ENGINE
       // event names passed to `instance.on` stay as MapLibre spells them.
-      this.instance.on('dragstart', (e: any) => this.dispatchEvent(new CustomEvent("map-dragstart", {
+      this.instance.on('dragstart', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['dragstart']>("map-dragstart", {
         detail: e,
         bubbles: false,
         composed: false
       })));
-      this.instance.on('drag', (e: any) => this.dispatchEvent(new CustomEvent("map-drag", {
+      this.instance.on('drag', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['drag']>("map-drag", {
         detail: e,
         bubbles: false,
         composed: false
       })));
-      this.instance.on('dragend', (e: any) => this.dispatchEvent(new CustomEvent("map-dragend", {
+      this.instance.on('dragend', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['dragend']>("map-dragend", {
         detail: e,
         bubbles: false,
         composed: false
@@ -595,37 +729,37 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
       // collision-class family as the zoom/pitch model note above. The ENGINE event
       // names passed to `instance.on` stay as MapLibre spells them. The four MAP-level
       // ones fill `features` by hit-testing `interactiveLayerIds` (mapPayload).
-      this.instance.on('click', (e: any) => this.dispatchEvent(new CustomEvent("map-click", {
+      this.instance.on('click', (e: any) => this.dispatchEvent(new CustomEvent<MapLibrePointerPayload>("map-click", {
         detail: this.mapPayload(e),
         bubbles: false,
         composed: false
       })));
-      this.instance.on('dblclick', (e: any) => this.dispatchEvent(new CustomEvent("map-dblclick", {
+      this.instance.on('dblclick', (e: any) => this.dispatchEvent(new CustomEvent<MapLibrePointerPayload>("map-dblclick", {
         detail: this.mapPayload(e),
         bubbles: false,
         composed: false
       })));
-      this.instance.on('contextmenu', (e: any) => this.dispatchEvent(new CustomEvent("map-contextmenu", {
+      this.instance.on('contextmenu', (e: any) => this.dispatchEvent(new CustomEvent<MapLibrePointerPayload>("map-contextmenu", {
         detail: this.mapPayload(e),
         bubbles: false,
         composed: false
       })));
-      this.instance.on('mousemove', (e: any) => this.dispatchEvent(new CustomEvent("map-mousemove", {
+      this.instance.on('mousemove', (e: any) => this.dispatchEvent(new CustomEvent<MapLibrePointerPayload>("map-mousemove", {
         detail: this.mapPayload(e),
         bubbles: false,
         composed: false
       })));
-      this.instance.on('error', (e: any) => this.dispatchEvent(new CustomEvent("error", {
+      this.instance.on('error', (e: any) => this.dispatchEvent(new CustomEvent<MapLibreErrorPayload>("error", {
         detail: e,
         bubbles: false,
         composed: false
       })));
-      this.instance.on('styledata', (e: any) => this.dispatchEvent(new CustomEvent("styledata", {
+      this.instance.on('styledata', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['styledata']>("styledata", {
         detail: e,
         bubbles: false,
         composed: false
       })));
-      this.instance.on('sourcedata', (e: any) => this.dispatchEvent(new CustomEvent("sourcedata", {
+      this.instance.on('sourcedata', (e: any) => this.dispatchEvent(new CustomEvent<MapEventType['sourcedata']>("sourcedata", {
         detail: e,
         bubbles: false,
         composed: false
@@ -633,7 +767,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
 
       // ─── camera-lifecycle + two-way echo (echo-guarded) ─────────────────────
       this.instance.on('moveend', (e: any) => {
-        this.dispatchEvent(new CustomEvent("moveend", {
+        this.dispatchEvent(new CustomEvent<MapEventType['moveend']>("moveend", {
           detail: e,
           bubbles: false,
           composed: false
@@ -641,12 +775,13 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
         if (e.rozieProgrammatic || this.suppressEcho) return;
         const c = this.instance.getCenter();
         const next = [c.lng, c.lat];
-        if (!this.sameCenter(next, this.center)) this._centerControllable.write(next);
+        // literal written inline so it is contextually typed as the `[lng, lat]` tuple
+        if (!this.sameCenter(next, this.center)) this._centerControllable.write([c.lng, c.lat]);
         const z = this.instance.getZoom();
         if (z !== this.zoom) this._zoomControllable.write(z);
       });
       this.instance.on('zoomend', (e: any) => {
-        this.dispatchEvent(new CustomEvent("zoomend", {
+        this.dispatchEvent(new CustomEvent<MapEventType['zoomend']>("zoomend", {
           detail: e,
           bubbles: false,
           composed: false
@@ -656,7 +791,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
         if (z !== this.zoom) this._zoomControllable.write(z);
       });
       this.instance.on('rotateend', (e: any) => {
-        this.dispatchEvent(new CustomEvent("rotateend", {
+        this.dispatchEvent(new CustomEvent<MapEventType['rotateend']>("rotateend", {
           detail: e,
           bubbles: false,
           composed: false
@@ -666,7 +801,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
         if (b !== this.bearing) this._bearingControllable.write(b);
       });
       this.instance.on('pitchend', (e: any) => {
-        this.dispatchEvent(new CustomEvent("pitchend", {
+        this.dispatchEvent(new CustomEvent<MapEventType['pitchend']>("pitchend", {
           detail: e,
           bubbles: false,
           composed: false
@@ -790,7 +925,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
 
   attributeChangedCallback(name: string, old: string | null, value: string | null): void {
     super.attributeChangedCallback(name, old, value);
-    if (name === 'center') this._centerControllable.notifyAttributeChange(value as unknown as any[]);
+    if (name === 'center') this._centerControllable.notifyAttributeChange(value as unknown as MapLibreLngLat);
     if (name === 'zoom') this._zoomControllable.notifyAttributeChange(value === null ? 1 : Number(value));
     if (name === 'bearing') this._bearingControllable.notifyAttributeChange(value === null ? 0 : Number(value));
     if (name === 'pitch') this._pitchControllable.notifyAttributeChange(value === null ? 0 : Number(value));
@@ -992,7 +1127,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
 
   // surface a reconcile failure through the `error` emit and keep going (one bad
   // spec must never abort the rest of the reconcile).
-  reportError = (err: any, key: any, id: any) => this.dispatchEvent(new CustomEvent("error", {
+  reportError = (err: any, key: any, id: any) => this.dispatchEvent(new CustomEvent<MapLibreErrorPayload>("error", {
   detail: {
     type: 'error',
     error: err,
@@ -1370,7 +1505,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
   }).setLngLat([m.lng, m.lat]).addTo(this.instance);
   engine.on('dragend', () => {
     const ll = engine.getLngLat();
-    this.dispatchEvent(new CustomEvent("marker-dragend", {
+    this.dispatchEvent(new CustomEvent<MapLibreMarkerDragendPayload>("marker-dragend", {
       detail: {
         id: rec.data.id,
         index: rec.index,
@@ -1460,7 +1595,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
     anchor: p.anchor,
     offset: p.offset
   }).setLngLat([p.lng, p.lat]).setDOMContent(rec.el).addTo(this.instance);
-  rec.onClose = () => this.dispatchEvent(new CustomEvent("popup-close", {
+  rec.onClose = () => this.dispatchEvent(new CustomEvent<MapLibrePopupClosePayload>("popup-close", {
     detail: {
       id: rec.data.id,
       index: rec.index
@@ -1558,12 +1693,12 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
   }
   for (const id of want as any) {
     if (this.featureListeners.has(id)) continue;
-    const enter = (e: any) => this.dispatchEvent(new CustomEvent("map-mouseenter", {
+    const enter = (e: any) => this.dispatchEvent(new CustomEvent<MapLibrePointerPayload>("map-mouseenter", {
       detail: this.payload(e),
       bubbles: false,
       composed: false
     }));
-    const leave = (e: any) => this.dispatchEvent(new CustomEvent("map-mouseleave", {
+    const leave = (e: any) => this.dispatchEvent(new CustomEvent<MapLibrePointerPayload>("map-mouseleave", {
       detail: this.payload(e),
       bubbles: false,
       composed: false
@@ -1613,76 +1748,104 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
   //   - getBounds: read the live visible viewport bbox (lazy-fetch data for the
   //     current view) — distinct from the construction-only `bounds` prop.
   //   - zoomIn / zoomOut / panBy: ergonomic nudges for a consumer's own controls.
+  getMap(): MapLibreMap | null;
   getMap() {
     return this.instance;
   }
 
+  flyTo(options: FlyToOptions): void;
   flyTo(opts: any) {
     if (this.instance) this.instance.flyTo(opts);
   }
 
+  easeTo(options: EaseToOptions): void;
   easeTo(opts: any) {
     if (this.instance) this.instance.easeTo(opts);
   }
 
+  jumpTo(options: JumpToOptions): void;
   jumpTo(opts: any) {
     if (this.instance) this.instance.jumpTo(opts);
   }
 
+  fitBounds(bounds: LngLatBoundsLike, options?: FitBoundsOptions): void;
   fitBounds(bounds: any, opts: any) {
     if (this.instance) this.instance.fitBounds(bounds, opts);
   }
 
+  // LngLat#toArray() is exactly `[lng, lat]` (and, `instance` being an untyped null-let, is not
+  // inferred as `number[]` — which would conflict with the `MapLibreLngLat` signature).
+  getCenter(): MapLibreLngLat | null;
   getCenter() {
     if (!this.instance) return null;
     const c = this.instance.getCenter();
-    return [c.lng, c.lat];
+    return c.toArray();
   }
 
+  getZoom(): number | null;
   getZoom() {
     return this.instance ? this.instance.getZoom() : null;
   }
 
+  resize(): void;
   resize() {
     if (this.instance) this.instance.resize();
   }
 
+  queryRenderedFeatures(geometryOrOptions?: PointLike | [PointLike, PointLike] | QueryRenderedFeaturesOptions, options?: QueryRenderedFeaturesOptions): MapGeoJSONFeature[];
   queryRenderedFeatures(geometry: any, options: any) {
     return this.instance ? this.instance.queryRenderedFeatures(geometry, options) : [];
   }
 
+  project(lngLat: LngLatLike): Point | null;
   project(lngLat: any) {
     return this.instance ? this.instance.project(lngLat) : null;
   }
 
+  unproject(point: PointLike): LngLat | null;
   unproject(point: any) {
     return this.instance ? this.instance.unproject(point) : null;
   }
 
+  getBounds(): LngLatBounds | null;
   getBounds() {
     return this.instance ? this.instance.getBounds() : null;
   }
 
+  zoomIn(options?: AnimationOptions): void;
   zoomIn(opts: any) {
     if (this.instance) this.instance.zoomIn(opts);
   }
 
+  zoomOut(options?: AnimationOptions): void;
   zoomOut(opts: any) {
     if (this.instance) this.instance.zoomOut(opts);
   }
 
+  panBy(offset: PointLike, options?: EaseToOptions): void;
   panBy(offset: any, opts: any) {
     if (this.instance) this.instance.panBy(offset, opts);
   }
 
-  get center(): any[] { return this._centerControllable.read(); }
-  set center(v: any[]) { this._centerControllable.notifyPropertyWrite(v); }
+  get center(): MapLibreLngLat { return this._centerControllable.read(); }
+  set center(v: MapLibreLngLat) { this._centerControllable.notifyPropertyWrite(v); }
   get zoom(): number { return this._zoomControllable.read(); }
   set zoom(v: number) { this._zoomControllable.notifyPropertyWrite(v); }
   get bearing(): number { return this._bearingControllable.read(); }
   set bearing(v: number) { this._bearingControllable.notifyPropertyWrite(v); }
   get pitch(): number { return this._pitchControllable.read(); }
   set pitch(v: number) { this._pitchControllable.notifyPropertyWrite(v); }
+
+  addEventListener<K extends keyof RozieMapLibreEventMap>(type: K, listener: (this: MapLibre, ev: RozieMapLibreEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void {
+    super.addEventListener(type, listener, options);
+  }
+  removeEventListener<K extends keyof RozieMapLibreEventMap>(type: K, listener: (this: MapLibre, ev: RozieMapLibreEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void {
+    super.removeEventListener(type, listener, options);
+  }
 
   /**
    * Plan 14-05 — cross-framework attribute fallthrough source. Reads the

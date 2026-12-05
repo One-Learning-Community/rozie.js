@@ -78,10 +78,93 @@
 -->
 <rozie name="MapLibre" adopt-document-styles>
 
+<types>
+// The typed public surface (always TypeScript, whatever the script lang).
+// Engine types come from the `maplibre-gl` peer and are re-exported so a consumer
+// can name them from the package entry. Payload types describe what the wrapper
+// ACTUALLY emits (the structured pointer payload, never the raw engine event with
+// its circular `target: Map`). Every exported family name carries the `MapLibre`
+// prefix (the tuple is `MapLibreLngLat`, not `LngLat`, so it cannot shadow
+// maplibre-gl's own `LngLat` class in a consumer that imports both).
+import type {
+  AnimationOptions, ControlPosition, EaseToOptions, FilterSpecification, FitBoundsOptions,
+  FlyToOptions, JumpToOptions, LayerSpecification, LngLat, LngLatBounds, LngLatBoundsLike,
+  LngLatLike, MapGeoJSONFeature, MapEventType, MapLibreMap, MapOptions, MarkerOptions,
+  NavigationControlOptions, GeolocateControlOptions, ScaleControlOptions,
+  FullscreenControlOptions, AttributionControlOptions, Point, PointLike, PopupOptions,
+  QueryRenderedFeaturesOptions, SourceSpecification, StyleSpecification,
+} from 'maplibre-gl'
+/** A `[lng, lat]` pair — longitude FIRST (MapLibre's order, not Leaflet's `[lat, lng]`). */
+export type MapLibreLngLat = [lng: number, lat: number]
+/** A `{ lng, lat }` coordinate literal, as the wrapper puts it into event payloads. */
+export interface MapLibreLngLatLiteral { lng: number; lat: number }
+/** The pointer payload of the six `map*` pointer events — `lngLat` / `point` are `null` when the engine event carries none. */
+export interface MapLibrePointerPayload {
+  lngLat: MapLibreLngLatLiteral | null
+  point: { x: number; y: number } | null
+  features: MapGeoJSONFeature[]
+  originalEvent: MouseEvent
+}
+/** `popupClose` payload — the closed popup's `id` (`undefined` for an id-less entry) and its index in `popups`. */
+export interface MapLibrePopupClosePayload { id: string | number | undefined; index: number }
+/** `markerDragend` payload — the dragged marker's `id` / `index` and the dropped position. */
+export interface MapLibreMarkerDragendPayload { id: string | number | undefined; index: number; lngLat: MapLibreLngLatLiteral }
+/** The `error` payload the wrapper builds when its own `sources` / `layers` reconcile caught a malformed spec. */
+export interface MapLibreReconcileError { type: 'error'; error: Error; sourceId?: string; layerId?: string }
+/** The `error` event payload — the engine `ErrorEvent`, or a wrapper reconcile error. */
+export type MapLibreErrorPayload = MapEventType['error'] | MapLibreReconcileError
+/** One `markers` entry — extra fields (a label) ride along on the index signature. */
+export interface MapLibreMarkerEntry {
+  lng: number
+  lat: number
+  id?: string | number
+  anchor?: MarkerOptions['anchor']
+  offset?: MarkerOptions['offset']
+  draggable?: boolean
+  [extra: string]: unknown
+}
+/** One `popups` entry — extra fields ride along on the index signature. */
+export interface MapLibrePopupEntry {
+  lng: number
+  lat: number
+  id?: string | number
+  anchor?: PopupOptions['anchor']
+  offset?: PopupOptions['offset']
+  closeButton?: boolean
+  closeOnClick?: boolean
+  [extra: string]: unknown
+}
+/** One `sources` entry — `{ id, spec }`, or a bare `SourceSpecification` carrying an `id`. */
+export type MapLibreSourceEntry = { id: string; spec?: SourceSpecification | null } | (SourceSpecification & { id: string })
+/** One `layers` entry — a `LayerSpecification` (with its `id`), plus `beforeId` for draw order. */
+export type MapLibreLayerEntry = LayerSpecification & { beforeId?: string }
+/** The five standard controls the wrapper can build. */
+export type MapLibreControlType = 'navigation' | 'geolocate' | 'scale' | 'fullscreen' | 'attribution'
+/** One `controls` entry — a control name, or `{ type, position?, options? }` with that control's own options type. */
+export type MapLibreControl =
+  | MapLibreControlType
+  | { type: 'navigation'; position?: ControlPosition; options?: NavigationControlOptions }
+  | { type: 'geolocate'; position?: ControlPosition; options?: GeolocateControlOptions }
+  | { type: 'scale'; position?: ControlPosition; options?: ScaleControlOptions }
+  | { type: 'fullscreen'; position?: ControlPosition; options?: FullscreenControlOptions }
+  | { type: 'attribution'; position?: ControlPosition; options?: AttributionControlOptions }
+/** The `mapStyle` value — a `StyleSpecification` object or a style URL. */
+export type MapLibreStyle = StyleSpecification | string
+export type {
+  AnimationOptions, ControlPosition, EaseToOptions, FilterSpecification, FitBoundsOptions,
+  FlyToOptions, JumpToOptions, LayerSpecification, LngLat, LngLatBounds, LngLatBoundsLike,
+  LngLatLike, MapGeoJSONFeature, MapEventType, MapLibreMap, MapOptions, MarkerOptions,
+  NavigationControlOptions, GeolocateControlOptions, ScaleControlOptions,
+  FullscreenControlOptions, AttributionControlOptions, Point, PointLike, PopupOptions,
+  QueryRenderedFeaturesOptions, SourceSpecification, StyleSpecification,
+}
+</types>
+
 <props>
 {
   // [lng, lat] — lng FIRST (NOT Leaflet's [lat, lng]).
   center: {
+    tsType: 'MapLibreLngLat',
     type: Array,
     default: () => [0, 0],
     model: true,
@@ -125,6 +208,7 @@
   // fallback (so the component "just works" with zero config) is applied in-script
   // via DEFAULT_STYLE. Pass an offline style object for network-free rendering.
   mapStyle: {
+    tsType: 'MapLibreStyle',
     default: undefined,
     docs: {
       description:
@@ -154,6 +238,7 @@
   // LngLatBoundsLike — no `type:` (array-of-arrays or LngLatBounds). Untyped →
   // `unknown`, so `default: undefined` merges cleanly (no number-vs-undefined clash).
   maxBounds: {
+    tsType: 'LngLatBoundsLike',
     default: undefined,
     docs: {
       description:
@@ -162,6 +247,7 @@
   },
   // construction-only initial fit (overrides center/zoom when set).
   bounds: {
+    tsType: 'LngLatBoundsLike',
     default: undefined,
     docs: {
       description:
@@ -169,6 +255,7 @@
     },
   },
   fitBoundsOptions: {
+    tsType: 'FitBoundsOptions',
     type: Object,
     default: () => ({}),
     docs: {
@@ -241,6 +328,7 @@
   // markers/popups drive the REACTIVE MULTI-INSTANCE `marker`/`popup` portal
   // slots — each entry { lng, lat, id?, anchor?, offset?, ... }.
   markers: {
+    tsType: 'MapLibreMarkerEntry[]',
     type: Array,
     default: () => [],
     docs: {
@@ -249,6 +337,7 @@
     },
   },
   popups: {
+    tsType: 'MapLibrePopupEntry[]',
     type: Array,
     default: () => [],
     docs: {
@@ -259,6 +348,7 @@
   // style-load-gated source/layer reconcile. sources: [{ id, spec }] (or a bare
   // SourceSpecification with an `id`); layers: [LayerSpecification with id].
   sources: {
+    tsType: 'MapLibreSourceEntry[]',
     type: Array,
     default: () => [],
     docs: {
@@ -267,6 +357,7 @@
     },
   },
   layers: {
+    tsType: 'MapLibreLayerEntry[]',
     type: Array,
     default: () => [],
     docs: {
@@ -276,6 +367,7 @@
   },
   // layer ids whose feature mouseenter/mouseleave fire (populates e.features).
   interactiveLayerIds: {
+    tsType: 'string[]',
     type: Array,
     default: () => [],
     docs: {
@@ -286,6 +378,7 @@
   // standard-control config: 'navigation' | 'geolocate' | 'scale' | 'fullscreen'
   // | 'attribution', or { type, position?, options? }.
   controls: {
+    tsType: 'MapLibreControl[]',
     type: Array,
     default: () => [],
     docs: {
@@ -296,6 +389,7 @@
   // passthrough — spread into the Map constructor BEFORE curated keys (explicit
   // props win).
   options: {
+    tsType: 'Partial<MapOptions>',
     type: Object,
     default: () => ({}),
     docs: {
@@ -305,6 +399,33 @@
   },
 }
 </props>
+
+<emits>
+{
+  error: { payload: 'MapLibreErrorPayload', docs: { description: "The map hit an error. Either the engine `ErrorEvent` (tile or style load failure, ...), or `{ type: \"error\", error, sourceId }` / `{ type: \"error\", error, layerId }` when the wrapper's own `sources` / `layers` reconcile caught a malformed spec — the rest of the reconcile still runs." } },
+  markerDragend: { payload: 'MapLibreMarkerDragendPayload', docs: { description: "A draggable marker was dropped. Payload `{ id, index, lngLat: { lng, lat } }`. Controlled usage: write the new position back into the `markers` entry, or the next reconcile restores the array value." } },
+  popupClose: { payload: 'MapLibrePopupClosePayload', docs: { description: "A popup was closed by the user (its X button or `closeOnClick`). Payload `{ id, index }`. The entry stays in `popups`, closed; remove it to keep it closed (re-supplying the array reopens it). Never fires for removals the wrapper makes itself." } },
+  mapMouseenter: { payload: 'MapLibrePointerPayload', docs: { description: "The pointer entered a feature of an `interactiveLayerIds` layer. Payload `{ lngLat, point, features, originalEvent }` with the engine's own `features`." } },
+  mapMouseleave: { payload: 'MapLibrePointerPayload', docs: { description: "The pointer left a feature of an `interactiveLayerIds` layer. Payload `{ lngLat, point, features, originalEvent }`." } },
+  load: { payload: "MapEventType['load']", docs: { description: "The map's style and initial resources finished loading. Payload: the engine event." } },
+  idle: { payload: "MapEventType['idle']", docs: { description: "The map settled: no pending transitions, all tiles loaded. Payload: the engine event." } },
+  move: { payload: "MapEventType['move']", docs: { description: "The camera is moving; fires continuously during a pan / zoom / rotate / pitch. Payload: the engine event. (The continuous `zoom` and `pitch` events are not emitted: they would collide with the `zoom` / `pitch` models. Use the models, `zoomend` or `pitchend`.)" } },
+  rotate: { payload: "MapEventType['rotate']", docs: { description: "The bearing is changing; fires continuously during a rotation. Payload: the engine event." } },
+  mapDragstart: { payload: "MapEventType['dragstart']", docs: { description: "A drag-pan started (engine `dragstart`, `map`-prefixed so it cannot collide with the native HTML5 `dragstart` bubbling out of draggable marker content). Payload: the engine event." } },
+  mapDrag: { payload: "MapEventType['drag']", docs: { description: "The map is being drag-panned (engine `drag`, `map`-prefixed like `mapDragstart`). Fires continuously. Payload: the engine event." } },
+  mapDragend: { payload: "MapEventType['dragend']", docs: { description: "A drag-pan ended (engine `dragend`, `map`-prefixed like `mapDragstart`). Payload: the engine event." } },
+  mapClick: { payload: 'MapLibrePointerPayload', docs: { description: "The map was clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` is filled by hit-testing the `interactiveLayerIds` layers under the pointer (`[]` when none are set)." } },
+  mapDblclick: { payload: 'MapLibrePointerPayload', docs: { description: "The map was double-clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`." } },
+  mapContextmenu: { payload: 'MapLibrePointerPayload', docs: { description: "The map was right-clicked. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`." } },
+  mapMousemove: { payload: 'MapLibrePointerPayload', docs: { description: "The pointer moved over the map. Payload `{ lngLat, point, features, originalEvent }`; `features` filled from `interactiveLayerIds` like `mapClick`." } },
+  styledata: { payload: "MapEventType['styledata']", docs: { description: "The map's style data loaded or changed. Payload: the engine event." } },
+  sourcedata: { payload: "MapEventType['sourcedata']", docs: { description: "One of the map's sources loaded or changed. Payload: the engine event." } },
+  moveend: { payload: "MapEventType['moveend']", docs: { description: "A camera move ended. Payload: the engine event. Also drives the two-way `center` / `zoom` models (echo-guarded)." } },
+  zoomend: { payload: "MapEventType['zoomend']", docs: { description: "A zoom change ended. Payload: the engine event. Drives the two-way `zoom` model." } },
+  rotateend: { payload: "MapEventType['rotateend']", docs: { description: "A rotation ended. Payload: the engine event. Drives the two-way `bearing` model." } },
+  pitchend: { payload: "MapEventType['pitchend']", docs: { description: "A pitch change ended. Payload: the engine event. Drives the two-way `pitch` model." } },
+}
+</emits>
 
 <data>
 {
@@ -1098,7 +1219,8 @@ $onMount(() => {
       if (e.rozieProgrammatic || suppressEcho) return
       const c = instance.getCenter()
       const next = [c.lng, c.lat]
-      if (!sameCenter(next, $props.center)) $model.center = next
+      // literal written inline so it is contextually typed as the `[lng, lat]` tuple
+      if (!sameCenter(next, $props.center)) $model.center = [c.lng, c.lat]
       const z = instance.getZoom()
       if (z !== $props.zoom) $model.zoom = z
     })
@@ -1304,7 +1426,9 @@ function flyTo(opts)             { if (instance) instance.flyTo(opts) }
 function easeTo(opts)            { if (instance) instance.easeTo(opts) }
 function jumpTo(opts)            { if (instance) instance.jumpTo(opts) }
 function fitBounds(bounds, opts) { if (instance) instance.fitBounds(bounds, opts) }
-function getCenter()             { if (!instance) return null; const c = instance.getCenter(); return [c.lng, c.lat] }
+// LngLat#toArray() is exactly `[lng, lat]` (and, `instance` being an untyped null-let, is not
+// inferred as `number[]` — which would conflict with the `MapLibreLngLat` signature).
+function getCenter()             { if (!instance) return null; const c = instance.getCenter(); return c.toArray() }
 function getZoom()               { return instance ? instance.getZoom() : null }
 function resize()                { if (instance) instance.resize() }
 function queryRenderedFeatures(geometry, options) { return instance ? instance.queryRenderedFeatures(geometry, options) : [] }
@@ -1318,6 +1442,22 @@ function panBy(offset, opts)     { if (instance) instance.panBy(offset, opts) }
 $expose({
   getMap, flyTo, easeTo, jumpTo, fitBounds, getCenter, getZoom, resize,
   queryRenderedFeatures, project, unproject, getBounds, zoomIn, zoomOut, panBy,
+}, {
+  getMap: '() => MapLibreMap | null',
+  flyTo: '(options: FlyToOptions) => void',
+  easeTo: '(options: EaseToOptions) => void',
+  jumpTo: '(options: JumpToOptions) => void',
+  fitBounds: '(bounds: LngLatBoundsLike, options?: FitBoundsOptions) => void',
+  getCenter: '() => MapLibreLngLat | null',
+  getZoom: '() => number | null',
+  resize: '() => void',
+  queryRenderedFeatures: '(geometryOrOptions?: PointLike | [PointLike, PointLike] | QueryRenderedFeaturesOptions, options?: QueryRenderedFeaturesOptions) => MapGeoJSONFeature[]',
+  project: '(lngLat: LngLatLike) => Point | null',
+  unproject: '(point: PointLike) => LngLat | null',
+  getBounds: '() => LngLatBounds | null',
+  zoomIn: '(options?: AnimationOptions) => void',
+  zoomOut: '(options?: AnimationOptions) => void',
+  panBy: '(offset: PointLike, options?: EaseToOptions) => void',
 })
 </script>
 
@@ -1338,19 +1478,19 @@ $expose({
   ({ update, dispose }) re-renders in place as the marker's data changes.
   ROZ127-clean: slot `marker` (singular) ≠ prop `markers` (plural).
 -->
-<slot name="marker" portal reactive :params="['marker', 'index']" />
+<slot name="marker" portal reactive :params="['marker', 'index']" :param-types="{ marker: 'MapLibreMarkerEntry', index: 'number' }" />
 <!--
   popup — REACTIVE MULTI-INSTANCE portal slot. $portals.popup(node, { popup, index })
   per popups[] entry → maplibregl.Popup().setDOMContent(node). Slot `popup` ≠ prop
   `popups`.
 -->
-<slot name="popup" portal reactive :params="['popup', 'index']" />
+<slot name="popup" portal reactive :params="['popup', 'index']" :param-types="{ popup: 'MapLibrePopupEntry', index: 'number' }" />
 <!--
   control — MOUNT-ONCE portal slot for custom control UI. $portals.control(host,
   { map }) mounts the consumer fragment into a custom IControl element added via
   addControl. Slot `control` ≠ prop `controls`.
 -->
-<slot name="control" portal :params="['map']" />
+<slot name="control" portal :params="['map']" :param-types="{ map: 'MapLibreMap' }" />
 </template>
 
 <style>

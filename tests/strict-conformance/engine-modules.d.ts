@@ -19,4 +19,3 @@ declare module '@tiptap/core' {
   export type Node = any;
   export const Extension: any;
 }
-declare module 'maplibre-gl';

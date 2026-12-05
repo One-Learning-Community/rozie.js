@@ -19,11 +19,12 @@
  *     CodeMirror-specific tree-shakable language-preset surface. MapLibre ships
  *     ONLY the component, so the entire G2 language-preset machinery
  *     (`LANGUAGES_TS`, `LANG_EXTERNALS`, `patchLeafLangPackaging`) is omitted.
- *   - NO per-leaf type-aid `code.replace(...)` patches: MapLibre's 6 emits
- *     compile strict-tsc-clean as-authored (verified), so the CodeMirror
- *     `themeExt`/`langExt`/`buildMarkers` `: any` annotations have no analog here.
- *     If a future emit shape needs one, ADD it as a fail-loud token-anchored
- *     replace (the CodeMirror pattern) — do NOT edit the emitter (SCOPE FENCE).
+ *   - NO per-leaf type-aid `code.replace(...)` patches: MapLibre's emits
+ *     compile strict-tsc-clean as-authored (verified), and the typed public surface
+ *     (quick 261205-jx6) is authored in the source (`<types>`, prop `tsType:`,
+ *     `<emits>`, `$expose` signatures, slot `:param-types`). If a future emit shape
+ *     needs a patch, record it as an EMITTER-BACKLOG item — do NOT edit the emitter
+ *     (SCOPE FENCE) and do NOT patch the emitted code.
  *   - Events README heading SHIPS (MapLibre is event-ful; readme.mjs gates it on
  *     ir.emits.length > 0 — the chartjs analog).
  *
@@ -35,7 +36,8 @@
  *   2. parse() + lowerToIR() ONCE → ir (props/slots/emits/expose) for docs tables
  *   3. for each of the 6 targets: compile() → write leaf src/<file>
  *        (React only: also write MapLibre.css + MapLibre.global.css + MapLibre.d.ts)
- *   4. render each leaf README from the IR + the hand-kept handle manifest
+ *   4. render each leaf README from the IR + the hand-kept handle manifest (the
+ *        event descriptions come from the `<emits>` block, `ir.emitDecls`)
  *   5. ENFORCE validateDocsPropsTable against docs/components/maplibre.md
  *      (THROWS if the guide is absent AND on drift of the IR-derivable
  *      structural columns — prop name, type, default. Never rewrites the
@@ -49,7 +51,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { resolve } from 'node:path';
 import { compile, createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
 import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
-import { eventManifest } from './event-manifest.mjs';
+import { typedSurfaceBarrelLines } from '../../typed-surface-barrel.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { renderReadme, validateDocsPropsTable } from './readme.mjs';
 
@@ -99,21 +101,32 @@ function main() {
   const { ast } = parse(sources[PARENT], { filename: `${PARENT}.rozie` });
   const { ir } = lowerToIR(ast, { modifierRegistry: createDefaultRegistry() });
 
-  // Keep the hand-kept event manifest in lockstep with ir.emits (quick 261205-9ly):
-  // every emitted event needs a description for the README Events table.
-  for (const ev of ir.emits) {
-    if (!eventManifest[ev]) {
-      throw new Error(
-        `codegen: event "${ev}" is emitted by the source but has no entry in event-manifest.mjs`,
-      );
-    }
+  // The typed public surface (quick 261205-jx6): every emit is declared in the
+  // source's `<emits>` block with a typed payload and a description. The README
+  // Events table reads its descriptions from there (one home), so fail loudly if
+  // the block is missing, out of lockstep with the emitted names, or incomplete.
+  if (ir.emitDecls == null) {
+    throw new Error('codegen: MapLibre.rozie has no <emits> block (ir.emitDecls is null)');
   }
-  for (const ev of Object.keys(eventManifest)) {
-    if (!ir.emits.includes(ev)) {
-      throw new Error(
-        `codegen: event-manifest.mjs describes "${ev}" but the source does not emit it (stale entry)`,
-      );
-    }
+  const declNames = ir.emitDecls.map((d) => d.name);
+  const emitSet = new Set(ir.emits);
+  const declSet = new Set(declNames);
+  if (
+    declNames.length !== ir.emits.length ||
+    declSet.size !== emitSet.size ||
+    [...emitSet].some((n) => !declSet.has(n))
+  ) {
+    throw new Error(
+      `codegen: <emits> names differ from the emitted names — declared [${declNames.join(', ')}] vs emitted [${ir.emits.join(', ')}]`,
+    );
+  }
+  /** event name → description (rendered into each README's Events table). */
+  const eventDescriptions = {};
+  for (const d of ir.emitDecls) {
+    if (d.payload == null) throw new Error(`codegen: <emits> entry "${d.name}" has no payload type`);
+    const desc = typeof d.docs?.description === 'string' ? d.docs.description.trim() : '';
+    if (!desc) throw new Error(`codegen: <emits> entry "${d.name}" has no docs.description`);
+    eventDescriptions[d.name] = d.docs.description;
   }
 
   // Keep the hand-kept handle manifest in lockstep with ir.expose (Phase 21).
@@ -190,13 +203,26 @@ function main() {
             .map((m) => m.name)
             .join(', ')} }. */\n` + `export type { MapLibreHandle } from './MapLibre';\n`
         : '';
+    // Typed public surface on the package entry: the `<types>` names, Lit's
+    // RozieMapLibreEventMap and Vue's module-script types via the shared helper.
+    // Angular and Svelte need an explicit forward because this barrel re-exports the
+    // component by name (it is not the component module itself, which the helper
+    // assumes) — the data-table shape. Only MapLibre declares `<types>` exports, so
+    // the `export type *` lines cannot collide.
     const barrel =
-      reexport(PARENT) + `export { default } from './${PARENT}${bx}';\n` + childExports + handleType;
+      reexport(PARENT) +
+      `export { default } from './${PARENT}${bx}';\n` +
+      childExports +
+      handleType +
+      typedSurfaceBarrelLines(target, ir, PARENT) +
+      ((target === 'angular' || target === 'svelte') && ir.types?.exportedNames?.length
+        ? `export type * from './${PARENT}${bx}';\n`
+        : '');
     writeFileSync(resolve(leafSrc, 'index.ts'), barrel);
 
     // (4) README from the single PARENT IR parse.
     const pkgName = leafPkgName(cfg.dir);
-    const readme = renderReadme(target, ir, pkgName, handleManifest, eventManifest);
+    const readme = renderReadme(target, ir, pkgName, handleManifest, eventDescriptions);
     writeFileSync(resolve(ROOT, 'packages', cfg.dir, 'README.md'), readme);
 
     // Vendor the repo LICENSE into each published leaf so the tarball carries
