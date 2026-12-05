@@ -38,7 +38,7 @@
     required: true,
     docs: {
       description:
-        'The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style.',
+        'The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.',
       example: '<Layer id="circles" type="circle" :paint="{ \'circle-radius\': 5 }" />',
     },
   },
@@ -77,13 +77,54 @@
         'Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.',
     },
   },
+  // vector-tile layers read a named layer out of the tile (`source-layer` in the style
+  // spec); the camelCase prop name is mapped onto the standard key by the parent.
+  sourceLayer: {
+    type: String,
+    default: undefined,
+    docs: {
+      description:
+        "The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.",
+    },
+  },
+  // filter expression — union (legacy array / expression) → no `type:`.
+  filter: {
+    default: undefined,
+    docs: {
+      description:
+        "A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.",
+    },
+  },
+  minzoom: {
+    type: Number,
+    default: undefined,
+    docs: {
+      description:
+        'The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.',
+    },
+  },
+  maxzoom: {
+    type: Number,
+    default: undefined,
+    docs: {
+      description:
+        'The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.',
+    },
+  },
+  metadata: {
+    default: undefined,
+    docs: {
+      description:
+        'Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.',
+    },
+  },
   // insert this layer BEFORE the layer with this id (applyLayers ordering).
   beforeId: {
     type: String,
     default: undefined,
     docs: {
       description:
-        'Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top.',
+        'Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.',
     },
   },
 }
@@ -133,17 +174,40 @@ const buildSpec = () => ({
   layout: $props.layout,
   source: resolveSource(),
   beforeId: $props.beforeId,
+  sourceLayer: $props.sourceLayer,
+  filter: $props.filter,
+  minzoom: $props.minzoom,
+  maxzoom: $props.maxzoom,
+  metadata: $props.metadata,
 })
+
+// The id this layer is CURRENTLY registered under (module-scope null-let, same reason
+// as `reg`/`ctx` above). An `id` change must unregister the OLD id and register the
+// NEW one; teardown unregisters this tracked id, never `$props.id` (which has already
+// moved on by then).
+let registeredId = null
 
 $onMount(() => {
   if (reg) {
     didRegister = true
     appliedSource = resolveSource()
+    registeredId = $props.id
     reg.register($props.id, buildSpec())
   }
   return () => {
-    if (reg) reg.unregister($props.id)
+    if (reg && registeredId != null) reg.unregister(registeredId)
+    registeredId = null
   }
+})
+
+// id change: unregister the old id, then register the new one (in that order — the
+// registry methods replace the whole map, so the new entry must be written last).
+$watch(() => $props.id, (next) => {
+  if (!reg || registeredId == null || next === registeredId) return
+  reg.unregister(registeredId)
+  registeredId = next
+  appliedSource = resolveSource()
+  reg.register(next, buildSpec())
 })
 
 // Re-register when the nested <Source> context resolves to a source id we have not
@@ -161,16 +225,20 @@ $watch(() => resolveSource(), (src) => {
   reg.update($props.id, buildSpec())
 })
 
-// React to paint / layout / type changes (lazy $watch — post-mount transitions).
-$watch(() => $props.paint, () => {
-  if (reg) reg.update($props.id, { id: $props.id, type: $props.type, paint: $props.paint, layout: $props.layout, source: resolveSource(), beforeId: $props.beforeId })
-})
-$watch(() => $props.layout, () => {
-  if (reg) reg.update($props.id, { id: $props.id, type: $props.type, paint: $props.paint, layout: $props.layout, source: resolveSource(), beforeId: $props.beforeId })
-})
-$watch(() => $props.type, () => {
-  if (reg) reg.update($props.id, { id: $props.id, type: $props.type, paint: $props.paint, layout: $props.layout, source: resolveSource(), beforeId: $props.beforeId })
-})
+// React to spec-prop changes (lazy $watch — post-mount transitions). Every one
+// re-publishes the WHOLE spec through buildSpec(); the parent's reconcile diffs it.
+const republish = () => {
+  if (reg && registeredId != null) reg.update(registeredId, buildSpec())
+}
+$watch(() => $props.paint, () => republish())
+$watch(() => $props.layout, () => republish())
+$watch(() => $props.type, () => republish())
+$watch(() => $props.beforeId, () => republish())
+$watch(() => $props.sourceLayer, () => republish())
+$watch(() => $props.filter, () => republish())
+$watch(() => $props.minzoom, () => republish())
+$watch(() => $props.maxzoom, () => republish())
+$watch(() => $props.metadata, () => republish())
 </script>
 
 <template></template>

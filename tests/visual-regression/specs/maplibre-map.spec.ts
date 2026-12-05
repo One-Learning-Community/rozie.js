@@ -614,6 +614,9 @@ for (const target of TARGETS) {
       r.anchor_bottom_count = anchorBottom;
       expect.soft(anchorBottom, 'F7: the reconfigured marker gets the anchor-bottom class').toBe(1);
       const b3 = await p.markerBox();
+      const popupBox = () => page.locator('.bh-popup-body').first().boundingBox();
+      const pb3 = await popupBox();
+      const dragendBefore = await p.txt('bh-ev-markerdragend');
       if (b3) {
         const sx = b3.x + b3.width / 2;
         const sy = b3.y + b3.height / 2;
@@ -622,10 +625,26 @@ for (const target of TARGETS) {
         await page.mouse.move(sx + 60, sy + 60, { steps: 6 });
         await page.mouse.up();
       }
-      await sleep(page, 400);
+      await sleep(page, 1200);
       const b4 = await p.markerBox();
-      r.nondraggable_dx = b3 && b4 ? Math.round(b4.x - b3.x) : 'nobox';
-      expect.soft(b3 && b4 && Math.abs(b4.x - b3.x) < 3, 'F7: draggable:false → a later drag attempt moves nothing').toBe(true);
+      const pb4 = await popupBox();
+      // A drag that starts on a NON-draggable marker is a plain map drag-pan (the pointer
+      // is over the canvas container, so MapLibre pans the map, with inertia): the
+      // marker legitimately moves on screen WITH the map. "Moves nothing" therefore
+      // means "not dragged relative to the map": it keeps its offset to another
+      // geo-anchored overlay (the popup, same pan) and emits no further markerDragend.
+      // (The first form of this assertion compared raw screen x and read +195..249 px on
+      // all six targets purely because of the pan — see 261205-9ly-T2-NOTES.md.)
+      const markerDx = b3 && b4 ? b4.x - b3.x : NaN;
+      const popupDx = pb3 && pb4 ? pb4.x - pb3.x : NaN;
+      r.nondraggable_dx = Number.isFinite(markerDx) ? Math.round(markerDx) : 'nobox';
+      r.nondraggable_popup_dx = Number.isFinite(popupDx) ? Math.round(popupDx) : 'nobox';
+      r.nondraggable_dragend_count = await p.txt('bh-ev-markerdragend');
+      expect.soft(
+        Number.isFinite(markerDx) && Number.isFinite(popupDx) && Math.abs(markerDx - popupDx) < 3,
+        'F7: draggable:false → a later drag attempt does not drag the marker relative to the map (it moves exactly like the popup)',
+      ).toBe(true);
+      expect.soft(r.nondraggable_dragend_count, 'F7: draggable:false → no further markerDragend').toBe(dragendBefore);
     } finally {
       logCell('behavior-overlays', target, r);
     }
@@ -757,6 +776,7 @@ for (const target of TARGETS) {
         'readout-union-layers', 'readout-union-sources', 'dc-has-circles', 'dc-has-circles2', 'dc-has-pts', 'dc-has-pts2',
         'dc-has-arr', 'dc-has-arr-vec', 'dc-has-arr-pts', 'dc-has-vec', 'dc-circle-color', 'dc-circles2-source',
         'dc-arr-pts-type', 'dc-arr-pts-filter', 'dc-arr-pts-min', 'dc-arr-pts-max', 'dc-arr-pts-before-fill', 'dc-vec-maxzoom',
+        'dc-has-vec-line', 'dc-vec-line-source-layer', 'dc-vec-line-filter', 'dc-vec-line-min', 'dc-vec-line-max', 'dc-vec-line-meta',
       ];
       const snap = async (): Promise<Record<string, string>> => {
         if (!(await p.pressSafe('check-union'))) return { UNREACHABLE: 'true' };
@@ -774,6 +794,24 @@ for (const target of TARGETS) {
       expect.soft(init['readout-union-sources'], 'D-02: 2 sources').toBe('2');
       expect.soft(init['dc-has-vec'], 'the vector source is present').toBe('true');
       expect.soft(init['dc-has-arr-vec'], "F3: a config layer with the kebab 'source-layer' key is added").toBe('true');
+
+      // 0b. nested <Layer> on a vector <Source> carrying sourceLayer / filter / minzoom /
+      // maxzoom / metadata (green-only feature probe: the new <Layer> props).
+      const vl = await until(page, snap, (s) => s['dc-has-vec-line'] === 'true', 8000, 500);
+      r.vec_line = short(vl, ['dc-has-vec-line', 'dc-vec-line-source-layer', 'dc-vec-line-filter', 'dc-vec-line-min', 'dc-vec-line-max', 'dc-vec-line-meta']);
+      expect.soft(vl['dc-has-vec-line'], 'a nested <Layer source-layer> on a vector <Source> is added').toBe('true');
+      expect.soft(vl['dc-vec-line-source-layer'], '<Layer sourceLayer> reaches the live layer').toBe('roads');
+      expect.soft(vl['dc-vec-line-filter'], '<Layer :filter> reaches getFilter').toBe('["==",["get","kind"],"a"]');
+      expect.soft(vl['dc-vec-line-min'], '<Layer :minzoom> reaches the live layer').toBe('1');
+      expect.soft(vl['dc-vec-line-max'], '<Layer :maxzoom> reaches the live layer').toBe('12');
+      expect.soft(vl['dc-vec-line-meta'], '<Layer :metadata> reaches the live layer').toBe('{"tag":"x"}');
+      await p.press('mutate-vec-line');
+      const vm = await until(page, snap, (s) => s['dc-vec-line-min'] === '3', 3000);
+      await sleep(page, 300);
+      const vm2 = await snap();
+      r.vec_line_mutated = short(vm2, ['dc-vec-line-filter', 'dc-vec-line-min']);
+      expect.soft(vm['dc-vec-line-min'], 'changing <Layer :minzoom> reaches getLayer().minzoom').toBe('3');
+      expect.soft(vm2['dc-vec-line-filter'], 'changing <Layer :filter> reaches getFilter').toBe('["==",["get","kind"],"b"]');
 
       // 1. recolor (green pin).
       await p.press('recolor');

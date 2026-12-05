@@ -39,6 +39,16 @@ test('maplibre StrictMode [react]: hover survives the dev double-invoke; no dupl
   }
   await page.waitForTimeout(1000);
 
+  // Put the camera on the polygon explicitly. Under StrictMode's dev double-invoke the
+  // React emitter's `$watch` first-run guard (`_watchNFirst` ref) is spent by the first
+  // pass, so on the replayed pass EVERY camera watch fires once at mount with the initial
+  // model values ([0,0] / 1) and yanks the `bounds`-fitted camera off the polygon — a
+  // hover at the canvas centre would then miss it for a reason unrelated to the hover
+  // listeners under test (EMITTER-BACKLOG, see 261205-9ly-T2-NOTES.md). A model write
+  // through set-camera ([-76, 38] z6) puts the polygon under the canvas centre again.
+  await mount.getByTestId('bh-set-camera').click({ timeout: 3000 });
+  await page.waitForTimeout(1000);
+
   const canvas = page.locator('.maplibregl-canvas').first();
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();

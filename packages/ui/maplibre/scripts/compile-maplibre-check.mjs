@@ -28,15 +28,18 @@ const EXPECT = {
     'controls', 'options',
   ],
   models: ['center', 'zoom', 'bearing', 'pitch'],
-  // 20 emits. NOTE: continuous `zoom`/`pitch` are intentionally absent — they
+  // 22 emits. NOTE: continuous `zoom`/`pitch` are intentionally absent — they
   // would collide with the `zoom`/`pitch` model:true camera props (Vue defineModel
   // vs defineEmits, Angular ModelSignal vs OutputEmitterRef). The terminal
   // `zoomend`/`pitchend` carry the event need; `move`/`rotate` stay (no clash).
+  // The drag family is map-prefixed (mapDragstart / mapDrag / mapDragend) like the
+  // pointer family — native HTML5 dragstart/drag/dragend bubble out of draggable
+  // marker content. popupClose / markerDragend are the controlled-overlay hooks.
   emits: [
-    'load', 'idle', 'move', 'rotate', 'dragstart', 'drag',
-    'dragend', 'mapClick', 'mapDblclick', 'mapContextmenu', 'mapMousemove', 'error',
+    'load', 'idle', 'move', 'rotate', 'mapDragstart', 'mapDrag',
+    'mapDragend', 'mapClick', 'mapDblclick', 'mapContextmenu', 'mapMousemove', 'error',
     'styledata', 'sourcedata', 'moveend', 'zoomend', 'rotateend', 'pitchend',
-    'mapMouseenter', 'mapMouseleave',
+    'mapMouseenter', 'mapMouseleave', 'popupClose', 'markerDragend',
   ],
   // '' = the default slot hosting the Phase 37 declarative <Source>/<Layer> children.
   slots: ['', 'marker', 'popup', 'control'],
@@ -87,6 +90,14 @@ if (!setEq(exposeNames, EXPECT.expose)) fail(`expose mismatch: got [${exposeName
 const modelSet = new Set(modelNames);
 const modelEmitClash = ir.emits.filter((e) => modelSet.has(e));
 if (modelEmitClash.length) fail(`model-prop == emit collision (Vue/Angular two-way clash): [${modelEmitClash.join(', ')}]`);
+
+// No emit may share a name with a NATIVE DOM event that bubbles out of the map
+// canvas / marker content (Angular host `(click)` binds the output AND the native
+// listener; Lit's component listener unwraps `.detail`). The pointer family and the
+// drag family are therefore map-prefixed. load / error are kept by design.
+const NATIVE_DOM = ['click', 'dblclick', 'contextmenu', 'mousemove', 'mouseenter', 'mouseleave', 'dragstart', 'drag', 'dragend'];
+const nativeClash = ir.emits.filter((e) => NATIVE_DOM.includes(e));
+if (nativeClash.length) fail(`emit shares a name with a native DOM event: [${nativeClash.join(', ')}]`);
 
 // ── 2. compile()×6 — collision gates surface here as error diagnostics ──────
 const TARGETS = ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'];

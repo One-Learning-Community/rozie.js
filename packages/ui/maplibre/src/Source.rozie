@@ -36,7 +36,7 @@
     required: true,
     docs: {
       description:
-        "The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive.",
+        "The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive. Changing it unregisters the old id (the old source and its layers are removed) and registers the new one.",
       example: '<Source id="pts" :spec="geojson"><Layer id="circles" type="circle" /></Source>',
     },
   },
@@ -46,7 +46,7 @@
     default: undefined,
     docs: {
       description:
-        'The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled via `setData` (geojson) or re-add on change, once the style has loaded.',
+        'The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.',
     },
   },
 }
@@ -74,6 +74,11 @@ reg = sources
 // (Lit async, REQ-30) never double-register the source.
 let didRegister = false
 
+// The id this source is CURRENTLY registered under (module-scope null-let; see `reg`).
+// An `id` change must unregister the OLD id and register the NEW one; teardown
+// unregisters this tracked id, never `$props.id`.
+let registeredId = null
+
 $onMount(() => {
   // register this source's spec into the parent registry; the parent's
   // applyLayers() reconcile (style-load gated) picks it up via its registry watch.
@@ -81,11 +86,13 @@ $onMount(() => {
   // context, REQ-30) — the $onUpdate below registers once it resolves.
   if (reg && !didRegister) {
     didRegister = true
+    registeredId = $props.id
     reg.register($props.id, { id: $props.id, spec: $props.spec })
   }
   // unregister on unmount so the parent reaps this source (its layers first).
   return () => {
-    if (reg) reg.unregister($props.id)
+    if (reg && registeredId != null) reg.unregister(registeredId)
+    registeredId = null
   }
 })
 
@@ -98,13 +105,23 @@ $watch(() => sources, (live) => {
   if (didRegister || live == null) return
   reg = live
   didRegister = true
+  registeredId = $props.id
   reg.register($props.id, { id: $props.id, spec: $props.spec })
+})
+
+// id change: unregister the old id, then register the new one (in that order — the
+// registry methods replace the whole map, so the new entry must be written last).
+$watch(() => $props.id, (next) => {
+  if (!reg || registeredId == null || next === registeredId) return
+  reg.unregister(registeredId)
+  registeredId = next
+  reg.register(next, { id: next, spec: $props.spec })
 })
 
 // React to a spec change (lazy $watch — never fires on the initial value, only on
 // post-mount transitions; the right tool when $onMount is too early).
 $watch(() => $props.spec, (v) => {
-  if (reg) reg.update($props.id, { id: $props.id, spec: v })
+  if (reg && registeredId != null) reg.update(registeredId, { id: registeredId, spec: v })
 })
 
 // Provide a nested sub-context for <Layer> children. The `get id()` is

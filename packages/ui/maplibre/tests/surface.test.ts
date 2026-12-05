@@ -33,14 +33,16 @@ const EXPECT = {
     'controls', 'options',
   ],
   models: ['center', 'zoom', 'bearing', 'pitch'],
-  // 20 emits — continuous `zoom`/`pitch` omitted (would collide with the
+  // 22 emits — continuous `zoom`/`pitch` omitted (would collide with the
   // zoom/pitch model:true camera props on Vue/Angular; terminal zoomend/pitchend
-  // carry the need). move/rotate stay (center/bearing models ≠ those names).
+  // carry the need). move/rotate stay (center/bearing models ≠ those names). The
+  // drag family is map-prefixed (D-1); popupClose / markerDragend are the
+  // controlled-overlay hooks.
   emits: [
-    'load', 'idle', 'move', 'rotate', 'dragstart', 'drag',
-    'dragend', 'mapClick', 'mapDblclick', 'mapContextmenu', 'mapMousemove', 'error',
+    'load', 'idle', 'move', 'rotate', 'mapDragstart', 'mapDrag',
+    'mapDragend', 'mapClick', 'mapDblclick', 'mapContextmenu', 'mapMousemove', 'error',
     'styledata', 'sourcedata', 'moveend', 'zoomend', 'rotateend', 'pitchend',
-    'mapMouseenter', 'mapMouseleave',
+    'mapMouseenter', 'mapMouseleave', 'popupClose', 'markerDragend',
   ],
   // marker/popup/control = the reactive portal slots (config-array path); '' = the
   // default slot that hosts the Phase 37 declarative <Source>/<Layer> children (added
@@ -81,21 +83,33 @@ describe('MapLibre.rozie surface gate', () => {
     expect(sorted(modelNames)).toEqual(sorted(EXPECT.models));
   });
 
-  it('emits surface matches (20 emits)', () => {
+  it('emits surface matches (22 emits)', () => {
     expect(sorted(ir.emits)).toEqual(sorted(EXPECT.emits));
   });
 
-  it('no pointer emit shares a name with a native DOM event', () => {
+  it('no emit shares a name with a native DOM event', () => {
     // click / dblclick / contextmenu / mousemove / mouseenter / mouseleave were
     // renamed map* because a same-named emit collides with the NATIVE DOM event
     // bubbling out of the canvas (Angular host `(click)` binds output AND native
     // listener; Lit's component listener unwraps `.detail`, so a native click hands
-    // the consumer the click count). The drag-family / load / error names are
-    // deliberately kept per the owner decision.
+    // the consumer the click count). The drag family (dragstart / drag / dragend) is
+    // map-prefixed too (D-1): draggable content in a marker slot bubbles the native
+    // HTML5 drag events. load / error are deliberately kept.
     const emits = ir.emits as string[];
-    for (const n of ['click', 'dblclick', 'contextmenu', 'mousemove', 'mouseenter', 'mouseleave']) {
+    for (const n of [
+      'click', 'dblclick', 'contextmenu', 'mousemove', 'mouseenter', 'mouseleave',
+      'dragstart', 'drag', 'dragend',
+    ]) {
       expect(emits, `${n} must be map-prefixed`).not.toContain(n);
     }
+  });
+
+  it('no emit shares a name with a model prop (Vue defineModel / Angular ModelSignal clash)', () => {
+    const models = new Set(
+      ir.props.filter((p: { isModel?: boolean }) => p.isModel).map((p: { name: string }) => p.name),
+    );
+    const clash = (ir.emits as string[]).filter((e) => models.has(e));
+    expect(clash).toEqual([]);
   });
 
   it('slots surface matches (marker/popup/control)', () => {
@@ -130,5 +144,36 @@ describe('MapLibre.rozie surface gate', () => {
     const errs = r.diagnostics.filter((d) => d.severity === 'error');
     expect(errs).toEqual([]);
     expect(r.code.length).toBeGreaterThan(0);
+  });
+});
+
+// ── declarative children: <Layer> / <Source> ───────────────────────────────
+const readSrc = (f: string) => readFileSync(resolve(HERE, '..', 'src', f), 'utf8');
+
+describe('Layer.rozie / Source.rozie surface gate', () => {
+  const layerSrc = readSrc('Layer.rozie');
+  const sourceSrc = readSrc('Source.rozie');
+  const layerIr = lowerToIR(parse(layerSrc, { filename: 'Layer.rozie' }).ast, {
+    modifierRegistry: createDefaultRegistry(),
+  }).ir;
+
+  it('Layer props include the vector-layer surface', () => {
+    const names = layerIr.props.map((p: { name: string }) => p.name);
+    for (const n of [
+      'id', 'type', 'paint', 'layout', 'source', 'beforeId',
+      'sourceLayer', 'filter', 'minzoom', 'maxzoom', 'metadata',
+    ]) {
+      expect(names, `Layer should declare ${n}`).toContain(n);
+    }
+  });
+
+  const TARGETS_CHILD = ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const;
+  it.each(TARGETS_CHILD)('compile(%s) Layer + Source emit zero error diagnostics', (target) => {
+    for (const [file, src] of [['Layer.rozie', layerSrc], ['Source.rozie', sourceSrc]] as const) {
+      const r = compile(src, { target, filename: file });
+      const errs = r.diagnostics.filter((d) => d.severity === 'error');
+      expect(errs, `${file} -> ${target}`).toEqual([]);
+      expect(r.code.length).toBeGreaterThan(0);
+    }
   });
 });

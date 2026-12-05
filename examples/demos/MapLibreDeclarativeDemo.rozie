@@ -36,6 +36,10 @@
       still references must remove both, F9).
   check-union reads everything back through the $expose getMap() handle.
 
+  Task 2 adds the green-only feature probe for the new <Layer> props: a nested
+  <Layer id="vec-line" source-layer filter minzoom maxzoom metadata> on a vector
+  <Source id="vec2">, with a mutate-vec-line button (filter + minzoom change).
+
   Container needs explicit height (the wrapper's host fills it).
 -->
 
@@ -91,6 +95,11 @@
     },
   },
   circlePaint: { 'circle-radius': 7, 'circle-color': '#dc2626' },
+  // F3 (green-only feature probe): a nested <Layer> on a VECTOR <Source> carrying the
+  // new sourceLayer / filter / minzoom / maxzoom / metadata props.
+  vecFilter: ['==', ['get', 'kind'], 'a'],
+  vecMinzoom: 1,
+  vecMeta: { tag: 'x' },
   // D-02 union readout — the count of the demo's expected entities the engine
   // actually has after reconcile (filled by checkUnion via the $expose getMap()).
   unionLayers: 0,
@@ -99,6 +108,7 @@
   hasCircles: '', hasCircles2: '', hasPts: '', hasPts2: '', hasArr: '', hasArrVec: '', hasArrPts: '', hasVec: '',
   circleColor: '', circles2Source: '', arrPtsType: '', arrPtsFilter: '', arrPtsMin: '', arrPtsMax: '',
   arrPtsBeforeFill: '', vecMaxzoom: '',
+  hasVecLine: '', vecLineSourceLayer: '', vecLineFilter: '', vecLineMin: '', vecLineMax: '', vecLineMeta: '',
 }
 </data>
 
@@ -110,6 +120,9 @@ import maplibregl from 'maplibre-gl'
 // empty MVT), so the vector source loads without any network. Registered once at
 // module scope; addProtocol is idempotent for the same name.
 maplibregl.addProtocol('rozie-empty', async () => ({ data: new ArrayBuffer(0) }))
+
+const VEC2_SPEC = { type: 'vector', tiles: ['rozie-empty://{z}/{x}/{y}'], maxzoom: 14 }
+const VEC_LINE_PAINT = { 'line-color': '#9333ea', 'line-width': 2 }
 
 const vecSource = (maxzoom) => ({
   id: 'vec',
@@ -182,6 +195,15 @@ const checkUnion = () => {
   $data.arrPtsBeforeFill = arrPts ? String(order.indexOf('arr-pts') < order.indexOf('fill')) : 'none'
   const vec = liveMap.getSource('vec')
   $data.vecMaxzoom = vec ? String(vec.maxzoom) : 'none'
+
+  // nested <Layer> on the vector <Source> (sourceLayer / filter / minzoom / maxzoom / metadata)
+  const vecLine = liveMap.getLayer('vec-line')
+  $data.hasVecLine = String(!!vecLine)
+  $data.vecLineSourceLayer = vecLine ? String(vecLine.sourceLayer) : 'none'
+  $data.vecLineFilter = vecLine ? JSON.stringify(liveMap.getFilter('vec-line') ?? null) : 'none'
+  $data.vecLineMin = vecLine ? String(vecLine.minzoom) : 'none'
+  $data.vecLineMax = vecLine ? String(vecLine.maxzoom) : 'none'
+  $data.vecLineMeta = vecLine ? JSON.stringify(vecLine.metadata ?? null) : 'none'
 }
 
 const toggleCircles = () => { $data.showCircles = !$data.showCircles }
@@ -195,6 +217,7 @@ const mutateConfig = () => {
     ? { id: 'arr-pts', type: 'symbol', source: 'arr', filter: ['==', ['geometry-type'], 'Point'], minzoom: 2, maxzoom: 10, beforeId: 'fill' }
     : l))
 }
+const mutateVecLine = () => { $data.vecFilter = ['==', ['get', 'kind'], 'b']; $data.vecMinzoom = 3 }
 const swapVecSpec = () => { $data.arraySources = $data.arraySources.map((s) => (s.id === 'vec' ? vecSource(12) : s)) }
 // Remove the `arr` source while the config layer `arr-pts` still references it.
 const dropArrSource = () => { $data.arraySources = $data.arraySources.filter((s) => s.id !== 'arr') }
@@ -213,6 +236,7 @@ const dropArrSource = () => { $data.arraySources = $data.arraySources.filter((s)
     <button type="button" data-testid="rename-source" @click="renameSource">rename-source</button>
     <button type="button" data-testid="recolor" @click="recolor">recolor</button>
     <button type="button" data-testid="mutate-config" @click="mutateConfig">mutate-config</button>
+    <button type="button" data-testid="mutate-vec-line" @click="mutateVecLine">mutate-vec-line</button>
     <button type="button" data-testid="swap-vec-spec" @click="swapVecSpec">swap-vec-spec</button>
     <button type="button" data-testid="drop-arr-source" @click="dropArrSource">drop-arr-source</button>
   </div>
@@ -233,6 +257,12 @@ const dropArrSource = () => { $data.arraySources = $data.arraySources.filter((s)
     <span>arr-pts-max <b data-testid="dc-arr-pts-max">{{ $data.arrPtsMax }}</b></span>
     <span>arr-pts-before-fill <b data-testid="dc-arr-pts-before-fill">{{ $data.arrPtsBeforeFill }}</b></span>
     <span>vec-maxzoom <b data-testid="dc-vec-maxzoom">{{ $data.vecMaxzoom }}</b></span>
+    <span>vec-line <b data-testid="dc-has-vec-line">{{ $data.hasVecLine }}</b></span>
+    <span>vec-line-source-layer <b data-testid="dc-vec-line-source-layer">{{ $data.vecLineSourceLayer }}</b></span>
+    <span>vec-line-filter <b data-testid="dc-vec-line-filter">{{ $data.vecLineFilter }}</b></span>
+    <span>vec-line-min <b data-testid="dc-vec-line-min">{{ $data.vecLineMin }}</b></span>
+    <span>vec-line-max <b data-testid="dc-vec-line-max">{{ $data.vecLineMax }}</b></span>
+    <span>vec-line-meta <b data-testid="dc-vec-line-meta">{{ $data.vecLineMeta }}</b></span>
   </div>
 
   <div class="map-wrap" style="height: 320px">
@@ -251,6 +281,22 @@ const dropArrSource = () => { $data.arraySources = $data.arraySources.filter((s)
         <Source :id="$data.ptsId" :spec="$data.geojson">
           <template #default>
             <Layer :id="$data.circlesId" r-if="$data.showCircles" type="circle" :paint="$data.circlePaint" />
+          </template>
+        </Source>
+        <!-- VECTOR: a nested <Layer> carrying sourceLayer / filter / minzoom / maxzoom /
+             metadata on an offline-scheme vector source. -->
+        <Source id="vec2" :spec="VEC2_SPEC">
+          <template #default>
+            <Layer
+              id="vec-line"
+              type="line"
+              source-layer="roads"
+              :filter="$data.vecFilter"
+              :minzoom="$data.vecMinzoom"
+              :maxzoom="12"
+              :metadata="$data.vecMeta"
+              :paint="VEC_LINE_PAINT"
+            />
           </template>
         </Source>
         <!-- FLAT fallback: a background layer with no <Source> parent. -->
