@@ -23,6 +23,19 @@
   Network-free (the OFFLINE_STYLE — Docker/CI has NO network) copied verbatim from
   MapLibreDemo.rozie so the WebGL canvas has deterministic colored content.
 
+  Quick 261205-9ly (audit F3/F8/F9 coverage) adds probes that use ONLY props/emits
+  that exist today (an unknown <Layer>/<Source> INPUT is an Angular NG8002 AOT error):
+    - children are wrapped in <template #default> so a conditional <Layer r-if> is legal;
+    - toggle-circles unmounts/remounts the nested <Layer>; rename-circles / rename-source
+      change the Layer/Source `id` prop (F9: the old id must be unregistered);
+    - recolor changes the declarative `paint` (setPaintProperty reconcile);
+    - config-array probes: a vector source `vec` on an offline `addProtocol` scheme with a
+      config layer `arr-vec` carrying the kebab `'source-layer'` key (F3), mutate-config
+      (type/filter/minzoom/maxzoom/beforeId on `arr-pts`), swap-vec-spec (vector source
+      maxzoom change must re-add, F9), drop-arr-source (removing a source a config layer
+      still references must remove both, F9).
+  check-union reads everything back through the $expose getMap() handle.
+
   Container needs explicit height (the wrapper's host fills it).
 -->
 
@@ -55,10 +68,17 @@
         },
       },
     },
+    // F3/F9: a VECTOR source on an offline addProtocol scheme (no network in CI).
+    { id: 'vec', spec: { type: 'vector', tiles: ['rozie-empty://{z}/{x}/{y}'], maxzoom: 14 } },
   ],
   arrayLayers: [
     { id: 'arr-pts', type: 'circle', source: 'arr', paint: { 'circle-radius': 6, 'circle-color': '#16a34a' } },
+    // F3: the standard kebab 'source-layer' key a vector layer needs.
+    { id: 'arr-vec', type: 'line', source: 'vec', 'source-layer': 'roads', paint: { 'line-color': '#111827', 'line-width': 2 } },
   ],
+  circlesId: 'circles',
+  ptsId: 'pts',
+  showCircles: true,
   // DECLARATIVE side — the geojson + paint for the nested <Source>/<Layer>.
   geojson: {
     type: 'geojson',
@@ -75,11 +95,26 @@
   // actually has after reconcile (filled by checkUnion via the $expose getMap()).
   unionLayers: 0,
   unionSources: 0,
+  // extended readouts (flat strings; one key per readout)
+  hasCircles: '', hasCircles2: '', hasPts: '', hasPts2: '', hasArr: '', hasArrVec: '', hasArrPts: '', hasVec: '',
+  circleColor: '', circles2Source: '', arrPtsType: '', arrPtsFilter: '', arrPtsMin: '', arrPtsMax: '',
+  arrPtsBeforeFill: '', vecMaxzoom: '',
 }
 </data>
 
 <script>
 import 'maplibre-gl/dist/maplibre-gl.css'
+import maplibregl from 'maplibre-gl'
+
+// Offline vector-tile scheme: every tile resolves to an empty ArrayBuffer (a valid,
+// empty MVT), so the vector source loads without any network. Registered once at
+// module scope; addProtocol is idempotent for the same name.
+maplibregl.addProtocol('rozie-empty', async () => ({ data: new ArrayBuffer(0) }))
+
+const vecSource = (maxzoom) => ({
+  id: 'vec',
+  spec: { type: 'vector', tiles: ['rozie-empty://{z}/{x}/{y}'], maxzoom },
+})
 
 // Network-free style — Docker/CI has NO network, so the wrapper's default
 // demotiles URL would fail. A solid background + a colored GeoJSON polygon
@@ -112,9 +147,7 @@ const OFFLINE_STYLE = {
 // (nested declarative) + 'bg' (flat declarative) = 3. Expected sources: 'arr'
 // (config-array) + 'pts' (nested declarative) = 2. If the union-merge dropped any
 // (no registry-∪-props reconcile), the counts fall short — the behavioral D37-04
-// assertion. On Angular the component ref is the host element (no getMap), so the
-// optional chain no-ops and the readout stays 0 (the Angular cell asserts the DOM
-// children render instead — see maplibre-map.spec.ts).
+// assertion.
 const checkUnion = () => {
   // NOTE: the local MUST NOT be named `map` — a local `const map` collides with the
   // `$refs.map` ref binding on the React/Svelte emitters (both lower to the same
@@ -126,7 +159,45 @@ const checkUnion = () => {
   const wantSources = ['arr', 'pts']
   $data.unionLayers = wantLayers.filter((id) => !!liveMap.getLayer(id)).length
   $data.unionSources = wantSources.filter((id) => !!liveMap.getSource(id)).length
+
+  // ── extended readouts (quick 261205-9ly) ──
+  $data.hasCircles = String(!!liveMap.getLayer('circles'))
+  $data.hasCircles2 = String(!!liveMap.getLayer('circles2'))
+  $data.hasPts = String(!!liveMap.getSource('pts'))
+  $data.hasPts2 = String(!!liveMap.getSource('pts2'))
+  $data.hasArr = String(!!liveMap.getSource('arr'))
+  $data.hasArrVec = String(!!liveMap.getLayer('arr-vec'))
+  $data.hasArrPts = String(!!liveMap.getLayer('arr-pts'))
+  $data.hasVec = String(!!liveMap.getSource('vec'))
+  $data.circleColor = liveMap.getLayer('circles')
+    ? String(liveMap.getPaintProperty('circles', 'circle-color'))
+    : 'none'
+  $data.circles2Source = liveMap.getLayer('circles2') ? String(liveMap.getLayer('circles2').source) : 'none'
+  const arrPts = liveMap.getLayer('arr-pts')
+  $data.arrPtsType = arrPts ? String(arrPts.type) : 'none'
+  $data.arrPtsFilter = arrPts ? JSON.stringify(liveMap.getFilter('arr-pts') ?? null) : 'none'
+  $data.arrPtsMin = arrPts ? String(arrPts.minzoom) : 'none'
+  $data.arrPtsMax = arrPts ? String(arrPts.maxzoom) : 'none'
+  const order = liveMap.getLayersOrder()
+  $data.arrPtsBeforeFill = arrPts ? String(order.indexOf('arr-pts') < order.indexOf('fill')) : 'none'
+  const vec = liveMap.getSource('vec')
+  $data.vecMaxzoom = vec ? String(vec.maxzoom) : 'none'
 }
+
+const toggleCircles = () => { $data.showCircles = !$data.showCircles }
+const renameCircles = () => { $data.circlesId = 'circles2' }
+const renameSource = () => { $data.ptsId = 'pts2' }
+const recolor = () => { $data.circlePaint = { 'circle-radius': 7, 'circle-color': '#2563eb' } }
+// Config-array layer mutation on an EXISTING layer: type switch (circle → symbol, no
+// paint), a filter, a zoom range and a draw-order move (beforeId) in one write.
+const mutateConfig = () => {
+  $data.arrayLayers = $data.arrayLayers.map((l) => (l.id === 'arr-pts'
+    ? { id: 'arr-pts', type: 'symbol', source: 'arr', filter: ['==', ['geometry-type'], 'Point'], minzoom: 2, maxzoom: 10, beforeId: 'fill' }
+    : l))
+}
+const swapVecSpec = () => { $data.arraySources = $data.arraySources.map((s) => (s.id === 'vec' ? vecSource(12) : s)) }
+// Remove the `arr` source while the config layer `arr-pts` still references it.
+const dropArrSource = () => { $data.arraySources = $data.arraySources.filter((s) => s.id !== 'arr') }
 </script>
 
 <template>
@@ -137,6 +208,31 @@ const checkUnion = () => {
     <button type="button" data-testid="check-union" @click="checkUnion">Check union</button>
     <span class="readout" data-testid="readout-union-layers">{{ $data.unionLayers }}</span>
     <span class="readout" data-testid="readout-union-sources">{{ $data.unionSources }}</span>
+    <button type="button" data-testid="toggle-circles" @click="toggleCircles">toggle-circles</button>
+    <button type="button" data-testid="rename-circles" @click="renameCircles">rename-circles</button>
+    <button type="button" data-testid="rename-source" @click="renameSource">rename-source</button>
+    <button type="button" data-testid="recolor" @click="recolor">recolor</button>
+    <button type="button" data-testid="mutate-config" @click="mutateConfig">mutate-config</button>
+    <button type="button" data-testid="swap-vec-spec" @click="swapVecSpec">swap-vec-spec</button>
+    <button type="button" data-testid="drop-arr-source" @click="dropArrSource">drop-arr-source</button>
+  </div>
+  <div class="readouts">
+    <span>circles <b data-testid="dc-has-circles">{{ $data.hasCircles }}</b></span>
+    <span>circles2 <b data-testid="dc-has-circles2">{{ $data.hasCircles2 }}</b></span>
+    <span>pts <b data-testid="dc-has-pts">{{ $data.hasPts }}</b></span>
+    <span>pts2 <b data-testid="dc-has-pts2">{{ $data.hasPts2 }}</b></span>
+    <span>arr <b data-testid="dc-has-arr">{{ $data.hasArr }}</b></span>
+    <span>arr-vec <b data-testid="dc-has-arr-vec">{{ $data.hasArrVec }}</b></span>
+    <span>arr-pts <b data-testid="dc-has-arr-pts">{{ $data.hasArrPts }}</b></span>
+    <span>vec <b data-testid="dc-has-vec">{{ $data.hasVec }}</b></span>
+    <span>circle-color <b data-testid="dc-circle-color">{{ $data.circleColor }}</b></span>
+    <span>circles2-source <b data-testid="dc-circles2-source">{{ $data.circles2Source }}</b></span>
+    <span>arr-pts-type <b data-testid="dc-arr-pts-type">{{ $data.arrPtsType }}</b></span>
+    <span>arr-pts-filter <b data-testid="dc-arr-pts-filter">{{ $data.arrPtsFilter }}</b></span>
+    <span>arr-pts-min <b data-testid="dc-arr-pts-min">{{ $data.arrPtsMin }}</b></span>
+    <span>arr-pts-max <b data-testid="dc-arr-pts-max">{{ $data.arrPtsMax }}</b></span>
+    <span>arr-pts-before-fill <b data-testid="dc-arr-pts-before-fill">{{ $data.arrPtsBeforeFill }}</b></span>
+    <span>vec-maxzoom <b data-testid="dc-vec-maxzoom">{{ $data.vecMaxzoom }}</b></span>
   </div>
 
   <div class="map-wrap" style="height: 320px">
@@ -148,12 +244,18 @@ const checkUnion = () => {
       :sources="$data.arraySources"
       :layers="$data.arrayLayers"
     >
-      <!-- NESTED: the inner <Layer> auto-binds to the `pts` source via context. -->
-      <Source id="pts" :spec="$data.geojson">
-        <Layer id="circles" type="circle" :paint="$data.circlePaint" />
-      </Source>
-      <!-- FLAT fallback: a background layer with no <Source> parent. -->
-      <Layer id="bg" type="background" :paint="{ 'background-color': '#eef2ff' }" :beforeId="'fill'" />
+      <template #default>
+        <!-- NESTED: the inner <Layer> auto-binds to the source via context. The
+             conditional Layer needs its own <template #default> wrapper (a bare r-if
+             on a loose slot child crashes core's extractSlotFillers). -->
+        <Source :id="$data.ptsId" :spec="$data.geojson">
+          <template #default>
+            <Layer :id="$data.circlesId" r-if="$data.showCircles" type="circle" :paint="$data.circlePaint" />
+          </template>
+        </Source>
+        <!-- FLAT fallback: a background layer with no <Source> parent. -->
+        <Layer id="bg" type="background" :paint="{ 'background-color': '#eef2ff' }" :beforeId="'fill'" />
+      </template>
     </MapLibre>
   </div>
 </div>
@@ -182,10 +284,18 @@ const checkUnion = () => {
   font: inherit;
   font-size: 0.8125rem;
 }
+.controls { flex-wrap: wrap; }
 .controls .readout {
   font-variant-numeric: tabular-nums;
   font-size: 0.875rem;
   min-width: 2ch;
+}
+.readouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 </style>
 

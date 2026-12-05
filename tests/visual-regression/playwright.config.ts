@@ -27,8 +27,9 @@ export default defineConfig({
   // (StrictMode's double-invoke is a no-op against this config's production
   // `vite build` + preview output) — it runs under its own
   // playwright.strictmode.config.ts instead. Excluded here so a plain
-  // `playwright test` doesn't pick it up against the wrong server.
-  testIgnore: 'tiptap-strictmode.spec.ts',
+  // `playwright test` doesn't pick it up against the wrong server. Quick
+  // 261205-9ly: maplibre-strictmode.spec.ts has the same need (React dev server).
+  testIgnore: ['tiptap-strictmode.spec.ts', 'maplibre-strictmode.spec.ts'],
   timeout: 30_000,
   // Retry under CI (incl. the pinned Docker container, which exports CI=true):
   // headless Chromium occasionally SIGSEGVs at browser launch under Docker

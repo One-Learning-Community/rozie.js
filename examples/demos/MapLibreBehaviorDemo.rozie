@@ -1,0 +1,578 @@
+<!--
+  MapLibreBehaviorDemo.rozie — focused BEHAVIOURAL probe consumer for the MapLibre
+  wrapper (quick 261205-9ly, the pre-debut audit's F14 coverage gap).
+
+  One demo, five spec cells (maplibre-map.spec.ts, `maplibre-behavior [target]: ...`)
+  plus the React StrictMode spec and the Lit reconnect cell. Every probe is a button
+  or a mouse gesture whose outcome lands in a `data-testid="bh-*"` readout; the spec
+  console.logs every readout per target so a red run reports the observed values.
+
+  Findings covered (see .planning/quick/261205-8kw-*/MAPLIBRE-DEBUT-AUDIT.md):
+    - F10  `bounds` fitted camera written back to the four models (bh-center-*, bh-zoom);
+           maxZoom clamp echo (set-zoom-over: model 12 vs maxZoom 8); a prop write
+           during a handle flyTo must keep the prop values (fly + set-camera-b);
+           `options: { dragRotate: false }` must stay disabled (bh-live-dragrotate).
+    - NIT  `'attribution'` in :controls plus the default control = two attributions.
+    - F1   user sources/layers survive a :map-style swap (swap-style + check-layers) and a
+           setData issued while tiles load lands (update-data, update-data-loading, and the
+           deterministic update-data-chain: a big collection, then a second update 40 ms
+           later while the worker is still indexing it).
+    - F2   an unchanged GeoJSON source is not re-sent through setData
+           (arm-spy-and-repaint: a layer paint change must leave the spy at 0).
+    - F8   a spec-less source must not abort the reconcile (bad-source runs LAST: on
+           React the throw can unmount this whole demo).
+    - F7   popup X emits popupClose + reopens when re-supplied; markers reconcile
+           anchor/offset/draggable and a draggable marker emits markerDragend.
+    - D-1  drag family renamed mapDragstart / mapDrag / mapDragend (real mouse drag).
+    - F3   map-level pointer payload `features` filled over interactiveLayerIds.
+    - F5   hover (mapMouseenter / mapMouseleave) survives a Lit reconnect and React
+           StrictMode remount (the layer-scoped featureListeners are not reset today).
+    - expose: run-verbs exercises all 15 $expose verbs (Angular expose-path proof).
+
+  Listeners for emits that do not exist yet (@map-dragstart / @map-drag / @map-dragend /
+  @popup-close / @marker-dragend) are bound on purpose: ROZ998 warnings only, and they
+  are what flips the red cells green once the source is fixed.
+
+  Counters live in a component-scope Map (`bump`) instead of `$data.x = $data.x + 1`
+  read-plus-one: an engine-driven emit callback can hold a stale React closure, which
+  would cap a read-plus-one counter at 1. The Map is the truth; `$data.ev*` mirrors it.
+
+  Locals are named `liveMap`, never `map` (collides with $refs.map on React/Svelte).
+  Numbers are formatted in script (Angular templates cannot call globals).
+-->
+
+<rozie name="MapLibreBehaviorDemo">
+
+<components>
+{
+  MapLibre: '../../packages/ui/maplibre/src/MapLibre.rozie',
+}
+</components>
+
+<data>
+{
+  // camera models — start at [0, 0] / 1 / 0 / 0 so the F10 bounds write-back is visible.
+  center: [0, 0],
+  zoom: 1,
+  bearing: 0,
+  pitch: 0,
+  styleKey: 'a',
+  userSources: [
+    {
+      id: 'user',
+      spec: {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: [{
+            type: 'Feature', properties: { v: 1 },
+            geometry: { type: 'Polygon', coordinates: [[[-78.5, 36.5], [-75.5, 36.5], [-75.5, 38.5], [-78.5, 38.5], [-78.5, 36.5]]] },
+          }],
+        },
+      },
+    },
+  ],
+  userLayers: [
+    { id: 'user-fill', type: 'fill', source: 'user', paint: { 'fill-color': '#f97316', 'fill-opacity': 0.5 } },
+  ],
+  markers: [
+    { id: 'm1', lng: -79.5, lat: 39.5, label: 'M', draggable: true },
+  ],
+  popups: [
+    { id: 'p1', lng: -75.2, lat: 35.9, label: 'Popup', anchor: 'top' },
+  ],
+
+  // ── readouts ──
+  liveLng: '', liveLat: '', liveZoom: '', liveBearing: '', livePitch: '', liveDragRotate: '',
+  hasUserSource: '', hasUserLayer: '', hasLateLayer: '', hasBaseA: '', hasBaseB: '', dataVersion: '', spyCount: '',
+  evLoad: 0, evIdle: 0, evStyledata: 0, evSourcedata: 0, evMoveend: 0, evZoomend: 0,
+  evClick: 0, evDblclick: 0, evContextmenu: 0, evEnter: 0, evLeave: 0,
+  evDragstart: 0, evDrag: 0, evDragend: 0,
+  evPopupClose: 0, evMarkerDragend: 0, evError: 0,
+  clickFeatures: '', popupCloseId: '', markerDragLng: '', lastError: '',
+  verbsOk: '', verbsFail: '',
+}
+</data>
+
+<script>
+import 'maplibre-gl/dist/maplibre-gl.css'
+
+// Style A — the MapLibreDemo OFFLINE_STYLE (network-free; Docker/CI has NO network).
+const STYLE_A = {
+  version: 8,
+  sources: {
+    demo: {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: [{
+          type: 'Feature', properties: {},
+          geometry: { type: 'Polygon', coordinates: [[[-80, 40], [-74, 40], [-74, 35], [-80, 35], [-80, 40]]] },
+        }],
+      },
+    },
+  },
+  layers: [
+    { id: 'bg',   type: 'background', paint: { 'background-color': '#e5e3df' } },
+    { id: 'fill', type: 'fill', source: 'demo', paint: { 'fill-color': '#0a84ff', 'fill-opacity': 0.6 } },
+    { id: 'line', type: 'line', source: 'demo', paint: { 'line-color': '#0050a0', 'line-width': 2 } },
+  ],
+}
+
+// Style B — a different background colour AND a different base geojson source id with
+// its own fill layer, so the swap starts a fresh tile load (that is what makes the F1
+// swap bug reproducible; a colour-only diff may not).
+const STYLE_B = {
+  version: 8,
+  sources: {
+    demoB: {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: [{
+          type: 'Feature', properties: {},
+          geometry: { type: 'Polygon', coordinates: [[[-79, 36], [-75, 36], [-75, 39], [-79, 39], [-79, 36]]] },
+        }],
+      },
+    },
+  },
+  layers: [
+    { id: 'bg-b',   type: 'background', paint: { 'background-color': '#fde68a' } },
+    { id: 'fill-b', type: 'fill', source: 'demoB', paint: { 'fill-color': '#7c3aed', 'fill-opacity': 0.4 } },
+  ],
+}
+
+// Stable identities (script constants, like OFFLINE_STYLE in MapLibreDemo) so no
+// target re-runs a wrapper $watch just because an inline literal was re-created.
+const BOUNDS = [[-80, 35], [-74, 40]]
+const FIT_OPTS = { padding: 20 }
+const CONTROLS = ['navigation', 'attribution']
+const OPTS = { dragRotate: false }
+const INTERACTIVE = ['user-fill']
+
+const mkUserData = (v) => ({
+  type: 'FeatureCollection',
+  features: [{
+    type: 'Feature', properties: { v },
+    geometry: { type: 'Polygon', coordinates: [[[-78.5, 36.5], [-75.5, 36.5], [-75.5, 38.5], [-78.5, 38.5], [-78.5, 36.5]]] },
+  }],
+})
+
+// ── stale-proof counters ──
+const counts = new Map()
+const bump = (k) => {
+  counts.set(k, (counts.get(k) ?? 0) + 1)
+  return counts.get(k)
+}
+
+const onLoad = () => { $data.evLoad = bump('load') }
+const onIdle = () => { $data.evIdle = bump('idle') }
+const onStyledata = () => { $data.evStyledata = bump('styledata') }
+const onSourcedata = () => { $data.evSourcedata = bump('sourcedata') }
+const onMoveend = () => { $data.evMoveend = bump('moveend') }
+const onZoomend = () => { $data.evZoomend = bump('zoomend') }
+const onError = (e) => {
+  $data.evError = bump('error')
+  if ($data.lastError === '') $data.lastError = String(e?.error?.message ?? e?.message ?? 'error').slice(0, 80)
+}
+const onMapClick = (arg) => {
+  $data.evClick = bump('click')
+  $data.clickFeatures = String((arg?.features ?? []).length)
+}
+const onMapDblclick = () => { $data.evDblclick = bump('dblclick') }
+const onMapContextmenu = () => { $data.evContextmenu = bump('contextmenu') }
+const onMapEnter = () => { $data.evEnter = bump('enter') }
+const onMapLeave = () => { $data.evLeave = bump('leave') }
+const onMapDragstart = () => { $data.evDragstart = bump('dragstart') }
+const onMapDrag = () => { $data.evDrag = bump('drag') }
+const onMapDragend = () => { $data.evDragend = bump('dragend') }
+const onPopupClose = (arg) => {
+  $data.evPopupClose = bump('popupclose')
+  $data.popupCloseId = String(arg?.id ?? '')
+}
+// Controlled marker usage: write the dragged position back into $data.markers.
+const onMarkerDragend = (arg) => {
+  $data.evMarkerDragend = bump('markerdragend')
+  if (arg?.lngLat) {
+    $data.markerDragLng = arg.lngLat.lng.toFixed(3)
+    $data.markers = $data.markers.map((m) => (m.id === arg.id ? { ...m, lng: arg.lngLat.lng, lat: arg.lngLat.lat } : m))
+  }
+}
+
+// ── camera probes (F10) ──
+const setCamera = () => { $data.center = [-76, 38]; $data.zoom = 6 }
+const setCameraB = () => { $data.center = [-70, 41]; $data.zoom = 5 }
+const setZoomOver = () => { $data.zoom = 12 }
+const fly = () => { $refs.map?.flyTo?.({ center: [-100, 20], zoom: 4, duration: 2000 }) }
+const setBearingPitch = () => { $data.bearing = 45; $data.pitch = 30 }
+const handleBearingPitch = () => { $refs.map?.jumpTo?.({ bearing: 90, pitch: 10 }) }
+
+const readLive = () => {
+  const liveMap = $refs.map?.getMap?.()
+  if (!liveMap) { $data.liveZoom = 'nomap'; return }
+  const c = liveMap.getCenter()
+  $data.liveLng = c.lng.toFixed(6)
+  $data.liveLat = c.lat.toFixed(6)
+  $data.liveZoom = liveMap.getZoom().toFixed(4)
+  $data.liveBearing = liveMap.getBearing().toFixed(4)
+  $data.livePitch = liveMap.getPitch().toFixed(4)
+  $data.liveDragRotate = String(liveMap.dragRotate.isEnabled())
+}
+
+// ── source/layer probes (F1, F2, F8) ──
+const swapStyle = () => { $data.styleKey = $data.styleKey === 'a' ? 'b' : 'a' }
+
+const checkLayers = () => {
+  const liveMap = $refs.map?.getMap?.()
+  if (!liveMap) { $data.hasUserSource = 'nomap'; return }
+  $data.hasUserSource = String(!!liveMap.getSource('user'))
+  $data.hasUserLayer = String(!!liveMap.getLayer('user-fill'))
+  $data.hasLateLayer = String(!!liveMap.getLayer('late-pts'))
+  $data.hasBaseA = String(!!liveMap.getLayer('fill'))
+  $data.hasBaseB = String(!!liveMap.getLayer('fill-b'))
+  const src = liveMap.getSource('user')
+  // the F2 spy count lives on the engine source object (not framework state)
+  $data.spyCount = String(src?.__bhSpyCount ?? 0)
+  if (src && src.getData) {
+    src.getData()
+      .then((d) => { $data.dataVersion = String(d?.features?.[0]?.properties?.v ?? 'none') })
+      .catch(() => { $data.dataVersion = 'err' })
+  } else {
+    $data.dataVersion = 'none'
+  }
+}
+
+// jumpTo then replace the data IN THE SAME HANDLER (F1: the setData may be issued
+// before/while tiles load; RED only where the timing reproduces).
+const updateData = () => {
+  const z = $refs.map?.getZoom?.() ?? 5
+  $refs.map?.jumpTo?.({ zoom: z > 6 ? z - 1 : z + 1 })
+  $data.userSources = [{ id: 'user', spec: { type: 'geojson', data: mkUserData(2) } }]
+}
+// Deterministic variant: replace the data one animation frame AFTER the jump, i.e.
+// while the freshly-requested tiles are still loading (isStyleLoaded() === false).
+const updateDataLoading = () => {
+  const z = $refs.map?.getZoom?.() ?? 5
+  $refs.map?.jumpTo?.({ zoom: z > 6 ? z - 1 : z + 1 })
+  requestAnimationFrame(() => {
+    $data.userSources = [{ id: 'user', spec: { type: 'geojson', data: mkUserData(3) } }]
+  })
+}
+
+// Deterministic F1 probe: replace the data with a LARGE collection (the worker needs a
+// while to index it, so the source — and therefore isStyleLoaded() — stays "loading"),
+// then replace it again 40 ms later while that load is still in flight. A reconcile
+// gated on isStyleLoaded() drops the second update (version stays 4); a style.load-
+// driven queued re-run lands it (version 5).
+const mkBigData = (v) => {
+  const features = []
+  for (let i = 0; i < 30000; i = i + 1) {
+    features.push({
+      type: 'Feature',
+      properties: { v },
+      geometry: { type: 'Point', coordinates: [-80 + (i % 200) * 0.03, 35 + Math.floor(i / 200) * 0.03] },
+    })
+  }
+  return { type: 'FeatureCollection', features }
+}
+const updateDataChain = () => {
+  $data.userSources = [{ id: 'user', spec: { type: 'geojson', data: mkBigData(4) } }]
+  setTimeout(() => {
+    $data.userSources = [{ id: 'user', spec: { type: 'geojson', data: mkUserData(5) } }]
+  }, 40)
+}
+
+// F2: arm a setData spy on the live `user` source, then change ONLY a layer's paint.
+const armSpyAndRepaint = () => {
+  const liveMap = $refs.map?.getMap?.()
+  const src = liveMap?.getSource('user')
+  if (src && !src.__bhSpied) {
+    const orig = src.setData.bind(src)
+    src.setData = (d, w) => {
+      src.__bhSpyCount = (src.__bhSpyCount ?? 0) + 1
+      return orig(d, w)
+    }
+    src.__bhSpied = true
+  }
+  if (src) src.__bhSpyCount = 0
+  $data.userLayers = [
+    { id: 'user-fill', type: 'fill', source: 'user', paint: { 'fill-color': '#16a34a', 'fill-opacity': 0.5 } },
+  ]
+}
+
+// F8: a spec-less source ('pending', a not-yet-loaded <Source :spec>) plus a valid
+// source and layer AFTER it in the same handler. Runs LAST in the spec (React may
+// unmount the demo on the throw).
+const badSource = () => {
+  $data.userSources = [
+    ...$data.userSources,
+    { id: 'pending', spec: undefined },
+    {
+      id: 'late',
+      spec: {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [-77, 37.5] } }],
+        },
+      },
+    },
+  ]
+  $data.userLayers = [
+    ...$data.userLayers,
+    { id: 'late-pts', type: 'circle', source: 'late', paint: { 'circle-radius': 8, 'circle-color': '#dc2626' } },
+  ]
+}
+
+// ── overlay probes (F7) ──
+const reopenPopups = () => { $data.popups = $data.popups.map((p) => ({ ...p })) }
+const touchMarkers = () => { $data.markers = $data.markers.map((m) => ({ ...m })) }
+const reconfigureMarker = () => {
+  $data.markers = $data.markers.map((m) => ({ ...m, anchor: 'bottom', offset: [0, -6], draggable: false }))
+}
+
+// ── expose-verb battery: all 15 $expose verbs, animation-free ──
+const runVerbs = () => {
+  let ok = 0
+  const failed = []
+  const check = (name, fn) => {
+    try {
+      if (fn()) { ok = ok + 1 } else { failed.push(name) }
+    } catch (e) {
+      failed.push(name + ':' + String(e?.message ?? e).slice(0, 40))
+    }
+  }
+  const near = (a, b) => Math.abs(a - b) < 1e-6
+  const h = $refs.map
+  // queryRenderedFeatures FIRST, before any camera verb moves the polygon off-centre.
+  check('queryRenderedFeatures', () => {
+    const p = h?.project?.([-77, 37.5])
+    const hits = h?.queryRenderedFeatures?.(p, { layers: ['user-fill'] })
+    return Array.isArray(hits) && hits.length >= 1
+  })
+  check('getMap', () => !!h?.getMap?.())
+  check('getCenter', () => { const c = h?.getCenter?.(); return Array.isArray(c) && c.length === 2 })
+  check('getZoom', () => typeof h?.getZoom?.() === 'number')
+  check('project', () => { const p = h?.project?.([-77, 38]); return !!p && typeof p.x === 'number' && typeof p.y === 'number' })
+  check('unproject', () => {
+    const p = h?.project?.([-77, 38])
+    const u = h?.unproject?.(p)
+    return !!u && near(u.lng, -77) && near(u.lat, 38)
+  })
+  check('getBounds', () => {
+    const b = h?.getBounds?.()
+    const c = h?.getCenter?.()
+    return !!b && b.contains(c)
+  })
+  check('jumpTo', () => {
+    h?.jumpTo?.({ center: [-77, 38], zoom: 5 })
+    const c = h?.getCenter?.()
+    return near(c[0], -77) && near(c[1], 38) && near(h?.getZoom?.(), 5)
+  })
+  check('easeTo', () => {
+    h?.easeTo?.({ center: [-76, 37], zoom: 6, duration: 0 })
+    const c = h?.getCenter?.()
+    return near(c[0], -76) && near(c[1], 37) && near(h?.getZoom?.(), 6)
+  })
+  check('flyTo', () => {
+    h?.flyTo?.({ center: [-77, 38], zoom: 5, duration: 0, animate: false })
+    const c = h?.getCenter?.()
+    return near(c[0], -77) && near(c[1], 38) && near(h?.getZoom?.(), 5)
+  })
+  check('zoomIn', () => {
+    const z0 = h?.getZoom?.()
+    h?.zoomIn?.({ duration: 0 })
+    return near(h?.getZoom?.(), z0 + 1)
+  })
+  check('zoomOut', () => {
+    const z0 = h?.getZoom?.()
+    h?.zoomOut?.({ duration: 0 })
+    return near(h?.getZoom?.(), z0 - 1)
+  })
+  check('panBy', () => {
+    const c0 = h?.getCenter?.()
+    h?.panBy?.([60, 0], { duration: 0 })
+    const c1 = h?.getCenter?.()
+    return c1[0] !== c0[0]
+  })
+  check('resize', () => { h?.resize?.(); return true })
+  check('fitBounds', () => {
+    h?.fitBounds?.([[-80, 35], [-74, 40]], { duration: 0, padding: 20 })
+    const c = h?.getCenter?.()
+    return near(c[0], -77) && h?.getZoom?.() > 3
+  })
+  $data.verbsOk = String(ok)
+  $data.verbsFail = failed.join('|')
+}
+</script>
+
+<template>
+<div class="maplibre-behavior-demo">
+  <h3>MapLibre — behaviour probes</h3>
+
+  <div class="bh-map-wrap" style="height: 440px">
+    <MapLibre
+      ref="map"
+      r-model:center="$data.center"
+      r-model:zoom="$data.zoom"
+      r-model:bearing="$data.bearing"
+      r-model:pitch="$data.pitch"
+      :bounds="BOUNDS"
+      :fit-bounds-options="FIT_OPTS"
+      :max-zoom="8"
+      :map-style="$data.styleKey === 'a' ? STYLE_A : STYLE_B"
+      :sources="$data.userSources"
+      :layers="$data.userLayers"
+      :interactive-layer-ids="INTERACTIVE"
+      :controls="CONTROLS"
+      :options="OPTS"
+      :markers="$data.markers"
+      :popups="$data.popups"
+      @load="onLoad"
+      @idle="onIdle"
+      @styledata="onStyledata"
+      @sourcedata="onSourcedata"
+      @moveend="onMoveend"
+      @zoomend="onZoomend"
+      @error="onError"
+      @map-click="onMapClick"
+      @map-dblclick="onMapDblclick"
+      @map-contextmenu="onMapContextmenu"
+      @map-mouseenter="onMapEnter"
+      @map-mouseleave="onMapLeave"
+      @map-dragstart="onMapDragstart"
+      @map-drag="onMapDrag"
+      @map-dragend="onMapDragend"
+      @popup-close="onPopupClose"
+      @marker-dragend="onMarkerDragend"
+    >
+      <template #marker="{ marker }">
+        <div class="bh-pin" data-testid="bh-pin">{{ marker.label }}</div>
+      </template>
+      <template #popup="{ popup }">
+        <div class="bh-popup-body" data-testid="bh-popup-body">{{ popup.label }}</div>
+      </template>
+    </MapLibre>
+  </div>
+
+  <div class="bh-buttons">
+    <button type="button" data-testid="bh-set-camera" @click="setCamera">set-camera</button>
+    <button type="button" data-testid="bh-set-camera-b" @click="setCameraB">set-camera-b</button>
+    <button type="button" data-testid="bh-set-zoom-over" @click="setZoomOver">set-zoom-over</button>
+    <button type="button" data-testid="bh-fly" @click="fly">fly</button>
+    <button type="button" data-testid="bh-set-bearing-pitch" @click="setBearingPitch">set-bearing-pitch</button>
+    <button type="button" data-testid="bh-handle-bearing-pitch" @click="handleBearingPitch">handle-bearing-pitch</button>
+    <button type="button" data-testid="bh-read-live" @click="readLive">read-live</button>
+    <button type="button" data-testid="bh-swap-style" @click="swapStyle">swap-style</button>
+    <button type="button" data-testid="bh-check-layers" @click="checkLayers">check-layers</button>
+    <button type="button" data-testid="bh-update-data" @click="updateData">update-data</button>
+    <button type="button" data-testid="bh-update-data-loading" @click="updateDataLoading">update-data-loading</button>
+    <button type="button" data-testid="bh-update-data-chain" @click="updateDataChain">update-data-chain</button>
+    <button type="button" data-testid="bh-arm-spy-and-repaint" @click="armSpyAndRepaint">arm-spy-and-repaint</button>
+    <button type="button" data-testid="bh-bad-source" @click="badSource">bad-source</button>
+    <button type="button" data-testid="bh-reopen-popups" @click="reopenPopups">reopen-popups</button>
+    <button type="button" data-testid="bh-touch-markers" @click="touchMarkers">touch-markers</button>
+    <button type="button" data-testid="bh-reconfigure-marker" @click="reconfigureMarker">reconfigure-marker</button>
+    <button type="button" data-testid="bh-run-verbs" @click="runVerbs">run-verbs</button>
+  </div>
+
+  <div class="bh-readouts">
+    <span>center-lng <b data-testid="bh-center-lng">{{ $data.center[0] }}</b></span>
+    <span>center-lat <b data-testid="bh-center-lat">{{ $data.center[1] }}</b></span>
+    <span>zoom <b data-testid="bh-zoom">{{ $data.zoom }}</b></span>
+    <span>bearing <b data-testid="bh-bearing">{{ $data.bearing }}</b></span>
+    <span>pitch <b data-testid="bh-pitch">{{ $data.pitch }}</b></span>
+    <span>live-lng <b data-testid="bh-live-lng">{{ $data.liveLng }}</b></span>
+    <span>live-lat <b data-testid="bh-live-lat">{{ $data.liveLat }}</b></span>
+    <span>live-zoom <b data-testid="bh-live-zoom">{{ $data.liveZoom }}</b></span>
+    <span>live-bearing <b data-testid="bh-live-bearing">{{ $data.liveBearing }}</b></span>
+    <span>live-pitch <b data-testid="bh-live-pitch">{{ $data.livePitch }}</b></span>
+    <span>live-dragrotate <b data-testid="bh-live-dragrotate">{{ $data.liveDragRotate }}</b></span>
+    <span>has-user-source <b data-testid="bh-has-user-source">{{ $data.hasUserSource }}</b></span>
+    <span>has-user-layer <b data-testid="bh-has-user-layer">{{ $data.hasUserLayer }}</b></span>
+    <span>has-late-layer <b data-testid="bh-has-late-layer">{{ $data.hasLateLayer }}</b></span>
+    <span>has-base-a <b data-testid="bh-has-base-a">{{ $data.hasBaseA }}</b></span>
+    <span>has-base-b <b data-testid="bh-has-base-b">{{ $data.hasBaseB }}</b></span>
+    <span>data-version <b data-testid="bh-data-version">{{ $data.dataVersion }}</b></span>
+    <span>spy-count <b data-testid="bh-spy-count">{{ $data.spyCount }}</b></span>
+    <span>ev-load <b data-testid="bh-ev-load">{{ $data.evLoad }}</b></span>
+    <span>ev-idle <b data-testid="bh-ev-idle">{{ $data.evIdle }}</b></span>
+    <span>ev-styledata <b data-testid="bh-ev-styledata">{{ $data.evStyledata }}</b></span>
+    <span>ev-sourcedata <b data-testid="bh-ev-sourcedata">{{ $data.evSourcedata }}</b></span>
+    <span>ev-moveend <b data-testid="bh-ev-moveend">{{ $data.evMoveend }}</b></span>
+    <span>ev-zoomend <b data-testid="bh-ev-zoomend">{{ $data.evZoomend }}</b></span>
+    <span>ev-mapclick <b data-testid="bh-ev-mapclick">{{ $data.evClick }}</b></span>
+    <span>ev-mapdblclick <b data-testid="bh-ev-mapdblclick">{{ $data.evDblclick }}</b></span>
+    <span>ev-mapcontextmenu <b data-testid="bh-ev-mapcontextmenu">{{ $data.evContextmenu }}</b></span>
+    <span>ev-mapmouseenter <b data-testid="bh-ev-mapmouseenter">{{ $data.evEnter }}</b></span>
+    <span>ev-mapmouseleave <b data-testid="bh-ev-mapmouseleave">{{ $data.evLeave }}</b></span>
+    <span>ev-mapdragstart <b data-testid="bh-ev-mapdragstart">{{ $data.evDragstart }}</b></span>
+    <span>ev-mapdrag <b data-testid="bh-ev-mapdrag">{{ $data.evDrag }}</b></span>
+    <span>ev-mapdragend <b data-testid="bh-ev-mapdragend">{{ $data.evDragend }}</b></span>
+    <span>ev-popupclose <b data-testid="bh-ev-popupclose">{{ $data.evPopupClose }}</b></span>
+    <span>ev-markerdragend <b data-testid="bh-ev-markerdragend">{{ $data.evMarkerDragend }}</b></span>
+    <span>ev-error <b data-testid="bh-ev-error">{{ $data.evError }}</b></span>
+    <span>mapclick-features <b data-testid="bh-mapclick-features">{{ $data.clickFeatures }}</b></span>
+    <span>popupclose-id <b data-testid="bh-popupclose-id">{{ $data.popupCloseId }}</b></span>
+    <span>markerdrag-lng <b data-testid="bh-markerdrag-lng">{{ $data.markerDragLng }}</b></span>
+    <span>last-error <b data-testid="bh-last-error">{{ $data.lastError }}</b></span>
+    <span>verbs-ok <b data-testid="bh-verbs-ok">{{ $data.verbsOk }}</b></span>
+    <span>verbs-fail <b data-testid="bh-verbs-fail">{{ $data.verbsFail }}</b></span>
+  </div>
+</div>
+</template>
+
+<style>
+.maplibre-behavior-demo {
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #1a1a1a;
+  padding: 1rem;
+  max-width: 960px;
+}
+.maplibre-behavior-demo h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.bh-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.5rem 0;
+}
+.bh-buttons button {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: white;
+  border-radius: 4px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
+}
+.bh-readouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+}
+.bh-readouts b { font-variant-numeric: tabular-nums; }
+:root {
+  /* Engine-DOM escape hatch — the #marker / #popup chrome teleports into the MapLibre
+     marker/popup elements (inside <rozie-map-libre>'s shadow root on Lit). */
+  .rozie-maplibre .bh-pin {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #7c3aed;
+    color: white;
+    border-radius: 50%;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border: 2px solid white;
+  }
+  .rozie-maplibre .bh-popup-body {
+    padding: 2px 6px;
+    font-size: 0.75rem;
+  }
+}
+</style>
+
+</rozie>

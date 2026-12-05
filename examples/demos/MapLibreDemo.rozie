@@ -52,6 +52,7 @@
   clickCalls: 0,
   mapClickHits: 0,
   mapClickLng: '',
+  liveZoom: '',
 }
 </data>
 
@@ -86,9 +87,6 @@ const OFFLINE_STYLE = {
 // wrapper's $watch → easeTo, then the camera echoes back into the readout.
 const zoomIn = () => { $data.zoom = Math.min($data.zoom + 1, 18) }
 
-// The custom-control slot button drives the $expose handle (grabbed via
-// ref="map"). On the 5 ref-resolving targets it calls through; Angular's
-// component ref is the host element, so the optional chain no-ops.
 // Pointer-emit probe. onClickProbe is bound to the NATIVE-named `click` on the
 // <MapLibre> host: it counts every call, and separately counts calls whose
 // argument carried the map payload (a non-null lngLat) — that must stay 0.
@@ -107,6 +105,12 @@ const onMapClickProbe = (arg) => {
   }
 }
 
+// Read the LIVE map zoom through the $expose handle (quick 261205-9ly): the camera
+// check asserts the engine itself moved, not just the bound readout.
+const readLiveZoom = () => { $data.liveZoom = String($refs.map?.getZoom?.() ?? 'nohandle') }
+
+// The custom-control slot button drives the $expose handle (grabbed via ref="map")
+// — a flyTo whose moveend echoes back into the bound zoom readout.
 const controlZoomIn = () => { $refs.map?.flyTo?.({ zoom: ($refs.map?.getZoom?.() ?? $data.zoom) + 1 }) }
 </script>
 
@@ -117,6 +121,8 @@ const controlZoomIn = () => { $refs.map?.flyTo?.({ zoom: ($refs.map?.getZoom?.()
   <div class="controls">
     <button type="button" data-testid="zoom-in" @click="zoomIn">Zoom in</button>
     <span class="readout" data-testid="readout-zoom">{{ $data.zoom }}</span>
+    <button type="button" data-testid="read-live-zoom" @click="readLiveZoom">Read live zoom</button>
+    <span class="readout" data-testid="readout-live-zoom">{{ $data.liveZoom }}</span>
     <span class="readout" data-testid="readout-click-calls">{{ $data.clickCalls }}</span>
     <span class="readout" data-testid="readout-click-payload">{{ $data.clickPayloadHits }}</span>
     <span class="readout" data-testid="readout-mapclick">{{ $data.mapClickHits }}</span>

@@ -350,6 +350,12 @@ export const EXAMPLES = [
   // targets but NOT a matrix.spec.ts screenshot cell. The existing config-array
   // 'MapLibre'/'MapLibreScreenshot' cells stay byte-identical (D-5).
   'MapLibreDeclarative',
+  // Quick 261205-9ly (pre-debut audit F14) — MapLibreBehavior is the focused
+  // behavioural probe demo (loader → MapLibreBehaviorDemo.rozie): bounds + four
+  // r-models, style swap, user sources/layers, popups, a draggable marker, event
+  // counters and the 15-verb expose battery. Behavioural-only, NO pixel baseline
+  // (maplibre-map.spec.ts `maplibre-behavior` cells + maplibre-strictmode.spec.ts).
+  'MapLibreBehavior',
   // Cropper (Cropper.js v1) — the image-cropper image+overlay cells. Cropper is
   // the BEHAVIORAL cell (loader → examples/demos/CropperDemo.rozie, which imports
   // ../../packages/ui/cropper/src/Cropper.rozie). It binds r-model:data (the crop
@@ -1685,6 +1691,8 @@ export const LIT_TAGS: Record<Example, string> = {
   // Phase 37 — the lit entry appends '-demo' → tag
   // 'rozie-map-libre-declarative-demo' = kebab of MapLibreDeclarativeDemo.
   MapLibreDeclarative: 'rozie-map-libre-declarative',
+  // Quick 261205-9ly — tag 'rozie-map-libre-behavior-demo' = kebab of MapLibreBehaviorDemo.
+  MapLibreBehavior: 'rozie-map-libre-behavior',
   // Cropper — the lit entry appends '-demo' → tags 'rozie-cropper-demo' /
   // 'rozie-cropper-screenshot-demo' = kebab of CropperDemo / CropperScreenshotDemo.
   Cropper: 'rozie-cropper',
@@ -2274,6 +2282,8 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   // in <script>, and passes center/zoom as static attrs (not r-model). No parent
   // props needed.
   MapLibreDeclarative: {},
+  // Quick 261205-9ly — MapLibreBehaviorDemo is self-contained (all state in <data>).
+  MapLibreBehavior: {},
   // Cropper — both demos are self-contained: CropperDemo seeds box:undefined in
   // <data> and the SVG data URL + SAMPLE in <script>; CropperScreenshotDemo
   // hardcodes the SVG data URL + FIXED_BOX in <script>. No parent props needed.
