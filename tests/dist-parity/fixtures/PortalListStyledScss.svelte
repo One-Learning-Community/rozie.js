@@ -2,7 +2,7 @@
 import { applyListeners } from '@rozie/runtime-svelte';
 
 import type { Snippet } from 'svelte';
-import { mount, unmount } from 'svelte';
+import { getAllContexts, mount, unmount } from 'svelte';
 import PortalHost from '@rozie/runtime-svelte/PortalHost.svelte';
 import { onMount } from 'svelte';
 
@@ -25,6 +25,8 @@ const item = $derived(__itemProp ?? snippets?.item);
 
 let __rozieRoot = $state<HTMLElement | undefined>(undefined);
 
+// Portal context: every context visible to the wrapper, passed to each mount().
+const __roziePortalContexts = getAllContexts();
 const portalInstances = new Set<Record<string, unknown>>();
 const portals = {
   item: (container: HTMLElement, scope: { item: unknown }): (() => void) => {
@@ -34,6 +36,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: item, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {

@@ -9,7 +9,7 @@ export interface TipTapErrorPayload {
 import { rozieDisplay } from '@rozie/runtime-svelte';
 
 import type { Snippet } from 'svelte';
-import { mount, unmount } from 'svelte';
+import { getAllContexts, mount, unmount } from 'svelte';
 import PortalHost from '@rozie/runtime-svelte/PortalHost.svelte';
 import PortalHostReactive from '@rozie/runtime-svelte/PortalHostReactive.svelte';
 import { onMount, untrack } from 'svelte';
@@ -164,6 +164,8 @@ interface ReactivePortalHandle {
   update(scope: unknown): void;
   dispose(): void;
 }
+// Portal context: every context visible to the wrapper, passed to each mount().
+const __roziePortalContexts = getAllContexts();
 const portalInstances = new Set<Record<string, unknown>>();
 const portals = {
   toolbar: (container: HTMLElement, scope: { editor: unknown }): (() => void) => {
@@ -173,6 +175,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: toolbar, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -187,6 +190,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: bubbleMenu, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -201,6 +205,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: floatingMenu, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -215,6 +220,7 @@ const portals = {
     const inst = mount(PortalHostReactive, {
       target: container,
       props: { snippet: linkEditor, initialScope: scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return {
@@ -234,6 +240,7 @@ const portals = {
     const inst = mount(PortalHostReactive, {
       target: container,
       props: { snippet: nodeView, initialScope: scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return {

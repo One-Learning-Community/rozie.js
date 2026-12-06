@@ -19,6 +19,14 @@
  * runtime package) is the ~10-LOC shim that wraps any Snippet for imperative
  * mounting into a foreign DOM container.
  *
+ * Context (Quick 261205-m0z, D-11): `mount()` inherits the component context that is CURRENT
+ * when it is called. A portal called while the wrapper is still initialising (`onMount`)
+ * happened to see the ancestors' contexts; one called later from an engine event, a timer or
+ * after an `await` (no component context) lost them, so an `$inject` / `getContext` inside
+ * the portal content found nothing. The wrapper therefore captures every context visible to
+ * it once at init (`getAllContexts()`) and passes the map as `mount`'s `context` option, so
+ * portal content reads every context above the wrapper whenever the engine calls it.
+ *
  * V1 reactivity constraint (REQ-5): portal slots are NOT reactive after mount.
  */
 import type { IRComponent, SlotDecl } from '@rozie/core';
@@ -73,6 +81,7 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string, ir: IRComponent): st
     `    const inst = mount(PortalHost, {\n` +
     `      target: container,\n` +
     `      props: { snippet: ${mergeName}, scope },\n` +
+    `      context: __roziePortalContexts,\n` +
     `    });\n` +
     `    portalInstances.add(inst as Record<string, unknown>);\n` +
     `    return () => {\n` +
@@ -105,6 +114,7 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string, ir: IRCompon
     `    const inst = mount(PortalHostReactive, {\n` +
     `      target: container,\n` +
     `      props: { snippet: ${mergeName}, initialScope: scope },\n` +
+    `      context: __roziePortalContexts,\n` +
     `    });\n` +
     `    portalInstances.add(inst as Record<string, unknown>);\n` +
     `    return {\n` +
@@ -139,6 +149,8 @@ export function emitPortals(ir: IRComponent, scopeHash: string = ''): PortalsEmi
   const hasNonReactive = portals.some((s) => s.isReactive !== true);
   const lines = [
     ...(hasReactive ? [REACTIVE_HANDLE_INTERFACE_SVELTE] : []),
+    '// Portal context: every context visible to the wrapper, passed to each mount().',
+    'const __roziePortalContexts = getAllContexts();',
     'const portalInstances = new Set<Record<string, unknown>>();',
     `const portals = {\n${methodLines}\n};`,
     '$effect(() => () => {',

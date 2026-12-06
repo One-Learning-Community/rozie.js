@@ -2,7 +2,7 @@
 import { applyListeners, rozieAttr, rozieDisplay } from '@rozie/runtime-svelte';
 
 import type { Snippet } from 'svelte';
-import { mount, unmount } from 'svelte';
+import { getAllContexts, mount, unmount } from 'svelte';
 import PortalHostReactive from '@rozie/runtime-svelte/PortalHostReactive.svelte';
 import { onMount, setContext, untrack } from 'svelte';
 
@@ -175,6 +175,8 @@ interface ReactivePortalHandle {
   update(scope: unknown): void;
   dispose(): void;
 }
+// Portal context: every context visible to the wrapper, passed to each mount().
+const __roziePortalContexts = getAllContexts();
 const portalInstances = new Set<Record<string, unknown>>();
 const portals = {
   node: (container: HTMLElement, scope: { node: unknown; selected: unknown; emit: unknown }): ReactivePortalHandle => {
@@ -184,6 +186,7 @@ const portals = {
     const inst = mount(PortalHostReactive, {
       target: container,
       props: { snippet: node$$slot, initialScope: scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return {
@@ -203,6 +206,7 @@ const portals = {
     const inst = mount(PortalHostReactive, {
       target: container,
       props: { snippet: toolbar, initialScope: scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return {

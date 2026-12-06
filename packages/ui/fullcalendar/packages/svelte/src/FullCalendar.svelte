@@ -80,7 +80,7 @@ export type { Calendar } from '@fullcalendar/core';
 </script>
 <script lang="ts">
 import type { Snippet } from 'svelte';
-import { mount, unmount } from 'svelte';
+import { getAllContexts, mount, unmount } from 'svelte';
 import PortalHost from '@rozie/runtime-svelte/PortalHost.svelte';
 import { onMount, untrack } from 'svelte';
 
@@ -222,6 +222,8 @@ const noEventsContent = $derived(__noEventsContentProp ?? snippets?.noEventsCont
 
 let __rozieRoot = $state<HTMLElement | undefined>(undefined);
 
+// Portal context: every context visible to the wrapper, passed to each mount().
+const __roziePortalContexts = getAllContexts();
 const portalInstances = new Set<Record<string, unknown>>();
 const portals = {
   event: (container: HTMLElement, scope: { arg: EventContentArg }): (() => void) => {
@@ -231,6 +233,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: event, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -245,6 +248,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: dayCell, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -259,6 +263,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: dayHeader, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -273,6 +278,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: slotLabel, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -287,6 +293,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: weekNumber, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -301,6 +308,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: nowIndicatorContent, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -315,6 +323,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: moreLink, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -329,6 +338,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: allDayContent, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -343,6 +353,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: slotLaneContent, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {
@@ -357,6 +368,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: noEventsContent, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {

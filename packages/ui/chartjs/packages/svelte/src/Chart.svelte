@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { Snippet } from 'svelte';
-import { mount, unmount } from 'svelte';
+import { getAllContexts, mount, unmount } from 'svelte';
 import PortalHost from '@rozie/runtime-svelte/PortalHost.svelte';
 import { onMount, untrack } from 'svelte';
 
@@ -91,6 +91,8 @@ const tooltip = $derived(__tooltipProp ?? snippets?.tooltip);
 
 let canvasEl = $state<HTMLElement | undefined>(undefined);
 
+// Portal context: every context visible to the wrapper, passed to each mount().
+const __roziePortalContexts = getAllContexts();
 const portalInstances = new Set<Record<string, unknown>>();
 const portals = {
   tooltip: (container: HTMLElement, scope: { model: unknown }): (() => void) => {
@@ -100,6 +102,7 @@ const portals = {
     const inst = mount(PortalHost, {
       target: container,
       props: { snippet: tooltip, scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return () => {

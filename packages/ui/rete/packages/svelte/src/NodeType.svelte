@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { Snippet } from 'svelte';
-import { mount, unmount } from 'svelte';
+import { getAllContexts, mount, unmount } from 'svelte';
 import PortalHostReactive from '@rozie/runtime-svelte/PortalHostReactive.svelte';
 import { getContext, onMount, setContext, untrack } from 'svelte';
 
@@ -71,6 +71,8 @@ interface ReactivePortalHandle {
   update(scope: unknown): void;
   dispose(): void;
 }
+// Portal context: every context visible to the wrapper, passed to each mount().
+const __roziePortalContexts = getAllContexts();
 const portalInstances = new Set<Record<string, unknown>>();
 const portals = {
   body: (container: HTMLElement, scope: { node: unknown; selected: unknown; emit: unknown }): ReactivePortalHandle => {
@@ -80,6 +82,7 @@ const portals = {
     const inst = mount(PortalHostReactive, {
       target: container,
       props: { snippet: body, initialScope: scope },
+      context: __roziePortalContexts,
     });
     portalInstances.add(inst as Record<string, unknown>);
     return {
@@ -238,6 +241,11 @@ onMount(() => {
       }
       bodyHandles.clear();
     }
+    // Reset the idempotency latch: the registration this mount made is gone (unregisterType
+    // below), so a REPLAYED mount (React StrictMode's dev double-invoke, a Lit disconnect /
+    // reconnect) must register again. Without this the replay saw `registered === true`,
+    // skipped registerType, and the type's #body portal was never projected.
+    registered = false;
     if (cv) cv.unregisterType(type);
   };
 });

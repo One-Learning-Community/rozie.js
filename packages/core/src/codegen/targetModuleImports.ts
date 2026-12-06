@@ -310,8 +310,8 @@ export const SVELTE_RUNTIME_IMPORTS = [
   'rozieStyle',
 ] as const;
 
-/** Portal-slot primitive (Spike 003) — `mount`/`unmount` plus the host components. */
-export const SVELTE_PORTAL_MOUNT_IMPORT = "import { mount, unmount } from 'svelte';";
+/** Portal-slot primitive (Spike 003) — `mount`/`unmount` plus the host components; `getAllContexts` (D-11) carries the wrapper's contexts into each mount. */
+export const SVELTE_PORTAL_MOUNT_IMPORT = "import { getAllContexts, mount, unmount } from 'svelte';";
 export const SVELTE_PORTAL_HOST_IMPORT =
   "import PortalHost from '@rozie/runtime-svelte/PortalHost.svelte';";
 export const SVELTE_PORTAL_HOST_REACTIVE_IMPORT =

@@ -210,6 +210,18 @@ describe('emitPortals — Svelte', () => {
     expect(result.extraImports).not.toContain('PortalHostReactive');
   });
 
+  // ── Quick 261205-m0z (D-11) — portal content reads the wrapper's context ───
+  it('every mount() carries the contexts the wrapper captured at init', () => {
+    const ir = buildMinimalIR({
+      slots: [portalSlot('item', ['item']), reactivePortalSlot('rv', ['x'])],
+    });
+    const result = emitPortals(ir);
+    expect(result.setupLines).toContain('const __roziePortalContexts = getAllContexts();');
+    // Both the mount-once and the reactive mount pass the captured map.
+    expect(result.setupLines.match(/context: __roziePortalContexts,/g)?.length).toBe(2);
+    expect(result.extraImports).toContain("import { getAllContexts, mount, unmount } from 'svelte';");
+  });
+
   // ── Phase 37 — $portals.default (DEFAULT portal slot) ─────────────────────
   it('DEFAULT portal slot → closure key `default`, snippet sources `children`', () => {
     const ir = buildMinimalIR({ slots: [portalSlot('', ['id', 'label'])] });
