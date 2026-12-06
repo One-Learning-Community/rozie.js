@@ -140,7 +140,8 @@ describe('emitPortals — Vue', () => {
     expect(result.setupLines).toContain('nodeView: (container');
     expect(result.setupLines).toContain('ReactivePortalHandle => {');
     expect(result.setupLines).toContain('const renderScope = (s: unknown): void =>');
-    expect(result.setupLines).toContain('render(h(Fragment, null, slotFn(s)), container)');
+    expect(result.setupLines).toContain('__rozieRenderPortal(container, slotFn(s))');
+    expect(result.setupLines).not.toContain('render(h(Fragment, null, slotFn(s)), container)');
     expect(result.setupLines).toContain('update: (s: unknown): void => renderScope(s)');
     expect(result.setupLines).toContain('dispose: (): void => {');
   });
@@ -151,8 +152,29 @@ describe('emitPortals — Vue', () => {
     expect(result.setupLines).not.toContain('ReactivePortalHandle');
     expect(result.setupLines).not.toContain('renderScope');
     expect(result.setupLines).toContain('): (() => void) => {');
-    expect(result.setupLines).toContain('const vnode = h(Fragment, null, slotFn(scope));');
+    expect(result.setupLines).toContain('__rozieRenderPortal(container, slotFn(scope));');
+    expect(result.setupLines).not.toContain('const vnode = h(Fragment, null, slotFn(scope));');
     expect(result.setupLines).toContain('return () => {');
+  });
+
+  // ── Quick 261205-m0z (D-11) — portal content reads the wrapper's context ───
+  it('every portal mounts through the context bridge: wrapper app context + provides, read at call time', () => {
+    const imports = new VueImportCollector();
+    const result = emitPortals(buildMinimalIR({ slots: [portalSlot('item', ['item'])] }), imports);
+    const code = result.setupLines;
+    // The instance is captured at setup; `provides` is read per call (a provide() in the
+    // wrapper's setup creates the instance's own object lazily).
+    expect(code).toContain('const __roziePortalVm = getCurrentInstance()');
+    expect(code).toMatch(/vnode\.appContext = \{ \.\.\.__roziePortalVm\.appContext, provides: __roziePortalVm\.provides \}/);
+    // The bridge is a component so the slot's children get a real parent (`parent.provides`).
+    expect(code).toContain('const __roziePortalBridge = Object.assign(');
+    expect(code).toContain("{ props: ['nodes'] }");
+    // The render stays imperative and synchronous: no Teleport.
+    expect(code).toContain('render(vnode, container);');
+    expect(code).not.toContain('Teleport');
+    // The bare `render(vnode-without-context, container)` mount is gone.
+    expect(code.match(/render\(/g)?.length).toBe(3); // render(vnode..) + two render(null, ...) teardowns
+    expect(imports.has('getCurrentInstance')).toBe(true);
   });
 
   // ── Phase 37 — $portals.default (DEFAULT portal slot) ─────────────────────

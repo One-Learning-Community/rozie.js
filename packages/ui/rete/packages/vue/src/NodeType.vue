@@ -10,7 +10,7 @@
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false });
 
-import { Fragment, h, inject, onBeforeUnmount, onMounted, onUpdated, provide, render, useSlots, watch } from 'vue';
+import { Fragment, getCurrentInstance, h, inject, onBeforeUnmount, onMounted, onUpdated, provide, render, useSlots, watch } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -69,6 +69,22 @@ interface ReactivePortalHandle {
   update(scope: unknown): void;
   dispose(): void;
 }
+// Portal context bridge: render slot content under the wrapper's app context + provides.
+const __roziePortalVm = getCurrentInstance() as unknown as {
+  appContext: Record<string, unknown>;
+  provides: Record<string | symbol, unknown>;
+} | null;
+const __roziePortalBridge = Object.assign(
+  (p: { nodes: unknown }) => h(Fragment, null, p.nodes as never),
+  { props: ['nodes'] },
+);
+const __rozieRenderPortal = (container: HTMLElement, nodes: unknown): void => {
+  const vnode = h(__roziePortalBridge as never, { nodes });
+  if (__roziePortalVm) {
+    vnode.appContext = { ...__roziePortalVm.appContext, provides: __roziePortalVm.provides } as never;
+  }
+  render(vnode, container);
+};
 const portalContainers = new Set<HTMLElement>();
 const portals = {
   body: (container: HTMLElement, scope: { node: unknown; selected: unknown; emit: unknown }): ReactivePortalHandle => {
@@ -79,7 +95,7 @@ const portals = {
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-body', '372f9492');
     const renderScope = (s: unknown): void => {
-      render(h(Fragment, null, slotFn(s)), container);
+      __rozieRenderPortal(container, slotFn(s));
     };
     renderScope(scope);
     portalContainers.add(container);
@@ -233,6 +249,11 @@ onMounted(() => {
       }
       bodyHandles.clear();
     }
+    // Reset the idempotency latch: the registration this mount made is gone (unregisterType
+    // below), so a REPLAYED mount (React StrictMode's dev double-invoke, a Lit disconnect /
+    // reconnect) must register again. Without this the replay saw `registered === true`,
+    // skipped registerType, and the type's #body portal was never projected.
+    registered = false;
     if (cv) cv.unregisterType(props.type);
   };
 });

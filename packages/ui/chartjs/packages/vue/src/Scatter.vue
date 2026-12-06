@@ -12,7 +12,7 @@
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false });
 
-import { Fragment, h, onBeforeUnmount, onMounted, ref, render, useSlots, watch } from 'vue';
+import { Fragment, getCurrentInstance, h, onBeforeUnmount, onMounted, ref, render, useSlots, watch } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -80,6 +80,22 @@ const slots = useSlots();
 
 const canvasElRef = ref<HTMLElement>();
 
+// Portal context bridge: render slot content under the wrapper's app context + provides.
+const __roziePortalVm = getCurrentInstance() as unknown as {
+  appContext: Record<string, unknown>;
+  provides: Record<string | symbol, unknown>;
+} | null;
+const __roziePortalBridge = Object.assign(
+  (p: { nodes: unknown }) => h(Fragment, null, p.nodes as never),
+  { props: ['nodes'] },
+);
+const __rozieRenderPortal = (container: HTMLElement, nodes: unknown): void => {
+  const vnode = h(__roziePortalBridge as never, { nodes });
+  if (__roziePortalVm) {
+    vnode.appContext = { ...__roziePortalVm.appContext, provides: __roziePortalVm.provides } as never;
+  }
+  render(vnode, container);
+};
 const portalContainers = new Set<HTMLElement>();
 const portals = {
   tooltip: (container: HTMLElement, scope: { model: unknown }): (() => void) => {
@@ -89,8 +105,7 @@ const portals = {
     // tooltip { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-tooltip', 'e7b1d9e8');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);

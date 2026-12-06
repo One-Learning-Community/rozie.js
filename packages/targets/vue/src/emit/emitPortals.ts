@@ -23,6 +23,18 @@
  * user's engine.destroy() — otherwise we'd unmount Vue trees from already-
  * detached containers.
  *
+ * Context (Quick 261205-m0z, D-11): a vnode mounted with the bare `render(vnode, container)`
+ * has no parent component and the EMPTY app context, so `inject()` in the portal content
+ * found nothing: not the app's `provide`, not a `provide()` of an ancestor of the wrapper,
+ * not a Rozie `$provide`. Every portal therefore mounts through a one-component bridge
+ * (`__roziePortalBridge`) whose root vnode carries the wrapper's app context with `provides`
+ * set to the wrapper instance's own provides chain; the bridge's children inherit it through
+ * Vue's normal `parent.provides` link. `provides` is read at CALL time (a `provide()` in the
+ * wrapper's setup creates the instance's own object lazily, so it can differ from setup
+ * start). The render stays imperative and synchronous (a `<Teleport>` would move it to the
+ * next patch and break the synchronous contract engines rely on), and the slot vnodes are
+ * still built at call time, outside any render effect, exactly as before.
+ *
  * V1 reactivity constraint (REQ-5): portal slots are NOT reactive after mount.
  */
 import type { IRComponent, SlotDecl } from '@rozie/core';
@@ -61,6 +73,31 @@ const REACTIVE_HANDLE_INTERFACE_VUE =
   '  dispose(): void;\n' +
   '}';
 
+/**
+ * The context bridge shared by every portal closure (D-11). `nodes` is the slot's vnode
+ * array, built by the caller at call time; the bridge only renders it as a fragment so the
+ * slot's nodes stay direct children of the engine-owned container. The root vnode gets the
+ * wrapper's app context with the wrapper instance's `provides` chain (read lazily, see the
+ * file header).
+ */
+const PORTAL_BRIDGE_LINES =
+  '// Portal context bridge: render slot content under the wrapper\'s app context + provides.\n' +
+  'const __roziePortalVm = getCurrentInstance() as unknown as {\n' +
+  '  appContext: Record<string, unknown>;\n' +
+  '  provides: Record<string | symbol, unknown>;\n' +
+  '} | null;\n' +
+  'const __roziePortalBridge = Object.assign(\n' +
+  '  (p: { nodes: unknown }) => h(Fragment, null, p.nodes as never),\n' +
+  "  { props: ['nodes'] },\n" +
+  ');\n' +
+  'const __rozieRenderPortal = (container: HTMLElement, nodes: unknown): void => {\n' +
+  '  const vnode = h(__roziePortalBridge as never, { nodes });\n' +
+  '  if (__roziePortalVm) {\n' +
+  '    vnode.appContext = { ...__roziePortalVm.appContext, provides: __roziePortalVm.provides } as never;\n' +
+  '  }\n' +
+  '  render(vnode, container);\n' +
+  '};';
+
 /** Build the per-slot method body for the portals closure. */
 function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
   if (slot.isReactive === true) return buildReactiveSlotMethod(slot, scopeHash);
@@ -83,8 +120,7 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    const slotFn = slots.${slotName};\n` +
     `    if (!slotFn) return () => {};\n` +
     setAttrLine(slotName, scopeHash) +
-    `    const vnode = h(Fragment, null, slotFn(scope));\n` +
-    `    render(vnode, container);\n` +
+    `    __rozieRenderPortal(container, slotFn(scope));\n` +
     `    portalContainers.add(container);\n` +
     `    return () => {\n` +
     `      render(null, container);\n` +
@@ -98,9 +134,10 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
  * Phase 33 / REQ-22 — reactive portal-slot method body.
  *
  * Δ vs mount-once: returns `{ update, dispose }`. The CONTAINER is retained;
- * `update(s)` re-runs `render(h(Fragment, slotFn(s)), container)` — Vue's
- * runtime diffs the new vnode against the container's `_vnode` and patches in
- * place (same-type root keeps DOM identity, no remount). dispose() calls
+ * `update(s)` re-runs `__rozieRenderPortal(container, slotFn(s))` — Vue's
+ * runtime diffs the new bridge vnode against the container's `_vnode` and
+ * patches in place (same-type root keeps DOM identity, no remount; a fresh
+ * `nodes` array is a changed prop, so the bridge re-renders synchronously). dispose() calls
  * `render(null, container)` (mount-once teardown, unchanged). Mirrors spike
  * 007 vue.reactive-portal.ts.
  */
@@ -113,7 +150,7 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    if (!slotFn) return { update() {}, dispose() {} };\n` +
     setAttrLine(slotName, scopeHash) +
     `    const renderScope = (s: unknown): void => {\n` +
-    `      render(h(Fragment, null, slotFn(s)), container);\n` +
+    `      __rozieRenderPortal(container, slotFn(s));\n` +
     `    };\n` +
     `    renderScope(scope);\n` +
     `    portalContainers.add(container);\n` +
@@ -145,6 +182,7 @@ export function emitPortals(
   }
 
   imports.use('Fragment');
+  imports.use('getCurrentInstance');
   imports.use('h');
   imports.use('render');
   // useSlots() is imported + declared by emitScript via the slotsUsed flag.
@@ -154,6 +192,7 @@ export function emitPortals(
   const hasReactive = portals.some((s) => s.isReactive === true);
   const lines = [
     ...(hasReactive ? [REACTIVE_HANDLE_INTERFACE_VUE] : []),
+    PORTAL_BRIDGE_LINES,
     'const portalContainers = new Set<HTMLElement>();',
     `const portals = {\n${methodLines}\n};`,
     'onBeforeUnmount(() => {',

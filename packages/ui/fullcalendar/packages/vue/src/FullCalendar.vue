@@ -233,6 +233,22 @@ const slots = useSlots();
 
 const __rozieRootRef = ref<HTMLElement>();
 
+// Portal context bridge: render slot content under the wrapper's app context + provides.
+const __roziePortalVm = getCurrentInstance() as unknown as {
+  appContext: Record<string, unknown>;
+  provides: Record<string | symbol, unknown>;
+} | null;
+const __roziePortalBridge = Object.assign(
+  (p: { nodes: unknown }) => h(Fragment, null, p.nodes as never),
+  { props: ['nodes'] },
+);
+const __rozieRenderPortal = (container: HTMLElement, nodes: unknown): void => {
+  const vnode = h(__roziePortalBridge as never, { nodes });
+  if (__roziePortalVm) {
+    vnode.appContext = { ...__roziePortalVm.appContext, provides: __roziePortalVm.provides } as never;
+  }
+  render(vnode, container);
+};
 const portalContainers = new Set<HTMLElement>();
 const portals = {
   event: (container: HTMLElement, scope: { arg: EventContentArg }): (() => void) => {
@@ -242,8 +258,7 @@ const portals = {
     // event { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-event', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -257,8 +272,7 @@ const portals = {
     // dayCell { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-dayCell', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -272,8 +286,7 @@ const portals = {
     // dayHeader { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-dayHeader', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -287,8 +300,7 @@ const portals = {
     // slotLabel { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-slotLabel', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -302,8 +314,7 @@ const portals = {
     // weekNumber { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-weekNumber', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -317,8 +328,7 @@ const portals = {
     // nowIndicatorContent { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-nowIndicatorContent', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -332,8 +342,7 @@ const portals = {
     // moreLink { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-moreLink', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -347,8 +356,7 @@ const portals = {
     // allDayContent { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-allDayContent', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -362,8 +370,7 @@ const portals = {
     // slotLaneContent { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-slotLaneContent', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
@@ -377,8 +384,7 @@ const portals = {
     // noEventsContent { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-noEventsContent', '5589629a');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);

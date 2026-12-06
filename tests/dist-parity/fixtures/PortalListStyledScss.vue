@@ -7,7 +7,7 @@
 </template>
 
 <script setup lang="ts">
-import { Fragment, h, onBeforeUnmount, onMounted, ref, render, useSlots } from 'vue';
+import { Fragment, getCurrentInstance, h, onBeforeUnmount, onMounted, ref, render, useSlots } from 'vue';
 
 const props = withDefaults(
   defineProps<{ items?: any[] }>(),
@@ -22,6 +22,22 @@ const slots = useSlots();
 
 const __rozieRootRef = ref<HTMLElement>();
 
+// Portal context bridge: render slot content under the wrapper's app context + provides.
+const __roziePortalVm = getCurrentInstance() as unknown as {
+  appContext: Record<string, unknown>;
+  provides: Record<string | symbol, unknown>;
+} | null;
+const __roziePortalBridge = Object.assign(
+  (p: { nodes: unknown }) => h(Fragment, null, p.nodes as never),
+  { props: ['nodes'] },
+);
+const __rozieRenderPortal = (container: HTMLElement, nodes: unknown): void => {
+  const vnode = h(__roziePortalBridge as never, { nodes });
+  if (__roziePortalVm) {
+    vnode.appContext = { ...__roziePortalVm.appContext, provides: __roziePortalVm.provides } as never;
+  }
+  render(vnode, container);
+};
 const portalContainers = new Set<HTMLElement>();
 const portals = {
   item: (container: HTMLElement, scope: { item: unknown }): (() => void) => {
@@ -31,8 +47,7 @@ const portals = {
     // item { … } selectors from the unscoped <style> block below into
     // the engine-owned subtree.
     container.setAttribute('data-rozie-portal-item', '860cc87e');
-    const vnode = h(Fragment, null, slotFn(scope));
-    render(vnode, container);
+    __rozieRenderPortal(container, slotFn(scope));
     portalContainers.add(container);
     return () => {
       render(null, container);
