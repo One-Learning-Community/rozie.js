@@ -1,6 +1,5 @@
 ---
 "@rozie-ui/lexical-angular": patch
-"@rozie-ui/maplibre-angular": patch
 ---
 
 Regenerated with the Angular compiler fix. The published `.d.ts` now keeps `undefined` and `null` in input, output and model types. The leaves compile without `strictNullChecks`, and TypeScript then printed each inferred field type with `null` and `undefined` erased: an optional input `input<T | undefined>()` was published as `InputSignal<T>`, a `default: null` prop as `InputSignal<T>`, and a two-way prop's bound input as `InputSignal<T>`.
