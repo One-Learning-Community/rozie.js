@@ -61,7 +61,7 @@ import {
 } from './rewrite/collectReactImports.js';
 import { composeSourceMap } from './sourcemap/compose.js';
 import { handleInterfaceName } from '../../../core/src/codegen/generatedTypeNames.js';
-import { REACT_ELEMENT_PORTAL_IMPORT, REACT_FLUSH_SYNC_IMPORT, REACT_NODE_TYPE_IMPORT, REACT_PORTAL_ROOT_IMPORTS } from '../../../core/src/codegen/targetModuleImports.js';
+import { REACT_ELEMENT_PORTAL_IMPORT, REACT_FLUSH_SYNC_IMPORT, REACT_NODE_TYPE_IMPORT, REACT_PORTAL_HOST_IMPORTS } from '../../../core/src/codegen/targetModuleImports.js';
 
 export interface EmitReactOptions {
   filename?: string;
@@ -120,6 +120,8 @@ export function emitReact(ir: IRComponent, opts: EmitReactOptions = {}): EmitRea
   if (opts.filename !== undefined) scriptOpts.filename = opts.filename;
   const {
     hasPortals,
+    portalPrelude,
+    portalHostJsx,
     hookSection,
     userArrowsSection,
     userImports: userScriptImports,
@@ -145,29 +147,27 @@ export function emitReact(ir: IRComponent, opts: EmitReactOptions = {}): EmitRea
     scopeAttr,
   });
 
-  // Portal-slot primitive (Spike 003) — when the script emit synthesized a
-  // portals closure, the shell needs the matching react-dom/client import.
-  // `Root` is type-only so the line uses `type Root` to avoid a runtime
-  // import (the value-side reference is `createRoot`).
-  // The flushSync line lives in 'react-dom' (not 'react-dom/client'); it
-  // forces synchronous portal-tree commits so engine callbacks never see
-  // an unmounted-but-DOM-attached node mid-reconciliation (see emitPortals.ts
-  // for the rationale).
+  // Portal-slot primitive (Spike 003; createPortal host, quick 261205-m0z D-01) — when
+  // the script emit synthesized a portals closure, the shell needs the portal-host
+  // import line: `createPortal` + `flushSync` from 'react-dom' and the aliased `react`
+  // helpers (`_rozieMemo`, `_rozieUseEffect`, `_rozieUseSyncExternalStore`). That line
+  // already brings `createPortal`, so the `r-portal` element teleport's own import is
+  // skipped for such a component (a second `createPortal` binding would not compile).
+  // `useEffect` is imported under its alias there, so the main `react` import omits it
+  // (the file's `useEffect` is the module-scope shim of the portal prelude).
   //
   // command-palette-portal-overlay phase — a SIBLING, independent import:
   // when the template emitted at least one `r-portal` element teleport
   // (`tmpl.hasElementPortal`, `emitPortalElement` in emitTemplateNode.ts),
   // add `import { createPortal } from 'react-dom';`. This is the NATIVE
   // element-subtree teleport construct — orthogonal to (and may coexist
-  // with) the P33 createRoot-into-container slot machinery above.
+  // with) the portal-slot machinery above.
   // An `$expose` handle runs each verb in `flushSync` (see the handle below);
-  // the portal-root imports already bring `flushSync`.
+  // the portal-host import already brings `flushSync`.
   const needsFlushSyncImport = (ir.expose ?? []).length > 0 && !hasPortals;
   const portalImport =
-    (hasPortals
-      ? `${REACT_PORTAL_ROOT_IMPORTS}\n`
-      : '') +
-    (tmpl.hasElementPortal ? `${REACT_ELEMENT_PORTAL_IMPORT}\n` : '') +
+    (hasPortals ? `${REACT_PORTAL_HOST_IMPORTS}\n` : '') +
+    (tmpl.hasElementPortal && !hasPortals ? `${REACT_ELEMENT_PORTAL_IMPORT}\n` : '') +
     (needsFlushSyncImport ? `${REACT_FLUSH_SYNC_IMPORT}\n` : '');
 
   // Plan 04-04: emit <listeners>-block entries (4-class A/B/C/D classifier).
@@ -345,7 +345,7 @@ export function emitReact(ir: IRComponent, opts: EmitReactOptions = {}): EmitRea
   } = buildShell({
     componentName: ir.name,
     propsInterface,
-    reactImports: reactImports.render(),
+    reactImports: reactImports.render(hasPortals ? new Set(['useEffect' as const]) : undefined),
     reactTypeImports,
     portalImport,
     runtimeImports: runtimeImports.render(),
@@ -370,6 +370,8 @@ export function emitReact(ir: IRComponent, opts: EmitReactOptions = {}): EmitRea
     imperativeHandleBlock,
     providerOpen,
     providerClose,
+    portalPrelude,
+    portalHostJsx,
   });
 
   const code = ms.toString();

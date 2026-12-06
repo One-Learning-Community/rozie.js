@@ -1,7 +1,7 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
+import { memo as _rozieMemo, useEffect as _rozieUseEffect, useSyncExternalStore as _rozieUseSyncExternalStore } from 'react';
 import { clsx, rozieContext, useControllableState } from '@rozie/runtime-react';
 import './MapLibre.css';
 import './MapLibre.global.css';
@@ -276,10 +276,83 @@ export interface MapLibreHandle {
   panBy: (offset: PointLike, options?: EaseToOptions) => void;
 }
 
+const _rozieEffectDepthKey = Symbol.for('rozie:react:effect-depth');
+function _rozieEffectDepth(): number {
+  return (globalThis as unknown as Record<symbol, number | undefined>)[_rozieEffectDepthKey] ?? 0;
+}
+function _rozieTracked<T>(fn: () => T): T {
+  const g = globalThis as unknown as Record<symbol, number | undefined>;
+  g[_rozieEffectDepthKey] = _rozieEffectDepth() + 1;
+  try {
+    return fn();
+  } finally {
+    g[_rozieEffectDepthKey] = _rozieEffectDepth() - 1;
+  }
+}
+function useEffect(effect: import('react').EffectCallback, deps?: import('react').DependencyList): void {
+  _rozieUseEffect(() => {
+    const cleanup = _rozieTracked(effect);
+    return typeof cleanup === 'function' ? () => _rozieTracked(cleanup) : cleanup;
+  }, deps);
+}
+
+interface _RoziePortalEntry {
+  readonly key: number;
+  readonly container: Element;
+  readonly content: import('react').ReactNode;
+}
+function _rozieCreatePortalStore() {
+  let entries: readonly _RoziePortalEntry[] = [];
+  let nextKey = 0;
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of [...listeners]) listener();
+  };
+  // Inside a Rozie effect `flushSync` cannot flush (React warns and degrades to the
+  // end of the passive flush), so only notify: the sync-lane render commits at the end
+  // of that flush. Outside, commit before returning so the engine sees the content.
+  const commit = (next: readonly _RoziePortalEntry[]): void => {
+    entries = next;
+    if (_rozieEffectDepth() > 0) notify();
+    else flushSync(notify);
+  };
+  return {
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: (): readonly _RoziePortalEntry[] => entries,
+    add: (container: Element, content: import('react').ReactNode): number => {
+      const key = nextKey++;
+      commit([...entries, { key, container, content }]);
+      return key;
+    },
+    update: (key: number, content: import('react').ReactNode): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.map((e) => (e.key === key ? { key, container: e.container, content } : e)));
+    },
+    remove: (key: number): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.filter((e) => e.key !== key));
+    },
+    clear: (): void => {
+      if (entries.length === 0) return;
+      commit([]);
+    },
+  };
+}
+type _RoziePortalStore = ReturnType<typeof _rozieCreatePortalStore>;
+const _RoziePortalHost = _rozieMemo(function _RoziePortalHost(props: { store: _RoziePortalStore }): JSX.Element {
+  const entries = _rozieUseSyncExternalStore(props.store.subscribe, props.store.getSnapshot, props.store.getSnapshot);
+  return <>{entries.map((entry) => createPortal(entry.content, entry.container, String(entry.key)))}</>;
+});
+
 const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_props: MapLibreProps, ref): JSX.Element {
   const __ctx_maplibre_sources = rozieContext("maplibre:sources");
   const __ctx_maplibre_layers = rozieContext("maplibre:layers");
-  const portalRoots = useRef<Set<Root>>(new Set());
+  const _roziePortalStore = useState(_rozieCreatePortalStore)[0];
   const __defaultFitBoundsOptions = useState(() => (() => ({}))())[0];
   const __defaultMarkers = useState(() => (() => [])())[0];
   const __defaultPopups = useState(() => (() => [])())[0];
@@ -335,18 +408,10 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
       // Cascades the @portal marker { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-marker', 'f1ee1082');
-      const root = createRoot(container);
-      const renderScope = (s: { marker: MapLibreMarkerEntry; index: number }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { marker: MapLibreMarkerEntry; index: number }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { marker: MapLibreMarkerEntry; index: number }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
     popup: (container: HTMLElement, scope: { popup: MapLibrePopupEntry; index: number }): ReactivePortalHandle => {
@@ -356,18 +421,10 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
       // Cascades the @portal popup { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-popup', 'f1ee1082');
-      const root = createRoot(container);
-      const renderScope = (s: { popup: MapLibrePopupEntry; index: number }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { popup: MapLibrePopupEntry; index: number }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { popup: MapLibrePopupEntry; index: number }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
     control: (container: HTMLElement, scope: { map: MapLibreMap }): (() => void) => {
@@ -377,12 +434,9 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
       // Cascades the @portal control { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-control', 'f1ee1082');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
   };
@@ -1535,8 +1589,7 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
       // sources/layers apply from the `style.load` listener above (styleReady gate).
     }
     return () => {
-      for (const root of portalRoots.current) root.unmount();
-  portalRoots.current.clear();
+      _roziePortalStore.clear();
       for (const [, entry] of markerEntries as any) {
         entry.handle.dispose();
         entry.engine.remove();
@@ -1849,6 +1902,7 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
 
 
 
+      <_RoziePortalHost store={_roziePortalStore} />
     </>
     </__ctx_maplibre_layers.Provider>
     </__ctx_maplibre_sources.Provider>

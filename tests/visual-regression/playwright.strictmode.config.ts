@@ -3,7 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Quick 260926 — dedicated Playwright config for tiptap-strictmode.spec.ts (and, since
  * quick 261205-9ly, maplibre-strictmode.spec.ts: the MapLibre hover-listener StrictMode
- * remount proof, audit F5).
+ * remount proof, audit F5; and, since quick 261205-m0z, portal-strictmode.spec.ts: the
+ * React portal host under StrictMode across every portal family, D-01).
  *
  * The main playwright.config.ts serves this package's `vite build` + `preview`
  * output (production-shaped, for pixel comparison) — React's StrictMode
@@ -21,7 +22,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './specs',
-  testMatch: ['tiptap-strictmode.spec.ts', 'maplibre-strictmode.spec.ts'],
+  testMatch: ['tiptap-strictmode.spec.ts', 'maplibre-strictmode.spec.ts', 'portal-strictmode.spec.ts'],
   timeout: 30_000,
   retries: process.env.CI ? 2 : 0,
   use: {

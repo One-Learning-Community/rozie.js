@@ -1,40 +1,73 @@
 /**
- * Portal-slot primitive (Spike 003) — React-target scaffolding.
+ * Portal-slot primitive (Spike 003; reworked on `createPortal` in quick 261205-m0z,
+ * D-01) — React-target scaffolding.
  *
  * Synthesizes the per-target portal-mount machinery for a Rozie wrapper that
- * uses `<slot name="X" portal />`. Four artefacts:
+ * uses `<slot name="X" portal />`. Artefacts:
  *
- *   1. `refDeclLine`           — useRef<Set<Root>> hoisted into the hookSection
- *   2. `rendererRefLines`      — `const _renderXRef = useRef(props.renderX);` plus
+ *   1. `modulePrelude`         — module-scope helpers, emitted once per file: the
+ *                                page-global effect-depth bracket (a `useEffect`
+ *                                shim), the per-instance portal STORE and the
+ *                                `_RoziePortalHost` component (see below)
+ *   2. `refDeclLine`           — `const _roziePortalStore = useState(...)[0];`, the
+ *                                per-instance store, hoisted into the hookSection
+ *   3. `rendererRefLines`      — `const _renderXRef = useRef(props.renderX);` plus
  *                                a re-bind line `_renderXRef.current = props.renderX;`
  *                                per portal-slot, hoisted into the hookSection. These
- *                                lines exist so the mount-phase useEffect can read
- *                                the latest consumer-supplied renderer via
- *                                `_renderXRef.current` without keeping the renderer
- *                                prop in its dep array (closes the FullCalendar
- *                                React VR gap — fresh-arrow consumer renderers
- *                                were triggering useEffect cleanup → setup every
- *                                consumer render, unmounting just-scheduled-but-
- *                                not-yet-committed portal `createRoot()` calls).
- *   3. `closureBlock`          — `const portals = { X: (...) => {...} };` —
- *                                pushed to hookLines (component scope, Quick
- *                                260829-cd4 — NOT inside a mount-phase
- *                                useEffect; see emitScript.ts's
+ *                                lines exist so a portal call can read the latest
+ *                                consumer-supplied renderer via `_renderXRef.current`
+ *                                without keeping the renderer prop in any dep array
+ *                                (closes the FullCalendar React VR gap — fresh-arrow
+ *                                consumer renderers were triggering effect cleanup →
+ *                                setup every consumer render, unmounting
+ *                                just-scheduled portal content).
+ *   4. `closureBlock`          — `const portals = { X: (...) => {...} };` — pushed to
+ *                                hookLines (component scope, Quick 260829-cd4 — NOT
+ *                                inside a mount-phase useEffect; see emitScript.ts's
  *                                `portalsDisposalAttached` comment)
- *   4. `bulkDisposeBlock`      — `for (const root of portalRoots.current) root.unmount();`
- *                                prepended to the FIRST mount-phase useEffect's
- *                                cleanup, or a synthesized dispose-only effect
- *                                when the component has no mount-phase hook
+ *   5. `hostJsx`               — `<_RoziePortalHost store={_roziePortalStore} />`, a
+ *                                sibling of the component's root inside its innermost
+ *                                `$provide` provider (renders no DOM in place)
+ *   6. `bulkDisposeBlock`      — `_roziePortalStore.clear();` prepended to the FIRST
+ *                                mount-phase useEffect's cleanup, or a synthesized
+ *                                dispose-only effect when the component has no
+ *                                mount-phase hook
  *
- * The portal closure wraps React 18's imperative createRoot/render/unmount
- * mount-API in the `$portals.NAME(container, scope) => disposeFn` contract.
- * Per Spike 002 Demo.react.tsx ground truth: dispose is per-cell AND bulk —
- * the engine destroy() in user cleanup must run AFTER portal roots are
- * unmounted, otherwise React unmounts trees from already-detached containers.
+ * HOW A PORTAL RENDERS. The `$portals.NAME(container, scope) => disposeFn` contract
+ * (engine hands over a container it owns, wrapper mounts the consumer's fragment into
+ * it) is implemented as a LIST OF ENTRIES `{ key, container, content }` held in the
+ * per-instance store. `_RoziePortalHost` subscribes to the store through
+ * `useSyncExternalStore` and renders one keyed `createPortal(content, container)` per
+ * entry, FROM THE WRAPPER'S OWN REACT TREE. So portal content sees every context above
+ * the wrapper (the app's providers, routers, stores) and the wrapper's own `$provide`
+ * values, and a React dev / StrictMode session no longer logs a per-item `flushSync`
+ * warning (the old mechanism ran `createRoot(container)` + `flushSync` per item from
+ * inside the wrapper's effects, a separate root that carried no context).
  *
- * V1 reactivity constraint (REQ-5): portal slots are NOT reactive after mount.
- * They re-render only when the wrapper's script re-invokes them via the
- * cellRenderer callback (FullCalendar's render-flow already does this).
+ * The slot content element is built when the portal call runs (`slot(scope)`), and a
+ * reactive `update(scope)` REPLACES the stored element: re-rendering the wrapper never
+ * re-invokes the render prop (mount-once stays mount-once) and an entry whose element
+ * is unchanged bails out by identity. Same-position, same-type nodes keep their DOM
+ * identity on an update, as the old retained root did.
+ *
+ * COMMIT POLICY (timing-neutral). Engine code relies on a synchronous contract: a
+ * portal mounted outside React has its content in the container when the call
+ * returns. The store therefore commits inside `flushSync` — EXCEPT while a Rozie
+ * passive effect body or cleanup is on the stack. There `flushSync` cannot flush (React
+ * logs `flushSync was called from inside a lifecycle method` and degrades to the end of
+ * the passive flush); the store only notifies instead, and the sync-lane render that
+ * `useSyncExternalStore` schedules commits at the end of the same passive flush: the
+ * moment the old deferred flushSync landed, without the warning. "A Rozie effect is on
+ * the stack" is a page-global counter (`Symbol.for('rozie:react:effect-depth')`,
+ * shared across files so a portal-bearing component's effect that calls into ANOTHER
+ * portal-bearing component, e.g. rete's FlowCanvas -> NodeType body, is seen by both),
+ * maintained by a module-scope `useEffect` shim that wraps every effect setup and
+ * cleanup of the file. A consumer's own effect that calls into the engine is not
+ * tracked and behaves as before (warns, degrades).
+ *
+ * V1 reactivity constraint (REQ-5) is unchanged: a mount-once portal slot re-renders
+ * only when the wrapper's script re-invokes it; a reactive slot returns
+ * `{ update, dispose }` (REQ-22).
  */
 import type { IRComponent, SlotDecl } from '@rozie/core';
 import { portalAttrName } from '../../../../core/src/codegen/portalCss.js';
@@ -173,23 +206,16 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    const slot = ${slotSourceExpr(ids)};\n` +
     guard +
     setAttrLine(slotName, scopeHash) +
-    `    const root = createRoot(container);\n` +
-    // flushSync forces React to commit the portal render synchronously
-    // BEFORE returning to the engine. Without flushSync, React schedules
-    // the render asynchronously; if the engine then immediately disposes
-    // the cell (e.g., when reconciling a fresh \`events\` array) before
-    // React commits, the portal tree is unmounted before it ever paints.
-    // The FullCalendar VR react cell hit this: \`$watch(() => $props.events,
-    // ...)\` runs \`removeAllEvents\` + \`addEvent\` per event, and the
-    // dispose-then-recreate cycle outpaced React's commit scheduler.
-    // flushSync turns the schedule into a synchronous flush — the portal
-    // is painted before \`eventContent\` returns to FullCalendar, so the
-    // engine never observes an unmounted-but-attached portal node.
-    `    flushSync(() => root.render(${slotRenderExpr(isDefault)}));\n` +
-    `    portalRoots.current.add(root);\n` +
+    // The element is built NOW (mount-once: never re-invoked) and handed to the
+    // store, which commits it synchronously unless a Rozie effect is on the stack
+    // (see the COMMIT POLICY note above). Committing before the call returns keeps
+    // the engine from observing an empty-but-attached container, and keeps a cell
+    // that is disposed and re-created in one engine pass (the FullCalendar `events`
+    // `$watch` runs removeAllEvents + addEvent per event) from being unmounted
+    // before it ever painted.
+    `    const entryKey = _roziePortalStore.add(container, ${slotRenderExpr(isDefault)});\n` +
     `    return () => {\n` +
-    `      root.unmount();\n` +
-    `      portalRoots.current.delete(root);\n` +
+    `      _roziePortalStore.remove(entryKey);\n` +
     `    };\n` +
     `  },`
   );
@@ -199,11 +225,11 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
  * Phase 33 / REQ-22 — reactive portal-slot method body.
  *
  * Δ vs mount-once: returns `{ update, dispose }` (a {@link ReactivePortalHandle})
- * instead of `() => void`. The `createRoot` root is RETAINED across updates;
- * `update(s)` re-runs `flushSync(() => root.render(slot(s)))` into the same root
- * so React reconciles in place — same-position/same-type host nodes keep DOM
- * identity, no unmount/remount. dispose() unmounts the retained root (the
- * mount-once teardown, unchanged). Mirrors spike 007 react.reactive-portal.tsx.
+ * instead of `() => void`. The store entry is RETAINED across updates; `update(s)`
+ * replaces its element with `slot(s)` so React reconciles the portal's children in
+ * place — same-position/same-type host nodes keep DOM identity, no unmount/remount.
+ * dispose() removes the entry (the mount-once teardown, unchanged); an `update` after
+ * `dispose` is a no-op. Mirrors spike 007 react.reactive-portal.tsx.
  */
 function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
   const ids = slotIdsFor(slot);
@@ -225,23 +251,14 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    const slot = ${slotSourceExpr(ids)};\n` +
     guard +
     setAttrLine(slotName, scopeHash) +
-    `    const root = createRoot(container);\n` +
-    // renderScope/update take the SAME `scopeType` the outer method does — the
-    // slot template fn is typed by its declared portal params, so a bare
-    // `unknown` here fails strict typecheck where the slot fn has a typed param
-    // (Phase 33 dogfood: the TipTap nodeView slot is the first typed-param
-    // reactive portal; `slot(s)` with `s: unknown` is not assignable to it).
-    `    const renderScope = (s: ${scopeType}): void => {\n` +
-    `      flushSync(() => root.render(${renderS}));\n` +
-    `    };\n` +
-    `    renderScope(scope);\n` +
-    `    portalRoots.current.add(root);\n` +
+    `    const entryKey = _roziePortalStore.add(container, ${slotRenderExpr(isDefault)});\n` +
     `    return {\n` +
-    `      update: (s: ${scopeType}): void => renderScope(s),\n` +
-    `      dispose: (): void => {\n` +
-    `        root.unmount();\n` +
-    `        portalRoots.current.delete(root);\n` +
-    `      },\n` +
+    // update/dispose take the SAME `scopeType` the outer method does — the slot
+    // template fn is typed by its declared portal params, so a bare `unknown` here
+    // fails strict typecheck where the slot fn has a typed param (Phase 33 dogfood:
+    // the TipTap nodeView slot is the first typed-param reactive portal).
+    `      update: (s: ${scopeType}): void => _roziePortalStore.update(entryKey, ${renderS}),\n` +
+    `      dispose: (): void => _roziePortalStore.remove(entryKey),\n` +
     `    };\n` +
     `  },`
   );
@@ -258,21 +275,123 @@ const REACTIVE_HANDLE_INTERFACE_REACT =
   '  dispose(): void;\n' +
   '}';
 
+/**
+ * Module-scope helpers of a component with a portal slot, emitted ONCE per file
+ * (inline, no runtime export — each leaf stays self-contained).
+ *
+ *  - `_rozieEffectDepth` / `_rozieTracked` / the `useEffect` SHIM: the page-global
+ *    "a Rozie effect is on the stack" counter behind the COMMIT POLICY (see the file
+ *    header). `useEffect` is imported as `_rozieUseEffect`; the file's own `useEffect`
+ *    calls (every emitted lifecycle / `$watch` / listener effect) resolve to this shim,
+ *    so the exhaustive-deps lint and the emitted call sites are unchanged.
+ *  - `_rozieCreatePortalStore`: the per-instance entry list (immutable snapshots,
+ *    subscribe / notify) with `add` / `update` / `remove` / `clear` and the commit
+ *    policy.
+ *  - `_RoziePortalHost`: renders one keyed `createPortal` per entry; `memo` so a
+ *    wrapper re-render does not re-render it (entries change only through the store).
+ */
+const PORTAL_HOST_PRELUDE = [
+  `const _rozieEffectDepthKey = Symbol.for('rozie:react:effect-depth');`,
+  `function _rozieEffectDepth(): number {`,
+  `  return (globalThis as unknown as Record<symbol, number | undefined>)[_rozieEffectDepthKey] ?? 0;`,
+  `}`,
+  `function _rozieTracked<T>(fn: () => T): T {`,
+  `  const g = globalThis as unknown as Record<symbol, number | undefined>;`,
+  `  g[_rozieEffectDepthKey] = _rozieEffectDepth() + 1;`,
+  `  try {`,
+  `    return fn();`,
+  `  } finally {`,
+  `    g[_rozieEffectDepthKey] = _rozieEffectDepth() - 1;`,
+  `  }`,
+  `}`,
+  `function useEffect(effect: import('react').EffectCallback, deps?: import('react').DependencyList): void {`,
+  `  _rozieUseEffect(() => {`,
+  `    const cleanup = _rozieTracked(effect);`,
+  `    return typeof cleanup === 'function' ? () => _rozieTracked(cleanup) : cleanup;`,
+  `  }, deps);`,
+  `}`,
+  ``,
+  `interface _RoziePortalEntry {`,
+  `  readonly key: number;`,
+  `  readonly container: Element;`,
+  `  readonly content: import('react').ReactNode;`,
+  `}`,
+  `function _rozieCreatePortalStore() {`,
+  `  let entries: readonly _RoziePortalEntry[] = [];`,
+  `  let nextKey = 0;`,
+  `  const listeners = new Set<() => void>();`,
+  `  const notify = (): void => {`,
+  `    for (const listener of [...listeners]) listener();`,
+  `  };`,
+  `  // Inside a Rozie effect \`flushSync\` cannot flush (React warns and degrades to the`,
+  `  // end of the passive flush), so only notify: the sync-lane render commits at the end`,
+  `  // of that flush. Outside, commit before returning so the engine sees the content.`,
+  `  const commit = (next: readonly _RoziePortalEntry[]): void => {`,
+  `    entries = next;`,
+  `    if (_rozieEffectDepth() > 0) notify();`,
+  `    else flushSync(notify);`,
+  `  };`,
+  `  return {`,
+  `    subscribe: (listener: () => void): (() => void) => {`,
+  `      listeners.add(listener);`,
+  `      return () => {`,
+  `        listeners.delete(listener);`,
+  `      };`,
+  `    },`,
+  `    getSnapshot: (): readonly _RoziePortalEntry[] => entries,`,
+  `    add: (container: Element, content: import('react').ReactNode): number => {`,
+  `      const key = nextKey++;`,
+  `      commit([...entries, { key, container, content }]);`,
+  `      return key;`,
+  `    },`,
+  `    update: (key: number, content: import('react').ReactNode): void => {`,
+  `      if (!entries.some((e) => e.key === key)) return;`,
+  `      commit(entries.map((e) => (e.key === key ? { key, container: e.container, content } : e)));`,
+  `    },`,
+  `    remove: (key: number): void => {`,
+  `      if (!entries.some((e) => e.key === key)) return;`,
+  `      commit(entries.filter((e) => e.key !== key));`,
+  `    },`,
+  `    clear: (): void => {`,
+  `      if (entries.length === 0) return;`,
+  `      commit([]);`,
+  `    },`,
+  `  };`,
+  `}`,
+  `type _RoziePortalStore = ReturnType<typeof _rozieCreatePortalStore>;`,
+  `const _RoziePortalHost = _rozieMemo(function _RoziePortalHost(props: { store: _RoziePortalStore }): JSX.Element {`,
+  `  const entries = _rozieUseSyncExternalStore(props.store.subscribe, props.store.getSnapshot, props.store.getSnapshot);`,
+  `  return <>{entries.map((entry) => createPortal(entry.content, entry.container, String(entry.key)))}</>;`,
+  `});`,
+].join('\n');
+
 export interface PortalsEmit {
   /** Empty when no portal slots — caller skips all portal injection. */
   hasPortals: boolean;
-  /** Hook-section line: `const portalRoots = useRef<Set<Root>>(new Set());` */
+  /**
+   * Module-scope helpers (effect-depth bracket + `useEffect` shim, portal store,
+   * `_RoziePortalHost`), emitted once per file above the component. Empty when no
+   * portal slots.
+   */
+  modulePrelude: string;
+  /**
+   * `<_RoziePortalHost store={_roziePortalStore} />` — the shell renders it as a
+   * sibling of the component's root, inside the innermost `$provide` provider. Empty
+   * when no portal slots.
+   */
+  hostJsx: string;
+  /** Hook-section line: `const _roziePortalStore = useState(_rozieCreatePortalStore)[0];` */
   refDeclLine: string;
   /**
    * Per-portal-slot stable-renderer ref declarations + mutation lines, joined
    * by '\n'. Empty when no portal slots. Hoisted into hookSection by
-   * emitScript so the closure inside the mount-phase useEffect can read
-   * `<ref>.current` for the latest consumer-supplied renderer.
+   * emitScript so a portal call can read `<ref>.current` for the latest
+   * consumer-supplied renderer.
    */
   rendererRefLines: string;
-  /** Mount-phase useEffect prepend: `const portals = { … };` */
+  /** Component-scope `const portals = { … };` */
   closureBlock: string;
-  /** Cleanup prepend: bulk-dispose loop. */
+  /** Cleanup prepend: clears the portal store. */
   bulkDisposeBlock: string;
   /**
    * Names of portal slots — emitScript filters
@@ -297,6 +416,8 @@ export function emitPortals(
   if (portals.length === 0) {
     return {
       hasPortals: false,
+      modulePrelude: '',
+      hostJsx: '',
       refDeclLine: '',
       rendererRefLines: '',
       closureBlock: '',
@@ -306,11 +427,17 @@ export function emitPortals(
   }
 
   collectors.react.add('useRef');
-  // `createRoot, type Root` from 'react-dom/client' — distinct from the
-  // 'react' import target. Collected manually below in buildShell.
+  collectors.react.add('useState');
+  // `useEffect` is imported as `_rozieUseEffect` by the portal import line (the
+  // module-scope shim owns the `useEffect` name); the main `react` import omits it.
+  collectors.react.add('useEffect');
   void collectors.runtime;
 
-  const refDeclLine = 'const portalRoots = useRef<Set<Root>>(new Set());';
+  // A per-instance store: `useState`'s lazy initializer builds it once per instance
+  // (StrictMode's double render keeps the second one, and every effect closure of the
+  // committed render captures that same store).
+  const refDeclLine = 'const _roziePortalStore = useState(_rozieCreatePortalStore)[0];';
+  const hostJsx = '<_RoziePortalHost store={_roziePortalStore} />';
 
   // One declaration + one mutation per portal slot:
   //   const _renderEventRef = useRef(props.renderEvent);
@@ -335,19 +462,20 @@ export function emitPortals(
   const methodLines = portals.map((slot) => buildSlotMethod(slot, scopeHash)).join('\n');
   // Reactive slots return `{ update, dispose }` — declare the handle interface
   // once, immediately above the closure, when any reactive portal is present.
-  // Non-reactive components never emit it, so the mount-once shape (and the 3
-  // shipped slots' fixtures) stay byte-identical (REQ-22).
+  // Non-reactive components never emit it, so the mount-once shape stays
+  // byte-identical (REQ-22).
   const hasReactive = portals.some((s) => s.isReactive === true);
   const interfacePrefix = hasReactive ? REACTIVE_HANDLE_INTERFACE_REACT + '\n' : '';
   const closureBlock = `${interfacePrefix}const portals = {\n${methodLines}\n};`;
 
-  const bulkDisposeBlock =
-    'for (const root of portalRoots.current) root.unmount();\n' + 'portalRoots.current.clear();';
+  const bulkDisposeBlock = '_roziePortalStore.clear();';
 
   const portalSlotNames = new Set(portals.map((s) => portalKey(s)));
 
   return {
     hasPortals: true,
+    modulePrelude: PORTAL_HOST_PRELUDE,
+    hostJsx,
     refDeclLine,
     rendererRefLines,
     closureBlock,

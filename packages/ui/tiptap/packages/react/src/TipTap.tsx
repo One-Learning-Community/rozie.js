@@ -1,7 +1,7 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
+import { memo as _rozieMemo, useEffect as _rozieUseEffect, useSyncExternalStore as _rozieUseSyncExternalStore } from 'react';
 import { clsx, rozieDisplay, useControllableState } from '@rozie/runtime-react';
 import './TipTap.css';
 import './TipTap.global.css';
@@ -160,8 +160,81 @@ export interface TipTapHandle {
   unsetLink: (...args: any[]) => any;
 }
 
+const _rozieEffectDepthKey = Symbol.for('rozie:react:effect-depth');
+function _rozieEffectDepth(): number {
+  return (globalThis as unknown as Record<symbol, number | undefined>)[_rozieEffectDepthKey] ?? 0;
+}
+function _rozieTracked<T>(fn: () => T): T {
+  const g = globalThis as unknown as Record<symbol, number | undefined>;
+  g[_rozieEffectDepthKey] = _rozieEffectDepth() + 1;
+  try {
+    return fn();
+  } finally {
+    g[_rozieEffectDepthKey] = _rozieEffectDepth() - 1;
+  }
+}
+function useEffect(effect: import('react').EffectCallback, deps?: import('react').DependencyList): void {
+  _rozieUseEffect(() => {
+    const cleanup = _rozieTracked(effect);
+    return typeof cleanup === 'function' ? () => _rozieTracked(cleanup) : cleanup;
+  }, deps);
+}
+
+interface _RoziePortalEntry {
+  readonly key: number;
+  readonly container: Element;
+  readonly content: import('react').ReactNode;
+}
+function _rozieCreatePortalStore() {
+  let entries: readonly _RoziePortalEntry[] = [];
+  let nextKey = 0;
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of [...listeners]) listener();
+  };
+  // Inside a Rozie effect `flushSync` cannot flush (React warns and degrades to the
+  // end of the passive flush), so only notify: the sync-lane render commits at the end
+  // of that flush. Outside, commit before returning so the engine sees the content.
+  const commit = (next: readonly _RoziePortalEntry[]): void => {
+    entries = next;
+    if (_rozieEffectDepth() > 0) notify();
+    else flushSync(notify);
+  };
+  return {
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: (): readonly _RoziePortalEntry[] => entries,
+    add: (container: Element, content: import('react').ReactNode): number => {
+      const key = nextKey++;
+      commit([...entries, { key, container, content }]);
+      return key;
+    },
+    update: (key: number, content: import('react').ReactNode): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.map((e) => (e.key === key ? { key, container: e.container, content } : e)));
+    },
+    remove: (key: number): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.filter((e) => e.key !== key));
+    },
+    clear: (): void => {
+      if (entries.length === 0) return;
+      commit([]);
+    },
+  };
+}
+type _RoziePortalStore = ReturnType<typeof _rozieCreatePortalStore>;
+const _RoziePortalHost = _rozieMemo(function _RoziePortalHost(props: { store: _RoziePortalStore }): JSX.Element {
+  const entries = _rozieUseSyncExternalStore(props.store.subscribe, props.store.getSnapshot, props.store.getSnapshot);
+  return <>{entries.map((entry) => createPortal(entry.content, entry.container, String(entry.key)))}</>;
+});
+
 const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: TipTapProps, ref): JSX.Element {
-  const portalRoots = useRef<Set<Root>>(new Set());
+  const _roziePortalStore = useState(_rozieCreatePortalStore)[0];
   const __defaultEditorProps = useState(() => (() => ({}))())[0];
   const __defaultExtensions = useState(() => (() => [])())[0];
   const __defaultStarterKit = useState(() => (() => ({}))())[0];
@@ -204,12 +277,9 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
       // Cascades the @portal toolbar { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-toolbar', '2aeee876');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     bubbleMenu: (container: HTMLElement, scope: { editor: unknown }): (() => void) => {
@@ -219,12 +289,9 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
       // Cascades the @portal bubbleMenu { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-bubbleMenu', '2aeee876');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     floatingMenu: (container: HTMLElement, scope: { editor: unknown }): (() => void) => {
@@ -234,12 +301,9 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
       // Cascades the @portal floatingMenu { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-floatingMenu', '2aeee876');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     linkEditor: (container: HTMLElement, scope: { editor: unknown; href: unknown; attrs: unknown; setLink: unknown; unsetLink: unknown; close: unknown }): ReactivePortalHandle => {
@@ -249,18 +313,10 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
       // Cascades the @portal linkEditor { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-linkEditor', '2aeee876');
-      const root = createRoot(container);
-      const renderScope = (s: { editor: unknown; href: unknown; attrs: unknown; setLink: unknown; unsetLink: unknown; close: unknown }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { editor: unknown; href: unknown; attrs: unknown; setLink: unknown; unsetLink: unknown; close: unknown }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { editor: unknown; href: unknown; attrs: unknown; setLink: unknown; unsetLink: unknown; close: unknown }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
     nodeView: (container: HTMLElement, scope: { node: unknown; selected: unknown; updateAttributes: unknown; getPos: unknown; editor: unknown; contentDOM: unknown }): ReactivePortalHandle => {
@@ -270,18 +326,10 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
       // Cascades the @portal nodeView { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-nodeView', '2aeee876');
-      const root = createRoot(container);
-      const renderScope = (s: { node: unknown; selected: unknown; updateAttributes: unknown; getPos: unknown; editor: unknown; contentDOM: unknown }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { node: unknown; selected: unknown; updateAttributes: unknown; getPos: unknown; editor: unknown; contentDOM: unknown }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { node: unknown; selected: unknown; updateAttributes: unknown; getPos: unknown; editor: unknown; contentDOM: unknown }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
   };
@@ -1734,8 +1782,7 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
       construct(null, null, null);
     }
     return () => {
-      for (const root of portalRoots.current) root.unmount();
-  portalRoots.current.clear();
+      _roziePortalStore.clear();
       disposed = true;
       toolbarDispose.current?.();
       toolbarDispose.current = null;
@@ -1814,6 +1861,7 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
 
 
 
+      <_RoziePortalHost store={_roziePortalStore} />
     </>
   );
 });

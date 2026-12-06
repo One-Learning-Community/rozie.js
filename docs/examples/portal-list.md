@@ -75,16 +75,18 @@ And the consumer-side fill looks identical to any other scoped slot fill:
 
 ## What the compiler does per target
 
-Each target gets a `portals` closure synthesized inside the mount-phase lifecycle hook plus a dispose-tracking `Set` hoisted at component scope:
+Each target gets a `portals` closure synthesized at component scope plus a dispose-tracking registry (on React, the per-instance portal store):
 
 | Target  | Mount API                                  | Closure lives in       | Bulk dispose runs in      |
 | ------- | ------------------------------------------ | ---------------------- | ------------------------- |
-| React   | `createRoot(c).render(slot(scope))`        | `useEffect` body       | `useEffect` cleanup       |
+| React   | `createPortal(slot(scope), c)` from a host | Component body         | `useEffect` cleanup       |
 | Vue     | `render(h('div', null, slot(scope)), c)`   | `<script setup>` top   | `onBeforeUnmount`         |
 | Svelte 5| `mount(PortalHost, { target: c, props })`  | `<script lang="ts">` top | `$effect` cleanup       |
 | Angular | `vcr.createEmbeddedView(tplRef, scope)`    | `ngAfterViewInit` body | `DestroyRef.onDestroy`    |
 | Solid   | `render(() => slot(scope), c)`             | Component body top     | `onCleanup`               |
 | Lit     | `render(slot(scope), c)`                   | `firstUpdated` body    | `disconnectedCallback`    |
+
+On React the portal content renders **inside the wrapper's own React tree**: each `$portals.item(c, scope)` call adds an entry to a small per-instance store, and a host component rendered next to the wrapper's root draws one keyed `createPortal` per entry into the container the engine handed over. So contexts, providers, routers and stores above the wrapper reach the portal content (and so do the contexts the wrapper itself provides), and synthetic events from the content bubble through the wrapper's React ancestors. The content is committed before the call returns when the engine calls from outside React (an engine event, a timer); when the call comes from inside one of the wrapper's own effects (`$onMount`, a `$watch`) it lands at the end of that same effect flush, with no `flushSync` warning in development.
 
 All six targets dispose every active portal mount BEFORE destroying the engine in cleanup order; otherwise we'd be unmounting framework trees from already-detached containers. The Svelte 5 case ships a small `PortalHost` Snippet→Component shim from `@rozie/runtime-svelte` because Svelte 5's `mount()` requires a Component, not a Snippet.
 

@@ -1,7 +1,7 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
+import { memo as _rozieMemo, useEffect as _rozieUseEffect, useSyncExternalStore as _rozieUseSyncExternalStore } from 'react';
 import { useControllableState } from '@rozie/runtime-react';
 import './CodeMirror.css';
 import './CodeMirror.global.css';
@@ -107,8 +107,81 @@ export interface CodeMirrorHandle {
   scrollToPos: (...args: any[]) => any;
 }
 
+const _rozieEffectDepthKey = Symbol.for('rozie:react:effect-depth');
+function _rozieEffectDepth(): number {
+  return (globalThis as unknown as Record<symbol, number | undefined>)[_rozieEffectDepthKey] ?? 0;
+}
+function _rozieTracked<T>(fn: () => T): T {
+  const g = globalThis as unknown as Record<symbol, number | undefined>;
+  g[_rozieEffectDepthKey] = _rozieEffectDepth() + 1;
+  try {
+    return fn();
+  } finally {
+    g[_rozieEffectDepthKey] = _rozieEffectDepth() - 1;
+  }
+}
+function useEffect(effect: import('react').EffectCallback, deps?: import('react').DependencyList): void {
+  _rozieUseEffect(() => {
+    const cleanup = _rozieTracked(effect);
+    return typeof cleanup === 'function' ? () => _rozieTracked(cleanup) : cleanup;
+  }, deps);
+}
+
+interface _RoziePortalEntry {
+  readonly key: number;
+  readonly container: Element;
+  readonly content: import('react').ReactNode;
+}
+function _rozieCreatePortalStore() {
+  let entries: readonly _RoziePortalEntry[] = [];
+  let nextKey = 0;
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of [...listeners]) listener();
+  };
+  // Inside a Rozie effect `flushSync` cannot flush (React warns and degrades to the
+  // end of the passive flush), so only notify: the sync-lane render commits at the end
+  // of that flush. Outside, commit before returning so the engine sees the content.
+  const commit = (next: readonly _RoziePortalEntry[]): void => {
+    entries = next;
+    if (_rozieEffectDepth() > 0) notify();
+    else flushSync(notify);
+  };
+  return {
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: (): readonly _RoziePortalEntry[] => entries,
+    add: (container: Element, content: import('react').ReactNode): number => {
+      const key = nextKey++;
+      commit([...entries, { key, container, content }]);
+      return key;
+    },
+    update: (key: number, content: import('react').ReactNode): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.map((e) => (e.key === key ? { key, container: e.container, content } : e)));
+    },
+    remove: (key: number): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.filter((e) => e.key !== key));
+    },
+    clear: (): void => {
+      if (entries.length === 0) return;
+      commit([]);
+    },
+  };
+}
+type _RoziePortalStore = ReturnType<typeof _rozieCreatePortalStore>;
+const _RoziePortalHost = _rozieMemo(function _RoziePortalHost(props: { store: _RoziePortalStore }): JSX.Element {
+  const entries = _rozieUseSyncExternalStore(props.store.subscribe, props.store.getSnapshot, props.store.getSnapshot);
+  return <>{entries.map((entry) => createPortal(entry.content, entry.container, String(entry.key)))}</>;
+});
+
 const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMirror(_props: CodeMirrorProps, ref): JSX.Element {
-  const portalRoots = useRef<Set<Root>>(new Set());
+  const _roziePortalStore = useState(_rozieCreatePortalStore)[0];
   const __defaultExtensions = useState(() => (() => [])())[0];
   const __defaultGutterLines = useState(() => (() => [])())[0];
   const __defaultDecorations = useState(() => (() => [])())[0];
@@ -146,12 +219,9 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
       // Cascades the @portal panel { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-panel', '34cfda5a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     topPanel: (container: HTMLElement, scope: { view: unknown }): (() => void) => {
@@ -161,12 +231,9 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
       // Cascades the @portal topPanel { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-topPanel', '34cfda5a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     tooltip: (container: HTMLElement, scope: { view: unknown; pos: unknown }): ReactivePortalHandle => {
@@ -176,18 +243,10 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
       // Cascades the @portal tooltip { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-tooltip', '34cfda5a');
-      const root = createRoot(container);
-      const renderScope = (s: { view: unknown; pos: unknown }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { view: unknown; pos: unknown }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { view: unknown; pos: unknown }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
     gutter: (container: HTMLElement, scope: { line: unknown; view: unknown }): ReactivePortalHandle => {
@@ -197,18 +256,10 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
       // Cascades the @portal gutter { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-gutter', '34cfda5a');
-      const root = createRoot(container);
-      const renderScope = (s: { line: unknown; view: unknown }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { line: unknown; view: unknown }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { line: unknown; view: unknown }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
     decoration: (container: HTMLElement, scope: { from: unknown; to: unknown; view: unknown }): ReactivePortalHandle => {
@@ -218,18 +269,10 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
       // Cascades the @portal decoration { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-decoration', '34cfda5a');
-      const root = createRoot(container);
-      const renderScope = (s: { from: unknown; to: unknown; view: unknown }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { from: unknown; to: unknown; view: unknown }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { from: unknown; to: unknown; view: unknown }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
   };
@@ -795,8 +838,7 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
       parent: hostEl.current!
     });
     return () => {
-      for (const root of portalRoots.current) root.unmount();
-  portalRoots.current.clear();
+      _roziePortalStore.clear();
       view.current?.destroy();
     };
   }, []);
@@ -884,6 +926,7 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
 
 
 
+      <_RoziePortalHost store={_roziePortalStore} />
     </>
   );
 });

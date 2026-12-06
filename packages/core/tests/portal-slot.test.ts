@@ -153,7 +153,8 @@ describe('portal-slot primitive — Spike 003', () => {
         // assert one of the known patterns exists. (Loose match — fixture-
         // byte-identity would lock per-target shape if needed.)
         const bulkPatterns = [
-          'portalRoots.current',
+          // React (createPortal host, quick 261205-m0z): the per-instance entry store
+          '_roziePortalStore.clear()',
           'portalContainers',
           'portalDisposers',
           'portalInstances',

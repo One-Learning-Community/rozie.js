@@ -120,9 +120,16 @@ export const REACT_RUNTIME_IMPORTS = [
 
 /** Module + sidecar: slot / children types. */
 export const REACT_NODE_TYPE_IMPORT = "import type { ReactNode } from 'react';";
-/** Portal-slot primitive (Spike 003): `createRoot`-into-container machinery. */
-export const REACT_PORTAL_ROOT_IMPORTS =
-  "import { createRoot, type Root } from 'react-dom/client';\nimport { flushSync } from 'react-dom';";
+/**
+ * Portal-slot primitive (quick 261205-m0z, D-01): the portal host renders one
+ * `createPortal` per entry (also the `r-portal` element teleport's import, so a
+ * component with both emits this line ONCE) and commits outside a Rozie effect inside
+ * `flushSync`. The `react` names are aliased so they can neither collide with a user
+ * binding nor with the `useEffect` shim the host prelude declares at module scope
+ * (the effect-depth bracket, see emitPortals.ts).
+ */
+export const REACT_PORTAL_HOST_IMPORTS =
+  "import { createPortal, flushSync } from 'react-dom';\nimport { memo as _rozieMemo, useEffect as _rozieUseEffect, useSyncExternalStore as _rozieUseSyncExternalStore } from 'react';";
 /** `r-portal` element teleport. */
 export const REACT_ELEMENT_PORTAL_IMPORT = "import { createPortal } from 'react-dom';";
 /** `$expose` handle: each verb runs in `flushSync` (already imported with the portal roots). */
@@ -645,7 +652,7 @@ const CATALOG: readonly CatalogEntry[] = [
   { target: 'React', from: 'react', names: REACT_IMPORTS },
   { target: 'React', from: '@rozie/runtime-react', names: REACT_RUNTIME_IMPORTS },
   { target: 'React', line: REACT_NODE_TYPE_IMPORT },
-  { target: 'React', line: REACT_PORTAL_ROOT_IMPORTS },
+  { target: 'React', line: REACT_PORTAL_HOST_IMPORTS },
   { target: 'React', line: REACT_ELEMENT_PORTAL_IMPORT },
   { target: 'React', line: REACT_FLUSH_SYNC_IMPORT },
   { target: 'React', line: REACT_SIDECAR_FORWARD_REF_IMPORTS },

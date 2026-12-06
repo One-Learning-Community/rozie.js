@@ -1,9 +1,14 @@
 /**
- * emitPortals — React-target unit coverage (quick-260521-spv).
+ * emitPortals — React-target unit coverage (quick-260521-spv; contract rewritten for
+ * the createPortal host in quick 261205-m0z, D-01).
  *
  * Drives `emitPortals.ts` past the `portals.length === 0` early return:
  * the portal-emitting body (`buildSlotMethod`, `setAttrLine`, `pascalCase`,
- * `rendererRefLines`, closure/dispose blocks) is exercised here directly.
+ * `rendererRefLines`, closure/dispose blocks) is exercised here directly. The
+ * assertions are INVARIANTS of the new contract (entries go to the store, the host
+ * renders one `createPortal` per entry, no client root, the portal-scope attribute is
+ * set on the container, `{ update, dispose }` shape for reactive slots), not golden
+ * strings; the mounted behaviour is proven in tests/portal-host.test.tsx.
  */
 
 import { readFileSync } from 'node:fs';
@@ -93,6 +98,8 @@ describe('emitPortals — React', () => {
     const ir = buildMinimalIR({ slots: [] });
     const result = emitPortals(ir, newCollectors());
     expect(result.hasPortals).toBe(false);
+    expect(result.modulePrelude).toBe('');
+    expect(result.hostJsx).toBe('');
     expect(result.refDeclLine).toBe('');
     expect(result.rendererRefLines).toBe('');
     expect(result.closureBlock).toBe('');
@@ -104,14 +111,44 @@ describe('emitPortals — React', () => {
     const ir = lowerExample('PortalList');
     const result = emitPortals(ir, newCollectors());
     expect(result.hasPortals).toBe(true);
-    expect(result.refDeclLine).toContain('portalRoots');
+    expect(result.refDeclLine).toContain('_roziePortalStore');
+    expect(result.hostJsx).toBe('<_RoziePortalHost store={_roziePortalStore} />');
     expect(result.rendererRefLines).toContain('_renderItemRef');
     expect(result.rendererRefLines).toContain('props.renderItem');
     expect(result.closureBlock).toContain('item:');
-    expect(result.closureBlock).toContain('createRoot');
-    expect(result.closureBlock).toContain('flushSync');
-    expect(result.bulkDisposeBlock).toContain('.unmount()');
+    // The closure hands the element to the per-instance store; it never creates a
+    // client root and never calls flushSync itself (the store owns the commit policy).
+    expect(result.closureBlock).toContain('_roziePortalStore.add(container, slot(scope))');
+    expect(result.closureBlock).toContain('_roziePortalStore.remove(entryKey)');
+    expect(result.closureBlock).not.toContain('createRoot');
+    expect(result.closureBlock).not.toContain('flushSync');
+    expect(result.bulkDisposeBlock).toBe('_roziePortalStore.clear();');
     expect(result.portalSlotNames).toEqual(new Set(['item']));
+  });
+
+  it('module prelude → one keyed createPortal per entry, effect-depth commit policy, useEffect shim', () => {
+    const result = emitPortals(lowerExample('PortalList'), newCollectors());
+    const prelude = result.modulePrelude;
+    // host: subscribes through useSyncExternalStore, renders a keyed createPortal per entry
+    expect(prelude).toContain('_rozieUseSyncExternalStore(');
+    expect(prelude).toContain('createPortal(entry.content, entry.container, String(entry.key))');
+    expect(prelude).toContain('_rozieMemo(function _RoziePortalHost');
+    // no client root anywhere
+    expect(prelude).not.toContain('createRoot');
+    expect(prelude).not.toContain('react-dom/client');
+    // commit policy: flushSync only when no Rozie effect is on the stack; the counter is
+    // page-global (Symbol.for) so a portal call that crosses components is seen by both
+    expect(prelude).toContain("Symbol.for('rozie:react:effect-depth')");
+    expect(prelude).toMatch(/if \(_rozieEffectDepth\(\) > 0\) notify\(\);\s*else flushSync\(notify\);/);
+    // the module-scope `useEffect` shim brackets every effect setup AND cleanup
+    expect(prelude).toContain('function useEffect(');
+    expect(prelude).toContain('_rozieUseEffect(() => {');
+    expect(prelude).toContain('_rozieTracked(effect)');
+    expect(prelude).toContain('() => _rozieTracked(cleanup)');
+    // store surface
+    for (const verb of ['subscribe', 'getSnapshot', 'add', 'update', 'remove', 'clear']) {
+      expect(prelude).toContain(`${verb}:`);
+    }
   });
 
   it('multiple portal slots → both names in joined output', () => {
@@ -162,21 +199,22 @@ describe('emitPortals — React', () => {
     expect(result.closureBlock).toContain('interface ReactivePortalHandle');
     expect(result.closureBlock).toContain('nodeView: (container');
     expect(result.closureBlock).toContain('ReactivePortalHandle => {');
-    // renderScope/update type their param as the slot's scopeType (NOT bare
-    // `unknown`) — the slot template fn is typed by its declared portal params,
-    // so a bare `unknown` fails strict typecheck where the slot fn has a typed
-    // param (Phase 33 dogfood: TipTap nodeView is the first typed-param reactive
-    // portal). Mirrors the mount-once path's typed `scope`.
+    // update types its param as the slot's scopeType (NOT bare `unknown`) — the slot
+    // template fn is typed by its declared portal params, so a bare `unknown` fails
+    // strict typecheck where the slot fn has a typed param (Phase 33 dogfood: TipTap
+    // nodeView is the first typed-param reactive portal). Mirrors the mount-once
+    // path's typed `scope`.
     expect(result.closureBlock).toContain(
-      'const renderScope = (s: { node: unknown; selected: unknown }): void =>',
+      'update: (s: { node: unknown; selected: unknown }): void => _roziePortalStore.update(entryKey, slot(s))',
     );
-    expect(result.closureBlock).toContain('flushSync(() => root.render(slot(s)))');
     expect(result.closureBlock).toContain(
-      'update: (s: { node: unknown; selected: unknown }): void => renderScope(s)',
+      'dispose: (): void => _roziePortalStore.remove(entryKey)',
     );
-    expect(result.closureBlock).toContain('dispose: (): void => {');
-    // The root is RETAINED (created once), re-rendered on update.
-    expect(result.closureBlock).toContain('const root = createRoot(container);');
+    // The entry is RETAINED (added once) and its element replaced on update, so React
+    // reconciles the portal's children in place.
+    expect(result.closureBlock).toContain('const entryKey = _roziePortalStore.add(container, slot(scope));');
+    expect(result.closureBlock).not.toContain('createRoot');
+    expect(result.closureBlock).not.toContain('flushSync');
   });
 
   it('non-reactive portal slot → mount-once () => void body verbatim (byte-identical regression guard)', () => {
@@ -184,10 +222,10 @@ describe('emitPortals — React', () => {
     const result = emitPortals(ir, newCollectors());
     // The mount-once shape is untouched by the reactive opt-in.
     expect(result.closureBlock).not.toContain('ReactivePortalHandle');
-    expect(result.closureBlock).not.toContain('renderScope');
+    expect(result.closureBlock).not.toContain('update:');
     expect(result.closureBlock).toContain('): (() => void) => {');
     expect(result.closureBlock).toContain("if (typeof slot !== 'function') return () => {};");
-    expect(result.closureBlock).toContain('flushSync(() => root.render(slot(scope)));');
+    expect(result.closureBlock).toContain('_roziePortalStore.add(container, slot(scope))');
     expect(result.closureBlock).toContain('return () => {');
   });
 

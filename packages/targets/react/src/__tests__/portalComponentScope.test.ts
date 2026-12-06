@@ -21,7 +21,7 @@
 // PASSING CONTROL (must stay green before AND after): `examples/PortalList.rozie`
 // — NOT `PortalOverlay.rozie`, which the plan text names but which only uses
 // the unrelated element-level `r-portal` teleport directive (`portalOverlay.test.ts`
-// proves it never pulls in `createRoot`/`flushSync` at all). `PortalList.rozie`
+// proves it never pulls in the portal-slot host / `flushSync` at all). `PortalList.rozie`
 // is the fixture that actually exercises `$portals.item(...)` from `$onMount`
 // (verified 2026-08-29 by grepping `examples/` for the literal `$portals`
 // sigil — see Task 1 STOP-condition notes in the quick's SUMMARY).
@@ -107,7 +107,9 @@ function assertPortalsAtHookScope(code: string, label: string): void {
   expect(portalsIdx, `${label}: expected "const portals = {" to be present`).toBeGreaterThanOrEqual(
     0,
   );
-  const firstEffectIdx = code.indexOf('useEffect(');
+  // The first effect CALL inside the component body (an indented `useEffect(`); the
+  // module-scope `function useEffect(` shim of the portal prelude is not a call.
+  const firstEffectIdx = code.search(/^ +useEffect\(/m);
   if (firstEffectIdx !== -1) {
     expect(
       portalsIdx,

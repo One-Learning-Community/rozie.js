@@ -35,8 +35,9 @@ export interface ShellParts {
   /** `import { useControllableState, ... } from '@rozie/runtime-react';\n` (or empty) */
   runtimeImports: string;
   /**
-   * Portal-slot primitive (Spike 003) — `import { createRoot, type Root } from 'react-dom/client';\n`
-   * line. Empty/undefined when the component has no portal slots.
+   * Portal-slot primitive (Spike 003; createPortal host, quick 261205-m0z) — the portal-host
+   * import lines (`createPortal` / `flushSync` from 'react-dom', the aliased `react` helpers).
+   * Empty/undefined when the component has no portal slots.
    */
   portalImport?: string;
   /**
@@ -139,6 +140,19 @@ export interface ShellParts {
    * no `$provide`.
    */
   providerClose?: string[];
+  /**
+   * Quick 261205-m0z (D-01) — module-scope portal helpers (effect-depth bracket +
+   * `useEffect` shim, per-instance portal store, `_RoziePortalHost`), emitted once
+   * above the component function. Empty/undefined when no portal slots.
+   */
+  portalPrelude?: string;
+  /**
+   * Quick 261205-m0z (D-01) — `<_RoziePortalHost store={…} />`: rendered as a sibling
+   * of the component's root inside the innermost `$provide` provider (so portal
+   * content sees the wrapper's own provided contexts). Empty/undefined when no
+   * portal slots.
+   */
+  portalHostJsx?: string;
   /**
    * Phase 06.1 Plan 01: original `.rozie` source text — anchors the MagicString.
    */
@@ -287,6 +301,12 @@ export function buildShell(parts: ShellParts): BuildShellResult {
   const hasExpose = (parts.exposeNames?.length ?? 0) > 0;
   if (hasExpose && parts.handleInterface && parts.handleInterface.length > 0) {
     moduleParts.push(parts.handleInterface);
+    moduleParts.push('\n\n');
+  }
+
+  // Quick 261205-m0z (D-01) — the portal host's module-scope helpers.
+  if (parts.portalPrelude && parts.portalPrelude.length > 0) {
+    moduleParts.push(parts.portalPrelude);
     moduleParts.push('\n\n');
   }
 
@@ -480,6 +500,11 @@ function buildShellLegacy(parts: ShellParts): BuildShellResult {
     ms.append('\n\n');
   }
 
+  if (parts.portalPrelude && parts.portalPrelude.length > 0) {
+    ms.append(parts.portalPrelude);
+    ms.append('\n\n');
+  }
+
   if (parts.scriptInjections && parts.scriptInjections.length > 0) {
     const moduleTop = parts.scriptInjections.filter((s) => s.startsWith('function '));
     for (const inj of moduleTop) {
@@ -568,8 +593,34 @@ function buildShellLegacy(parts: ShellParts): BuildShellResult {
 function wrapWithProviders(jsxIndented: string, parts: ShellParts): string {
   const open = parts.providerOpen ?? [];
   const close = parts.providerClose ?? [];
-  if (open.length === 0) return jsxIndented;
+  const payload = withPortalHost(jsxIndented, parts);
+  if (open.length === 0) return payload;
   const openLines = open.map((tag) => '    ' + tag).join('\n');
   const closeLines = close.map((tag) => '    ' + tag).join('\n');
-  return openLines + '\n' + jsxIndented + '\n' + closeLines;
+  return openLines + '\n' + payload + '\n' + closeLines;
+}
+
+/**
+ * Quick 261205-m0z (D-01) — add the portal host as a SIBLING of the component's root
+ * (`<>root<_RoziePortalHost … /></>`, or as the last child of the root fragment when the
+ * root already is one; the host renders `createPortal`s only, so no DOM is added in place). Applied to the payload BEFORE the `$provide` wrap, so the host
+ * sits inside the innermost provider and portal content sees the wrapper's own
+ * provided contexts as well as every context above the wrapper. Returns `jsxIndented`
+ * UNCHANGED when the component has no portal slot (byte-identity).
+ */
+function withPortalHost(jsxIndented: string, parts: ShellParts): string {
+  const host = parts.portalHostJsx;
+  if (host === undefined || host.length === 0) return jsxIndented;
+  const lines = jsxIndented.split('\n');
+  // The root is already a fragment (`<>` … `</>`, the usual shape): add the host as its
+  // last child instead of nesting a second fragment.
+  if (lines.length >= 2 && lines[0]!.trim() === '<>' && lines[lines.length - 1]!.trim() === '</>') {
+    return [...lines.slice(0, -1), '      ' + host, lines[lines.length - 1]!].join('\n');
+  }
+  const nested = lines
+    .map((line) => (line.length > 0 ? '  ' + line : line))
+    .join('\n');
+  // The root is a JSX element or fragment; anything else would need braces.
+  const root = jsxIndented.trimStart().startsWith('<') ? nested : `      {${nested.trim()}}`;
+  return '    <>\n' + root + '\n      ' + host + '\n    </>';
 }

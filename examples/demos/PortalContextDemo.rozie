@@ -1,0 +1,55 @@
+<!--
+  PortalContextDemo.rozie — the six-target cell for portal content reading a context
+  provided ABOVE the wrapper (Quick 261205-m0z, D-01 / D-11).
+
+    ThemeProvider   $provide('theme', { get color, cycle })
+      PortalList      engine-owned rows, each filled through the `item` portal slot
+        ThemeButton     $inject('theme') — rendered INSIDE the portal content
+
+  The button label is the injected `theme.color` ('red' at mount). On a target whose
+  portal mounts content in a separate root that does not carry the wrapper's contexts
+  the injected value is missing and the button renders empty. Clicking the button
+  cycles the provider's color, so the cell also proves the portal content stays
+  connected to the provider (reactive round-trip through the portal).
+-->
+<rozie name="PortalContextDemo">
+
+<components>
+{
+  ThemeProvider: '../ThemeProvider.rozie',
+  ThemeButton: '../ThemeButton.rozie',
+  PortalList: '../PortalList.rozie',
+}
+</components>
+
+<data>
+{
+  items: [
+    { id: 1, label: 'Alpha' },
+    { id: 2, label: 'Beta' },
+  ],
+}
+</data>
+
+<template>
+<div class="portal-context-demo" data-portal-context-demo>
+  <ThemeProvider>
+    <PortalList :items="$data.items">
+      <template #item="{ item }">
+        <strong data-portal-context-label>{{ item.label }}</strong>
+        <ThemeButton />
+      </template>
+    </PortalList>
+  </ThemeProvider>
+</div>
+</template>
+
+<style>
+.portal-context-demo {
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 1rem;
+  max-width: 360px;
+}
+</style>
+
+</rozie>

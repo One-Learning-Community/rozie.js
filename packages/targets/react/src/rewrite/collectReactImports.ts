@@ -38,10 +38,14 @@ export class ReactImportCollector {
   /**
    * Render a single `import { ... } from 'react';` line with sorted symbols
    * (alphabetized for snapshot stability), or empty string when nothing was used.
+   *
+   * `omit` drops names the caller imports itself under an alias (a component with a
+   * portal slot imports `useEffect` as `_rozieUseEffect` and declares its own
+   * `useEffect` shim — see emitPortals.ts).
    */
-  render(): string {
-    if (this.symbols.size === 0) return '';
-    const sorted = [...this.symbols].sort();
+  render(omit?: ReadonlySet<ReactImport>): string {
+    const sorted = [...this.symbols].filter((n) => !omit?.has(n)).sort();
+    if (sorted.length === 0) return '';
     return `import { ${sorted.join(', ')} } from 'react';\n`;
   }
 }

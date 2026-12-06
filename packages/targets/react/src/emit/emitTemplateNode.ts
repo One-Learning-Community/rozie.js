@@ -544,10 +544,10 @@ function scopeAttrForElement(node: TemplateElementIR, ctx: EmitNodeCtx): string 
  * command-palette-portal-overlay phase — `r-portal="<expr>"` element
  * teleport. Wraps the normal element emit (`emitElementInner`) in a
  * `container ? createPortal(tree, container) : tree` check, using React's
- * native `createPortal` (react-dom) — NEVER the P33 `emitPortals.ts`
- * createRoot-into-container machinery (that is the INVERSE direction: slot-
- * content mounted INTO an engine-owned container, not a component's own
- * subtree relocated OUT).
+ * native `createPortal` (react-dom) — distinct from the P33 `emitPortals.ts` slot
+ * portal host (that is the INVERSE direction: slot content mounted INTO an
+ * engine-owned container, not a component's own subtree relocated OUT; the host
+ * also uses `createPortal`, keyed per engine entry).
  *
  * SSR guard: the container expression is evaluated ONLY when `document`
  * exists — some author expressions call `document.querySelector` internally

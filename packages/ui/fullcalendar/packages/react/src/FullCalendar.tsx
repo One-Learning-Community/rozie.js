@@ -1,7 +1,7 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
+import { memo as _rozieMemo, useEffect as _rozieUseEffect, useSyncExternalStore as _rozieUseSyncExternalStore } from 'react';
 import { useControllableState } from '@rozie/runtime-react';
 import './FullCalendar.css';
 import { Calendar } from '@fullcalendar/core';
@@ -208,8 +208,81 @@ export interface FullCalendarHandle {
   clearSelection: () => void;
 }
 
+const _rozieEffectDepthKey = Symbol.for('rozie:react:effect-depth');
+function _rozieEffectDepth(): number {
+  return (globalThis as unknown as Record<symbol, number | undefined>)[_rozieEffectDepthKey] ?? 0;
+}
+function _rozieTracked<T>(fn: () => T): T {
+  const g = globalThis as unknown as Record<symbol, number | undefined>;
+  g[_rozieEffectDepthKey] = _rozieEffectDepth() + 1;
+  try {
+    return fn();
+  } finally {
+    g[_rozieEffectDepthKey] = _rozieEffectDepth() - 1;
+  }
+}
+function useEffect(effect: import('react').EffectCallback, deps?: import('react').DependencyList): void {
+  _rozieUseEffect(() => {
+    const cleanup = _rozieTracked(effect);
+    return typeof cleanup === 'function' ? () => _rozieTracked(cleanup) : cleanup;
+  }, deps);
+}
+
+interface _RoziePortalEntry {
+  readonly key: number;
+  readonly container: Element;
+  readonly content: import('react').ReactNode;
+}
+function _rozieCreatePortalStore() {
+  let entries: readonly _RoziePortalEntry[] = [];
+  let nextKey = 0;
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of [...listeners]) listener();
+  };
+  // Inside a Rozie effect `flushSync` cannot flush (React warns and degrades to the
+  // end of the passive flush), so only notify: the sync-lane render commits at the end
+  // of that flush. Outside, commit before returning so the engine sees the content.
+  const commit = (next: readonly _RoziePortalEntry[]): void => {
+    entries = next;
+    if (_rozieEffectDepth() > 0) notify();
+    else flushSync(notify);
+  };
+  return {
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: (): readonly _RoziePortalEntry[] => entries,
+    add: (container: Element, content: import('react').ReactNode): number => {
+      const key = nextKey++;
+      commit([...entries, { key, container, content }]);
+      return key;
+    },
+    update: (key: number, content: import('react').ReactNode): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.map((e) => (e.key === key ? { key, container: e.container, content } : e)));
+    },
+    remove: (key: number): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.filter((e) => e.key !== key));
+    },
+    clear: (): void => {
+      if (entries.length === 0) return;
+      commit([]);
+    },
+  };
+}
+type _RoziePortalStore = ReturnType<typeof _rozieCreatePortalStore>;
+const _RoziePortalHost = _rozieMemo(function _RoziePortalHost(props: { store: _RoziePortalStore }): JSX.Element {
+  const entries = _rozieUseSyncExternalStore(props.store.subscribe, props.store.getSnapshot, props.store.getSnapshot);
+  return <>{entries.map((entry) => createPortal(entry.content, entry.container, String(entry.key)))}</>;
+});
+
 const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function FullCalendar(_props: FullCalendarProps, ref): JSX.Element {
-  const portalRoots = useRef<Set<Root>>(new Set());
+  const _roziePortalStore = useState(_rozieCreatePortalStore)[0];
   const __defaultEvents = useState(() => (() => [])())[0];
   const __defaultHeaderToolbar = useState(() => (() => ({
     left: 'prev,next today',
@@ -260,12 +333,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal event { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-event', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     dayCell: (container: HTMLElement, scope: { arg: DayCellContentArg }): (() => void) => {
@@ -275,12 +345,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal dayCell { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-dayCell', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     dayHeader: (container: HTMLElement, scope: { arg: DayHeaderContentArg }): (() => void) => {
@@ -290,12 +357,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal dayHeader { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-dayHeader', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     slotLabel: (container: HTMLElement, scope: { arg: SlotLabelContentArg }): (() => void) => {
@@ -305,12 +369,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal slotLabel { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-slotLabel', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     weekNumber: (container: HTMLElement, scope: { arg: WeekNumberContentArg }): (() => void) => {
@@ -320,12 +381,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal weekNumber { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-weekNumber', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     nowIndicatorContent: (container: HTMLElement, scope: { arg: NowIndicatorContentArg }): (() => void) => {
@@ -335,12 +393,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal nowIndicatorContent { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-nowIndicatorContent', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     moreLink: (container: HTMLElement, scope: { arg: MoreLinkContentArg }): (() => void) => {
@@ -350,12 +405,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal moreLink { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-moreLink', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     allDayContent: (container: HTMLElement, scope: { arg: AllDayContentArg }): (() => void) => {
@@ -365,12 +417,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal allDayContent { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-allDayContent', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     slotLaneContent: (container: HTMLElement, scope: { arg: SlotLaneContentArg }): (() => void) => {
@@ -380,12 +429,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal slotLaneContent { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-slotLaneContent', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
     noEventsContent: (container: HTMLElement, scope: { arg: FullCalendarNoEventsContentArg }): (() => void) => {
@@ -395,12 +441,9 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       // Cascades the @portal noEventsContent { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-noEventsContent', '5589629a');
-      const root = createRoot(container);
-      flushSync(() => root.render(slot(scope)));
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return () => {
-        root.unmount();
-        portalRoots.current.delete(root);
+        _roziePortalStore.remove(entryKey);
       };
     },
   };
@@ -900,8 +943,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     eventsSource.current = instance.current.addEventSource(_eventsRef.current.map(normalizeEvent));
     instance.current.render();
     return () => {
-      for (const root of portalRoots.current) root.unmount();
-  portalRoots.current.clear();
+      _roziePortalStore.clear();
       instance.current?.destroy();
       instance.current = null;
       eventsSource.current = null;
@@ -1035,6 +1077,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
 
 
 
+      <_RoziePortalHost store={_roziePortalStore} />
     </>
   );
 });

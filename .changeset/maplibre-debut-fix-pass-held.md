@@ -40,6 +40,7 @@ React:
 - Under React StrictMode (development), the camera `$watch`es no longer fire once at mount with the initial model values, so a `bounds`-fitted camera is no longer reset to `[0, 0]` / zoom 1 on mount. Production builds were unaffected.
 
 - A nested `<Layer>` now follows a `<Source>` whose `id` changes. It kept reporting the old source id to the map, because the helper that resolves it was compiled with a dependency list that did not include the injected source context. The renamed source's layers now re-bind to the new id.
+- The `marker`, `popup` and `control` slots now render inside the wrapper's own React tree through `createPortal`, instead of each item mounting into its own detached React root. A context provided above `<MapLibre>` (a provider, router, theme or store, or a Rozie `$provide`) is now readable from inside marker, popup and control content, and synthetic events from that content bubble through the wrapper's React ancestors. React development and StrictMode builds no longer log a `flushSync was called from inside a lifecycle method` warning per marker or popup, and a marker's or popup's content still updates in place.
 
 Lit:
 

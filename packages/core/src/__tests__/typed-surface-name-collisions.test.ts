@@ -266,7 +266,9 @@ describe('ROZ025 — <types> name collides with a framework / runtime import (P1
     ['Show', /Solid's `Show` import/],
     ['LitElement', /Lit's `LitElement` import/],
     ['KeynavController', /Lit's `KeynavController` import from '@rozie\/runtime-lit'/],
-    ['Root', /React's `Root` import from 'react-dom\/client'/],
+    // (`Root` / `createRoot` were reserved while the React portal slot imported them from
+    // 'react-dom/client'; the createPortal host, quick 261205-m0z, no longer does.)
+    ['createPortal', /React's `createPortal` import from 'react-dom'/],
     ['DefineComponent', /Vue's `DefineComponent` import/],
   ];
   for (const [name, why] of cases) {

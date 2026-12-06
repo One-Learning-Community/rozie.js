@@ -1,7 +1,7 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
+import { memo as _rozieMemo, useEffect as _rozieUseEffect, useSyncExternalStore as _rozieUseSyncExternalStore } from 'react';
 import { clsx, rozieAttr, rozieContext, rozieDisplay, useControllableState } from '@rozie/runtime-react';
 import './FlowCanvas.css';
 import './FlowCanvas.global.css';
@@ -186,9 +186,82 @@ export interface FlowCanvasHandle {
   centerOnNode: (...args: any[]) => any;
 }
 
+const _rozieEffectDepthKey = Symbol.for('rozie:react:effect-depth');
+function _rozieEffectDepth(): number {
+  return (globalThis as unknown as Record<symbol, number | undefined>)[_rozieEffectDepthKey] ?? 0;
+}
+function _rozieTracked<T>(fn: () => T): T {
+  const g = globalThis as unknown as Record<symbol, number | undefined>;
+  g[_rozieEffectDepthKey] = _rozieEffectDepth() + 1;
+  try {
+    return fn();
+  } finally {
+    g[_rozieEffectDepthKey] = _rozieEffectDepth() - 1;
+  }
+}
+function useEffect(effect: import('react').EffectCallback, deps?: import('react').DependencyList): void {
+  _rozieUseEffect(() => {
+    const cleanup = _rozieTracked(effect);
+    return typeof cleanup === 'function' ? () => _rozieTracked(cleanup) : cleanup;
+  }, deps);
+}
+
+interface _RoziePortalEntry {
+  readonly key: number;
+  readonly container: Element;
+  readonly content: import('react').ReactNode;
+}
+function _rozieCreatePortalStore() {
+  let entries: readonly _RoziePortalEntry[] = [];
+  let nextKey = 0;
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of [...listeners]) listener();
+  };
+  // Inside a Rozie effect `flushSync` cannot flush (React warns and degrades to the
+  // end of the passive flush), so only notify: the sync-lane render commits at the end
+  // of that flush. Outside, commit before returning so the engine sees the content.
+  const commit = (next: readonly _RoziePortalEntry[]): void => {
+    entries = next;
+    if (_rozieEffectDepth() > 0) notify();
+    else flushSync(notify);
+  };
+  return {
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: (): readonly _RoziePortalEntry[] => entries,
+    add: (container: Element, content: import('react').ReactNode): number => {
+      const key = nextKey++;
+      commit([...entries, { key, container, content }]);
+      return key;
+    },
+    update: (key: number, content: import('react').ReactNode): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.map((e) => (e.key === key ? { key, container: e.container, content } : e)));
+    },
+    remove: (key: number): void => {
+      if (!entries.some((e) => e.key === key)) return;
+      commit(entries.filter((e) => e.key !== key));
+    },
+    clear: (): void => {
+      if (entries.length === 0) return;
+      commit([]);
+    },
+  };
+}
+type _RoziePortalStore = ReturnType<typeof _rozieCreatePortalStore>;
+const _RoziePortalHost = _rozieMemo(function _RoziePortalHost(props: { store: _RoziePortalStore }): JSX.Element {
+  const entries = _rozieUseSyncExternalStore(props.store.subscribe, props.store.getSnapshot, props.store.getSnapshot);
+  return <>{entries.map((entry) => createPortal(entry.content, entry.container, String(entry.key)))}</>;
+});
+
 const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCanvas(_props: FlowCanvasProps, ref): JSX.Element {
   const __ctx_rete_canvas = rozieContext("rete:canvas");
-  const portalRoots = useRef<Set<Root>>(new Set());
+  const _roziePortalStore = useState(_rozieCreatePortalStore)[0];
   const props: Omit<FlowCanvasProps, 'validateTypes' | 'pannable' | 'zoomable' | 'selectable' | 'readonly' | 'minZoom' | 'maxZoom' | 'snapGrid' | 'accumulateOnCtrl' | 'curvature' | 'fitOnMount' | 'controls' | 'minimap' | 'background' | 'canConnect' | 'history' | 'marquee' | 'nodeToolbar'> & { validateTypes: boolean; pannable: boolean; zoomable: boolean; selectable: boolean; readonly: boolean; minZoom: number; maxZoom: number; snapGrid: number; accumulateOnCtrl: boolean; curvature: number; fitOnMount: boolean; controls: boolean; minimap: boolean; background: string; canConnect: ((...args: any[]) => any) | null; history: boolean; marquee: boolean; nodeToolbar: boolean } = {
     ..._props,
     validateTypes: _props.validateTypes ?? true,
@@ -231,18 +304,10 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
       // Cascades the @portal node { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-node', 'cd396d6a');
-      const root = createRoot(container);
-      const renderScope = (s: { node: unknown; selected: unknown; emit: unknown }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { node: unknown; selected: unknown; emit: unknown }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { node: unknown; selected: unknown; emit: unknown }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
     toolbar: (container: HTMLElement, scope: { node: unknown; emit: unknown }): ReactivePortalHandle => {
@@ -252,18 +317,10 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
       // Cascades the @portal toolbar { … } selectors from the
       // component's .module.css into the engine-owned subtree.
       container.setAttribute('data-rozie-portal-toolbar', 'cd396d6a');
-      const root = createRoot(container);
-      const renderScope = (s: { node: unknown; emit: unknown }): void => {
-        flushSync(() => root.render(slot(s)));
-      };
-      renderScope(scope);
-      portalRoots.current.add(root);
+      const entryKey = _roziePortalStore.add(container, slot(scope));
       return {
-        update: (s: { node: unknown; emit: unknown }): void => renderScope(s),
-        dispose: (): void => {
-          root.unmount();
-          portalRoots.current.delete(root);
-        },
+        update: (s: { node: unknown; emit: unknown }): void => _roziePortalStore.update(entryKey, slot(s)),
+        dispose: (): void => _roziePortalStore.remove(entryKey),
       };
     },
   };
@@ -4531,8 +4588,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
       if (scheduleMinimapRedraw.current) scheduleMinimapRedraw.current();
     })();
     return () => {
-      for (const root of portalRoots.current) root.unmount();
-  portalRoots.current.clear();
+      _roziePortalStore.clear();
       if (onCanvasKeydown.current && keydownContainer.current && typeof keydownContainer.current.removeEventListener === 'function') {
         try {
           keydownContainer.current.removeEventListener('keydown', onCanvasKeydown.current);
@@ -4903,6 +4959,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
 
 
     {(typeof (props.children ?? props.slots?.['']) === 'function' ? ((props.children ?? props.slots?.['']) as Function)() : (props.children ?? props.slots?.['']))}
+      <_RoziePortalHost store={_roziePortalStore} />
     </>
     </__ctx_rete_canvas.Provider>
   );

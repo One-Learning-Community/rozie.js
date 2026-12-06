@@ -720,7 +720,7 @@ function renderDeclaratorTypeSuffix(id: t.LVal): string {
  * (FullCalendar / AG-Grid / Swiper / Flatpickr — Vue/Svelte-flavored
  * module-scoped consts read from `$onMount`) trips this every time: the
  * engine destroys + recreates on every consumer render → portal
- * `createRoot()` work unmounted before commit. `useMemo(() => init,
+ * portal entries disposed before commit. `useMemo(() => init,
  * [...initDeps])` gives the const stable identity across renders (modulo its
  * real reactive deps — the dep array is computed from the const's OWN
  * initializer, unaffected by how many helper hops reached it).
@@ -2326,11 +2326,24 @@ function isStableMemberChainGetter(node: t.Expression | t.BlockStatement): boole
 export interface EmitScriptResult {
   /**
    * Portal-slot primitive (Spike 003) — true when the IR has any slot with
-   * `isPortal === true`. emitReact uses this to inject the
-   * `import { createRoot, type Root } from 'react-dom/client';` line into
-   * the shell.
+   * `isPortal === true`. emitReact uses this to inject the portal-host import
+   * line (`createPortal` / `flushSync` + the aliased `react` helpers) into the
+   * shell and to omit `useEffect` from the main `react` import (the module-scope
+   * `useEffect` shim owns that name — see emitPortals.ts).
    */
   hasPortals: boolean;
+  /**
+   * Quick 261205-m0z (D-01) — the module-scope portal helpers (effect-depth
+   * bracket + `useEffect` shim, per-instance portal store, `_RoziePortalHost`),
+   * emitted once above the component. Empty when no portal slots.
+   */
+  portalPrelude: string;
+  /**
+   * Quick 261205-m0z (D-01) — `<_RoziePortalHost store={…} />`, rendered by the shell
+   * as a sibling of the component's root inside the innermost `$provide` provider.
+   * Empty when no portal slots.
+   */
+  portalHostJsx: string;
   /**
    * React state-style hook declarations: useRef hoists + useControllableState +
    * useState + useRef (template refs) + useMemo. NO useEffects here.
@@ -3791,7 +3804,7 @@ export function emitScript(
   // Without this indirection, a consumer passing a fresh-arrow
   // `renderEvent={({ arg }) => <span>...</span>}` would trigger useEffect
   // cleanup → setup on every consumer render, unmounting just-scheduled-
-  // but-not-yet-committed `createRoot(node).render(...)` calls and leaving
+  // but-not-yet-committed portal entries and leaving
   // engine-owned portal containers empty (FullCalendar VR `react` cell).
   //
   // The during-render `ref.current = props.X` assignment is the canonical
@@ -4203,7 +4216,7 @@ export function emitScript(
   // portals but ends up with NO mount-phase hook at all (a top-level helper
   // or a bare `$watch`, neither of which contributes to `ir.lifecycle`), a
   // dispose-only effect is synthesized after this loop (below) so unmount
-  // still bulk-disposes every portal root.
+  // still clears every portal entry.
   let portalsDisposalAttached = false;
   let sawMountPhaseHook = false;
   ir.lifecycle.forEach((lh, idx) => {
@@ -4546,7 +4559,7 @@ export function emitScript(
   // `useEffect`'s cleanup, and (because the OLD closure declaration was
   // itself gated on that same hook existing) a component with NO mount-phase
   // hook simply had no portals machinery at all — a `$watch`-only or
-  // top-level-helper-only consumer could never leak a portal root because it
+  // top-level-helper-only consumer could never leak a portal entry because it
   // could never successfully call one either. Post-hoist, such a component
   // CAN call a portal (the closure is always in scope), so it must also
   // dispose one. When the component has portals and the lifecycle loop above
@@ -5137,6 +5150,8 @@ export function emitScript(
 
   return {
     hasPortals: portalsEmit.hasPortals,
+    portalPrelude: portalsEmit.modulePrelude,
+    portalHostJsx: portalsEmit.hostJsx,
     hookSection,
     userArrowsSection,
     userImports,
