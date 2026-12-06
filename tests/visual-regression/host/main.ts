@@ -1323,6 +1323,10 @@ export const EXAMPLES = [
   // portal fill renders a ThemeButton ($inject('theme')) INSIDE the portal content. The
   // button must show the ancestor-provided color on all six targets (portal-context.spec.ts).
   'PortalContext',
+  // Quick 261205-m0z (D-11) — PortalContextTimer: the same chain, but the engine calls the
+  // portal from a setTimeout callback and a promise continuation (no owner / component
+  // context current). portal-context.spec.ts runs it alongside PortalContext.
+  'PortalContextTimer',
   // Phase 60 @rozie-ui pure-Rozie headless families (NO engine) — tags /
   // number-field / pagination. The three BEHAVIORAL cells (loaders →
   // examples/demos/{Tags,NumberField,Pagination}BehaviorDemo.rozie, each importing
@@ -2010,6 +2014,7 @@ export const LIT_TAGS: Record<Example, string> = {
   Tabs: 'rozie-tabs',
   ContextRebind: 'rozie-context-rebind',
   PortalContext: 'rozie-portal-context',
+  PortalContextTimer: 'rozie-portal-context-timer',
   // Phase 60 pure-Rozie families — '-demo' appended on Lit → tags
   // 'rozie-tags-behavior-demo' etc. = kebab of {Tags,NumberField,Pagination}-
   // {Behavior,Screenshot}Demo. The wrapper components are name="<Name>Demo".
@@ -2589,6 +2594,7 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   Tabs: {},
   ContextRebind: {},
   PortalContext: {},
+  PortalContextTimer: {},
   // Phase 60 pure-Rozie families — all six demos are self-contained wrappers
   // (each seeds its own state in <data> and binds the inner component via
   // r-model:modelValue). No parent-supplied props.

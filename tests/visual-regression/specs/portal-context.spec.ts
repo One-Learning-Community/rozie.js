@@ -31,13 +31,19 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
 
+// PortalContext mounts its rows from the wrapper's `$onMount`; PortalContextTimer adds them
+// from a setTimeout callback and a promise continuation, i.e. with NO owner / component
+// context / effect current (the way a real engine event calls a portal).
+const EXAMPLES = ['PortalContext', 'PortalContextTimer'] as const;
+
+for (const example of EXAMPLES)
 for (const target of TARGETS) {
   const built = existsSync(
     resolve(__dirname, `../dist/${target}/host/entry.${target}.html`),
   );
   const runner = built ? test : test.fixme;
 
-  runner(`portal-context [${target}]: portal content reads the ancestor-provided context`, async ({
+  runner(`portal-context ${example} [${target}]: portal content reads the ancestor-provided context`, async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -49,7 +55,7 @@ for (const target of TARGETS) {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
-    await page.goto(`/?example=PortalContext&target=${target}`);
+    await page.goto(`/?example=${example}&target=${target}`);
     const mount = page.getByTestId('rozie-mount');
     await expect(mount).toBeVisible();
 

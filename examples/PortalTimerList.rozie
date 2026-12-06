@@ -1,0 +1,94 @@
+<!--
+  PortalTimerList.rozie — a portal-slot wrapper whose engine calls `$portals.item(...)`
+  from OUTSIDE any component / owner / effect context (Quick 261205-m0z, D-11).
+
+  PortalList.rozie mounts every row synchronously from `$onMount`, i.e. while the
+  wrapper's own effect (Solid owner, Svelte component context) is still current. Real
+  engines are not that kind: MapLibre popups on reconcile, FullCalendar re-renders on
+  navigate, Chart.js tooltips all call the portal from an engine event, a timer, or
+  after an `await`. This wrapper does exactly that:
+
+    - row 1 is added from a `setTimeout` callback (no owner, no component context),
+    - row 2 is added from a promise continuation (after an `await` boundary).
+
+  A target whose portal mount only inherits the context that happens to be CURRENT at
+  call time (Solid's Owner, Svelte's component context) loses the ancestor's context here.
+-->
+
+<rozie name="PortalTimerList" adopt-document-styles>
+
+<props>
+{
+  items: { type: Array, default: () => [] }
+}
+</props>
+
+<script>
+class MiniTimerEngine {
+  constructor(rootEl, opts) {
+    this.rootEl = rootEl
+    this.cellRenderer = opts.cellRenderer
+    this.disposers = []
+    this.ul = document.createElement('ul')
+    Object.assign(this.ul.style, { listStyle: 'none', margin: '0', padding: '0' })
+    this.rootEl.appendChild(this.ul)
+  }
+  add(item) {
+    const li = document.createElement('li')
+    Object.assign(li.style, { padding: '0.5rem 0.75rem' })
+    const cell = this.cellRenderer(item)
+    Object.assign(cell.node.style, { display: 'flex', alignItems: 'center', gap: '0.5rem' })
+    li.appendChild(cell.node)
+    this.disposers.push(cell.dispose)
+    this.ul.appendChild(li)
+  }
+  destroy() {
+    for (const dispose of this.disposers) dispose()
+    this.disposers = []
+    while (this.rootEl.firstChild) this.rootEl.removeChild(this.rootEl.firstChild)
+  }
+}
+
+let instance = null
+let timer = 0
+let destroyed = false
+
+$onMount(() => {
+  instance = new MiniTimerEngine($el, {
+    cellRenderer: (item) => {
+      const node = document.createElement('div')
+      const dispose = $portals.item(node, { item })
+      return { node, dispose }
+    },
+  })
+  const items = $props.items
+  // Row 1: a timer callback. No owner, no component context, no effect on the stack.
+  timer = setTimeout(() => {
+    if (!destroyed && items[0]) instance.add(items[0])
+  }, 0)
+  // Row 2: a promise continuation, i.e. after an await boundary.
+  Promise.resolve().then(() => {
+    if (!destroyed && items[1]) instance.add(items[1])
+  })
+  return () => {
+    destroyed = true
+    clearTimeout(timer)
+    instance?.destroy()
+  }
+})
+</script>
+
+<template>
+<div class="rozie-portal-timer-list">
+  <slot name="item" portal :params="['item']" />
+</div>
+</template>
+
+<style>
+.rozie-portal-timer-list {
+  display: block;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+</style>
+
+</rozie>

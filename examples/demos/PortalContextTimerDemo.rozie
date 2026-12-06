@@ -1,0 +1,54 @@
+<!--
+  PortalContextTimerDemo.rozie — PortalContextDemo's twin whose engine calls the portal
+  from a timer callback and from a promise continuation (Quick 261205-m0z, D-11).
+
+    ThemeProvider      $provide('theme', { get color, cycle })
+      PortalTimerList    rows added from setTimeout / after an await, filled through `item`
+        ThemeButton        $inject('theme') — rendered INSIDE the portal content
+
+  PortalContextDemo mounts its rows from `$onMount`, while the wrapper's own owner /
+  component context is still current. Here no owner or component context is current at
+  the portal call, so a target that only inherits the CURRENT context loses the
+  ancestor's provide and the button renders empty.
+-->
+<rozie name="PortalContextTimerDemo">
+
+<components>
+{
+  ThemeProvider: '../ThemeProvider.rozie',
+  ThemeButton: '../ThemeButton.rozie',
+  PortalTimerList: '../PortalTimerList.rozie',
+}
+</components>
+
+<data>
+{
+  items: [
+    { id: 1, label: 'Alpha' },
+    { id: 2, label: 'Beta' },
+  ],
+}
+</data>
+
+<template>
+<div class="portal-context-timer-demo" data-portal-context-timer-demo>
+  <ThemeProvider>
+    <PortalTimerList :items="$data.items">
+      <template #item="{ item }">
+        <strong data-portal-context-label>{{ item.label }}</strong>
+        <ThemeButton />
+      </template>
+    </PortalTimerList>
+  </ThemeProvider>
+</div>
+</template>
+
+<style>
+.portal-context-timer-demo {
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 1rem;
+  max-width: 360px;
+}
+</style>
+
+</rozie>
