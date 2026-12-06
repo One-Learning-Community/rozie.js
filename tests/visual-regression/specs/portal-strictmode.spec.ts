@@ -29,8 +29,8 @@ interface Family {
   /**
    * Wrap the cell in `<StrictMode>` (`&strict=1`). The `flushSync was called from inside
    * a lifecycle method` warning is a DEV-build warning that fires without StrictMode too,
-   * so a family whose cell cannot run under StrictMode for an unrelated reason is run
-   * dev-only here (see FlowCanvas).
+   * so a family whose cell cannot run under StrictMode for an unrelated reason could be run
+   * dev-only here with `strict: false` (none does now).
    */
   strict?: boolean;
   /** Drive the cell until portal content shows; returns when it is on screen. */
@@ -112,14 +112,10 @@ const FAMILIES: Family[] = [
   {
     name: 'FlowCanvas',
     example: 'FlowCanvas',
-    // Dev-only (no StrictMode): under `<StrictMode>` rete's `<NodeType>` never projects its
-    // `#body` portal slot. Its `$onMount` latches `registered = true`, the cleanup
-    // unregisters the type, and StrictMode's replayed mount sees the latch and skips
-    // `registerType`, so the canvas falls back to default chrome (no portal call at
-    // all). Pre-existing and independent of the portal mechanism (identical before the
-    // createPortal host); recorded in the quick 261205-m0z T3 notes. The dev build is
-    // what produces the flushSync warning, so the portal path is still exercised.
-    strict: false,
+    // Runs under `<StrictMode>` like every other family. (Until quick 261205-m0z T4 this cell
+    // ran dev-only: rete's `<NodeType>` latched `registered = true` in `$onMount`, its cleanup
+    // unregistered the type, and StrictMode's replayed mount skipped `registerType`, so the
+    // `#body` portal never ran. The cleanup now resets the latch.)
     ready: async (page) => {
       await expect(page.locator('.rozie-demo-node').first()).toBeAttached({ timeout: 15_000 });
     },

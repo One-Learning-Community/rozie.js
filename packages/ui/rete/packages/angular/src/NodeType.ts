@@ -159,6 +159,11 @@ export class NodeType {
         }
         this.bodyHandles.clear();
       }
+      // Reset the idempotency latch: the registration this mount made is gone (unregisterType
+      // below), so a REPLAYED mount (React StrictMode's dev double-invoke, a Lit disconnect /
+      // reconnect) must register again. Without this the replay saw `registered === true`,
+      // skipped registerType, and the type's #body portal was never projected.
+      this.registered = false;
       if (this.cv) this.cv.unregisterType(this.type());
     });
     this.__rozieDestroyRef.onDestroy(() => {

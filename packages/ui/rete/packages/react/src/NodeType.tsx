@@ -287,6 +287,11 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
         }
         bodyHandles.current.clear();
       }
+      // Reset the idempotency latch: the registration this mount made is gone (unregisterType
+      // below), so a REPLAYED mount (React StrictMode's dev double-invoke, a Lit disconnect /
+      // reconnect) must register again. Without this the replay saw `registered === true`,
+      // skipped registerType, and the type's #body portal was never projected.
+      registered.current = false;
       if (cv.current) cv.current.unregisterType(_typeRef.current);
     };
   }, []);
