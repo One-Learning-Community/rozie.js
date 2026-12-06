@@ -250,7 +250,7 @@ export class MapLibre {
   /**
    * The map style — a `StyleSpecification` object **or** a style-URL string. Named `mapStyle` (not `style`) because `style` is a reserved attribute across the targets — `react-map-gl` and `vue-maplibre-gl` use the same name for the same reason. Defaults to MapLibre's official no-token demo tiles, so the component "just works" with zero config. Changing it calls `setStyle` (skipped when the new value has the same content) and your `sources` / `layers` are re-applied on the style's `style.load`, so they survive the swap.
    */
-  mapStyle: import('@angular/core').InputSignal<MapLibreStyle> = input<MapLibreStyle>(undefined);
+  mapStyle: import('@angular/core').InputSignal<MapLibreStyle | undefined> = input<MapLibreStyle | undefined>(undefined);
   /**
    * Minimum zoom level. Applied at construction and via `setMinZoom` on change.
    */
@@ -262,11 +262,11 @@ export class MapLibre {
   /**
    * A `LngLatBoundsLike` the camera is constrained to. Applied via `setMaxBounds` on change (pass `undefined` to clear).
    */
-  maxBounds: import('@angular/core').InputSignal<LngLatBoundsLike> = input<LngLatBoundsLike>(undefined);
+  maxBounds: import('@angular/core').InputSignal<LngLatBoundsLike | undefined> = input<LngLatBoundsLike | undefined>(undefined);
   /**
    * **Construction-only** initial fit — a `LngLatBoundsLike` the map fits to on mount (overrides `center` / `zoom` when set). Pair with `fitBoundsOptions`. The fitted camera is written back into the bound `center` / `zoom` models right after mount.
    */
-  bounds: import('@angular/core').InputSignal<LngLatBoundsLike> = input<LngLatBoundsLike>(undefined);
+  bounds: import('@angular/core').InputSignal<LngLatBoundsLike | undefined> = input<LngLatBoundsLike | undefined>(undefined);
   /**
    * **Construction-only** options for the initial `bounds` fit (padding, max-zoom, etc.).
    */

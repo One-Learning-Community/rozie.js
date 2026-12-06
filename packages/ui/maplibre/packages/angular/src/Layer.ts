@@ -27,43 +27,43 @@ export class Layer {
   /**
    * The `LayerSpecification.type` — `'circle'` / `'fill'` / `'line'` / `'symbol'` / `'raster'` / `'background'` / … A `'background'` layer needs no source; every other type requires a `source` (explicit or injected from a parent `<Source>`).
    */
-  type: import('@angular/core').InputSignal<LayerSpecification['type']> = input<LayerSpecification['type']>(undefined);
+  type: import('@angular/core').InputSignal<LayerSpecification['type'] | undefined> = input<LayerSpecification['type'] | undefined>(undefined);
   /**
    * The layer's `paint` properties (the `LayerSpecification.paint` object, e.g. `{ 'line-color': '#e11', 'line-width': 3 }`). Changes are reconciled via `setPaintProperty` with no remount.
    */
-  paint: import('@angular/core').InputSignal<LayerSpecification['paint']> = input<LayerSpecification['paint']>(undefined);
+  paint: import('@angular/core').InputSignal<LayerSpecification['paint'] | undefined> = input<LayerSpecification['paint'] | undefined>(undefined);
   /**
    * The layer's `layout` properties (the `LayerSpecification.layout` object, e.g. `{ 'line-cap': 'round' }`). Changes are reconciled via `setLayoutProperty` with no remount.
    */
-  layout: import('@angular/core').InputSignal<LayerSpecification['layout']> = input<LayerSpecification['layout']>(undefined);
+  layout: import('@angular/core').InputSignal<LayerSpecification['layout'] | undefined> = input<LayerSpecification['layout'] | undefined>(undefined);
   /**
    * Explicit source id for the flat shape (a background layer needs none, or a cross-source reference). When omitted inside a `<Source>`, the injected source context supplies the id automatically.
    */
-  source: import('@angular/core').InputSignal<string> = input<string>(undefined);
+  source: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined);
   /**
    * The layer inside a vector source to draw (the style spec's `'source-layer'`). Required for any layer on a `vector` source; ignored for GeoJSON.
    */
-  sourceLayer: import('@angular/core').InputSignal<string> = input<string>(undefined);
+  sourceLayer: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined);
   /**
    * A style-spec filter expression (e.g. `['==', ['get', 'kind'], 'park']`). Applied when the layer is added and reconciled with `setFilter` on change; removing it clears the filter.
    */
-  filter: import('@angular/core').InputSignal<FilterSpecification> = input<FilterSpecification>(undefined);
+  filter: import('@angular/core').InputSignal<FilterSpecification | undefined> = input<FilterSpecification | undefined>(undefined);
   /**
    * The minimum zoom level at which the layer is drawn (`LayerSpecification.minzoom`). Reconciled with `setLayerZoomRange` on change.
    */
-  minzoom: import('@angular/core').InputSignal<number> = input<number>(undefined);
+  minzoom: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined);
   /**
    * The maximum zoom level at which the layer is drawn (`LayerSpecification.maxzoom`). Reconciled with `setLayerZoomRange` on change.
    */
-  maxzoom: import('@angular/core').InputSignal<number> = input<number>(undefined);
+  maxzoom: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined);
   /**
    * Arbitrary layer `metadata` (`LayerSpecification.metadata`). Carried on the added layer; changing it re-adds the layer at the same position.
    */
-  metadata: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
+  metadata: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined);
   /**
    * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.
    */
-  beforeId: import('@angular/core').InputSignal<string> = input<string>(undefined);
+  beforeId: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined);
   srcCtx = inject(rozieToken('maplibre:source'), { optional: true }) ?? null;
   layers = inject(rozieToken('maplibre:layers'));
   private __rozieDestroyRef = inject(DestroyRef);

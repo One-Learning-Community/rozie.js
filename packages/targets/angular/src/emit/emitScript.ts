@@ -352,6 +352,19 @@ function hasExplicitNullDefault(prop: PropDecl): boolean {
   return prop.defaultValue !== null && t.isNullLiteral(prop.defaultValue);
 }
 
+/**
+ * Quick 261205-m0z (D-05) — an explicit `default: undefined` (the bare `undefined`
+ * identifier, or `void 0`). It is the SAME optionality as a prop with no default, so
+ * its published type must carry `| undefined` exactly as the no-default branch does
+ * (`652573be3`); it used to emit `InputSignal<T> = input<T>(undefined)` and lose it.
+ */
+function hasExplicitUndefinedDefault(prop: PropDecl): boolean {
+  const d = prop.defaultValue;
+  if (d === null) return false;
+  if (t.isIdentifier(d) && d.name === 'undefined') return true;
+  return t.isUnaryExpression(d) && d.operator === 'void' && t.isNumericLiteral(d.argument);
+}
+
 /** Render the default value for an input/model field initializer. */
 function renderDefault(prop: PropDecl): string {
   if (prop.defaultValue === null) return '';
@@ -1164,10 +1177,17 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
       fieldLines.push(`readonly ${inField}: ${inputDecl};`);
       fieldLines.push(`${p.name}Change: ${ng}.OutputEmitterRef<${tsType}> = output<${tsType}>();`);
       const initial = defaultVal || (p.required ? `undefined as unknown as ${tsType}` : 'undefined');
-      const modelType = defaultVal || p.required ? tsType : tsTypeOrUndefined;
+      // An explicit `default: undefined` reads `undefined` until set, like no default.
+      const modelType = (defaultVal || p.required) && !hasExplicitUndefinedDefault(p) ? tsType : tsTypeOrUndefined;
       fieldLines.push(
         `${p.name}: ${ng}.ModelSignal<${modelType}> = rozieModel<${modelType}, ${ng}.ModelSignal<${modelType}>>(this.${inField}, this.${p.name}Change, ${initial}, { signal, computed, untracked });`,
       );
+    } else if (defaultVal && hasExplicitUndefinedDefault(p)) {
+      // Quick 261205-m0z (D-05) — mirror the no-default optional branch below: the
+      // annotation and the type argument both carry `| undefined` (a bare function
+      // type is parenthesized in `tsTypeOrUndefined`), so the published `.d.ts` reads
+      // `InputSignal<T | undefined>` and a strictTemplates consumer can bind `undefined`.
+      fieldLines.push(`${p.name}: ${ng}.InputSignal<${tsTypeOrUndefined}> = ${fnName}<${tsTypeOrUndefined}>(${defaultVal});`);
     } else if (defaultVal) {
       fieldLines.push(`${p.name}: ${ng}.InputSignal<${tsType}> = ${fnName}<${tsType}>(${defaultVal});`);
     } else if (p.required) {

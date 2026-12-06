@@ -40,7 +40,7 @@ export class Waveform {
   /**
    * Pre-computed waveform peaks (an array of channel sample arrays, or a single `number[]`). Renders the waveform without downloading or decoding audio — pair with `duration`. Construction-only.
    */
-  peaks: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
+  peaks: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined);
   /**
    * The audio duration in seconds. Required alongside `peaks` when rendering without a decodable `src` (the timeline/ruler and region positions are derived from it). Construction-only.
    */
@@ -126,7 +126,7 @@ export class Waveform {
    */
   readonly __rozieModelIn_regions: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined, { alias: 'regions' });
   regionsChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
-  regions: import('@angular/core').ModelSignal<unknown> = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_regions, this.regionsChange, undefined, { signal, computed, untracked });
+  regions: import('@angular/core').ModelSignal<unknown | undefined> = rozieModel<unknown | undefined, import('@angular/core').ModelSignal<unknown | undefined>>(this.__rozieModelIn_regions, this.regionsChange, undefined, { signal, computed, untracked });
   /**
    * Allow drawing new regions by dragging over empty waveform space (Regions plugin `enableDragSelection`). Requires `regions` to be an array. Read/applied when the Regions plugin is (re-)created — not live on an already-registered instance.
    */
@@ -144,7 +144,7 @@ export class Waveform {
    */
   readonly __rozieModelIn_currentTime: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined, { alias: 'currentTime' });
   currentTimeChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
-  currentTime: import('@angular/core').ModelSignal<unknown> = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_currentTime, this.currentTimeChange, undefined, { signal, computed, untracked });
+  currentTime: import('@angular/core').ModelSignal<unknown | undefined> = rozieModel<unknown | undefined, import('@angular/core').ModelSignal<unknown | undefined>>(this.__rozieModelIn_currentTime, this.currentTimeChange, undefined, { signal, computed, untracked });
   container = viewChild<ElementRef<HTMLDivElement>>('container');
   regionCreated: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   regionUpdated: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();

@@ -18,9 +18,10 @@
  *
  * Only diagnostics reported ON the consumer files (`consumer.ts`, the committed barrel
  * `index.ts`) count. This harness compiles the emitted component BODIES under strict
- * flags too, and the MapLibre family bodies are not strict-clean (`input<T>(undefined)`
- * for a `default: undefined` prop, and `inject()` of the family tokens resolving against
- * a second @angular/core copy through the runtime package). A strict consumer never sees
+ * flags too, and the MapLibre family bodies are not strict-clean (`inject()` of the family
+ * tokens resolving against a second @angular/core copy through the runtime package; the
+ * `input<T>(undefined)` body residual for a `default: undefined` prop was closed by quick
+ * 261205-m0z, which emits `input<T | undefined>(undefined)`). A strict consumer never sees
  * a body (it imports the ng-packagr-built declarations), so the body residual is recorded
  * as EMITTER-BACKLOG in the quick 261205-jx6 notes rather than counted here or hidden.
  */
@@ -56,9 +57,27 @@ type WriteType<S> = S extends InputSignalWithTransform<any, infer W> ? W : never
 const OK = `${PRELUDE}
 const centerIsTuple: Equal<typeof c.center, ModelSignal<MapLibreLngLat>> = true;
 const mapClickIsTyped: Equal<typeof c.mapClick, OutputEmitterRef<MapLibrePointerPayload>> = true;
-const layerTypeWrite: Equal<WriteType<typeof l.type>, LayerSpecification['type']> = true;
-const sourceSpecWrite: Equal<WriteType<typeof s.spec>, SourceSpecification> = true;
+const layerTypeWrite: Equal<WriteType<typeof l.type>, LayerSpecification['type'] | undefined> = true;
+const sourceSpecWrite: Equal<WriteType<typeof s.spec>, SourceSpecification | undefined> = true;
 void centerIsTuple; void mapClickIsTyped; void layerTypeWrite; void sourceSpecWrite;
+// quick 261205-m0z (D-05): every input declared with an explicit default of undefined accepts
+// undefined on its WRITE type, which is what an Angular strictTemplates binding of a
+// possibly-undefined value is checked against.
+const u1: WriteType<typeof l.type> = undefined;
+const u2: WriteType<typeof l.paint> = undefined;
+const u3: WriteType<typeof l.layout> = undefined;
+const u4: WriteType<typeof l.source> = undefined;
+const u5: WriteType<typeof l.sourceLayer> = undefined;
+const u6: WriteType<typeof l.filter> = undefined;
+const u7: WriteType<typeof l.minzoom> = undefined;
+const u8: WriteType<typeof l.maxzoom> = undefined;
+const u9: WriteType<typeof l.metadata> = undefined;
+const u10: WriteType<typeof l.beforeId> = undefined;
+const u11: WriteType<typeof s.spec> = undefined;
+const u12: WriteType<typeof c.mapStyle> = undefined;
+const u13: WriteType<typeof c.bounds> = undefined;
+const u14: WriteType<typeof c.maxBounds> = undefined;
+void u1; void u2; void u3; void u4; void u5; void u6; void u7; void u8; void u9; void u10; void u11; void u12; void u13; void u14;
 c.center.subscribe((n) => { const t: MapLibreLngLat = n; const lng: number = n[0]; void t; void lng; });
 c.centerChange.subscribe((n) => { const t: MapLibreLngLat = n; void t; });
 c.mapClick.subscribe((p) => { const q: MapLibrePointerPayload = p; const x: number | undefined = p.point?.x; void q; void x; });
@@ -78,8 +97,8 @@ const srcs: MapLibreSourceEntry[] = c.sources();
 const lyrs: MapLibreLayerEntry[] = c.layers();
 const ctrls: MapLibreControl[] = c.controls();
 const sty: MapLibreStyle | undefined = c.mapStyle();
-const lt: LayerSpecification['type'] = l.type();
-const sp: SourceSpecification = s.spec();
+const lt: LayerSpecification['type'] | undefined = l.type();
+const sp: SourceSpecification | undefined = s.spec();
 void ctr; void z; void pr; void marks; void pops; void srcs; void lyrs; void ctrls; void sty; void lt; void sp;
 `;
 

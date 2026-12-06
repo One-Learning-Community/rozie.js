@@ -39,6 +39,10 @@ React:
 - Removing two `<Source>` or two `<Layer>` children in one render now removes both. The registry's `unregister` was compiled over a stale copy of the registry, so the second removal of a commit overwrote the first and one layer stayed on the map. It now compiles to a functional updater.
 - Under React StrictMode (development), the camera `$watch`es no longer fire once at mount with the initial model values, so a `bounds`-fitted camera is no longer reset to `[0, 0]` / zoom 1 on mount. Production builds were unaffected.
 
+Angular:
+
+- Inputs declared with an explicit `default: undefined` now publish `InputSignal<T | undefined>`, so a `strictTemplates` consumer can bind a possibly-undefined value to `<Layer>` `type` / `paint` / `layout` / `source` / `sourceLayer` / `filter` / `minzoom` / `maxzoom` / `metadata` / `beforeId`, `<Source>` `spec` and `<MapLibre>` `mapStyle` / `bounds` / `maxBounds`. They were published without `undefined`.
+
 Vue and Svelte watch `markers`, `popups`, `sources` and `layers` shallowly: replace the array (or the GeoJSON `data` object) instead of mutating it in place.
 
 Typed public surface:

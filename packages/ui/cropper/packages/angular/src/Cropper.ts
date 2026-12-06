@@ -57,7 +57,7 @@ export class Cropper {
    */
   readonly __rozieModelIn_data: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined, { alias: 'data' });
   dataChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
-  data: import('@angular/core').ModelSignal<unknown> = rozieModel<unknown, import('@angular/core').ModelSignal<unknown>>(this.__rozieModelIn_data, this.dataChange, undefined, { signal, computed, untracked });
+  data: import('@angular/core').ModelSignal<unknown | undefined> = rozieModel<unknown | undefined, import('@angular/core').ModelSignal<unknown | undefined>>(this.__rozieModelIn_data, this.dataChange, undefined, { signal, computed, untracked });
   /**
    * The crop box aspect ratio. `NaN` (the default) is Cropper's sentinel for a free ratio. Reconciled at runtime via `setAspectRatio`.
    */
@@ -129,7 +129,7 @@ export class Cropper {
   /**
    * Live crop-thumbnail target(s) — a selector string or element ref(s) (`HTMLElement`, array, or `NodeList`). Construction-only (v1 has no `setPreview`). On Lit prefer an element ref: a document selector cannot cross the wrapper's shadow boundary.
    */
-  preview: import('@angular/core').InputSignal<unknown> = input<unknown>(undefined);
+  preview: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined);
   /**
    * Raw Cropper.js `Options` passthrough — spread into the constructor before the curated keys (explicit props win). Use it for any v1 option not surfaced as a first-class prop (`modal`, `restore`, `minCropBoxWidth`, `wheelZoomRatio`, …).
    */

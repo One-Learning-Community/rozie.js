@@ -37,12 +37,12 @@ const fire = () => $emit('chose', null)
 </rozie>`;
 
 /** Compiles like a leaf (`strict: false`, partial Ivy) and returns the `.d.ts`. */
-function leafDts(code: string): string {
+function leafDts(code: string, name = 'Nullable'): string {
   const ngc = join(LEAF, 'node_modules/.bin/ngc');
   if (!existsSync(ngc)) throw new Error(`ngc not found at ${ngc} — install/build the workspace first.`);
   const dir = mkdtempSync(join(tmpdir(), 'rozie-angular-dts-nullability-'));
   try {
-    writeFileSync(join(dir, 'Nullable.ts'), code);
+    writeFileSync(join(dir, `${name}.ts`), code);
     writeFileSync(
       join(dir, 'tsconfig.json'),
       JSON.stringify({
@@ -60,7 +60,7 @@ function leafDts(code: string): string {
           lib: ['ES2022', 'DOM', 'DOM.Iterable'],
         },
         angularCompilerOptions: { compilationMode: 'partial', strictTemplates: false },
-        files: ['Nullable.ts', 'engine-modules.d.ts'],
+        files: [`${name}.ts`, 'engine-modules.d.ts'],
       }),
     );
     copyFileSync(join(HERE, 'engine-modules.d.ts'), join(dir, 'engine-modules.d.ts'));
@@ -72,11 +72,31 @@ function leafDts(code: string): string {
         ((err as { stderr?: Buffer }).stderr?.toString() ?? '');
       throw new Error(out.replace(/\x1b\[[0-9;]*m/g, ''));
     }
-    return readFileSync(join(dir, 'out/Nullable.d.ts'), 'utf8');
+    return readFileSync(join(dir, `out/${name}.d.ts`), 'utf8');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// quick 261205-m0z (D-05): an explicit `default: undefined` is the SAME optionality as a
+// no-default optional prop and must publish `T | undefined`. It used to emit
+// `input<T>(undefined)` over an `InputSignal<T>` annotation, so a strict consumer could not
+// bind a possibly-undefined value (MapLibre `<Layer :paint>`, `<Source :spec>`, `mapStyle`...).
+const UNDEF_SRC = `<rozie name="UndefDefaults">
+<props>{
+  amount: { type: Number, default: undefined },
+  shape: { tsType: 'Record<string, number>', default: undefined },
+  handler: { type: Function, default: undefined },
+  voided: { type: String, default: void 0 },
+  datum: { tsType: 'Record<string, number>', model: true, default: undefined },
+  total: { type: Number, model: true, default: undefined },
+  fixed: { type: Number, default: 3 },
+  maybe: { type: String },
+  nothing: { type: String, default: null },
+  needed: { type: String, required: true },
+}</props>
+<template><span>{{ $props.needed }}</span></template>
+</rozie>`;
 
 describe('Angular .d.ts nullability under a strict:false leaf build', () => {
   it('keeps undefined and null in input, output, model and event types', () => {
@@ -101,6 +121,27 @@ describe('Angular .d.ts nullability under a strict:false leaf build', () => {
     expect(dts).toContain(`chose: ${ng}.OutputEmitterRef<string | null>;`);
     // Non-nullable shapes stay exact.
     expect(dts).toContain(`size: ${ng}.InputSignal<number>;`);
+    expect(dts).toContain(`needed: ${ng}.InputSignal<string>;`);
+  }, 120000);
+
+  it('publishes T | undefined for an explicit `default: undefined` input and model', () => {
+    const r = compile(UNDEF_SRC, { target: 'angular', filename: 'UndefDefaults.rozie', sourceMap: false });
+    expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const dts = leafDts(r.code, 'UndefDefaults');
+    const ng = "import('@angular/core')";
+    // The fix: explicit-undefined defaults carry `| undefined`.
+    expect(dts).toContain(`amount: ${ng}.InputSignal<number | undefined>;`);
+    expect(dts).toContain(`shape: ${ng}.InputSignal<Record<string, number> | undefined>;`);
+    expect(dts).toContain(`voided: ${ng}.InputSignal<string | undefined>;`);
+    // A function-typed input is parenthesized so `| undefined` is not swallowed by the return type.
+    expect(dts).toMatch(new RegExp(`handler: ${ng.replace(/[()]/g, '\\$&')}\\.InputSignal<\\(.*=>.*\\) \\| undefined>;`));
+    // A model with an explicit-undefined default reads `undefined` until set.
+    expect(dts).toContain(`datum: ${ng}.ModelSignal<Record<string, number> | undefined>;`);
+    expect(dts).toContain(`total: ${ng}.ModelSignal<number | undefined>;`);
+    // Everything else is unchanged.
+    expect(dts).toContain(`fixed: ${ng}.InputSignal<number>;`);
+    expect(dts).toContain(`maybe: ${ng}.InputSignal<string | undefined>;`);
+    expect(dts).toContain(`nothing: ${ng}.InputSignal<string | null>;`);
     expect(dts).toContain(`needed: ${ng}.InputSignal<string>;`);
   }, 120000);
 });
