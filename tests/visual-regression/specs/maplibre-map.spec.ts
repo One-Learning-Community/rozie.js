@@ -873,6 +873,51 @@ for (const target of TARGETS) {
 }
 
 /**
+ * REGISTRY DROP-TWO — quick 261205-m0z (D-02). Two nested <Layer>s unmounted in ONE state
+ * change must BOTH leave the map. On React the parent's registry `unregister` was
+ * `const n = { ...$data.layerReg }; delete n[id]; $data.layerReg = n`, which lowered to
+ * `setLayerReg(n)` over a copy of the render-time registry: the second unregister of the
+ * same commit overwrote the first and one layer stayed on the map. No screenshot here.
+ */
+for (const target of TARGETS) {
+  const built = existsSync(resolve(__dirname, `../dist/${target}/host/entry.${target}.html`));
+  const runner = !built || KNOWN_FAILING.has(target) ? test.fixme : test;
+  runner(`maplibre-declarative [${target}]: dropping two <Layer>s in one commit removes both`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const r: Record<string, unknown> = {};
+    try {
+      await page.goto(`/?example=MapLibreDeclarative&target=${target}`);
+      const p = makeProbe(page);
+      await expect(p.mount).toBeVisible();
+      await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 15_000 });
+      const snap = async (): Promise<Record<string, string>> => {
+        if (!(await p.pressSafe('check-union'))) return { UNREACHABLE: 'true' };
+        await sleep(page, 200);
+        return {
+          circles: await p.txt('dc-has-circles'),
+          vecLine: await p.txt('dc-has-vec-line'),
+        };
+      };
+      const before = await until(page, snap, (s) => s.circles === 'true' && s.vecLine === 'true', 15_000, 500);
+      r.before = `circles=${before.circles} vecLine=${before.vecLine}`;
+      expect.soft(before.circles, 'baseline: the nested circles layer is on the map').toBe('true');
+      expect.soft(before.vecLine, 'baseline: the nested vec-line layer is on the map').toBe('true');
+
+      await p.press('drop-two-layers');
+      const after = await until(page, snap, (s) => s.circles === 'false' && s.vecLine === 'false', 5000, 500);
+      await sleep(page, 400);
+      const settled = await snap();
+      r.after = `circles=${settled.circles} vecLine=${settled.vecLine}`;
+      expect.soft(after.circles, 'D-02: the first dropped layer is removed').toBe('false');
+      expect.soft(settled.circles, 'D-02: the first dropped layer stays removed').toBe('false');
+      expect.soft(settled.vecLine, 'D-02: the second dropped layer is removed too (not resurrected by a stale registry write)').toBe('false');
+    } finally {
+      logCell('declarative-drop-two', target, r);
+    }
+  });
+}
+
+/**
  * LIT RECONNECT — F5. Lit re-runs the mount body (`firstUpdated`) on a disconnect +
  * reconnect with the SAME element, but the component-scope `featureListeners` Map is
  * not cleared by teardown, so the layer-scoped hover listeners are never re-registered

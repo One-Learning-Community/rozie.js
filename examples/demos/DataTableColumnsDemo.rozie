@@ -47,6 +47,9 @@
     { field: 'status', header: 'Status' },
     { field: 'amount', header: 'Amount' },
   ],
+  // quick 261205-m0z (D-02): the drop-two table's two conditionally-mounted <Column>s.
+  showStatus: true,
+  showAmount: true,
 }
 </data>
 
@@ -54,6 +57,9 @@
 // Currency formatter for the amount #cell template (a distinct render path from
 // the badge + plain). Pure string fn — uniform on all 6.
 const currency = (v) => '$' + (Number(v) || 0).toLocaleString('en-US')
+// quick 261205-m0z (D-02): unmount TWO <Column>s in ONE state change. Both unregister from
+// the DataTable's column registry in the same commit; the header must lose BOTH.
+const dropTwoColumns = () => { $data.showStatus = false; $data.showAmount = false }
 </script>
 
 <template>
@@ -84,6 +90,19 @@ const currency = (v) => '$' + (Number(v) || 0).toLocaleString('en-US')
   <section data-testid="config-table">
     <h4>:columns config array</h4>
     <DataTable :data="$data.rows" :columns="$data.configColumns" />
+  </section>
+
+  <!-- ─── drop-two: two conditional <Column>s unmounted in ONE commit (D-02) ─── -->
+  <section data-testid="drop-two-table">
+    <h4>&lt;Column&gt; drop two</h4>
+    <button type="button" data-testid="drop-two-columns" @click="dropTwoColumns">drop-two-columns</button>
+    <DataTable :data="$data.rows">
+      <template #default>
+        <Column field="name" header="Name" />
+        <Column r-if="$data.showStatus" field="status" header="Status" />
+        <Column r-if="$data.showAmount" field="amount" header="Amount" />
+      </template>
+    </DataTable>
   </section>
 </div>
 </template>

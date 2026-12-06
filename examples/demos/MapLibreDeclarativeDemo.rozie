@@ -83,6 +83,9 @@
   circlesId: 'circles',
   ptsId: 'pts',
   showCircles: true,
+  // quick 261205-m0z (D-02): a second conditionally-mounted nested <Layer>, so the
+  // drop-two-layers control can unmount TWO <Layer>s in ONE commit.
+  showVecLine: true,
   // DECLARATIVE side — the geojson + paint for the nested <Source>/<Layer>.
   geojson: {
     type: 'geojson',
@@ -207,6 +210,9 @@ const checkUnion = () => {
 }
 
 const toggleCircles = () => { $data.showCircles = !$data.showCircles }
+// quick 261205-m0z (D-02): unmount two <Layer>s in ONE state change. Both unregister from
+// the parent's layer registry in the same commit; the registry must drop BOTH.
+const dropTwoLayers = () => { $data.showCircles = false; $data.showVecLine = false }
 const renameCircles = () => { $data.circlesId = 'circles2' }
 const renameSource = () => { $data.ptsId = 'pts2' }
 const recolor = () => { $data.circlePaint = { 'circle-radius': 7, 'circle-color': '#2563eb' } }
@@ -232,6 +238,7 @@ const dropArrSource = () => { $data.arraySources = $data.arraySources.filter((s)
     <span class="readout" data-testid="readout-union-layers">{{ $data.unionLayers }}</span>
     <span class="readout" data-testid="readout-union-sources">{{ $data.unionSources }}</span>
     <button type="button" data-testid="toggle-circles" @click="toggleCircles">toggle-circles</button>
+    <button type="button" data-testid="drop-two-layers" @click="dropTwoLayers">drop-two-layers</button>
     <button type="button" data-testid="rename-circles" @click="renameCircles">rename-circles</button>
     <button type="button" data-testid="rename-source" @click="renameSource">rename-source</button>
     <button type="button" data-testid="recolor" @click="recolor">recolor</button>
@@ -288,6 +295,7 @@ const dropArrSource = () => { $data.arraySources = $data.arraySources.filter((s)
         <Source id="vec2" :spec="VEC2_SPEC">
           <template #default>
             <Layer
+              r-if="$data.showVecLine"
               id="vec-line"
               type="line"
               source-layer="roads"

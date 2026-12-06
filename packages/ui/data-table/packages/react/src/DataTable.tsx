@@ -9702,11 +9702,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   },
   unregisterColumn: (id: any) => {
     if (id == null) return;
-    const r = {
-      ...colReg
-    };
-    delete r[String(id)];
-    setColReg(r);
+    setColReg(prev => {
+      const r = {
+        ...prev
+      };
+      delete r[String(id)];
+      return r;
+    });
   }
 }}>
     <>

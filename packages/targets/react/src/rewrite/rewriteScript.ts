@@ -434,6 +434,240 @@ function inlineDerivedLocalDataWrites(
 }
 
 /**
+ * quick 261205-m0z (D-02, P-5) — copy-mutate-commit registry writes.
+ *
+ * The context-registry `unregister` idiom
+ *
+ *   const n = { ...$data.reg }; delete n[id]; $data.reg = n
+ *
+ * is NOT covered by the via-a-local pre-pass above (the local is referenced more
+ * than once: the delete and the commit). Lowered naively it becomes
+ * `const n = { ...reg }; delete n[id]; setReg(n)` over a copy of the RENDER-TIME
+ * `reg`, so two `unregister` calls in ONE React commit (two <Layer>s / <Column>s
+ * unmounting together) each commit a copy of the same stale registry and the last
+ * write wins — one removal is lost.
+ *
+ * This pass rewrites a qualifying run of CONSECUTIVE statements in one block
+ *
+ *   const L = { ...$data.K, … }            (or an array literal led by `...$data.K`)
+ *   delete L[…]  /  L[…] = v  /  L.x = v   (one or more, direct members of L only)
+ *   $data.K = L
+ *
+ * into ONE block-bodied functional updater over a fresh copy:
+ *
+ *   setK(prev => { const L = { ...prev, … }; delete L[…]; return L })
+ *
+ * which is pure under StrictMode's double-invoked updaters (the copy is made
+ * inside the updater, the mutations only touch that copy) and merges across a
+ * commit. Gates (ALL must hold; anything else falls through untouched):
+ *   - declaration, ≥1 middle statements, commit are consecutive in one block;
+ *   - `const` with a plain identifier id, K a known `$data` name;
+ *   - initializer: object/array literal whose FIRST member is a spread of `$data.K`;
+ *   - middle statements: `delete L[…]` / `L[…] = v` / `L.x = v` ONLY — no mutator
+ *     calls, no nested-member writes (a deep write would mutate shared `prev`);
+ *   - no other reactive read in the run (`readsDisqualifyingReactiveState`), no
+ *     `await` / `yield`, no identifier already named `prev`;
+ *   - the commit is a plain `=` of `$data.K` from the bare local, and the local has
+ *     no reference outside the middle statements and the commit.
+ * Wrapped in try/catch (D-08): never throws.
+ */
+function lowerCopyMutateCommitWrites(
+  program: File,
+  dataNames: ReadonlySet<string>,
+  modelProps: ReadonlySet<string>,
+): void {
+  const isDataKey = (n: t.Node | null | undefined): string | null => {
+    if (!n || !t.isMemberExpression(n) || n.computed) return null;
+    if (!t.isIdentifier(n.object) || n.object.name !== '$data') return null;
+    if (!t.isIdentifier(n.property) || !dataNames.has(n.property.name)) return null;
+    return n.property.name;
+  };
+  const containsIdentifier = (node: t.Node, name: string): boolean => {
+    let hit = false;
+    const file = t.file(t.program([t.expressionStatement(node as t.Expression)]));
+    traverse(file, {
+      Identifier(p) {
+        if (p.node.name === name) {
+          hit = true;
+          p.stop();
+        }
+      },
+      AwaitExpression(p) {
+        if (name === '#await') {
+          hit = true;
+          p.stop();
+        }
+      },
+      YieldExpression(p) {
+        if (name === '#await') {
+          hit = true;
+          p.stop();
+        }
+      },
+    });
+    return hit;
+  };
+  const hasAwaitOrYield = (node: t.Node): boolean => containsIdentifier(node, '#await');
+
+  const tryRun = (
+    blockPath: NodePath<t.BlockStatement> | NodePath<t.Program>,
+    stmts: t.Statement[],
+    start: number,
+  ): boolean => {
+    const decl = stmts[start];
+    if (!t.isVariableDeclaration(decl) || decl.kind !== 'const' || decl.declarations.length !== 1) {
+      return false;
+    }
+    const declarator = decl.declarations[0]!;
+    if (!t.isIdentifier(declarator.id)) return false;
+    const local = declarator.id.name;
+    const init = declarator.init;
+    if (!init) return false;
+
+    // initializer: object/array literal led by a spread of `$data.K`.
+    let key: string | null = null;
+    if (t.isObjectExpression(init)) {
+      const first = init.properties[0];
+      if (!first || !t.isSpreadElement(first)) return false;
+      key = isDataKey(first.argument);
+    } else if (t.isArrayExpression(init)) {
+      const first = init.elements[0];
+      if (!first || !t.isSpreadElement(first)) return false;
+      key = isDataKey(first.argument);
+    } else {
+      return false;
+    }
+    if (key === null) return false;
+    if (readsDisqualifyingReactiveState(init, key, modelProps)) return false;
+    if (hasAwaitOrYield(init) || containsIdentifier(init, 'prev') || containsIdentifier(init, local)) {
+      return false;
+    }
+
+    // middle statements (≥1) then the commit, all consecutive.
+    let i = start + 1;
+    const middle: t.ExpressionStatement[] = [];
+    while (i < stmts.length) {
+      const st = stmts[i]!;
+      if (!t.isExpressionStatement(st)) break;
+      const e = st.expression;
+      // a `$data.<key> = …` statement is the COMMIT, never a middle statement.
+      if (t.isAssignmentExpression(e) && isDataKey(e.left) !== null) break;
+      let member: t.MemberExpression | null = null;
+      let rhs: t.Expression | null = null;
+      if (t.isUnaryExpression(e) && e.operator === 'delete' && t.isMemberExpression(e.argument)) {
+        member = e.argument;
+      } else if (t.isAssignmentExpression(e) && e.operator === '=' && t.isMemberExpression(e.left)) {
+        member = e.left;
+        rhs = e.right;
+      }
+      if (!member) break; // not a middle statement → must be the commit
+      if (!t.isIdentifier(member.object) || member.object.name !== local) return false;
+      const parts: t.Node[] = [];
+      if (member.computed) parts.push(member.property);
+      if (rhs) parts.push(rhs);
+      for (const part of parts) {
+        if (!t.isExpression(part)) return false;
+        if (
+          containsIdentifier(part, local) ||
+          containsIdentifier(part, 'prev') ||
+          hasAwaitOrYield(part) ||
+          readsDisqualifyingReactiveState(part, key, modelProps)
+        ) {
+          return false;
+        }
+      }
+      middle.push(st);
+      i++;
+    }
+    if (middle.length === 0) return false;
+    const commit = stmts[i];
+    if (!commit || !t.isExpressionStatement(commit)) return false;
+    const ce = commit.expression;
+    if (!t.isAssignmentExpression(ce) || ce.operator !== '=') return false;
+    if (isDataKey(ce.left) !== key) return false;
+    if (!t.isIdentifier(ce.right) || ce.right.name !== local) return false;
+
+    // the local has NO reference outside the middle statements + the commit.
+    const expected = new Set<t.Node>();
+    for (const m of middle) {
+      const e = m.expression;
+      const member = t.isUnaryExpression(e)
+        ? (e.argument as t.MemberExpression)
+        : ((e as t.AssignmentExpression).left as t.MemberExpression);
+      expected.add(member.object);
+    }
+    expected.add(ce.right);
+    let stray = false;
+    blockPath.traverse({
+      Identifier(p) {
+        if (p.node.name !== local) return;
+        if (p.node === declarator.id) return;
+        const parent = p.parent;
+        // a property key / member property named like the local is harmless.
+        if (t.isMemberExpression(parent) && parent.property === p.node && !parent.computed) return;
+        if (t.isObjectProperty(parent) && parent.key === p.node && !parent.computed && parent.value !== p.node) return;
+        // any other non-reference position (binding / assignment target) is a
+        // (re)definition → bail; a plain reference must be one of the expected nodes.
+        if (!expected.has(p.node)) {
+          stray = true;
+          p.stop();
+        }
+      },
+    });
+    if (stray) return false;
+
+    // Build `setK(prev => { <decl'>; <middle>; return L })` with the self-reads → prev.
+    const body: t.Statement[] = [
+      t.cloneNode(decl, true),
+      ...middle.map((m) => t.cloneNode(m, true)),
+    ];
+    const wrap = t.file(t.program(body));
+    const toPrev = (pth: NodePath<t.MemberExpression> | NodePath<t.OptionalMemberExpression>): void => {
+      const n = pth.node;
+      if (n.computed) return;
+      if (t.isIdentifier(n.object) && n.object.name === '$data' && t.isIdentifier(n.property) && n.property.name === key) {
+        pth.replaceWith(t.identifier('prev'));
+        pth.skip();
+      }
+    };
+    traverse(wrap, { MemberExpression: toPrev, OptionalMemberExpression: toPrev });
+    const updaterBody: t.Statement[] = [...wrap.program.body, t.returnStatement(t.identifier(local))];
+    const setterCall = t.callExpression(t.identifier('set' + capitalize(key)), [
+      t.arrowFunctionExpression([t.identifier('prev')], t.blockStatement(updaterBody)),
+    ]);
+    stmts.splice(start, i - start + 1, t.expressionStatement(setterCall));
+    return true;
+  };
+
+  const scan = (blockPath: NodePath<t.BlockStatement> | NodePath<t.Program>): void => {
+    try {
+      const stmts = blockPath.node.body as t.Statement[];
+      for (let k = 0; k < stmts.length; k++) {
+        if (tryRun(blockPath, stmts, k)) {
+          // keep the (rewritten) tree's scope info honest for later traversals.
+          try {
+            blockPath.scope.crawl();
+          } catch {
+            /* best effort */
+          }
+        }
+      }
+    } catch {
+      // Defensive (D-08) — never throw; leave the block as-is.
+    }
+  };
+
+  try {
+    traverse(program, {
+      BlockStatement: (p) => scan(p),
+      Program: (p) => scan(p),
+    });
+  } catch {
+    // Defensive (D-08).
+  }
+}
+
+/**
  * Build the per-state setter call.
  *
  *   - plain `=` with NO self-read of the same state  → `setName(rhs)`
@@ -1037,6 +1271,9 @@ export function rewriteRozieIdentifiers(program: File, ir: IRComponent): Rewrite
   // the $model→$props normalization (so model reads are detectable as $props)
   // and after deconfliction (so bindings carry their final renamed names).
   inlineDerivedLocalDataWrites(program, dataNames, modelProps);
+  // quick 261205-m0z (D-02) — copy-then-mutate-then-commit registry writes →
+  // ONE block-bodied functional updater (see lowerCopyMutateCommitWrites).
+  lowerCopyMutateCommitWrites(program, dataNames, modelProps);
 
   traverse(program, {
     AssignmentExpression(path) {

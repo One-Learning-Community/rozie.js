@@ -135,6 +135,35 @@ for (const target of TARGETS) {
   });
 }
 
+// 1b. Dropping two <Column>s in ONE commit removes both headers (quick 261205-m0z, D-02).
+// The DataTable's column registry `unregisterColumn` was copy-then-delete-then-assign, which
+// the React emitter lowered to `setColReg(r)` over a copy of the render-time registry: two
+// <Column>s unmounting in the same commit each clobbered the other's removal and a header
+// stayed on screen. Behavioural only (no screenshot).
+// ---------------------------------------------------------------------------
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-columns [${target}]: dropping two <Column>s in one commit removes both headers`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableColumns&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+
+    const dropTable = page.getByTestId('drop-two-table');
+    await expect(dropTable).toBeVisible({ timeout: 15_000 });
+    const headers = dropTable.locator('[role="columnheader"]');
+    await expect.poll(async () => headers.count(), { timeout: 15_000 }).toBe(3);
+
+    await dropTable.getByTestId('drop-two-columns').click();
+
+    // Only `Name` survives: BOTH conditional columns must leave the registry.
+    await expect.poll(async () => headers.count(), { timeout: 10_000 }).toBe(1);
+    await expect(headers.first()).toContainText('Name');
+    // ...and stay gone (a stale registry write must not resurrect one a tick later).
+    await page.waitForTimeout(500);
+    expect(await headers.count()).toBe(1);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 2. Sorting — aria-sort cycle + multi-column sort (req-4)
 // ---------------------------------------------------------------------------

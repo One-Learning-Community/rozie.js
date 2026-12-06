@@ -4818,11 +4818,13 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
   },
   // Drop a type on <NodeType> unmount (whole-object replace).
   unregisterType: (type: any) => {
-    const t = {
-      ...typeReg
-    };
-    delete t[type];
-    setTypeReg(t);
+    setTypeReg(prev => {
+      const t = {
+        ...prev
+      };
+      delete t[type];
+      return t;
+    });
   },
   // A <Port> registers a port against its TYPE + side. Stored in the flat portReg
   // under a UNIQUE per-port key `type::side::key` so registration is order-independent

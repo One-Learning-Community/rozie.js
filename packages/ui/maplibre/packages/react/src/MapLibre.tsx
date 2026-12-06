@@ -1735,11 +1735,13 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     }));
   },
   unregister: (id: any) => {
-    const n = {
-      ...sourceReg
-    };
-    delete n[id];
-    setSourceReg(n);
+    setSourceReg(prev => {
+      const n = {
+        ...prev
+      };
+      delete n[id];
+      return n;
+    });
   }
 }}>
     <__ctx_maplibre_layers.Provider value={{
@@ -1756,11 +1758,13 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     }));
   },
   unregister: (id: any) => {
-    const n = {
-      ...layerReg
-    };
-    delete n[id];
-    setLayerReg(n);
+    setLayerReg(prev => {
+      const n = {
+        ...prev
+      };
+      delete n[id];
+      return n;
+    });
   }
 }}>
     <>
