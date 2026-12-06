@@ -11,7 +11,15 @@ import { dirname } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  // `portal-context.test.ts` MOUNTS compiled components, which needs solid-js's browser build
+  // (the `node` condition resolves the SSR stubs where `createEffect` / `onMount` are no-ops).
+  // Same fix as packages/runtime/solid/vitest.config.ts. The other tests here only inspect
+  // emitted text, so they are unaffected.
+  resolve: {
+    conditions: ['browser'],
+  },
   test: {
+    server: { deps: { inline: [/solid-js/] } },
     environment: 'happy-dom',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     root: __dirname,

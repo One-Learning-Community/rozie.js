@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { createEffect, mergeProps, on, onCleanup, onMount, splitProps, untrack } from 'solid-js';
+import { createEffect, getOwner, mergeProps, on, onCleanup, onMount, runWithOwner, splitProps, untrack } from 'solid-js';
 import { render } from 'solid-js/web';
 import { __rozieInjectStyle, createControllableSignal } from '@rozie/runtime-solid';
 import { Calendar } from '@fullcalendar/core';
@@ -222,6 +222,10 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
   onMount(() => { local.ref?.({ getApi, changeView, addEvent, removeEvent, today, prev, next, gotoDate, getDate, getEvents, scrollToTime, updateSize, prevYear, nextYear, selectRange, clearSelection }); });
 
   const [view, setView] = createControllableSignal<string>(_props as unknown as Record<string, unknown>, 'view', 'dayGridMonth');
+  // Portal context: render slot content under the wrapper's Owner so it inherits every context above.
+  const __roziePortalOwner = getOwner();
+  const __rozieRenderPortal = (fn: () => import('solid-js').JSX.Element, container: HTMLElement): (() => void) =>
+    runWithOwner(__roziePortalOwner, () => render(fn, container)) as () => void;
   const portalDisposers = new Set<() => void>();
   const portals = {
     event: (container: HTMLElement, scope: { arg: EventContentArg }): (() => void) => {
@@ -229,7 +233,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-event', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -241,7 +245,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-dayCell', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -253,7 +257,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-dayHeader', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -265,7 +269,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-slotLabel', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -277,7 +281,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-weekNumber', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -289,7 +293,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-nowIndicatorContent', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -301,7 +305,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-moreLink', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -313,7 +317,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-allDayContent', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -325,7 +329,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-slotLaneContent', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -337,7 +341,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-noEventsContent', '5589629a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();

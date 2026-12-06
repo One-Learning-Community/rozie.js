@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { createEffect, createSignal, mergeProps, on, onCleanup, onMount, splitProps, untrack, useContext } from 'solid-js';
+import { createEffect, createSignal, getOwner, mergeProps, on, onCleanup, onMount, runWithOwner, splitProps, untrack, useContext } from 'solid-js';
 import { render } from 'solid-js/web';
 import { rozieContext } from '@rozie/runtime-solid';
 
@@ -61,6 +61,10 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
     update(scope: unknown): void;
     dispose(): void;
   }
+  // Portal context: render slot content under the wrapper's Owner so it inherits every context above.
+  const __roziePortalOwner = getOwner();
+  const __rozieRenderPortal = (fn: () => import('solid-js').JSX.Element, container: HTMLElement): (() => void) =>
+    runWithOwner(__roziePortalOwner, () => render(fn, container)) as () => void;
   const portalDisposers = new Set<() => void>();
   const portals = {
     body: (container: HTMLElement, scope: { node: unknown; selected: unknown; emit: unknown }): ReactivePortalHandle => {
@@ -69,7 +73,7 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-body', '372f9492');
       const [scopeSig, setScopeSig] = createSignal<unknown>(scope, { equals: false });
-      const dispose = render(() => slot(scopeSig as unknown as (() => { node: unknown; selected: unknown; emit: unknown })), container);
+      const dispose = __rozieRenderPortal(() => slot(scopeSig as unknown as (() => { node: unknown; selected: unknown; emit: unknown })), container);
       portalDisposers.add(dispose);
       return {
         update: (s: unknown): void => {
@@ -115,6 +119,11 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
       }
       bodyHandles.clear();
     }
+    // Reset the idempotency latch: the registration this mount made is gone (unregisterType
+    // below), so a REPLAYED mount (React StrictMode's dev double-invoke, a Lit disconnect /
+    // reconnect) must register again. Without this the replay saw `registered === true`,
+    // skipped registerType, and the type's #body portal was never projected.
+    registered = false;
     if (cv) cv.unregisterType(local.type);
   });
   });

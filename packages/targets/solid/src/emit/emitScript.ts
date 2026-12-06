@@ -812,6 +812,9 @@ export function emitScript(
   const portalsEmit = emitPortals(ir, collectors.portalScopeHash ?? '');
   if (portalsEmit.hasPortals) {
     collectors.solidImports.add('onCleanup');
+    // D-11: the wrapper's Owner is captured at setup and every portal render runs under it.
+    collectors.solidImports.add('getOwner');
+    collectors.solidImports.add('runWithOwner');
     // Reactive portal slots hold scope in a createSignal (Phase 33 / REQ-20).
     if (portalsEmit.needsCreateSignal) collectors.solidImports.add('createSignal');
     // The `render` named import lives on 'solid-js/web', not 'solid-js'.

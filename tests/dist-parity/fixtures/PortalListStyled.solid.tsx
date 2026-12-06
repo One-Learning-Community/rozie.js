@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { mergeProps, onCleanup, onMount, splitProps } from 'solid-js';
+import { getOwner, mergeProps, onCleanup, onMount, runWithOwner, splitProps } from 'solid-js';
 import { render } from 'solid-js/web';
 import { __rozieInjectStyle } from '@rozie/runtime-solid';
 
@@ -39,6 +39,10 @@ export default function PortalListStyled(_props: PortalListStyledProps): JSX.Ele
   const _merged = mergeProps({ items: (() => [])() as any[] }, _props);
   const [local, attrs] = splitProps(_merged, ['items', 'itemSlot', 'slots']);
 
+  // Portal context: render slot content under the wrapper's Owner so it inherits every context above.
+  const __roziePortalOwner = getOwner();
+  const __rozieRenderPortal = (fn: () => import('solid-js').JSX.Element, container: HTMLElement): (() => void) =>
+    runWithOwner(__roziePortalOwner, () => render(fn, container)) as () => void;
   const portalDisposers = new Set<() => void>();
   const portals = {
     item: (container: HTMLElement, scope: { item: unknown }): (() => void) => {
@@ -46,7 +50,7 @@ export default function PortalListStyled(_props: PortalListStyledProps): JSX.Ele
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-item', '18e5aac6');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();

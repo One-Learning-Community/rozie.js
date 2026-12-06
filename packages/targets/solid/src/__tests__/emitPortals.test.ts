@@ -92,7 +92,7 @@ describe('emitPortals — Solid', () => {
     expect(result.hasPortals).toBe(true);
     expect(result.setupLines).toContain('portalDisposers');
     expect(result.setupLines).toContain('onCleanup');
-    expect(result.setupLines).toContain('render(() =>');
+    expect(result.setupLines).toContain('__rozieRenderPortal(() =>');
     expect(result.setupLines).toContain('item:');
     expect(result.needsSolidWebRender).toBe(true);
   });
@@ -140,7 +140,7 @@ describe('emitPortals — Solid', () => {
     // on setScopeSig → in-place re-render (no remount). Passing the value would
     // statically capture the consumer's destructured params (the foreign-slot
     // accessor limitation the fix removes).
-    expect(result.setupLines).toContain('render(() => slot(scopeSig as unknown as (() => ');
+    expect(result.setupLines).toContain('__rozieRenderPortal(() => slot(scopeSig as unknown as (() => ');
     expect(result.setupLines).not.toContain('slot(scopeSig()');
     expect(result.setupLines).toContain('setScopeSig(s)');
     expect(result.setupLines).toContain('dispose: (): void => {');
@@ -154,9 +154,20 @@ describe('emitPortals — Solid', () => {
     expect(result.setupLines).not.toContain('ReactivePortalHandle');
     expect(result.setupLines).not.toContain('createSignal');
     expect(result.setupLines).toContain('): (() => void) => {');
-    expect(result.setupLines).toContain('const dispose = render(() => slot(scope), container);');
+    expect(result.setupLines).toContain('const dispose = __rozieRenderPortal(() => slot(scope), container);');
     expect(result.setupLines).toContain('return () => {');
     expect(result.needsCreateSignal).toBe(false);
+  });
+
+  // ── Quick 261205-m0z (D-11) — portal content reads the wrapper's context ───
+  it('every portal render runs under the wrapper Owner captured at setup', () => {
+    const ir = buildMinimalIR({ slots: [portalSlot('item', ['item']), reactivePortalSlot('rv', ['x'])] });
+    const code = emitPortals(ir).setupLines;
+    expect(code).toContain('const __roziePortalOwner = getOwner();');
+    expect(code).toContain('runWithOwner(__roziePortalOwner, () => render(fn, container))');
+    // The only bare `render(` left is inside the owner wrapper: both closures go through it.
+    expect(code.match(/\brender\(/g)?.length).toBe(1);
+    expect(code.match(/__rozieRenderPortal\(/g)?.length).toBe(2); // the two closures (the declaration is `= (fn`)
   });
 
   // ── Phase 37 — $portals.default (DEFAULT portal slot) ─────────────────────

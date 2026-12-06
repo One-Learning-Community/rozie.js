@@ -14,6 +14,15 @@
  * cleanest fit of all 6 targets per Spike 002. Slot field convention matches
  * existing Solid scoped slots: `<slotName>Slot` (e.g., `eventSlot`).
  *
+ * Context (Quick 261205-m0z, D-11): `render()` builds a new root whose context comes from the
+ * Owner that is CURRENT when it is called. A portal called while the wrapper's own owner is
+ * current (`onMount`) happened to inherit the ancestors' contexts; one called later from an
+ * engine event, a timer or after an `await` (no Owner) lost them. The wrapper's Owner is
+ * therefore captured at setup (`getOwner()`) and every `render()` runs under it
+ * (`runWithOwner`), so portal content reads every context above the wrapper whenever the
+ * engine calls it. The root is still disposed by the closure's own dispose function and the
+ * bulk `onCleanup`, as before.
+ *
  * V1 reactivity constraint (REQ-5): portal slots are NOT reactive after mount.
  */
 import type { IRComponent, SlotDecl } from '@rozie/core';
@@ -47,7 +56,17 @@ const REACTIVE_HANDLE_INTERFACE_SOLID =
   '  dispose(): void;\n' +
   '}';
 
-/** Build the per-slot method body for the portals closure. */
+/**
+ * The Owner capture + the `render()` wrapper every portal closure calls (D-11). The Owner is
+ * read once at setup; `runWithOwner` makes it current for the duration of the `render()` call
+ * so the new root inherits its context chain.
+ */
+const PORTAL_OWNER_LINES =
+  '// Portal context: render slot content under the wrapper\'s Owner so it inherits every context above.\n' +
+  'const __roziePortalOwner = getOwner();\n' +
+  'const __rozieRenderPortal = (fn: () => import(\'solid-js\').JSX.Element, container: HTMLElement): (() => void) =>\n' +
+  '  runWithOwner(__roziePortalOwner, () => render(fn, container)) as () => void;';
+
 /**
  * Phase 37 — Solid slot-content source + render expressions.
  *
@@ -88,7 +107,7 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    const slot = ${solidSlotSource(slot)};\n` +
     guard +
     setAttrLine(slotName, scopeHash) +
-    `    const dispose = render(() => ${renderExpr}, container);\n` +
+    `    const dispose = __rozieRenderPortal(() => ${renderExpr}, container);\n` +
     `    portalDisposers.add(dispose);\n` +
     `    return () => {\n` +
     `      dispose();\n` +
@@ -139,7 +158,7 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     // (the foreign-slot accessor limitation). `slot` is typed `(s) => Element`;
     // the accessor is the `s` the consumer invokes. Matches Spike 009's proven
     // `mountSolidChip(dom, scope)` where the chip reads `scope().label`.
-    `    const dispose = render(() => ${renderExpr}, container);\n` +
+    `    const dispose = __rozieRenderPortal(() => ${renderExpr}, container);\n` +
     `    portalDisposers.add(dispose);\n` +
     `    return {\n` +
     `      update: (s: unknown): void => {\n` +
@@ -183,6 +202,7 @@ export function emitPortals(ir: IRComponent, scopeHash: string = ''): PortalsEmi
   const hasReactive = portals.some((s) => s.isReactive === true);
   const lines = [
     ...(hasReactive ? [REACTIVE_HANDLE_INTERFACE_SOLID] : []),
+    PORTAL_OWNER_LINES,
     'const portalDisposers = new Set<() => void>();',
     `const portals = {\n${methodLines}\n};`,
     'onCleanup(() => {',

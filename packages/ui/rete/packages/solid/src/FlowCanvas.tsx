@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { Show, createEffect, createSignal, mergeProps, on, onCleanup, onMount, splitProps, untrack } from 'solid-js';
+import { Show, createEffect, createSignal, getOwner, mergeProps, on, onCleanup, onMount, runWithOwner, splitProps, untrack } from 'solid-js';
 import { render } from 'solid-js/web';
 import { __rozieInjectStyle, createControllableSignal, rozieAttr, rozieClass, rozieContext, rozieDisplay } from '@rozie/runtime-solid';
 import { NodeEditor, ClassicPreset, Scope } from 'rete';
@@ -552,6 +552,10 @@ export default function FlowCanvas(_props: FlowCanvasProps): JSX.Element {
     update(scope: unknown): void;
     dispose(): void;
   }
+  // Portal context: render slot content under the wrapper's Owner so it inherits every context above.
+  const __roziePortalOwner = getOwner();
+  const __rozieRenderPortal = (fn: () => import('solid-js').JSX.Element, container: HTMLElement): (() => void) =>
+    runWithOwner(__roziePortalOwner, () => render(fn, container)) as () => void;
   const portalDisposers = new Set<() => void>();
   const portals = {
     node: (container: HTMLElement, scope: { node: unknown; selected: unknown; emit: unknown }): ReactivePortalHandle => {
@@ -560,7 +564,7 @@ export default function FlowCanvas(_props: FlowCanvasProps): JSX.Element {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-node', 'cd396d6a');
       const [scopeSig, setScopeSig] = createSignal<unknown>(scope, { equals: false });
-      const dispose = render(() => slot(scopeSig as unknown as (() => { node: unknown; selected: unknown; emit: unknown })), container);
+      const dispose = __rozieRenderPortal(() => slot(scopeSig as unknown as (() => { node: unknown; selected: unknown; emit: unknown })), container);
       portalDisposers.add(dispose);
       return {
         update: (s: unknown): void => {
@@ -578,7 +582,7 @@ export default function FlowCanvas(_props: FlowCanvasProps): JSX.Element {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-toolbar', 'cd396d6a');
       const [scopeSig, setScopeSig] = createSignal<unknown>(scope, { equals: false });
-      const dispose = render(() => slot(scopeSig as unknown as (() => { node: unknown; emit: unknown })), container);
+      const dispose = __rozieRenderPortal(() => slot(scopeSig as unknown as (() => { node: unknown; emit: unknown })), container);
       portalDisposers.add(dispose);
       return {
         update: (s: unknown): void => {

@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { createEffect, mergeProps, on, onCleanup, onMount, splitProps, untrack } from 'solid-js';
+import { createEffect, getOwner, mergeProps, on, onCleanup, onMount, runWithOwner, splitProps, untrack } from 'solid-js';
 import { render } from 'solid-js/web';
 import { __rozieInjectStyle } from '@rozie/runtime-solid';
 import { Chart as ChartJS } from 'chart.js';
@@ -119,6 +119,10 @@ export default function Chart(_props: ChartProps): JSX.Element {
   const [local, attrs] = splitProps(_merged, ['data', 'options', 'type', 'height', 'width', 'plugins', 'updateMode', 'redraw', 'ariaLabel', 'datasetIdKey', 'destroyDelay', 'ref', 'onClick', 'onDatasetClick', 'onHover', 'fallbackSlot', 'tooltipSlot', 'slots']);
   onMount(() => { local.ref?.({ getChart, updateChart, resizeChart, resetChart, renderChart, stopChart, clearChart, toBase64Image, setDatasetVisibility, isDatasetVisible, hideDataset, showDataset, setActiveElements, getActiveElements, getDatasetMeta }); });
 
+  // Portal context: render slot content under the wrapper's Owner so it inherits every context above.
+  const __roziePortalOwner = getOwner();
+  const __rozieRenderPortal = (fn: () => import('solid-js').JSX.Element, container: HTMLElement): (() => void) =>
+    runWithOwner(__roziePortalOwner, () => render(fn, container)) as () => void;
   const portalDisposers = new Set<() => void>();
   const portals = {
     tooltip: (container: HTMLElement, scope: { model: unknown }): (() => void) => {
@@ -126,7 +130,7 @@ export default function Chart(_props: ChartProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-tooltip', '2228fabc');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();

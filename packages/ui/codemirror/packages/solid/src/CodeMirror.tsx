@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { createEffect, createSignal, mergeProps, on, onCleanup, onMount, splitProps, untrack } from 'solid-js';
+import { createEffect, createSignal, getOwner, mergeProps, on, onCleanup, onMount, runWithOwner, splitProps, untrack } from 'solid-js';
 import { render } from 'solid-js/web';
 import { __rozieInjectStyle, createControllableSignal } from '@rozie/runtime-solid';
 import { EditorState, Compartment, EditorSelection, StateField, RangeSet } from '@codemirror/state';
@@ -167,6 +167,10 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
     update(scope: unknown): void;
     dispose(): void;
   }
+  // Portal context: render slot content under the wrapper's Owner so it inherits every context above.
+  const __roziePortalOwner = getOwner();
+  const __rozieRenderPortal = (fn: () => import('solid-js').JSX.Element, container: HTMLElement): (() => void) =>
+    runWithOwner(__roziePortalOwner, () => render(fn, container)) as () => void;
   const portalDisposers = new Set<() => void>();
   const portals = {
     panel: (container: HTMLElement, scope: { view: unknown }): (() => void) => {
@@ -174,7 +178,7 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-panel', '34cfda5a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -186,7 +190,7 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-topPanel', '34cfda5a');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();
@@ -199,7 +203,7 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-tooltip', '34cfda5a');
       const [scopeSig, setScopeSig] = createSignal<unknown>(scope, { equals: false });
-      const dispose = render(() => slot(scopeSig as unknown as (() => { view: unknown; pos: unknown })), container);
+      const dispose = __rozieRenderPortal(() => slot(scopeSig as unknown as (() => { view: unknown; pos: unknown })), container);
       portalDisposers.add(dispose);
       return {
         update: (s: unknown): void => {
@@ -217,7 +221,7 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-gutter', '34cfda5a');
       const [scopeSig, setScopeSig] = createSignal<unknown>(scope, { equals: false });
-      const dispose = render(() => slot(scopeSig as unknown as (() => { line: unknown; view: unknown })), container);
+      const dispose = __rozieRenderPortal(() => slot(scopeSig as unknown as (() => { line: unknown; view: unknown })), container);
       portalDisposers.add(dispose);
       return {
         update: (s: unknown): void => {
@@ -235,7 +239,7 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-decoration', '34cfda5a');
       const [scopeSig, setScopeSig] = createSignal<unknown>(scope, { equals: false });
-      const dispose = render(() => slot(scopeSig as unknown as (() => { from: unknown; to: unknown; view: unknown })), container);
+      const dispose = __rozieRenderPortal(() => slot(scopeSig as unknown as (() => { from: unknown; to: unknown; view: unknown })), container);
       portalDisposers.add(dispose);
       return {
         update: (s: unknown): void => {

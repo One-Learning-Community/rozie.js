@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { createEffect, createSignal, mergeProps, on, onCleanup, onMount, splitProps, untrack } from 'solid-js';
+import { createEffect, createSignal, getOwner, mergeProps, on, onCleanup, onMount, runWithOwner, splitProps, untrack } from 'solid-js';
 import { render } from 'solid-js/web';
 import { __rozieInjectStyle, createControllableSignal, rozieContext } from '@rozie/runtime-solid';
 import maplibregl from 'maplibre-gl';
@@ -309,6 +309,10 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
     update(scope: unknown): void;
     dispose(): void;
   }
+  // Portal context: render slot content under the wrapper's Owner so it inherits every context above.
+  const __roziePortalOwner = getOwner();
+  const __rozieRenderPortal = (fn: () => import('solid-js').JSX.Element, container: HTMLElement): (() => void) =>
+    runWithOwner(__roziePortalOwner, () => render(fn, container)) as () => void;
   const portalDisposers = new Set<() => void>();
   const portals = {
     marker: (container: HTMLElement, scope: { marker: MapLibreMarkerEntry; index: number }): ReactivePortalHandle => {
@@ -317,7 +321,7 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-marker', 'f1ee1082');
       const [scopeSig, setScopeSig] = createSignal<unknown>(scope, { equals: false });
-      const dispose = render(() => slot(scopeSig as unknown as (() => { marker: MapLibreMarkerEntry; index: number })), container);
+      const dispose = __rozieRenderPortal(() => slot(scopeSig as unknown as (() => { marker: MapLibreMarkerEntry; index: number })), container);
       portalDisposers.add(dispose);
       return {
         update: (s: unknown): void => {
@@ -335,7 +339,7 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-popup', 'f1ee1082');
       const [scopeSig, setScopeSig] = createSignal<unknown>(scope, { equals: false });
-      const dispose = render(() => slot(scopeSig as unknown as (() => { popup: MapLibrePopupEntry; index: number })), container);
+      const dispose = __rozieRenderPortal(() => slot(scopeSig as unknown as (() => { popup: MapLibrePopupEntry; index: number })), container);
       portalDisposers.add(dispose);
       return {
         update: (s: unknown): void => {
@@ -352,7 +356,7 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-control', 'f1ee1082');
-      const dispose = render(() => slot(scope), container);
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
         dispose();

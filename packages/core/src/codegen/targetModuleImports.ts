@@ -162,6 +162,12 @@ export const SOLID_IMPORTS = [
   // Phase 36 ($inject) — emitted only when ir.injects is non-empty so a
   // non-context component's `solid-js` import line stays byte-identical (R12/D-5).
   'useContext',
+  // Quick 261205-m0z (D-11) — emitted only for a component with a portal slot: the portal
+  // closure captures the wrapper's Owner at setup and runs each `render()` under it so the
+  // portal content inherits the ancestors' contexts even when the engine calls it later
+  // from a timer / after an `await` (no Owner current).
+  'getOwner',
+  'runWithOwner',
 ] as const;
 
 /** `import { … } from '@rozie/runtime-solid'` — the `RuntimeSolidImportCollector` set. */
