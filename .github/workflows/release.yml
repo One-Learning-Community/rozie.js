@@ -397,12 +397,22 @@ name: Release (early subset)
 #     The "debut Solid" step pair became one step pair for these four families (all six targets)
 #     plus maplibre-solid. maplibre's other five targets stay held: its map events (click,
 #     dblclick, …) collide with native DOM events on Angular and Lit; settle the naming first.
+#     (SUPERSEDED 2026-12, quick 261206-7ju — see the next note.)
 #   - Held changesets naming these leaves were split into `*-debut.md` siblings at patch; the
 #     lexical lines stay in the `-held.md` files.
 #
+# 2026-12 maplibre ALL-SIX DEBUT (quick 261206-7ju):
+#   - The five held targets join maplibre-solid (on npm since 2026-09-26) in the maplibre/number-field/
+#     resizable/slider/switch step pair and the advisory precheck. The native-DOM event collision that
+#     held them was settled by the `map`-prefixed pointer and drag events (quicks 261205-8kw/9ly).
+#   - No version preset: `.changeset/maplibre-map-event-rename.md` and `maplibre-debut-fix-pass.md`
+#     name all six at minor, so every target lands on 0.2.0 and maplibre-solid publishes rather than skips.
+#   - Mixed held changesets were split into `<base>-maplibre.md` siblings; lexical lines stay in `-held.md`.
+#   - maplibre-vue is runtime-free (zero `@rozie/*` deps) and rides the all-six pair anyway.
+#
 # Everything else is DELIBERATELY out of scope: any @rozie-ui family/target not enumerated
 # above is not release-verified. What is still held back is exactly what `.changeset/config.json`
-# lists under `ignore` (the lexical family and maplibre's react/vue/svelte/lit/angular targets) — held back until they get its own dogfooding pass, exactly like uppy and
+# lists under `ignore` (the lexical family) — held back until it gets its own dogfooding pass, exactly like uppy and
 # every other not-yet-verified family. Do NOT widen the --filter lists below to other targets or
 # families without updating the release runbook.
 #
@@ -859,15 +869,22 @@ jobs:
           build
 
       # Build all six leaves of maplibre, number-field, resizable, slider and switch (2026-11 all-six
-      # debut; the Solid leaves have been on npm since 2026-09-26). Mixed per-target toolchain
+      # debut; the Solid leaves have been on npm since 2026-09-26; maplibre's five non-Solid targets
+      # joined in 2026-12, quick 261206-7ju). Mixed per-target toolchain
       # (react/solid/lit tsdown, vue Vite lib, svelte @sveltejs/package, angular ng-packagr APF).
-      # Leaves carry @rozie/runtime-<fw> as a workspace dep, so this sits AFTER the
-      # toolchain build. No @rozie-ui workspace peer, so there is no ordering coupling to any other
+      # Every leaf carries @rozie/runtime-<fw> as a workspace dep EXCEPT maplibre-vue, which has zero
+      # @rozie/* deps (runtime-free). The step still sits AFTER the toolchain build because the other
+      # leaves need it. No @rozie-ui workspace peer, so there is no ordering coupling to any other
       # leaf family. `lexical` is NOT here: fully held back (all six targets, no content API yet).
       - name: Build maplibre, number-field, resizable, slider and switch leaves
         run: >
           pnpm
+          --filter=@rozie-ui/maplibre-react
+          --filter=@rozie-ui/maplibre-vue
           --filter=@rozie-ui/maplibre-solid
+          --filter=@rozie-ui/maplibre-lit
+          --filter=@rozie-ui/maplibre-svelte
+          --filter=@rozie-ui/maplibre-angular
           --filter=@rozie-ui/number-field-react
           --filter=@rozie-ui/number-field-vue
           --filter=@rozie-ui/number-field-solid
@@ -1205,6 +1222,11 @@ jobs:
           --filter @rozie-ui/resizable-solid
           --filter @rozie-ui/slider-solid
           --filter @rozie-ui/switch-solid
+          --filter @rozie-ui/maplibre-react
+          --filter @rozie-ui/maplibre-vue
+          --filter @rozie-ui/maplibre-lit
+          --filter @rozie-ui/maplibre-svelte
+          --filter @rozie-ui/maplibre-angular
           --filter @rozie-ui/number-field-react
           --filter @rozie-ui/number-field-vue
           --filter @rozie-ui/number-field-lit
@@ -1745,14 +1767,23 @@ jobs:
       # of the five held targets; the Solid leaves have been on npm since 2026-09-26). Each family
       # aligns on its Solid leaf version: the five held leaves were preset one patch below it and
       # every changeset line naming them is a patch, so all six targets land on one version and
-      # the unchanged Solid leaf is skipped as already published (no --force). pnpm rewrites each
-      # `workspace:` @rozie/runtime-<fw> dep to the concrete version live on npm. `lexical` is
-      # NOT here: fully held back in `.changeset/config.json`'s `ignore` list.
+      # the unchanged Solid leaf is skipped as already published (no --force). That preset/patch
+      # rule holds for number-field/resizable/slider/switch only. maplibre has no preset: the minor
+      # `maplibre-map-event-rename` and `maplibre-debut-fix-pass` changesets land all six targets on
+      # 0.2.0, so maplibre-solid (0.1.7 -> 0.2.0) publishes in this step instead of being skipped.
+      # pnpm rewrites each `workspace:` @rozie/runtime-<fw> dep to the concrete version live on npm
+      # (maplibre-vue has none). `lexical` is NOT here: fully held back in
+      # `.changeset/config.json`'s `ignore` list.
       # Inherits dry_run (default TRUE) via steps.flags.outputs.extra.
       - name: Publish maplibre, number-field, resizable, slider and switch leaves (@rozie-ui/*)
         run: >
           pnpm
+          --filter=@rozie-ui/maplibre-react
+          --filter=@rozie-ui/maplibre-vue
           --filter=@rozie-ui/maplibre-solid
+          --filter=@rozie-ui/maplibre-lit
+          --filter=@rozie-ui/maplibre-svelte
+          --filter=@rozie-ui/maplibre-angular
           --filter=@rozie-ui/number-field-react
           --filter=@rozie-ui/number-field-vue
           --filter=@rozie-ui/number-field-solid
