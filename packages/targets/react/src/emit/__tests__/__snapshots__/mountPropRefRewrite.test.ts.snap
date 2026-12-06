@@ -29,7 +29,7 @@ export default function Test(_props: TestProps): JSX.Element {
   const _pannableRef = useRef(props.pannable);
   _pannableRef.current = props.pannable;
   const [handler, setHandler] = useState<any>(null);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   useEffect(() => {
     const h = () => {
@@ -44,7 +44,10 @@ export default function Test(_props: TestProps): JSX.Element {
     touch(props.live);
   }, [props.live, touch]);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.gain];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = props.gain;
     note(v);
   }, [props.gain]);

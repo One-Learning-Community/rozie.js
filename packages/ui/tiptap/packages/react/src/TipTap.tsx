@@ -362,8 +362,8 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
   });
   const toolbarEl = useRef<HTMLDivElement | null>(null);
   const editorEl = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
 
   // Last link state refreshLink() reflected, as a compare key — lets refreshLink
   // early-return when the link mark is unchanged (a keystroke fires BOTH onUpdate
@@ -1753,7 +1753,10 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [html];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = html;
     if (!editor.current) return;
     if (v === lastHtml.current) return;
@@ -1766,7 +1769,10 @@ const TipTap = forwardRef<TipTapHandle, TipTapProps>(function TipTap(_props: Tip
     refreshLink();
   }, [html]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [props.editable];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     const v = props.editable;
     editor.current?.setEditable(v, false);
   }, [props.editable]);

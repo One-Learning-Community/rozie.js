@@ -59,7 +59,7 @@ export default function EditorSelect(_props: EditorSelectProps): JSX.Element {
   const [draft, setDraft] = useState('');
   const [touched, setTouched] = useState(false);
   const selectEl = useRef<HTMLSelectElement | null>(null);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   // Seed the draft once from the incoming value (setup-once). Normalize null/undefined
   // to '' so the <select> binds to a string.
@@ -121,7 +121,10 @@ export default function EditorSelect(_props: EditorSelectProps): JSX.Element {
     if (_autofocusRef.current) selectEl.current?.focus();
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.autofocus];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = props.autofocus;
     if (v) selectEl.current?.focus();
   }, [props.autofocus]);

@@ -45,7 +45,7 @@ const Dropdown = forwardRef<DropdownHandle, DropdownProps>(function Dropdown(_pr
   _openRef.current = open;
   const triggerEl = useRef<HTMLDivElement | null>(null);
   const panelEl = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   const toggle = useCallback(() => {
     setOpen(prev => !prev);
@@ -74,7 +74,10 @@ const Dropdown = forwardRef<DropdownHandle, DropdownProps>(function Dropdown(_pr
     // new Popper($refs.triggerEl, $refs.panelEl, { placement: 'bottom-start' })
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [open];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     if (open) reposition();
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -447,12 +447,12 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
   const resizeHandleSwEl = useRef<HTMLDivElement | null>(null);
   const resizeHandleSeEl = useRef<HTMLDivElement | null>(null);
   const toolbarEl = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
-  const _watch4First = useRef(true);
-  const _watch5First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
+  const _watch4Seen = useRef<unknown[] | null>(null);
+  const _watch5Seen = useRef<unknown[] | null>(null);
 
   // ISSUE-8 — ONE canvas-scope ResizeObserver over every node's `box`. A node auto-sizes to
   // its `#body`, and getDOMSocketPosition stores a socket's position ONLY on a `rendered`
@@ -4741,7 +4741,10 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [graph];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     // T1.3 — keep the canvas's own last-written graph in sync with an EXTERNAL (non-
     // programmatic) consumer change, so undo/redo's "current" state tracks reality (our own
     // write-backs / restores set lastWrittenGraph synchronously under the programmatic guard;
@@ -4769,7 +4772,10 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
     if (scheduleResizerTrack.current) scheduleResizerTrack.current();
   }, [graph]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [portReg];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     if (reconcileNodes.current) {
       Promise.resolve(reconcileNodes.current()).then(() => {
         if (reconcileConnections.current) reconcileConnections.current();
@@ -4777,11 +4783,17 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
     }
   }, [portReg]);
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [typeReg];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     if (reconcileNodes.current) reconcileNodes.current();
   }, [typeReg]);
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [zoom];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     const v = zoom;
     if (!area.current || typeof v !== 'number') return;
     if (v === area.current.area.transform.k) return;
@@ -4791,12 +4803,18 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(function FlowCa
     });
   }, [zoom]);
   useEffect(() => {
-    if (_watch4First.current) { _watch4First.current = false; return; }
+    const _watch4Cur = [props.selectable];
+    const _watch4Prev = _watch4Seen.current;
+    _watch4Seen.current = _watch4Cur;
+    if (_watch4Prev === null || _watch4Cur.every((_v, _i) => Object.is(_v, _watch4Prev[_i]))) return;
     const v = props.selectable;
     if (v === false) clearSelection();
   }, [props.selectable]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch5First.current) { _watch5First.current = false; return; }
+    const _watch5Cur = [props.readonly];
+    const _watch5Prev = _watch5Seen.current;
+    _watch5Seen.current = _watch5Cur;
+    if (_watch5Prev === null || _watch5Cur.every((_v, _i) => Object.is(_v, _watch5Prev[_i]))) return;
     const v = props.readonly;
     if (v === true) clearSelection();
   }, [props.readonly]); // eslint-disable-line react-hooks/exhaustive-deps

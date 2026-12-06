@@ -133,8 +133,8 @@ const Radar = forwardRef<RadarHandle, RadarProps>(function Radar(_props: RadarPr
   const _onHoverRef = useRef(props.onHover);
   _onHoverRef.current = props.onHover;
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
 
   // Radar registers only its own Chart.js controller/element/scale set
   // (tree-shakable — importing this component does not pull every controller).
@@ -453,13 +453,19 @@ const Radar = forwardRef<RadarHandle, RadarProps>(function Radar(_props: RadarPr
     instance.current.update(props.updateMode);
   }, [props.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [props.options];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     if (!instance.current) return;
     instance.current.options = buildConfig().options;
     instance.current.update('none');
   }, [props.options]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [props.plugins];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     recreate();
   }, [props.plugins]); // eslint-disable-line react-hooks/exhaustive-deps
 

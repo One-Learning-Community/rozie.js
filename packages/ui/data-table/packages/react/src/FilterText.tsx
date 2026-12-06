@@ -35,7 +35,7 @@ export default function FilterText(_props: FilterTextProps): JSX.Element {
   };
   const [draft, setDraft] = useState('');
   const [touched, setTouched] = useState(false);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   // ── C-08 + N-04: the draft is DERIVED from `$props.value`, with a `touched` latch ────────
   //
@@ -97,7 +97,10 @@ export default function FilterText(_props: FilterTextProps): JSX.Element {
   }
 
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.value];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     setTouched(false);
   }, [props.value]);
 

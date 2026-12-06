@@ -55,7 +55,7 @@ export default function Test(_props: TestProps): JSX.Element {
     void gain;
     return rest;
   })();
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   const onTick2 = useCallback(() => {
     use(props.gain);
@@ -65,7 +65,10 @@ export default function Test(_props: TestProps): JSX.Element {
     document.addEventListener('pointerdown', onTick2);
   }, [document, onTick2]);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.gain];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     document.addEventListener('pointerdown', onTick2);
   }, [props.gain]); // eslint-disable-line react-hooks/exhaustive-deps
 

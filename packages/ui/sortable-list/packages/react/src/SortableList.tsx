@@ -277,21 +277,21 @@ const SortableList = forwardRef<SortableListHandle, SortableListProps>(function 
   const _optionOverridesRef = useRef(optionOverrides);
   _optionOverridesRef.current = optionOverrides;
   const listEl = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
-  const _watch4First = useRef(true);
-  const _watch5First = useRef(true);
-  const _watch6First = useRef(true);
-  const _watch7First = useRef(true);
-  const _watch8First = useRef(true);
-  const _watch9First = useRef(true);
-  const _watch10First = useRef(true);
-  const _watch11First = useRef(true);
-  const _watch12First = useRef(true);
-  const _watch13First = useRef(true);
-  const _watch14First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
+  const _watch4Seen = useRef<unknown[] | null>(null);
+  const _watch5Seen = useRef<unknown[] | null>(null);
+  const _watch6Seen = useRef<unknown[] | null>(null);
+  const _watch7Seen = useRef<unknown[] | null>(null);
+  const _watch8Seen = useRef<unknown[] | null>(null);
+  const _watch9Seen = useRef<unknown[] | null>(null);
+  const _watch10Seen = useRef<unknown[] | null>(null);
+  const _watch11Seen = useRef<unknown[] | null>(null);
+  const _watch12Seen = useRef<unknown[] | null>(null);
+  const _watch13Seen = useRef<unknown[] | null>(null);
+  const _watch14Seen = useRef<unknown[] | null>(null);
 
   // The `options` object SortableJS was last given (see the `options` watcher).
   // Keyboard lift state lives in the shared registry (one active keyboard lift
@@ -1484,18 +1484,27 @@ const SortableList = forwardRef<SortableListHandle, SortableListProps>(function 
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.disabled];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = props.disabled;
     instance.current?.option('disabled', v);
     setOverride('disabled', v);
   }, [props.disabled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [props.animation];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     const v = props.animation;
     instance.current?.option('animation', liveOption('animation', v));
   }, [props.animation]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [props.options];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     if (!instance.current) return;
     const next = props.options;
     const base = {
@@ -1534,60 +1543,96 @@ const SortableList = forwardRef<SortableListHandle, SortableListProps>(function 
     if (applied.includes('group')) registry.notifyPeers();
   }, [props.options]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [optionOverrides, props.disableKeyboard, props.disabled, props.options];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     if (!keyboardEnabled()) keyboardTurnedOff();
   }, [optionOverrides, props.disableKeyboard, props.disabled, props.options]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch4First.current) { _watch4First.current = false; return; }
+    const _watch4Cur = [props.group];
+    const _watch4Prev = _watch4Seen.current;
+    _watch4Seen.current = _watch4Cur;
+    if (_watch4Prev === null || _watch4Cur.every((_v, _i) => Object.is(_v, _watch4Prev[_i]))) return;
     applyGroup();
   }, [props.group]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch5First.current) { _watch5First.current = false; return; }
+    const _watch5Cur = [props.cloneable];
+    const _watch5Prev = _watch5Seen.current;
+    _watch5Seen.current = _watch5Cur;
+    if (_watch5Prev === null || _watch5Cur.every((_v, _i) => Object.is(_v, _watch5Prev[_i]))) return;
     applyGroup();
   }, [props.cloneable]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch6First.current) { _watch6First.current = false; return; }
+    const _watch6Cur = [props.swapThreshold];
+    const _watch6Prev = _watch6Seen.current;
+    _watch6Seen.current = _watch6Cur;
+    if (_watch6Prev === null || _watch6Cur.every((_v, _i) => Object.is(_v, _watch6Prev[_i]))) return;
     const v = props.swapThreshold;
     instance.current?.option('swapThreshold', v);
   }, [props.swapThreshold]);
   useEffect(() => {
-    if (_watch7First.current) { _watch7First.current = false; return; }
+    const _watch7Cur = [props.handle];
+    const _watch7Prev = _watch7Seen.current;
+    _watch7Seen.current = _watch7Cur;
+    if (_watch7Prev === null || _watch7Cur.every((_v, _i) => Object.is(_v, _watch7Prev[_i]))) return;
     const v = props.handle;
     instance.current?.option('handle', liveOption('handle', v));
     warnIfHandleMissing();
   }, [props.handle]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch8First.current) { _watch8First.current = false; return; }
+    const _watch8Cur = [props.keyboardTrigger];
+    const _watch8Prev = _watch8Seen.current;
+    _watch8Seen.current = _watch8Cur;
+    if (_watch8Prev === null || _watch8Cur.every((_v, _i) => Object.is(_v, _watch8Prev[_i]))) return;
     warnIfHandleMissing();
   }, [props.keyboardTrigger]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch9First.current) { _watch9First.current = false; return; }
+    const _watch9Cur = [props.ghostClass];
+    const _watch9Prev = _watch9Seen.current;
+    _watch9Seen.current = _watch9Cur;
+    if (_watch9Prev === null || _watch9Cur.every((_v, _i) => Object.is(_v, _watch9Prev[_i]))) return;
     const v = props.ghostClass;
     instance.current?.option('ghostClass', v);
   }, [props.ghostClass]);
   useEffect(() => {
-    if (_watch10First.current) { _watch10First.current = false; return; }
+    const _watch10Cur = [props.chosenClass];
+    const _watch10Prev = _watch10Seen.current;
+    _watch10Seen.current = _watch10Cur;
+    if (_watch10Prev === null || _watch10Cur.every((_v, _i) => Object.is(_v, _watch10Prev[_i]))) return;
     const v = props.chosenClass;
     instance.current?.option('chosenClass', v);
   }, [props.chosenClass]);
   useEffect(() => {
-    if (_watch11First.current) { _watch11First.current = false; return; }
+    const _watch11Cur = [props.dragClass];
+    const _watch11Prev = _watch11Seen.current;
+    _watch11Seen.current = _watch11Cur;
+    if (_watch11Prev === null || _watch11Cur.every((_v, _i) => Object.is(_v, _watch11Prev[_i]))) return;
     const v = props.dragClass;
     instance.current?.option('dragClass', v);
   }, [props.dragClass]);
   useEffect(() => {
-    if (_watch12First.current) { _watch12First.current = false; return; }
+    const _watch12Cur = [props.filter];
+    const _watch12Prev = _watch12Seen.current;
+    _watch12Seen.current = _watch12Cur;
+    if (_watch12Prev === null || _watch12Cur.every((_v, _i) => Object.is(_v, _watch12Prev[_i]))) return;
     const v = props.filter;
     instance.current?.option('filter', v);
     setOverride('filter', v);
   }, [props.filter]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch13First.current) { _watch13First.current = false; return; }
+    const _watch13Cur = [props.easing];
+    const _watch13Prev = _watch13Seen.current;
+    _watch13Seen.current = _watch13Cur;
+    if (_watch13Prev === null || _watch13Cur.every((_v, _i) => Object.is(_v, _watch13Prev[_i]))) return;
     const v = props.easing;
     instance.current?.option('easing', v);
   }, [props.easing]);
   useEffect(() => {
-    if (_watch14First.current) { _watch14First.current = false; return; }
+    const _watch14Cur = [items];
+    const _watch14Prev = _watch14Seen.current;
+    _watch14Seen.current = _watch14Cur;
+    if (_watch14Prev === null || _watch14Cur.every((_v, _i) => Object.is(_v, _watch14Prev[_i]))) return;
     const lift = registry.lift;
     if (lift == null || lift.holder !== entry.current) return;
     const i = registry.indexOfLift();

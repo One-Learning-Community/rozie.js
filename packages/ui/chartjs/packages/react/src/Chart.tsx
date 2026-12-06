@@ -148,9 +148,9 @@ const Chart = forwardRef<ChartHandle, ChartProps>(function Chart(_props: ChartPr
   const _onHoverRef = useRef(props.onHover);
   _onHoverRef.current = props.onHover;
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
 
   // $refs.canvasEl is read ONLY inside $onMount (ROZ123); re-creates use this
   // captured node so no $refs read ever executes outside the mount hook.
@@ -465,17 +465,26 @@ const Chart = forwardRef<ChartHandle, ChartProps>(function Chart(_props: ChartPr
     instance.current.update(props.updateMode);
   }, [props.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [props.options];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     if (!instance.current) return;
     instance.current.options = buildConfig().options;
     instance.current.update('none');
   }, [props.options]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [props.type];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     recreate();
   }, [props.type]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [props.plugins];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     recreate();
   }, [props.plugins]); // eslint-disable-line react-hooks/exhaustive-deps
 

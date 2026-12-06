@@ -293,16 +293,16 @@ const Flatpickr = forwardRef<FlatpickrHandle, FlatpickrProps>(function Flatpickr
   const _dateRef = useRef(date);
   _dateRef.current = date;
   const inputEl = useRef<HTMLInputElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
-  const _watch4First = useRef(true);
-  const _watch5First = useRef(true);
-  const _watch6First = useRef(true);
-  const _watch7First = useRef(true);
-  const _watch8First = useRef(true);
-  const _watch9First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
+  const _watch4Seen = useRef<unknown[] | null>(null);
+  const _watch5Seen = useRef<unknown[] | null>(null);
+  const _watch6Seen = useRef<unknown[] | null>(null);
+  const _watch7Seen = useRef<unknown[] | null>(null);
+  const _watch8Seen = useRef<unknown[] | null>(null);
+  const _watch9Seen = useRef<unknown[] | null>(null);
 
   // Imperative handle (Phase 21 $expose). The flatpickr instance methods a
   // consumer can't drive through props alone — exposed uniformly to all 6 targets
@@ -471,48 +471,75 @@ const Flatpickr = forwardRef<FlatpickrHandle, FlatpickrProps>(function Flatpickr
     return () => instance.current?.destroy();
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [date];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = date;
     if (!instance.current) return;
     if (v !== instance.current.input.value) instance.current.setDate(v, false);
   }, [date]);
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [props.mode];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     const v = props.mode;
     instance.current?.set('mode', v);
   }, [props.mode]);
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [props.minDate];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     const v = props.minDate;
     instance.current?.set('minDate', v);
   }, [props.minDate]);
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [props.maxDate];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     const v = props.maxDate;
     instance.current?.set('maxDate', v);
   }, [props.maxDate]);
   useEffect(() => {
-    if (_watch4First.current) { _watch4First.current = false; return; }
+    const _watch4Cur = [props.dateFormat];
+    const _watch4Prev = _watch4Seen.current;
+    _watch4Seen.current = _watch4Cur;
+    if (_watch4Prev === null || _watch4Cur.every((_v, _i) => Object.is(_v, _watch4Prev[_i]))) return;
     const v = props.dateFormat;
     instance.current?.set('dateFormat', v);
   }, [props.dateFormat]);
   useEffect(() => {
-    if (_watch5First.current) { _watch5First.current = false; return; }
+    const _watch5Cur = [props.disabled];
+    const _watch5Prev = _watch5Seen.current;
+    _watch5Seen.current = _watch5Cur;
+    if (_watch5Prev === null || _watch5Cur.every((_v, _i) => Object.is(_v, _watch5Prev[_i]))) return;
     const v = props.disabled;
     if (instance.current) instance.current.input.disabled = v;
   }, [props.disabled]);
   useEffect(() => {
-    if (_watch6First.current) { _watch6First.current = false; return; }
+    const _watch6Cur = [props.disable];
+    const _watch6Prev = _watch6Seen.current;
+    _watch6Seen.current = _watch6Cur;
+    if (_watch6Prev === null || _watch6Cur.every((_v, _i) => Object.is(_v, _watch6Prev[_i]))) return;
     const v = props.disable;
     instance.current?.set('disable', v);
   }, [props.disable]);
   useEffect(() => {
-    if (_watch7First.current) { _watch7First.current = false; return; }
+    const _watch7Cur = [props.enable];
+    const _watch7Prev = _watch7Seen.current;
+    _watch7Seen.current = _watch7Cur;
+    if (_watch7Prev === null || _watch7Cur.every((_v, _i) => Object.is(_v, _watch7Prev[_i]))) return;
     const v = props.enable;
     instance.current?.set('enable', v);
   }, [props.enable]);
   useEffect(() => {
-    if (_watch8First.current) { _watch8First.current = false; return; }
+    const _watch8Cur = [props.locale];
+    const _watch8Prev = _watch8Seen.current;
+    _watch8Seen.current = _watch8Cur;
+    if (_watch8Prev === null || _watch8Cur.every((_v, _i) => Object.is(_v, _watch8Prev[_i]))) return;
     const v = props.locale;
     instance.current?.set('locale', {
     ...(v ?? {}),
@@ -522,7 +549,10 @@ const Flatpickr = forwardRef<FlatpickrHandle, FlatpickrProps>(function Flatpickr
   });
   }, [props.locale]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch9First.current) { _watch9First.current = false; return; }
+    const _watch9Cur = [props.firstDayOfWeek];
+    const _watch9Prev = _watch9Seen.current;
+    _watch9Seen.current = _watch9Cur;
+    if (_watch9Prev === null || _watch9Cur.every((_v, _i) => Object.is(_v, _watch9Prev[_i]))) return;
     const v = props.firstDayOfWeek;
     instance.current?.set('locale', {
     ...(props.locale ?? {}),

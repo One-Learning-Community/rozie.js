@@ -51,7 +51,7 @@ export default function EditorCheckbox(_props: EditorCheckboxProps): JSX.Element
   const _autofocusRef = useRef(props.autofocus);
   _autofocusRef.current = props.autofocus;
   const inputEl = useRef<HTMLInputElement | null>(null);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   // Immediate-commit-on-change: read .checked the global-filter way, coerce to a
   // real boolean, and commit it directly.
@@ -87,7 +87,10 @@ export default function EditorCheckbox(_props: EditorCheckboxProps): JSX.Element
     if (_autofocusRef.current) inputEl.current?.focus();
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.autofocus];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = props.autofocus;
     if (v) inputEl.current?.focus();
   }, [props.autofocus]);

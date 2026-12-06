@@ -194,11 +194,11 @@ const Cropper = forwardRef<CropperHandle, CropperProps>(function Cropper(_props:
   const _onZoomRef = useRef(props.onZoom);
   _onZoomRef.current = props.onZoom;
   const imageEl = useRef<HTMLImageElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
-  const _watch4First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
+  const _watch4Seen = useRef<unknown[] | null>(null);
 
   // Gate that suppresses the engine's SETUP-time `crop` events from writing the
   // two-way `$model.data`. Cropper fires an initial `crop` with its OWN default box
@@ -401,28 +401,43 @@ const Cropper = forwardRef<CropperHandle, CropperProps>(function Cropper(_props:
     };
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.src];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = props.src;
     if (instance.current && typeof v === 'string' && v) instance.current.replace(v);
   }, [props.src]);
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [props.aspectRatio];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     const v = props.aspectRatio;
     if (instance.current) instance.current.setAspectRatio(v);
   }, [props.aspectRatio]);
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [props.dragMode];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     const v = props.dragMode;
     if (instance.current && typeof v === 'string') instance.current.setDragMode(v);
   }, [props.dragMode]);
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [props.disabled];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     const v = props.disabled;
     if (!instance.current) return;
     if (v) instance.current.disable();else instance.current.enable();
   }, [props.disabled]);
   useEffect(() => {
-    if (_watch4First.current) { _watch4First.current = false; return; }
+    const _watch4Cur = [data];
+    const _watch4Prev = _watch4Seen.current;
+    _watch4Seen.current = _watch4Cur;
+    if (_watch4Prev === null || _watch4Cur.every((_v, _i) => Object.is(_v, _watch4Prev[_i]))) return;
     const v = data;
     if (!instance.current || !v) return;
     if (sameData(v, instance.current.getData())) return;

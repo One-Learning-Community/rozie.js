@@ -294,7 +294,7 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
   const frame = useRef<HTMLDivElement | null>(null);
   const panel = useRef<HTMLDivElement | null>(null);
   const combobox = useRef<ComboboxHandle | null>(null);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   // ---- args-surface opening-Enter guard (finding 2) -----------------------
   // openArgsSurface flips $data.activeSurface to 'args' SYNCHRONOUSLY from inside
@@ -1678,7 +1678,10 @@ const CommandPalette = forwardRef<CommandPaletteHandle, CommandPaletteProps>(fun
     };
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [open];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const isOpen = open;
     if (isOpen) onOpen();else {
       setQuery('');

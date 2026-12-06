@@ -244,15 +244,15 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
   const _valueRef = useRef(value);
   _valueRef.current = value;
   const hostEl = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
-  const _watch4First = useRef(true);
-  const _watch5First = useRef(true);
-  const _watch6First = useRef(true);
-  const _watch7First = useRef(true);
-  const _watch8First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
+  const _watch4Seen = useRef<unknown[] | null>(null);
+  const _watch5Seen = useRef<unknown[] | null>(null);
+  const _watch6Seen = useRef<unknown[] | null>(null);
+  const _watch7Seen = useRef<unknown[] | null>(null);
+  const _watch8Seen = useRef<unknown[] | null>(null);
 
   // CodeMirror's updateListener fires on EVERY transaction, including our own
   // $watch-driven dispatch when the consumer changes `value`. Without a guard
@@ -801,40 +801,67 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
     };
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [value];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = value;
     writeDoc(v);
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [props.language];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     scheduleReconfigure(langCompartment, langExt);
   }, [props.language]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [props.theme];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     scheduleReconfigure(themeCompartment, themeExt);
   }, [props.theme]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [props.readOnly];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     scheduleReconfigure(readOnlyCompartment, () => EditorState.readOnly.of(props.readOnly));
   }, [props.readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch4First.current) { _watch4First.current = false; return; }
+    const _watch4Cur = [props.placeholder];
+    const _watch4Prev = _watch4Seen.current;
+    _watch4Seen.current = _watch4Cur;
+    if (_watch4Prev === null || _watch4Cur.every((_v, _i) => Object.is(_v, _watch4Prev[_i]))) return;
     scheduleReconfigure(placeholderCompartment, phExt);
   }, [props.placeholder]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch5First.current) { _watch5First.current = false; return; }
+    const _watch5Cur = [props.extensions];
+    const _watch5Prev = _watch5Seen.current;
+    _watch5Seen.current = _watch5Cur;
+    if (_watch5Prev === null || _watch5Cur.every((_v, _i) => Object.is(_v, _watch5Prev[_i]))) return;
     scheduleReconfigure(extensionsCompartment, () => props.extensions);
   }, [props.extensions]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch6First.current) { _watch6First.current = false; return; }
+    const _watch6Cur = [props.basicSetup];
+    const _watch6Prev = _watch6Seen.current;
+    _watch6Seen.current = _watch6Cur;
+    if (_watch6Prev === null || _watch6Cur.every((_v, _i) => Object.is(_v, _watch6Prev[_i]))) return;
     scheduleReconfigure(baselineCompartment, baselineExt);
   }, [props.basicSetup]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch7First.current) { _watch7First.current = false; return; }
+    const _watch7Cur = [props.gutterLines];
+    const _watch7Prev = _watch7Seen.current;
+    _watch7Seen.current = _watch7Cur;
+    if (_watch7Prev === null || _watch7Cur.every((_v, _i) => Object.is(_v, _watch7Prev[_i]))) return;
     scheduleReconfigure(gutterCompartment, () => rebuildGutterExt());
   }, [props.gutterLines]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch8First.current) { _watch8First.current = false; return; }
+    const _watch8Cur = [props.decorations];
+    const _watch8Prev = _watch8Seen.current;
+    _watch8Seen.current = _watch8Cur;
+    if (_watch8Prev === null || _watch8Cur.every((_v, _i) => Object.is(_v, _watch8Prev[_i]))) return;
     scheduleReconfigure(decorationCompartment, () => rebuildDecorationExt());
   }, [props.decorations]); // eslint-disable-line react-hooks/exhaustive-deps
 

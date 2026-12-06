@@ -98,7 +98,7 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
   const bodyHandles = useRef<any>(null);
   const _typeRef = useRef(props.type);
   _typeRef.current = props.type;
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   cv.current = canvas;
 
@@ -235,7 +235,10 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
     cv.current.registerType(_typeRef.current, buildSpec());
   }, [buildSpec, canvas, cv, registered]);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.type];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     if (cv.current) cv.current.registerType(props.type, buildSpec());
   }, [props.type]); // eslint-disable-line react-hooks/exhaustive-deps
 

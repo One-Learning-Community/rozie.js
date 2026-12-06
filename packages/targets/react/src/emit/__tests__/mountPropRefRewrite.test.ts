@@ -167,13 +167,13 @@ $watch(() => $props.gain, (v) => { note(v); });
     // in this walk. This seam adds ref MIRRORING for reads inside `$onMount`
     // and creates no watcher. Assert the watcher effect explicitly so a future
     // widening of this seam into watcher bodies fails loudly.
-    const watcher = extractEffects(code).find((e) => e.body.includes('_watch0First'));
+    const watcher = extractEffects(code).find((e) => e.body.includes('_watch0Seen'));
     expect(watcher, 'expected the $watch effect').toBeDefined();
     // Still deps on the tracked read path (lazy — not `{ immediate: true }`).
     expect(watcher!.deps).toBe('[props.gain]');
-    // Still carries its first-run guard.
+    // Still carries its first-run guard (quick 261205-m0z D-03: keyed on last-seen deps).
     expect(watcher!.body).toContain(
-      'if (_watch0First.current) { _watch0First.current = false; return; }',
+      'if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;',
     );
     // The watcher body reads the prop DIRECTLY, not through the ref.
     expect(watcher!.body).toContain('const v = props.gain;');

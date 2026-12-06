@@ -53,7 +53,7 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
   const [draft, setDraft] = useState('');
   const [touched, setTouched] = useState(false);
   const inputEl = useRef<HTMLInputElement | null>(null);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   // Seed the draft string once from the incoming value (setup-once).
   // ── N-04: the draft is DERIVED, not seeded setup-once ───────────────────────────────────
@@ -121,7 +121,10 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
     if (_autofocusRef.current) inputEl.current?.focus();
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.autofocus];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = props.autofocus;
     if (v) inputEl.current?.focus();
   }, [props.autofocus]);

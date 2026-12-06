@@ -508,30 +508,30 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
   const [sourceReg, setSourceReg] = useState<Record<string, any>>({});
   const [layerReg, setLayerReg] = useState<Record<string, any>>({});
   const containerEl = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
-  const _watch4First = useRef(true);
-  const _watch5First = useRef(true);
-  const _watch6First = useRef(true);
-  const _watch7First = useRef(true);
-  const _watch8First = useRef(true);
-  const _watch9First = useRef(true);
-  const _watch10First = useRef(true);
-  const _watch11First = useRef(true);
-  const _watch12First = useRef(true);
-  const _watch13First = useRef(true);
-  const _watch14First = useRef(true);
-  const _watch15First = useRef(true);
-  const _watch16First = useRef(true);
-  const _watch17First = useRef(true);
-  const _watch18First = useRef(true);
-  const _watch19First = useRef(true);
-  const _watch20First = useRef(true);
-  const _watch21First = useRef(true);
-  const _watch22First = useRef(true);
-  const _watch23First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
+  const _watch4Seen = useRef<unknown[] | null>(null);
+  const _watch5Seen = useRef<unknown[] | null>(null);
+  const _watch6Seen = useRef<unknown[] | null>(null);
+  const _watch7Seen = useRef<unknown[] | null>(null);
+  const _watch8Seen = useRef<unknown[] | null>(null);
+  const _watch9Seen = useRef<unknown[] | null>(null);
+  const _watch10Seen = useRef<unknown[] | null>(null);
+  const _watch11Seen = useRef<unknown[] | null>(null);
+  const _watch12Seen = useRef<unknown[] | null>(null);
+  const _watch13Seen = useRef<unknown[] | null>(null);
+  const _watch14Seen = useRef<unknown[] | null>(null);
+  const _watch15Seen = useRef<unknown[] | null>(null);
+  const _watch16Seen = useRef<unknown[] | null>(null);
+  const _watch17Seen = useRef<unknown[] | null>(null);
+  const _watch18Seen = useRef<unknown[] | null>(null);
+  const _watch19Seen = useRef<unknown[] | null>(null);
+  const _watch20Seen = useRef<unknown[] | null>(null);
+  const _watch21Seen = useRef<unknown[] | null>(null);
+  const _watch22Seen = useRef<unknown[] | null>(null);
+  const _watch23Seen = useRef<unknown[] | null>(null);
 
   // MapLibre's official no-token demo tiles — the zero-config `mapStyle` fallback
   // (the prop default is `undefined`; see the prop note).
@@ -1568,7 +1568,10 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [center];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = center;
     if (!instance.current || !Array.isArray(v) || v.length !== 2) return;
     const c = instance.current.getCenter();
@@ -1582,7 +1585,10 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     if (Math.abs(c2.lng - v[0]) > 1e-9 || Math.abs(c2.lat - v[1]) > 1e-9) setCenter([c2.lng, c2.lat]);
   }, [center]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [zoom];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     const v = zoom;
     if (!instance.current || typeof v !== 'number' || v === instance.current.getZoom()) return;
     haltMotion();
@@ -1594,7 +1600,10 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     if (Math.abs(z - v) > 1e-9) setZoom(z);
   }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [bearing];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     const v = bearing;
     if (!instance.current || typeof v !== 'number' || v === instance.current.getBearing()) return;
     haltMotion();
@@ -1606,7 +1615,10 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     if (Math.abs(b - v) > 1e-9) setBearing(b);
   }, [bearing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [pitch];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     const v = pitch;
     if (!instance.current || typeof v !== 'number' || v === instance.current.getPitch()) return;
     haltMotion();
@@ -1618,7 +1630,10 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     if (Math.abs(p - v) > 1e-9) setPitch(p);
   }, [pitch]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch4First.current) { _watch4First.current = false; return; }
+    const _watch4Cur = [props.mapStyle];
+    const _watch4Prev = _watch4Seen.current;
+    _watch4Seen.current = _watch4Cur;
+    if (_watch4Prev === null || _watch4Cur.every((_v, _i) => Object.is(_v, _watch4Prev[_i]))) return;
     const v = props.mapStyle;
     if (!instance.current) return;
     const opts = props.options;
@@ -1629,17 +1644,26 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     instance.current.setStyle(next);
   }, [props.mapStyle]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch5First.current) { _watch5First.current = false; return; }
+    const _watch5Cur = [props.minZoom];
+    const _watch5Prev = _watch5Seen.current;
+    _watch5Seen.current = _watch5Cur;
+    if (_watch5Prev === null || _watch5Cur.every((_v, _i) => Object.is(_v, _watch5Prev[_i]))) return;
     const v = props.minZoom;
     if (instance.current && typeof v === 'number') instance.current.setMinZoom(v);
   }, [props.minZoom]);
   useEffect(() => {
-    if (_watch6First.current) { _watch6First.current = false; return; }
+    const _watch6Cur = [props.maxZoom];
+    const _watch6Prev = _watch6Seen.current;
+    _watch6Seen.current = _watch6Cur;
+    if (_watch6Prev === null || _watch6Cur.every((_v, _i) => Object.is(_v, _watch6Prev[_i]))) return;
     const v = props.maxZoom;
     if (instance.current && typeof v === 'number') instance.current.setMaxZoom(v);
   }, [props.maxZoom]);
   useEffect(() => {
-    if (_watch7First.current) { _watch7First.current = false; return; }
+    const _watch7Cur = [props.maxBounds];
+    const _watch7Prev = _watch7Seen.current;
+    _watch7Seen.current = _watch7Cur;
+    if (_watch7Prev === null || _watch7Cur.every((_v, _i) => Object.is(_v, _watch7Prev[_i]))) return;
     const v = props.maxBounds;
     if (!instance.current) return;
     const next = v || null;
@@ -1649,70 +1673,118 @@ const MapLibre = forwardRef<MapLibreHandle, MapLibreProps>(function MapLibre(_pr
     instance.current.setMaxBounds(next);
   }, [props.maxBounds]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch8First.current) { _watch8First.current = false; return; }
+    const _watch8Cur = [props.markers];
+    const _watch8Prev = _watch8Seen.current;
+    _watch8Seen.current = _watch8Cur;
+    if (_watch8Prev === null || _watch8Cur.every((_v, _i) => Object.is(_v, _watch8Prev[_i]))) return;
     const v = props.markers;
     reconcileMarkers(v);
   }, [props.markers]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch9First.current) { _watch9First.current = false; return; }
+    const _watch9Cur = [props.popups];
+    const _watch9Prev = _watch9Seen.current;
+    _watch9Seen.current = _watch9Cur;
+    if (_watch9Prev === null || _watch9Cur.every((_v, _i) => Object.is(_v, _watch9Prev[_i]))) return;
     const v = props.popups;
     reconcilePopups(v);
   }, [props.popups]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch10First.current) { _watch10First.current = false; return; }
+    const _watch10Cur = [props.sources];
+    const _watch10Prev = _watch10Seen.current;
+    _watch10Seen.current = _watch10Cur;
+    if (_watch10Prev === null || _watch10Cur.every((_v, _i) => Object.is(_v, _watch10Prev[_i]))) return;
     applyLayers();
   }, [props.sources]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch11First.current) { _watch11First.current = false; return; }
+    const _watch11Cur = [props.layers];
+    const _watch11Prev = _watch11Seen.current;
+    _watch11Seen.current = _watch11Cur;
+    if (_watch11Prev === null || _watch11Cur.every((_v, _i) => Object.is(_v, _watch11Prev[_i]))) return;
     applyLayers();
   }, [props.layers]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch12First.current) { _watch12First.current = false; return; }
+    const _watch12Cur = [sourceReg];
+    const _watch12Prev = _watch12Seen.current;
+    _watch12Seen.current = _watch12Cur;
+    if (_watch12Prev === null || _watch12Cur.every((_v, _i) => Object.is(_v, _watch12Prev[_i]))) return;
     applyLayers();
   }, [sourceReg]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch13First.current) { _watch13First.current = false; return; }
+    const _watch13Cur = [layerReg];
+    const _watch13Prev = _watch13Seen.current;
+    _watch13Seen.current = _watch13Cur;
+    if (_watch13Prev === null || _watch13Cur.every((_v, _i) => Object.is(_v, _watch13Prev[_i]))) return;
     applyLayers();
   }, [layerReg]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch14First.current) { _watch14First.current = false; return; }
+    const _watch14Cur = [props.interactiveLayerIds];
+    const _watch14Prev = _watch14Seen.current;
+    _watch14Seen.current = _watch14Cur;
+    if (_watch14Prev === null || _watch14Cur.every((_v, _i) => Object.is(_v, _watch14Prev[_i]))) return;
     const v = props.interactiveLayerIds;
     reconcileInteractive(v);
   }, [props.interactiveLayerIds]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch15First.current) { _watch15First.current = false; return; }
+    const _watch15Cur = [props.controls];
+    const _watch15Prev = _watch15Seen.current;
+    _watch15Seen.current = _watch15Cur;
+    if (_watch15Prev === null || _watch15Cur.every((_v, _i) => Object.is(_v, _watch15Prev[_i]))) return;
     applyControls(false);
   }, [props.controls]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch16First.current) { _watch16First.current = false; return; }
+    const _watch16Cur = [props.dragPan];
+    const _watch16Prev = _watch16Seen.current;
+    _watch16Seen.current = _watch16Cur;
+    if (_watch16Prev === null || _watch16Cur.every((_v, _i) => Object.is(_v, _watch16Prev[_i]))) return;
     applyInteractionToggles();
   }, [props.dragPan]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch17First.current) { _watch17First.current = false; return; }
+    const _watch17Cur = [props.dragRotate];
+    const _watch17Prev = _watch17Seen.current;
+    _watch17Seen.current = _watch17Cur;
+    if (_watch17Prev === null || _watch17Cur.every((_v, _i) => Object.is(_v, _watch17Prev[_i]))) return;
     applyInteractionToggles();
   }, [props.dragRotate]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch18First.current) { _watch18First.current = false; return; }
+    const _watch18Cur = [props.scrollZoom];
+    const _watch18Prev = _watch18Seen.current;
+    _watch18Seen.current = _watch18Cur;
+    if (_watch18Prev === null || _watch18Cur.every((_v, _i) => Object.is(_v, _watch18Prev[_i]))) return;
     applyInteractionToggles();
   }, [props.scrollZoom]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch19First.current) { _watch19First.current = false; return; }
+    const _watch19Cur = [props.doubleClickZoom];
+    const _watch19Prev = _watch19Seen.current;
+    _watch19Seen.current = _watch19Cur;
+    if (_watch19Prev === null || _watch19Cur.every((_v, _i) => Object.is(_v, _watch19Prev[_i]))) return;
     applyInteractionToggles();
   }, [props.doubleClickZoom]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch20First.current) { _watch20First.current = false; return; }
+    const _watch20Cur = [props.boxZoom];
+    const _watch20Prev = _watch20Seen.current;
+    _watch20Seen.current = _watch20Cur;
+    if (_watch20Prev === null || _watch20Cur.every((_v, _i) => Object.is(_v, _watch20Prev[_i]))) return;
     applyInteractionToggles();
   }, [props.boxZoom]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch21First.current) { _watch21First.current = false; return; }
+    const _watch21Cur = [props.keyboard];
+    const _watch21Prev = _watch21Seen.current;
+    _watch21Seen.current = _watch21Cur;
+    if (_watch21Prev === null || _watch21Cur.every((_v, _i) => Object.is(_v, _watch21Prev[_i]))) return;
     applyInteractionToggles();
   }, [props.keyboard]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch22First.current) { _watch22First.current = false; return; }
+    const _watch22Cur = [props.touchZoomRotate];
+    const _watch22Prev = _watch22Seen.current;
+    _watch22Seen.current = _watch22Cur;
+    if (_watch22Prev === null || _watch22Cur.every((_v, _i) => Object.is(_v, _watch22Prev[_i]))) return;
     applyInteractionToggles();
   }, [props.touchZoomRotate]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch23First.current) { _watch23First.current = false; return; }
+    const _watch23Cur = [props.touchPitch];
+    const _watch23Prev = _watch23Seen.current;
+    _watch23Seen.current = _watch23Cur;
+    if (_watch23Prev === null || _watch23Cur.every((_v, _i) => Object.is(_v, _watch23Prev[_i]))) return;
     applyInteractionToggles();
   }, [props.touchPitch]); // eslint-disable-line react-hooks/exhaustive-deps
 

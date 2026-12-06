@@ -37,6 +37,7 @@ Behaviour changes a `@rozie-ui/maplibre-solid` 0.1.7 consumer will notice:
 React:
 
 - Removing two `<Source>` or two `<Layer>` children in one render now removes both. The registry's `unregister` was compiled over a stale copy of the registry, so the second removal of a commit overwrote the first and one layer stayed on the map. It now compiles to a functional updater.
+- Under React StrictMode (development), the camera `$watch`es no longer fire once at mount with the initial model values, so a `bounds`-fitted camera is no longer reset to `[0, 0]` / zoom 1 on mount. Production builds were unaffected.
 
 Vue and Svelte watch `markers`, `popups`, `sources` and `layers` shallowly: replace the array (or the GeoJSON `data` object) instead of mutating it in place.
 

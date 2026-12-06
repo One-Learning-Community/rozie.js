@@ -41,9 +41,9 @@ export default function Source(_props: SourceProps): JSX.Element {
   _idRef.current = props.id;
   const _specRef = useRef(props.spec);
   _specRef.current = props.spec;
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
 
   reg.current = sources;
 
@@ -74,7 +74,10 @@ export default function Source(_props: SourceProps): JSX.Element {
     };
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [sources];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const live = sources;
     if (didRegister.current || live == null) return;
     reg.current = live;
@@ -86,7 +89,10 @@ export default function Source(_props: SourceProps): JSX.Element {
     });
   }, [sources]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [props.id];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     const next = props.id;
     if (!reg.current || registeredId.current == null || next === registeredId.current) return;
     reg.current.unregister(registeredId.current);
@@ -97,7 +103,10 @@ export default function Source(_props: SourceProps): JSX.Element {
     });
   }, [props.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [props.spec];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     const v = props.spec;
     if (reg.current && registeredId.current != null) reg.current.update(registeredId.current, {
       id: registeredId.current,

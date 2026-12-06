@@ -55,7 +55,7 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
   const [minDraft, setMinDraft] = useState('');
   const [maxDraft, setMaxDraft] = useState('');
   const [touched, setTouched] = useState(false);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
   // prop and each key on every call, so an in-place change to a reactive object shows up.
@@ -155,7 +155,10 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
   }
 
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [Array, String, props.value];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     setTouched(false);
   }, [Array, String, props.value]);
 

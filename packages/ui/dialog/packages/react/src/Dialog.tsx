@@ -90,7 +90,7 @@ const Dialog = forwardRef<DialogHandle, DialogProps>(function Dialog(_props: Dia
   const _openRef = useRef(open);
   _openRef.current = open;
   const panelEl = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   // Whether the press that is about to produce a `click` began INSIDE the panel.
   // A press that starts on content (selecting text, a drag) and is released over
@@ -307,7 +307,10 @@ const Dialog = forwardRef<DialogHandle, DialogProps>(function Dialog(_props: Dia
     };
   }, []);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [open];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const isOpen = open;
     sync(isOpen);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps

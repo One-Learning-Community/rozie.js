@@ -812,10 +812,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const [rangeAnnounce, setRangeAnnounce] = useState('');
   const [liveAnnounce, setLiveAnnounce] = useState('');
   const __rozieRoot = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
 
   // D-19 (quick 260923-rrr): "the user scrolled to the end" — recorded only when the scroll
   // offset actually MOVED (a growth-driven onChange leaves it where it was), with the row count
@@ -9651,15 +9651,24 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     reFeed();
   }, [currentData, emitVisibleRangeIfChanged, lastData, lastDataLen, maybeClearHistoryOnExternalSwap, reFeed, remeasureColumnSizes, table]);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [windowVer];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     emitVisibleRangeIfChanged();
   }, [windowVer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [rowModelVer];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     consumePendingEditOpen();
   }, [rowModelVer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [colReg, columnFilters, columnOrder, columnPinning, columnSizing, columnVisibility, data, dataDefault, expanded, globalFilter, grouping, pagination, props.columns, props.expandable, props.groupable, props.holdView, props.pageCount, props.rowCount, props.selectionMode, rowSelection, sorting];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     // Seed BEFORE the re-feed so the pinning this call may write is part of the state object
     // table-core receives on this same tick (rather than landing a frame late and re-ordering
     // getVisibleCells() a render after the columns appear). One-shot and self-latching — see
@@ -9670,7 +9679,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     maybeClearHistoryOnExternalSwap();
   }, [colReg, columnFilters, columnOrder, columnPinning, columnSizing, columnVisibility, data, dataDefault, expanded, globalFilter, grouping, pagination, props.columns, props.expandable, props.groupable, props.holdView, props.pageCount, props.rowCount, props.selectionMode, rowSelection, sorting]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [columnFilters, columnFiltersDefault, globalFilter, globalFilterDefault, sorting, sortingDefault];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     const msg = buildSortFilterAnnounce();
     if (msg) setLiveAnnounce(msg);
   }, [columnFilters, columnFiltersDefault, globalFilter, globalFilterDefault, sorting, sortingDefault]); // eslint-disable-line react-hooks/exhaustive-deps

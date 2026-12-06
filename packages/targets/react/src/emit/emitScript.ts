@@ -4683,22 +4683,40 @@ export function emitScript(
     });
     // 260602-9lw — `$watch` is now LAZY by default on all six targets (REVERSES
     // the 260519 immediate-by-default contract). `useEffect` fires on mount, so
-    // for the default (`!wh.immediate`) we hoist a stable `useRef(true)` skip
-    // flag and bail out of the effect body on the first run — the callback then
-    // fires only on subsequent re-runs (driven by `depsArr` reference-`!==`
-    // changes). `{ immediate: true }` keeps today's eager shape (no guard).
+    // for the default (`!wh.immediate`) the effect body must bail out on the first
+    // run — the callback then fires only on subsequent re-runs (driven by `depsArr`
+    // reference-`!==` changes). `{ immediate: true }` keeps today's eager shape.
     //
-    // The skip ref is a `useRef` (stable identity) and is read ONLY inside the
-    // body — it MUST NOT enter `depsArr` (exhaustive-deps exempts refs), and the
-    // body read does not change `callbackBodyDeps` (computed from `cbCloned`
-    // above, before this guard is prepended), so `watcherNeedsDisable` is
-    // unaffected.
+    // Quick 261205-m0z (D-03) — the guard is keyed on the LAST-SEEN DEPS, not a
+    // first-run boolean. A boolean ref is spent by the first effect pass, so React
+    // StrictMode's dev double-invoke (mount → cleanup → mount, SAME refs, SAME deps)
+    // found it spent on the replayed pass and fired the callback at mount with the
+    // initial values — resetting, for example, a `bounds`-fitted map camera. Instead a
+    // hoisted `useRef(null)` holds the previous deps values: the body snapshots the
+    // current deps (the SAME expressions as `depsArr`), swaps them into the ref, and
+    // returns early when there was no previous snapshot (first run) or every element
+    // is `Object.is`-equal to it (a replay with identical deps). A genuine change
+    // differs in at least one element, so the callback still fires exactly then.
+    //
+    // The ref is read ONLY inside the body — it MUST NOT enter `depsArr`
+    // (exhaustive-deps exempts refs) — and the guard is prepended AFTER
+    // `callbackBodyDeps` / `watcherNeedsDisable` were computed from `cbCloned`, so the
+    // directive logic is unaffected. It runs BEFORE the param rebind so a getter whose
+    // chain throws on an undefined intermediate behaves as before (the `depsArr`
+    // already evaluates it at render time — see IN-01 above).
     let effectBody = `${paramBinding}${cbInvocation}`;
     if (!wh.immediate) {
       collectors.react.add('useRef');
-      const firstRefName = `_watch${idx}First`;
-      hookLines.push(`const ${firstRefName} = useRef(true);`);
-      effectBody = `if (${firstRefName}.current) { ${firstRefName}.current = false; return; }\n  ${effectBody}`;
+      const seenRefName = `_watch${idx}Seen`;
+      const curName = `_watch${idx}Cur`;
+      const prevName = `_watch${idx}Prev`;
+      hookLines.push(`const ${seenRefName} = useRef<unknown[] | null>(null);`);
+      effectBody =
+        `const ${curName} = ${depsArr};\n` +
+        `  const ${prevName} = ${seenRefName}.current;\n` +
+        `  ${seenRefName}.current = ${curName};\n` +
+        `  if (${prevName} === null || ${curName}.every((_v, _i) => Object.is(_v, ${prevName}[_i]))) return;\n` +
+        `  ${effectBody}`;
     }
     if (watcherNeedsDisable) {
       lifecycleEffectLines.push(

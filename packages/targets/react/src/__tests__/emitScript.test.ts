@@ -264,14 +264,16 @@ $watch(() => $props.open, () => { fire() })
     // engine recreation every tick. Matches all five sibling targets.
     //
     // 260602-9lw — $watch is now LAZY by default: the effect body is prefixed
-    // with a `useRef(true)` first-run guard that bails on mount. The skip ref
-    // (`_watch0First`) stays OUT of the dep array (refs are exempt from
-    // exhaustive-deps) — the deps remain `[props.open]`.
+    // with a first-run guard that bails on mount. Quick 261205-m0z (D-03): the
+    // guard is keyed on the LAST-SEEN DEPS (`useRef(null)` holding the previous
+    // deps snapshot), not a first-run boolean, so StrictMode's replayed effect
+    // pass (same deps) stays silent. The ref (`_watch0Seen`) stays OUT of the dep
+    // array (refs are exempt from exhaustive-deps) — the deps remain `[props.open]`.
     expect(lifecycleEffectsSection).toMatch(
-      /useEffect\(\(\) => \{\s*if \(_watch0First\.current\) \{ _watch0First\.current = false; return; \}\s*fire\(\);\s*\}, \[props\.open\]\);/,
+      /useEffect\(\(\) => \{\s*const _watch0Cur = \[props\.open\];\s*const _watch0Prev = _watch0Seen\.current;\s*_watch0Seen\.current = _watch0Cur;\s*if \(_watch0Prev === null \|\| _watch0Cur\.every\(\(_v, _i\) => Object\.is\(_v, _watch0Prev\[_i\]\)\)\) return;\s*fire\(\);\s*\}, \[props\.open\]\);/,
     );
     // The skip ref must never enter the dep array.
-    expect(lifecycleEffectsSection).not.toMatch(/\[[^\]]*_watch0First[^\]]*\]/);
+    expect(lifecycleEffectsSection).not.toMatch(/\}, \[[^\]]*_watch0Seen[^\]]*\]/);
   });
 
   // Regression R1e — debug session `linechart-watch-recreate` (round 1, commit

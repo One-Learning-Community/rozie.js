@@ -125,7 +125,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
   const registered = useRef(false);
   const latestFilterFn = useRef<any>(null);
   const latestSortingFn = useRef<any>(null);
-  const _watch0First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
 
   reg.current = registry;
 
@@ -219,7 +219,10 @@ export default function Column(_props: ColumnProps): JSX.Element {
     reg.current.registerColumn(colId(), buildSpec());
   }, [buildSpec, colId, reg, registered, registry]);
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     latestFilterFn.current = props.filterFn;
     latestSortingFn.current = props.sortingFn;
     if (reg.current) reg.current.registerColumn(colId(), buildSpec());

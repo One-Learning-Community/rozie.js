@@ -189,7 +189,7 @@ $watch(() => readGain(), (v) => { note(v); });
 
     // Watcher bodies are not in this walk at all (they go through
     // `watcherPairing`), preserving $watch lazy semantics x6.
-    const watcher = effects.find((e) => e.body.includes('_watch0First'));
+    const watcher = effects.find((e) => e.body.includes('_watch0Seen'));
     expect(watcher, 'expected the $watch effect').toBeDefined();
     expect(bareCallCount(watcher!.body, 'readGain')).toBe(1);
     expect(watcher!.body).not.toContain('_readGainRef');

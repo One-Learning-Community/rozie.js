@@ -461,18 +461,18 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
   const _viewRef = useRef(view);
   _viewRef.current = view;
   const __rozieRoot = useRef<HTMLDivElement | null>(null);
-  const _watch0First = useRef(true);
-  const _watch1First = useRef(true);
-  const _watch2First = useRef(true);
-  const _watch3First = useRef(true);
-  const _watch4First = useRef(true);
-  const _watch5First = useRef(true);
-  const _watch6First = useRef(true);
-  const _watch7First = useRef(true);
-  const _watch8First = useRef(true);
-  const _watch9First = useRef(true);
-  const _watch10First = useRef(true);
-  const _watch11First = useRef(true);
+  const _watch0Seen = useRef<unknown[] | null>(null);
+  const _watch1Seen = useRef<unknown[] | null>(null);
+  const _watch2Seen = useRef<unknown[] | null>(null);
+  const _watch3Seen = useRef<unknown[] | null>(null);
+  const _watch4Seen = useRef<unknown[] | null>(null);
+  const _watch5Seen = useRef<unknown[] | null>(null);
+  const _watch6Seen = useRef<unknown[] | null>(null);
+  const _watch7Seen = useRef<unknown[] | null>(null);
+  const _watch8Seen = useRef<unknown[] | null>(null);
+  const _watch9Seen = useRef<unknown[] | null>(null);
+  const _watch10Seen = useRef<unknown[] | null>(null);
+  const _watch11Seen = useRef<unknown[] | null>(null);
 
   // The `:options` values last handed to FullCalendar, per key, so the runtime
   // reconcile only calls setOption for keys whose value actually changed.
@@ -908,14 +908,20 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch0First.current) { _watch0First.current = false; return; }
+    const _watch0Cur = [props.events];
+    const _watch0Prev = _watch0Seen.current;
+    _watch0Seen.current = _watch0Cur;
+    if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     const v = props.events;
     if (!instance.current) return;
     eventsSource.current?.remove();
     eventsSource.current = instance.current.addEventSource((v ?? []).map(normalizeEvent));
   }, [props.events]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch1First.current) { _watch1First.current = false; return; }
+    const _watch1Cur = [view];
+    const _watch1Prev = _watch1Seen.current;
+    _watch1Seen.current = _watch1Cur;
+    if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
     const v = view;
     if (!instance.current || !v) return;
     if (v === instance.current.view.type) return;
@@ -923,54 +929,84 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     instance.current.changeView(v);
   }, [view]);
   useEffect(() => {
-    if (_watch2First.current) { _watch2First.current = false; return; }
+    const _watch2Cur = [props.weekends];
+    const _watch2Prev = _watch2Seen.current;
+    _watch2Seen.current = _watch2Cur;
+    if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
     const v = props.weekends;
     instance.current?.setOption('weekends', v);
   }, [props.weekends]);
   useEffect(() => {
-    if (_watch3First.current) { _watch3First.current = false; return; }
+    const _watch3Cur = [props.editable];
+    const _watch3Prev = _watch3Seen.current;
+    _watch3Seen.current = _watch3Cur;
+    if (_watch3Prev === null || _watch3Cur.every((_v, _i) => Object.is(_v, _watch3Prev[_i]))) return;
     const v = props.editable;
     instance.current?.setOption('editable', v);
   }, [props.editable]);
   useEffect(() => {
-    if (_watch4First.current) { _watch4First.current = false; return; }
+    const _watch4Cur = [props.selectable];
+    const _watch4Prev = _watch4Seen.current;
+    _watch4Seen.current = _watch4Cur;
+    if (_watch4Prev === null || _watch4Cur.every((_v, _i) => Object.is(_v, _watch4Prev[_i]))) return;
     const v = props.selectable;
     instance.current?.setOption('selectable', v);
   }, [props.selectable]);
   useEffect(() => {
-    if (_watch5First.current) { _watch5First.current = false; return; }
+    const _watch5Cur = [props.height];
+    const _watch5Prev = _watch5Seen.current;
+    _watch5Seen.current = _watch5Cur;
+    if (_watch5Prev === null || _watch5Cur.every((_v, _i) => Object.is(_v, _watch5Prev[_i]))) return;
     const v = props.height;
     instance.current?.setOption('height', normalizeHeight(v));
   }, [props.height]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (_watch6First.current) { _watch6First.current = false; return; }
+    const _watch6Cur = [props.locale];
+    const _watch6Prev = _watch6Seen.current;
+    _watch6Seen.current = _watch6Cur;
+    if (_watch6Prev === null || _watch6Cur.every((_v, _i) => Object.is(_v, _watch6Prev[_i]))) return;
     const v = props.locale;
     instance.current?.setOption('locale', v);
   }, [props.locale]);
   useEffect(() => {
-    if (_watch7First.current) { _watch7First.current = false; return; }
+    const _watch7Cur = [props.firstDay];
+    const _watch7Prev = _watch7Seen.current;
+    _watch7Seen.current = _watch7Cur;
+    if (_watch7Prev === null || _watch7Cur.every((_v, _i) => Object.is(_v, _watch7Prev[_i]))) return;
     const v = props.firstDay;
     if (!instance.current || typeof v !== 'number') return;
     curatedKeys.current.add('firstDay');
     instance.current.setOption('firstDay', v);
   }, [props.firstDay]);
   useEffect(() => {
-    if (_watch8First.current) { _watch8First.current = false; return; }
+    const _watch8Cur = [props.slotDuration];
+    const _watch8Prev = _watch8Seen.current;
+    _watch8Seen.current = _watch8Cur;
+    if (_watch8Prev === null || _watch8Cur.every((_v, _i) => Object.is(_v, _watch8Prev[_i]))) return;
     const v = props.slotDuration;
     instance.current?.setOption('slotDuration', v);
   }, [props.slotDuration]);
   useEffect(() => {
-    if (_watch9First.current) { _watch9First.current = false; return; }
+    const _watch9Cur = [props.nowIndicator];
+    const _watch9Prev = _watch9Seen.current;
+    _watch9Seen.current = _watch9Cur;
+    if (_watch9Prev === null || _watch9Cur.every((_v, _i) => Object.is(_v, _watch9Prev[_i]))) return;
     const v = props.nowIndicator;
     instance.current?.setOption('nowIndicator', v);
   }, [props.nowIndicator]);
   useEffect(() => {
-    if (_watch10First.current) { _watch10First.current = false; return; }
+    const _watch10Cur = [props.headerToolbar];
+    const _watch10Prev = _watch10Seen.current;
+    _watch10Seen.current = _watch10Cur;
+    if (_watch10Prev === null || _watch10Cur.every((_v, _i) => Object.is(_v, _watch10Prev[_i]))) return;
     const v = props.headerToolbar;
     instance.current?.setOption('headerToolbar', v);
   }, [props.headerToolbar]);
   useEffect(() => {
-    if (_watch11First.current) { _watch11First.current = false; return; }
+    const _watch11Cur = [props.options];
+    const _watch11Prev = _watch11Seen.current;
+    _watch11Seen.current = _watch11Cur;
+    if (_watch11Prev === null || _watch11Cur.every((_v, _i) => Object.is(_v, _watch11Prev[_i]))) return;
     const v = props.options;
     if (!instance.current || !v) return;
     for (const k in v) {
