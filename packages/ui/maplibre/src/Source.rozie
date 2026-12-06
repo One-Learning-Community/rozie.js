@@ -22,8 +22,12 @@
   Renderless apart from <slot/> — it hosts nested <Layer> children but emits no
   visible DOM of its own (a config-only child).
 
-  ZERO emitter/core change: this is authored entirely against the shipped
-  primitive (the Phase 35 "NO emitter touch → dist-parity zero-drift" lesson).
+  Authored entirely against the shipped $provide / $inject primitive: no emitter-specific
+  workaround. The provided `maplibre:source` value reads `$props.id` through a live
+  getter, and the emitters re-publish it to nested consumers when `id` changes (React: a
+  fresh provider value each render plus alias-aware dependency tracking in the consumer;
+  Lit: `updated()` re-publish plus a consumer version signal), so a nested <Layer> follows
+  a `<Source :id>` rename.
 -->
 <rozie name="Source">
 
@@ -74,8 +78,9 @@ const sources = $inject('maplibre:sources')
 // in scope from the Solid teardown — which the Solid emitter hoists into a sibling
 // onCleanup() OUTSIDE the mount closure (the same reason MapLibre keeps its entry
 // maps at component scope). On React the alias is auto-hoisted to per-instance
-// useRef storage and re-synced every render — the stable registry-API object makes
-// that benign. ZERO emitter change (the Phase 35 NO-emitter-touch lesson).
+// useRef storage and re-synced every render (the registry API object is the live value
+// of the inject each render, so the ref always holds the current one); this alias only
+// serves `.register` / `.update` calls from lifecycle hooks, so nothing watches it.
 let reg = null
 reg = sources
 

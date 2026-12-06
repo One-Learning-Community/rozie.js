@@ -86,8 +86,9 @@ export default function Source(_props: SourceProps): JSX.Element {
   // in scope from the Solid teardown — which the Solid emitter hoists into a sibling
   // onCleanup() OUTSIDE the mount closure (the same reason MapLibre keeps its entry
   // maps at component scope). On React the alias is auto-hoisted to per-instance
-  // useRef storage and re-synced every render — the stable registry-API object makes
-  // that benign. ZERO emitter change (the Phase 35 NO-emitter-touch lesson).
+  // useRef storage and re-synced every render (the registry API object is the live value
+  // of the inject each render, so the ref always holds the current one); this alias only
+  // serves `.register` / `.update` calls from lifecycle hooks, so nothing watches it.
   let reg: any = null;
   reg = sources;
 

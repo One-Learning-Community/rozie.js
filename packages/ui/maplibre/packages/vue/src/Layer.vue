@@ -74,8 +74,14 @@ const layers = inject('maplibre:layers');
 // MODULE-SCOPE `let … = null` (typeNeutralize types it `any`). Module-scope (not
 // hook-local) so the alias is in scope from the Solid teardown — which the Solid
 // emitter hoists into a sibling onCleanup() OUTSIDE the mount closure. On React the
-// aliases auto-hoist to per-instance useRef storage and re-sync every render — the
-// stable registry-API object / source ctx make that benign. ZERO emitter change.
+// aliases auto-hoist to per-instance useRef storage and re-sync every render, and the
+// emitter treats a read of an alias (`ctx.current` in the emitted code) as a read of the
+// injected binding it was assigned from, so `resolveSource` and the `$watch` over it
+// list the injected source context as a dependency and re-run when the parent <Source>
+// publishes a new object (its `get id()` reads that render's props). On Lit the
+// provider re-publishes from `updated()` when a `$props` value it reads changes, and the
+// consumer's effect-route `$watch` re-runs; the alias holds the provided object, whose
+// `get id()` reads the provider live.
 let reg: any = null;
 reg = layers;
 let ctx: any = null;

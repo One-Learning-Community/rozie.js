@@ -121,8 +121,9 @@ export class Source {
   // in scope from the Solid teardown — which the Solid emitter hoists into a sibling
   // onCleanup() OUTSIDE the mount closure (the same reason MapLibre keeps its entry
   // maps at component scope). On React the alias is auto-hoisted to per-instance
-  // useRef storage and re-synced every render — the stable registry-API object makes
-  // that benign. ZERO emitter change (the Phase 35 NO-emitter-touch lesson).
+  // useRef storage and re-synced every render (the registry API object is the live value
+  // of the inject each render, so the ref always holds the current one); this alias only
+  // serves `.register` / `.update` calls from lifecycle hooks, so nothing watches it.
   reg: any = null;
   // idempotency flag so the $onMount register and the late-context $onUpdate path
   // (Lit async, REQ-30) never double-register the source.

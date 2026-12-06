@@ -42,6 +42,10 @@ React:
 - A nested `<Layer>` now follows a `<Source>` whose `id` changes. It kept reporting the old source id to the map, because the helper that resolves it was compiled with a dependency list that did not include the injected source context. The renamed source's layers now re-bind to the new id.
 - The `marker`, `popup` and `control` slots now render inside the wrapper's own React tree through `createPortal`, instead of each item mounting into its own detached React root. A context provided above `<MapLibre>` (a provider, router, theme or store, or a Rozie `$provide`) is now readable from inside marker, popup and control content, and synthetic events from that content bubble through the wrapper's React ancestors. React development and StrictMode builds no longer log a `flushSync was called from inside a lifecycle method` warning per marker or popup, and a marker's or popup's content still updates in place.
 
+Vue, Svelte and Solid:
+
+- The `marker`, `popup` and `control` slots now read the context provided above `<MapLibre>` (an app-level `provide`, a `provide()` or `setContext()` in an ancestor, a Solid context, or a Rozie `$provide`) from inside the marker, popup and control content. Vue mounts the slot content through a bridge that carries the wrapper's app context and provides, Svelte passes the wrapper's contexts to `mount`, and Solid renders under the wrapper's owner, so it also works when the map event, timer or promise that fills the slot runs outside any component.
+
 Lit:
 
 - A nested `<Layer>` now follows a `<Source>` whose `id` changes. A `<Source>`'s provided context reads only its `id` prop, which Lit never re-published, and the layer's watch over the resolved source id tracked nothing. The source re-publishes when `id` changes and the layer's watch re-runs.
