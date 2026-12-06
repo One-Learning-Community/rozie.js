@@ -39,6 +39,12 @@ React:
 - Removing two `<Source>` or two `<Layer>` children in one render now removes both. The registry's `unregister` was compiled over a stale copy of the registry, so the second removal of a commit overwrote the first and one layer stayed on the map. It now compiles to a functional updater.
 - Under React StrictMode (development), the camera `$watch`es no longer fire once at mount with the initial model values, so a `bounds`-fitted camera is no longer reset to `[0, 0]` / zoom 1 on mount. Production builds were unaffected.
 
+- A nested `<Layer>` now follows a `<Source>` whose `id` changes. It kept reporting the old source id to the map, because the helper that resolves it was compiled with a dependency list that did not include the injected source context. The renamed source's layers now re-bind to the new id.
+
+Lit:
+
+- A nested `<Layer>` now follows a `<Source>` whose `id` changes. A `<Source>`'s provided context reads only its `id` prop, which Lit never re-published, and the layer's watch over the resolved source id tracked nothing. The source re-publishes when `id` changes and the layer's watch re-runs.
+
 Angular:
 
 - Inputs declared with an explicit `default: undefined` now publish `InputSignal<T | undefined>`, so a `strictTemplates` consumer can bind a possibly-undefined value to `<Layer>` `type` / `paint` / `layout` / `source` / `sourceLayer` / `filter` / `minzoom` / `maxzoom` / `metadata` / `beforeId`, `<Source>` `spec` and `<MapLibre>` `mapStyle` / `bounds` / `maxBounds`. They were published without `undefined`.

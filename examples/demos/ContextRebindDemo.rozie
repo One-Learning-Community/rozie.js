@@ -1,0 +1,49 @@
+<!--
+  ContextRebindDemo.rozie — the six-target cell for the nested-$inject re-bind fix
+  (Quick 261205-m0z, D-04).
+
+    ContextRebindProvider  $provide('context-rebind', { get id() { return $props.id } })
+      ContextRebindConsumer  alias + helper + lazy $watch, renders the last value seen
+
+  The button renames the provider (`a` -> `b`). Every target must show the new id in
+  the consumer's `aliasSeen` / `directSeen` afterwards (RED before on react and lit).
+-->
+<rozie name="ContextRebindDemo">
+
+<components>
+{
+  ContextRebindProvider: '../ContextRebindProvider.rozie',
+  ContextRebindConsumer: '../ContextRebindConsumer.rozie',
+}
+</components>
+
+<data>
+{
+  providerId: 'a',
+}
+</data>
+
+<script>
+const rename = () => {
+  $data.providerId = 'b'
+}
+</script>
+
+<template>
+<div class="context-rebind-demo" data-context-rebind-demo>
+  <button type="button" data-context-rebind-rename @click="rename">rename</button>
+  <ContextRebindProvider :id="$data.providerId">
+    <ContextRebindConsumer />
+  </ContextRebindProvider>
+</div>
+</template>
+
+<style>
+.context-rebind-demo {
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 1rem;
+  max-width: 320px;
+}
+</style>
+
+</rozie>

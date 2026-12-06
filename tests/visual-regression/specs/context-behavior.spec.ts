@@ -134,6 +134,51 @@ for (const target of TARGETS) {
     );
   });
 
+  // Quick 261205-m0z (D-04) — a nested consumer sees a provider's CHANGED value. The
+  // provider provides a live getter over a `$props` value; the consumer aliases the
+  // injected value through a module-scope null-let, reads it from a helper and watches
+  // that helper (the maplibre <Layer> idiom), plus a direct (un-aliased) read. After
+  // the provider's `id` prop moves a -> b both watches must report `b` on every target
+  // (RED before on react: stale useCallback deps; and on lit: no re-publish, no
+  // consumer reactivity). On Lit the injected value fills async (REQ-30), so every
+  // read waits for eventual text.
+  runner(`context-behavior [${target}]: nested consumer re-binds to a re-provided value (rebind)`, async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+
+    await page.goto(`/?example=ContextRebind&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+
+    const alias = mount.locator('[data-context-rebind-alias]');
+    const direct = mount.locator('[data-context-rebind-direct]');
+    const rename = mount.locator('[data-context-rebind-rename]');
+    await expect(rename).toBeVisible({ timeout: 10_000 });
+    await expect(alias).toBeAttached({ timeout: 10_000 });
+
+    // Lazy watches never fire at mount: both start empty.
+    await expect(alias).toHaveText('');
+    await expect(direct).toHaveText('');
+
+    await rename.click();
+    // The provider's prop moved a -> b: both consumer watches see the new id.
+    await expect(alias, 'aliased (module-let) read re-binds').toHaveText('b', { timeout: 10_000 });
+    await expect(direct, 'direct read re-binds').toHaveText('b', { timeout: 10_000 });
+
+    expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
+    expect(consoleErrors, `console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+  });
+
   runner(`context-behavior [${target}]: compound-component active round-trip (tabs)`, async ({
     page,
   }) => {

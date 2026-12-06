@@ -56,10 +56,35 @@
  *     re-published via `provider.setValue(value)` inside a
  *     `@lit-labs/preact-signals` `effect()` (the existing reactive route at
  *     emitScript.ts:374-503) — the effect TOUCHES each signal the value reads
- *     so it subscribes, then re-publishes on change. A value with no signal
- *     reads (constant, or `$props`-only — `@property` mirrors are not preact
- *     signals) gets only the `initialValue` (no effect), keeping the emit
- *     minimal.
+ *     so it subscribes, then re-publishes on change. A value with no reads at
+ *     all (constant) gets only the `initialValue` (no effect), keeping the
+ *     emit minimal.
+ *
+ *     `$props` reads (Quick 261205-m0z, D-04) — a `@property` mirror is NOT a
+ *     preact signal, so an `effect()` cannot subscribe to it; this used to leave
+ *     a `$props`-only provided value (maplibre `<Source>`'s `{ get id() { return
+ *     $props.id } }`) with only its `initialValue`, and its nested consumers
+ *     were never told the prop had moved. A `@property` change flows through
+ *     Lit's `updated(changedProperties)`, so the provider now re-publishes from
+ *     an `updated()` branch gated on the props the value reads, force-notifying
+ *     (`setValue(v, true)` — the live-getter value's reads moved even when a
+ *     fresh object compares equal under `Object.is`). The branch skips the first
+ *     update (`__rozieCtxReady`): `initialValue` already published that state.
+ *
+ *  4. CONSUMER observability (Quick 261205-m0z, D-04) — the injected value is
+ *     `ContextConsumer.value`, a plain field, so an effect-route `$watch` over a
+ *     getter that reads it (directly, through a helper, or through the
+ *     `let ctx = null; ctx = injected` module-let alias — which holds the value
+ *     object and never goes through the accessor again) tracked NO signal and
+ *     never re-ran when the provider re-published. A component with at least one
+ *     `$inject` now carries one version signal, `__rozieCtxVer`, bumped from every
+ *     consumer's `callback` (invoked on each publication). emitScript makes every
+ *     effect-route `$watch` of such a component touch it and, when the version is
+ *     the only thing that moved, value-compare — the watch fires on a changed
+ *     VALUE, not on every publication. Chosen over re-evaluating complex-getter
+ *     watches in `updated()`: that needs a shared last-value store between the
+ *     effect and `updated()` paths and still misses a publication that does not
+ *     re-render the consumer; the signal route stays inside the existing effect.
  *
  * Empty-gate (R12 / D-5): when the component has no `$provide`/`$inject`, this
  * returns an all-empty struct with `hasContext: false` and emitScript emits
@@ -230,7 +255,26 @@ export interface LitContextEmit {
    * must ensure `effect` is imported from `@lit-labs/preact-signals`.
    */
   needsEffectImport: boolean;
+  /**
+   * `updated()` branches that re-publish a provided value whose reads include
+   * `$props` (D-04): `if (this.__rozieCtxReady && changedProperties.has('p')) {
+   * provider.setValue(v, true); }`, ending with the `__rozieCtxReady = true;`
+   * flip. emitScript places this segment FIRST in `updated()`. Empty when no
+   * provided value reads a non-model `$props` member.
+   */
+  republishBranches: string[];
+  /**
+   * True when the component has at least one `$inject` — every consumer bumps the
+   * `__rozieCtxVer` signal from its `callback`, and effect-route `$watch`es touch
+   * it (D-04). emitScript adds `signal` + `untracked` to the preact-signals import.
+   */
+  hasConsumerVersion: boolean;
 }
+
+/** The per-component consumer-publication version signal (D-04). */
+export const CTX_VERSION_FIELD = '__rozieCtxVer';
+/** Flips true after the first `updated()` so a provider does not re-publish at mount (D-04). */
+export const CTX_READY_FIELD = '__rozieCtxReady';
 
 const EMPTY: LitContextEmit = {
   hasContext: false,
@@ -239,6 +283,8 @@ const EMPTY: LitContextEmit = {
   setValueEffects: [],
   litContextImports: [],
   needsEffectImport: false,
+  republishBranches: [],
+  hasConsumerVersion: false,
 };
 
 /**
@@ -377,6 +423,42 @@ function collectSignalTouches(valueExpr: t.Expression): string[] {
 }
 
 /**
+ * Collect the NON-MODEL `$props` members a rewritten provided value reads. After
+ * `rewriteScript` a `$props.x` read is `this.x` (a plain `@property` accessor); those
+ * reads cannot subscribe a preact `effect()`, so the provider re-publishes from an
+ * `updated()` branch gated on these names instead (D-04). Model props are signal-backed
+ * (`createLitControllableProperty`) and are intentionally excluded — they are not
+ * `@property` changes and do not appear in `changedProperties`.
+ */
+function collectPropReads(valueExpr: t.Expression, propNames: ReadonlySet<string>): string[] {
+  const found = new Set<string>();
+  function visit(node: unknown): void {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const c of node) visit(c);
+      return;
+    }
+    const n = node as t.Node & Record<string, unknown>;
+    if (
+      n.type === 'MemberExpression' &&
+      t.isThisExpression((n as t.MemberExpression).object) &&
+      !(n as t.MemberExpression).computed &&
+      t.isIdentifier((n as t.MemberExpression).property) &&
+      propNames.has(((n as t.MemberExpression).property as t.Identifier).name)
+    ) {
+      found.add(((n as t.MemberExpression).property as t.Identifier).name);
+    }
+    for (const key of Object.keys(n)) {
+      if (key === 'type' || key === 'loc' || key === 'start' || key === 'end') continue;
+      const child = n[key];
+      if (child && typeof child === 'object') visit(child);
+    }
+  }
+  visit(valueExpr);
+  return [...found];
+}
+
+/**
  * Emit `@lit/context` ContextProvider/ContextConsumer for the context primitive.
  *
  * @param ir                the component IR (gates on `provides`/`injects`).
@@ -384,7 +466,11 @@ function collectSignalTouches(valueExpr: t.Expression): string[] {
  *                          + inject fallbacks pick up `$data`/`$props`/`$refs`
  *                          → `this.*` rewrites).
  */
-export function emitContext(ir: IRComponent, rewrittenProgram: t.File): LitContextEmit {
+export function emitContext(
+  ir: IRComponent,
+  rewrittenProgram: t.File,
+  options: { consumerVersion?: boolean } = {},
+): LitContextEmit {
   // R12 / D-5 empty-gate — byte-identical-when-empty for all existing fixtures.
   // The `?? []` tolerates legacy hand-built IRComponent test literals that
   // predate the Phase 36 `provides`/`injects` fields (the real parse→lower
@@ -401,6 +487,8 @@ export function emitContext(ir: IRComponent, rewrittenProgram: t.File): LitConte
   const moduleContextDecls: string[] = [];
   const fieldLines: string[] = [];
   const setValueEffects: string[] = [];
+  const republishBranches: string[] = [];
+  const nonModelPropNames = new Set(ir.props.filter((p) => !p.isModel).map((p) => p.name));
   const litContextImports = new Set<string>();
   // DISTINCT keys → one module-scope `createContext` const each (a provider and
   // an in-module consumer over the same key share the const).
@@ -458,6 +546,22 @@ export function emitContext(ir: IRComponent, rewrittenProgram: t.File): LitConte
         `this._disconnectCleanups.push(effect(() => { ${touchStmts} this.${providerField}.setValue(${valueCode}); }));`,
       );
     }
+
+    // `$props` reads (D-04): a `@property` is not a preact signal, so re-publish from
+    // `updated()` when a prop the value reads changed. Force-notify: a live-getter value
+    // reads its props at CALL time, so the value moved even if the new object would
+    // compare equal; consumers must re-run regardless.
+    const propReads = collectPropReads(p.valueArg, nonModelPropNames);
+    if (propReads.length > 0) {
+      const checks = propReads.map((n) => `changedProperties.has('${n}')`).join(' || ');
+      republishBranches.push(
+        `if (this.${CTX_READY_FIELD} && (${checks})) { this.${providerField}.setValue(${valueCode}, true); }`,
+      );
+    }
+  }
+  if (republishBranches.length > 0) {
+    fieldLines.push(`private ${CTX_READY_FIELD} = false;`);
+    republishBranches.push(`this.${CTX_READY_FIELD} = true;`);
   }
 
   // CONSUMERS — one ContextConsumer field per $inject + a null-guarded read
@@ -472,8 +576,15 @@ export function emitContext(ir: IRComponent, rewrittenProgram: t.File): LitConte
     const ctxConst = ensureModuleCtxDecl(rawKey);
     litContextImports.add('ContextConsumer');
     const consumerField = `__rozieCtxConsumer_${ident}`;
+    // D-04: every publication bumps the component's version signal (untracked — the
+    // callback can run inside a provider's `effect()`, which must not subscribe to it),
+    // so effect-route `$watch`es that touch it re-run when the provider re-publishes.
+    const consumerCallback =
+      options.consumerVersion === true
+        ? `, callback: () => { untracked(() => { this.${CTX_VERSION_FIELD}.value += 1; }); }`
+        : '';
     fieldLines.push(
-      `private ${consumerField} = new ContextConsumer(this, { context: ${ctxConst}, subscribe: true });`,
+      `private ${consumerField} = new ContextConsumer(this, { context: ${ctxConst}, subscribe: true${consumerCallback} });`,
     );
     // REQ-30 null-guard at the read site: a getter is the single chokepoint so
     // every template + method read of `this.<localBinding>` flows through the
@@ -489,6 +600,19 @@ export function emitContext(ir: IRComponent, rewrittenProgram: t.File): LitConte
     );
   }
 
+  // Only when the caller says an effect-route `$watch` exists (`options.consumerVersion`):
+  // a consumer with no such watcher has nothing to re-run, so it keeps the plain
+  // `ContextConsumer` (and its emitted text) untouched.
+  const hasConsumerVersion =
+    options.consumerVersion === true && injectBinders.some((b) => t.isStringLiteral(b.keyArg));
+  if (hasConsumerVersion) {
+    // Declared before the consumer fields so the callback's `this.__rozieCtxVer` is a
+    // constructed signal by the time a synchronous provider answers (it never is during
+    // construction — `context-request` is dispatched from `hostConnected` — but the field
+    // order keeps that true by construction).
+    fieldLines.unshift(`private ${CTX_VERSION_FIELD} = signal(0);`);
+  }
+
   return {
     hasContext: true,
     moduleContextDecls,
@@ -496,5 +620,7 @@ export function emitContext(ir: IRComponent, rewrittenProgram: t.File): LitConte
     setValueEffects,
     litContextImports: [...litContextImports],
     needsEffectImport,
+    republishBranches,
+    hasConsumerVersion,
   };
 }

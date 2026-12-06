@@ -85,24 +85,24 @@ export default function Toolbar(props: ToolbarProps): JSX.Element {
     editor.getEditorState().read(() => {
       refreshActive();
     });
-  }, [refreshActive]);
+  }, [editorCtx, refreshActive]);
   // WRITE side — button command dispatchers. Each reads the LIVE editor instance fresh
   // through the getter (never a stale handle) and guards the pre-mount / torn-down null.
   const formatBold = useCallback(() => {
     const editor = ctx.current && ctx.current.instance;
     if (!editor) return;
     editor.dispatchCommand(lexical.FORMAT_TEXT_COMMAND, 'bold');
-  }, []);
+  }, [editorCtx]);
   const formatItalic = useCallback(() => {
     const editor = ctx.current && ctx.current.instance;
     if (!editor) return;
     editor.dispatchCommand(lexical.FORMAT_TEXT_COMMAND, 'italic');
-  }, []);
+  }, [editorCtx]);
   const insertList = useCallback(() => {
     const editor = ctx.current && ctx.current.instance;
     if (!editor) return;
     editor.dispatchCommand(lexicalList.INSERT_UNORDERED_LIST_COMMAND, undefined);
-  }, []);
+  }, [editorCtx]);
   // Unopinionated toggle: if the selection is already a link, unlink (dispatch null);
   // otherwise link it to a fixed sample href. A fixed href (over a prompt) keeps the
   // primitive dependency-free and SSR/test-safe — consumers wire their own URL UX
@@ -111,7 +111,7 @@ export default function Toolbar(props: ToolbarProps): JSX.Element {
     const editor = ctx.current && ctx.current.instance;
     if (!editor) return;
     editor.dispatchCommand(lexicalLink.TOGGLE_LINK_COMMAND, active.link ? null : 'https://example.com');
-  }, [active]);
+  }, [active, editorCtx]);
 
   const _activateRef = useRef(activate);
   _activateRef.current = activate;

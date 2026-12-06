@@ -42,7 +42,7 @@ export default function HistoryPlugin(_props: HistoryPluginProps): JSX.Element {
     // listener + undo/redo command registrations. A fresh empty history state is fine
     // — the shell seeds the initial (empty) document.
     teardown.current = registerHistory(editor, createEmptyHistoryState(), props.delay);
-  }, [props.delay]);
+  }, [editorCtx, props.delay]);
 
   const _activateRef = useRef(activate);
   _activateRef.current = activate;

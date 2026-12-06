@@ -27,6 +27,7 @@ import type { Scope } from '@babel/traverse';
 import _traverse from '@babel/traverse';
 import * as t from '@babel/types';
 import type { IRComponent, SignalRef } from '@rozie/core';
+import { getInjectTracking } from './injectAliasTracking.js';
 
 // CJS-ESM interop normalization (matches rewriteTemplateExpression).
 type TraverseFn = typeof import('@babel/traverse').default;
@@ -81,6 +82,10 @@ export function computeHelperBodyDeps(
   const computedNames = new Set(ir.computed.map((c) => c.name));
   const refNames = new Set(ir.refs.map((r) => r.name));
   const slotNames = new Set(ir.slots.map((s) => s.name));
+  // Quick 261205-m0z (D-04) — `$inject` binders and the module-let aliases that only
+  // ever hold one. Both are reads of the injected binding, whose identity changes when
+  // the provider re-provides (see injectAliasTracking.ts).
+  const injectTracking = getInjectTracking(ir);
 
   // Wrap the body in a File so traverse() works for either Expression or
   // BlockStatement input. Use a synthetic FunctionDeclaration wrapper so
@@ -164,6 +169,14 @@ export function computeHelperBodyDeps(
         path.skip();
         return;
       }
+      // D-04 — a hoisted alias of an injected binding: `<alias>.current` reads the
+      // injected value (re-synced every render), so it depends on that binding.
+      const aliased = injectTracking?.aliasOf.get(obj);
+      if (aliased !== undefined && prop === 'current' && !isLocallyBound(path.scope, obj)) {
+        push({ scope: 'closure', identifier: aliased });
+        path.skip();
+        return;
+      }
     },
 
     OptionalMemberExpression(path) {
@@ -210,6 +223,12 @@ export function computeHelperBodyDeps(
         path.skip();
         return;
       }
+      const aliased = injectTracking?.aliasOf.get(obj);
+      if (aliased !== undefined && prop === 'current' && !isLocallyBound(path.scope, obj)) {
+        push({ scope: 'closure', identifier: aliased });
+        path.skip();
+        return;
+      }
     },
 
     Identifier(path) {
@@ -251,6 +270,18 @@ export function computeHelperBodyDeps(
 
       // Local binding shadow check.
       if (isLocallyBound(path.scope, name)) return;
+
+      // D-04 — a read of an `$inject` binder, or of a (non-hoisted, per-render) alias
+      // let that only ever holds one, depends on the injected binding.
+      if (injectTracking) {
+        const injected = injectTracking.injectNames.has(name)
+          ? name
+          : injectTracking.aliasOf.get(name);
+        if (injected !== undefined) {
+          push({ scope: 'closure', identifier: injected });
+          return;
+        }
+      }
 
       // React-side setter handling.
       //   - `useState` setter (`setX` from `const [x, setX] = useState(...)`)

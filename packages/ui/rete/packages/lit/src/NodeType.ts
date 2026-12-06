@@ -92,6 +92,7 @@ private __rozieCtxProvider_rete_nodeType = new ContextProvider(this, { context: 
     if (__rozieCtxHost.cv) __rozieCtxHost.cv.addTypePort(__rozieCtxHost.type, side, key, portType, label, multiple, position);
   }
 }))(this) });
+private __rozieCtxReady = false;
 private __rozieCtxConsumer_rete_canvas = new ContextConsumer(this, { context: __rozieCtx_rete_canvas, subscribe: true });
 private get canvas() { return this.__rozieCtxConsumer_rete_canvas.value; }
 
@@ -185,6 +186,16 @@ private get canvas() { return this.__rozieCtxConsumer_rete_canvas.value; }
   }
 
   updated(changedProperties: Map<string, unknown>): void {
+    if (this.__rozieCtxReady && (changedProperties.has('type'))) { this.__rozieCtxProvider_rete_nodeType.setValue(((__rozieCtxHost) => ({
+      get type() {
+        return __rozieCtxHost.type;
+      },
+      addPort: (side: any, key: any, portType: any, label: any, multiple: any, position: any) => {
+        if (__rozieCtxHost.cv) __rozieCtxHost.cv.addTypePort(__rozieCtxHost.type, side, key, portType, label, multiple, position);
+      }
+    }))(this), true); }
+    this.__rozieCtxReady = true;
+
     if (this.__rozieFirstUpdateDone && (changedProperties.has('type'))) { const __watchVal = (() => this.type)(); (() => {
       if (this.cv) this.cv.registerType(this.type, this.buildSpec());
     })(); }

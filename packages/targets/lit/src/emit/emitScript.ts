@@ -53,7 +53,7 @@ import type {
 import { partitionUserImports } from '../rewrite/partitionUserImports.js';
 import { collectMethodNamesFromProgram, rewriteScript } from '../rewrite/rewriteScript.js';
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
-import { emitContext } from './emitContext.js';
+import { CTX_VERSION_FIELD, emitContext } from './emitContext.js';
 import { toKebabCase } from './emitDecorator.js';
 import { emitPortals } from './emitPortals.js';
 import { renderLitListenerOverloads } from './litEventMap.js';
@@ -1950,6 +1950,20 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
   // ir.watchers (IR-level WatchHook[] with getterDeps, in source order) are
   // 1:1 by source-order pairing — the same algorithm React's emitScript uses
   // (see `pairClonedWatchers`).
+  // Phase 36 (R10) / Quick 261205-m0z (D-04) — the context emit is computed HERE, ahead of
+  // the `$watch` loop, because effect-route watchers of a component with an `$inject`
+  // touch its consumer-publication version signal (`contextEmit.hasConsumerVersion`).
+  // Its class fields, imports and `setValue` registrations are spliced in below.
+  const hasEffectRouteWatcher = ((): boolean => {
+    const modelNames = new Set(ir.props.filter((p) => p.isModel).map((p) => p.name));
+    const n = Math.min(partition.watcherHooks.length, ir.watchers.length);
+    for (let i = 0; i < n; i++) {
+      const c = classifyWatcherRoute(ir.watchers[i]!, modelNames);
+      if (!(c.route === 'props' && c.propNames.length > 0)) return true;
+    }
+    return false;
+  })();
+  const contextEmit = emitContext(ir, rewritten.file, { consumerVersion: hasEffectRouteWatcher });
   const watcherCleanupPushes: string[] = [];
   const remountResetLines: string[] = [];
   const watcherUpdatedBranches: string[] = [];
@@ -2133,7 +2147,22 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
         // so a cycle where a signal already fired for the same value fires once.
         const mixed = classification.propNames.length > 0;
         const prevField = `__rozieWatchPrev_${i}`;
-        const record = mixed ? `this.${prevField} = __watchVal; ` : '';
+        // D-04 — a component with an `$inject` publishes through a version signal that this
+        // effect touches, so a re-publication re-runs it (see emitContext.ts, rule 4). When the
+        // version is the ONLY thing that moved (`__ctxOnly`) the callback fires on a changed
+        // VALUE only; a signal the getter tracks keeps its existing fire-on-run behaviour.
+        const ctxAware = contextEmit.hasConsumerVersion;
+        const verField = `__rozieWatchVer_${i}`;
+        const verTouch = ctxAware ? `const __ctxVer = this.${CTX_VERSION_FIELD}.value; ` : '';
+        const ctxPrelude = ctxAware
+          ? `const __ctxOnly = this.${verField} !== -1 && __ctxVer !== this.${verField}; this.${verField} = __ctxVer; const __prevVal = this.${prevField}; `
+          : '';
+        const ctxSkip = ctxAware ? `if (__ctxOnly && Object.is(__prevVal, __watchVal)) return; ` : '';
+        const record = mixed || ctxAware ? `this.${prevField} = __watchVal; ` : '';
+        if (ctxAware) {
+          fieldLines.push(`private ${verField} = -1;`);
+          if (!mixed) fieldLines.push(`private ${prevField}: unknown;`);
+        }
         if (mixed) {
           fieldLines.push(`private ${prevField}: unknown;`);
           needsFirstUpdateDoneFlag = true;
@@ -2146,8 +2175,8 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
         }
         if (irWatcher.immediate) {
           watcherCleanupPushes.push(
-            mixed
-              ? `this._disconnectCleanups.push(effect(() => { const __watchVal = (${getterCode})(); untracked(() => { ${record}(${cbCode})(${callArg}); }); }));`
+            mixed || ctxAware
+              ? `this._disconnectCleanups.push(effect(() => { ${verTouch}const __watchVal = (${getterCode})(); untracked(() => { ${ctxPrelude}${record}${ctxSkip}(${cbCode})(${callArg}); }); }));`
               : `this._disconnectCleanups.push(effect(() => { const __watchVal = (${getterCode})(); untracked(() => (${cbCode})(${callArg})); }));`,
           );
         } else {
@@ -2155,7 +2184,7 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
           fieldLines.push(`private ${flag} = true;`);
           remountResetLines.push(`this.${flag} = true;`);
           watcherCleanupPushes.push(
-            `this._disconnectCleanups.push(effect(() => { const __watchVal = (${getterCode})(); untracked(() => { ${record}if (this.${flag}) { this.${flag} = false; return; } (${cbCode})(${callArg}); }); }));`,
+            `this._disconnectCleanups.push(effect(() => { ${verTouch}const __watchVal = (${getterCode})(); untracked(() => { ${ctxPrelude}${record}if (this.${flag}) { this.${flag} = false; return; } ${ctxSkip}(${cbCode})(${callArg}); }); }));`,
           );
         }
       }
@@ -2207,7 +2236,6 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
   // class fields; the reactive `setValue` effect registrations (Pattern 5 / D-3)
   // join the firstUpdated cleanup-push region so they subscribe at first paint
   // AND tear down on disconnect.
-  const contextEmit = emitContext(ir, rewritten.file);
   const moduleContextDecls = contextEmit.moduleContextDecls;
   if (contextEmit.hasContext) {
     for (const line of contextEmit.fieldLines) fieldLines.push(line);
@@ -2217,6 +2245,12 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
       }
     }
     if (contextEmit.needsEffectImport) opts.signals.add('effect');
+    // D-04 — the consumer-publication version signal (`signal(0)`) and the `untracked`
+    // wrapper around its bump in each consumer's `callback`.
+    if (contextEmit.hasConsumerVersion) {
+      opts.signals.add('signal');
+      opts.signals.add('untracked');
+    }
   }
 
   // 6. firstUpdated body: free-statement preamble + cleanup pushes + mount hooks
@@ -2245,6 +2279,9 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
   // run only AFTER firstUpdated (Lit's lifecycle ordering), so the initial
   // mount uses firstUpdated for setup and `updated()` for reactive sync.
   const updatedSegments: string[] = [];
+  // D-04 — context re-publication of `$props`-reading provided values runs FIRST, so a
+  // consumer's watchers see the re-published value before this component's own watchers.
+  if (contextEmit.republishBranches.length > 0) updatedSegments.push(contextEmit.republishBranches.join('\n'));
   if (watcherUpdatedBranches.length > 0) updatedSegments.push(watcherUpdatedBranches.join('\n'));
   if (updateBodies.length > 0) updatedSegments.push(updateBodies.join('\n\n'));
 

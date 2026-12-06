@@ -1,0 +1,68 @@
+<!--
+  ContextRebindConsumer.rozie — the nested CONSUMER half of the re-bind cell
+  (Quick 261205-m0z, D-04). It reproduces maplibre `<Layer>`'s idiom:
+
+    - the injected value is aliased through a MODULE-SCOPE `let … = null`
+      (`let ctx = null; ctx = injected`, the typeNeutralize idiom);
+    - a helper reads the alias at call time (`resolveSource`);
+    - a lazy `$watch` over that helper records the last value it saw.
+
+  A second helper/`$watch` pair reads the injected binding DIRECTLY (no alias).
+  After the provider's `id` changes, both watches must report the new id on every
+  target. `$onMount` calls both helpers so the React emitter hoists the alias and
+  wraps the helpers in `useCallback` — the shape that used to freeze.
+-->
+<rozie name="ContextRebindConsumer">
+
+<props>
+{
+  source: { type: String, default: undefined },
+}
+</props>
+
+<data>
+{
+  aliasSeen: '',
+  directSeen: '',
+  mountSaw: '',
+}
+</data>
+
+<script>
+const injected = $inject('context-rebind', null)
+
+let alias = null
+alias = injected
+
+const readAlias = () => $props.source ?? (alias && alias.id)
+const readDirect = () => $props.source ?? (injected && injected.id)
+
+$onMount(() => {
+  $data.mountSaw = (readAlias() ?? '') + '|' + (readDirect() ?? '')
+})
+
+$watch(() => readAlias(), (v) => {
+  $data.aliasSeen = v
+})
+$watch(() => readDirect(), (v) => {
+  $data.directSeen = v
+})
+</script>
+
+<template>
+<div class="context-rebind-consumer" data-context-rebind-consumer>
+  <span data-context-rebind-alias>{{ $data.aliasSeen }}</span>
+  <span data-context-rebind-direct>{{ $data.directSeen }}</span>
+  <span data-context-rebind-mount>{{ $data.mountSaw }}</span>
+</div>
+</template>
+
+<style>
+.context-rebind-consumer span {
+  display: inline-block;
+  min-width: 2rem;
+  margin-right: 0.5rem;
+}
+</style>
+
+</rozie>

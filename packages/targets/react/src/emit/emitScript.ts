@@ -63,6 +63,7 @@ import {
 } from '../rewrite/rewriteTemplateExpression.js';
 import { computeEscapingNames } from './computeEscapingNames.js';
 import { computeHelperBodyDeps } from './computeHelperDeps.js';
+import { getInjectTracking, recordInjectTracking } from './injectAliasTracking.js';
 import { emitContext } from './emitContext.js';
 import { emitPortals } from './emitPortals.js';
 import { toPascalCase } from './emitPropsInterface.js';
@@ -2483,6 +2484,13 @@ export function emitScript(
   //     on).
   deconflictDeclareThenAssignRef(cloned, ir);
 
+  // 1d. Quick 261205-m0z (D-04) — record which locals are `$inject` binders and which
+  //     module-scope null-let aliases only ever hold one of them, BEFORE the hoist
+  //     rewrites `X = Y` to `X.current = Y`. `computeHelperBodyDeps` reads this so a
+  //     helper / computed / watcher getter that reads the injected value (directly or
+  //     through the alias) re-creates when the provider re-provides.
+  recordInjectTracking(ir, cloned);
+
   // 2. Hoist module-scoped `let X = init` declarations referenced from
   //    lifecycle hooks. ROZ522 advisories collected.
   const hoistResult = hoistModuleLet(cloned, ir);
@@ -4632,9 +4640,51 @@ export function emitScript(
     // would move dep arrays across the entire repo for reasons unrelated to
     // this seam (S3).
     const rawGetterNode = paired?.getterCloned ?? wh.getter;
-    const depsArr = isStableMemberChainGetter(rawGetterNode)
+    // Quick 261205-m0z (D-04) — a getter that reads an `$inject` binder (or its alias)
+    // DIRECTLY, in a non-member-chain shape (`() => ctx && ctx.id`), has no `getterDeps`
+    // entry for it: the IR dep graph only knows props / data / computed / helpers. The
+    // injected binding's identity changes when the provider re-provides, so add it as a
+    // `closure` dep (helper-call getters already carry the helper, whose own deps now
+    // include the injected binding — nothing extra is added for them).
+    const injectGetterDeps: SignalRef[] = getInjectTracking(ir)
+      ? computeHelperBodyDeps(rawGetterNode, ir, allHelperNames, '').filter(
+          (d) => d.scope === 'closure' && getInjectTracking(ir)!.injectNames.has(d.identifier),
+        )
+      : [];
+    const isStableChainGetter = isStableMemberChainGetter(rawGetterNode);
+    const depsArr = isStableChainGetter
       ? `[${renderedGetter}]`
-      : renderDepArray(wh.getterDeps, modelProps);
+      : renderDepArray([...wh.getterDeps, ...injectGetterDeps], modelProps);
+    // Quick 261205-m0z (D-04) — an `$inject` binding changes identity on EVERY provider
+    // render (the provider re-evaluates its value literal), so a watcher whose getter
+    // reaches one — directly or through helpers — has an effect that re-runs on every
+    // provider render. The last-seen guard below would then compare IDENTITIES (the
+    // helper / binding) and fire the callback each time with an unchanged value. For
+    // such a watcher the guard compares the WATCHED VALUE instead (the getter's result),
+    // matching Vue's `watch(getter, cb)`. The effect's dependency array is unchanged; only
+    // what the guard snapshots differs. Gated on actually reaching an injected binding, so
+    // every other call-shaped getter keeps its identity guard (the linechart-watch-recreate
+    // contract above).
+    const injectTrackingForWatch = getInjectTracking(ir);
+    const watchReachesInject = (): boolean => {
+      if (!injectTrackingForWatch) return false;
+      const seen = new Set<string>();
+      const stack: SignalRef[] = [...computeHelperBodyDeps(rawGetterNode, ir, allHelperNames, '')];
+      while (stack.length > 0) {
+        const d = stack.pop()!;
+        if (d.scope !== 'closure') continue;
+        if (injectTrackingForWatch.injectNames.has(d.identifier)) return true;
+        if (seen.has(d.identifier)) continue;
+        seen.add(d.identifier);
+        const helperBody = helperBodyByName.get(d.identifier);
+        if (helperBody) {
+          stack.push(...computeHelperBodyDeps(helperBody, ir, allHelperNames, d.identifier));
+        }
+      }
+      return false;
+    };
+    const guardSnapshot =
+      !wh.immediate && !isStableChainGetter && watchReachesInject() ? `[${renderedGetter}]` : depsArr;
 
     // IN-01 (Quick 260803-ibt, no behavior change — documentation only) —
     // `[${renderedGetter}]` (e.g. `[props.a.b]`) EXECUTES the getter's member
@@ -4712,7 +4762,7 @@ export function emitScript(
       const prevName = `_watch${idx}Prev`;
       hookLines.push(`const ${seenRefName} = useRef<unknown[] | null>(null);`);
       effectBody =
-        `const ${curName} = ${depsArr};\n` +
+        `const ${curName} = ${guardSnapshot};\n` +
         `  const ${prevName} = ${seenRefName}.current;\n` +
         `  ${seenRefName}.current = ${curName};\n` +
         `  if (${prevName} === null || ${curName}.every((_v, _i) => Object.is(_v, ${prevName}[_i]))) return;\n` +

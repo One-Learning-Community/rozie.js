@@ -1315,6 +1315,10 @@ export const EXAMPLES = [
   // presence.
   'ThemeContext',
   'Tabs',
+  // Quick 261205-m0z (D-04) — ContextRebind: a provider whose provided getter reads a
+  // `$props` value + a nested consumer (module-let alias + helper + lazy $watch). The
+  // rename button changes the prop; both watches must report the new id on all six.
+  'ContextRebind',
   // Phase 60 @rozie-ui pure-Rozie headless families (NO engine) — tags /
   // number-field / pagination. The three BEHAVIORAL cells (loaders →
   // examples/demos/{Tags,NumberField,Pagination}BehaviorDemo.rozie, each importing
@@ -2000,6 +2004,7 @@ export const LIT_TAGS: Record<Example, string> = {
   // TabsDemo (the demo wrappers are name="ThemeContextDemo" / "TabsDemo").
   ThemeContext: 'rozie-theme-context',
   Tabs: 'rozie-tabs',
+  ContextRebind: 'rozie-context-rebind',
   // Phase 60 pure-Rozie families — '-demo' appended on Lit → tags
   // 'rozie-tags-behavior-demo' etc. = kebab of {Tags,NumberField,Pagination}-
   // {Behavior,Screenshot}Demo. The wrapper components are name="<Name>Demo".
@@ -2577,6 +2582,7 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   // lives in Tabs' $data.active). No parent-supplied props.
   ThemeContext: {},
   Tabs: {},
+  ContextRebind: {},
   // Phase 60 pure-Rozie families — all six demos are self-contained wrappers
   // (each seeds its own state in <data> and binds the inner component via
   // r-model:modelValue). No parent-supplied props.

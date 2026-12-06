@@ -43,15 +43,18 @@ export default function RichTextPlugin(props: RichTextPluginProps): JSX.Element 
       cleanup();
       editor.__rozieRichTextRegistered = false;
     };
-  }, []);
+  }, [editorCtx]);
 
+  const _activateRef = useRef(activate);
+  _activateRef.current = activate;
   useEffect(() => {
+    const _activateStable: typeof _activateRef.current = (...args) => _activateRef.current(...args);
     // The shell creates the editor in ITS $onMount. On React/Vue/Solid a CHILD's mount
     // hook runs BEFORE the parent's, so `ctx.instance` is still null at THIS instant.
     // Defer one microtask: by the time it runs, the parent shell's $onMount has
     // completed and the live editor is bound through the getter (the shell's stated
     // "a plugin that mounts AFTER the shell reads the current instance" contract).
-    queueMicrotask(activate);
+    queueMicrotask(_activateStable);
     return () => {
       disposed.current = true;
       if (teardown.current) {
@@ -59,7 +62,7 @@ export default function RichTextPlugin(props: RichTextPluginProps): JSX.Element 
         teardown.current = null;
       }
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     null

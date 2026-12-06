@@ -1,6 +1,6 @@
 import { LitElement, css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { SignalWatcher, effect, untracked } from '@lit-labs/preact-signals';
+import { SignalWatcher, effect, signal, untracked } from '@lit-labs/preact-signals';
 import { ContextConsumer, createContext } from '@lit/context';
 
 // Typed public surface: the style-spec types of maplibre-gl, indexed rather than
@@ -65,11 +65,14 @@ export default class Layer extends SignalWatcher(LitElement) {
    * Insert this layer immediately **before** the layer with this id, controlling draw order (the `addLayer` `beforeId` argument). Omit to append on top. Changing it later moves the layer with `moveLayer`.
    */
   @property({ type: String, reflect: true, attribute: 'before-id' }) beforeId?: string;
+private __rozieWatchVer_1 = -1;
+private __rozieWatchPrev_1: unknown;
 private __rozieWatchInitial_1 = true;
 private __rozieFirstUpdateDone = false;
-private __rozieCtxConsumer_maplibre_source = new ContextConsumer(this, { context: __rozieCtx_maplibre_source, subscribe: true });
+private __rozieCtxVer = signal(0);
+private __rozieCtxConsumer_maplibre_source = new ContextConsumer(this, { context: __rozieCtx_maplibre_source, subscribe: true, callback: () => { untracked(() => { this.__rozieCtxVer.value += 1; }); } });
 private get srcCtx() { return this.__rozieCtxConsumer_maplibre_source.value ?? null; }
-private __rozieCtxConsumer_maplibre_layers = new ContextConsumer(this, { context: __rozieCtx_maplibre_layers, subscribe: true });
+private __rozieCtxConsumer_maplibre_layers = new ContextConsumer(this, { context: __rozieCtx_maplibre_layers, subscribe: true, callback: () => { untracked(() => { this.__rozieCtxVer.value += 1; }); } });
 private get layers() { return this.__rozieCtxConsumer_maplibre_layers.value; }
 
   private _disconnectCleanups: Array<() => void> = [];
@@ -94,7 +97,7 @@ private get layers() { return this.__rozieCtxConsumer_maplibre_layers.value; }
       this.registeredId = null;
     }));
 
-    this._disconnectCleanups.push(effect(() => { const __watchVal = (() => this.resolveSource())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((src: any) => {
+    this._disconnectCleanups.push(effect(() => { const __ctxVer = this.__rozieCtxVer.value; const __watchVal = (() => this.resolveSource())(); untracked(() => { const __ctxOnly = this.__rozieWatchVer_1 !== -1 && __ctxVer !== this.__rozieWatchVer_1; this.__rozieWatchVer_1 = __ctxVer; const __prevVal = this.__rozieWatchPrev_1; this.__rozieWatchPrev_1 = __watchVal; if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } if (__ctxOnly && Object.is(__prevVal, __watchVal)) return; ((src: any) => {
       if (!this.reg || src == null || src === this.appliedSource) return;
       this.appliedSource = src;
       this.reg.update(this.id, this.buildSpec());

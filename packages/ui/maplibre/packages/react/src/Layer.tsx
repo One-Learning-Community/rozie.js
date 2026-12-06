@@ -104,7 +104,7 @@ export default function Layer(_props: LayerProps): JSX.Element {
   // at CALL time so a late-resolving <Source> context (parent mounts AFTER this child
   // on React/Vue/Svelte/Angular; async on Lit) is picked up on re-register. `ctx` is
   // the `any` alias so the `.id` read type-checks on the strict bundled leaves.
-  const resolveSource = useCallback(() => props.source ?? (ctx.current && ctx.current.id), [props.source]);
+  const resolveSource = useCallback(() => props.source ?? (ctx.current && ctx.current.id), [props.source, srcCtx]);
   // The last source id we registered with. A nested <Layer> may register on mount
   // (React/Vue/Svelte/Angular) BEFORE its <Source> parent has mounted, so its
   // injected source ctx is null and resolveSource() yields undefined — registering a
@@ -163,7 +163,7 @@ export default function Layer(_props: LayerProps): JSX.Element {
     reg.current.register(next, buildSpec());
   }, [props.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const _watch1Cur = [resolveSource];
+    const _watch1Cur = [resolveSource()];
     const _watch1Prev = _watch1Seen.current;
     _watch1Seen.current = _watch1Cur;
     if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;

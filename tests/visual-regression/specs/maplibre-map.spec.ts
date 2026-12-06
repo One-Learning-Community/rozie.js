@@ -835,12 +835,17 @@ for (const target of TARGETS) {
       expect.soft(rl['dc-has-circles2'], 'the renamed layer id is added').toBe('true');
       expect.soft(rl['dc-has-circles'], 'F9: the OLD layer id is removed').toBe('false');
 
-      // 4. <Source :id> rename (F9; nested layer re-binding is a recorded observation only).
+      // 4. <Source :id> rename (F9) and the nested <Layer> re-bind (Quick 261205-m0z, D-04):
+      //    the Source provides a LIVE getter over its `id` prop, so the nested Layer must
+      //    follow the rename and report the NEW source id (the emitter owns this on React
+      //    and Lit; Layer.rozie / Source.rozie carry no workaround).
       await p.press('rename-source');
-      const rs = await until(page, snap, (s) => s['dc-has-pts2'] === 'true' && s['dc-has-pts'] === 'false', 3000);
+      await until(page, snap, (s) => s['dc-has-pts2'] === 'true' && s['dc-has-pts'] === 'false', 3000);
+      const rs = await until(page, snap, (s) => s['dc-circles2-source'] === 'pts2', 4000);
       r.rename_source = `${short(rs, ['dc-has-pts', 'dc-has-pts2'])} circles2.source=${rs['dc-circles2-source']}`;
       expect.soft(rs['dc-has-pts2'], 'the renamed source id is added').toBe('true');
       expect.soft(rs['dc-has-pts'], 'F9: the OLD source id is removed').toBe('false');
+      expect.soft(rs['dc-circles2-source'], 'D-04: the nested <Layer> re-binds to the renamed <Source> (reports pts2)').toBe('pts2');
 
       // 5. config layer mutation on an existing layer (F3).
       await p.press('mutate-config');

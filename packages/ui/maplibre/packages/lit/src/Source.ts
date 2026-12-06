@@ -1,6 +1,6 @@
 import { LitElement, css, html } from 'lit';
 import { customElement, property, queryAssignedElements, state } from 'lit/decorators.js';
-import { SignalWatcher, effect, untracked } from '@lit-labs/preact-signals';
+import { SignalWatcher, effect, signal, untracked } from '@lit-labs/preact-signals';
 import { ContextConsumer, ContextProvider, createContext } from '@lit/context';
 
 // Typed public surface: `spec` is maplibre-gl's own `SourceSpecification`. Nothing is
@@ -28,14 +28,18 @@ export default class Source extends SignalWatcher(LitElement) {
    * The `SourceSpecification` (geojson / vector / raster / …). Registered into the parent `<MapLibre>` on mount and reconciled once the style has loaded: a GeoJSON `data` change calls `setData` (only when the `data` reference changes — replace the object, do not mutate it); any other change (vector `tiles` / `maxzoom`, a GeoJSON `cluster` option, ...) removes the source and its dependent layers and re-adds them. A `spec` that is still `undefined` (not loaded yet) is skipped until it arrives.
    */
   @property({ type: Object }) spec?: SourceSpecification;
+private __rozieWatchVer_0 = -1;
+private __rozieWatchPrev_0: unknown;
 private __rozieWatchInitial_0 = true;
 private __rozieFirstUpdateDone = false;
+private __rozieCtxVer = signal(0);
 private __rozieCtxProvider_maplibre_source = new ContextProvider(this, { context: __rozieCtx_maplibre_source, initialValue: ((__rozieCtxHost) => ({
   get id() {
     return __rozieCtxHost.id;
   }
 }))(this) });
-private __rozieCtxConsumer_maplibre_sources = new ContextConsumer(this, { context: __rozieCtx_maplibre_sources, subscribe: true });
+private __rozieCtxReady = false;
+private __rozieCtxConsumer_maplibre_sources = new ContextConsumer(this, { context: __rozieCtx_maplibre_sources, subscribe: true, callback: () => { untracked(() => { this.__rozieCtxVer.value += 1; }); } });
 private get sources() { return this.__rozieCtxConsumer_maplibre_sources.value; }
 
   @state() private _hasSlotDefault = false;
@@ -79,7 +83,7 @@ private get sources() { return this.__rozieCtxConsumer_maplibre_sources.value; }
       this.registeredId = null;
     }));
 
-    this._disconnectCleanups.push(effect(() => { const __watchVal = (() => this.sources)(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((live: any) => {
+    this._disconnectCleanups.push(effect(() => { const __ctxVer = this.__rozieCtxVer.value; const __watchVal = (() => this.sources)(); untracked(() => { const __ctxOnly = this.__rozieWatchVer_0 !== -1 && __ctxVer !== this.__rozieWatchVer_0; this.__rozieWatchVer_0 = __ctxVer; const __prevVal = this.__rozieWatchPrev_0; this.__rozieWatchPrev_0 = __watchVal; if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } if (__ctxOnly && Object.is(__prevVal, __watchVal)) return; ((live: any) => {
       if (this.didRegister || live == null) return;
       this.reg = live;
       this.didRegister = true;
@@ -106,6 +110,13 @@ private get sources() { return this.__rozieCtxConsumer_maplibre_sources.value; }
   }
 
   updated(changedProperties: Map<string, unknown>): void {
+    if (this.__rozieCtxReady && (changedProperties.has('id'))) { this.__rozieCtxProvider_maplibre_source.setValue(((__rozieCtxHost) => ({
+      get id() {
+        return __rozieCtxHost.id;
+      }
+    }))(this), true); }
+    this.__rozieCtxReady = true;
+
     if (this.__rozieFirstUpdateDone && (changedProperties.has('id'))) { const __watchVal = (() => this.id)(); ((next: any) => {
       if (!this.reg || this.registeredId == null || next === this.registeredId) return;
       this.reg.unregister(this.registeredId);

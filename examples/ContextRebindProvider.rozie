@@ -1,0 +1,39 @@
+<!--
+  ContextRebindProvider.rozie — the PROVIDER half of the nested-$inject re-bind
+  cell (Quick 261205-m0z, D-04).
+
+  It provides a LIVE getter over a `$props` value — `{ get id() { return $props.id } }`
+  — exactly the shape maplibre's `<Source>` provides to its nested `<Layer>`. The
+  value is a prop (not `$data`), which is the case Lit used to miss: a `@property`
+  is not a preact signal, so a provider whose provided value read only `$props`
+  never told its consumers the prop had moved.
+-->
+<rozie name="ContextRebindProvider">
+
+<props>
+{
+  id: { type: String, default: 'a' },
+}
+</props>
+
+<script>
+$provide('context-rebind', {
+  get id() {
+    return $props.id
+  },
+})
+</script>
+
+<template>
+<div class="context-rebind-provider" data-context-rebind-provider>
+  <slot />
+</div>
+</template>
+
+<style>
+.context-rebind-provider {
+  display: block;
+}
+</style>
+
+</rozie>
