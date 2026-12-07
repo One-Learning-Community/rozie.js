@@ -1,5 +1,21 @@
 # @rozie-ui/data-table-react
 
+## 0.10.1
+
+### Patch Changes
+
+- 5d66b19: Fix the React emitter's model-prop seed typing. A model prop with an authored `tsType` and an array-literal factory default (for example a `[lng, lat]` tuple with `default: () => [0, 0]`) is now emitted as `useControllableState<T>({...})`, so the seed is contextually typed instead of `number[]` failing against the tuple (TS2322). Components without a `tsType`, or with an object-literal factory default, are byte-identical. In `@rozie-ui/data-table-react` four existing calls (`sorting`, `columnFilters`, `grouping`, `columnOrder`) gain their type argument; there is no runtime change.
+- 2efcbfa: Fix a React bug where removing two children of a context-registry parent in one render lost one of the removals. A parent that publishes a registry with `$provide` and drops an entry with the copy, `delete`, assign shape (`const n = { ...$data.reg }; delete n[id]; $data.reg = n`) was compiled to `setReg(n)` over a copy of the render-time registry. When two children unmounted in the same commit, each wrote back a copy of the same stale registry and the last write won, so one removed child stayed registered. The shape now compiles to a functional updater, `setReg(prev => { const n = { ...prev }; delete n[id]; return n; })`, so both removals land.
+
+  **Who is affected:** React consumers of `@rozie-ui/data-table-react` (removing two declarative `<Column>`s together left one header on screen) and `@rozie-ui/rete-react` (removing two `<NodeType>`s together left one registered). Other targets already handled this. No API change.
+
+- 2f28ff1: Fix React `$watch` callbacks firing once at mount under React StrictMode (development only). A lazy `$watch` is meant to run only when its watched value changes. The React output skipped the first effect pass with a one-shot flag, and StrictMode's development double-invoke replays the effect with the same refs and the same dependencies, so the spent flag let the replayed pass call the callback with the initial value. A watcher that pushes its initial value back into the engine therefore ran at mount in dev, for example a camera watcher resetting a fitted map.
+
+  The guard now remembers the last-seen dependency values and skips any pass where they are unchanged, so the replay stays silent and a real change still fires. `{ immediate: true }` watchers are unchanged. Production builds never double-invoked effects and behave as before.
+
+  **Who is affected:** React consumers running under `<StrictMode>` in development of any component with a lazy `$watch` (the 19 React packages above). No API change.
+  - @rozie/runtime-react@0.11.1
+
 ## 0.10.0
 
 ### Minor Changes

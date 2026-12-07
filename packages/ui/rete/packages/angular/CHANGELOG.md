@@ -1,5 +1,18 @@
 # @rozie-ui/rete-angular
 
+## 0.3.12
+
+### Patch Changes
+
+- 251c877: Fix Angular inputs declared with an explicit `default: undefined` being published without `undefined` in their type. The compiler emitted `input<T>(undefined)` over an `InputSignal<T>` annotation, so the published `.d.ts` read `InputSignal<T>` and a `strictTemplates` consumer binding a possibly-undefined value was rejected (TS2322 / NG error). It now emits `input<T | undefined>(undefined)`, the same shape as an optional input with no default, and a two-way prop with an explicit-undefined default publishes `ModelSignal<T | undefined>`.
+
+  **Who is affected:** Angular consumers using `strictTemplates` (the Angular CLI default) of the five packages above. The set of newly accepted `undefined` bindings is every input those packages declare with `default: undefined` (three per Chart.js component, the Cropper `data` model, the PDF viewer, the rete `Port` and the Waveform `regions` / `currentTime` models, among others). No runtime change.
+
+  Before: `InputSignal<number>`. After: `InputSignal<number | undefined>`.
+
+- aab02a9: A `<NodeType>` registers its type again when its mount is replayed. Under React StrictMode (development) the component mounts, cleans up and mounts again; the cleanup unregistered the type but a once-only latch stopped the replayed mount from registering it, so the canvas fell back to its default node chrome and the `#body` slot of every node of that type never rendered. The same happened on a Lit disconnect and reconnect. The cleanup now resets the latch, so the replay registers the type and the body renders. Production builds, which do not replay the mount, were unaffected.
+  - @rozie/runtime-angular@0.11.1
+
 ## 0.3.11
 
 ### Patch Changes
