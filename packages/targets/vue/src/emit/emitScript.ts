@@ -887,6 +887,12 @@ function emitDataRefs(ir: IRComponent, imports: VueImportCollector): string[] {
       refTypeArg = '<any[]>';
     } else if (t.isNullLiteral(s.initializer)) {
       refTypeArg = '<any>';
+    } else if (t.isObjectExpression(s.initializer) && s.initializer.properties.length === 0) {
+      // quick 261207-aqa (item 4) — an empty-object `<data>` initializer (`bag: {}`)
+      // types as `Ref<{}>`, so `bag.value[k]` (string key) is TS7053 under
+      // noImplicitAny. Widen to `Record<string, any>`, matching React / Solid / Lit
+      // (Class 2, Phase 65-02). A NON-empty object literal stays untyped.
+      refTypeArg = '<Record<string, any>>';
     }
     // Quick 260717-uvl (ROZ208 make-it-work) — route the initializer through
     // rewriteTemplateExpression (the SAME machinery already used to lower

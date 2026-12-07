@@ -1241,14 +1241,24 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
     // "sentinel/initial value that will be replaced." Annotate as
     // `signal<any>(null)` — same pattern as typeNeutralizeScript's
     // `let editor = null` → `let editor: any = null` widening (per memory
-    // `project_typeneutralize_script`). Empty-object literal `{}` already
-    // types permissively enough (Record<string, never>); only the null
-    // case needs widening here. PropDefaultCoercion.rozie is the canary.
+    // `project_typeneutralize_script`). PropDefaultCoercion.rozie is the canary.
+    //
+    // quick 261207-aqa (item 4, parity) — an empty-object literal `{}` is NOT
+    // permissive: `signal({})` is `WritableSignal<{}>`, so `bag()[k]` (string key)
+    // is TS7053 under noImplicitAny (witness: tests/angular-typecheck/
+    // narrow-data-defaults.test.ts; the old comment here claiming `{}` already
+    // typed permissively enough was wrong). Widen to `Record<string, any>`,
+    // matching React / Solid / Lit (Class 2, Phase 65-02). The data field is a
+    // public class member, so the published `.d.ts` widens from
+    // `WritableSignal<{}>` to `WritableSignal<Record<string, any>>` (harmless).
+    // A NON-empty object literal stays untyped.
     let signalTypeArg = '';
     if (t.isArrayExpression(s.initializer) && s.initializer.elements.length === 0) {
       signalTypeArg = '<any[]>';
     } else if (t.isNullLiteral(s.initializer)) {
       signalTypeArg = '<any>';
+    } else if (t.isObjectExpression(s.initializer) && s.initializer.properties.length === 0) {
+      signalTypeArg = '<Record<string, any>>';
     }
     fieldLines.push(`${s.name} = signal${signalTypeArg}(${initText});`);
   }

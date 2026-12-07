@@ -1091,6 +1091,13 @@ function emitStateDecls(ir: IRComponent): string[] {
       typeAnnotation = ': any[]';
     } else if (t.isNullLiteral(s.initializer)) {
       typeAnnotation = ': any';
+    } else if (t.isObjectExpression(s.initializer) && s.initializer.properties.length === 0) {
+      // quick 261207-aqa (item 4) — an empty-object `<data>` initializer (`bag: {}`)
+      // infers `{}`, so `bag[k]` (string key) is TS7053 under noImplicitAny. Annotate
+      // the `let` (the existing Svelte convention for `: any[]` / `: any`) with
+      // `Record<string, any>`, matching React / Solid / Lit (Class 2, Phase 65-02).
+      // A NON-empty object literal stays untyped.
+      typeAnnotation = ': Record<string, any>';
     }
     // Quick 260717-uvl (ROZ208 make-it-work) — route the initializer through
     // rewriteTemplateExpression (the SAME machinery already used to lower
