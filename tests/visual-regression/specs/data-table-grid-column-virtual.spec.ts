@@ -1154,7 +1154,12 @@ for (const target of TARGETS) {
     await establishDegenerateRange(page, 'row', 'grid-table-both');
     const preDragMaxRow = Math.max(...(await scopedAttrNumbers(page, 'grid-table-both', '[data-grid-cell][data-col-index="0"][data-row]', 'data-row')));
     const before = await scopedScrollTop(page, 'grid-table-both');
-    await dragFillHandleToEdge(page, 'grid-table-both', 'bottom');
+    // quick 261207-aqa — the Angular host now ticks inside the zone (like a real app), so the
+    // template listeners the first tick creates run change detection per event and the row-axis
+    // auto-scroll advances more slowly than the 1200ms default hold allows. Measured: the same
+    // cell fails with the pre-change emitter under that host, so this is the host's timing, not
+    // the zone fix. Angular holds longer; the other targets keep the default.
+    await dragFillHandleToEdge(page, 'grid-table-both', 'bottom', target === 'angular' ? 4000 : 1200);
     await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
     const after = await scopedScrollTop(page, 'grid-table-both');
     expect(after).toBeGreaterThan(before);

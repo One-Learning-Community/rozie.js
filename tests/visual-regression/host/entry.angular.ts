@@ -126,7 +126,17 @@ async function main(): Promise<void> {
   appRef.attachView(componentRef.hostView);
   // Full application tick — `detectChanges()` alone did not paint the initial
   // standalone-component render in the bare `createApplication()` platform.
-  appRef.tick();
+  //
+  // quick 261207-aqa — tick INSIDE the zone, as Angular's own scheduler does
+  // (`ngZone.run(() => appRef._tick())`). A manual tick with no zone nesting lets a Rozie
+  // component that re-enters the zone synchronously from a mount hook (`$emit`, a model write,
+  // a portal view) leave the zone "stable", and the `onMicrotaskEmpty` subscriber then ticks
+  // again while this tick is still running (NG0101, thrown out of the author's own `$emit`).
+  // Real apps never tick outside the zone. Side effect, shared with real apps: the template
+  // listeners this first tick creates register in the zone, so each event runs change detection.
+  const ngZone = appRef.injector.get(NgZone);
+  const tickHeldInZone = (): void => ngZone.run(() => appRef.tick());
+  tickHeldInZone();
 
   // Phase 21 D-07 — ExposeProbe external-caller harness. The exposed
   // reset()/focus() are public component-class methods (the Angular @ViewChild
@@ -136,7 +146,7 @@ async function main(): Promise<void> {
     const instance = componentRef.instance as { reset: () => void; focus: () => void };
     appendExternalCallerButton(() => {
       instance.reset();
-      appRef.tick();
+      tickHeldInZone();
     });
   }
 }
