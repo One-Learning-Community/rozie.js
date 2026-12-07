@@ -770,7 +770,7 @@ export class CodeMirror {
       if (this.suppressEmit) return;
       // Push the new doc out through the model:true emit path. Consumers
       // bound via `r-model:value="$data.x"` receive the change.
-      this.__rozieNgZone.run(() => (this.value.set(update.state.doc.toString()), this.__rozieCvaOnChange(update.state.doc.toString())));
+      this.__rozieNgZone.run(() => (this.value.set(update.state.doc.toString()), this.__rozieCvaOnChange(this.value())));
     }),
     // Consumer extensions LAST so they win CM6's last-registered-wins facets.
     this.extensionsCompartment.of(this.extensions())]

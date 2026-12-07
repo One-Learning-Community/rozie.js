@@ -47,11 +47,11 @@ export class UpdateExpressionProbe {
   };
   incValue = () => {
     this.__rozieNgZone.run(() => this.value.set(this.value() + 1));
-    this.__rozieNgZone.run(() => this.__rozieCvaOnChange(this.value() + 1));
+    this.__rozieNgZone.run(() => this.__rozieCvaOnChange(this.value()));
   };
   decValue = () => {
     this.__rozieNgZone.run(() => this.value.set(this.value() - 1));
-    this.__rozieNgZone.run(() => this.__rozieCvaOnChange(this.value() - 1));
+    this.__rozieNgZone.run(() => this.__rozieCvaOnChange(this.value()));
   };
 
   private __rozieCvaOnChange: (v: number) => void = () => {};

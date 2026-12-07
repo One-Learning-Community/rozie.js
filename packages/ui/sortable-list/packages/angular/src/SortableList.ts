@@ -369,7 +369,7 @@ export class SortableList {
       const sortable = useSortableJS(this.listEl()!.nativeElement, {
         items: () => this.items(),
         onCommit: (next: any) => {
-          this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(next)));
+          this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(this.items())));
         },
         options: {
           animation: this.animation(),
@@ -506,7 +506,7 @@ export class SortableList {
         message: (kind: any, ctx: any) => announcementText(this.announcements(), kind, ctx),
         onKey: (key: any, shift: any) => this.holderKey(key, shift),
         write: (next: any) => {
-          this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(next)));
+          this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(this.items())));
         },
         setLifted: (i: any) => {
           this.liftedIndex.set(i);
@@ -1507,7 +1507,7 @@ export class SortableList {
     if (next.every((item: any, i: any) => item === list[i])) return;
     const animate = useAnimation && this.instance != null;
     if (animate) this.instance.captureAnimationState();
-    this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(this.items())));
     if (animate) {
       const sortable = this.instance;
       afterFlush(() => sortable.animateAll());

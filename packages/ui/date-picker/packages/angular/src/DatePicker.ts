@@ -1246,7 +1246,7 @@ export class DatePicker {
     if (!isIsoDate(iso)) return;
     if (!this.dayEnabled(iso)) return;
     if (iso === this.selected()) return;
-    this.__rozieNgZone.run(() => (this.value.set(iso), this.__rozieCvaOnChange(iso)));
+    this.__rozieNgZone.run(() => (this.value.set(iso), this.__rozieCvaOnChange(this.value())));
     this.viewIso.set(iso);
     this.__rozieNgZone.run(() => this.change.emit({
       value: iso
@@ -1275,10 +1275,7 @@ export class DatePicker {
       this.__rozieNgZone.run(() => (this.value.set({
         start: iso,
         end: ''
-      }), this.__rozieCvaOnChange({
-        start: iso,
-        end: ''
-      })));
+      }), this.__rozieCvaOnChange(this.value())));
       this.viewIso.set(iso);
       this.__rozieNgZone.run(() => this.change.emit({
         value: {
@@ -1292,7 +1289,7 @@ export class DatePicker {
         start: r.start,
         end: iso
       });
-      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(this.value())));
       this.viewIso.set(iso);
       this.hoverIso.set('');
       this.__rozieNgZone.run(() => this.change.emit({
@@ -1564,10 +1561,7 @@ export class DatePicker {
           this.__rozieNgZone.run(() => (this.value.set({
             start: '',
             end: ''
-          }), this.__rozieCvaOnChange({
-            start: '',
-            end: ''
-          })));
+          }), this.__rozieCvaOnChange(this.value())));
           this.hoverIso.set('');
           this.__rozieNgZone.run(() => this.change.emit({
             value: {
@@ -1664,7 +1658,7 @@ export class DatePicker {
   applyPreset = (range: any) => {
     if ((this.disabled() || this.__rozieCvaDisabled())) return;
     const next = normalizeRange(range);
-    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(this.value())));
     this.hoverIso.set('');
     this.__rozieNgZone.run(() => this.change.emit({
       value: next
@@ -1743,10 +1737,7 @@ export class DatePicker {
       this.__rozieNgZone.run(() => (this.value.set({
         start: '',
         end: ''
-      }), this.__rozieCvaOnChange({
-        start: '',
-        end: ''
-      })));
+      }), this.__rozieCvaOnChange(this.value())));
       this.hoverIso.set('');
       this.__rozieNgZone.run(() => this.change.emit({
         value: {
@@ -1756,7 +1747,7 @@ export class DatePicker {
       }));
     } else {
       if (this.selected() === '') return;
-      this.__rozieNgZone.run(() => (this.value.set(''), this.__rozieCvaOnChange('')));
+      this.__rozieNgZone.run(() => (this.value.set(''), this.__rozieCvaOnChange(this.value())));
       this.__rozieNgZone.run(() => this.change.emit({
         value: ''
       }));

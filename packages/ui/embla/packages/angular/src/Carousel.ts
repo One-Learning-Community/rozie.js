@@ -353,7 +353,7 @@ export class Carousel {
       // refreshes the built-in dots/arrows + thumb sync.
       this.embla.on('select', () => {
         const i = this.embla.selectedScrollSnap();
-        this.__rozieNgZone.run(() => (this.selectedIndex.set(i), this.__rozieCvaOnChange(i)));
+        this.__rozieNgZone.run(() => (this.selectedIndex.set(i), this.__rozieCvaOnChange(this.selectedIndex())));
         this.__rozieNgZone.run(() => this.select.emit(i));
         this.syncNav();
       });

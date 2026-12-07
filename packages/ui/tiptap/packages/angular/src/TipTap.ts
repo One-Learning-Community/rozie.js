@@ -762,7 +762,7 @@ export class TipTap {
             const next = editor.getHTML();
             this.lastHtml = next;
             // Round-trip guard — see CodeMirror/Flatpickr for the same shape.
-            if (next !== this.html()) this.__rozieNgZone.run(() => (this.html.set(next), this.__rozieCvaOnChange(next)));
+            if (next !== this.html()) this.__rozieNgZone.run(() => (this.html.set(next), this.__rozieCvaOnChange(this.html())));
             this.refreshCount();
             this.refreshLink();
             this.__rozieNgZone.run(() => this.update.emit(next));
@@ -1805,7 +1805,7 @@ export class TipTap {
   setContent = (next: any) => {
     const v = next ?? '';
     if (!this.editor) {
-      this.__rozieNgZone.run(() => (this.html.set(v), this.__rozieCvaOnChange(v)));
+      this.__rozieNgZone.run(() => (this.html.set(v), this.__rozieCvaOnChange(this.html())));
       return;
     }
     if (v === this.lastHtml) return;
@@ -1813,7 +1813,7 @@ export class TipTap {
     this.editor.commands.setContent(v, {
       emitUpdate: false
     });
-    this.__rozieNgZone.run(() => (this.html.set(v), this.__rozieCvaOnChange(v)));
+    this.__rozieNgZone.run(() => (this.html.set(v), this.__rozieCvaOnChange(this.html())));
     this.refreshActive();
     this.refreshCount();
     this.refreshLink();
@@ -1824,12 +1824,12 @@ export class TipTap {
       // canonical empty-document HTML (StarterKit's default paragraph node), so
       // construct() seeds the SAME state `editor.commands.clearContent()` would
       // have produced had the editor already existed.
-      this.__rozieNgZone.run(() => (this.html.set('<p></p>'), this.__rozieCvaOnChange('<p></p>')));
+      this.__rozieNgZone.run(() => (this.html.set('<p></p>'), this.__rozieCvaOnChange(this.html())));
       return;
     }
     this.editor.commands.clearContent();
     this.lastHtml = this.editor.getHTML();
-    this.__rozieNgZone.run(() => (this.html.set(this.lastHtml), this.__rozieCvaOnChange(this.lastHtml)));
+    this.__rozieNgZone.run(() => (this.html.set(this.lastHtml), this.__rozieCvaOnChange(this.html())));
     this.refreshActive();
     this.refreshCount();
     this.refreshLink();

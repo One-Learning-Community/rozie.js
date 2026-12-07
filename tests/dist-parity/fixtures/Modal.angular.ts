@@ -149,7 +149,7 @@ export class Modal {
   }
 
   _close = () => {
-    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(false)));
+    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(this.open())));
     this.__rozieNgZone.run(() => this.close.emit());
   };
   // Body-scroll-lock state lives outside reactive data because it tracks DOM

@@ -232,7 +232,7 @@ export class NumberField {
       next = this.snapValue(next);
       next = this.clampValue(next);
     }
-    this.__rozieNgZone.run(() => (this.modelValue.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.modelValue.set(next), this.__rozieCvaOnChange(this.modelValue())));
     // Keep the edit buffer in sync so a focused field reflects a programmatic step.
     this.text.set(next === null ? '' : String(next));
     this.__rozieNgZone.run(() => this.change.emit({

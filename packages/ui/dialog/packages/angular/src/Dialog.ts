@@ -279,7 +279,7 @@ export class Dialog {
   };
   // ---- close funnel (single $emit site) ----------------------------------
   closeWith = (reason: any) => {
-    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(false)));
+    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(this.open())));
     this.__rozieNgZone.run(() => this.close.emit({
       reason
     }));
@@ -357,7 +357,7 @@ export class Dialog {
   // hide() on a dialog that is not open is a no-op: there is nothing to dismiss, so
   // it must not emit a `close` for a dismissal that never happened.
   show: () => void = () => {
-    this.__rozieNgZone.run(() => (this.open.set(true), this.__rozieCvaOnChange(true)));
+    this.__rozieNgZone.run(() => (this.open.set(true), this.__rozieCvaOnChange(this.open())));
   };
   hide: () => void = () => {
     if (!this.open()) return;

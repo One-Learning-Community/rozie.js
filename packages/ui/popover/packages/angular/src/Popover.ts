@@ -437,7 +437,7 @@ export class Popover {
   requestOpen = (next: any) => {
     if (this.open() === next) return;
     if (next) this.captureReturnFocus();
-    this.__rozieNgZone.run(() => (this.open.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.open.set(next), this.__rozieCvaOnChange(this.open())));
     // Restore while the panel is still mounted, so focus inside it is recognized.
     if (!next) this.restoreFocus();
   };

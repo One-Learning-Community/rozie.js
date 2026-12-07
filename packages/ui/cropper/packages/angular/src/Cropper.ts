@@ -243,7 +243,7 @@ export class Cropper {
         // consumers still need to READ the initial box, so echo the now-applied box
         // exactly ONCE here (after `$props.data` has been read for setData — no clobber),
         // then open the gate so genuine post-init user crops drive the model.
-        this.__rozieNgZone.run(() => (this.data.set(this.instance.getData()), this.__rozieCvaOnChange(this.instance.getData())));
+        this.__rozieNgZone.run(() => (this.data.set(this.instance.getData()), this.__rozieCvaOnChange(this.data())));
         this.cropReady = true;
         this.__rozieNgZone.run(() => this.ready.emit());
       },
@@ -264,7 +264,7 @@ export class Cropper {
         // initial `:data`. Genuine user crops fire after `cropReady`.
         if (!this.cropReady) return;
         this.__rozieNgZone.run(() => this.crop.emit(e.detail));
-        if (e.detail) this.__rozieNgZone.run(() => (this.data.set(e.detail), this.__rozieCvaOnChange(e.detail)));
+        if (e.detail) this.__rozieNgZone.run(() => (this.data.set(e.detail), this.__rozieCvaOnChange(this.data())));
       },
       zoom: (e: any) => this.__rozieNgZone.run(() => this.zoom.emit({
         ratio: e.detail && e.detail.ratio,

@@ -118,20 +118,20 @@ export class Captcha {
     // (`token.value = token` would write the param, not the model → v-model:token
     // never populates). Vue-only footgun (React/Solid lower to a setToken call).
     callback: (response: any) => {
-      this.__rozieNgZone.run(() => (this.token.set(response), this.__rozieCvaOnChange(response)));
+      this.__rozieNgZone.run(() => (this.token.set(response), this.__rozieCvaOnChange(this.token())));
       this.__rozieNgZone.run(() => this.verify.emit({
         token: response,
         provider: this.provider()
       }));
     },
     'expired-callback': () => {
-      this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange('')));
+      this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange(this.token())));
       this.__rozieNgZone.run(() => this.expire.emit({
         provider: this.provider()
       }));
     },
     'error-callback': () => {
-      this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange('')));
+      this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange(this.token())));
       this.__rozieNgZone.run(() => this.error.emit({
         provider: this.provider()
       }));
@@ -142,7 +142,7 @@ export class Captcha {
   // teardown). reset clears the two-way token to match the cleared widget.
   reset = () => {
     if (this.widgetId != null && this.api && typeof this.api.reset === 'function') this.api.reset(this.widgetId);
-    this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange('')));
+    this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange(this.token())));
   };
   // Invisible / programmatic challenge (size="invisible"). No-op until rendered.
   execute = () => {

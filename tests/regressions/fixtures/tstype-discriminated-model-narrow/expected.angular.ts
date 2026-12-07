@@ -73,9 +73,7 @@ export class DiscriminatedModelNarrow {
       console.info(this.sel().kind);
       this.__rozieNgZone.run(() => (this.sel.set({
         kind: 'none'
-      }), this.__rozieCvaOnChange({
-        kind: 'none'
-      })));
+      }), this.__rozieCvaOnChange(this.sel())));
     }
   };
 

@@ -405,7 +405,7 @@ export class TextField {
   control = () => this.multiline() ? this.textareaEl()?.nativeElement : this.inputEl()?.nativeElement;
   // Named commitText, NOT writeValue (the generated Angular CVA method).
   commitText = (text: any) => {
-    this.__rozieNgZone.run(() => (this.modelValue.set(text), this.__rozieCvaOnChange(text)));
+    this.__rozieNgZone.run(() => (this.modelValue.set(text), this.__rozieCvaOnChange(this.modelValue())));
   };
   onInput = (e: any) => {
     this.commitText(e && e.target ? e.target.value : '');

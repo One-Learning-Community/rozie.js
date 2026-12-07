@@ -1847,7 +1847,7 @@ export class Combobox {
       // Fresh array on every commit — in-place mutation (.push/.splice) is
       // silently dropped by the React/Solid/Lit/Angular change detectors.
       const next = wasSelected ? cur.filter((v: any) => v !== opt.value) : [...cur, opt.value];
-      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(this.value())));
       // D-14: clear the query on pick under `multiple` (not the option's label)
       // so Backspace-removes-last stays reachable immediately after a pick.
       // `opt.isRemoval` (set only by removeChipValue() below) skips this —
@@ -1863,7 +1863,7 @@ export class Combobox {
       }));
       return;
     }
-    this.__rozieNgZone.run(() => (this.value.set(opt.value), this.__rozieCvaOnChange(opt.value)));
+    this.__rozieNgZone.run(() => (this.value.set(opt.value), this.__rozieCvaOnChange(this.value())));
     this.inputText.set(String(opt.label));
     if (this.effectiveCloseOnSelect()) this.isOpen.set(false);
     this.activeIndex.set(-1);
@@ -2013,7 +2013,7 @@ export class Combobox {
       committed.push(t);
       snapshots.push(next);
     }
-    if (committed.length > 0) this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+    if (committed.length > 0) this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(this.value())));
     this.activeIndex.set(-1);
     for (let i = 0; i < committed.length; i++) {
       this.__rozieNgZone.run(() => this.change.emit({
@@ -2390,7 +2390,7 @@ export class Combobox {
     // single mode — mirrors selectOption()'s `{ value, option, selected }`
     // shape; nothing is selected after a clear, so `selected` is `false`.
     const empty = this.multiple() ? [] : null;
-    this.__rozieNgZone.run(() => (this.value.set(empty), this.__rozieCvaOnChange(empty)));
+    this.__rozieNgZone.run(() => (this.value.set(empty), this.__rozieCvaOnChange(this.value())));
     this.clearQuery(null);
     this.activeIndex.set(-1);
     this.__rozieNgZone.run(() => this.change.emit({

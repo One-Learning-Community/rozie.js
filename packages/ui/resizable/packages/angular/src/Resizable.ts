@@ -204,7 +204,7 @@ export class Resizable {
   // React prop-destructure for onResize hoists exactly once.
   commitSize = (raw: any) => {
     const next = clampPercent(raw, this.min(), this.max());
-    this.__rozieNgZone.run(() => (this.size.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.size.set(next), this.__rozieCvaOnChange(this.size())));
     this.__rozieNgZone.run(() => this.resize.emit({
       size: next
     }));

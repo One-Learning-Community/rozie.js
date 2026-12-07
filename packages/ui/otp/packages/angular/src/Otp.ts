@@ -167,7 +167,7 @@ export class Otp {
     const prev = this.code();
     const next = String(raw).slice(0, __length);
     const emits = planEmits(prev, next, __length);
-    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(this.value())));
     if (emits.change) this.__rozieNgZone.run(() => this.change.emit({
       value: next
     }));

@@ -102,7 +102,7 @@ export class Spike012R5C3 {
     let timer: ReturnType<typeof setTimeout> | null = null;
     return (...args: any[]) => {
       if (timer !== null) clearTimeout(timer);
-      timer = setTimeout(() => ((($event: any) => { this.value.set(($event.currentTarget as HTMLInputElement).value), this.__rozieCvaOnChange(($event.currentTarget as HTMLInputElement).value); }) as (...a: any[]) => any)(...args), 300);
+      timer = setTimeout(() => ((($event: any) => { this.value.set(($event.currentTarget as HTMLInputElement).value), this.__rozieCvaOnChange(this.value()); }) as (...a: any[]) => any)(...args), 300);
     };
   })();
 }

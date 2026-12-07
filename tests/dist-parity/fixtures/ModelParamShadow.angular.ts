@@ -40,7 +40,7 @@ export class ModelParamShadow {
   // solve(token): param == the model prop name. `$model.token = token` lowers on
   // Vue to `token.value = token` (param shadows the defineModel ref) pre-fix.
   solve = (token: any) => {
-    this.__rozieNgZone.run(() => (this.token.set(token), this.__rozieCvaOnChange(token)));
+    this.__rozieNgZone.run(() => (this.token.set(token), this.__rozieCvaOnChange(this.token())));
     this.__rozieNgZone.run(() => this.verify.emit({
       token: this.token()
     }));

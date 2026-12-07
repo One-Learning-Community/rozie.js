@@ -102,7 +102,7 @@ export class RecaptchaV3 {
       action: a
     })).then((tok: any) => {
       if (this.disposed) return tok;
-      this.__rozieNgZone.run(() => (this.token.set(tok), this.__rozieCvaOnChange(tok)));
+      this.__rozieNgZone.run(() => (this.token.set(tok), this.__rozieCvaOnChange(this.token())));
       this.__rozieNgZone.run(() => this.verify.emit({
         token: tok,
         action: a

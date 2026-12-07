@@ -311,7 +311,7 @@ export class Flatpickr {
           const isRange = this.mode() === 'range';
           const complete = !isRange || selectedDates.length === 2;
           if ((this.commitOn() === 'change' || complete) && dateStr !== this.date()) {
-            this.__rozieNgZone.run(() => (this.date.set(dateStr), this.__rozieCvaOnChange(dateStr)));
+            this.__rozieNgZone.run(() => (this.date.set(dateStr), this.__rozieCvaOnChange(this.date())));
           }
           // Always surface BOTH the formatted string and the Date[] so consumers
           // that need the parsed objects (range bounds, multi-select) get them.

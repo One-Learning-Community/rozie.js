@@ -261,7 +261,7 @@ export class Pagination {
     if (target < 1) target = 1;
     if (target > tp) target = tp;
     if (target === this.currentPage()) return;
-    this.__rozieNgZone.run(() => (this.modelValue.set(target), this.__rozieCvaOnChange(target)));
+    this.__rozieNgZone.run(() => (this.modelValue.set(target), this.__rozieCvaOnChange(this.modelValue())));
     this.__rozieNgZone.run(() => this.change.emit({
       page: target
     }));

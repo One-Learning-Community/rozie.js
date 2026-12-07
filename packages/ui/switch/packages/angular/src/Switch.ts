@@ -139,7 +139,7 @@ export class Switch {
   // not collide with the generated Angular ControlValueAccessor.writeValue (TS2300).
   commitValue = (next: any) => {
     const v = next === true;
-    this.__rozieNgZone.run(() => (this.modelValue.set(v), this.__rozieCvaOnChange(v)));
+    this.__rozieNgZone.run(() => (this.modelValue.set(v), this.__rozieCvaOnChange(this.modelValue())));
     this.__rozieNgZone.run(() => this.change.emit({
       checked: v
     }));

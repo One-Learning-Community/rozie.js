@@ -232,7 +232,7 @@ export class Tags {
   // ---- write funnel (single $emit site) ----------------------------------
   // Write the model and emit change. Every committed-list mutation funnels here.
   commitTokens = (next: any) => {
-    this.__rozieNgZone.run(() => (this.modelValue.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.modelValue.set(next), this.__rozieCvaOnChange(this.modelValue())));
     this.__rozieNgZone.run(() => this.change.emit({
       value: next
     }));

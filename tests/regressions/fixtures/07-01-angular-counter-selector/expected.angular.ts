@@ -37,7 +37,7 @@ export class Counter {
   // `rozie-lit-counter`. This fixture guards that the emitter's selector
   // derivation stays stable.
   bump = () => {
-    this.__rozieNgZone.run(() => (this.value.set(this.value() + 1), this.__rozieCvaOnChange(this.value() + 1)));
+    this.__rozieNgZone.run(() => (this.value.set(this.value() + 1), this.__rozieCvaOnChange(this.value())));
   };
 
   private __rozieCvaOnChange: (v: number) => void = () => {};

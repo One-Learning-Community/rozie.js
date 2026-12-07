@@ -174,7 +174,7 @@ export class PdfViewer {
       if (typeof v === 'number') this.rot.set((v % 360 + 360) % 360);
     })(__watchVal)); }); });
     effect(() => { const __watchVal = (() => this.current())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
-      this.__rozieNgZone.run(() => (this.page.set(v), this.__rozieCvaOnChange(v)));
+      this.__rozieNgZone.run(() => (this.page.set(v), this.__rozieCvaOnChange(this.page())));
       this.__rozieNgZone.run(() => this.pagechange.emit({
         page: v
       }));

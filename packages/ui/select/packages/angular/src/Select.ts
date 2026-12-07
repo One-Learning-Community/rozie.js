@@ -805,7 +805,7 @@ export class Select {
   };
   clear = () => {
     const empty = this.multiple() ? [] : null;
-    this.__rozieNgZone.run(() => (this.value.set(empty), this.__rozieCvaOnChange(empty)));
+    this.__rozieNgZone.run(() => (this.value.set(empty), this.__rozieCvaOnChange(this.value())));
     this.query.set('');
     this.__rozieNgZone.run(() => this.change.emit({
       value: empty,
@@ -895,13 +895,13 @@ export class Select {
       // Fresh array on every commit — in-place mutation is dropped by the
       // React/Solid/Lit/Angular change detectors.
       const next = toggleIn(arr, v, this.hasIdenticalOption);
-      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(this.value())));
       this.__rozieNgZone.run(() => this.change.emit({
         value: next,
         option: opt
       }));
     } else {
-      this.__rozieNgZone.run(() => (this.value.set(v), this.__rozieCvaOnChange(v)));
+      this.__rozieNgZone.run(() => (this.value.set(v), this.__rozieCvaOnChange(this.value())));
       this.__rozieNgZone.run(() => this.change.emit({
         value: v,
         option: opt
@@ -2150,7 +2150,7 @@ export class Select {
   removeChip = (row: any) => {
     if ((this.disabled() || this.__rozieCvaDisabled())) return;
     const next = this.selectedValues().filter((x: any, j: any) => !row.members.includes(j)); // fresh array every commit
-    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(this.value())));
     this.__rozieNgZone.run(() => this.change.emit({
       value: next,
       option: null

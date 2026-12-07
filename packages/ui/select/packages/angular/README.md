@@ -12,7 +12,7 @@ Peer dependencies: `@angular/core + @angular/common + @angular/forms`. Install t
 
 **Required peers** — beyond the framework peer above, this package requires these non-optional peers to actually render:
 
-- `@rozie-ui/popover-angular` `^0.2.0 || ^0.3.0` — required by `@rozie-ui/select-angular`
+- `@rozie-ui/popover-angular` `^0.2.0 || ^0.3.0 || ^0.4.0` — required by `@rozie-ui/select-angular`
 - `@tanstack/virtual-core` `^3` — required by `@rozie-ui/select-angular`
 - `@floating-ui/dom` `^1.7.2` — required by `@rozie-ui/popover-angular`
 

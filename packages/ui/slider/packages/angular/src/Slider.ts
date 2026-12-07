@@ -440,7 +440,7 @@ export class Slider {
   // re-read $data after the write (ROZ138: React setState is async).
   commitSingle = (raw: any) => {
     const v = this.clampStep(raw);
-    this.__rozieNgZone.run(() => (this.value.set(v), this.__rozieCvaOnChange(v)));
+    this.__rozieNgZone.run(() => (this.value.set(v), this.__rozieCvaOnChange(this.value())));
     this.fireChange(v);
   };
   // Range-mode commit: keep the [lo, hi] array SORTED and clamp each thumb at its
@@ -453,7 +453,7 @@ export class Slider {
     const v = this.clampStep(raw);
     if (which === 'lo') lo = Math.min(v, hi);else hi = Math.max(v, lo);
     const next = [lo, hi];
-    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(this.value())));
     this.fireChange(next);
   };
   // ---- native input handlers ---------------------------------------------
