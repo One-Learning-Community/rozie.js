@@ -569,7 +569,22 @@ function pairClonedLifecycle(
       let setupCloned = entry.arg as t.Expression | t.BlockStatement;
       let cleanupCloned: t.Expression | null = null;
 
-      if (lh.cleanup) {
+      // quick 261207-aqa — a mount hook whose callback RETURNS a cleanup (inline-return) already
+      // owns its cleanup: the inline-return peel below extracts it. `lh.cleanup` is set for that
+      // shape too, so without this guard the NEXT `$onUnmount` in the program was consumed as the
+      // "paired" cleanup, the peel was skipped (`cleanupCloned !== null`), and the returned
+      // cleanup was emitted nowhere. Pair with a following `$onUnmount` only when the setup has
+      // no inline cleanup-return (the IR pairing rule, T-2-05-05).
+      const hasInlineReturnCleanup =
+        lh.phase === 'mount' &&
+        (t.isArrowFunctionExpression(setupCloned) || t.isFunctionExpression(setupCloned)) &&
+        !setupCloned.async &&
+        t.isBlockStatement(setupCloned.body) &&
+        (() => {
+          const last = setupCloned.body.body[setupCloned.body.body.length - 1];
+          return last !== undefined && t.isReturnStatement(last) && last.argument != null;
+        })();
+      if (lh.cleanup && !hasInlineReturnCleanup) {
         if (cursor < lifecycleCallIndices.length) {
           const next = lifecycleCallIndices[cursor]!;
           if (next.calleeName === '$onUnmount') {

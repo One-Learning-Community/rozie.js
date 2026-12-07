@@ -1,0 +1,31 @@
+<rozie name="LifecycleCleanupsProbe">
+
+<!-- quick 261207-aqa follow-up — a `$onMount` whose callback RETURNS a cleanup (inline-return,
+     closing over a setup local) AND a separate `$onUnmount` right after it. Both cleanups must
+     run on destroy. Before the fix the Angular emitter paired the later `$onUnmount` with the
+     mount hook, skipped the inline-return peel, and never registered the returned cleanup. -->
+
+<script lang="ts">
+type Log = { __cleanups?: string[] }
+const record = (what: string): void => {
+  const g = globalThis as unknown as Log
+  ;(g.__cleanups ??= []).push(what)
+}
+
+$onMount(() => {
+  const tag = 'inline-return'
+  return () => {
+    record(tag)
+  }
+})
+
+$onUnmount(() => {
+  record('separate-unmount')
+})
+</script>
+
+<template>
+<div class="lifecycle-cleanups-probe">x</div>
+</template>
+
+</rozie>
