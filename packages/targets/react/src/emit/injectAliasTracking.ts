@@ -42,16 +42,9 @@
  * @experimental — shape may change before v1.0
  */
 
-import _traverse from '@babel/traverse';
-import * as t from '@babel/types';
+import type * as t from '@babel/types';
 import type { IRComponent } from '@rozie/core';
-import { unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
-
-type TraverseFn = typeof import('@babel/traverse').default;
-const traverse: TraverseFn =
-  typeof _traverse === 'function'
-    ? (_traverse as TraverseFn)
-    : (_traverse as unknown as { default: TraverseFn }).default;
+import { analyzeInjectAliases } from '../../../../core/src/ast/injectAliases.js';
 
 export interface InjectTracking {
   /** Local names bound by `const x = $inject(...)`. */
@@ -70,83 +63,15 @@ export function getInjectTracking(ir: IRComponent): InjectTracking | undefined {
 /**
  * Analyse `program` (the cloned, pre-hoist script) and record the tracking for `ir`.
  * Clears any stale entry when the component has no `$inject`. Never throws.
+ *
+ * The analysis itself lives in core (`analyzeInjectAliases`, quick 261207-aqa) so Lit
+ * shares the exact alias gate; this wrapper keeps React's WeakMap API.
  */
 export function recordInjectTracking(ir: IRComponent, program: t.File): InjectTracking | undefined {
-  // Read the binder names from the program itself (the SAME source `emitContext` uses to
-  // declare `const <name> = useContext(...)`), so a deconflict rename can never leave the
-  // dependency name and the declared name out of step.
-  const injectNames = new Set<string>();
-  if ((ir.injects ?? []).length > 0) {
-    for (const stmt of program.program.body) {
-      if (!t.isVariableDeclaration(stmt)) continue;
-      for (const d of stmt.declarations) {
-        if (!t.isIdentifier(d.id) || !d.init) continue;
-        const call = unwrapTsCast(d.init);
-        if (t.isCallExpression(call) && t.isIdentifier(call.callee) && call.callee.name === '$inject') {
-          injectNames.add(d.id.name);
-        }
-      }
-    }
-  }
+  const { injectNames, aliasOf } = analyzeInjectAliases(program, (ir.injects ?? []).length > 0);
   if (injectNames.size === 0) {
     trackingByIR.delete(ir);
     return undefined;
-  }
-  const aliasOf = new Map<string, string>();
-  try {
-    traverse(program, {
-      Program(path) {
-        for (const stmt of path.get('body')) {
-          if (!stmt.isVariableDeclaration({ kind: 'let' })) continue;
-          for (const decl of stmt.get('declarations')) {
-            const id = decl.node.id;
-            if (!t.isIdentifier(id)) continue;
-            const name = id.name;
-            if (injectNames.has(name)) continue;
-            const binding = path.scope.getBinding(name);
-            if (!binding || binding.path.node !== decl.node) continue;
-            if (binding.constantViolations.length === 0) continue;
-            let source: string | null = null;
-            let ok = true;
-            for (const violation of binding.constantViolations) {
-              const node = violation.node;
-              if (!t.isAssignmentExpression(node) || node.operator !== '=') {
-                ok = false;
-                break;
-              }
-              const stmtParent = violation.parentPath;
-              if (!stmtParent || !stmtParent.isExpressionStatement() || !stmtParent.parentPath?.isProgram()) {
-                ok = false;
-                break;
-              }
-              const rhs = unwrapTsCast(node.right);
-              if (!t.isIdentifier(rhs) || !injectNames.has(rhs.name)) {
-                ok = false;
-                break;
-              }
-              // The injected local itself must not be shadowed at the assignment.
-              if (path.scope.getBinding(rhs.name) === undefined) {
-                // `$inject` binders are program-level consts; a missing binding means the
-                // name is not what we think it is.
-                ok = false;
-                break;
-              }
-              if (source !== null && source !== rhs.name) {
-                ok = false;
-                break;
-              }
-              source = rhs.name;
-            }
-            if (ok && source !== null) aliasOf.set(name, source);
-          }
-        }
-        path.stop();
-      },
-    });
-  } catch {
-    // Analysis is best-effort: on any surprise fall back to "no aliases" (the direct
-    // injected-binding tracking still applies).
-    aliasOf.clear();
   }
   const tracking: InjectTracking = { injectNames, aliasOf };
   trackingByIR.set(ir, tracking);

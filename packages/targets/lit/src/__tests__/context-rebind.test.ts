@@ -175,4 +175,101 @@ $watch(() => $props.n, (v) => { $data.seen = v })
       expect(code).not.toContain('callback:');
     });
   });
+
+  describe('consumer: a `$inject` module-let alias is re-bound on each publication (quick 261207-aqa)', () => {
+    // The alias holds the injected VALUE OBJECT and never goes through the accessor again,
+    // so a provider publishing a NEW object left it pointing at the stale one. The
+    // consumer's `callback` now re-assigns it, before the version bump.
+    const callbackOf = (code: string): string => {
+      const line = code.split('\n').find((l) => l.includes('new ContextConsumer(this'));
+      expect(line, 'no ContextConsumer emitted').toBeDefined();
+      return line!;
+    };
+
+    it('an effect-route consumer re-binds the alias BEFORE bumping the version signal', () => {
+      const cb = callbackOf(compile(ALIAS_CONSUMER));
+      expect(cb).toContain('this.alias = this.injected;');
+      expect(cb.indexOf('this.alias = this.injected;')).toBeLessThan(cb.indexOf('__rozieCtxVer.value += 1'));
+    });
+
+    it('an alias-only consumer (no effect-route $watch) still gets the callback, without a version bump', () => {
+      const code = compile(`<rozie name="AliasOnly">
+<script>
+const injected = $inject('probe:rebind', null)
+let alias = null
+alias = injected
+const readAlias = () => alias && alias.id
+</script>
+<template><div>{{ readAlias() }}</div></template>
+</rozie>`);
+      const cb = callbackOf(code);
+      expect(cb).toMatch(/callback: \(\) => \{ this\.alias = this\.injected; \}/);
+      expect(code).not.toContain('__rozieCtxVer');
+    });
+
+    it('a direct-read consumer (no alias) keeps the version-only callback', () => {
+      const cb = callbackOf(compile(DIRECT_CONSUMER));
+      expect(cb).not.toMatch(/this\.\w+ = this\.injected;/);
+      expect(cb).toContain('__rozieCtxVer.value += 1');
+    });
+
+    for (const [label, body] of [
+      [
+        'also written in a handler',
+        `let alias = null
+alias = injected
+const reset = () => { alias = null }
+const readAlias = () => alias && alias.id`,
+      ],
+      [
+        'written conditionally',
+        `let alias = null
+if ($props.flag) { alias = injected }
+const readAlias = () => alias && alias.id`,
+      ],
+      [
+        'assigned from two different injected locals',
+        `const other = $inject('probe:other', null)
+let alias = null
+alias = injected
+alias = other
+const readAlias = () => alias && alias.id`,
+      ],
+      [
+        'updated with a compound operator',
+        `let alias = null
+alias = injected
+alias ??= injected
+const readAlias = () => alias && alias.id`,
+      ],
+    ] as const) {
+      it(`negative control: an alias ${label} gets no rebind line`, () => {
+        const code = compile(`<rozie name="Neg">
+<props>{ flag: { type: Boolean, default: false } }</props>
+<script>
+const injected = $inject('probe:rebind', null)
+${body}
+</script>
+<template><div>{{ readAlias() }}</div></template>
+</rozie>`);
+        for (const line of code.split('\n').filter((l) => l.includes('new ContextConsumer(this'))) {
+          expect(line).not.toContain('this.alias = this.');
+        }
+      });
+    }
+
+    it('an alias whose name is a reserved class member is re-bound through its deconflicted field', () => {
+      const code = compile(`<rozie name="ReservedAlias">
+<script>
+const injected = $inject('probe:rebind', null)
+let title = null
+title = injected
+const readIt = () => title && title.id
+</script>
+<template><div>{{ readIt() }}</div></template>
+</rozie>`);
+      const cb = callbackOf(code);
+      expect(cb).toContain('this.title$local = this.injected;');
+    });
+  });
 });

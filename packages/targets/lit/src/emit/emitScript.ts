@@ -34,7 +34,9 @@ import {
   renderPropStaticType,
   tsTypeAdmitsNull,
 } from '@rozie/core';
+import { analyzeInjectAliases } from '../../../../core/src/ast/injectAliases.js';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
+import { DECONFLICT_SUFFIX, reservedClassMembers } from '../../../../core/src/rewrite/deconflict.js';
 import { blockHasOwnReturn } from '../../../../core/src/codegen/blockHasOwnReturn.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
 import { collectFillerTypeImports } from '../../../../core/src/codegen/collectFillerTypeImports.js';
@@ -1963,7 +1965,31 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
     }
     return false;
   })();
-  const contextEmit = emitContext(ir, rewritten.file, { consumerVersion: hasEffectRouteWatcher });
+  // quick 261207-aqa (item 2) — the `let ctx = null; ctx = injected` alias analysis runs on the
+  // ORIGINAL program (assignments still read `X = Y`); the injected locals were already
+  // deconflicted in place on the IR, and an alias that is itself a reserved class member is
+  // emitted as `<name>$local` (the same rule `rewriteScript`'s `classFieldNameFor` applies).
+  const injectAliases = ((): Map<string, string[]> => {
+    const byInjected = new Map<string, string[]>();
+    const { aliasOf } = analyzeInjectAliases(ir.setupBody.scriptProgram, (ir.injects ?? []).length > 0);
+    if (aliasOf.size === 0) return byInjected;
+    const reserved = reservedClassMembers('lit');
+    const protectedNames = new Set<string>([
+      ...(ir.expose ?? []).map((e) => e.name),
+      ...(ir.props ?? []).map((p) => p.name),
+    ]);
+    for (const [alias, injected] of aliasOf) {
+      const member = reserved.has(alias) && !protectedNames.has(alias) ? `${alias}${DECONFLICT_SUFFIX}` : alias;
+      const list = byInjected.get(injected) ?? [];
+      list.push(member);
+      byInjected.set(injected, list);
+    }
+    return byInjected;
+  })();
+  const contextEmit = emitContext(ir, rewritten.file, {
+    consumerVersion: hasEffectRouteWatcher,
+    injectAliases,
+  });
   const watcherCleanupPushes: string[] = [];
   const remountResetLines: string[] = [];
   const watcherUpdatedBranches: string[] = [];

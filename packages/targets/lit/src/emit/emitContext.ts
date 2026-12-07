@@ -86,6 +86,26 @@
  *     effect and `updated()` paths and still misses a publication that does not
  *     re-render the consumer; the signal route stays inside the existing effect.
  *
+ *  5. ALIAS REBIND (quick 261207-aqa) — the module-let alias idiom `let ctx = null;
+ *     ctx = injected` copies the injected VALUE OBJECT once (in `firstUpdated`) and
+ *     never goes through the accessor again. A provider that re-publishes a NEW object
+ *     (a snapshot-field value `{ id: $props.id }`, or any value the republish branch
+ *     rebuilds) therefore left the alias pointing at the stale one. The consumer's
+ *     `callback` — invoked on EVERY publication, after `ContextConsumer` has already
+ *     stored the new `.value` — now re-assigns each qualifying alias from the injected
+ *     accessor FIRST, then bumps the version signal (so re-run `$watch`es read the new
+ *     alias). The gate is the shared, deliberately narrow core analysis
+ *     (`analyzeInjectAliases`, the same one React uses): every write to the let must be
+ *     a top-level `X = <injected local>` statement from ONE injected local; an alias that
+ *     is also written in a handler, conditionally, or from two injected locals is left
+ *     alone. The `firstUpdated` assignment stays — it is idempotent with the callback and
+ *     still covers the no-provider / fallback paths.
+ *
+ *     Cross-target note: a snapshot-field provider (`{ id: $props.id }`) is stale BY
+ *     DESIGN on Vue / Svelte / Angular / Solid, where the `$provide` value is evaluated
+ *     once; React and Lit re-publish. This rule makes Lit internally consistent; it does
+ *     not change that cross-target contract.
+ *
  * Empty-gate (R12 / D-5): when the component has no `$provide`/`$inject`, this
  * returns an all-empty struct with `hasContext: false` and emitScript emits
  * nothing new — every existing (non-context) Lit fixture stays byte-identical.
@@ -469,7 +489,14 @@ function collectPropReads(valueExpr: t.Expression, propNames: ReadonlySet<string
 export function emitContext(
   ir: IRComponent,
   rewrittenProgram: t.File,
-  options: { consumerVersion?: boolean } = {},
+  options: {
+    consumerVersion?: boolean;
+    /**
+     * Qualifying module-let aliases, keyed by the INJECTED LOCAL they hold, valued by the
+     * EMITTED class-member names (rule 5). Absent / empty → no rebind (byte-identical).
+     */
+    injectAliases?: ReadonlyMap<string, readonly string[]>;
+  } = {},
 ): LitContextEmit {
   // R12 / D-5 empty-gate — byte-identical-when-empty for all existing fixtures.
   // The `?? []` tolerates legacy hand-built IRComponent test literals that
@@ -579,10 +606,17 @@ export function emitContext(
     // D-04: every publication bumps the component's version signal (untracked — the
     // callback can run inside a provider's `effect()`, which must not subscribe to it),
     // so effect-route `$watch`es that touch it re-run when the provider re-publishes.
-    const consumerCallback =
+    // quick 261207-aqa (rule 5): re-bind qualifying `$inject` aliases FIRST, so a re-run
+    // watch (the version bump below) reads the new alias.
+    const rebinds = (options.injectAliases?.get(b.localName) ?? []).map(
+      (alias) => `this.${alias} = this.${b.localName};`,
+    );
+    const versionBump =
       options.consumerVersion === true
-        ? `, callback: () => { untracked(() => { this.${CTX_VERSION_FIELD}.value += 1; }); }`
+        ? `untracked(() => { this.${CTX_VERSION_FIELD}.value += 1; });`
         : '';
+    const callbackBody = [...rebinds, ...(versionBump ? [versionBump] : [])].join(' ');
+    const consumerCallback = callbackBody ? `, callback: () => { ${callbackBody} }` : '';
     fieldLines.push(
       `private ${consumerField} = new ContextConsumer(this, { context: ${ctxConst}, subscribe: true${consumerCallback} });`,
     );
