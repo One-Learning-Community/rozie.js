@@ -104,7 +104,25 @@ function readExample(name: string): string {
 
 /**
  * The byte-identity baseline for every tracked Angular fixture (prohibition
- * 4b). Advanced to `652573be3` (2026-11-13): every Angular input, output,
+ * 4b). Advanced to `8f6f938c9` (2026-12-07), quick 261207-aqa's regen commit
+ * (the Angular zone boundary): every author `$onMount` hook and `$watch`
+ * callback now sits in `this.__rozieNgZone.runOutsideAngular(...)`, script and
+ * `<listeners>` `$emit`, script-side model writes (setter + CVA callback) and
+ * portal view creation re-enter via `this.__rozieNgZone.run(...)`, a component
+ * with one of those gains `private __rozieNgZone = inject(NgZone);` as its first
+ * class field, and an empty-object `<data>` default is typed
+ * `signal<Record<string, any>>({})`. The owed prohibition-5 hand-diff
+ * (performed, not deferred): `git diff --name-only 652573be3 8f6f938c9` over the
+ * three tracked globs changed 32 of 133 fixtures (22 dist-parity, 10
+ * regressions), and every one of them carries a `__rozieNgZone` wrapper or a
+ * widened `{}` state default. None of the 101 unchanged fixtures contains an
+ * author-side wrapped construct: no `ngAfterViewInit`, no `.emit(`, no
+ * `__rozieWatchInitial`, no portal slot and no `signal({})`; their only model
+ * `.set(` calls are the emitter-owned CVA `writeValue()` body (Angular forms
+ * calls it) and one template-context debounce handler
+ * (`spike012-r5-c3-angular-assign-rhs-lower`), neither of which is wrapped by
+ * design. The next advance owes the same by-hand diff.
+ * Previously advanced to `652573be3` (2026-11-13): every Angular input, output,
  * model and event-output field now carries an explicit type annotation so a
  * `strict: false` leaf build keeps `| undefined` / `| null` in its `.d.ts`,
  * and `(T) | null` parenthesizes only a function type. The owed prohibition-5
@@ -214,7 +232,7 @@ function readExample(name: string): string {
 // contain this object, and every gate below then fails with
 // "Command failed: git show …" (134 of 144 tests, one root cause). The
 // angular-matrix workflow sets it explicitly; keep them in sync.
-const BASELINE_COMMIT = '652573be3';
+const BASELINE_COMMIT = '8f6f938c9';
 
 /** `git show <commit>:<path>` — throws if the path did not exist at that commit. */
 function readAtBaseline(relPath: string): string {
