@@ -104,7 +104,19 @@ function readExample(name: string): string {
 
 /**
  * The byte-identity baseline for every tracked Angular fixture (prohibition
- * 4b). Advanced to `8f6f938c9` (2026-12-07), quick 261207-aqa's regen commit
+ * 4b). Advanced to `6551e0928` (2026-12-07), quick 261207-aqa's second regen commit (the
+ * auto-CVA write site): the `__rozieCvaOnChange(...)` argument is no longer a re-evaluated clone
+ * of the write's right-hand side but the model read back after the setter (`this.value()` in
+ * class code, `value()` in a template), and a CVA write inline in a template handler is emitted as
+ * `;`-separated statements (the comma form is rejected by Angular's template parser). The owed
+ * prohibition-5 hand-diff (performed, not deferred): `git diff --name-only 8f6f938c9 6551e0928`
+ * over the three tracked globs changed 9 of 133 fixtures (6 dist-parity, 3 regressions), and
+ * every one carries an author-side CVA model write whose callback argument changed. None of the
+ * 124 unchanged fixtures does: the only `__rozieCvaOnChange(` calls left in them are the `r-model`
+ * bindings `(ngModelChange)="x.set($event); __rozieCvaOnChange($event)"` (`WrapperModal`,
+ * `06.4-lit-checkbox-rmodel`), whose argument is the plain `$event` and was already single-
+ * evaluation. The next advance owes the same by-hand diff.
+ * Previously advanced to `8f6f938c9` (2026-12-07), quick 261207-aqa's regen commit
  * (the Angular zone boundary): every author `$onMount` hook and `$watch`
  * callback now sits in `this.__rozieNgZone.runOutsideAngular(...)`, script and
  * `<listeners>` `$emit`, script-side model writes (setter + CVA callback) and
@@ -232,7 +244,7 @@ function readExample(name: string): string {
 // contain this object, and every gate below then fails with
 // "Command failed: git show …" (134 of 144 tests, one root cause). The
 // angular-matrix workflow sets it explicitly; keep them in sync.
-const BASELINE_COMMIT = '8f6f938c9';
+const BASELINE_COMMIT = '6551e0928';
 
 /** `git show <commit>:<path>` — throws if the path did not exist at that commit. */
 function readAtBaseline(relPath: string): string {
