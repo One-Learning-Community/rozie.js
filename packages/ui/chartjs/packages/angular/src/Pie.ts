@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, TemplateRef, ViewContainerRef, ViewEncapsulation, computed, contentChild, contentChildren, effect, inject, input, output, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, NgZone, TemplateRef, ViewContainerRef, ViewEncapsulation, computed, contentChild, contentChildren, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot } from '@rozie/runtime-angular';
 
@@ -51,6 +51,7 @@ interface TooltipCtx {
   `],
 })
 export class Pie {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Chart.js data in its own `{ labels, datasets }` shape. Reconciled **in place** on change — the wrapper mutates `chart.data` and calls `chart.update()` so series tween point-to-point instead of remounting.
    * @example
@@ -122,6 +123,7 @@ export class Pie {
       const tpl = this._tooltipTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-tooltip', 'd3ac8fdc');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -132,6 +134,7 @@ export class Pie {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
   };
   private __rozieDestroyRef = inject(DestroyRef);
@@ -140,7 +143,7 @@ export class Pie {
 
   constructor() {
     ChartJS.register(PieController, ArcElement, Legend, Tooltip, Colors);
-    effect(() => { const __watchVal = (() => this.data())(); untracked(() => ((v: any) => {
+    effect(() => { const __watchVal = (() => this.data())(); untracked(() => this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       const __updateMode = this.updateMode();
       if (!this.instance) return;
       if (this.redraw()) {
@@ -197,31 +200,33 @@ export class Pie {
       live.datasets.length = 0;
       live.datasets.push(...merged);
       this.instance.update(__updateMode);
-    })(__watchVal)); });
-    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => {
+    })(__watchVal))); });
+    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (!this.instance) return;
       this.instance.options = this.buildConfig().options;
       this.instance.update('none');
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.plugins())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => this.recreate())(); }); });
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.plugins())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.recreate())()); }); });
   }
 
   ngAfterViewInit() {
-    this.canvasEl = this.canvasElRef()?.nativeElement;
-    this.instance = new ChartJS(this.canvasEl, this.buildConfig());
-    this.__rozieDestroyRef.onDestroy(() => {
-      const __destroyDelay = this.destroyDelay();
-      this.tooltipDispose?.();
-      this.tooltipEl?.remove();
-      // destroyDelay (vue-chartjs parity): defer destroy() so any exit transition
-      // can finish. The captured `dying` instance is destroyed after the grace;
-      // 0 (default) destroys synchronously.
-      const dying = this.instance;
-      if (__destroyDelay > 0) {
-        setTimeout(() => dying?.destroy(), __destroyDelay);
-      } else {
-        dying?.destroy();
-      }
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.canvasEl = this.canvasElRef()?.nativeElement;
+      this.instance = new ChartJS(this.canvasEl, this.buildConfig());
+      this.__rozieDestroyRef.onDestroy(() => {
+        const __destroyDelay = this.destroyDelay();
+        this.tooltipDispose?.();
+        this.tooltipEl?.remove();
+        // destroyDelay (vue-chartjs parity): defer destroy() so any exit transition
+        // can finish. The captured `dying` instance is destroyed after the grace;
+        // 0 (default) destroys synchronously.
+        const dying = this.instance;
+        if (__destroyDelay > 0) {
+          setTimeout(() => dying?.destroy(), __destroyDelay);
+        } else {
+          dying?.destroy();
+        }
+      });
     });
     this.__rozieDestroyRef.onDestroy(() => {
       for (const view of this._portalViews) view.destroy();
@@ -254,31 +259,31 @@ export class Pie {
     const nearest = chart.getElementsAtEventForMode(e, 'nearest', {
       intersect: true
     }, false);
-    this.click.emit({
+    this.__rozieNgZone.run(() => this.click.emit({
       event: e,
       elements: nearest,
       chart
-    });
+    }));
     const dataset = chart.getElementsAtEventForMode(e, 'dataset', {
       intersect: true
     }, false);
     if (dataset.length) {
-      this.datasetClick.emit({
+      this.__rozieNgZone.run(() => this.datasetClick.emit({
         event: e,
         elements: dataset,
         datasetIndex: dataset[0].datasetIndex,
         chart
-      });
+      }));
     }
   };
   composedOnHover = (e: any, activeEls: any, chart: any) => {
     const userOnHover = this.options()?.onHover;
     if (typeof userOnHover === 'function') userOnHover(e, activeEls, chart);
-    this.hover.emit({
+    this.__rozieNgZone.run(() => this.hover.emit({
       event: e,
       elements: activeEls,
       chart
-    });
+    }));
   };
   // ─── external-HTML tooltip portal slot ─────────────────────────────────────
   // Only active when the consumer fills <slot name="tooltip">. The external

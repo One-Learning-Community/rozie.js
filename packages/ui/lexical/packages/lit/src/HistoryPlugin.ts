@@ -25,7 +25,7 @@ export default class HistoryPlugin extends SignalWatcher(LitElement) {
    * Coalescing window in milliseconds for the history stack — edits landing within `delay` ms of each other collapse into a single undo step. The `registerHistory` delay argument. Lower values make undo more granular; 0 records every keystroke separately.
    */
   @property({ type: Number, reflect: true }) delay: number = 300;
-private __rozieCtxConsumer_rozie_lexical_editor = new ContextConsumer(this, { context: __rozieCtx_rozie_lexical_editor, subscribe: true });
+private __rozieCtxConsumer_rozie_lexical_editor = new ContextConsumer(this, { context: __rozieCtx_rozie_lexical_editor, subscribe: true, callback: () => { this.ctx = this.editorCtx; } });
 private get editorCtx() { return this.__rozieCtxConsumer_rozie_lexical_editor.value; }
 
   private _disconnectCleanups: Array<() => void> = [];

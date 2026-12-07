@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, input, signal, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 @Component({
@@ -29,6 +29,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class PropDefaultCoercion {
+  private __rozieNgZone = inject(NgZone);
   a: import('@angular/core').InputSignal<Record<string, any> | null> = input<Record<string, any> | null>(null);
   b: import('@angular/core').InputSignal<number> = input<number>(0);
   c: import('@angular/core').InputSignal<string> = input<string>('');
@@ -40,13 +41,15 @@ export class PropDefaultCoercion {
   observed = signal<any>(null);
 
   ngAfterViewInit() {
-    this.observed.set({
-      a: this.a(),
-      b: this.b(),
-      c: this.c(),
-      d: this.d(),
-      e: this.e(),
-      f: this.f()
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.observed.set({
+        a: this.a(),
+        b: this.b(),
+        c: this.c(),
+        d: this.d(),
+        e: this.e(),
+        f: this.f()
+      });
     });
   }
 

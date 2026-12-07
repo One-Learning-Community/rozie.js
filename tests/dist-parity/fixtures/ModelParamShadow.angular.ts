@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
 
@@ -28,6 +28,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class ModelParamShadow {
+  private __rozieNgZone = inject(NgZone);
   readonly __rozieModelIn_token: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'token' });
   tokenChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
   token: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_token, this.tokenChange, '', { signal, computed, untracked });
@@ -39,10 +40,10 @@ export class ModelParamShadow {
   // solve(token): param == the model prop name. `$model.token = token` lowers on
   // Vue to `token.value = token` (param shadows the defineModel ref) pre-fix.
   solve = (token: any) => {
-    this.token.set(token), this.__rozieCvaOnChange(token);
-    this.verify.emit({
+    this.__rozieNgZone.run(() => (this.token.set(token), this.__rozieCvaOnChange(token)));
+    this.__rozieNgZone.run(() => this.verify.emit({
       token: this.token()
-    });
+    }));
   };
   // setStatus(status): param == the $data key. `$data.status = status` lowers on
   // Vue to `status.value = status` (param shadows the state ref) pre-fix.
@@ -52,9 +53,9 @@ export class ModelParamShadow {
   // logLabel(label): param == the $computed name. The bare `label` read lowers on
   // Vue to `label.value` (reads the computed ref, not the param) pre-fix.
   logLabel = (label: any) => {
-    this.verify.emit({
+    this.__rozieNgZone.run(() => this.verify.emit({
       token: label
-    });
+    }));
   };
 
   private __rozieCvaOnChange: (v: string) => void = () => {};

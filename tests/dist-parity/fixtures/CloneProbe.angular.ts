@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 @Component({
@@ -22,6 +22,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class CloneProbe {
+  private __rozieNgZone = inject(NgZone);
   state = signal({
     count: 0,
     created: new Date(0)
@@ -29,7 +30,9 @@ export class CloneProbe {
   cloned = signal<any>(null);
 
   ngAfterViewInit() {
-    this.cloned.set(structuredClone(this.state()));
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.cloned.set(structuredClone(this.state()));
+    });
   }
 
   private __rozieDestroyRef = inject(DestroyRef);

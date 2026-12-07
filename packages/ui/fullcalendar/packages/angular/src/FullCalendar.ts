@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, Renderer2, TemplateRef, ViewContainerRef, ViewEncapsulation, computed, contentChild, contentChildren, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, NgZone, Renderer2, TemplateRef, ViewContainerRef, ViewEncapsulation, computed, contentChild, contentChildren, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, rozieModel } from '@rozie/runtime-angular';
 
@@ -165,6 +165,7 @@ interface NoEventsContentCtx {
   `],
 })
 export class FullCalendar {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The event objects rendered on the calendar. Each event is normalized: a missing `title` renders as an empty title (the wrapper never invents one from the event id; an untitled event gets an `aria-label` so it still has an accessible name), and a missing `color` inherits `defaultColor`. Runtime-updatable — changing the array replaces only the events this prop supplied; events from `options.eventSources` or added through the `addEvent` verb are kept.
    */
@@ -277,6 +278,7 @@ export class FullCalendar {
       const tpl = this._eventTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-event', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -287,11 +289,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     dayCell: (container: HTMLElement, scope: { arg: DayCellContentArg }): (() => void) => {
       const tpl = this._dayCellTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-dayCell', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -302,11 +306,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     dayHeader: (container: HTMLElement, scope: { arg: DayHeaderContentArg }): (() => void) => {
       const tpl = this._dayHeaderTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-dayHeader', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -317,11 +323,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     slotLabel: (container: HTMLElement, scope: { arg: SlotLabelContentArg }): (() => void) => {
       const tpl = this._slotLabelTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-slotLabel', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -332,11 +340,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     weekNumber: (container: HTMLElement, scope: { arg: WeekNumberContentArg }): (() => void) => {
       const tpl = this._weekNumberTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-weekNumber', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -347,11 +357,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     nowIndicatorContent: (container: HTMLElement, scope: { arg: NowIndicatorContentArg }): (() => void) => {
       const tpl = this._nowIndicatorContentTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-nowIndicatorContent', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -362,11 +374,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     moreLink: (container: HTMLElement, scope: { arg: MoreLinkContentArg }): (() => void) => {
       const tpl = this._moreLinkTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-moreLink', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -377,11 +391,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     allDayContent: (container: HTMLElement, scope: { arg: AllDayContentArg }): (() => void) => {
       const tpl = this._allDayContentTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-allDayContent', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -392,11 +408,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     slotLaneContent: (container: HTMLElement, scope: { arg: SlotLaneContentArg }): (() => void) => {
       const tpl = this._slotLaneContentTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-slotLaneContent', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -407,11 +425,13 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     noEventsContent: (container: HTMLElement, scope: { arg: FullCalendarNoEventsContentArg }): (() => void) => {
       const tpl = this._noEventsContentTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-noEventsContent', '5589629a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -422,6 +442,7 @@ export class FullCalendar {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
   };
   private __rozieDestroyRef = inject(DestroyRef);
@@ -439,31 +460,31 @@ export class FullCalendar {
   private __rozieWatchInitial_11 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.events())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((v: any) => {
+    effect(() => { const __watchVal = (() => this.events())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance) return;
       this.eventsSource?.remove();
       this.eventsSource = this.instance.addEventSource((v ?? []).map(this.normalizeEvent));
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.view())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.view())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance || !v) return;
       if (v === this.instance.view.type) return;
       this.suppressViewSync = true;
       this.instance.changeView(v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.weekends())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } ((v: any) => this.instance?.setOption('weekends', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.editable())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } ((v: any) => this.instance?.setOption('editable', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.selectable())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } ((v: any) => this.instance?.setOption('selectable', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.height())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } ((v: any) => this.instance?.setOption('height', this.normalizeHeight(v)))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.locale())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } ((v: any) => this.instance?.setOption('locale', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.firstDay())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.weekends())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.setOption('weekends', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.editable())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.setOption('editable', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.selectable())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.setOption('selectable', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.height())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.setOption('height', this.normalizeHeight(v)))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.locale())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.setOption('locale', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.firstDay())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance || typeof v !== 'number') return;
       this.curatedKeys.add('firstDay');
       this.instance.setOption('firstDay', v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.slotDuration())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } ((v: any) => this.instance?.setOption('slotDuration', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.nowIndicator())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } ((v: any) => this.instance?.setOption('nowIndicator', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.headerToolbar())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } ((v: any) => this.instance?.setOption('headerToolbar', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.slotDuration())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.setOption('slotDuration', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.nowIndicator())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.setOption('nowIndicator', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.headerToolbar())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.setOption('headerToolbar', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance || !v) return;
       for (const k in v) {
         if (this.curatedKeys.has(k)) continue;
@@ -471,338 +492,340 @@ export class FullCalendar {
         this.appliedOptions.set(k, v[k]);
         this.instance.setOption(k, v[k]);
       }
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    const __options = this.options();
-    const __firstDay = this.firstDay();
-    // The curated config — every key the wrapper owns. The `:options`
-    // passthrough below fills only the gaps (curated keys always win).
-    //
-    // EXCEPTION — `plugins` is the one curated key that AUGMENTS rather than
-    // overrides: instead of clobbering a consumer-supplied `:options.plugins`,
-    // it MERGES the always-on baked-in defaults (dayGrid + timeGrid +
-    // interaction) with any consumer-added plugins. This makes the wrapper
-    // consumer-extensible (opt-in) — a consumer can engage list/rrule/premium/
-    // etc. via `:options="{ plugins: [listPlugin] }"` with NO bundle cost and NO
-    // per-plugin wrapper code. FullCalendar dedupes plugins by identity, so a
-    // consumer re-passing a default is harmless.
-    // A null-let (typeNeutralize → `any` in every leaf): keys are added below
-    // (`firstDay`, the filled *Content slots), which a strict object-literal type
-    // would reject (TS2339).
-    let curated: any = null;
-    curated = {
-      plugins: [...this.PLUGINS, ...(__options?.plugins ?? [])],
-      initialView: this.view(),
-      weekends: this.weekends(),
-      editable: this.editable(),
-      selectable: this.selectable(),
-      height: this.normalizeHeight(this.height()),
-      locale: this.locale(),
-      slotDuration: this.slotDuration(),
-      nowIndicator: this.nowIndicator(),
-      // D-02: a consumer-passed headerToolbar fully REPLACES the built-in
-      // toolbar; the built-in default lives in the `headerToolbar` prop default.
-      headerToolbar: this.headerToolbar(),
-      eventClick: (info: any) => {
-        this.eventClick.emit({
-          event: this.eventRef(info.event),
-          jsEvent: info.jsEvent,
-          el: info.el
-        });
-      },
-      dateClick: (info: any) => {
-        this.dateClick.emit({
-          date: info.date,
-          dateStr: info.dateStr,
-          allDay: info.allDay,
-          dayEl: info.dayEl,
-          jsEvent: info.jsEvent
-        });
-      },
-      eventDrop: (info: any) => {
-        this.eventDrop.emit({
-          event: this.eventRef(info.event),
-          oldEvent: this.eventRef(info.oldEvent),
-          delta: info.delta,
-          revert: info.revert
-        });
-      },
-      select: (info: any) => {
-        this.select.emit({
-          start: info.start,
-          end: info.end,
-          startStr: info.startStr,
-          endStr: info.endStr,
-          allDay: info.allDay
-        });
-      },
-      eventResize: (info: any) => {
-        this.eventResize.emit({
-          event: this.eventRef(info.event),
-          oldEvent: this.eventRef(info.oldEvent),
-          startDelta: info.startDelta,
-          endDelta: info.endDelta,
-          revert: info.revert
-        });
-      },
-      datesSet: (info: any) => {
-        this.datesSet.emit({
-          start: info.start,
-          end: info.end,
-          view: info.view.type
-        });
-      },
-      eventMouseEnter: (info: any) => {
-        this.eventMouseEnter.emit({
-          event: this.eventRef(info.event),
-          jsEvent: info.jsEvent,
-          el: info.el
-        });
-      },
-      eventMouseLeave: (info: any) => {
-        this.eventMouseLeave.emit({
-          event: this.eventRef(info.event),
-          jsEvent: info.jsEvent,
-          el: info.el
-        });
-      },
-      unselect: (info: any) => {
-        this.unselect.emit({
-          jsEvent: info.jsEvent
-        });
-      },
-      loading: (isLoading: any) => {
-        // FullCalendar's `loading` callback receives a bare boolean (not an info
-        // object) — normalize to the structured `{ isLoading }` payload shape.
-        this.loading.emit({
-          isLoading
-        });
-      },
-      eventsSet: (events: any) => {
-        // `eventsSet` receives the array of current EventApi objects — map each to
-        // the normalized floor shape for persistence/sync consumers.
-        this.eventsSet.emit({
-          events: events.map(this.eventRef)
-        });
-      },
-      viewDidMount: (info: any) => {
-        // viewDidMount fires both on initial mount AND on changeView calls.
-        // Same round-trip guard pattern as Flatpickr / LeafletMap.
-        if (this.suppressViewSync) {
-          this.suppressViewSync = false;
-          return;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const __options = this.options();
+      const __firstDay = this.firstDay();
+      // The curated config — every key the wrapper owns. The `:options`
+      // passthrough below fills only the gaps (curated keys always win).
+      //
+      // EXCEPTION — `plugins` is the one curated key that AUGMENTS rather than
+      // overrides: instead of clobbering a consumer-supplied `:options.plugins`,
+      // it MERGES the always-on baked-in defaults (dayGrid + timeGrid +
+      // interaction) with any consumer-added plugins. This makes the wrapper
+      // consumer-extensible (opt-in) — a consumer can engage list/rrule/premium/
+      // etc. via `:options="{ plugins: [listPlugin] }"` with NO bundle cost and NO
+      // per-plugin wrapper code. FullCalendar dedupes plugins by identity, so a
+      // consumer re-passing a default is harmless.
+      // A null-let (typeNeutralize → `any` in every leaf): keys are added below
+      // (`firstDay`, the filled *Content slots), which a strict object-literal type
+      // would reject (TS2339).
+      let curated: any = null;
+      curated = {
+        plugins: [...this.PLUGINS, ...(__options?.plugins ?? [])],
+        initialView: this.view(),
+        weekends: this.weekends(),
+        editable: this.editable(),
+        selectable: this.selectable(),
+        height: this.normalizeHeight(this.height()),
+        locale: this.locale(),
+        slotDuration: this.slotDuration(),
+        nowIndicator: this.nowIndicator(),
+        // D-02: a consumer-passed headerToolbar fully REPLACES the built-in
+        // toolbar; the built-in default lives in the `headerToolbar` prop default.
+        headerToolbar: this.headerToolbar(),
+        eventClick: (info: any) => {
+          this.__rozieNgZone.run(() => this.eventClick.emit({
+            event: this.eventRef(info.event),
+            jsEvent: info.jsEvent,
+            el: info.el
+          }));
+        },
+        dateClick: (info: any) => {
+          this.__rozieNgZone.run(() => this.dateClick.emit({
+            date: info.date,
+            dateStr: info.dateStr,
+            allDay: info.allDay,
+            dayEl: info.dayEl,
+            jsEvent: info.jsEvent
+          }));
+        },
+        eventDrop: (info: any) => {
+          this.__rozieNgZone.run(() => this.eventDrop.emit({
+            event: this.eventRef(info.event),
+            oldEvent: this.eventRef(info.oldEvent),
+            delta: info.delta,
+            revert: info.revert
+          }));
+        },
+        select: (info: any) => {
+          this.__rozieNgZone.run(() => this.select.emit({
+            start: info.start,
+            end: info.end,
+            startStr: info.startStr,
+            endStr: info.endStr,
+            allDay: info.allDay
+          }));
+        },
+        eventResize: (info: any) => {
+          this.__rozieNgZone.run(() => this.eventResize.emit({
+            event: this.eventRef(info.event),
+            oldEvent: this.eventRef(info.oldEvent),
+            startDelta: info.startDelta,
+            endDelta: info.endDelta,
+            revert: info.revert
+          }));
+        },
+        datesSet: (info: any) => {
+          this.__rozieNgZone.run(() => this.datesSet.emit({
+            start: info.start,
+            end: info.end,
+            view: info.view.type
+          }));
+        },
+        eventMouseEnter: (info: any) => {
+          this.__rozieNgZone.run(() => this.eventMouseEnter.emit({
+            event: this.eventRef(info.event),
+            jsEvent: info.jsEvent,
+            el: info.el
+          }));
+        },
+        eventMouseLeave: (info: any) => {
+          this.__rozieNgZone.run(() => this.eventMouseLeave.emit({
+            event: this.eventRef(info.event),
+            jsEvent: info.jsEvent,
+            el: info.el
+          }));
+        },
+        unselect: (info: any) => {
+          this.__rozieNgZone.run(() => this.unselect.emit({
+            jsEvent: info.jsEvent
+          }));
+        },
+        loading: (isLoading: any) => {
+          // FullCalendar's `loading` callback receives a bare boolean (not an info
+          // object) — normalize to the structured `{ isLoading }` payload shape.
+          this.__rozieNgZone.run(() => this.loading.emit({
+            isLoading
+          }));
+        },
+        eventsSet: (events: any) => {
+          // `eventsSet` receives the array of current EventApi objects — map each to
+          // the normalized floor shape for persistence/sync consumers.
+          this.__rozieNgZone.run(() => this.eventsSet.emit({
+            events: events.map(this.eventRef)
+          }));
+        },
+        viewDidMount: (info: any) => {
+          // viewDidMount fires both on initial mount AND on changeView calls.
+          // Same round-trip guard pattern as Flatpickr / LeafletMap.
+          if (this.suppressViewSync) {
+            this.suppressViewSync = false;
+            return;
+          }
+          if (info.view.type !== this.view()) this.__rozieNgZone.run(() => this.view.set(info.view.type));
+        },
+        eventDidMount: (info: any) => {
+          // Every event is focusable (the wrapper always handles eventClick), so an
+          // untitled one needs an accessible name. A consumer's own
+          // `options.eventDidMount` still runs, read live so updates apply.
+          if (!info.event.title && info.el && !info.el.hasAttribute('aria-label')) {
+            info.el.setAttribute('aria-label', info.timeText ? `Untitled event, ${info.timeText}` : 'Untitled event');
+          }
+          const own = __options?.eventDidMount;
+          if (typeof own === 'function') own(info);
         }
-        if (info.view.type !== this.view()) this.view.set(info.view.type);
-      },
-      eventDidMount: (info: any) => {
-        // Every event is focusable (the wrapper always handles eventClick), so an
-        // untitled one needs an accessible name. A consumer's own
-        // `options.eventDidMount` still runs, read live so updates apply.
-        if (!info.event.title && info.el && !info.el.hasAttribute('aria-label')) {
-          info.el.setAttribute('aria-label', info.timeText ? `Untitled event, ${info.timeText}` : 'Untitled event');
-        }
-        const own = __options?.eventDidMount;
-        if (typeof own === 'function') own(info);
+      };
+      // Unset (null) keeps the locale's own first day. Never pass the key empty:
+      // FullCalendar's Number refiner would turn `undefined` into NaN.
+      // Unset (null) keeps the locale's own first day. Never pass the key empty:
+      // FullCalendar's Number refiner would turn `undefined` into NaN.
+      if (typeof __firstDay === 'number') curated.firstDay = __firstDay;
+
+      // Portal-slot primitive (Spike 003) — when a consumer supplies an `event`
+      // slot, route every cell render through it. The portal helper mounts the
+      // consumer's framework-native fragment (React JSX, Vue VNodes, Svelte
+      // Snippet, etc.) into a DOM container that FullCalendar owns; the dispose
+      // handle is returned to FullCalendar so it cleans up the mounted tree when
+      // the cell is removed. Consumers that don't fill the slot get FullCalendar's
+      // default rendering (title text) — guarded by `$slots.event`.
+      // Portal-slot primitive (Spike 003) — when a consumer supplies an `event`
+      // slot, route every cell render through it. The portal helper mounts the
+      // consumer's framework-native fragment (React JSX, Vue VNodes, Svelte
+      // Snippet, etc.) into a DOM container that FullCalendar owns; the dispose
+      // handle is returned to FullCalendar so it cleans up the mounted tree when
+      // the cell is removed. Consumers that don't fill the slot get FullCalendar's
+      // default rendering (title text) — guarded by `$slots.event`.
+      if ((this.eventTpl ?? this.__rozieFillMap()['event'] ?? this.templates()?.['event'])) {
+        curated.eventContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.event(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
       }
-    };
-    // Unset (null) keeps the locale's own first day. Never pass the key empty:
-    // FullCalendar's Number refiner would turn `undefined` into NaN.
-    // Unset (null) keeps the locale's own first day. Never pass the key empty:
-    // FullCalendar's Number refiner would turn `undefined` into NaN.
-    if (typeof __firstDay === 'number') curated.firstDay = __firstDay;
+      // The 9 remaining *Content portal-slots — wired identically to `event`, one
+      // per FullCalendar per-cell content hook. Each guarded by its own slot so
+      // unfilled slots keep FullCalendar's default rendering (or an
+      // `options.*Content` passthrough). (10 portal-slots total counting `event`
+      // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
+      // hooks, and noEventsContent is the list-view "no events" hook — inert
+      // unless the consumer engages @fullcalendar/list via :options.plugins.)
+      //
+      // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
+      // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
+      // `nowIndicator` PROP — a slot name that equals a declared prop name is now a
+      // hard compile error (ROZ127 SLOT_PROP_NAME_COLLISION), because Svelte 5
+      // unifies snippets and props into one `$props` namespace.
+      // The 9 remaining *Content portal-slots — wired identically to `event`, one
+      // per FullCalendar per-cell content hook. Each guarded by its own slot so
+      // unfilled slots keep FullCalendar's default rendering (or an
+      // `options.*Content` passthrough). (10 portal-slots total counting `event`
+      // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
+      // hooks, and noEventsContent is the list-view "no events" hook — inert
+      // unless the consumer engages @fullcalendar/list via :options.plugins.)
+      //
+      // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
+      // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
+      // `nowIndicator` PROP — a slot name that equals a declared prop name is now a
+      // hard compile error (ROZ127 SLOT_PROP_NAME_COLLISION), because Svelte 5
+      // unifies snippets and props into one `$props` namespace.
+      if ((this.dayCellTpl ?? this.__rozieFillMap()['dayCell'] ?? this.templates()?.['dayCell'])) {
+        curated.dayCellContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.dayCell(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
+      if ((this.dayHeaderTpl ?? this.__rozieFillMap()['dayHeader'] ?? this.templates()?.['dayHeader'])) {
+        curated.dayHeaderContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.dayHeader(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
+      if ((this.slotLabelTpl ?? this.__rozieFillMap()['slotLabel'] ?? this.templates()?.['slotLabel'])) {
+        curated.slotLabelContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.slotLabel(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
+      if ((this.weekNumberTpl ?? this.__rozieFillMap()['weekNumber'] ?? this.templates()?.['weekNumber'])) {
+        curated.weekNumberContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.weekNumber(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
+      if ((this.nowIndicatorContentTpl ?? this.__rozieFillMap()['nowIndicatorContent'] ?? this.templates()?.['nowIndicatorContent'])) {
+        curated.nowIndicatorContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.nowIndicatorContent(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
+      if ((this.moreLinkTpl ?? this.__rozieFillMap()['moreLink'] ?? this.templates()?.['moreLink'])) {
+        curated.moreLinkContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.moreLink(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
+      if ((this.allDayContentTpl ?? this.__rozieFillMap()['allDayContent'] ?? this.templates()?.['allDayContent'])) {
+        curated.allDayContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.allDayContent(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
+      if ((this.slotLaneContentTpl ?? this.__rozieFillMap()['slotLaneContent'] ?? this.templates()?.['slotLaneContent'])) {
+        curated.slotLaneContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.slotLaneContent(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
+      // noEventsContent — the list-view "no events to display" hook. Pre-declared
+      // and wired like the other 9 *Content slots, but INERT unless the consumer
+      // (a) engages @fullcalendar/list via the now-merged :options.plugins AND
+      // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
+      // the bundled-only plugin set there is no list view, so this hook never fires
+      // — by design, documented, zero bundle cost.
+      // noEventsContent — the list-view "no events to display" hook. Pre-declared
+      // and wired like the other 9 *Content slots, but INERT unless the consumer
+      // (a) engages @fullcalendar/list via the now-merged :options.plugins AND
+      // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
+      // the bundled-only plugin set there is no list view, so this hook never fires
+      // — by design, documented, zero bundle cost.
+      if ((this.noEventsContentTpl ?? this.__rozieFillMap()['noEventsContent'] ?? this.templates()?.['noEventsContent'])) {
+        curated.noEventsContent = (arg: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.noEventsContent(node, {
+            arg
+          });
+          return {
+            domNodes: [node],
+            dispose
+          };
+        };
+      }
 
-    // Portal-slot primitive (Spike 003) — when a consumer supplies an `event`
-    // slot, route every cell render through it. The portal helper mounts the
-    // consumer's framework-native fragment (React JSX, Vue VNodes, Svelte
-    // Snippet, etc.) into a DOM container that FullCalendar owns; the dispose
-    // handle is returned to FullCalendar so it cleans up the mounted tree when
-    // the cell is removed. Consumers that don't fill the slot get FullCalendar's
-    // default rendering (title text) — guarded by `$slots.event`.
-    // Portal-slot primitive (Spike 003) — when a consumer supplies an `event`
-    // slot, route every cell render through it. The portal helper mounts the
-    // consumer's framework-native fragment (React JSX, Vue VNodes, Svelte
-    // Snippet, etc.) into a DOM container that FullCalendar owns; the dispose
-    // handle is returned to FullCalendar so it cleans up the mounted tree when
-    // the cell is removed. Consumers that don't fill the slot get FullCalendar's
-    // default rendering (title text) — guarded by `$slots.event`.
-    if ((this.eventTpl ?? this.__rozieFillMap()['event'] ?? this.templates()?.['event'])) {
-      curated.eventContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.event(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    // The 9 remaining *Content portal-slots — wired identically to `event`, one
-    // per FullCalendar per-cell content hook. Each guarded by its own slot so
-    // unfilled slots keep FullCalendar's default rendering (or an
-    // `options.*Content` passthrough). (10 portal-slots total counting `event`
-    // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
-    // hooks, and noEventsContent is the list-view "no events" hook — inert
-    // unless the consumer engages @fullcalendar/list via :options.plugins.)
-    //
-    // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
-    // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
-    // `nowIndicator` PROP — a slot name that equals a declared prop name is now a
-    // hard compile error (ROZ127 SLOT_PROP_NAME_COLLISION), because Svelte 5
-    // unifies snippets and props into one `$props` namespace.
-    // The 9 remaining *Content portal-slots — wired identically to `event`, one
-    // per FullCalendar per-cell content hook. Each guarded by its own slot so
-    // unfilled slots keep FullCalendar's default rendering (or an
-    // `options.*Content` passthrough). (10 portal-slots total counting `event`
-    // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
-    // hooks, and noEventsContent is the list-view "no events" hook — inert
-    // unless the consumer engages @fullcalendar/list via :options.plugins.)
-    //
-    // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
-    // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
-    // `nowIndicator` PROP — a slot name that equals a declared prop name is now a
-    // hard compile error (ROZ127 SLOT_PROP_NAME_COLLISION), because Svelte 5
-    // unifies snippets and props into one `$props` namespace.
-    if ((this.dayCellTpl ?? this.__rozieFillMap()['dayCell'] ?? this.templates()?.['dayCell'])) {
-      curated.dayCellContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.dayCell(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    if ((this.dayHeaderTpl ?? this.__rozieFillMap()['dayHeader'] ?? this.templates()?.['dayHeader'])) {
-      curated.dayHeaderContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.dayHeader(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    if ((this.slotLabelTpl ?? this.__rozieFillMap()['slotLabel'] ?? this.templates()?.['slotLabel'])) {
-      curated.slotLabelContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.slotLabel(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    if ((this.weekNumberTpl ?? this.__rozieFillMap()['weekNumber'] ?? this.templates()?.['weekNumber'])) {
-      curated.weekNumberContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.weekNumber(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    if ((this.nowIndicatorContentTpl ?? this.__rozieFillMap()['nowIndicatorContent'] ?? this.templates()?.['nowIndicatorContent'])) {
-      curated.nowIndicatorContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.nowIndicatorContent(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    if ((this.moreLinkTpl ?? this.__rozieFillMap()['moreLink'] ?? this.templates()?.['moreLink'])) {
-      curated.moreLinkContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.moreLink(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    if ((this.allDayContentTpl ?? this.__rozieFillMap()['allDayContent'] ?? this.templates()?.['allDayContent'])) {
-      curated.allDayContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.allDayContent(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    if ((this.slotLaneContentTpl ?? this.__rozieFillMap()['slotLaneContent'] ?? this.templates()?.['slotLaneContent'])) {
-      curated.slotLaneContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.slotLaneContent(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-    // noEventsContent — the list-view "no events to display" hook. Pre-declared
-    // and wired like the other 9 *Content slots, but INERT unless the consumer
-    // (a) engages @fullcalendar/list via the now-merged :options.plugins AND
-    // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
-    // the bundled-only plugin set there is no list view, so this hook never fires
-    // — by design, documented, zero bundle cost.
-    // noEventsContent — the list-view "no events to display" hook. Pre-declared
-    // and wired like the other 9 *Content slots, but INERT unless the consumer
-    // (a) engages @fullcalendar/list via the now-merged :options.plugins AND
-    // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
-    // the bundled-only plugin set there is no list view, so this hook never fires
-    // — by design, documented, zero bundle cost.
-    if ((this.noEventsContentTpl ?? this.__rozieFillMap()['noEventsContent'] ?? this.templates()?.['noEventsContent'])) {
-      curated.noEventsContent = (arg: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.noEventsContent(node, {
-          arg
-        });
-        return {
-          domNodes: [node],
-          dispose
-        };
-      };
-    }
-
-    // `events` is curated too: the prop owns its own event source (below), so an
-    // `options.events` is ignored, exactly as before.
-    // `events` is curated too: the prop owns its own event source (below), so an
-    // `options.events` is ignored, exactly as before.
-    this.curatedKeys = new Set([...Object.keys(curated), 'events']);
-    const passthrough = Object.fromEntries(Object.entries(__options ?? {}).filter(([k]: any) => !this.curatedKeys.has(k)));
-    this.appliedOptions = new Map(Object.entries(passthrough));
-    this.instance = new Calendar(this.__rozieRoot()!.nativeElement, {
-      ...passthrough,
-      ...curated
-    });
-    this.eventsSource = this.instance.addEventSource(this.events().map(this.normalizeEvent));
-    this.instance.render();
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.instance?.destroy();
-      this.instance = null;
-      this.eventsSource = null;
+      // `events` is curated too: the prop owns its own event source (below), so an
+      // `options.events` is ignored, exactly as before.
+      // `events` is curated too: the prop owns its own event source (below), so an
+      // `options.events` is ignored, exactly as before.
+      this.curatedKeys = new Set([...Object.keys(curated), 'events']);
+      const passthrough = Object.fromEntries(Object.entries(__options ?? {}).filter(([k]: any) => !this.curatedKeys.has(k)));
+      this.appliedOptions = new Map(Object.entries(passthrough));
+      this.instance = new Calendar(this.__rozieRoot()!.nativeElement, {
+        ...passthrough,
+        ...curated
+      });
+      this.eventsSource = this.instance.addEventSource(this.events().map(this.normalizeEvent));
+      this.instance.render();
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.instance?.destroy();
+        this.instance = null;
+        this.eventsSource = null;
+      });
     });
     this.__rozieDestroyRef.onDestroy(() => {
       for (const view of this._portalViews) view.destroy();

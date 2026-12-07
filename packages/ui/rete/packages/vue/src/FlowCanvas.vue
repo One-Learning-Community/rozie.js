@@ -167,8 +167,8 @@ defineSlots<{
 
 const slots = useSlots();
 
-const typeReg = ref({});
-const portReg = ref({});
+const typeReg = ref<Record<string, any>>({});
+const portReg = ref<Record<string, any>>({});
 
 const canvasElRef = ref<HTMLElement>();
 const minimapElRef = ref<HTMLElement>();

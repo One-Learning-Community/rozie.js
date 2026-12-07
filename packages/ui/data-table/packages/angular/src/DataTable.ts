@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, rozieAttr as __rozieAttr, rozieClass as __rozieClass, rozieDisplay as __rozieDisplay, rozieModel, rozieToken } from '@rozie/runtime-angular';
 
@@ -1477,6 +1477,7 @@ interface EditorCtx {
   ],
 })
 export class DataTable {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The row data — `model: true`, so a committed cell/row edit writes a **fresh** array back through the two-way `data` binding; a one-way `:data` stays uncontrolled (edits are kept internally). On React and Solid the uncontrolled form is `defaultData` with no `data` prop. A stable reference per Rozie's setup-once model — fed directly into table-core (never map/cloned in the watcher).
    * @example
@@ -1675,11 +1676,11 @@ export class DataTable {
     pageIndex: 0,
     pageSize: 10
   });
-  rowSelectionDefault = signal({});
-  expandedDefault = signal({});
+  rowSelectionDefault = signal<Record<string, any>>({});
+  expandedDefault = signal<Record<string, any>>({});
   groupingDefault = signal<any[]>([]);
-  columnVisibilityDefault = signal({});
-  columnSizingDefault = signal({});
+  columnVisibilityDefault = signal<Record<string, any>>({});
+  columnSizingDefault = signal<Record<string, any>>({});
   columnOrderDefault = signal<any[]>([]);
   columnPinningDefault = signal({
     start: [],
@@ -1693,7 +1694,7 @@ export class DataTable {
     isResizingColumn: false,
     columnSizingStart: []
   });
-  colReg = signal({});
+  colReg = signal<Record<string, any>>({});
   rows = signal<any[]>([]);
   headerGroups = signal<any[]>([]);
   rowModelVer = signal(0);
@@ -1710,7 +1711,7 @@ export class DataTable {
   editVer = signal(0);
   editFocusColId = signal<any>(null);
   editingRowIndex = signal<any>(null);
-  rowDraft = signal({});
+  rowDraft = signal<Record<string, any>>({});
   rangeAnchor = signal<any>(null);
   rangeFocus = signal<any>(null);
   pasteAnnounce = signal('');
@@ -1810,8 +1811,8 @@ export class DataTable {
         seen.add(k);
       }
     });
-    effect(() => { const __watchVal = (() => this.windowVer())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => this.emitVisibleRangeIfChanged())(); }); });
-    effect(() => { const __watchVal = (() => this.rowModelVer())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => this.consumePendingEditOpen())(); }); });
+    effect(() => { const __watchVal = (() => this.windowVer())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.emitVisibleRangeIfChanged())()); }); });
+    effect(() => { const __watchVal = (() => this.rowModelVer())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.consumePendingEditOpen())()); }); });
     effect(() => { const __watchVal = (() => [this.sorting(), this.globalFilter(), this.columnFilters(), this.pagination(),
     // Server-side page-count sources (#2): re-feed when the consumer's rowCount/pageCount
     // changes at runtime (e.g. a server response updates the total) so getPageCount() and the
@@ -1830,7 +1831,7 @@ export class DataTable {
     // columnDefs()/tableColumns() build the UNION of both, and reFeed re-passes columns.
     // (Consumers memoize the array as with $props.data/$props.sorting; the uncontrolled
     // <Column>-children path leaves $props.columns undefined — a stable no-op getter.)
-    this.columns(), this.colReg()])(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => {
+    this.columns(), this.colReg()])(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       // Seed BEFORE the re-feed so the pinning this call may write is part of the state object
       // table-core receives on this same tick (rather than landing a frame late and re-ordering
       // getVisibleCells() a render after the columns appear). One-shot and self-latching — see
@@ -1839,11 +1840,11 @@ export class DataTable {
       this.seedColumnPinning();
       this.reFeed();
       this.maybeClearHistoryOnExternalSwap();
-    })(); }); });
-    effect(() => { const __watchVal = (() => [this.sorting(), this.columnFilters(), this.globalFilter(), this.sortingDefault(), this.columnFiltersDefault(), this.globalFilterDefault()])(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => [this.sorting(), this.columnFilters(), this.globalFilter(), this.sortingDefault(), this.columnFiltersDefault(), this.globalFilterDefault()])(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       const msg = this.buildSortFilterAnnounce();
       if (msg) this.liveAnnounce.set(msg);
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterContentInit() {
@@ -1856,497 +1857,499 @@ export class DataTable {
   }
 
   ngAfterViewInit() {
-    const __data = this.data();
-    const __getSubRows = this.getSubRows();
-    const __manual = this.manual();
-    // Seed the uncontrolled `data` fallback (Phase 51 req-4) from the initial prop so an
-    // edit committed BEFORE the consumer ever pushes new rows (or when the consumer passes
-    // a one-way `:data`) has a base array to whole-array-replace. currentData() then sources
-    // the bound prop when controlled, this fallback otherwise.
-    this.dataDefault.set(__data || []);
-    // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE constructTable
-    // reads currentState() below, so the first row model table-core builds is already correctly
-    // ordered (getVisibleCells() returns [start-pinned, center, end-pinned]) rather than
-    // re-ordering a render later. Covers the `:columns` config-array form, which is available
-    // now; `<Column>` children register during mount and are covered by the re-feed watch's own
-    // call. One-shot and self-latching — see seedColumnPinning() in stateAssembly.rzts.
-    // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE constructTable
-    // reads currentState() below, so the first row model table-core builds is already correctly
-    // ordered (getVisibleCells() returns [start-pinned, center, end-pinned]) rather than
-    // re-ordering a render later. Covers the `:columns` config-array form, which is available
-    // now; `<Column>` children register during mount and are covered by the re-feed watch's own
-    // call. One-shot and self-latching — see seedColumnPinning() in stateAssembly.rzts.
-    this.seedColumnPinning();
-    // Build the table instance HERE so the closures below capture the live `table`.
-    // Build the table instance HERE so the closures below capture the live `table`.
-    const cols0 = this.tableColumns();
-    this.lastColumnSig = this.columnSetSignature(cols0);
-    this.accessorChanged(cols0);
-    this.rulesChanged(null);
-    this.table = constructTable({
-      // The feature set (helpers/tableFeatures.ts): every feature DataTable uses, the row models
-      // — the held filtered/sorted wrappers among them, ALWAYS (see holdCtrl's declaration) — and
-      // the filter / sort / aggregation registries. Built per instance (the held wrappers close
-      // over this instance's hold controller).
-      features: buildTableFeatures({
-        filtered: this.heldFilteredRowModel,
-        sorted: this.heldSortedRowModel
-      }),
-      // Plain value (NOT a `get data()` getter): an object-literal getter rebinds
-      // `this` to the options object, and the Angular/Lit emitters resolve $props via
-      // `this.data` — so `get data() { return $props.data }` lowers to `this.data`
-      // re-entering the getter → infinite recursion (max call stack). `data` is re-fed
-      // on every change by the watch's setOptions below, exactly like columns/state, so
-      // the getter bought nothing. Snapshot the initial data here; setOptions owns updates.
-      // currentData() = the bound prop when controlled, else the uncontrolled $data.dataDefault
-      // (Phase 51 req-4 — so a committed edit's writeData re-feed is observed either way).
-      data: this.feedData(),
-      columns: cols0,
-      state: this.currentState(),
-      // Expandable rows (phase 50, D-04): the expanded row model is registered UNCONDITIONALLY
-      // (mirrors the other models) — inert when `expanded` is empty + no getSubRows
-      // (byte-identical-off, req-10). getSubRows is the TABLE-level child accessor (NOT a
-      // ColumnDef field). getRowCanExpand makes EVERY row expandable for the #detail seam
-      // (no subRows to gate on); when getSubRows IS supplied, leave it undefined so the
-      // default `!!subRows.length` rule applies (only parents with children expand).
-      getSubRows: (__getSubRows || undefined) as any,
-      // Row identity (quick 260925-rew) — see rowIdOption(). Re-passed on re-feed like the
-      // other row-model fns.
-      getRowId: this.rowIdOption(),
-      getRowCanExpand: this.expandable() === true && __getSubRows == null ? (row: any) => !this.rowIsLazyPlaceholder(row) : undefined,
-      onExpandedChange: this.onExpandedChangeCb,
-      // Grouping auto-expand (phase 50 req-4): table-core's autoResetExpanded defaults TRUE, so a
-      // POST-MOUNT setGrouping (the consumer #groupBar / applyGrouping verb) auto-fires
-      // onExpandedChange({}) to reset the expanded set. That spurious reset funnels through
-      // writeExpanded and would LATCH expandedTouched=true — defeating the grouping auto-expand
-      // default (currentState().expanded would fall back to {} → nested group subtrees collapsed).
-      // Disabling it makes post-mount grouping behave like initial grouping (subtrees auto-expanded
-      // until the FIRST real user toggle). Inert for the plain/expand-only table (no grouping/sort/
-      // filter mutation triggers an auto-reset there); explicit expandAll/collapseAll/toggle verbs
-      // are unaffected (they fire regardless of this flag).
-      autoResetExpanded: false,
-      // Grouping (phase 50 reqs 4-7, D-04/D-05): the grouped row model is registered
-      // UNCONDITIONALLY (mirrors the expand model) — inert when `grouping` is empty
-      // (byte-identical-off, req-10). When `grouping` is a non-empty ordered key list,
-      // table-core FLATTENS group-header rows (carrying getIsGrouped()/subRows) and their
-      // members into getRowModel().rows, so they ride the SAME D-04 <template r-for> seam (no
-      // nested r-for — Pitfall 1). Group rows are expandable via the EXISTING expanded model
-      // (getRowCanExpand default `!!subRows.length`), so collapsing a group hides its subtree.
-      onGroupingChange: this.onGroupingChangeCb,
-      // Server-side hook (req-6): when `manual` is set, table-core trusts the consumer's
-      // rows verbatim (no client-side filter/sort/paginate) and only emits the change
-      // events so the consumer can fetch the next page/filtered slice.
-      manualPagination: __manual === true,
-      manualFiltering: __manual === true,
-      manualSorting: __manual === true,
-      // Server-side page-count sources (#2): pass the consumer-supplied total row count and/or
-      // explicit page count so table-core can compute getPageCount() under `manual` (where it
-      // does not hold the full dataset). undefined when unset → table-core auto-derives from the
-      // loaded data (client-pagination path byte-unchanged). Precedence is table-core's: explicit
-      // pageCount wins, else ⌈rowCount / pageSize⌉, else auto. With a real count getCanNextPage()
-      // becomes true, so a server-pagination consumer can leave page 0.
-      rowCount: this.rowCount() ?? undefined,
-      pageCount: this.pageCount() ?? undefined,
-      // Row selection (req-7): enabled unless 'none'; 'single' caps at ≤1
-      // (enableMultiRowSelection:false). Select-all scope = filtered rows (TanStack
-      // default, D-06 — NOT overridden).
-      enableRowSelection: this.rowSelectionOption(),
-      enableMultiRowSelection: this.selectionMode() === 'multiple',
-      // PER-SLICE callbacks (Open-Q1: each maps 1:1 to a slice's r-model + change event,
-      // no global onStateChange diff) — hoisted top-level consts, re-passed by the re-feed
-      // $watch so React reads fresh currentState (the stale-closure fix, F6).
-      onSortingChange: this.onSortingChangeCb,
-      onGlobalFilterChange: this.onGlobalFilterChangeCb,
-      onColumnFiltersChange: this.onColumnFiltersChangeCb,
-      onPaginationChange: this.onPaginationChangeCb,
-      onRowSelectionChange: this.onRowSelectionChangeCb,
-      onColumnVisibilityChange: this.onColumnVisibilityChangeCb,
-      onColumnSizingChange: this.onColumnSizingChangeCb,
-      onColumnOrderChange: this.onColumnOrderChangeCb,
-      onColumnPinningChange: this.onColumnPinningChangeCb,
-      // table-core 9 names the resize-gesture slice `columnResizing` (v8: columnSizingInfo).
-      onColumnResizingChange: this.onColumnSizingInfoChangeCb,
-      // Resize mode: 'onChange' so the bound columnSizing model updates live during the
-      // drag (the behavioral width-delta assertion observes the in-progress width). Column
-      // resizing is enabled at the table level; per-column opt-out is via the ColumnDef.
-      columnResizeMode: 'onChange',
-      enableColumnResizing: true,
-      renderFallbackValue: null
-    });
-    // Page index (final review #1). table-core's automatic page reset (on by default unless
-    // manualPagination) runs `table.autoResetPageIndex()` in a microtask whenever the core,
-    // filtered, sorted or grouped memo recomputes — which includes every table write (new data)
-    // and refreshView()'s state copy — so a write on page 2 jumped back to page 1 and left the
-    // active cell on another record. The page reset is explicit instead: reFeed returns to page 1
-    // on a sort / columnFilters / globalFilter / grouping change. An external data swap keeps the
-    // page (the #4 overflow clamp in refreshRowModel still pulls it back when the new data has
-    // fewer pages): the swap is detected on different ticks per target (reFeed vs
-    // maybeClearHistoryOnExternalSwap), so a reset there would race the auto-reset's re-write.
-    // The queued auto-reset is NOT switched off (autoResetPageIndex: false): its pagination write
-    // is a re-render tick that several React/Solid paths have come to rely on (measured: B23/WR-01
-    // relocated-row focus, the column-virtual window, header tab stop, editor focus return all
-    // regress without it — the focus polls run before the framework commits the re-sorted rows).
-    // So installPageResetGuard (helpers/pageResetGuard.ts) replaces it with one that re-writes the
-    // CURRENT page (table-core's fed state — fresh on every target, and already page 1 after an
-    // explicit reset), page 0 included, instead of turning to page 1.
-    // Page index (final review #1). table-core's automatic page reset (on by default unless
-    // manualPagination) runs `table.autoResetPageIndex()` in a microtask whenever the core,
-    // filtered, sorted or grouped memo recomputes — which includes every table write (new data)
-    // and refreshView()'s state copy — so a write on page 2 jumped back to page 1 and left the
-    // active cell on another record. The page reset is explicit instead: reFeed returns to page 1
-    // on a sort / columnFilters / globalFilter / grouping change. An external data swap keeps the
-    // page (the #4 overflow clamp in refreshRowModel still pulls it back when the new data has
-    // fewer pages): the swap is detected on different ticks per target (reFeed vs
-    // maybeClearHistoryOnExternalSwap), so a reset there would race the auto-reset's re-write.
-    // The queued auto-reset is NOT switched off (autoResetPageIndex: false): its pagination write
-    // is a re-render tick that several React/Solid paths have come to rely on (measured: B23/WR-01
-    // relocated-row focus, the column-virtual window, header tab stop, editor focus return all
-    // regress without it — the focus polls run before the framework commits the re-sorted rows).
-    // So installPageResetGuard (helpers/pageResetGuard.ts) replaces it with one that re-writes the
-    // CURRENT page (table-core's fed state — fresh on every target, and already page 1 after an
-    // explicit reset), page 0 included, instead of turning to page 1.
-    installPageResetGuard(this.table, (pg: any) => {
-      if (this.table) this.writePagination(pg);
-    });
-    // Held view: seed the sort/filter references the table was built with, so the first reFeed
-    // (often the first write's own data re-feed) does not misread them as a view change and
-    // release a just-captured hold.
-    // Held view: seed the sort/filter references the table was built with, so the first reFeed
-    // (often the first write's own data re-feed) does not misread them as a view change and
-    // release a just-captured hold.
-    const st0 = this.currentState();
-    this.lastHoldSorting = st0.sorting;
-    this.lastHoldColumnFilters = st0.columnFilters;
-    this.lastHoldGlobalFilter = st0.globalFilter;
-    this.lastPageGrouping = st0.grouping;
-    this.syncHoldActive(st0);
-    // Seed the external-swap baseline with the mount-time dataset, so the first re-feed after an
-    // early write (before any maybeClearHistoryOnExternalSwap ran) cannot misread the initial,
-    // unstamped `$props.data` as a swap and release a just-captured hold.
-    // Seed the external-swap baseline with the mount-time dataset, so the first re-feed after an
-    // early write (before any maybeClearHistoryOnExternalSwap ran) cannot misread the initial,
-    // unstamped `$props.data` as a swap and release a just-captured hold.
-    this.lastPropsData = __data;
-    this.refreshRowModel = () => {
-      if (!this.table) return;
-      // Capture fresh locals; never write a $data key then re-read it in the same fn
-      // (ROZ138 / React stale-read — setState is async on React, the closure binds the
-      // PRE-write value).
-      // windowSource(): the FULL pre-pagination model when virtual (windowing replaces client
-      // pagination, req-9), else the normal paginated row model (non-virtual path byte-unchanged).
-      const nextRows = this.windowSource().slice();
-      const nextGroups = this.table.getHeaderGroups().slice();
-      this.rows.set(nextRows);
-      this.headerGroups.set(nextGroups);
-      this.rowModelVer.set(this.rowModelVer() + 1);
-      // Vertical windowing re-feed (Pitfall 2 — stale count): push the fresh full-model count
-      // into the virtualizer + reconcile IMPERATIVELY here (the table.setOptions re-feed path),
-      // NEVER in a render helper (Pitfall 1). Pass the COMPLETE options set (virtual-core's
-      // setOptions replaces, not merges). Guarded so the off path executes no virtual-core code.
-      if (this.rowsWindowed() && this.virtualizer) {
-        // Rekey any placeholder rows this re-feed just filled (quick 260926, VR probe) BEFORE
-        // handing the virtualizer its fresh options — see migratePlaceholderSizeCache()'s own
-        // comment (virtualization.rzts) for the itemSizeCache/getMeasurements memo root cause.
-        this.migratePlaceholderSizeCache();
-        this.virtualizer.setOptions(this.virtualizerOptions());
-        this.virtualizer._willUpdate();
-      }
-      // Phase 87 87-04: re-feed the column virtualizer's count/size on the SAME re-derive cycle
-      // (a column-visibility/order/pinning change is already in the $watch list below and re-pulls
-      // through here) — guarded internally on colsWindowed() && colVirtualizer, so this is a no-op
-      // on every other path.
-      this.remeasureColumnWindow();
-      // Part 3 + D-05: on every data change (re-sort/filter/paginate/page-size/writes — all
-      // re-pull here) the active cell FOLLOWS its record by row id; where it cannot (paging,
-      // expand/collapse, an external swap) it falls back to the D-05 clamp (same indices, clamped
-      // if the grid shrank), and a record that left the view after a view change or a table write
-      // parks on its column header (followActiveCell, gridKeydownHandlers.rzts). isGrid()-gated so
-      // 'table' mode is untouched.
-      // B8/B23: pass the FRESH bounds and ids derived from `nextRows` (NOT $data.rows, which is the
-      // async-stale useState snapshot on React) so a filter-to-fewer clamps the active cell AND
-      // the range corners on React too — never re-reading the pre-change model. The follow flags
-      // are plain `let`s, read and cleared here (ROZ138-safe).
-      const nextRowCount = nextRows.length;
-      const nextColCount = nextRows.length ? nextRows[0].getVisibleCells().length : nextGroups.length ? (nextGroups[nextGroups.length - 1].headers || []).length : 0;
-      const nextIds = nextRows.map((r: any) => r.id);
-      const fedData = this.table.options.data;
-      const dataChanged = fedData !== this.lastFedData;
-      this.lastFedData = fedData;
-      const viewChangeOrWrite = this.pendingViewChange || this.pendingWrite && dataChanged;
-      // Final review #8: new data that is NOT one of our writes (an external swap) without
-      // `getRowId` — the row ids are source indices, meaningless across the swap, so following
-      // them could land the active cell (or an open editor) on an unrelated record. Don't follow:
-      // the D-05 clamp keeps today's position. Reads table.options (fresh on every target).
-      const swapWithoutIds = dataChanged && !this.pendingWrite && !this.pendingViewChange && this.table.options.getRowId == null;
-      this.pendingViewChange = false;
-      if (dataChanged) this.pendingWrite = false;
-      this.followActiveCell(swapWithoutIds ? null : this.prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, this.pendingEditFollow != null);
-      this.prevRowIds = nextIds;
-      // #4: clamp a pageIndex that now points PAST the last page. When the consumer holds
-      // pagination.pageIndex (controlled) and shrinks the data (filter / replace) so there are
-      // fewer pages, the body renders blank ("Page 6 of 3" with Next disabled). Read table-core's
-      // LIVE post-re-derive state: getPageCount() is the fresh count (now correct under `manual`
-      // too, #2) and atoms.pagination is the just-fed state. Funnel the correction through
-      // writePagination (the single-emit + two-way-model funnel) so the consumer's controlled
-      // pagination prop converges to the last valid page (page-change carries { pageIndex, pageSize }).
-      //   • pc > 0 skips the manual-WITHOUT-count case (getPageCount() === -1) — never clamp toward
-      //     an unknown total.
-      //   • LOOP-GUARD: emit ONLY when the clamped index actually differs. After the consumer echoes
-      //     the clamp back through the pagination prop, the re-feed re-enters here with
-      //     pageIndex === pc - 1, so `pageIndex > pc - 1` is false → no re-emit; a consumer that
-      //     ignores the event triggers no further re-feed, so it stays a single emit either way.
-      //   • table-core's auto page reset no longer turns the page (table.autoResetPageIndex is
-      //     overridden after constructTable — installPageResetGuard): the sort/filter/grouping
-      //     page reset is explicit (reFeed), and a table write, refreshView() or an external swap never turns the page. This
-      //     clamp therefore only fires on a genuine overflow — if the index is already valid we stay silent (uncontrolled self-heals too,
-      //     writing paginationDefault).
-      const pgState = this.table.atoms.pagination.get();
-      const pc = this.table.getPageCount();
-      if (pc > 0 && pgState.pageIndex > pc - 1) {
-        this.writePagination({
-          pageIndex: pc - 1,
-          pageSize: pgState.pageSize
-        });
-      }
-      // B23: a just-committed single-cell edit may have RELOCATED its row under an active sort/
-      // filter. `nextRows` is the FRESH visible model (its index space == the rendered data-row
-      // indices), so resolve the committed row's NEW index by identity HERE (never from the React-
-      // stale state) and re-seat focus on that cell via the DOM-only poll (focusCellWhenReady reads
-      // gridRoot only → React-safe). Consumed ONCE (cleared) so a multi-render re-feed focuses once;
-      // a no-relocation commit resolves the same index → byte-behaviorally identical to before.
-      if (this.pendingEditFollow && this.isGrid()) {
-        const follow = this.pendingEditFollow;
-        this.pendingEditFollow = null;
-        const followIdx = indexOfRowIn(nextRows, follow.rowOriginal, follow.rowId);
-        if (followIdx >= 0) this.focusCellWhenReady(followIdx, follow.col);
-      }
-      // keep the select-all checkbox's `indeterminate` DOM property in lockstep with the
-      // selection state (bound :indeterminate is inert on 5/6 targets). The box persists
-      // across selection changes; a microtask defer covers React's post-render DOM patch.
-      this.syncIndeterminate();
-      if (typeof queueMicrotask !== 'undefined') queueMicrotask(this.syncIndeterminate);else Promise.resolve().then(this.syncIndeterminate);
-      // Held view: edge-triggered view-state-change (only when held/filterMismatches/
-      // sortMismatches changed). lastViewState is a plain `let` (ROZ138-safe).
-      const vs = this.holdCtrl.viewState(this.table);
-      if (!viewStatesEqual(vs, this.lastViewState)) {
-        this.lastViewState = vs;
-        this.viewStateChange.emit(vs);
-      }
-    };
-
-    // initial pull
-    // initial pull
-    this.refreshRowModel();
-
-    // ── Grid mode: capture the table root ──────────────────────────────────────────────
-    // $el is the component root; the <table class="rozie-data-table"> is the grid root the
-    // cell selectors hang off (the exact idiom proven ×6 by plan 01's probe). Captured here
-    // (post-mount) so it is non-null and ROZ123-clean.
-    // ── Grid mode: capture the table root ──────────────────────────────────────────────
-    // $el is the component root; the <table class="rozie-data-table"> is the grid root the
-    // cell selectors hang off (the exact idiom proven ×6 by plan 01's probe). Captured here
-    // (post-mount) so it is non-null and ROZ123-clean.
-    this.gridRoot = this.__rozieRoot()?.nativeElement ? this.__rozieRoot()!.nativeElement.querySelector('.rozie-data-table') : null;
-    // B-02: the click-away detector. `composedPath()` rather than `ev.target` because on Lit the
-    // grid lives in a shadow root and a document-level listener sees the retargeted HOST element,
-    // which is never `gridRoot.contains(...)` — every in-grid click would read as "outside".
-    // B-02: the click-away detector. `composedPath()` rather than `ev.target` because on Lit the
-    // grid lives in a shadow root and a document-level listener sees the retargeted HOST element,
-    // which is never `gridRoot.contains(...)` — every in-grid click would read as "outside".
-    if (typeof document !== 'undefined') {
-      this.docPointerDown = (ev: any) => {
-        if (!this.gridRoot) {
-          this.outsidePointerDown = false;
-          return;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const __data = this.data();
+      const __getSubRows = this.getSubRows();
+      const __manual = this.manual();
+      // Seed the uncontrolled `data` fallback (Phase 51 req-4) from the initial prop so an
+      // edit committed BEFORE the consumer ever pushes new rows (or when the consumer passes
+      // a one-way `:data`) has a base array to whole-array-replace. currentData() then sources
+      // the bound prop when controlled, this fallback otherwise.
+      this.dataDefault.set(__data || []);
+      // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE constructTable
+      // reads currentState() below, so the first row model table-core builds is already correctly
+      // ordered (getVisibleCells() returns [start-pinned, center, end-pinned]) rather than
+      // re-ordering a render later. Covers the `:columns` config-array form, which is available
+      // now; `<Column>` children register during mount and are covered by the re-feed watch's own
+      // call. One-shot and self-latching — see seedColumnPinning() in stateAssembly.rzts.
+      // Apply any per-column `pinned` declaration as the INITIAL pinning state BEFORE constructTable
+      // reads currentState() below, so the first row model table-core builds is already correctly
+      // ordered (getVisibleCells() returns [start-pinned, center, end-pinned]) rather than
+      // re-ordering a render later. Covers the `:columns` config-array form, which is available
+      // now; `<Column>` children register during mount and are covered by the re-feed watch's own
+      // call. One-shot and self-latching — see seedColumnPinning() in stateAssembly.rzts.
+      this.seedColumnPinning();
+      // Build the table instance HERE so the closures below capture the live `table`.
+      // Build the table instance HERE so the closures below capture the live `table`.
+      const cols0 = this.tableColumns();
+      this.lastColumnSig = this.columnSetSignature(cols0);
+      this.accessorChanged(cols0);
+      this.rulesChanged(null);
+      this.table = constructTable({
+        // The feature set (helpers/tableFeatures.ts): every feature DataTable uses, the row models
+        // — the held filtered/sorted wrappers among them, ALWAYS (see holdCtrl's declaration) — and
+        // the filter / sort / aggregation registries. Built per instance (the held wrappers close
+        // over this instance's hold controller).
+        features: buildTableFeatures({
+          filtered: this.heldFilteredRowModel,
+          sorted: this.heldSortedRowModel
+        }),
+        // Plain value (NOT a `get data()` getter): an object-literal getter rebinds
+        // `this` to the options object, and the Angular/Lit emitters resolve $props via
+        // `this.data` — so `get data() { return $props.data }` lowers to `this.data`
+        // re-entering the getter → infinite recursion (max call stack). `data` is re-fed
+        // on every change by the watch's setOptions below, exactly like columns/state, so
+        // the getter bought nothing. Snapshot the initial data here; setOptions owns updates.
+        // currentData() = the bound prop when controlled, else the uncontrolled $data.dataDefault
+        // (Phase 51 req-4 — so a committed edit's writeData re-feed is observed either way).
+        data: this.feedData(),
+        columns: cols0,
+        state: this.currentState(),
+        // Expandable rows (phase 50, D-04): the expanded row model is registered UNCONDITIONALLY
+        // (mirrors the other models) — inert when `expanded` is empty + no getSubRows
+        // (byte-identical-off, req-10). getSubRows is the TABLE-level child accessor (NOT a
+        // ColumnDef field). getRowCanExpand makes EVERY row expandable for the #detail seam
+        // (no subRows to gate on); when getSubRows IS supplied, leave it undefined so the
+        // default `!!subRows.length` rule applies (only parents with children expand).
+        getSubRows: (__getSubRows || undefined) as any,
+        // Row identity (quick 260925-rew) — see rowIdOption(). Re-passed on re-feed like the
+        // other row-model fns.
+        getRowId: this.rowIdOption(),
+        getRowCanExpand: this.expandable() === true && __getSubRows == null ? (row: any) => !this.rowIsLazyPlaceholder(row) : undefined,
+        onExpandedChange: this.onExpandedChangeCb,
+        // Grouping auto-expand (phase 50 req-4): table-core's autoResetExpanded defaults TRUE, so a
+        // POST-MOUNT setGrouping (the consumer #groupBar / applyGrouping verb) auto-fires
+        // onExpandedChange({}) to reset the expanded set. That spurious reset funnels through
+        // writeExpanded and would LATCH expandedTouched=true — defeating the grouping auto-expand
+        // default (currentState().expanded would fall back to {} → nested group subtrees collapsed).
+        // Disabling it makes post-mount grouping behave like initial grouping (subtrees auto-expanded
+        // until the FIRST real user toggle). Inert for the plain/expand-only table (no grouping/sort/
+        // filter mutation triggers an auto-reset there); explicit expandAll/collapseAll/toggle verbs
+        // are unaffected (they fire regardless of this flag).
+        autoResetExpanded: false,
+        // Grouping (phase 50 reqs 4-7, D-04/D-05): the grouped row model is registered
+        // UNCONDITIONALLY (mirrors the expand model) — inert when `grouping` is empty
+        // (byte-identical-off, req-10). When `grouping` is a non-empty ordered key list,
+        // table-core FLATTENS group-header rows (carrying getIsGrouped()/subRows) and their
+        // members into getRowModel().rows, so they ride the SAME D-04 <template r-for> seam (no
+        // nested r-for — Pitfall 1). Group rows are expandable via the EXISTING expanded model
+        // (getRowCanExpand default `!!subRows.length`), so collapsing a group hides its subtree.
+        onGroupingChange: this.onGroupingChangeCb,
+        // Server-side hook (req-6): when `manual` is set, table-core trusts the consumer's
+        // rows verbatim (no client-side filter/sort/paginate) and only emits the change
+        // events so the consumer can fetch the next page/filtered slice.
+        manualPagination: __manual === true,
+        manualFiltering: __manual === true,
+        manualSorting: __manual === true,
+        // Server-side page-count sources (#2): pass the consumer-supplied total row count and/or
+        // explicit page count so table-core can compute getPageCount() under `manual` (where it
+        // does not hold the full dataset). undefined when unset → table-core auto-derives from the
+        // loaded data (client-pagination path byte-unchanged). Precedence is table-core's: explicit
+        // pageCount wins, else ⌈rowCount / pageSize⌉, else auto. With a real count getCanNextPage()
+        // becomes true, so a server-pagination consumer can leave page 0.
+        rowCount: this.rowCount() ?? undefined,
+        pageCount: this.pageCount() ?? undefined,
+        // Row selection (req-7): enabled unless 'none'; 'single' caps at ≤1
+        // (enableMultiRowSelection:false). Select-all scope = filtered rows (TanStack
+        // default, D-06 — NOT overridden).
+        enableRowSelection: this.rowSelectionOption(),
+        enableMultiRowSelection: this.selectionMode() === 'multiple',
+        // PER-SLICE callbacks (Open-Q1: each maps 1:1 to a slice's r-model + change event,
+        // no global onStateChange diff) — hoisted top-level consts, re-passed by the re-feed
+        // $watch so React reads fresh currentState (the stale-closure fix, F6).
+        onSortingChange: this.onSortingChangeCb,
+        onGlobalFilterChange: this.onGlobalFilterChangeCb,
+        onColumnFiltersChange: this.onColumnFiltersChangeCb,
+        onPaginationChange: this.onPaginationChangeCb,
+        onRowSelectionChange: this.onRowSelectionChangeCb,
+        onColumnVisibilityChange: this.onColumnVisibilityChangeCb,
+        onColumnSizingChange: this.onColumnSizingChangeCb,
+        onColumnOrderChange: this.onColumnOrderChangeCb,
+        onColumnPinningChange: this.onColumnPinningChangeCb,
+        // table-core 9 names the resize-gesture slice `columnResizing` (v8: columnSizingInfo).
+        onColumnResizingChange: this.onColumnSizingInfoChangeCb,
+        // Resize mode: 'onChange' so the bound columnSizing model updates live during the
+        // drag (the behavioral width-delta assertion observes the in-progress width). Column
+        // resizing is enabled at the table level; per-column opt-out is via the ColumnDef.
+        columnResizeMode: 'onChange',
+        enableColumnResizing: true,
+        renderFallbackValue: null
+      });
+      // Page index (final review #1). table-core's automatic page reset (on by default unless
+      // manualPagination) runs `table.autoResetPageIndex()` in a microtask whenever the core,
+      // filtered, sorted or grouped memo recomputes — which includes every table write (new data)
+      // and refreshView()'s state copy — so a write on page 2 jumped back to page 1 and left the
+      // active cell on another record. The page reset is explicit instead: reFeed returns to page 1
+      // on a sort / columnFilters / globalFilter / grouping change. An external data swap keeps the
+      // page (the #4 overflow clamp in refreshRowModel still pulls it back when the new data has
+      // fewer pages): the swap is detected on different ticks per target (reFeed vs
+      // maybeClearHistoryOnExternalSwap), so a reset there would race the auto-reset's re-write.
+      // The queued auto-reset is NOT switched off (autoResetPageIndex: false): its pagination write
+      // is a re-render tick that several React/Solid paths have come to rely on (measured: B23/WR-01
+      // relocated-row focus, the column-virtual window, header tab stop, editor focus return all
+      // regress without it — the focus polls run before the framework commits the re-sorted rows).
+      // So installPageResetGuard (helpers/pageResetGuard.ts) replaces it with one that re-writes the
+      // CURRENT page (table-core's fed state — fresh on every target, and already page 1 after an
+      // explicit reset), page 0 included, instead of turning to page 1.
+      // Page index (final review #1). table-core's automatic page reset (on by default unless
+      // manualPagination) runs `table.autoResetPageIndex()` in a microtask whenever the core,
+      // filtered, sorted or grouped memo recomputes — which includes every table write (new data)
+      // and refreshView()'s state copy — so a write on page 2 jumped back to page 1 and left the
+      // active cell on another record. The page reset is explicit instead: reFeed returns to page 1
+      // on a sort / columnFilters / globalFilter / grouping change. An external data swap keeps the
+      // page (the #4 overflow clamp in refreshRowModel still pulls it back when the new data has
+      // fewer pages): the swap is detected on different ticks per target (reFeed vs
+      // maybeClearHistoryOnExternalSwap), so a reset there would race the auto-reset's re-write.
+      // The queued auto-reset is NOT switched off (autoResetPageIndex: false): its pagination write
+      // is a re-render tick that several React/Solid paths have come to rely on (measured: B23/WR-01
+      // relocated-row focus, the column-virtual window, header tab stop, editor focus return all
+      // regress without it — the focus polls run before the framework commits the re-sorted rows).
+      // So installPageResetGuard (helpers/pageResetGuard.ts) replaces it with one that re-writes the
+      // CURRENT page (table-core's fed state — fresh on every target, and already page 1 after an
+      // explicit reset), page 0 included, instead of turning to page 1.
+      installPageResetGuard(this.table, (pg: any) => {
+        if (this.table) this.writePagination(pg);
+      });
+      // Held view: seed the sort/filter references the table was built with, so the first reFeed
+      // (often the first write's own data re-feed) does not misread them as a view change and
+      // release a just-captured hold.
+      // Held view: seed the sort/filter references the table was built with, so the first reFeed
+      // (often the first write's own data re-feed) does not misread them as a view change and
+      // release a just-captured hold.
+      const st0 = this.currentState();
+      this.lastHoldSorting = st0.sorting;
+      this.lastHoldColumnFilters = st0.columnFilters;
+      this.lastHoldGlobalFilter = st0.globalFilter;
+      this.lastPageGrouping = st0.grouping;
+      this.syncHoldActive(st0);
+      // Seed the external-swap baseline with the mount-time dataset, so the first re-feed after an
+      // early write (before any maybeClearHistoryOnExternalSwap ran) cannot misread the initial,
+      // unstamped `$props.data` as a swap and release a just-captured hold.
+      // Seed the external-swap baseline with the mount-time dataset, so the first re-feed after an
+      // early write (before any maybeClearHistoryOnExternalSwap ran) cannot misread the initial,
+      // unstamped `$props.data` as a swap and release a just-captured hold.
+      this.lastPropsData = __data;
+      this.refreshRowModel = () => {
+        if (!this.table) return;
+        // Capture fresh locals; never write a $data key then re-read it in the same fn
+        // (ROZ138 / React stale-read — setState is async on React, the closure binds the
+        // PRE-write value).
+        // windowSource(): the FULL pre-pagination model when virtual (windowing replaces client
+        // pagination, req-9), else the normal paginated row model (non-virtual path byte-unchanged).
+        const nextRows = this.windowSource().slice();
+        const nextGroups = this.table.getHeaderGroups().slice();
+        this.rows.set(nextRows);
+        this.headerGroups.set(nextGroups);
+        this.rowModelVer.set(this.rowModelVer() + 1);
+        // Vertical windowing re-feed (Pitfall 2 — stale count): push the fresh full-model count
+        // into the virtualizer + reconcile IMPERATIVELY here (the table.setOptions re-feed path),
+        // NEVER in a render helper (Pitfall 1). Pass the COMPLETE options set (virtual-core's
+        // setOptions replaces, not merges). Guarded so the off path executes no virtual-core code.
+        if (this.rowsWindowed() && this.virtualizer) {
+          // Rekey any placeholder rows this re-feed just filled (quick 260926, VR probe) BEFORE
+          // handing the virtualizer its fresh options — see migratePlaceholderSizeCache()'s own
+          // comment (virtualization.rzts) for the itemSizeCache/getMeasurements memo root cause.
+          this.migratePlaceholderSizeCache();
+          this.virtualizer.setOptions(this.virtualizerOptions());
+          this.virtualizer._willUpdate();
         }
-        const path = ev && typeof ev.composedPath === 'function' ? ev.composedPath() : null;
-        const inside = path ? path.indexOf(this.gridRoot) !== -1 : !!(ev && ev.target && this.gridRoot.contains && this.gridRoot.contains(ev.target));
-        this.outsidePointerDown = !inside;
-      };
-      document.addEventListener('pointerdown', this.docPointerDown, true);
-    }
-    // Range fill: a CAPTURE-phase keydown on the grid root runs before any editor's own keydown
-    // handler — built-in, drop-in or slotted (on Lit the slotted editor's composed path still
-    // passes through the grid root). Registered here in script rather than as a template
-    // `.capture` binding so it is the same code on all six targets. It reads no reactive state
-    // (a mount-time closure would see stale state on React); the commit checks the range.
-    // Range fill: a CAPTURE-phase keydown on the grid root runs before any editor's own keydown
-    // handler — built-in, drop-in or slotted (on Lit the slotted editor's composed path still
-    // passes through the grid root). Registered here in script rather than as a template
-    // `.capture` binding so it is the same code on all six targets. It reads no reactive state
-    // (a mount-time closure would see stale state on React); the commit checks the range.
-    if (this.gridRoot) this.gridRoot.addEventListener('keydown', this.onEditorDropinKeyDownCapture, true);
-    // WR-04: NO on-mount auto-focus of the entry cell. Auto-focusing here stole focus on
-    // page load AND was non-deterministic on React/Solid (the entry cell may not be
-    // committed to the DOM yet at the $onMount microtask). The roving tabindex="0" entry
-    // cell IS the first Tab-in target (matching the Wave-0 probe's "no auto-focus on
-    // mount"); the consumer drives focus by Tabbing/clicking in, never the component.
-
-    // ── Windowing: capture the scroll element + construct the row virtualizer (req-1/2 — the
-    // row virtual-core instance ONLY when rows are windowed; the scroll-element capture whenever
-    // EITHER axis is windowed, since both axes observe the SAME .rdt-scroll element — D-03). Built
-    // HERE (post-mount) so getScrollElement resolves the rendered .rdt-scroll div and
-    // the pre-pagination row model (table-core's getPrePaginatedRowModel) reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
-    // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
-    // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
-    // $onUnmount.
-    // WR-04: NO on-mount auto-focus of the entry cell. Auto-focusing here stole focus on
-    // page load AND was non-deterministic on React/Solid (the entry cell may not be
-    // committed to the DOM yet at the $onMount microtask). The roving tabindex="0" entry
-    // cell IS the first Tab-in target (matching the Wave-0 probe's "no auto-focus on
-    // mount"); the consumer drives focus by Tabbing/clicking in, never the component.
-
-    // ── Windowing: capture the scroll element + construct the row virtualizer (req-1/2 — the
-    // row virtual-core instance ONLY when rows are windowed; the scroll-element capture whenever
-    // EITHER axis is windowed, since both axes observe the SAME .rdt-scroll element — D-03). Built
-    // HERE (post-mount) so getScrollElement resolves the rendered .rdt-scroll div and
-    // the pre-pagination row model (table-core's getPrePaginatedRowModel) reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
-    // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
-    // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
-    // $onUnmount.
-    if (this.isWindowed()) {
-      this.gridScrollEl = this.__rozieRoot()?.nativeElement ? this.__rozieRoot()!.nativeElement.querySelector('.rdt-scroll') : null;
-    }
-    if (this.rowsWindowed()) {
-      this.virtualizer = new Virtualizer(this.virtualizerOptions());
-      this.virtualizerCleanup = this.virtualizer._didMount();
-    }
-    // Phase 87 87-04: construct the SECOND, horizontal Virtualizer instance when the COLUMN
-    // axis is windowed — entirely inside its own colsWindowed() guard, byte-identical-off for
-    // 'rows'/true/false.
-    // Phase 87 87-04: construct the SECOND, horizontal Virtualizer instance when the COLUMN
-    // axis is windowed — entirely inside its own colsWindowed() guard, byte-identical-off for
-    // 'rows'/true/false.
-    if (this.colsWindowed()) {
-      this.colVirtualizer = new Virtualizer(this.columnVirtualizerOptions());
-      this.colVirtualizerCleanup = this.colVirtualizer._didMount();
-    }
-    // FINE-GRAINED FIRST-WINDOW KICK (Solid/Svelte), either axis: the windowed <For>/{#each}
-    // accessor was first evaluated at initial render — while `virtualizer`/`colVirtualizer` were
-    // still null — and (because windowedRows()/windowedColIndices() read $data.windowVer up top)
-    // subscribed to windowVer then returned []/the full set. Both `let`s are non-reactive, so
-    // their assignment above does NOT notify the accessor; we must bump the SIGNAL it subscribed
-    // to. _didMount() computes the first window synchronously but its onChange only fires on
-    // SUBSEQUENT scroll/resize, so without this explicit bump the first window would never paint
-    // on the fine-grained targets. Idempotent + harmless on the coarse targets (they re-render
-    // wholesale anyway). ONE bump here (not one per axis, Rule 1 — see the ROZ138 note below)
-    // covers both: windowedRows()/windowedColIndices() each simply re-derive against their own
-    // now-non-null virtualizer instance off the SAME counter (87-02 checkpoint decision (b): no
-    // separate $data.colWindowVer). Gated on isWindowed() (either axis) rather than two separate
-    // per-axis bumps: a second `$data.windowVer = $data.windowVer + 1` write later in this SAME
-    // $onMount body would dominate-flag ROZ138 (React stale-read) on its own right-hand-side read
-    // of the counter it had just written a few lines above — a false positive (this increment
-    // idiom lowers to a functional React setState update and is safe regardless of ordering, the
-    // same reasoning virtualizerOptions()'s onChange documents), but collapsing to one bump avoids
-    // manufacturing the false-positive warning at all rather than accepting it.
-    // FINE-GRAINED FIRST-WINDOW KICK (Solid/Svelte), either axis: the windowed <For>/{#each}
-    // accessor was first evaluated at initial render — while `virtualizer`/`colVirtualizer` were
-    // still null — and (because windowedRows()/windowedColIndices() read $data.windowVer up top)
-    // subscribed to windowVer then returned []/the full set. Both `let`s are non-reactive, so
-    // their assignment above does NOT notify the accessor; we must bump the SIGNAL it subscribed
-    // to. _didMount() computes the first window synchronously but its onChange only fires on
-    // SUBSEQUENT scroll/resize, so without this explicit bump the first window would never paint
-    // on the fine-grained targets. Idempotent + harmless on the coarse targets (they re-render
-    // wholesale anyway). ONE bump here (not one per axis, Rule 1 — see the ROZ138 note below)
-    // covers both: windowedRows()/windowedColIndices() each simply re-derive against their own
-    // now-non-null virtualizer instance off the SAME counter (87-02 checkpoint decision (b): no
-    // separate $data.colWindowVer). Gated on isWindowed() (either axis) rather than two separate
-    // per-axis bumps: a second `$data.windowVer = $data.windowVer + 1` write later in this SAME
-    // $onMount body would dominate-flag ROZ138 (React stale-read) on its own right-hand-side read
-    // of the counter it had just written a few lines above — a false positive (this increment
-    // idiom lowers to a functional React setState update and is safe regardless of ordering, the
-    // same reasoning virtualizerOptions()'s onChange documents), but collapsing to one bump avoids
-    // manufacturing the false-positive warning at all rather than accepting it.
-    if (this.isWindowed()) {
-      this.windowVer.set(this.windowVer() + 1);
-    }
-    // After the first window commits (next frame), refine heights + fire the dev-mode warns ONCE.
-    // Entirely inside the isWindowed() guard so the off (neither axis windowed) emitted path adds
-    // NO code and these warns can never fire there (req-1 byte-identical-off preserved). The
-    // row-specific measurement + warns stay further guarded by rowsWindowed() (byte-identical to
-    // before this restructure); the column-axis warn (Phase 87 D-07(a)) is guarded by
-    // colsWindowed() so it can fire ONLY on the 'columns'/'both' path, never on 'rows'/true/false.
-    // After the first window commits (next frame), refine heights + fire the dev-mode warns ONCE.
-    // Entirely inside the isWindowed() guard so the off (neither axis windowed) emitted path adds
-    // NO code and these warns can never fire there (req-1 byte-identical-off preserved). The
-    // row-specific measurement + warns stay further guarded by rowsWindowed() (byte-identical to
-    // before this restructure); the column-axis warn (Phase 87 D-07(a)) is guarded by
-    // colsWindowed() so it can fire ONLY on the 'columns'/'both' path, never on 'rows'/true/false.
-    if (this.isWindowed()) {
-      const afterFirstFrame = () => {
-        if (this.rowsWindowed()) {
-          // D-10: measure the rendered rows.
-          this.remeasureWindow();
-          // D-08/A1: a dev-mode runtime warn when the scroll container has no bounded height (the
-          // bound may come from consumer CSS the compiler can't see — no compile diagnostic). No
-          // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
-          const h = this.gridScrollEl ? this.gridScrollEl.clientHeight : 0;
-          if (!h) {
-            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
-          }
-          // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
-          // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
-          // virtual+manual combo per D-09 is silent). The pagination prop carries a non-null default
-          // ({ pageIndex: 0, pageSize: 10 }) so it is never strictly null — "configured" is therefore
-          // detected as a pagination that DIFFERS from that default (a consumer who set a real page
-          // size / index). The uncontrolled default ({0,10}) does NOT trip the warn. Behavior + the
-          // virtual=false path are untouched (rowsWindowed()-guarded, as before this restructure).
-          const pg = this.pagination();
-          const pgConfigured = pg != null && !(pg.pageIndex === 0 && pg.pageSize === 10);
-          if (__manual !== true && pgConfigured) {
-            console.warn('[rozie-data-table] virtual+pagination: client pagination is configured but virtual windowing replaces it — the pagination chrome is auto-suppressed. Remove the pagination prop or set manual to silence this.');
-          }
+        // Phase 87 87-04: re-feed the column virtualizer's count/size on the SAME re-derive cycle
+        // (a column-visibility/order/pinning change is already in the $watch list below and re-pulls
+        // through here) — guarded internally on colsWindowed() && colVirtualizer, so this is a no-op
+        // on every other path.
+        this.remeasureColumnWindow();
+        // Part 3 + D-05: on every data change (re-sort/filter/paginate/page-size/writes — all
+        // re-pull here) the active cell FOLLOWS its record by row id; where it cannot (paging,
+        // expand/collapse, an external swap) it falls back to the D-05 clamp (same indices, clamped
+        // if the grid shrank), and a record that left the view after a view change or a table write
+        // parks on its column header (followActiveCell, gridKeydownHandlers.rzts). isGrid()-gated so
+        // 'table' mode is untouched.
+        // B8/B23: pass the FRESH bounds and ids derived from `nextRows` (NOT $data.rows, which is the
+        // async-stale useState snapshot on React) so a filter-to-fewer clamps the active cell AND
+        // the range corners on React too — never re-reading the pre-change model. The follow flags
+        // are plain `let`s, read and cleared here (ROZ138-safe).
+        const nextRowCount = nextRows.length;
+        const nextColCount = nextRows.length ? nextRows[0].getVisibleCells().length : nextGroups.length ? (nextGroups[nextGroups.length - 1].headers || []).length : 0;
+        const nextIds = nextRows.map((r: any) => r.id);
+        const fedData = this.table.options.data;
+        const dataChanged = fedData !== this.lastFedData;
+        this.lastFedData = fedData;
+        const viewChangeOrWrite = this.pendingViewChange || this.pendingWrite && dataChanged;
+        // Final review #8: new data that is NOT one of our writes (an external swap) without
+        // `getRowId` — the row ids are source indices, meaningless across the swap, so following
+        // them could land the active cell (or an open editor) on an unrelated record. Don't follow:
+        // the D-05 clamp keeps today's position. Reads table.options (fresh on every target).
+        const swapWithoutIds = dataChanged && !this.pendingWrite && !this.pendingViewChange && this.table.options.getRowId == null;
+        this.pendingViewChange = false;
+        if (dataChanged) this.pendingWrite = false;
+        this.followActiveCell(swapWithoutIds ? null : this.prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, this.pendingEditFollow != null);
+        this.prevRowIds = nextIds;
+        // #4: clamp a pageIndex that now points PAST the last page. When the consumer holds
+        // pagination.pageIndex (controlled) and shrinks the data (filter / replace) so there are
+        // fewer pages, the body renders blank ("Page 6 of 3" with Next disabled). Read table-core's
+        // LIVE post-re-derive state: getPageCount() is the fresh count (now correct under `manual`
+        // too, #2) and atoms.pagination is the just-fed state. Funnel the correction through
+        // writePagination (the single-emit + two-way-model funnel) so the consumer's controlled
+        // pagination prop converges to the last valid page (page-change carries { pageIndex, pageSize }).
+        //   • pc > 0 skips the manual-WITHOUT-count case (getPageCount() === -1) — never clamp toward
+        //     an unknown total.
+        //   • LOOP-GUARD: emit ONLY when the clamped index actually differs. After the consumer echoes
+        //     the clamp back through the pagination prop, the re-feed re-enters here with
+        //     pageIndex === pc - 1, so `pageIndex > pc - 1` is false → no re-emit; a consumer that
+        //     ignores the event triggers no further re-feed, so it stays a single emit either way.
+        //   • table-core's auto page reset no longer turns the page (table.autoResetPageIndex is
+        //     overridden after constructTable — installPageResetGuard): the sort/filter/grouping
+        //     page reset is explicit (reFeed), and a table write, refreshView() or an external swap never turns the page. This
+        //     clamp therefore only fires on a genuine overflow — if the index is already valid we stay silent (uncontrolled self-heals too,
+        //     writing paginationDefault).
+        const pgState = this.table.atoms.pagination.get();
+        const pc = this.table.getPageCount();
+        if (pc > 0 && pgState.pageIndex > pc - 1) {
+          this.writePagination({
+            pageIndex: pc - 1,
+            pageSize: pgState.pageSize
+          });
         }
-        // Phase 87 Task 1(a) (D-07/D-08 precedent, APPROVED): a dev-mode runtime warn when the
-        // column axis is windowed but the scroll container has no bounded width — the horizontal
-        // failure mode is worse than the vertical one (an unbounded width renders every column
-        // with no scrollbar, so the feature silently does nothing and there is no compile
-        // diagnostic possible, since the bound may come from consumer CSS). Guarded by
-        // colsWindowed() so it can NEVER fire on the 'rows'/true/false path.
-        if (this.colsWindowed()) {
-          const w = this.gridScrollEl ? this.gridScrollEl.clientWidth : 0;
-          if (!w) {
-            console.warn('[rozie-data-table] virtual is on for columns but the scroll container has no bounded width; set a CSS width on an ancestor so the column window can be measured');
-          }
-          // COLUMN-AXIS FIRST-WINDOW BUMP (quick 260908-vcy). The mount-kick above fires right
-          // after `new Virtualizer(...)` — BEFORE colVirtualizer has measured, and before the
-          // spacer effects even exist. Any fine-grained subscriber created inside that measure
-          // gap takes colPadLeft()/colPadRight()'s `if (!items.length) return 0` early return,
-          // which reads ONLY windowVer + editVer and never reaches the live path's reads
-          // (forcedColumns()/columnSize()/column state). Its dependency set is therefore those
-          // two counters alone — and without this bump nothing ever touches them again, so the
-          // subscriber stays frozen at 0 for the lifetime of the component. Measured on Svelte:
-          // the FIRST header row's trailing spacer froze at 0px while its siblings (created
-          // after measurement, on the live path) tracked correctly; under table-layout:fixed the
-          // first row alone establishes column widths, so that one cell collapsed the whole
-          // table's scrollWidth from 9000 to 1350. The five other targets re-render wholesale
-          // (Solid re-creates these rows), which masked it.
-          //
-          // The ROW axis has always been safe here only by accident: remeasureWindow() above
-          // already routes through bumpWindowVer() on this same post-first-frame callback. This
-          // is the column axis's missing equivalent — not a Svelte workaround (the emitted
-          // Svelte binding is a correct reactive template_effect; the dependency set is what was
-          // wrong), so it is fixed once, in the shared engine's consumer, for all six targets.
-          //
-          // Routed through bumpWindowVer() rather than a raw `$data.windowVer = $data.windowVer + 1`
-          // to keep 87-10's microtask coalescing AND to avoid manufacturing the ROZ138
-          // false positive that a second in-body counter self-read would trip (see the
-          // mount-kick's own comment above).
-          this.bumpWindowVer();
+        // B23: a just-committed single-cell edit may have RELOCATED its row under an active sort/
+        // filter. `nextRows` is the FRESH visible model (its index space == the rendered data-row
+        // indices), so resolve the committed row's NEW index by identity HERE (never from the React-
+        // stale state) and re-seat focus on that cell via the DOM-only poll (focusCellWhenReady reads
+        // gridRoot only → React-safe). Consumed ONCE (cleared) so a multi-render re-feed focuses once;
+        // a no-relocation commit resolves the same index → byte-behaviorally identical to before.
+        if (this.pendingEditFollow && this.isGrid()) {
+          const follow = this.pendingEditFollow;
+          this.pendingEditFollow = null;
+          const followIdx = indexOfRowIn(nextRows, follow.rowOriginal, follow.rowId);
+          if (followIdx >= 0) this.focusCellWhenReady(followIdx, follow.col);
+        }
+        // keep the select-all checkbox's `indeterminate` DOM property in lockstep with the
+        // selection state (bound :indeterminate is inert on 5/6 targets). The box persists
+        // across selection changes; a microtask defer covers React's post-render DOM patch.
+        this.syncIndeterminate();
+        if (typeof queueMicrotask !== 'undefined') queueMicrotask(this.syncIndeterminate);else Promise.resolve().then(this.syncIndeterminate);
+        // Held view: edge-triggered view-state-change (only when held/filterMismatches/
+        // sortMismatches changed). lastViewState is a plain `let` (ROZ138-safe).
+        const vs = this.holdCtrl.viewState(this.table);
+        if (!viewStatesEqual(vs, this.lastViewState)) {
+          this.lastViewState = vs;
+          this.__rozieNgZone.run(() => this.viewStateChange.emit(vs));
         }
       };
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(afterFirstFrame));else setTimeout(afterFirstFrame, 0);
-    }
 
-    // #14: seed the sort/filter announce baseline from the initial (post-mount) state so the LAZY
-    // watch's first fire — a real user sort/filter — compares against the true starting values and
-    // is classified correctly (a null sentinel would misread the first filter change as a sort change).
-    // #14: seed the sort/filter announce baseline from the initial (post-mount) state so the LAZY
-    // watch's first fire — a real user sort/filter — compares against the true starting values and
-    // is classified correctly (a null sentinel would misread the first filter change as a sort change).
-    this.announceState.sorting = this.effectiveSorting();
-    this.announceState.columnFilters = this.effectiveColumnFilters();
-    this.announceState.globalFilter = this.effectiveGlobalFilter();
+      // initial pull
+      // initial pull
+      this.refreshRowModel();
+
+      // ── Grid mode: capture the table root ──────────────────────────────────────────────
+      // $el is the component root; the <table class="rozie-data-table"> is the grid root the
+      // cell selectors hang off (the exact idiom proven ×6 by plan 01's probe). Captured here
+      // (post-mount) so it is non-null and ROZ123-clean.
+      // ── Grid mode: capture the table root ──────────────────────────────────────────────
+      // $el is the component root; the <table class="rozie-data-table"> is the grid root the
+      // cell selectors hang off (the exact idiom proven ×6 by plan 01's probe). Captured here
+      // (post-mount) so it is non-null and ROZ123-clean.
+      this.gridRoot = this.__rozieRoot()?.nativeElement ? this.__rozieRoot()!.nativeElement.querySelector('.rozie-data-table') : null;
+      // B-02: the click-away detector. `composedPath()` rather than `ev.target` because on Lit the
+      // grid lives in a shadow root and a document-level listener sees the retargeted HOST element,
+      // which is never `gridRoot.contains(...)` — every in-grid click would read as "outside".
+      // B-02: the click-away detector. `composedPath()` rather than `ev.target` because on Lit the
+      // grid lives in a shadow root and a document-level listener sees the retargeted HOST element,
+      // which is never `gridRoot.contains(...)` — every in-grid click would read as "outside".
+      if (typeof document !== 'undefined') {
+        this.docPointerDown = (ev: any) => {
+          if (!this.gridRoot) {
+            this.outsidePointerDown = false;
+            return;
+          }
+          const path = ev && typeof ev.composedPath === 'function' ? ev.composedPath() : null;
+          const inside = path ? path.indexOf(this.gridRoot) !== -1 : !!(ev && ev.target && this.gridRoot.contains && this.gridRoot.contains(ev.target));
+          this.outsidePointerDown = !inside;
+        };
+        document.addEventListener('pointerdown', this.docPointerDown, true);
+      }
+      // Range fill: a CAPTURE-phase keydown on the grid root runs before any editor's own keydown
+      // handler — built-in, drop-in or slotted (on Lit the slotted editor's composed path still
+      // passes through the grid root). Registered here in script rather than as a template
+      // `.capture` binding so it is the same code on all six targets. It reads no reactive state
+      // (a mount-time closure would see stale state on React); the commit checks the range.
+      // Range fill: a CAPTURE-phase keydown on the grid root runs before any editor's own keydown
+      // handler — built-in, drop-in or slotted (on Lit the slotted editor's composed path still
+      // passes through the grid root). Registered here in script rather than as a template
+      // `.capture` binding so it is the same code on all six targets. It reads no reactive state
+      // (a mount-time closure would see stale state on React); the commit checks the range.
+      if (this.gridRoot) this.gridRoot.addEventListener('keydown', this.onEditorDropinKeyDownCapture, true);
+      // WR-04: NO on-mount auto-focus of the entry cell. Auto-focusing here stole focus on
+      // page load AND was non-deterministic on React/Solid (the entry cell may not be
+      // committed to the DOM yet at the $onMount microtask). The roving tabindex="0" entry
+      // cell IS the first Tab-in target (matching the Wave-0 probe's "no auto-focus on
+      // mount"); the consumer drives focus by Tabbing/clicking in, never the component.
+
+      // ── Windowing: capture the scroll element + construct the row virtualizer (req-1/2 — the
+      // row virtual-core instance ONLY when rows are windowed; the scroll-element capture whenever
+      // EITHER axis is windowed, since both axes observe the SAME .rdt-scroll element — D-03). Built
+      // HERE (post-mount) so getScrollElement resolves the rendered .rdt-scroll div and
+      // the pre-pagination row model (table-core's getPrePaginatedRowModel) reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
+      // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
+      // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
+      // $onUnmount.
+      // WR-04: NO on-mount auto-focus of the entry cell. Auto-focusing here stole focus on
+      // page load AND was non-deterministic on React/Solid (the entry cell may not be
+      // committed to the DOM yet at the $onMount microtask). The roving tabindex="0" entry
+      // cell IS the first Tab-in target (matching the Wave-0 probe's "no auto-focus on
+      // mount"); the consumer drives focus by Tabbing/clicking in, never the component.
+
+      // ── Windowing: capture the scroll element + construct the row virtualizer (req-1/2 — the
+      // row virtual-core instance ONLY when rows are windowed; the scroll-element capture whenever
+      // EITHER axis is windowed, since both axes observe the SAME .rdt-scroll element — D-03). Built
+      // HERE (post-mount) so getScrollElement resolves the rendered .rdt-scroll div and
+      // the pre-pagination row model (table-core's getPrePaginatedRowModel) reads the live table. ENTIRELY inside the isWindowed()/rowsWindowed()
+      // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
+      // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
+      // $onUnmount.
+      if (this.isWindowed()) {
+        this.gridScrollEl = this.__rozieRoot()?.nativeElement ? this.__rozieRoot()!.nativeElement.querySelector('.rdt-scroll') : null;
+      }
+      if (this.rowsWindowed()) {
+        this.virtualizer = new Virtualizer(this.virtualizerOptions());
+        this.virtualizerCleanup = this.virtualizer._didMount();
+      }
+      // Phase 87 87-04: construct the SECOND, horizontal Virtualizer instance when the COLUMN
+      // axis is windowed — entirely inside its own colsWindowed() guard, byte-identical-off for
+      // 'rows'/true/false.
+      // Phase 87 87-04: construct the SECOND, horizontal Virtualizer instance when the COLUMN
+      // axis is windowed — entirely inside its own colsWindowed() guard, byte-identical-off for
+      // 'rows'/true/false.
+      if (this.colsWindowed()) {
+        this.colVirtualizer = new Virtualizer(this.columnVirtualizerOptions());
+        this.colVirtualizerCleanup = this.colVirtualizer._didMount();
+      }
+      // FINE-GRAINED FIRST-WINDOW KICK (Solid/Svelte), either axis: the windowed <For>/{#each}
+      // accessor was first evaluated at initial render — while `virtualizer`/`colVirtualizer` were
+      // still null — and (because windowedRows()/windowedColIndices() read $data.windowVer up top)
+      // subscribed to windowVer then returned []/the full set. Both `let`s are non-reactive, so
+      // their assignment above does NOT notify the accessor; we must bump the SIGNAL it subscribed
+      // to. _didMount() computes the first window synchronously but its onChange only fires on
+      // SUBSEQUENT scroll/resize, so without this explicit bump the first window would never paint
+      // on the fine-grained targets. Idempotent + harmless on the coarse targets (they re-render
+      // wholesale anyway). ONE bump here (not one per axis, Rule 1 — see the ROZ138 note below)
+      // covers both: windowedRows()/windowedColIndices() each simply re-derive against their own
+      // now-non-null virtualizer instance off the SAME counter (87-02 checkpoint decision (b): no
+      // separate $data.colWindowVer). Gated on isWindowed() (either axis) rather than two separate
+      // per-axis bumps: a second `$data.windowVer = $data.windowVer + 1` write later in this SAME
+      // $onMount body would dominate-flag ROZ138 (React stale-read) on its own right-hand-side read
+      // of the counter it had just written a few lines above — a false positive (this increment
+      // idiom lowers to a functional React setState update and is safe regardless of ordering, the
+      // same reasoning virtualizerOptions()'s onChange documents), but collapsing to one bump avoids
+      // manufacturing the false-positive warning at all rather than accepting it.
+      // FINE-GRAINED FIRST-WINDOW KICK (Solid/Svelte), either axis: the windowed <For>/{#each}
+      // accessor was first evaluated at initial render — while `virtualizer`/`colVirtualizer` were
+      // still null — and (because windowedRows()/windowedColIndices() read $data.windowVer up top)
+      // subscribed to windowVer then returned []/the full set. Both `let`s are non-reactive, so
+      // their assignment above does NOT notify the accessor; we must bump the SIGNAL it subscribed
+      // to. _didMount() computes the first window synchronously but its onChange only fires on
+      // SUBSEQUENT scroll/resize, so without this explicit bump the first window would never paint
+      // on the fine-grained targets. Idempotent + harmless on the coarse targets (they re-render
+      // wholesale anyway). ONE bump here (not one per axis, Rule 1 — see the ROZ138 note below)
+      // covers both: windowedRows()/windowedColIndices() each simply re-derive against their own
+      // now-non-null virtualizer instance off the SAME counter (87-02 checkpoint decision (b): no
+      // separate $data.colWindowVer). Gated on isWindowed() (either axis) rather than two separate
+      // per-axis bumps: a second `$data.windowVer = $data.windowVer + 1` write later in this SAME
+      // $onMount body would dominate-flag ROZ138 (React stale-read) on its own right-hand-side read
+      // of the counter it had just written a few lines above — a false positive (this increment
+      // idiom lowers to a functional React setState update and is safe regardless of ordering, the
+      // same reasoning virtualizerOptions()'s onChange documents), but collapsing to one bump avoids
+      // manufacturing the false-positive warning at all rather than accepting it.
+      if (this.isWindowed()) {
+        this.windowVer.set(this.windowVer() + 1);
+      }
+      // After the first window commits (next frame), refine heights + fire the dev-mode warns ONCE.
+      // Entirely inside the isWindowed() guard so the off (neither axis windowed) emitted path adds
+      // NO code and these warns can never fire there (req-1 byte-identical-off preserved). The
+      // row-specific measurement + warns stay further guarded by rowsWindowed() (byte-identical to
+      // before this restructure); the column-axis warn (Phase 87 D-07(a)) is guarded by
+      // colsWindowed() so it can fire ONLY on the 'columns'/'both' path, never on 'rows'/true/false.
+      // After the first window commits (next frame), refine heights + fire the dev-mode warns ONCE.
+      // Entirely inside the isWindowed() guard so the off (neither axis windowed) emitted path adds
+      // NO code and these warns can never fire there (req-1 byte-identical-off preserved). The
+      // row-specific measurement + warns stay further guarded by rowsWindowed() (byte-identical to
+      // before this restructure); the column-axis warn (Phase 87 D-07(a)) is guarded by
+      // colsWindowed() so it can fire ONLY on the 'columns'/'both' path, never on 'rows'/true/false.
+      if (this.isWindowed()) {
+        const afterFirstFrame = () => {
+          if (this.rowsWindowed()) {
+            // D-10: measure the rendered rows.
+            this.remeasureWindow();
+            // D-08/A1: a dev-mode runtime warn when the scroll container has no bounded height (the
+            // bound may come from consumer CSS the compiler can't see — no compile diagnostic). No
+            // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
+            const h = this.gridScrollEl ? this.gridScrollEl.clientHeight : 0;
+            if (!h) {
+              console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
+            }
+            // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
+            // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
+            // virtual+manual combo per D-09 is silent). The pagination prop carries a non-null default
+            // ({ pageIndex: 0, pageSize: 10 }) so it is never strictly null — "configured" is therefore
+            // detected as a pagination that DIFFERS from that default (a consumer who set a real page
+            // size / index). The uncontrolled default ({0,10}) does NOT trip the warn. Behavior + the
+            // virtual=false path are untouched (rowsWindowed()-guarded, as before this restructure).
+            const pg = this.pagination();
+            const pgConfigured = pg != null && !(pg.pageIndex === 0 && pg.pageSize === 10);
+            if (__manual !== true && pgConfigured) {
+              console.warn('[rozie-data-table] virtual+pagination: client pagination is configured but virtual windowing replaces it — the pagination chrome is auto-suppressed. Remove the pagination prop or set manual to silence this.');
+            }
+          }
+          // Phase 87 Task 1(a) (D-07/D-08 precedent, APPROVED): a dev-mode runtime warn when the
+          // column axis is windowed but the scroll container has no bounded width — the horizontal
+          // failure mode is worse than the vertical one (an unbounded width renders every column
+          // with no scrollbar, so the feature silently does nothing and there is no compile
+          // diagnostic possible, since the bound may come from consumer CSS). Guarded by
+          // colsWindowed() so it can NEVER fire on the 'rows'/true/false path.
+          if (this.colsWindowed()) {
+            const w = this.gridScrollEl ? this.gridScrollEl.clientWidth : 0;
+            if (!w) {
+              console.warn('[rozie-data-table] virtual is on for columns but the scroll container has no bounded width; set a CSS width on an ancestor so the column window can be measured');
+            }
+            // COLUMN-AXIS FIRST-WINDOW BUMP (quick 260908-vcy). The mount-kick above fires right
+            // after `new Virtualizer(...)` — BEFORE colVirtualizer has measured, and before the
+            // spacer effects even exist. Any fine-grained subscriber created inside that measure
+            // gap takes colPadLeft()/colPadRight()'s `if (!items.length) return 0` early return,
+            // which reads ONLY windowVer + editVer and never reaches the live path's reads
+            // (forcedColumns()/columnSize()/column state). Its dependency set is therefore those
+            // two counters alone — and without this bump nothing ever touches them again, so the
+            // subscriber stays frozen at 0 for the lifetime of the component. Measured on Svelte:
+            // the FIRST header row's trailing spacer froze at 0px while its siblings (created
+            // after measurement, on the live path) tracked correctly; under table-layout:fixed the
+            // first row alone establishes column widths, so that one cell collapsed the whole
+            // table's scrollWidth from 9000 to 1350. The five other targets re-render wholesale
+            // (Solid re-creates these rows), which masked it.
+            //
+            // The ROW axis has always been safe here only by accident: remeasureWindow() above
+            // already routes through bumpWindowVer() on this same post-first-frame callback. This
+            // is the column axis's missing equivalent — not a Svelte workaround (the emitted
+            // Svelte binding is a correct reactive template_effect; the dependency set is what was
+            // wrong), so it is fixed once, in the shared engine's consumer, for all six targets.
+            //
+            // Routed through bumpWindowVer() rather than a raw `$data.windowVer = $data.windowVer + 1`
+            // to keep 87-10's microtask coalescing AND to avoid manufacturing the ROZ138
+            // false positive that a second in-body counter self-read would trip (see the
+            // mount-kick's own comment above).
+            this.bumpWindowVer();
+          }
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(afterFirstFrame));else setTimeout(afterFirstFrame, 0);
+      }
+
+      // #14: seed the sort/filter announce baseline from the initial (post-mount) state so the LAZY
+      // watch's first fire — a real user sort/filter — compares against the true starting values and
+      // is classified correctly (a null sentinel would misread the first filter change as a sort change).
+      // #14: seed the sort/filter announce baseline from the initial (post-mount) state so the LAZY
+      // watch's first fire — a real user sort/filter — compares against the true starting values and
+      // is classified correctly (a null sentinel would misread the first filter change as a sort change).
+      this.announceState.sorting = this.effectiveSorting();
+      this.announceState.columnFilters = this.effectiveColumnFilters();
+      this.announceState.globalFilter = this.effectiveGlobalFilter();
+    });
   }
 
   ngAfterViewChecked() {
@@ -2808,7 +2811,7 @@ export class DataTable {
       end
     };
     this.columnPinningDefault.set(seeded);
-    this.columnPinning.set(seeded);
+    this.__rozieNgZone.run(() => this.columnPinning.set(seeded));
   };
   // Assemble the live state object from bound r-model slices (?? uncontrolled fallback).
   // All NINE slices are wired (each ?? its own $data.<slice>Default). table-core reads
@@ -3170,8 +3173,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.sortingDefault.set(next); // fresh array only (never in-place)
-    this.sorting.set(next); // two-way emit if bound (no-op-diff if not)
-    this.sortChange.emit(next);
+    this.__rozieNgZone.run(() => this.sorting.set(next)); // two-way emit if bound (no-op-diff if not)
+    this.__rozieNgZone.run(() => this.sortChange.emit(next));
     this.programmatic--;
   };
   // ── expanded slice: STATIC-KEY fresh-value echo-guarded write funnel (A4) ──────────
@@ -3189,14 +3192,14 @@ export class DataTable {
     // the `true` expand-all literal and honors $data.expandedDefault from here on.
     this.expandedTouched = true;
     this.expandedDefault.set(next); // fresh value only (never in-place)
-    this.expanded.set(next); // two-way emit if bound (no-op-diff if not)
+    this.__rozieNgZone.run(() => this.expanded.set(next)); // two-way emit if bound (no-op-diff if not)
     // Event stem is `expand-change`, NOT `expanded-change`: the model:true `expanded`
     // prop auto-generates an `onExpandedChange` callback on the React/Solid flat Props
     // interface, and an `expanded-change` event would camelCase to the SAME identifier
     // → duplicate-identifier TS2300 (the model-prop==emit-name collision class). Every
     // sibling slice avoids this by stemming the event off a DISTINCT name (sorting→
     // sort-change, rowSelection→selection-change); `expanded`→`expand-change` follows suit.
-    this.expandChange.emit(next);
+    this.__rozieNgZone.run(() => this.expandChange.emit(next));
     this.programmatic--;
   };
   // ── grouping slice: STATIC-KEY fresh-array echo-guarded write funnel (phase 50 reqs 4-7) ──
@@ -3214,8 +3217,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.groupingDefault.set(next); // fresh ordered array only (never in-place push)
-    this.grouping.set(next); // two-way emit if bound (no-op-diff if not)
-    this.groupChange.emit(next);
+    this.__rozieNgZone.run(() => this.grouping.set(next)); // two-way emit if bound (no-op-diff if not)
+    this.__rozieNgZone.run(() => this.groupChange.emit(next));
     this.programmatic--;
   };
   // ── globalFilter slice: STATIC-KEY fresh-value echo-guarded write funnel (A4) ──────
@@ -3225,8 +3228,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.globalFilterDefault.set(next);
-    this.globalFilter.set(next);
-    this.searchChange.emit(next);
+    this.__rozieNgZone.run(() => this.globalFilter.set(next));
+    this.__rozieNgZone.run(() => this.searchChange.emit(next));
     this.programmatic--;
   };
   // ── columnFilters slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ─────
@@ -3236,8 +3239,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.columnFiltersDefault.set(next);
-    this.columnFilters.set(next);
-    this.columnSearchChange.emit(next);
+    this.__rozieNgZone.run(() => this.columnFilters.set(next));
+    this.__rozieNgZone.run(() => this.columnSearchChange.emit(next));
     this.programmatic--;
   };
   // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────
@@ -3246,8 +3249,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.paginationDefault.set(next);
-    this.pagination.set(next);
-    this.pageChange.emit(next);
+    this.__rozieNgZone.run(() => this.pagination.set(next));
+    this.__rozieNgZone.run(() => this.pageChange.emit(next));
     this.programmatic--;
   };
   // ── rowSelection slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ─────
@@ -3257,8 +3260,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.rowSelectionDefault.set(next);
-    this.rowSelection.set(next);
-    this.selectionChange.emit(next);
+    this.__rozieNgZone.run(() => this.rowSelection.set(next));
+    this.__rozieNgZone.run(() => this.selectionChange.emit(next));
     this.programmatic--;
   };
   // ── columnVisibility slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──
@@ -3268,8 +3271,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.columnVisibilityDefault.set(next);
-    this.columnVisibility.set(next);
-    this.visibilityChange.emit(next);
+    this.__rozieNgZone.run(() => this.columnVisibility.set(next));
+    this.__rozieNgZone.run(() => this.visibilityChange.emit(next));
     this.programmatic--;
   };
   // ── columnSizing slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ──────
@@ -3279,8 +3282,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.columnSizingDefault.set(next);
-    this.columnSizing.set(next);
-    this.resizeChange.emit(next);
+    this.__rozieNgZone.run(() => this.columnSizing.set(next));
+    this.__rozieNgZone.run(() => this.resizeChange.emit(next));
     this.programmatic--;
   };
   // ── columnOrder slice: STATIC-KEY fresh-array echo-guarded write funnel (A4) ────────
@@ -3290,8 +3293,8 @@ export class DataTable {
     if (this.programmatic) return;
     this.programmatic++;
     this.columnOrderDefault.set(next);
-    this.columnOrder.set(next);
-    this.reorderChange.emit(next);
+    this.__rozieNgZone.run(() => this.columnOrder.set(next));
+    this.__rozieNgZone.run(() => this.reorderChange.emit(next));
     this.programmatic--;
   };
   // ── columnPinning slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ─────
@@ -3311,8 +3314,8 @@ export class DataTable {
     };
     this.programmatic++;
     this.columnPinningDefault.set(clean);
-    this.columnPinning.set(clean);
-    this.pinChange.emit(clean);
+    this.__rozieNgZone.run(() => this.columnPinning.set(clean));
+    this.__rozieNgZone.run(() => this.pinChange.emit(clean));
     this.programmatic--;
   };
   // ── data slice: STATIC-KEY fresh-array echo-guarded write funnel (Phase 51 req-4) ──
@@ -3374,7 +3377,7 @@ export class DataTable {
     } catch (_e: any) {/* a frozen/sealed array can't be stamped — our fresh arrays never are */}
     this.programmatic++;
     this.dataDefault.set(fresh); // fresh raw array only (never in-place, never a proxy)
-    this.data.set(fresh); // two-way emit if bound (no-op-diff if not)
+    this.__rozieNgZone.run(() => this.data.set(fresh)); // two-way emit if bound (no-op-diff if not)
     this.programmatic--;
   };
   // Read the live columnFilters value for a given column id (string-safe; drives the
@@ -3437,10 +3440,10 @@ export class DataTable {
   // per call per the design — NOT edge-gated there; only the writeData-triggered recording path
   // below is edge-gated, since a routine sequence of edits would otherwise spam the event).
   emitHistoryChange = () => {
-    this.historyChange.emit({
+    this.__rozieNgZone.run(() => this.historyChange.emit({
       canUndo: this.canUndo(),
       canRedo: this.canRedo()
-    });
+    }));
   };
   // Fire `history-change` ONLY when canUndo/canRedo availability flipped since `prevU`/`prevR`
   // were captured (BEFORE recordSnapshot ran). Called from writeData's recording hook so a
@@ -4054,10 +4057,10 @@ export class DataTable {
     if (start === this.lastRangeStart && end === this.lastRangeEnd) return;
     this.lastRangeStart = start;
     this.lastRangeEnd = end;
-    this.visibleRangeChange.emit({
+    this.__rozieNgZone.run(() => this.visibleRangeChange.emit({
       start,
       end
-    });
+    }));
   };
   // scrollToRow(index, options?) — quick 260927-a2r (oinbox dogfooding): plain scroll-into-view
   // for a windowed row, forwarding TanStack virtual-core's own ScrollToOptions ({ align?,
@@ -5905,7 +5908,7 @@ export class DataTable {
   activeCellKey = (isHeader: any, absRow: any, col: any, level: number | null = null) => isHeader ? 'h' + (level == null ? this.headerLeafLevel() : level) + ':' + col : absRow + ':' + col;
   emitActiveCellChange = (isHeader: any, absRow: any, col: any, level: number | null = null) => {
     this.reportedActiveCell = this.activeCellKey(isHeader, absRow, col, level);
-    this.activeCellChange.emit(isHeader ? {
+    this.__rozieNgZone.run(() => this.activeCellChange.emit(isHeader ? {
       rowIndex: null,
       colIndex: col,
       isHeader: true
@@ -5913,7 +5916,7 @@ export class DataTable {
       rowIndex: absRow,
       colIndex: col,
       isHeader: false
-    });
+    }));
   };
   // Total filtered+sorted PRE-pagination row count — the clamp bound for an absolute focusCell.
   // In virtual mode $data.rows IS the full pre-pagination model (bodyRowCount suffices); in the
@@ -7106,11 +7109,11 @@ export class DataTable {
   activateRowAt = (index: any, trigger: any) => {
     const row = (this.rows() || [])[index];
     if (!row || this.rowIsGrouped(row) || this.rowIsLazyPlaceholder(row)) return;
-    this.rowActivate.emit({
+    this.__rozieNgZone.run(() => this.rowActivate.emit({
       row: row.original,
       index: this.toAbsRow(index),
       trigger
-    });
+    }));
   };
   // Controls a click must not activate THROUGH — the selection checkbox, the expander, links,
   // drop-in widgets and an open editor. Matched only INSIDE the clicked cell, so a host page that
@@ -7698,10 +7701,10 @@ export class DataTable {
   };
   emitRangeChange = (anchor: any, focus: any) => {
     this.rangeAnnounce.set(this.rangeSummary(anchor, focus));
-    this.rangeChange.emit({
+    this.__rozieNgZone.run(() => this.rangeChange.emit({
       anchor: this.absCorner(anchor),
       focus: this.absCorner(focus)
-    });
+    }));
   };
   // extendRange(dRow, dCol): move rangeFocus by the (row,col) delta, clamped to the grid
   // bounds, seeding rangeAnchor from the active cell when no range exists yet (Shift+Arrow
@@ -8128,7 +8131,7 @@ export class DataTable {
       // is the first-party code that actually escapes.
       for (let i = 0; i < committed.length; i++) {
         try {
-          this.cellEditCommit.emit(committed[i]);
+          this.__rozieNgZone.run(() => this.cellEditCommit.emit(committed[i]));
         } catch (err: any) {
           console.error('[rozie-data-table] paste failed partway: a cell-edit-commit listener threw. The ' + 'model was already written; the remaining cells still notify.', err);
         }
@@ -9152,12 +9155,12 @@ export class DataTable {
       const next = replaceRowValue(this.currentData(), srcIndex, field, newValue);
       this.writeData(next);
       // Exactly one emit per commit, from this single call site (writeData does NOT emit).
-      this.cellEditCommit.emit({
+      this.__rozieNgZone.run(() => this.cellEditCommit.emit({
         rowId,
         columnId: colId,
         oldValue,
         newValue
-      });
+      }));
     }
     this.endEdit();
     this.editTransition = false;
@@ -9301,12 +9304,12 @@ export class DataTable {
     this.writeData(replaceRowValue(this.currentData(), srcIndex, field, newValue));
     // Exactly one emit per toggle, from this single call site (writeData does NOT emit) —
     // mirrors commitEdit's D-07 single-emit discipline.
-    this.cellEditCommit.emit({
+    this.__rozieNgZone.run(() => this.cellEditCommit.emit({
       rowId,
       columnId: colId,
       oldValue,
       newValue
-    });
+    }));
     // Follow the toggled row's focus through a boolean sort/filter relocation AND a
     // fine-grained keyed-row replace (Solid) — the SAME recovery commitEdit relies on; even
     // with no editor to unmount, writeData's re-render can still drop focus.
@@ -9537,10 +9540,10 @@ export class DataTable {
       const next = replaceRowValues(this.currentData(), srcIndex, fieldValues);
       this.writeData(next);
       // EXACTLY ONE emit per row commit, from THIS single call site (React multi-emit dedup, D-07).
-      this.rowEditCommit.emit({
+      this.__rozieNgZone.run(() => this.rowEditCommit.emit({
         rowId,
         changes
-      });
+      }));
     }
     this.endRowEdit();
     this.editTransition = false;

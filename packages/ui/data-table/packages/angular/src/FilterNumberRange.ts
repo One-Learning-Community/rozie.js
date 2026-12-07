@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation, effect, input, signal, untracked } from '@angular/core';
+import { Component, NgZone, ViewEncapsulation, effect, inject, input, signal, untracked } from '@angular/core';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 import { createLabelsResolver } from './helpers/labels';
@@ -28,6 +28,7 @@ export type FilterNumberRangeLabels = { [K in 'rangeMin' | 'rangeMax']?: DataTab
   `],
 })
 export class FilterNumberRange {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label` base.
    */
@@ -62,9 +63,9 @@ export class FilterNumberRange {
   private __rozieWatchInitial_0 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => Array.isArray(this.value()) ? String(this.value()[0]) + '\u0000' + String(this.value()[1]) : '')(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => Array.isArray(this.value()) ? String(this.value()[0]) + '\u0000' + String(this.value()[1]) : '')(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.touched.set(false);
-    })(); }); });
+    })()); }); });
   }
 
   resolveLabelsProp = createLabelsResolver();

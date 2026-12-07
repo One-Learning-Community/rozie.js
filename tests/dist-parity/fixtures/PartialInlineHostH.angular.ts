@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, input, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, input, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 import { clampH } from './partial-helpers.js';
@@ -19,10 +19,13 @@ import { clampH } from './partial-helpers.js';
   `],
 })
 export class PartialInlineHostH {
+  private __rozieNgZone = inject(NgZone);
   base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   ngAfterViewInit() {
-    this.editTransitionH = 2;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.editTransitionH = 2;
+    });
   }
 
   editTransitionH = 1;

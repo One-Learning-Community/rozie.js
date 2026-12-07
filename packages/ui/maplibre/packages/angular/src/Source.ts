@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, forwardRef, inject, input, untracked } from '@angular/core';
+import { Component, ContentChild, DestroyRef, NgZone, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, forwardRef, inject, input, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, rozieToken } from '@rozie/runtime-angular';
 
@@ -33,6 +33,7 @@ interface DefaultCtx {}
   ],
 })
 export class Source {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The MapLibre source id (required). A `LayerSpecification.source` references this string, and nested `<Layer>` children auto-bind to it. Exposed to children as a live getter so it stays reactive. Changing it unregisters the old id (the old source and its layers are removed) and registers the new one.
    * @example
@@ -64,7 +65,7 @@ export class Source {
 
   constructor() {
     this.reg = this.sources;
-    effect(() => { const __watchVal = (() => this.sources)(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((live: any) => {
+    effect(() => { const __watchVal = (() => this.sources)(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((live: any) => {
       const __id = this.id();
       if (this.didRegister || live == null) return;
       this.reg = live;
@@ -74,8 +75,8 @@ export class Source {
         id: __id,
         spec: this.spec()
       });
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.id())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((next: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.id())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((next: any) => {
       if (!this.reg || this.registeredId == null || next === this.registeredId) return;
       this.reg.unregister(this.registeredId);
       this.registeredId = next;
@@ -83,33 +84,35 @@ export class Source {
         id: next,
         spec: this.spec()
       });
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.spec())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.spec())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (this.reg && this.registeredId != null) this.reg.update(this.registeredId, {
         id: this.registeredId,
         spec: v
       });
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    const __id = this.id();
-    // register this source's spec into the parent registry; the parent's
-    // applyLayers() reconcile (style-load gated) picks it up via its registry watch.
-    // On Lit the injected sources registry may still be undefined here (async
-    // context, REQ-30) — the $onUpdate below registers once it resolves.
-    if (this.reg && !this.didRegister) {
-      this.didRegister = true;
-      this.registeredId = __id;
-      this.reg.register(__id, {
-        id: __id,
-        spec: this.spec()
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const __id = this.id();
+      // register this source's spec into the parent registry; the parent's
+      // applyLayers() reconcile (style-load gated) picks it up via its registry watch.
+      // On Lit the injected sources registry may still be undefined here (async
+      // context, REQ-30) — the $onUpdate below registers once it resolves.
+      if (this.reg && !this.didRegister) {
+        this.didRegister = true;
+        this.registeredId = __id;
+        this.reg.register(__id, {
+          id: __id,
+          spec: this.spec()
+        });
+      }
+      // unregister on unmount so the parent reaps this source (its layers first).
+      this.__rozieDestroyRef.onDestroy(() => {
+        if (this.reg && this.registeredId != null) this.reg.unregister(this.registeredId);
+        this.registeredId = null;
       });
-    }
-    // unregister on unmount so the parent reaps this source (its layers first).
-    this.__rozieDestroyRef.onDestroy(() => {
-      if (this.reg && this.registeredId != null) this.reg.unregister(this.registeredId);
-      this.registeredId = null;
     });
   }
 

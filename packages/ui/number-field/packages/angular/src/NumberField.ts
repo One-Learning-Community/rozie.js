@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -84,6 +84,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class NumberField {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The numeric value of the field (two-way `r-model`). `null` means the field is empty. As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so a number field **is** a form control (`[(ngModel)]` / `[formControl]` bind directly). The value is clamped to `[min, max]` and snapped to `step` on every commit.
    * @example
@@ -138,13 +139,15 @@ export class NumberField {
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    // Seed the edit buffer so a programmatic focus shows the right text.
-    const n = this.readValue();
-    this.text.set(n === null ? '' : String(n));
-    // Tear down any running repeat / scrub on unmount.
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.stopHold();
-      this.scrubbing = false;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // Seed the edit buffer so a programmatic focus shows the right text.
+      const n = this.readValue();
+      this.text.set(n === null ? '' : String(n));
+      // Tear down any running repeat / scrub on unmount.
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.stopHold();
+        this.scrubbing = false;
+      });
     });
   }
 
@@ -229,12 +232,12 @@ export class NumberField {
       next = this.snapValue(next);
       next = this.clampValue(next);
     }
-    this.modelValue.set(next), this.__rozieCvaOnChange(next);
+    this.__rozieNgZone.run(() => (this.modelValue.set(next), this.__rozieCvaOnChange(next)));
     // Keep the edit buffer in sync so a focused field reflects a programmatic step.
     this.text.set(next === null ? '' : String(next));
-    this.change.emit({
+    this.__rozieNgZone.run(() => this.change.emit({
       value: next
-    });
+    }));
   };
   // Step by a signed multiple of `step` (used by buttons + arrows). A null value
   // seeds from min (or 0) so the first step lands on a sensible number.

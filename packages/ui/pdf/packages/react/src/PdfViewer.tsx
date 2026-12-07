@@ -92,7 +92,7 @@ export interface PdfViewerHandle {
 
 const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function PdfViewer(_props: PdfViewerProps, ref): JSX.Element {
   const __defaultOptions = useState(() => (() => ({}))())[0];
-  const props: Omit<PdfViewerProps, 'src' | 'scale' | 'rotation' | 'workerSrc' | 'standardFontDataUrl' | 'renderAllPages' | 'textLayer' | 'password' | 'query' | 'autoFit' | 'options'> & { src: unknown; scale: number; rotation: number; workerSrc: string; standardFontDataUrl: string; renderAllPages: boolean; textLayer: boolean; password: unknown; query: unknown; autoFit: unknown; options: Record<string, any> } = {
+  const props: Omit<PdfViewerProps, 'src' | 'scale' | 'rotation' | 'workerSrc' | 'standardFontDataUrl' | 'renderAllPages' | 'textLayer' | 'password' | 'query' | 'autoFit' | 'options'> & { src: (unknown) | undefined; scale: number; rotation: number; workerSrc: (string) | undefined; standardFontDataUrl: (string) | undefined; renderAllPages: boolean; textLayer: boolean; password: (unknown) | undefined; query: (unknown) | undefined; autoFit: (unknown) | undefined; options: Record<string, any> } = {
     ..._props,
     src: _props.src ?? undefined,
     scale: _props.scale ?? 1,

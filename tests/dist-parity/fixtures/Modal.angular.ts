@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -91,6 +91,7 @@ interface FooterCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Modal {
+  private __rozieNgZone = inject(NgZone);
   readonly __rozieModelIn_open: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'open' });
   openChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
   open: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
@@ -132,20 +133,24 @@ export class Modal {
         onCleanup(unlisten);
       });
 
-    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((isOpen: any) => {
+    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((isOpen: any) => {
       if (isOpen) this.lockScroll();else this.unlockScroll();
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    this.lockScroll();
-    this.__rozieDestroyRef.onDestroy(this.unlockScroll);
-    this.dialogEl()?.nativeElement?.focus();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.lockScroll();
+      this.__rozieDestroyRef.onDestroy(this.unlockScroll);
+    });
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.dialogEl()?.nativeElement?.focus();
+    });
   }
 
   _close = () => {
-    this.open.set(false), this.__rozieCvaOnChange(false);
-    this.close.emit();
+    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(false)));
+    this.__rozieNgZone.run(() => this.close.emit());
   };
   // Body-scroll-lock state lives outside reactive data because it tracks DOM
   // rather than UI; managed entirely via lifecycle and listeners.

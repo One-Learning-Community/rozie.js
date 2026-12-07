@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -547,6 +547,7 @@ interface GroupMoreCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Combobox {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The selected option's value (two-way `r-model`). As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so a combobox **is** a form control (`[(ngModel)]` / `[formControl]` bind directly). `null` when nothing is selected.
    * @example
@@ -691,7 +692,7 @@ export class Combobox {
   rows = signal<any[]>([]);
   windowVer = signal(0);
   editVer = signal(0);
-  expandedGroups = signal({});
+  expandedGroups = signal<Record<string, any>>({});
   createdQuery = signal<any>(null);
   pinned = signal(false);
   autoId = signal('');
@@ -728,10 +729,10 @@ export class Combobox {
     inject(DestroyRef).onDestroy(() => {
       if (this.virtualizerCleanup) this.virtualizerCleanup();
     });
-    effect(() => { const __watchVal = (() => this.value())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => this.value())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.syncQueryToValue();
-    })(); }); });
-    effect(() => { const __watchVal = (() => (this.options() ? this.options().length : 0) + '|' + this.inputText())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => (this.options() ? this.options().length : 0) + '|' + this.inputText())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (this.expandedGroups() && Object.keys(this.expandedGroups()).length) this.expandedGroups.set({});
       this.syncRows();
       if (this.virtual() && this.virtualizer) {
@@ -740,32 +741,34 @@ export class Combobox {
         this.windowVer.set(this.windowVer() + 1);
         this.scheduleRemeasure();
       }
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.virtual())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.virtual())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (this.expandedGroups() && Object.keys(this.expandedGroups()).length) this.expandedGroups.set({});
       if (this.virtual()) {
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.buildVirtualizer());else setTimeout(() => this.buildVirtualizer(), 0);
       } else {
         this.teardownVirtualizer();
       }
-    })(); }); });
-    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if ((this.disabled() || this.__rozieCvaDisabled()) && !this.pinned()) this.isOpen.set(false);
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterViewInit() {
-    if (!this.idBase()) this.autoId.set('rozie-combobox-' + this.nextAutoId());
-    this.syncQueryToValue();
-    this.syncRows();
-    this.didMount = true;
-    // Routes through the SAME buildVirtualizer() the virtual $watch calls below
-    // (VIRT-BUILD) — one construction site, so the mount path cannot drift from the flip
-    // path.
-    // Routes through the SAME buildVirtualizer() the virtual $watch calls below
-    // (VIRT-BUILD) — one construction site, so the mount path cannot drift from the flip
-    // path.
-    if (this.virtual()) this.buildVirtualizer();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      if (!this.idBase()) this.autoId.set('rozie-combobox-' + this.nextAutoId());
+      this.syncQueryToValue();
+      this.syncRows();
+      this.didMount = true;
+      // Routes through the SAME buildVirtualizer() the virtual $watch calls below
+      // (VIRT-BUILD) — one construction site, so the mount path cannot drift from the flip
+      // path.
+      // Routes through the SAME buildVirtualizer() the virtual $watch calls below
+      // (VIRT-BUILD) — one construction site, so the mount path cannot drift from the flip
+      // path.
+      if (this.virtual()) this.buildVirtualizer();
+    });
   }
 
   // ══ Shared headless LIST SPINE (Phase 64, D-06) — the target-agnostic list-core bridge ══
@@ -1822,9 +1825,9 @@ export class Combobox {
       // it, but this guard is cheap insurance against a stale reference).
       if (!nq || nq === this.createdQuery()) return;
       this.createdQuery.set(nq);
-      this.create.emit({
+      this.__rozieNgZone.run(() => this.create.emit({
         query: q
-      });
+      }));
       // D-20: after `create` fires, local UI state behaves like a pick — the
       // effective close-on-select applies, and the query clears in `multiple`
       // mode (ready for the next entry) and is left alone in single mode (the
@@ -1844,7 +1847,7 @@ export class Combobox {
       // Fresh array on every commit — in-place mutation (.push/.splice) is
       // silently dropped by the React/Solid/Lit/Angular change detectors.
       const next = wasSelected ? cur.filter((v: any) => v !== opt.value) : [...cur, opt.value];
-      this.value.set(next), this.__rozieCvaOnChange(next);
+      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
       // D-14: clear the query on pick under `multiple` (not the option's label)
       // so Backspace-removes-last stays reachable immediately after a pick.
       // `opt.isRemoval` (set only by removeChipValue() below) skips this —
@@ -1853,23 +1856,23 @@ export class Combobox {
       if (!opt.isRemoval) this.clearQuery(null);
       if (this.effectiveCloseOnSelect()) this.isOpen.set(false);
       this.activeIndex.set(-1);
-      this.change.emit({
+      this.__rozieNgZone.run(() => this.change.emit({
         value: next,
         option: opt.option,
         selected: !wasSelected
-      });
+      }));
       return;
     }
-    this.value.set(opt.value), this.__rozieCvaOnChange(opt.value);
+    this.__rozieNgZone.run(() => (this.value.set(opt.value), this.__rozieCvaOnChange(opt.value)));
     this.inputText.set(String(opt.label));
     if (this.effectiveCloseOnSelect()) this.isOpen.set(false);
     this.activeIndex.set(-1);
     // D-15: `selected` is additive and always `true` in single-select.
-    this.change.emit({
+    this.__rozieNgZone.run(() => this.change.emit({
       value: opt.value,
       option: opt.option,
       selected: true
-    });
+    }));
   };
   // removeChipValue(v): routes chip removal through the EXACT SAME toggle path
   // selectOption() uses for a re-select — a synthetic wrapper row is enough,
@@ -2010,15 +2013,15 @@ export class Combobox {
       committed.push(t);
       snapshots.push(next);
     }
-    if (committed.length > 0) this.value.set(next), this.__rozieCvaOnChange(next);
+    if (committed.length > 0) this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
     this.activeIndex.set(-1);
     for (let i = 0; i < committed.length; i++) {
-      this.change.emit({
+      this.__rozieNgZone.run(() => this.change.emit({
         value: snapshots[i],
         option: null,
         selected: true,
         text: committed[i]
-      });
+      }));
     }
   };
   // syncInputText(el, text): also write the LIVE input element. Angular compares a
@@ -2041,9 +2044,9 @@ export class Combobox {
     this.createdQuery.set(null);
     this.isOpen.set(true);
     this.activeIndex.set(0);
-    this.search.emit({
+    this.__rozieNgZone.run(() => this.search.emit({
       query: q
-    });
+    }));
   };
   // clearQuery(el): Combobox clearing the input text ITSELF (a pick under
   // `multiple`, a create under `multiple`, a free-text commit, clear()). Emits
@@ -2056,9 +2059,9 @@ export class Combobox {
     const had = this.inputText() !== '' || !!(el && typeof el.value === 'string' && el.value !== '');
     this.inputText.set('');
     this.syncInputText(el, '');
-    if (had) this.search.emit({
+    if (had) this.__rozieNgZone.run(() => this.search.emit({
       query: ''
-    });
+    }));
   };
   // insertAtCaret(el, text): insert `text` into the input at the caret, replacing
   // the selection — what an ordinary paste does — and leave the caret after it.
@@ -2387,14 +2390,14 @@ export class Combobox {
     // single mode — mirrors selectOption()'s `{ value, option, selected }`
     // shape; nothing is selected after a clear, so `selected` is `false`.
     const empty = this.multiple() ? [] : null;
-    this.value.set(empty), this.__rozieCvaOnChange(empty);
+    this.__rozieNgZone.run(() => (this.value.set(empty), this.__rozieCvaOnChange(empty)));
     this.clearQuery(null);
     this.activeIndex.set(-1);
-    this.change.emit({
+    this.__rozieNgZone.run(() => this.change.emit({
       value: empty,
       option: null,
       selected: false
-    });
+    }));
   };
   seedQuery: (text: string) => void = (text: any) => {
     this.inputText.set(String(text == null ? '' : text));

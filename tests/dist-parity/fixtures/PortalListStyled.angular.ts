@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, Renderer2, TemplateRef, ViewContainerRef, ViewEncapsulation, afterRenderEffect, computed, contentChild, contentChildren, effect, inject, input, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, NgZone, Renderer2, TemplateRef, ViewContainerRef, ViewEncapsulation, afterRenderEffect, computed, contentChild, contentChildren, effect, inject, input, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
@@ -86,6 +86,7 @@ class MiniListEngine {
   ],
 })
 export class PortalListStyled {
+  private __rozieNgZone = inject(NgZone);
   items: import('@angular/core').InputSignal<any[]> = input<any[]>((() => [])());
   __rozieRoot = viewChild<ElementRef<HTMLDivElement>>('__rozieRoot');
   @ContentChild('item', { read: TemplateRef }) itemTpl?: TemplateRef<ItemCtx>;
@@ -109,6 +110,7 @@ export class PortalListStyled {
       const tpl = this._itemTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-item', '18e5aac6');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -119,25 +121,28 @@ export class PortalListStyled {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
   };
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    this.instance = new MiniListEngine(this.__rozieRoot()!.nativeElement, {
-      items: this.items(),
-      cellRenderer: (item: any) => {
-        const node = document.createElement('div');
-        const dispose = this.portals.item(node, {
-          item
-        });
-        return {
-          node,
-          dispose
-        };
-      }
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.instance = new MiniListEngine(this.__rozieRoot()!.nativeElement, {
+        items: this.items(),
+        cellRenderer: (item: any) => {
+          const node = document.createElement('div');
+          const dispose = this.portals.item(node, {
+            item
+          });
+          return {
+            node,
+            dispose
+          };
+        }
+      });
+      this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
     });
-    this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
     this.__rozieDestroyRef.onDestroy(() => {
       for (const view of this._portalViews) view.destroy();
       this._portalViews.clear();

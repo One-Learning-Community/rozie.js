@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
 
@@ -24,6 +24,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Counter {
+  private __rozieNgZone = inject(NgZone);
   readonly __rozieModelIn_value: import('@angular/core').InputSignal<number | undefined> = input<number | undefined>(undefined, { alias: 'value' });
   valueChange: import('@angular/core').OutputEmitterRef<number> = output<number>();
   value: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_value, this.valueChange, 0, { signal, computed, untracked });
@@ -36,7 +37,7 @@ export class Counter {
   // `rozie-lit-counter`. This fixture guards that the emitter's selector
   // derivation stays stable.
   bump = () => {
-    this.value.set(this.value() + 1), this.__rozieCvaOnChange(this.value() + 1);
+    this.__rozieNgZone.run(() => (this.value.set(this.value() + 1), this.__rozieCvaOnChange(this.value() + 1)));
   };
 
   private __rozieCvaOnChange: (v: number) => void = () => {};

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ViewEncapsulation, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, NgZone, ViewEncapsulation, effect, inject, input, untracked } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
 // Typed public surface: the style-spec types of maplibre-gl, indexed rather than
@@ -18,6 +18,7 @@ import type { FilterSpecification, LayerSpecification } from 'maplibre-gl';
   `],
 })
 export class Layer {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The MapLibre layer id (required). Identifies the layer in the parent `<MapLibre>` registry and the underlying style. Changing it unregisters the old id (the old layer is removed) and registers the new one.
    * @example
@@ -82,40 +83,42 @@ export class Layer {
   constructor() {
     this.reg = this.layers;
     this.ctx = this.srcCtx;
-    effect(() => { const __watchVal = (() => this.id())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((next: any) => {
+    effect(() => { const __watchVal = (() => this.id())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((next: any) => {
       if (!this.reg || this.registeredId == null || next === this.registeredId) return;
       this.reg.unregister(this.registeredId);
       this.registeredId = next;
       this.appliedSource = this.resolveSource();
       this.reg.register(next, this.buildSpec());
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.resolveSource())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((src: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.resolveSource())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((src: any) => {
       if (!this.reg || src == null || src === this.appliedSource) return;
       this.appliedSource = src;
       this.reg.update(this.id(), this.buildSpec());
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.paint())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => this.republish())(); }); });
-    effect(() => { const __watchVal = (() => this.layout())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => this.republish())(); }); });
-    effect(() => { const __watchVal = (() => this.type())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } (() => this.republish())(); }); });
-    effect(() => { const __watchVal = (() => this.beforeId())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } (() => this.republish())(); }); });
-    effect(() => { const __watchVal = (() => this.sourceLayer())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } (() => this.republish())(); }); });
-    effect(() => { const __watchVal = (() => this.filter())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } (() => this.republish())(); }); });
-    effect(() => { const __watchVal = (() => this.minzoom())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } (() => this.republish())(); }); });
-    effect(() => { const __watchVal = (() => this.maxzoom())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } (() => this.republish())(); }); });
-    effect(() => { const __watchVal = (() => this.metadata())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } (() => this.republish())(); }); });
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.paint())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
+    effect(() => { const __watchVal = (() => this.layout())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
+    effect(() => { const __watchVal = (() => this.type())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
+    effect(() => { const __watchVal = (() => this.beforeId())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
+    effect(() => { const __watchVal = (() => this.sourceLayer())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
+    effect(() => { const __watchVal = (() => this.filter())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
+    effect(() => { const __watchVal = (() => this.minzoom())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
+    effect(() => { const __watchVal = (() => this.maxzoom())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
+    effect(() => { const __watchVal = (() => this.metadata())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.republish())()); }); });
   }
 
   ngAfterViewInit() {
-    const __id = this.id();
-    if (this.reg) {
-      this.didRegister = true;
-      this.appliedSource = this.resolveSource();
-      this.registeredId = __id;
-      this.reg.register(__id, this.buildSpec());
-    }
-    this.__rozieDestroyRef.onDestroy(() => {
-      if (this.reg && this.registeredId != null) this.reg.unregister(this.registeredId);
-      this.registeredId = null;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const __id = this.id();
+      if (this.reg) {
+        this.didRegister = true;
+        this.appliedSource = this.resolveSource();
+        this.registeredId = __id;
+        this.reg.register(__id, this.buildSpec());
+      }
+      this.__rozieDestroyRef.onDestroy(() => {
+        if (this.reg && this.registeredId != null) this.reg.unregister(this.registeredId);
+        this.registeredId = null;
+      });
     });
   }
 

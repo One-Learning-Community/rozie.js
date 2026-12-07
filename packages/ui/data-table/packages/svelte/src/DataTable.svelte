@@ -497,11 +497,11 @@ let paginationDefault = $state({
   pageIndex: 0,
   pageSize: 10
 });
-let rowSelectionDefault = $state({});
-let expandedDefault = $state({});
+let rowSelectionDefault: Record<string, any> = $state({});
+let expandedDefault: Record<string, any> = $state({});
 let groupingDefault: any[] = $state([]);
-let columnVisibilityDefault = $state({});
-let columnSizingDefault = $state({});
+let columnVisibilityDefault: Record<string, any> = $state({});
+let columnSizingDefault: Record<string, any> = $state({});
 let columnOrderDefault: any[] = $state([]);
 let columnPinningDefault = $state({
   start: [],
@@ -515,7 +515,7 @@ let columnSizingInfo = $state({
   isResizingColumn: false,
   columnSizingStart: []
 });
-let colReg = $state({});
+let colReg: Record<string, any> = $state({});
 let rows: any[] = $state([]);
 let headerGroups: any[] = $state([]);
 let rowModelVer = $state(0);
@@ -532,7 +532,7 @@ let invalidMsg = $state('');
 let editVer = $state(0);
 let editFocusColId: any = $state(null);
 let editingRowIndex: any = $state(null);
-let rowDraft = $state({});
+let rowDraft: Record<string, any> = $state({});
 let rangeAnchor: any = $state(null);
 let rangeFocus: any = $state(null);
 let pasteAnnounce = $state('');

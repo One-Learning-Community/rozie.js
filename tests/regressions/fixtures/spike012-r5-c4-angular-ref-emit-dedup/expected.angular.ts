@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, output, signal, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
 @Component({
@@ -17,16 +17,19 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class RefEmitDedup {
+  private __rozieNgZone = inject(NgZone);
   n = signal(0);
   saveRef = viewChild<ElementRef<HTMLDivElement>>('saveRef');
   save: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
 
   ngAfterViewInit() {
-    void (this.saveRef()?.nativeElement as HTMLElement);
+    this.__rozieNgZone.runOutsideAngular(() => {
+      void (this.saveRef()?.nativeElement as HTMLElement);
+    });
   }
 
   go = (): void => {
-    this.save.emit(this.n());
+    this.__rozieNgZone.run(() => this.save.emit(this.n()));
   };
 
   private __rozieDestroyRef = inject(DestroyRef);

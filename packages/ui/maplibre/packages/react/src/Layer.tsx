@@ -59,7 +59,7 @@ interface LayerProps {
 export default function Layer(_props: LayerProps): JSX.Element {
   const srcCtx = useContext(rozieContext("maplibre:source")) ?? null;
   const layers = useContext(rozieContext("maplibre:layers"));
-  const props: Omit<LayerProps, 'type' | 'paint' | 'layout' | 'source' | 'sourceLayer' | 'filter' | 'minzoom' | 'maxzoom' | 'metadata' | 'beforeId'> & { type: LayerSpecification['type']; paint: LayerSpecification['paint']; layout: LayerSpecification['layout']; source: string; sourceLayer: string; filter: FilterSpecification; minzoom: number; maxzoom: number; metadata: unknown; beforeId: string } = {
+  const props: Omit<LayerProps, 'type' | 'paint' | 'layout' | 'source' | 'sourceLayer' | 'filter' | 'minzoom' | 'maxzoom' | 'metadata' | 'beforeId'> & { type: (LayerSpecification['type']) | undefined; paint: (LayerSpecification['paint']) | undefined; layout: (LayerSpecification['layout']) | undefined; source: (string) | undefined; sourceLayer: (string) | undefined; filter: (FilterSpecification) | undefined; minzoom: (number) | undefined; maxzoom: (number) | undefined; metadata: (unknown) | undefined; beforeId: (string) | undefined } = {
     ..._props,
     type: _props.type ?? undefined,
     paint: _props.paint ?? undefined,

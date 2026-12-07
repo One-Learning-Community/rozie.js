@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieClass as __rozieClass, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -121,6 +121,7 @@ interface FooterCtx {}
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class SortableList {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The bound items array. The sole `model: true` prop — two-way bind it (`r-model:items` / `v-model:items` / `bind:items` / `[(items)]`) and SortableList writes the re-ordered array back whenever a drag, cross-list move, or keyboard reorder commits, with no manual `onChange → setState` wiring.
    * @example
@@ -234,7 +235,7 @@ export class SortableList {
   liftedIndex = signal<any>(null);
   ariaLiveText = signal('');
   instructionsId = signal<any>(null);
-  optionOverrides = signal({});
+  optionOverrides = signal<Record<string, any>>({});
   hasHopPeer = signal(false);
   listEl = viewChild<ElementRef<HTMLDivElement>>('listEl');
   reorder: import('@angular/core').OutputEmitterRef<SortablePayload> = output<SortablePayload>();
@@ -275,12 +276,12 @@ export class SortableList {
   private __rozieWatchInitial_14 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((v: any) => {
+    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       this.instance?.option('disabled', v);
       this.setOverride('disabled', v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.animation())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((v: any) => this.instance?.option('animation', this.liveOption('animation', v)))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.animation())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.option('animation', this.liveOption('animation', v)))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (!this.instance) return;
       const next = this.options();
       const base = {
@@ -317,27 +318,27 @@ export class SortableList {
         if (this.KEYBOARD_OPTIONS.includes(key)) this.setOverride(key, this.instance.option(key));else if (this.TRACKED_OPTIONS.includes(key)) this.clearOverride(key);
       }
       if (applied.includes('group')) this.registry.notifyPeers();
-    })(); }); });
-    effect(() => { const __watchVal = (() => [(this.disabled() || this.__rozieCvaDisabled()), this.disableKeyboard(), this.options(), this.optionOverrides()])(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => [(this.disabled() || this.__rozieCvaDisabled()), this.disableKeyboard(), this.options(), this.optionOverrides()])(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (!this.keyboardEnabled()) this.keyboardTurnedOff();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.group())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } (() => this.applyGroup())(); }); });
-    effect(() => { const __watchVal = (() => this.cloneable())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } (() => this.applyGroup())(); }); });
-    effect(() => { const __watchVal = (() => this.swapThreshold())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } ((v: any) => this.instance?.option('swapThreshold', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.handle())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } ((v: any) => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.group())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyGroup())()); }); });
+    effect(() => { const __watchVal = (() => this.cloneable())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyGroup())()); }); });
+    effect(() => { const __watchVal = (() => this.swapThreshold())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.option('swapThreshold', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.handle())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       this.instance?.option('handle', this.liveOption('handle', v));
       this.warnIfHandleMissing();
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.keyboardTrigger())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } (() => this.warnIfHandleMissing())(); }); });
-    effect(() => { const __watchVal = (() => this.ghostClass())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } ((v: any) => this.instance?.option('ghostClass', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.chosenClass())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } ((v: any) => this.instance?.option('chosenClass', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.dragClass())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } ((v: any) => this.instance?.option('dragClass', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.filter())(); untracked(() => { if (this.__rozieWatchInitial_12) { this.__rozieWatchInitial_12 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.keyboardTrigger())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.warnIfHandleMissing())()); }); });
+    effect(() => { const __watchVal = (() => this.ghostClass())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.option('ghostClass', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.chosenClass())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.option('chosenClass', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.dragClass())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.option('dragClass', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.filter())(); untracked(() => { if (this.__rozieWatchInitial_12) { this.__rozieWatchInitial_12 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       this.instance?.option('filter', v);
       this.setOverride('filter', v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.easing())(); untracked(() => { if (this.__rozieWatchInitial_13) { this.__rozieWatchInitial_13 = false; return; } ((v: any) => this.instance?.option('easing', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.items())(); untracked(() => { if (this.__rozieWatchInitial_14) { this.__rozieWatchInitial_14 = false; return; } (() => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.easing())(); untracked(() => { if (this.__rozieWatchInitial_13) { this.__rozieWatchInitial_13 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.option('easing', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.items())(); untracked(() => { if (this.__rozieWatchInitial_14) { this.__rozieWatchInitial_14 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       const lift = this.registry.lift;
       if (lift == null || lift.holder !== this.entry) return;
       const i = this.registry.indexOfLift();
@@ -352,218 +353,220 @@ export class SortableList {
       const row = this.entry.rowEl(i);
       if (row != null) lift.liftedRowEl = row;
       this.focusNearRow(i, lift.key);
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterViewInit() {
-    const __options = this.options();
-    // Kept across a Lit element's disconnect and reconnect (mount runs again).
-    if (this.instructionsId() == null) this.instructionsId.set(nextInstructionsId());
-    this.warnIfHandleMissing();
-    // Named `sortable` (not `handle`) to avoid shadowing `$props.handle`
-    // when the options object below references it.
-    // Named `sortable` (not `handle`) to avoid shadowing `$props.handle`
-    // when the options object below references it.
-    const sortable = useSortableJS(this.listEl()!.nativeElement, {
-      items: () => this.items(),
-      onCommit: (next: any) => {
-        this.items.set(next), this.__rozieCvaOnChange(next);
-      },
-      options: {
-        animation: this.animation(),
-        disabled: (this.disabled() || this.__rozieCvaDisabled()),
-        group: this.resolveGroup(),
-        handle: this.handle(),
-        ghostClass: this.ghostClass(),
-        chosenClass: this.chosenClass(),
-        dragClass: this.dragClass(),
-        filter: this.filter(),
-        forceFallback: this.forceFallback(),
-        swapThreshold: this.swapThreshold(),
-        easing: this.easing(),
-        ...__options
-      },
-      // Lit lit-html `repeat` directive caches its part array by sentinel-
-      // comment node identity; SortableJS's physical DOM mutation desyncs
-      // that cache. The sigil lowers to `__rozieReconcileAfterDomMutation(this)`
-      // on Lit (real call) and `void 0` on the other 5 targets (no-op).
-      afterCommit: () => void 0,
-      // Every pointer event carries the same payload as the keyboard ones, with
-      // item-row indices and the raw SortableJS event as `originalEvent`.
-      onChange: (c: any) => {
-        const payload = {
-          interaction: 'pointer' as const,
-          item: c.item,
-          el: c.el,
-          from: c.from,
-          to: c.to,
-          oldIndex: c.oldIndex,
-          newIndex: c.newIndex,
-          originalEvent: c.event
-        };
-        if (c.kind === 'reorder') this.reorder.emit(payload);else if (c.kind === 'add') this.add.emit(payload);else if (c.kind === 'remove') this.remove.emit(payload);
-      },
-      onStart: (d: any) => {
-        // A pointer drag ends any active keyboard lift first.
-        if (this.registry.lift != null) this.endLift('drop');
-        // That lift's `end` (pending until a task) comes before this `start`.
-        this.registry.flushEnds();
-        this.start.emit({
-          interaction: 'pointer',
-          item: d.item,
-          el: d.el,
-          from: d.from,
-          to: d.to,
-          oldIndex: d.oldIndex,
-          newIndex: d.newIndex,
-          originalEvent: d.event
-        });
-      },
-      // `end` comes from the list the row ended up in: the destination when it
-      // is a SortableList, else (dropped outside, or into a SortableJS list
-      // that isn't one of ours) this source list. It goes through the
-      // registry's `deferEnd`, like a keyboard `end`: it fires in a task after
-      // every list involved has written its items and the re-render those
-      // writes scheduled, and before the next drag's or lift's `start`. An
-      // unmounted list never emits: if the destination has unmounted by then
-      // (in its own `add` handler, say), this list (the origin, which emitted
-      // `start`) emits it, `to` still the destination; if both are gone,
-      // nothing is emitted.
-      scheduleEnd: (d: any) => {
-        const dest = this.registry.entryFor(d.to);
-        const destGone = dest == null && d.to !== d.from && this.registry.wasList(d.to);
-        this.registry.deferEnd((host: any) => {
-          const row = d.item === undefined || host.el !== d.to ? null : this.rowByKey(d.to, host.keyOf(d.item, d.newIndex));
-          host.emit('end', {
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const __options = this.options();
+      // Kept across a Lit element's disconnect and reconnect (mount runs again).
+      if (this.instructionsId() == null) this.instructionsId.set(nextInstructionsId());
+      this.warnIfHandleMissing();
+      // Named `sortable` (not `handle`) to avoid shadowing `$props.handle`
+      // when the options object below references it.
+      // Named `sortable` (not `handle`) to avoid shadowing `$props.handle`
+      // when the options object below references it.
+      const sortable = useSortableJS(this.listEl()!.nativeElement, {
+        items: () => this.items(),
+        onCommit: (next: any) => {
+          this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(next)));
+        },
+        options: {
+          animation: this.animation(),
+          disabled: (this.disabled() || this.__rozieCvaDisabled()),
+          group: this.resolveGroup(),
+          handle: this.handle(),
+          ghostClass: this.ghostClass(),
+          chosenClass: this.chosenClass(),
+          dragClass: this.dragClass(),
+          filter: this.filter(),
+          forceFallback: this.forceFallback(),
+          swapThreshold: this.swapThreshold(),
+          easing: this.easing(),
+          ...__options
+        },
+        // Lit lit-html `repeat` directive caches its part array by sentinel-
+        // comment node identity; SortableJS's physical DOM mutation desyncs
+        // that cache. The sigil lowers to `__rozieReconcileAfterDomMutation(this)`
+        // on Lit (real call) and `void 0` on the other 5 targets (no-op).
+        afterCommit: () => void 0,
+        // Every pointer event carries the same payload as the keyboard ones, with
+        // item-row indices and the raw SortableJS event as `originalEvent`.
+        onChange: (c: any) => {
+          const payload = {
+            interaction: 'pointer' as const,
+            item: c.item,
+            el: c.el,
+            from: c.from,
+            to: c.to,
+            oldIndex: c.oldIndex,
+            newIndex: c.newIndex,
+            originalEvent: c.event
+          };
+          if (c.kind === 'reorder') this.__rozieNgZone.run(() => this.reorder.emit(payload));else if (c.kind === 'add') this.__rozieNgZone.run(() => this.add.emit(payload));else if (c.kind === 'remove') this.__rozieNgZone.run(() => this.remove.emit(payload));
+        },
+        onStart: (d: any) => {
+          // A pointer drag ends any active keyboard lift first.
+          if (this.registry.lift != null) this.endLift('drop');
+          // That lift's `end` (pending until a task) comes before this `start`.
+          this.registry.flushEnds();
+          this.__rozieNgZone.run(() => this.start.emit({
             interaction: 'pointer',
             item: d.item,
-            el: row ?? this.liveEl(d.el),
+            el: d.el,
             from: d.from,
             to: d.to,
             oldIndex: d.oldIndex,
             newIndex: d.newIndex,
             originalEvent: d.event
-          });
-        }, destGone ? null : dest ?? this.entry, this.entry);
+          }));
+        },
+        // `end` comes from the list the row ended up in: the destination when it
+        // is a SortableList, else (dropped outside, or into a SortableJS list
+        // that isn't one of ours) this source list. It goes through the
+        // registry's `deferEnd`, like a keyboard `end`: it fires in a task after
+        // every list involved has written its items and the re-render those
+        // writes scheduled, and before the next drag's or lift's `start`. An
+        // unmounted list never emits: if the destination has unmounted by then
+        // (in its own `add` handler, say), this list (the origin, which emitted
+        // `start`) emits it, `to` still the destination; if both are gone,
+        // nothing is emitted.
+        scheduleEnd: (d: any) => {
+          const dest = this.registry.entryFor(d.to);
+          const destGone = dest == null && d.to !== d.from && this.registry.wasList(d.to);
+          this.registry.deferEnd((host: any) => {
+            const row = d.item === undefined || host.el !== d.to ? null : this.rowByKey(d.to, host.keyOf(d.item, d.newIndex));
+            host.emit('end', {
+              interaction: 'pointer',
+              item: d.item,
+              el: row ?? this.liveEl(d.el),
+              from: d.from,
+              to: d.to,
+              oldIndex: d.oldIndex,
+              newIndex: d.newIndex,
+              originalEvent: d.event
+            });
+          }, destGone ? null : dest ?? this.entry, this.entry);
+        }
+      });
+      this.instance = sortable.instance;
+      this.appliedOptions = __options;
+      // Runtime `option(name, v)` values this list remembers (Lit keeps them when
+      // the element is moved in the DOM and mounts again) apply to the new
+      // SortableJS instance too, so mouse and keyboard keep agreeing. Empty on a
+      // first mount.
+      // Runtime `option(name, v)` values this list remembers (Lit keeps them when
+      // the element is moved in the DOM and mounts again) apply to the new
+      // SortableJS instance too, so mouse and keyboard keep agreeing. Empty on a
+      // first mount.
+      const remembered: any = this.optionOverrides();
+      if (remembered != null) {
+        for (const name of Object.keys(remembered) as any) this.instance.option(name, remembered[name]);
       }
-    });
-    this.instance = sortable.instance;
-    this.appliedOptions = __options;
-    // Runtime `option(name, v)` values this list remembers (Lit keeps them when
-    // the element is moved in the DOM and mounts again) apply to the new
-    // SortableJS instance too, so mouse and keyboard keep agreeing. Empty on a
-    // first mount.
-    // Runtime `option(name, v)` values this list remembers (Lit keeps them when
-    // the element is moved in the DOM and mounts again) apply to the new
-    // SortableJS instance too, so mouse and keyboard keep agreeing. Empty on a
-    // first mount.
-    const remembered: any = this.optionOverrides();
-    if (remembered != null) {
-      for (const name of Object.keys(remembered) as any) this.instance.option(name, remembered[name]);
-    }
-    const listEl = this.listEl()?.nativeElement;
-    const stopNative = (ev: any) => {
-      if (ev.target === listEl) ev.stopPropagation();
-    };
-    for (const name of this.SORTABLE_DOM_EVENTS as any) listEl?.addEventListener(name, stopNative);
-    // A focused row that stops being focusable (its tabindex goes when the
-    // keyboard turns off) is blurred at once, during the framework's DOM
-    // update, with focus going nowhere (`relatedTarget` null): it would land on
-    // <body>. Move it to the list instead.
-    // A focused row that stops being focusable (its tabindex goes when the
-    // keyboard turns off) is blurred at once, during the framework's DOM
-    // update, with focus going nowhere (`relatedTarget` null): it would land on
-    // <body>. Move it to the list instead.
-    const rowBlurred = (ev: any) => {
-      if (listEl == null) return;
-      const row: any = ev.target;
-      if (ev.relatedTarget != null || row == null || row.parentNode !== listEl) return;
-      if (!row.classList.contains('rozie-sortable-item') || row.hasAttribute('tabindex') || !row.isConnected) return;
-      if (!listEl.hasAttribute('tabindex')) listEl.setAttribute('tabindex', '-1');
-      listEl.focus();
-    };
-    listEl?.addEventListener('focusout', rowBlurred);
-    this.unhookNativeEvents = () => {
-      for (const name of this.SORTABLE_DOM_EVENTS as any) listEl?.removeEventListener(name, stopNative);
-      listEl?.removeEventListener('focusout', rowBlurred);
-    };
+      const listEl = this.listEl()?.nativeElement;
+      const stopNative = (ev: any) => {
+        if (ev.target === listEl) ev.stopPropagation();
+      };
+      for (const name of this.SORTABLE_DOM_EVENTS as any) listEl?.addEventListener(name, stopNative);
+      // A focused row that stops being focusable (its tabindex goes when the
+      // keyboard turns off) is blurred at once, during the framework's DOM
+      // update, with focus going nowhere (`relatedTarget` null): it would land on
+      // <body>. Move it to the list instead.
+      // A focused row that stops being focusable (its tabindex goes when the
+      // keyboard turns off) is blurred at once, during the framework's DOM
+      // update, with focus going nowhere (`relatedTarget` null): it would land on
+      // <body>. Move it to the list instead.
+      const rowBlurred = (ev: any) => {
+        if (listEl == null) return;
+        const row: any = ev.target;
+        if (ev.relatedTarget != null || row == null || row.parentNode !== listEl) return;
+        if (!row.classList.contains('rozie-sortable-item') || row.hasAttribute('tabindex') || !row.isConnected) return;
+        if (!listEl.hasAttribute('tabindex')) listEl.setAttribute('tabindex', '-1');
+        listEl.focus();
+      };
+      listEl?.addEventListener('focusout', rowBlurred);
+      this.unhookNativeEvents = () => {
+        for (const name of this.SORTABLE_DOM_EVENTS as any) listEl?.removeEventListener(name, stopNative);
+        listEl?.removeEventListener('focusout', rowBlurred);
+      };
 
-    // Register with the keyboard registry. Other instances call these methods
-    // when a keyboard lift hands a row between lists.
-    // Register with the keyboard registry. Other instances call these methods
-    // when a keyboard lift hands a row between lists.
-    this.entry = {
-      el: listEl,
-      group: () => this.effectiveGroup(),
-      label: () => this.listLabel(),
-      // A handle-mode list without a handle selector has its keyboard off.
-      keyboardEnabled: () => this.keyboardEnabled() && !(this.handleMode() && this.handleSelector() == null),
-      items: () => this.items(),
-      keyOf: (item: any, i: any) => String(this.keyFor(item, i)),
-      labelOf: (item: any, i: any, row: HTMLElement | null = null) => String(this.labelOf(item, i, row)),
-      message: (kind: any, ctx: any) => announcementText(this.announcements(), kind, ctx),
-      onKey: (key: any, shift: any) => this.holderKey(key, shift),
-      write: (next: any) => {
-        this.items.set(next), this.__rozieCvaOnChange(next);
-      },
-      setLifted: (i: any) => {
-        this.liftedIndex.set(i);
-      },
-      // The same text twice in a row would not change the region, and a screen
-      // reader would not read it again ("Apple is already first", twice): a
-      // repeat alternates a trailing no-break space, which is not spoken.
-      announce: (text: any) => {
-        const next = text !== '' && text === this.lastSpoken ? text + '\u00A0' : text;
-        this.lastSpoken = next;
-        this.ariaLiveText.set(next);
-      },
-      focusRow: (item: any, i: any) => this.refocusRow(item, i),
-      focusNear: (i: any) => this.focusNearRow(i),
-      rowEl: (i: any) => {
-        const list = this.items();
-        if (i < 0 || i >= list.length) return null;
-        return this.rowByKey(listEl, String(this.keyFor(list[i], i)));
-      },
-      // Always set (an equal value is a no-op on every target): a compare
-      // against $data would read React's render-time ref, stale when two peer
-      // changes land in one commit (one list unmounts, another mounts).
-      peersChanged: (v: any) => {
-        this.hasHopPeer.set(v);
-      },
-      emit: (name: any, payload: any) => {
-        if (name === 'add') this.add.emit(payload);else if (name === 'remove') this.remove.emit(payload);else if (name === 'reorder') this.reorder.emit(payload);else if (name === 'start') this.start.emit(payload);else if (name === 'end') this.end.emit(payload);
-      }
-    };
-    this.unregisterEntry = this.registry.register(this.entry);
-    const strayKey = (ev: any) => this.onStrayKey(ev);
-    // A pointer press means the user moved on: keys lost to <body> after it
-    // are not routed to the lift.
-    // A pointer press means the user moved on: keys lost to <body> after it
-    // are not routed to the lift.
-    const pointerPress = () => {
-      if (this.registry.lift != null) this.registry.lift.focusPending = false;
-    };
-    document.addEventListener('keydown', strayKey);
-    document.addEventListener('pointerdown', pointerPress, true);
-    this.unhookStrayKeys = () => {
-      document.removeEventListener('keydown', strayKey);
-      document.removeEventListener('pointerdown', pointerPress, true);
-    };
-    // $onMount's cleanup-return: closing over a setup-local (`sortable`) does
-    // not survive the Solid emitter's setup/cleanup split — it scopes cleanup
-    // outside the setup IIFE. Closing over `instance` / `unregisterEntry`
-    // (module-scope `let`s) works on every target.
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.instance?.destroy();
-      // Unmounting while holding a keyboard lift ends it (its `end` comes from
-      // the origin list, if that one is still mounted).
-      if (this.registry.lift != null && this.registry.lift.holder === this.entry) this.loseLift(true);
-      this.unregisterEntry?.();
-      this.unregisterEntry = null;
-      this.unhookNativeEvents?.();
-      this.unhookNativeEvents = null;
-      this.unhookStrayKeys?.();
-      this.unhookStrayKeys = null;
+      // Register with the keyboard registry. Other instances call these methods
+      // when a keyboard lift hands a row between lists.
+      // Register with the keyboard registry. Other instances call these methods
+      // when a keyboard lift hands a row between lists.
+      this.entry = {
+        el: listEl,
+        group: () => this.effectiveGroup(),
+        label: () => this.listLabel(),
+        // A handle-mode list without a handle selector has its keyboard off.
+        keyboardEnabled: () => this.keyboardEnabled() && !(this.handleMode() && this.handleSelector() == null),
+        items: () => this.items(),
+        keyOf: (item: any, i: any) => String(this.keyFor(item, i)),
+        labelOf: (item: any, i: any, row: HTMLElement | null = null) => String(this.labelOf(item, i, row)),
+        message: (kind: any, ctx: any) => announcementText(this.announcements(), kind, ctx),
+        onKey: (key: any, shift: any) => this.holderKey(key, shift),
+        write: (next: any) => {
+          this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(next)));
+        },
+        setLifted: (i: any) => {
+          this.liftedIndex.set(i);
+        },
+        // The same text twice in a row would not change the region, and a screen
+        // reader would not read it again ("Apple is already first", twice): a
+        // repeat alternates a trailing no-break space, which is not spoken.
+        announce: (text: any) => {
+          const next = text !== '' && text === this.lastSpoken ? text + '\u00A0' : text;
+          this.lastSpoken = next;
+          this.ariaLiveText.set(next);
+        },
+        focusRow: (item: any, i: any) => this.refocusRow(item, i),
+        focusNear: (i: any) => this.focusNearRow(i),
+        rowEl: (i: any) => {
+          const list = this.items();
+          if (i < 0 || i >= list.length) return null;
+          return this.rowByKey(listEl, String(this.keyFor(list[i], i)));
+        },
+        // Always set (an equal value is a no-op on every target): a compare
+        // against $data would read React's render-time ref, stale when two peer
+        // changes land in one commit (one list unmounts, another mounts).
+        peersChanged: (v: any) => {
+          this.hasHopPeer.set(v);
+        },
+        emit: (name: any, payload: any) => {
+          if (name === 'add') this.__rozieNgZone.run(() => this.add.emit(payload));else if (name === 'remove') this.__rozieNgZone.run(() => this.remove.emit(payload));else if (name === 'reorder') this.__rozieNgZone.run(() => this.reorder.emit(payload));else if (name === 'start') this.__rozieNgZone.run(() => this.start.emit(payload));else if (name === 'end') this.__rozieNgZone.run(() => this.end.emit(payload));
+        }
+      };
+      this.unregisterEntry = this.registry.register(this.entry);
+      const strayKey = (ev: any) => this.onStrayKey(ev);
+      // A pointer press means the user moved on: keys lost to <body> after it
+      // are not routed to the lift.
+      // A pointer press means the user moved on: keys lost to <body> after it
+      // are not routed to the lift.
+      const pointerPress = () => {
+        if (this.registry.lift != null) this.registry.lift.focusPending = false;
+      };
+      document.addEventListener('keydown', strayKey);
+      document.addEventListener('pointerdown', pointerPress, true);
+      this.unhookStrayKeys = () => {
+        document.removeEventListener('keydown', strayKey);
+        document.removeEventListener('pointerdown', pointerPress, true);
+      };
+      // $onMount's cleanup-return: closing over a setup-local (`sortable`) does
+      // not survive the Solid emitter's setup/cleanup split — it scopes cleanup
+      // outside the setup IIFE. Closing over `instance` / `unregisterEntry`
+      // (module-scope `let`s) works on every target.
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.instance?.destroy();
+        // Unmounting while holding a keyboard lift ends it (its `end` comes from
+        // the origin list, if that one is still mounted).
+        if (this.registry.lift != null && this.registry.lift.holder === this.entry) this.loseLift(true);
+        this.unregisterEntry?.();
+        this.unregisterEntry = null;
+        this.unhookNativeEvents?.();
+        this.unhookNativeEvents = null;
+        this.unhookStrayKeys?.();
+        this.unhookStrayKeys = null;
+      });
     });
   }
 
@@ -1504,7 +1507,7 @@ export class SortableList {
     if (next.every((item: any, i: any) => item === list[i])) return;
     const animate = useAnimation && this.instance != null;
     if (animate) this.instance.captureAnimationState();
-    this.items.set(next), this.__rozieCvaOnChange(next);
+    this.__rozieNgZone.run(() => (this.items.set(next), this.__rozieCvaOnChange(next)));
     if (animate) {
       const sortable = this.instance;
       afterFlush(() => sortable.animateAll());

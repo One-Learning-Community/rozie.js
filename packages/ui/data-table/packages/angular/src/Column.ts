@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ViewEncapsulation, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, NgZone, ViewEncapsulation, effect, inject, input, untracked } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
 // The public column types, shared with DataTable (which re-exports them). Imported, not
@@ -19,6 +19,7 @@ import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign
   `],
 })
 export class Column {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The column id. Optional — defaults to `field` when omitted. Used as the key in the id-keyed registry union and in the `#cell` / `#colHeader` slot dispatch.
    */
@@ -111,23 +112,25 @@ export class Column {
 
   constructor() {
     this.reg = this.registry;
-    effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.align(), this.minWidth(), this.maxWidth(), this.disableResize(), this.disableHiding(), this.disablePinning(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.align(), this.minWidth(), this.maxWidth(), this.disableResize(), this.disableHiding(), this.disablePinning(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.latestFilterFn = this.filterFn();
       this.latestSortingFn = this.sortingFn();
       if (this.reg) this.reg.registerColumn(this.colId(), this.buildSpec());
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterViewInit() {
-    // register this column's spec. On Lit the injected registry may still be undefined
-    // here (REQ-30 async context); the $onUpdate below performs the registration once
-    // the value arrives.
-    if (this.reg && !this.registered) {
-      this.registered = true;
-      this.reg.registerColumn(this.colId(), this.buildSpec());
-    }
-    this.__rozieDestroyRef.onDestroy(() => {
-      if (this.reg) this.reg.unregisterColumn(this.colId());
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // register this column's spec. On Lit the injected registry may still be undefined
+      // here (REQ-30 async context); the $onUpdate below performs the registration once
+      // the value arrives.
+      if (this.reg && !this.registered) {
+        this.registered = true;
+        this.reg.registerColumn(this.colId(), this.buildSpec());
+      }
+      this.__rozieDestroyRef.onDestroy(() => {
+        if (this.reg) this.reg.unregisterColumn(this.colId());
+      });
     });
   }
 

@@ -32,7 +32,7 @@ interface PortProps {
 
 export default function Port(_props: PortProps): JSX.Element {
   const injectedType = useContext(rozieContext("rete:nodeType"));
-  const props: Omit<PortProps, 'output' | 'input' | 'type' | 'label' | 'multiple' | 'position'> & { output: string; input: string; type: string; label: string; multiple: unknown; position: string } = {
+  const props: Omit<PortProps, 'output' | 'input' | 'type' | 'label' | 'multiple' | 'position'> & { output: (string) | undefined; input: (string) | undefined; type: (string) | undefined; label: (string) | undefined; multiple: (unknown) | undefined; position: (string) | undefined } = {
     ..._props,
     output: _props.output ?? undefined,
     input: _props.input ?? undefined,

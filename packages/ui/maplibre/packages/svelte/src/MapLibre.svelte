@@ -315,8 +315,8 @@ const marker = $derived(__markerProp ?? snippets?.marker);
 const popup = $derived(__popupProp ?? snippets?.popup);
 const control = $derived(__controlProp ?? snippets?.control);
 
-let sourceReg = $state({});
-let layerReg = $state({});
+let sourceReg: Record<string, any> = $state({});
+let layerReg: Record<string, any> = $state({});
 
 let containerEl = $state<HTMLElement | undefined>(undefined);
 

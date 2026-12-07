@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, computed, contentChildren, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
 
@@ -622,6 +622,7 @@ interface TrailingCtx {
   `],
 })
 export class CommandPalette {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Whether the palette overlay is shown (two-way `r-model`). Two-way bind it (`r-model:open` / `v-model:open` / `bind:open` / `[(open)]`); every close path (backdrop click, Escape, selecting an item when `closeOnSelect`, the imperative `close()`) writes `open = false`. As one of two `model: true` props the component does not generate an Angular `ControlValueAccessor`.
    * @example
@@ -762,9 +763,9 @@ export class CommandPalette {
     inject(DestroyRef).onDestroy(() => {
       if (this.debounceTimerId != null) clearTimeout(this.debounceTimerId);
     });
-    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((isOpen: any) => {
+    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((isOpen: any) => {
       if (isOpen) this.onOpen();else {
-        this.query.set('');
+        this.__rozieNgZone.run(() => this.query.set(''));
         this.levelStack.set([]);
         this.activeValue.set(null);
         // Reset the action/args surface directly (NOT closeActionMenu/
@@ -779,12 +780,16 @@ export class CommandPalette {
         this.debounceTimerId = null;
         this.requestToken = nextRequestToken(this.requestToken);
       }
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    this.platformIsApple.set(this.sniffApplePlatform());
-    if (this.open()) this.onOpen();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.platformIsApple.set(this.sniffApplePlatform());
+    });
+    this.__rozieNgZone.runOutsideAngular(() => {
+      if (this.open()) this.onOpen();
+    });
   }
 
   requestToken = 0;
@@ -1124,7 +1129,7 @@ export class CommandPalette {
   };
   // ---- close funnel ------------------------------------------------------
   closePalette = () => {
-    this.open.set(false);
+    this.__rozieNgZone.run(() => this.open.set(false));
   };
   // ---- async source loading (LVL-ASYNC, absorbs #4) ----------------------
   // Apply an already-resolving promise's outcome to the TOP frame, guarded by
@@ -1191,14 +1196,14 @@ export class CommandPalette {
     this.closeAnySurface();
     const nextStack = pushFrame(this.levelStack(), item, this.query());
     this.levelStack.set(nextStack);
-    this.query.set('');
+    this.__rozieNgZone.run(() => this.query.set(''));
     this.activeValue.set(null);
     this.combobox()?.clear();
     this.focusInput();
-    this.navigate.emit({
+    this.__rozieNgZone.run(() => this.navigate.emit({
       item,
       depth: nextStack.length
-    });
+    }));
     // command-palette-13-empty-home-view-first: an item carrying a non-empty
     // defaultItems is seeded 'ready' by pushFrame — skip the initial
     // beginLevelLoad('') kick-off entirely (no source('') call, no loading
@@ -1227,11 +1232,11 @@ export class CommandPalette {
     this.levelStack.set(stack);
     this.requestToken = nextRequestToken(this.requestToken);
     const q = restoreQuery == null ? '' : restoreQuery;
-    this.query.set(q);
+    this.__rozieNgZone.run(() => this.query.set(q));
     this.combobox()?.seedQuery(q);
     this.activeValue.set(null);
     this.reopenComboboxPopup();
-    this.back.emit();
+    this.__rozieNgZone.run(() => this.back.emit());
   };
   // jumpToLevel(targetDepth): the breadcrumb ANCESTOR click-to-jump affordance
   // (260715-uz1). A breadcrumb index `ei` maps directly onto a target stack
@@ -1265,12 +1270,12 @@ export class CommandPalette {
       const popped = popFrame(stack);
       stack = popped.stack;
       restoreQuery = popped.restoreQuery == null ? '' : popped.restoreQuery;
-      this.back.emit();
+      this.__rozieNgZone.run(() => this.back.emit());
     }
     this.levelStack.set(stack);
     this.requestToken = nextRequestToken(this.requestToken);
     const q = restoreQuery == null ? '' : restoreQuery;
-    this.query.set(q);
+    this.__rozieNgZone.run(() => this.query.set(q));
     this.combobox()?.seedQuery(q);
     this.activeValue.set(null);
     this.reopenComboboxPopup();
@@ -1286,10 +1291,10 @@ export class CommandPalette {
   // render reactivity. Stops silently (safe no-op on the unresolved remainder)
   // at the first id that doesn't match anything in the current level.
   openTo = async (path: any) => {
-    this.open.set(true);
+    this.__rozieNgZone.run(() => this.open.set(true));
     let stack = [];
     this.levelStack.set(stack);
-    this.query.set('');
+    this.__rozieNgZone.run(() => this.query.set(''));
     const ids = Array.isArray(path) ? path : [];
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
@@ -1367,10 +1372,10 @@ export class CommandPalette {
       return;
     }
     const path = this.levelStack().map((f: any) => f.item ? f.item.id : null);
-    this.select.emit({
+    this.__rozieNgZone.run(() => this.select.emit({
       item,
       path
-    });
+    }));
     // Clear the internal selection so re-selecting the same command re-fires.
     this.activeValue.set(null);
     if (this.closeOnSelect()) this.closePalette();
@@ -1388,7 +1393,7 @@ export class CommandPalette {
   // filteredItems() already re-ranks currentItems() locally on every keystroke.
   onComboboxSearch = (e: any) => {
     const q = e && e.query !== undefined ? e.query : '';
-    this.query.set(q);
+    this.__rozieNgZone.run(() => this.query.set(q));
     const frame = currentFrame(this.levelStack());
     if (!frame || !isAsyncLevel(frame.item)) return;
     // command-palette-13-empty-home-view-first: clearing back to '' on a level
@@ -1827,11 +1832,11 @@ export class CommandPalette {
     const item = state.item;
     const path = this.levelStack().map((f: any) => f.item ? f.item.id : null);
     const args = buildArgsPayload(argList, values);
-    this.select.emit({
+    this.__rozieNgZone.run(() => this.select.emit({
       item,
       path,
       args
-    });
+    }));
     this.activeValue.set(null);
     this.closeArgsSurface();
     if (this.closeOnSelect()) this.closePalette();
@@ -1879,10 +1884,10 @@ export class CommandPalette {
     if (!action || action.disabled) return;
     const anchor = this.actionAnchor();
     const item = anchor ? anchor.item : null;
-    this.actionSelect.emit({
+    this.__rozieNgZone.run(() => this.actionSelect.emit({
       item,
       action
-    });
+    }));
     this.closeActionMenu();
     if (this.closeOnAction()) this.closePalette();
   };
@@ -2043,13 +2048,13 @@ export class CommandPalette {
   // collide with the `@back` EMIT, ROZ121: expose∩emits must be empty). `openTo` is
   // the ⌘P deep-link (stubbed above; Task 6 fills the drill-through).
   show = () => {
-    this.open.set(true);
+    this.__rozieNgZone.run(() => this.open.set(true));
   };
   close = () => {
     this.closePalette();
   };
   toggle = () => {
-    this.open.set(!this.open());
+    this.__rozieNgZone.run(() => this.open.set(!this.open()));
   };
   focus = () => this.focusInput();
 

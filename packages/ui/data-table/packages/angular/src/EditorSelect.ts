@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, ViewEncapsulation, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, ViewEncapsulation, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 @Component({
@@ -18,6 +18,7 @@ import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie
   `],
 })
 export class EditorSelect {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The column id (mirrors the `#editor` slot scope). Used as the select `aria-label`.
    */
@@ -60,13 +61,15 @@ export class EditorSelect {
   private __rozieWatchInitial_0 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.autofocus())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((v: any) => {
+    effect(() => { const __watchVal = (() => this.autofocus())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (v) this.selectEl()?.nativeElement?.focus();
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    if (this.autofocus()) this.selectEl()?.nativeElement?.focus();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      if (this.autofocus()) this.selectEl()?.nativeElement?.focus();
+    });
   }
 
   // Seed the draft once from the incoming value (setup-once). Normalize null/undefined

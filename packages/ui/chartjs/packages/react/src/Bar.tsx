@@ -160,7 +160,7 @@ const Bar = forwardRef<BarHandle, BarProps>(function Bar(_props: BarProps, ref):
   }))())[0];
   const __defaultOptions = useState(() => (() => ({}))())[0];
   const __defaultPlugins = useState(() => (() => [])())[0];
-  const props: Omit<BarProps, 'data' | 'options' | 'height' | 'width' | 'plugins' | 'updateMode' | 'redraw' | 'ariaLabel' | 'datasetIdKey' | 'destroyDelay'> & { data: Record<string, any>; options: Record<string, any>; height: number; width: number; plugins: any[]; updateMode: string; redraw: boolean; ariaLabel: string; datasetIdKey: string; destroyDelay: number } = {
+  const props: Omit<BarProps, 'data' | 'options' | 'height' | 'width' | 'plugins' | 'updateMode' | 'redraw' | 'ariaLabel' | 'datasetIdKey' | 'destroyDelay'> & { data: Record<string, any>; options: Record<string, any>; height: number; width: (number) | undefined; plugins: any[]; updateMode: (string) | undefined; redraw: boolean; ariaLabel: (string) | undefined; datasetIdKey: string; destroyDelay: number } = {
     ..._props,
     data: _props.data ?? __defaultData,
     options: _props.options ?? __defaultOptions,

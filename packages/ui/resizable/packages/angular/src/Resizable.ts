@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -139,6 +139,7 @@ interface EndCtx {}
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Resizable {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The first (`start`) panel's size as a percent of the container along the split axis (its width when `direction="horizontal"`, its height when `"vertical"`). Two-way via `r-model:size`. As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so the splitter position **is** a form control (`[(ngModel)]` / `[formControl]` bind directly). Every commit (drag, keyboard, or a programmatic `applySize`) is clamped to `[min, max]` and written back.
    * @example
@@ -203,10 +204,10 @@ export class Resizable {
   // React prop-destructure for onResize hoists exactly once.
   commitSize = (raw: any) => {
     const next = clampPercent(raw, this.min(), this.max());
-    this.size.set(next), this.__rozieCvaOnChange(next);
-    this.resize.emit({
+    this.__rozieNgZone.run(() => (this.size.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => this.resize.emit({
       size: next
-    });
+    }));
   };
   // ---- pointer drag (template @event + pointer capture) ------------------
   // $refs.root is post-mount-only (ROZ123-safe): read inside these handlers.

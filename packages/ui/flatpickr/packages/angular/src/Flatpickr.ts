@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
 
@@ -37,6 +37,7 @@ import flatpickr from 'flatpickr';
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Flatpickr {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The two-way value (`r-model:date`) — the **formatted string** flatpickr produces, not a `Date`. As the sole `model: true` prop it drives the Angular `ControlValueAccessor`. Consumers that need the parsed `Date[]` read them off the `change` event payload instead.
    * @example
@@ -196,144 +197,146 @@ export class Flatpickr {
   private __rozieWatchInitial_9 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.date())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((v: any) => {
+    effect(() => { const __watchVal = (() => this.date())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance) return;
       if (v !== this.instance.input.value) this.instance.setDate(v, false);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.mode())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((v: any) => this.instance?.set('mode', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.minDate())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } ((v: any) => this.instance?.set('minDate', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.maxDate())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } ((v: any) => this.instance?.set('maxDate', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.dateFormat())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } ((v: any) => this.instance?.set('dateFormat', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.mode())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.set('mode', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.minDate())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.set('minDate', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.maxDate())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.set('maxDate', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.dateFormat())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.set('dateFormat', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (this.instance) this.instance.input.disabled = v;
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.disable())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } ((v: any) => this.instance?.set('disable', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.enable())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } ((v: any) => this.instance?.set('enable', v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.locale())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } ((v: any) => this.instance?.set('locale', {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.disable())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.set('disable', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.enable())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.set('enable', v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.locale())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.set('locale', {
       ...(v ?? {}),
       ...(this.firstDayOfWeek() !== 0 ? {
         firstDayOfWeek: this.firstDayOfWeek()
       } : {})
-    }))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.firstDayOfWeek())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } ((v: any) => this.instance?.set('locale', {
+    }))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.firstDayOfWeek())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.instance?.set('locale', {
       ...(this.locale() ?? {}),
       ...(v !== 0 ? {
         firstDayOfWeek: v
       } : {})
-    }))(__watchVal); }); });
+    }))(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    const __appendTo = this.appendTo();
-    const __prevArrow = this.prevArrow();
-    const __nextArrow = this.nextArrow();
-    const __disable = this.disable();
-    const __enable = this.enable();
-    const __parseDate = this.parseDate();
-    const __formatDate = this.formatDate();
-    const __plugins = this.plugins();
-    const __locale = this.locale();
-    const __firstDayOfWeek = this.firstDayOfWeek();
-    this.instance = (flatpickr as any)(this.inputEl()!.nativeElement, {
-      mode: this.mode(),
-      dateFormat: this.dateFormat(),
-      altInput: this.altInput(),
-      altFormat: this.altFormat(),
-      enableTime: this.enableTime(),
-      enableSeconds: this.enableSeconds(),
-      time_24hr: this.time24hr(),
-      noCalendar: this.noCalendar(),
-      minDate: this.minDate(),
-      maxDate: this.maxDate(),
-      defaultDate: this.date() || null,
-      // GAP-5 UI passthrough (construction-time only) + GAP-6a allowInput.
-      // These match flatpickr's own defaults so passing them is render-neutral.
-      inline: this.inline(),
-      static: this.staticPosition(),
-      position: this.position(),
-      showMonths: this.showMonths(),
-      weekNumbers: this.weekNumbers(),
-      monthSelectorType: this.monthSelectorType(),
-      allowInput: this.allowInput(),
-      // `appendTo` / `prevArrow` / `nextArrow` default to null here but flatpickr
-      // expects them ABSENT (its own defaults are `undefined` for appendTo and
-      // built-in SVG strings for the arrows). Passing an explicit null breaks
-      // construction, so include each ONLY when the consumer set a real value.
-      ...(__appendTo != null ? {
-        appendTo: __appendTo
-      } : {}),
-      ...(__prevArrow != null ? {
-        prevArrow: __prevArrow
-      } : {}),
-      ...(__nextArrow != null ? {
-        nextArrow: __nextArrow
-      } : {}),
-      // GAP-2/3/4/6b conditional-spread passthrough. NEVER pass an empty array /
-      // null / default-0, because flatpickr treats `enable: []` as "nothing
-      // enabled" and a null locale/parseDate/formatDate breaks construction —
-      // each guard keeps the default render byte-identical to before.
-      ...(__disable.length ? {
-        disable: __disable
-      } : {}),
-      ...(__enable.length ? {
-        enable: __enable
-      } : {}),
-      ...(__parseDate != null ? {
-        parseDate: __parseDate
-      } : {}),
-      ...(__formatDate != null ? {
-        formatDate: __formatDate
-      } : {}),
-      ...(__plugins.length ? {
-        plugins: __plugins
-      } : {}),
-      // locale + firstDayOfWeek merge: emit a single `locale` entry present when
-      // EITHER a locale object is set OR firstDayOfWeek is non-default (0). The
-      // merge folds firstDayOfWeek INTO the locale object so it overrides the
-      // locale's own. Kept a PURE expression (no statements) so Angular can splice
-      // it into a binding context safely.
-      ...(__locale != null || __firstDayOfWeek !== 0 ? {
-        locale: {
-          ...(__locale ?? {}),
-          ...(__firstDayOfWeek !== 0 ? {
-            firstDayOfWeek: __firstDayOfWeek
-          } : {})
-        }
-      } : {}),
-      ...this.options(),
-      onChange: (selectedDates: any, dateStr: any) => {
-        // Value contract + range-commit semantics. In range mode flatpickr fires
-        // onChange on the FIRST click (partial range) — committing then is the
-        // bug every wrapper ships. Commit the string only when the range is
-        // complete (2 dates) unless the consumer opted into commitOn:'change'.
-        const isRange = this.mode() === 'range';
-        const complete = !isRange || selectedDates.length === 2;
-        if ((this.commitOn() === 'change' || complete) && dateStr !== this.date()) {
-          this.date.set(dateStr), this.__rozieCvaOnChange(dateStr);
-        }
-        // Always surface BOTH the formatted string and the Date[] so consumers
-        // that need the parsed objects (range bounds, multi-select) get them.
-        this.change.emit({
-          value: dateStr,
-          selectedDates
-        });
-      },
-      onReady: (d: any, s: any) => this.ready.emit({
-        value: s,
-        selectedDates: d
-      }),
-      onOpen: () => this.open.emit(),
-      onClose: () => this.close.emit(),
-      onMonthChange: () => this.monthChange.emit(),
-      onYearChange: () => this.yearChange.emit(),
-      onValueUpdate: (d: any, s: any) => this.valueUpdate.emit({
-        value: s,
-        selectedDates: d
-      }),
-      onDayCreate: (_d: any, _s: any, _fp: any, dayElem: any) => this.dayCreate.emit(dayElem)
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const __appendTo = this.appendTo();
+      const __prevArrow = this.prevArrow();
+      const __nextArrow = this.nextArrow();
+      const __disable = this.disable();
+      const __enable = this.enable();
+      const __parseDate = this.parseDate();
+      const __formatDate = this.formatDate();
+      const __plugins = this.plugins();
+      const __locale = this.locale();
+      const __firstDayOfWeek = this.firstDayOfWeek();
+      this.instance = (flatpickr as any)(this.inputEl()!.nativeElement, {
+        mode: this.mode(),
+        dateFormat: this.dateFormat(),
+        altInput: this.altInput(),
+        altFormat: this.altFormat(),
+        enableTime: this.enableTime(),
+        enableSeconds: this.enableSeconds(),
+        time_24hr: this.time24hr(),
+        noCalendar: this.noCalendar(),
+        minDate: this.minDate(),
+        maxDate: this.maxDate(),
+        defaultDate: this.date() || null,
+        // GAP-5 UI passthrough (construction-time only) + GAP-6a allowInput.
+        // These match flatpickr's own defaults so passing them is render-neutral.
+        inline: this.inline(),
+        static: this.staticPosition(),
+        position: this.position(),
+        showMonths: this.showMonths(),
+        weekNumbers: this.weekNumbers(),
+        monthSelectorType: this.monthSelectorType(),
+        allowInput: this.allowInput(),
+        // `appendTo` / `prevArrow` / `nextArrow` default to null here but flatpickr
+        // expects them ABSENT (its own defaults are `undefined` for appendTo and
+        // built-in SVG strings for the arrows). Passing an explicit null breaks
+        // construction, so include each ONLY when the consumer set a real value.
+        ...(__appendTo != null ? {
+          appendTo: __appendTo
+        } : {}),
+        ...(__prevArrow != null ? {
+          prevArrow: __prevArrow
+        } : {}),
+        ...(__nextArrow != null ? {
+          nextArrow: __nextArrow
+        } : {}),
+        // GAP-2/3/4/6b conditional-spread passthrough. NEVER pass an empty array /
+        // null / default-0, because flatpickr treats `enable: []` as "nothing
+        // enabled" and a null locale/parseDate/formatDate breaks construction —
+        // each guard keeps the default render byte-identical to before.
+        ...(__disable.length ? {
+          disable: __disable
+        } : {}),
+        ...(__enable.length ? {
+          enable: __enable
+        } : {}),
+        ...(__parseDate != null ? {
+          parseDate: __parseDate
+        } : {}),
+        ...(__formatDate != null ? {
+          formatDate: __formatDate
+        } : {}),
+        ...(__plugins.length ? {
+          plugins: __plugins
+        } : {}),
+        // locale + firstDayOfWeek merge: emit a single `locale` entry present when
+        // EITHER a locale object is set OR firstDayOfWeek is non-default (0). The
+        // merge folds firstDayOfWeek INTO the locale object so it overrides the
+        // locale's own. Kept a PURE expression (no statements) so Angular can splice
+        // it into a binding context safely.
+        ...(__locale != null || __firstDayOfWeek !== 0 ? {
+          locale: {
+            ...(__locale ?? {}),
+            ...(__firstDayOfWeek !== 0 ? {
+              firstDayOfWeek: __firstDayOfWeek
+            } : {})
+          }
+        } : {}),
+        ...this.options(),
+        onChange: (selectedDates: any, dateStr: any) => {
+          // Value contract + range-commit semantics. In range mode flatpickr fires
+          // onChange on the FIRST click (partial range) — committing then is the
+          // bug every wrapper ships. Commit the string only when the range is
+          // complete (2 dates) unless the consumer opted into commitOn:'change'.
+          const isRange = this.mode() === 'range';
+          const complete = !isRange || selectedDates.length === 2;
+          if ((this.commitOn() === 'change' || complete) && dateStr !== this.date()) {
+            this.__rozieNgZone.run(() => (this.date.set(dateStr), this.__rozieCvaOnChange(dateStr)));
+          }
+          // Always surface BOTH the formatted string and the Date[] so consumers
+          // that need the parsed objects (range bounds, multi-select) get them.
+          this.__rozieNgZone.run(() => this.change.emit({
+            value: dateStr,
+            selectedDates
+          }));
+        },
+        onReady: (d: any, s: any) => this.__rozieNgZone.run(() => this.ready.emit({
+          value: s,
+          selectedDates: d
+        })),
+        onOpen: () => this.__rozieNgZone.run(() => this.open.emit()),
+        onClose: () => this.__rozieNgZone.run(() => this.close.emit()),
+        onMonthChange: () => this.__rozieNgZone.run(() => this.monthChange.emit()),
+        onYearChange: () => this.__rozieNgZone.run(() => this.yearChange.emit()),
+        onValueUpdate: (d: any, s: any) => this.__rozieNgZone.run(() => this.valueUpdate.emit({
+          value: s,
+          selectedDates: d
+        })),
+        onDayCreate: (_d: any, _s: any, _fp: any, dayElem: any) => this.__rozieNgZone.run(() => this.dayCreate.emit(dayElem))
+      });
+      if ((this.disabled() || this.__rozieCvaDisabled())) this.instance.input.disabled = true;
+      this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
     });
-    if ((this.disabled() || this.__rozieCvaDisabled())) this.instance.input.disabled = true;
-    this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
   }
 
   instance: any = null;

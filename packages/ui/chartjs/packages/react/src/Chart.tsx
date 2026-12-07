@@ -174,7 +174,7 @@ const Chart = forwardRef<ChartHandle, ChartProps>(function Chart(_props: ChartPr
   }))())[0];
   const __defaultOptions = useState(() => (() => ({}))())[0];
   const __defaultPlugins = useState(() => (() => [])())[0];
-  const props: Omit<ChartProps, 'data' | 'options' | 'type' | 'height' | 'width' | 'plugins' | 'updateMode' | 'redraw' | 'ariaLabel' | 'datasetIdKey' | 'destroyDelay'> & { data: Record<string, any>; options: Record<string, any>; type: string; height: number; width: number; plugins: any[]; updateMode: string; redraw: boolean; ariaLabel: string; datasetIdKey: string; destroyDelay: number } = {
+  const props: Omit<ChartProps, 'data' | 'options' | 'type' | 'height' | 'width' | 'plugins' | 'updateMode' | 'redraw' | 'ariaLabel' | 'datasetIdKey' | 'destroyDelay'> & { data: Record<string, any>; options: Record<string, any>; type: string; height: number; width: (number) | undefined; plugins: any[]; updateMode: (string) | undefined; redraw: boolean; ariaLabel: (string) | undefined; datasetIdKey: string; destroyDelay: number } = {
     ..._props,
     data: _props.data ?? __defaultData,
     options: _props.options ?? __defaultOptions,

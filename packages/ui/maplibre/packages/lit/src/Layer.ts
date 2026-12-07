@@ -70,9 +70,9 @@ private __rozieWatchPrev_1: unknown;
 private __rozieWatchInitial_1 = true;
 private __rozieFirstUpdateDone = false;
 private __rozieCtxVer = signal(0);
-private __rozieCtxConsumer_maplibre_source = new ContextConsumer(this, { context: __rozieCtx_maplibre_source, subscribe: true, callback: () => { untracked(() => { this.__rozieCtxVer.value += 1; }); } });
+private __rozieCtxConsumer_maplibre_source = new ContextConsumer(this, { context: __rozieCtx_maplibre_source, subscribe: true, callback: () => { this.ctx = this.srcCtx; untracked(() => { this.__rozieCtxVer.value += 1; }); } });
 private get srcCtx() { return this.__rozieCtxConsumer_maplibre_source.value ?? null; }
-private __rozieCtxConsumer_maplibre_layers = new ContextConsumer(this, { context: __rozieCtx_maplibre_layers, subscribe: true, callback: () => { untracked(() => { this.__rozieCtxVer.value += 1; }); } });
+private __rozieCtxConsumer_maplibre_layers = new ContextConsumer(this, { context: __rozieCtx_maplibre_layers, subscribe: true, callback: () => { this.reg = this.layers; untracked(() => { this.__rozieCtxVer.value += 1; }); } });
 private get layers() { return this.__rozieCtxConsumer_maplibre_layers.value; }
 
   private _disconnectCleanups: Array<() => void> = [];

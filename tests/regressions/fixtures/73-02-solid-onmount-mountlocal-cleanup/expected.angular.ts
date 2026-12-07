@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, input, signal, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
 @Component({
@@ -15,15 +15,18 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class OnMountMountLocalCleanup {
+  private __rozieNgZone = inject(NgZone);
   label: import('@angular/core').InputSignal<string> = input<string>('');
   ticks = signal(0);
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    const timer = setInterval(() => {
-      this.ticks.set(this.ticks() + 1);
-    }, 1000);
-    this.__rozieDestroyRef.onDestroy(() => clearInterval(timer));
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const timer = setInterval(() => {
+        this.ticks.set(this.ticks() + 1);
+      }, 1000);
+      this.__rozieDestroyRef.onDestroy(() => clearInterval(timer));
+    });
   }
 
   private rozieSpread_0 = viewChild<ElementRef>('rozieSpread_0');

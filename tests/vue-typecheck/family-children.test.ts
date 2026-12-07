@@ -134,7 +134,10 @@ const FAMILIES: FamilySpec[] = [
         // `Record<string, any>`-typed sync mirror (`rowDraftSync`), which removed
         // the three `next[k] = src[k]` / `next[colId]` / `draft[ec.colId]` sites
         // that indexed a bare `{}`. A decrease only — no site was added.
-        TS7053: 10,
+        // quick 261207-aqa: {}-widening — the Vue emitter now types an empty-object
+        // `<data>` default as `ref<Record<string, any>>({})`, which cleared 4 more
+        // sites that bracket-indexed one (measured 10 → 6). A decrease only.
+        TS7053: 6,
       },
     },
   },

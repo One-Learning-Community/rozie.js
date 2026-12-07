@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -133,6 +133,7 @@ interface DefaultCtx {}
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Popover {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Whether the floating content is open. The sole `model: true` prop, and its change event is the only change signal Popover fires. Bind it two-way — Vue `v-model:open`, React/Solid `open` + `onOpenChange`, Svelte `bind:open`, Angular `[(open)]`, Lit the `open` property + the `open-change` event — and Popover writes the new state back whenever the trigger, a dismissal or the handle toggles it. Left unbound it falls back to an uncontrolled default.
    */
@@ -263,7 +264,7 @@ export class Popover {
         onCleanup(() => listenTarget.removeEventListener('click', handler as EventListener, true));
       });
 
-    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((isOpen: any) => {
+    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((isOpen: any) => {
       if (isOpen && !(this.disabled() || this.__rozieCvaDisabled())) {
         // A controlled `open` write (or the handle) never ran requestOpen's capture.
         this.captureReturnFocus();
@@ -274,34 +275,34 @@ export class Popover {
         // already restored in requestOpen, so this is a no-op then.
         this.restoreFocus();
       }
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.placement())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => this.refresh())(); }); });
-    effect(() => { const __watchVal = (() => this.offset())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => this.refresh())(); }); });
-    effect(() => { const __watchVal = (() => this.disableFlip())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => this.refresh())(); }); });
-    effect(() => { const __watchVal = (() => this.disableShift())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } ((off: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.placement())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.refresh())()); }); });
+    effect(() => { const __watchVal = (() => this.offset())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.refresh())()); }); });
+    effect(() => { const __watchVal = (() => this.disableFlip())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.refresh())()); }); });
+    effect(() => { const __watchVal = (() => this.disableShift())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((off: any) => {
       if (off) this.clearAvailableWidth();
       this.refresh();
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.disablePositioning())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } ((off: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.disablePositioning())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((off: any) => {
       if (off) {
         this.stopTracking();
         this.clearInlinePosition();
       } else if (this.open() && !(this.disabled() || this.__rozieCvaDisabled())) {
         this.startTracking();
       }
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.strategy())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } (() => this.refresh())(); }); });
-    effect(() => { const __watchVal = (() => this.matchWidth())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } ((on: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.strategy())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.refresh())()); }); });
+    effect(() => { const __watchVal = (() => this.matchWidth())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((on: any) => {
       if (!on && this.floatingNode) this.floatingNode.style.width = '';
       this.refresh();
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.arrow())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } (() => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.arrow())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       queueMicrotask(() => {
         this.arrowNode = this.arrowEl()?.nativeElement;
         this.refresh();
       });
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.reference())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.reference())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.liveReference = this.reference();
       if ((this.disabled() || this.__rozieCvaDisabled())) return;
       if (this.stopAutoUpdate) {
@@ -309,38 +310,40 @@ export class Popover {
       } else if (this.keepMounted() && this.floatingNode) {
         this.position();
       }
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterViewInit() {
-    const __disabled = (this.disabled() || this.__rozieCvaDisabled());
-    if (!this.idBase()) this.autoId.set('rozie-popover-' + this.nextAutoId());
-    // $refs read ONLY here (ROZ123). The floating + arrow elements live behind r-if
-    // and may be null until open (or keepMounted); startTracking re-reads via the
-    // watch path.
-    // $refs read ONLY here (ROZ123). The floating + arrow elements live behind r-if
-    // and may be null until open (or keepMounted); startTracking re-reads via the
-    // watch path.
-    this.anchorNode = this.anchorEl()?.nativeElement;
-    this.liveReference = this.reference();
-    if (this.open() && !__disabled) {
-      // floatingNode is populated by its r-if having rendered; read it lazily inside
-      // the watch/handlers too. Position on next tick when it exists.
-      this.floatingNode = this.floatingEl()?.nativeElement;
-      this.arrowNode = this.arrowEl()?.nativeElement;
-      this.startTracking();
-    } else if (this.keepMounted() && !__disabled) {
-      // keepMounted (D-03): the panel is mounted-but-hidden. Read the refs and run
-      // a ONE-SHOT position() — never startTracking()/autoUpdate, which stays
-      // strictly open-gated (D-11) — so the hidden panel already carries real
-      // coordinates before the first open instead of painting at 0,0. position()
-      // itself no-ops when disablePositioning is set.
-      this.floatingNode = this.floatingEl()?.nativeElement;
-      this.arrowNode = this.arrowEl()?.nativeElement;
-      this.position();
-    }
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.stopTracking();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const __disabled = (this.disabled() || this.__rozieCvaDisabled());
+      if (!this.idBase()) this.autoId.set('rozie-popover-' + this.nextAutoId());
+      // $refs read ONLY here (ROZ123). The floating + arrow elements live behind r-if
+      // and may be null until open (or keepMounted); startTracking re-reads via the
+      // watch path.
+      // $refs read ONLY here (ROZ123). The floating + arrow elements live behind r-if
+      // and may be null until open (or keepMounted); startTracking re-reads via the
+      // watch path.
+      this.anchorNode = this.anchorEl()?.nativeElement;
+      this.liveReference = this.reference();
+      if (this.open() && !__disabled) {
+        // floatingNode is populated by its r-if having rendered; read it lazily inside
+        // the watch/handlers too. Position on next tick when it exists.
+        this.floatingNode = this.floatingEl()?.nativeElement;
+        this.arrowNode = this.arrowEl()?.nativeElement;
+        this.startTracking();
+      } else if (this.keepMounted() && !__disabled) {
+        // keepMounted (D-03): the panel is mounted-but-hidden. Read the refs and run
+        // a ONE-SHOT position() — never startTracking()/autoUpdate, which stays
+        // strictly open-gated (D-11) — so the hidden panel already carries real
+        // coordinates before the first open instead of painting at 0,0. position()
+        // itself no-ops when disablePositioning is set.
+        this.floatingNode = this.floatingEl()?.nativeElement;
+        this.arrowNode = this.arrowEl()?.nativeElement;
+        this.position();
+      }
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.stopTracking();
+      });
     });
   }
 
@@ -434,7 +437,7 @@ export class Popover {
   requestOpen = (next: any) => {
     if (this.open() === next) return;
     if (next) this.captureReturnFocus();
-    this.open.set(next), this.__rozieCvaOnChange(next);
+    this.__rozieNgZone.run(() => (this.open.set(next), this.__rozieCvaOnChange(next)));
     // Restore while the panel is still mounted, so focus inside it is recognized.
     if (!next) this.restoreFocus();
   };

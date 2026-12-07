@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, EmbeddedViewRef, TemplateRef, ViewContainerRef, ViewEncapsulation, computed, contentChild, contentChildren, effect, forwardRef, inject, input, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, EmbeddedViewRef, NgZone, TemplateRef, ViewContainerRef, ViewEncapsulation, computed, contentChild, contentChildren, effect, forwardRef, inject, input, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, rozieToken } from '@rozie/runtime-angular';
 
@@ -46,6 +46,7 @@ interface ReactivePortalHandle {
   ],
 })
 export class NodeType {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The node TYPE id (required). Every graph node whose `type` matches renders this template and uses this type's `<Port>` schema. There is no id/x/y here — this is a render-by-type TEMPLATE, not an instance; instance identity and position live in the bound `graph` model.
    * @example
@@ -106,6 +107,7 @@ export class NodeType {
       const tpl = this._bodyTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return { update() {}, dispose() {} };
+      return this.__rozieNgZone.run((): ReactivePortalHandle => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-body', '372f9492');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -114,14 +116,17 @@ export class NodeType {
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return {
         update: (s: unknown): void => {
-          Object.assign(view.context as object, s as object);
-          view.detectChanges();
+          this.__rozieNgZone.run(() => {
+            Object.assign(view.context as object, s as object);
+            view.detectChanges();
+          });
         },
         dispose: (): void => {
           view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
         },
       };
+      });
     },
   };
   canvas = inject(rozieToken('rete:canvas'));
@@ -131,40 +136,42 @@ export class NodeType {
   constructor() {
     this.cv = this.canvas;
     this.bodyHandles = new Set();
-    effect(() => { const __watchVal = (() => this.type())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => this.type())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (this.cv) this.cv.registerType(this.type(), this.buildSpec());
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterViewInit() {
-    // register this TYPE's spec INCLUDING the bodyRenderer callback. The canvas's
-    // renderNode resolves typeReg[node.type].bodyRenderer for every graph node of this
-    // type and projects the body into the engine host. On Lit the injected canvas may
-    // still be undefined here (REQ-30 async context); the $onUpdate below performs the
-    // registration once the value arrives.
-    if (this.cv && !this.registered) {
-      this.registered = true;
-      this.cv.registerType(this.type(), this.buildSpec());
-    }
-    this.__rozieDestroyRef.onDestroy(() => {
-      // sweep any body projections still live at teardown (the canvas normally disposes
-      // each per node unmount, but a component-level unmount must clean any stragglers).
-      if (this.bodyHandles) {
-        for (const h of this.bodyHandles as any) {
-          if (h && h.dispose) {
-            try {
-              h.dispose();
-            } catch (e: any) {}
-          }
-        }
-        this.bodyHandles.clear();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // register this TYPE's spec INCLUDING the bodyRenderer callback. The canvas's
+      // renderNode resolves typeReg[node.type].bodyRenderer for every graph node of this
+      // type and projects the body into the engine host. On Lit the injected canvas may
+      // still be undefined here (REQ-30 async context); the $onUpdate below performs the
+      // registration once the value arrives.
+      if (this.cv && !this.registered) {
+        this.registered = true;
+        this.cv.registerType(this.type(), this.buildSpec());
       }
-      // Reset the idempotency latch: the registration this mount made is gone (unregisterType
-      // below), so a REPLAYED mount (React StrictMode's dev double-invoke, a Lit disconnect /
-      // reconnect) must register again. Without this the replay saw `registered === true`,
-      // skipped registerType, and the type's #body portal was never projected.
-      this.registered = false;
-      if (this.cv) this.cv.unregisterType(this.type());
+      this.__rozieDestroyRef.onDestroy(() => {
+        // sweep any body projections still live at teardown (the canvas normally disposes
+        // each per node unmount, but a component-level unmount must clean any stragglers).
+        if (this.bodyHandles) {
+          for (const h of this.bodyHandles as any) {
+            if (h && h.dispose) {
+              try {
+                h.dispose();
+              } catch (e: any) {}
+            }
+          }
+          this.bodyHandles.clear();
+        }
+        // Reset the idempotency latch: the registration this mount made is gone (unregisterType
+        // below), so a REPLAYED mount (React StrictMode's dev double-invoke, a Lit disconnect /
+        // reconnect) must register again. Without this the replay saw `registered === true`,
+        // skipped registerType, and the type's #body portal was never projected.
+        this.registered = false;
+        if (this.cv) this.cv.unregisterType(this.type());
+      });
     });
     this.__rozieDestroyRef.onDestroy(() => {
       for (const view of this._portalViews) view.destroy();

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ViewEncapsulation, effect, inject, input } from '@angular/core';
+import { Component, DestroyRef, NgZone, ViewEncapsulation, effect, inject, input } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
 @Component({
@@ -12,6 +12,7 @@ import { rozieToken } from '@rozie/runtime-angular';
   `],
 })
 export class Port {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Declares an OUTPUT port and names its key — set this (not `input`) so the port direction resolves to `output`. The attribute is `output`, not `out`: `out`/`in` are awkward bare identifiers, so `output`/`input` are used across all six targets.
    * @example
@@ -45,14 +46,16 @@ export class Port {
   }
 
   ngAfterViewInit() {
-    // register this typed port against the enclosing node TYPE's schema; the canvas's
-    // reconcileNodes builds buildNode with the updated input/output spec for every node
-    // of that type. On Lit the injected nodeType ctx may still be undefined here (async
-    // context, REQ-30) — the $onUpdate below adds the port once it resolves.
-    if (this.nt && !this.added) {
-      this.added = true;
-      this.nt.addPort(this.portSide(), this.portKey(), this.type(), this.label(), this.multiple(), this.position());
-    }
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // register this typed port against the enclosing node TYPE's schema; the canvas's
+      // reconcileNodes builds buildNode with the updated input/output spec for every node
+      // of that type. On Lit the injected nodeType ctx may still be undefined here (async
+      // context, REQ-30) — the $onUpdate below adds the port once it resolves.
+      if (this.nt && !this.added) {
+        this.added = true;
+        this.nt.addPort(this.portSide(), this.portKey(), this.type(), this.label(), this.multiple(), this.position());
+      }
+    });
   }
 
   ngAfterViewChecked() {

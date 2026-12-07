@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
 @Component({
@@ -16,12 +16,15 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class RefShadowsDataKey {
+  private __rozieNgZone = inject(NgZone);
   box = signal(0);
   n = signal(0);
   boxRef = viewChild<ElementRef<HTMLDivElement>>('boxRef');
 
   ngAfterViewInit() {
-    this.n.set((this.boxRef()?.nativeElement as HTMLElement).childElementCount + this.box());
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.n.set((this.boxRef()?.nativeElement as HTMLElement).childElementCount + this.box());
+    });
   }
 
   private __rozieDestroyRef = inject(DestroyRef);

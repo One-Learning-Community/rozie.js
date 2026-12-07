@@ -216,7 +216,7 @@ const footer = $derived(__footerProp ?? snippets?.footer);
 let liftedIndex: any = $state(null);
 let ariaLiveText = $state('');
 let instructionsId: any = $state(null);
-let optionOverrides = $state({});
+let optionOverrides: Record<string, any> = $state({});
 let hasHopPeer = $state(false);
 
 let listEl = $state<HTMLElement | undefined>(undefined);

@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -406,6 +406,7 @@ interface GroupHeadingCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Select {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The option set. Each entry is either a primitive (`string`/`number`) or an object; objects resolve their label, value, and disabled state via the `option*` resolver props, falling back to `.label` / `.value` / `.disabled`. An option is selected when its value is identical to the model value. Only when no option is identical does a value match by content, and only a plain object or an array: equal own properties, compared up to 32 levels deep and at most 2,000 object-pair comparisons per value pair, beyond which the two values count as different. That is how a plain-object value read back through reactive state (Vue `ref` / `reactive`, Svelte `$state`) still shows as selected. Every other object matches by identity only — a class instance, a `Map`, a `Set`, and a plain object created in another realm (an iframe). On Vue that means a class-instance or `Map` value held in reactive state never shows as selected. Two options whose plain-object values have equal contents cannot be told apart on Vue and Svelte. Mapping options to a primitive with `optionValue` is the robust choice. The list may grow or shrink in place (`push`, `splice`); to change an option, pass a new array.
    */
@@ -599,95 +600,97 @@ export class Select {
       this.virtualizerCleanup = null;
       this.virtualizer = null;
     });
-    effect(() => { const __watchVal = (() => (this.open$local() ? 'o' : '-') + (this.hideEmpty() ? 'h' : 's') + (this.options() ? this.options().length : 0))(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => (this.open$local() ? 'o' : '-') + (this.hideEmpty() ? 'h' : 's') + (this.options() ? this.options().length : 0))(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.syncPanel();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.session())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.session())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.syncPanel();
-    })(); }); });
-    effect(() => { const __watchVal = (() => !!(this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => !!(this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if ((this.disabled() || this.__rozieCvaDisabled())) this.close();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.panelOpen())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.panelOpen())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.takePanelWrite();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.panelEcho())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.panelEcho())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (!this.panelOpen() && this.panelEcho()) this.takePanelWrite();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.resync())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.resync())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.syncPanel();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.refeedWindow();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.options() ? this.options().length : 0)(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.options() ? this.options().length : 0)(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.refeedWindow();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.activeIndex())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.activeIndex())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.liveActive = this.activeIndex();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.options() ? this.options().length : 0)(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.options() ? this.options().length : 0)(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (this.activeIndex() >= this.visibleOptions().length) this.activeIndex.set(this.visibleOptions().length > 0 ? this.nextEnabled(-1, 1) : -1);
-    })(); }); });
-    effect(() => { const __watchVal = (() => (this.coarse() ? 'c' : '-') + (this.nativePicker() ? 'n' : '-') + (this.virtual() ? 'v' : '-') + (this.inline() ? 'i' : '-') + (this.multiple() ? 'm' : '-'))(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => (this.coarse() ? 'c' : '-') + (this.nativePicker() ? 'n' : '-') + (this.virtual() ? 'v' : '-') + (this.inline() ? 'i' : '-') + (this.multiple() ? 'm' : '-'))(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.yieldToNative();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.value())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.value())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleNativeSync();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_12) { this.__rozieWatchInitial_12 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.options())(); untracked(() => { if (this.__rozieWatchInitial_12) { this.__rozieWatchInitial_12 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleNativeSync();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.options() ? this.options().length : 0)(); untracked(() => { if (this.__rozieWatchInitial_13) { this.__rozieWatchInitial_13 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.options() ? this.options().length : 0)(); untracked(() => { if (this.__rozieWatchInitial_13) { this.__rozieWatchInitial_13 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleNativeSync();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.groups())(); untracked(() => { if (this.__rozieWatchInitial_14) { this.__rozieWatchInitial_14 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.groups())(); untracked(() => { if (this.__rozieWatchInitial_14) { this.__rozieWatchInitial_14 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleNativeSync();
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterViewInit() {
-    // A remount of the SAME instance (React StrictMode mounts, unmounts and mounts again
-    // synchronously). Frames the first mount queued are still queued: the unmount set
-    // `disposed`, this line clears it again before any of them has run, so they do run —
-    // against this remounted instance. That is harmless (the re-measure sweep, the kick
-    // and the reveal are idempotent and read live state). What must not carry over is the
-    // re-measure latch: the unmount already cleared it, and it is cleared here as well so
-    // that a mount never starts with a sweep believed to be in flight.
-    this.disposed = false;
-    this.remeasurePending = false;
-    if (!this.idBase()) this.autoId.set('rozie-select-' + this.nextAutoId());
-    // The coarse-pointer probe must never throw out of $onMount (the windowing setup
-    // below runs for every Select), and older engines only have addListener().
-    // The coarse-pointer probe must never throw out of $onMount (the windowing setup
-    // below runs for every Select), and older engines only have addListener().
-    try {
-      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-        this.coarseQuery = window.matchMedia('(pointer: coarse)');
-        this.coarse.set(!!this.coarseQuery.matches);
-        // Only records the new state: this closure is the mount-time one, so the reaction
-        // (closing the custom popup, the first paint of the native element) lives in the
-        // `$data.coarse` watcher below.
-        this.coarseListener = (e: any) => {
-          this.coarse.set(!!e.matches);
-        };
-        if (typeof this.coarseQuery.addEventListener === 'function') this.coarseQuery.addEventListener('change', this.coarseListener);else if (typeof this.coarseQuery.addListener === 'function') this.coarseQuery.addListener(this.coarseListener);
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // A remount of the SAME instance (React StrictMode mounts, unmounts and mounts again
+      // synchronously). Frames the first mount queued are still queued: the unmount set
+      // `disposed`, this line clears it again before any of them has run, so they do run —
+      // against this remounted instance. That is harmless (the re-measure sweep, the kick
+      // and the reveal are idempotent and read live state). What must not carry over is the
+      // re-measure latch: the unmount already cleared it, and it is cleared here as well so
+      // that a mount never starts with a sweep believed to be in flight.
+      this.disposed = false;
+      this.remeasurePending = false;
+      if (!this.idBase()) this.autoId.set('rozie-select-' + this.nextAutoId());
+      // The coarse-pointer probe must never throw out of $onMount (the windowing setup
+      // below runs for every Select), and older engines only have addListener().
+      // The coarse-pointer probe must never throw out of $onMount (the windowing setup
+      // below runs for every Select), and older engines only have addListener().
+      try {
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+          this.coarseQuery = window.matchMedia('(pointer: coarse)');
+          this.coarse.set(!!this.coarseQuery.matches);
+          // Only records the new state: this closure is the mount-time one, so the reaction
+          // (closing the custom popup, the first paint of the native element) lives in the
+          // `$data.coarse` watcher below.
+          this.coarseListener = (e: any) => {
+            this.coarse.set(!!e.matches);
+          };
+          if (typeof this.coarseQuery.addEventListener === 'function') this.coarseQuery.addEventListener('change', this.coarseListener);else if (typeof this.coarseQuery.addListener === 'function') this.coarseQuery.addListener(this.coarseListener);
+        }
+      } catch (err: any) {
+        this.coarseQuery = null;
       }
-    } catch (err: any) {
-      this.coarseQuery = null;
-    }
-    this.syncRows();
-    if (this.virtual()) {
-      // The list renders at mount when virtual, so the .rozie-select-list scroll container
-      // exists here. Capture it via $el.querySelector (the data-table gridScrollEl precedent,
-      // proven ×6 incl Lit shadow + Solid) — $refs on a conditionally-rendered node is null on
-      // Solid/Lit, which leaves the virtualizer with no scroll element.
-      this.gridScrollEl = this.__rozieRoot()?.nativeElement ? this.__rozieRoot()!.nativeElement.querySelector('.rozie-select-list') : null;
-      this.virtualizer = new Virtualizer(this.virtualizerOptions());
-      this.virtualizerCleanup = this.virtualizer._didMount();
-      this.windowVer.set(this.windowVer() + 1);
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.kickWindow(8));else setTimeout(() => this.kickWindow(8), 0);
-    }
+      this.syncRows();
+      if (this.virtual()) {
+        // The list renders at mount when virtual, so the .rozie-select-list scroll container
+        // exists here. Capture it via $el.querySelector (the data-table gridScrollEl precedent,
+        // proven ×6 incl Lit shadow + Solid) — $refs on a conditionally-rendered node is null on
+        // Solid/Lit, which leaves the virtualizer with no scroll element.
+        this.gridScrollEl = this.__rozieRoot()?.nativeElement ? this.__rozieRoot()!.nativeElement.querySelector('.rozie-select-list') : null;
+        this.virtualizer = new Virtualizer(this.virtualizerOptions());
+        this.virtualizerCleanup = this.virtualizer._didMount();
+        this.windowVer.set(this.windowVer() + 1);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.kickWindow(8));else setTimeout(() => this.kickWindow(8), 0);
+      }
+    });
   }
 
   ngAfterViewChecked() {
@@ -796,18 +799,18 @@ export class Select {
     if (!this.open$local()) return;
     this.open$local.set(false);
     this.activeIndex.set(-1);
-    this.openChange.emit({
+    this.__rozieNgZone.run(() => this.openChange.emit({
       open: false
-    });
+    }));
   };
   clear = () => {
     const empty = this.multiple() ? [] : null;
-    this.value.set(empty), this.__rozieCvaOnChange(empty);
+    this.__rozieNgZone.run(() => (this.value.set(empty), this.__rozieCvaOnChange(empty)));
     this.query.set('');
-    this.change.emit({
+    this.__rozieNgZone.run(() => this.change.emit({
       value: empty,
       option: null
-    });
+    }));
   };
   // Pointer hover sets the virtual highlight (matches native <select> feel).
   onOptionPointerMove = (index: any) => {
@@ -892,17 +895,17 @@ export class Select {
       // Fresh array on every commit — in-place mutation is dropped by the
       // React/Solid/Lit/Angular change detectors.
       const next = toggleIn(arr, v, this.hasIdenticalOption);
-      this.value.set(next), this.__rozieCvaOnChange(next);
-      this.change.emit({
+      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+      this.__rozieNgZone.run(() => this.change.emit({
         value: next,
         option: opt
-      });
+      }));
     } else {
-      this.value.set(v), this.__rozieCvaOnChange(v);
-      this.change.emit({
+      this.__rozieNgZone.run(() => (this.value.set(v), this.__rozieCvaOnChange(v)));
+      this.__rozieNgZone.run(() => this.change.emit({
         value: v,
         option: opt
-      });
+      }));
       if (this.closeOnSelect()) {
         this.close();
         this.focusControl();
@@ -1099,9 +1102,9 @@ export class Select {
     if (this.open$local()) return;
     this.open$local.set(true);
     this.activeIndex.set(this.resolveInitialActive());
-    this.openChange.emit({
+    this.__rozieNgZone.run(() => this.openChange.emit({
       open: true
-    });
+    }));
   };
   toggle = () => {
     if (this.open$local()) this.close();else this.open();
@@ -2147,11 +2150,11 @@ export class Select {
   removeChip = (row: any) => {
     if ((this.disabled() || this.__rozieCvaDisabled())) return;
     const next = this.selectedValues().filter((x: any, j: any) => !row.members.includes(j)); // fresh array every commit
-    this.value.set(next), this.__rozieCvaOnChange(next);
-    this.change.emit({
+    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => this.change.emit({
       value: next,
       option: null
-    });
+    }));
   };
   onChipRemove = (row: any) => {
     this.removeChip(row);

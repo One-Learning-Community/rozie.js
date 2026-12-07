@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, Renderer2, TemplateRef, ViewContainerRef, ViewEncapsulation, afterRenderEffect, computed, contentChild, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, NgZone, Renderer2, TemplateRef, ViewContainerRef, ViewEncapsulation, afterRenderEffect, computed, contentChild, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieModel, rozieToken } from '@rozie/runtime-angular';
 
@@ -221,6 +221,7 @@ interface ReactivePortalHandle {
   ],
 })
 export class MapLibre {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The map center as `[lng, lat]` — **longitude first** (MapLibre's convention, not Leaflet's `[lat, lng]`). Two-way: panning the map writes the new center back through the model path (echo-guarded), and a consumer write `easeTo`s the live map. The `moveend` echo reads `getCenter()` as `[lng, lat]`.
    * @example
@@ -331,8 +332,8 @@ export class MapLibre {
    * The raw `MapOptions` passthrough — **construction-only**, spread into the `Map` constructor. A curated prop that differs from its declared default wins over the same `options` key; a curated prop left at its default does not (so `options: { dragRotate: false }` stays disabled). The MapLibre analog of an options bag for anything the curated surface doesn't special-case.
    */
   options: import('@angular/core').InputSignal<Partial<MapOptions>> = input<Partial<MapOptions>>((() => ({}))());
-  sourceReg = signal({});
-  layerReg = signal({});
+  sourceReg = signal<Record<string, any>>({});
+  layerReg = signal<Record<string, any>>({});
   containerEl = viewChild<ElementRef<HTMLDivElement>>('containerEl');
   error: import('@angular/core').OutputEmitterRef<MapLibreErrorPayload> = output<MapLibreErrorPayload>();
   markerDragend: import('@angular/core').OutputEmitterRef<MapLibreMarkerDragendPayload> = output<MapLibreMarkerDragendPayload>();
@@ -382,6 +383,7 @@ export class MapLibre {
       const tpl = this._markerTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return { update() {}, dispose() {} };
+      return this.__rozieNgZone.run((): ReactivePortalHandle => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-marker', 'f1ee1082');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -390,19 +392,23 @@ export class MapLibre {
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return {
         update: (s: unknown): void => {
-          Object.assign(view.context as object, s as object);
-          view.detectChanges();
+          this.__rozieNgZone.run(() => {
+            Object.assign(view.context as object, s as object);
+            view.detectChanges();
+          });
         },
         dispose: (): void => {
           view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
         },
       };
+      });
     },
     popup: (container: HTMLElement, scope: { popup: MapLibrePopupEntry; index: number }): ReactivePortalHandle => {
       const tpl = this._popupTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return { update() {}, dispose() {} };
+      return this.__rozieNgZone.run((): ReactivePortalHandle => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-popup', 'f1ee1082');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -411,19 +417,23 @@ export class MapLibre {
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return {
         update: (s: unknown): void => {
-          Object.assign(view.context as object, s as object);
-          view.detectChanges();
+          this.__rozieNgZone.run(() => {
+            Object.assign(view.context as object, s as object);
+            view.detectChanges();
+          });
         },
         dispose: (): void => {
           view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
         },
       };
+      });
     },
     control: (container: HTMLElement, scope: { map: MapLibreMap }): (() => void) => {
       const tpl = this._controlTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-control', 'f1ee1082');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -434,6 +444,7 @@ export class MapLibre {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
   };
   private __rozieDestroyRef = inject(DestroyRef);
@@ -463,7 +474,7 @@ export class MapLibre {
   private __rozieWatchInitial_23 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.center())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((v: any) => {
+    effect(() => { const __watchVal = (() => this.center())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance || !Array.isArray(v) || v.length !== 2) return;
       const c = this.instance.getCenter();
       if (v[0] === c.lng && v[1] === c.lat) return;
@@ -473,9 +484,9 @@ export class MapLibre {
         animate: false
       }, this.PROGRAMMATIC);
       const c2 = this.instance.getCenter();
-      if (Math.abs(c2.lng - v[0]) > 1e-9 || Math.abs(c2.lat - v[1]) > 1e-9) this.center.set([c2.lng, c2.lat]);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.zoom())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((v: any) => {
+      if (Math.abs(c2.lng - v[0]) > 1e-9 || Math.abs(c2.lat - v[1]) > 1e-9) this.__rozieNgZone.run(() => this.center.set([c2.lng, c2.lat]));
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.zoom())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance || typeof v !== 'number' || v === this.instance.getZoom()) return;
       this.haltMotion();
       this.instance.easeTo({
@@ -483,9 +494,9 @@ export class MapLibre {
         animate: false
       }, this.PROGRAMMATIC);
       const z = this.instance.getZoom();
-      if (Math.abs(z - v) > 1e-9) this.zoom.set(z);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.bearing())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } ((v: any) => {
+      if (Math.abs(z - v) > 1e-9) this.__rozieNgZone.run(() => this.zoom.set(z));
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.bearing())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance || typeof v !== 'number' || v === this.instance.getBearing()) return;
       this.haltMotion();
       this.instance.easeTo({
@@ -493,9 +504,9 @@ export class MapLibre {
         animate: false
       }, this.PROGRAMMATIC);
       const b = this.instance.getBearing();
-      if (Math.abs(b - v) > 1e-9) this.bearing.set(b);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.pitch())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } ((v: any) => {
+      if (Math.abs(b - v) > 1e-9) this.__rozieNgZone.run(() => this.bearing.set(b));
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.pitch())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance || typeof v !== 'number' || v === this.instance.getPitch()) return;
       this.haltMotion();
       this.instance.easeTo({
@@ -503,9 +514,9 @@ export class MapLibre {
         animate: false
       }, this.PROGRAMMATIC);
       const p = this.instance.getPitch();
-      if (Math.abs(p - v) > 1e-9) this.pitch.set(p);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.mapStyle())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } ((v: any) => {
+      if (Math.abs(p - v) > 1e-9) this.__rozieNgZone.run(() => this.pitch.set(p));
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.mapStyle())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance) return;
       const opts = this.options();
       const next = v ?? (opts ? opts.style : undefined) ?? this.DEFAULT_STYLE;
@@ -513,267 +524,269 @@ export class MapLibre {
       if (this.sameKey(key, this.lastStyleKey)) return;
       this.lastStyleKey = key;
       this.instance.setStyle(next);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.minZoom())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.minZoom())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (this.instance && typeof v === 'number') this.instance.setMinZoom(v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.maxZoom())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.maxZoom())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (this.instance && typeof v === 'number') this.instance.setMaxZoom(v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.maxBounds())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.maxBounds())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance) return;
       const next = v || null;
       const key = this.keyOf(next);
       if (this.sameKey(key, this.lastMaxBoundsKey)) return;
       this.lastMaxBoundsKey = key;
       this.instance.setMaxBounds(next);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.markers())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } ((v: any) => this.reconcileMarkers(v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.popups())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } ((v: any) => this.reconcilePopups(v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.sources())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } (() => this.applyLayers())(); }); });
-    effect(() => { const __watchVal = (() => this.layers())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } (() => this.applyLayers())(); }); });
-    effect(() => { const __watchVal = (() => this.sourceReg())(); untracked(() => { if (this.__rozieWatchInitial_12) { this.__rozieWatchInitial_12 = false; return; } (() => this.applyLayers())(); }); });
-    effect(() => { const __watchVal = (() => this.layerReg())(); untracked(() => { if (this.__rozieWatchInitial_13) { this.__rozieWatchInitial_13 = false; return; } (() => this.applyLayers())(); }); });
-    effect(() => { const __watchVal = (() => this.interactiveLayerIds())(); untracked(() => { if (this.__rozieWatchInitial_14) { this.__rozieWatchInitial_14 = false; return; } ((v: any) => this.reconcileInteractive(v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.controls())(); untracked(() => { if (this.__rozieWatchInitial_15) { this.__rozieWatchInitial_15 = false; return; } (() => this.applyControls(false))(); }); });
-    effect(() => { const __watchVal = (() => this.dragPan())(); untracked(() => { if (this.__rozieWatchInitial_16) { this.__rozieWatchInitial_16 = false; return; } (() => this.applyInteractionToggles())(); }); });
-    effect(() => { const __watchVal = (() => this.dragRotate())(); untracked(() => { if (this.__rozieWatchInitial_17) { this.__rozieWatchInitial_17 = false; return; } (() => this.applyInteractionToggles())(); }); });
-    effect(() => { const __watchVal = (() => this.scrollZoom())(); untracked(() => { if (this.__rozieWatchInitial_18) { this.__rozieWatchInitial_18 = false; return; } (() => this.applyInteractionToggles())(); }); });
-    effect(() => { const __watchVal = (() => this.doubleClickZoom())(); untracked(() => { if (this.__rozieWatchInitial_19) { this.__rozieWatchInitial_19 = false; return; } (() => this.applyInteractionToggles())(); }); });
-    effect(() => { const __watchVal = (() => this.boxZoom())(); untracked(() => { if (this.__rozieWatchInitial_20) { this.__rozieWatchInitial_20 = false; return; } (() => this.applyInteractionToggles())(); }); });
-    effect(() => { const __watchVal = (() => this.keyboard())(); untracked(() => { if (this.__rozieWatchInitial_21) { this.__rozieWatchInitial_21 = false; return; } (() => this.applyInteractionToggles())(); }); });
-    effect(() => { const __watchVal = (() => this.touchZoomRotate())(); untracked(() => { if (this.__rozieWatchInitial_22) { this.__rozieWatchInitial_22 = false; return; } (() => this.applyInteractionToggles())(); }); });
-    effect(() => { const __watchVal = (() => this.touchPitch())(); untracked(() => { if (this.__rozieWatchInitial_23) { this.__rozieWatchInitial_23 = false; return; } (() => this.applyInteractionToggles())(); }); });
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.markers())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.reconcileMarkers(v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.popups())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.reconcilePopups(v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.sources())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyLayers())()); }); });
+    effect(() => { const __watchVal = (() => this.layers())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyLayers())()); }); });
+    effect(() => { const __watchVal = (() => this.sourceReg())(); untracked(() => { if (this.__rozieWatchInitial_12) { this.__rozieWatchInitial_12 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyLayers())()); }); });
+    effect(() => { const __watchVal = (() => this.layerReg())(); untracked(() => { if (this.__rozieWatchInitial_13) { this.__rozieWatchInitial_13 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyLayers())()); }); });
+    effect(() => { const __watchVal = (() => this.interactiveLayerIds())(); untracked(() => { if (this.__rozieWatchInitial_14) { this.__rozieWatchInitial_14 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.reconcileInteractive(v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.controls())(); untracked(() => { if (this.__rozieWatchInitial_15) { this.__rozieWatchInitial_15 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyControls(false))()); }); });
+    effect(() => { const __watchVal = (() => this.dragPan())(); untracked(() => { if (this.__rozieWatchInitial_16) { this.__rozieWatchInitial_16 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyInteractionToggles())()); }); });
+    effect(() => { const __watchVal = (() => this.dragRotate())(); untracked(() => { if (this.__rozieWatchInitial_17) { this.__rozieWatchInitial_17 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyInteractionToggles())()); }); });
+    effect(() => { const __watchVal = (() => this.scrollZoom())(); untracked(() => { if (this.__rozieWatchInitial_18) { this.__rozieWatchInitial_18 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyInteractionToggles())()); }); });
+    effect(() => { const __watchVal = (() => this.doubleClickZoom())(); untracked(() => { if (this.__rozieWatchInitial_19) { this.__rozieWatchInitial_19 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyInteractionToggles())()); }); });
+    effect(() => { const __watchVal = (() => this.boxZoom())(); untracked(() => { if (this.__rozieWatchInitial_20) { this.__rozieWatchInitial_20 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyInteractionToggles())()); }); });
+    effect(() => { const __watchVal = (() => this.keyboard())(); untracked(() => { if (this.__rozieWatchInitial_21) { this.__rozieWatchInitial_21 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyInteractionToggles())()); }); });
+    effect(() => { const __watchVal = (() => this.touchZoomRotate())(); untracked(() => { if (this.__rozieWatchInitial_22) { this.__rozieWatchInitial_22 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyInteractionToggles())()); }); });
+    effect(() => { const __watchVal = (() => this.touchPitch())(); untracked(() => { if (this.__rozieWatchInitial_23) { this.__rozieWatchInitial_23 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.applyInteractionToggles())()); }); });
   }
 
   ngAfterViewInit() {
-    const __mapStyle = this.mapStyle();
-    const __minZoom = this.minZoom();
-    const __maxZoom = this.maxZoom();
-    const __maxBounds = this.maxBounds();
-    const __bounds = this.bounds();
-    const __fitBoundsOptions = this.fitBoundsOptions();
-    const el = this.containerEl()?.nativeElement;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const __mapStyle = this.mapStyle();
+      const __minZoom = this.minZoom();
+      const __maxZoom = this.maxZoom();
+      const __maxBounds = this.maxBounds();
+      const __bounds = this.bounds();
+      const __fitBoundsOptions = this.fitBoundsOptions();
+      const el = this.containerEl()?.nativeElement;
 
-    // seed the null-let tracking arrays (declared null so typeNeutralize types them
-    // `any`; the reconcile/teardown code only runs after this mount init).
-    // seed the null-let tracking arrays (declared null so typeNeutralize types them
-    // `any`; the reconcile/teardown code only runs after this mount init).
-    this.controlInstances = [];
-    this.appliedLayerIds = [];
-    this.appliedSourceIds = [];
-
-    // SSR / detached-container fence: the engine needs a real DOM. Wrapped in a
-    // condition (not an early return) so the trailing teardown stays the single
-    // returned function — the Solid emitter hoists that return into a sibling cleanup.
-    // SSR / detached-container fence: the engine needs a real DOM. Wrapped in a
-    // condition (not an early return) so the trailing teardown stays the single
-    // returned function — the Solid emitter hoists that return into a sibling cleanup.
-    if (el && typeof window !== 'undefined') {
-      // mapOptions is a null-let so the bundled-leaf typeNeutralize pass annotates it
-      // `any` — MapLibre's MapOptions strict-types center (LngLatLike tuple), style
-      // (string|StyleSpecification) and maxBounds/bounds (LngLatBoundsLike), which the
-      // loosely-typed .rozie props (any[] / unknown) don't satisfy under the strict
-      // react/solid/lit tsc. Routing the construction through an `any` options object
-      // is the .rozie-native fix (no codegen type-aid, no lang="ts") — the same
-      // null-let idiom `let instance = null` already relies on.
-      //
-      // Precedence: engine default style < `options` passthrough < every curated prop
-      // that differs from its DECLARED DEFAULT. A curated prop left at its default must
-      // not beat an `options` key (that is what "passthrough" means).
-      let mapOptions: any = null;
-      mapOptions = {
-        container: el,
-        style: this.DEFAULT_STYLE,
-        ...this.options(),
-        // the wrapper owns the default attribution control (see applyControls).
-        attributionControl: false
-      };
-      if (__mapStyle !== undefined) mapOptions.style = __mapStyle;
-      if (!this.sameCenter(this.center(), [0, 0])) mapOptions.center = this.center();
-      if (this.zoom() !== 1) mapOptions.zoom = this.zoom();
-      if (this.bearing() !== 0) mapOptions.bearing = this.bearing();
-      if (this.pitch() !== 0) mapOptions.pitch = this.pitch();
-      if (__minZoom !== 0) mapOptions.minZoom = __minZoom;
-      if (__maxZoom !== 22) mapOptions.maxZoom = __maxZoom;
-      if (__maxBounds != null) mapOptions.maxBounds = __maxBounds;
-      if (__bounds != null) mapOptions.bounds = __bounds;
-      if (__fitBoundsOptions && Object.keys(__fitBoundsOptions).length > 0) {
-        mapOptions.fitBoundsOptions = __fitBoundsOptions;
-      }
-      if (this.dragPan() === false) mapOptions.dragPan = false;
-      if (this.dragRotate() === false) mapOptions.dragRotate = false;
-      if (this.scrollZoom() === false) mapOptions.scrollZoom = false;
-      if (this.doubleClickZoom() === false) mapOptions.doubleClickZoom = false;
-      if (this.boxZoom() === false) mapOptions.boxZoom = false;
-      if (this.keyboard() === false) mapOptions.keyboard = false;
-      if (this.touchZoomRotate() === false) mapOptions.touchZoomRotate = false;
-      if (this.touchPitch() === false) mapOptions.touchPitch = false;
-      this.lastStyleKey = this.keyOf(mapOptions.style);
-      this.lastMaxBoundsKey = this.keyOf(mapOptions.maxBounds || null);
-      this.instance = new maplibregl.Map(mapOptions);
-      const created = this.instance;
-
-      // style readiness (F1) — registered FIRST. The constructor's initial style load is
-      // asynchronous, so these catch it; a mapStyle swap that takes the synchronous diff
-      // path fires its `style.load` inside setStyle(), which only a listener registered
-      // BEFORE the swap (this one) can see.
-      this.instance.on('styledataloading', () => {
-        this.styleReady = false;
-      });
-      this.instance.on('style.load', () => {
-        this.styleReady = true;
-        this.applyLayers();
-      });
-
-      // ─── forward map events ─────────────────────────────────────────────────
-      // NOTE: the CONTINUOUS `zoom` and `pitch` events are deliberately NOT forwarded
-      // — `zoom` and `pitch` are also two-way `model: true` camera props, and a same-
-      // named emit collides with the model on Vue (defineModel vs defineEmits) and
-      // Angular (ModelSignal vs OutputEmitterRef). The two-way binding already conveys
-      // zoom/pitch changes; consumers wanting an event get the terminal `zoomend` /
-      // `pitchend` below. `move`/`rotate` have no such clash (the models are `center`
-      // and `bearing`, not `move`/`rotate`), so those continuous events stay.
-      this.instance.on('load', (e: any) => this.load.emit(e));
-      this.instance.on('idle', (e: any) => this.idle.emit(e));
-      this.instance.on('move', (e: any) => this.move.emit(e));
-      this.instance.on('rotate', (e: any) => this.rotate.emit(e));
-      // The map drag-pan family carries a `map` prefix too (mapDragstart / mapDrag /
-      // mapDragend): a same-named emit collides with the NATIVE HTML5 drag events
-      // (dragstart / drag / dragend) that bubble out of draggable content — e.g. an
-      // `<img>` inside a marker slot — which on Angular binds the component OUTPUT and the
-      // native listener, and on Lit is heard by the same addEventListener. The ENGINE
-      // event names passed to `instance.on` stay as MapLibre spells them.
-      this.instance.on('dragstart', (e: any) => this.mapDragstart.emit(e));
-      this.instance.on('drag', (e: any) => this.mapDrag.emit(e));
-      this.instance.on('dragend', (e: any) => this.mapDragend.emit(e));
-      // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
-      // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
-      // same-named emit collides with the NATIVE DOM event that bubbles out of the
-      // canvas — on Angular a host `(click)` binds the component output AND the native
-      // listener, and on Lit `addEventListener('click')` hears both (the component
-      // listener unwraps `.detail`, so a native click hands over the click count). Same
-      // collision-class family as the zoom/pitch model note above. The ENGINE event
-      // names passed to `instance.on` stay as MapLibre spells them. The four MAP-level
-      // ones fill `features` by hit-testing `interactiveLayerIds` (mapPayload).
-      this.instance.on('click', (e: any) => this.mapClick.emit(this.mapPayload(e)));
-      this.instance.on('dblclick', (e: any) => this.mapDblclick.emit(this.mapPayload(e)));
-      this.instance.on('contextmenu', (e: any) => this.mapContextmenu.emit(this.mapPayload(e)));
-      this.instance.on('mousemove', (e: any) => this.mapMousemove.emit(this.mapPayload(e)));
-      this.instance.on('error', (e: any) => this.error.emit(e));
-      this.instance.on('styledata', (e: any) => this.styledata.emit(e));
-      this.instance.on('sourcedata', (e: any) => this.sourcedata.emit(e));
-
-      // ─── camera-lifecycle + two-way echo (echo-guarded) ─────────────────────
-      this.instance.on('moveend', (e: any) => {
-        this.moveend.emit(e);
-        if (e.rozieProgrammatic || this.suppressEcho) return;
-        const c = this.instance.getCenter();
-        const next = [c.lng, c.lat];
-        // literal written inline so it is contextually typed as the `[lng, lat]` tuple
-        if (!this.sameCenter(next, this.center())) this.center.set([c.lng, c.lat]);
-        const z = this.instance.getZoom();
-        if (z !== this.zoom()) this.zoom.set(z);
-      });
-      this.instance.on('zoomend', (e: any) => {
-        this.zoomend.emit(e);
-        if (e.rozieProgrammatic || this.suppressEcho) return;
-        const z = this.instance.getZoom();
-        if (z !== this.zoom()) this.zoom.set(z);
-      });
-      this.instance.on('rotateend', (e: any) => {
-        this.rotateend.emit(e);
-        if (e.rozieProgrammatic || this.suppressEcho) return;
-        const b = this.instance.getBearing();
-        if (b !== this.bearing()) this.bearing.set(b);
-      });
-      this.instance.on('pitchend', (e: any) => {
-        this.pitchend.emit(e);
-        if (e.rozieProgrammatic || this.suppressEcho) return;
-        const p = this.instance.getPitch();
-        if (p !== this.pitch()) this.pitch.set(p);
-      });
-
-      // Camera write-back (F10): construction can leave the live camera somewhere the
-      // models do not say — `bounds` fits it (the fit's moveend fires inside the
-      // constructor, before any listener exists), `options` may carry camera keys, and
-      // the engine clamps against minZoom/maxZoom/maxBounds. Write the live values back
-      // ONCE, deferred a microtask so the model write stays out of the mount lifecycle
-      // (Angular NG0100, Lit change-in-update, React setState-in-effect), and only while
-      // this is still the live instance (React StrictMode / Lit reconnect replace it).
-      Promise.resolve().then(() => {
-        if (this.instance !== created) return;
-        const c = created.getCenter();
-        if (Math.abs(c.lng - this.center()[0]) > 1e-9 || Math.abs(c.lat - this.center()[1]) > 1e-9) {
-          this.center.set([c.lng, c.lat]);
-        }
-        const z = created.getZoom();
-        if (Math.abs(z - this.zoom()) > 1e-9) this.zoom.set(z);
-        const b = created.getBearing();
-        if (Math.abs(b - this.bearing()) > 1e-9) this.bearing.set(b);
-        const p = created.getPitch();
-        if (Math.abs(p - this.pitch()) > 1e-9) this.pitch.set(p);
-      });
-
-      // ─── mount-once custom CONTROL portal slot ──────────────────────────────
-      if ((this.controlTpl ?? this.__rozieFillMap()['control'] ?? this.templates()?.['control'])) {
-        const host = document.createElement('div');
-        host.className = 'maplibregl-ctrl rozie-maplibre-control';
-        this.customControl = {
-          onAdd() {
-            return host;
-          },
-          onRemove() {
-            if (host.parentNode) host.parentNode.removeChild(host);
-          }
-        };
-        this.instance.addControl(this.customControl, 'top-right');
-        this.controlDispose = this.portals.control(host, {
-          map: this.instance
-        });
-      }
-
-      // standard controls don't need style load. Interaction toggles are NOT re-applied
-      // here: construction already applied them, and re-applying the PROP values would
-      // re-enable a handler that `options` disabled.
-      this.applyControls(true);
-
-      // markers/popups/interactive are DOM/event overlays — no style-load gate.
-      this.reconcileMarkers(this.markers());
-      this.reconcilePopups(this.popups());
-      this.reconcileInteractive(this.interactiveLayerIds());
-
-      // sources/layers apply from the `style.load` listener above (styleReady gate).
-    }
-    this.__rozieDestroyRef.onDestroy(() => {
-      for (const [, entry] of this.markerEntries as any) {
-        entry.handle.dispose();
-        entry.engine.remove();
-      }
-      this.markerEntries.clear();
-      for (const [, entry] of this.popupEntries as any) {
-        entry.handle.dispose();
-        this.dropPopup(entry);
-      }
-      this.popupEntries.clear();
-      this.featureListeners.clear();
-      if (this.controlDispose) this.controlDispose();
-      this.controlDispose = null;
-      this.customControl = null;
+      // seed the null-let tracking arrays (declared null so typeNeutralize types them
+      // `any`; the reconcile/teardown code only runs after this mount init).
+      // seed the null-let tracking arrays (declared null so typeNeutralize types them
+      // `any`; the reconcile/teardown code only runs after this mount init).
       this.controlInstances = [];
       this.appliedLayerIds = [];
       this.appliedSourceIds = [];
-      this.sourceRecords.clear();
-      this.layerRecords.clear();
-      this.styleReady = false;
-      this.lastStyleKey = null;
-      this.lastControlsKey = null;
-      this.lastMaxBoundsKey = null;
-      this.suppressEcho = false;
-      if (this.instance) this.instance.remove();
-      // the docs promise getMap() returns null after destroy; Lit re-runs the mount on
-      // a reconnect with the SAME element, so nothing may leak from the old instance.
-      this.instance = null;
+
+      // SSR / detached-container fence: the engine needs a real DOM. Wrapped in a
+      // condition (not an early return) so the trailing teardown stays the single
+      // returned function — the Solid emitter hoists that return into a sibling cleanup.
+      // SSR / detached-container fence: the engine needs a real DOM. Wrapped in a
+      // condition (not an early return) so the trailing teardown stays the single
+      // returned function — the Solid emitter hoists that return into a sibling cleanup.
+      if (el && typeof window !== 'undefined') {
+        // mapOptions is a null-let so the bundled-leaf typeNeutralize pass annotates it
+        // `any` — MapLibre's MapOptions strict-types center (LngLatLike tuple), style
+        // (string|StyleSpecification) and maxBounds/bounds (LngLatBoundsLike), which the
+        // loosely-typed .rozie props (any[] / unknown) don't satisfy under the strict
+        // react/solid/lit tsc. Routing the construction through an `any` options object
+        // is the .rozie-native fix (no codegen type-aid, no lang="ts") — the same
+        // null-let idiom `let instance = null` already relies on.
+        //
+        // Precedence: engine default style < `options` passthrough < every curated prop
+        // that differs from its DECLARED DEFAULT. A curated prop left at its default must
+        // not beat an `options` key (that is what "passthrough" means).
+        let mapOptions: any = null;
+        mapOptions = {
+          container: el,
+          style: this.DEFAULT_STYLE,
+          ...this.options(),
+          // the wrapper owns the default attribution control (see applyControls).
+          attributionControl: false
+        };
+        if (__mapStyle !== undefined) mapOptions.style = __mapStyle;
+        if (!this.sameCenter(this.center(), [0, 0])) mapOptions.center = this.center();
+        if (this.zoom() !== 1) mapOptions.zoom = this.zoom();
+        if (this.bearing() !== 0) mapOptions.bearing = this.bearing();
+        if (this.pitch() !== 0) mapOptions.pitch = this.pitch();
+        if (__minZoom !== 0) mapOptions.minZoom = __minZoom;
+        if (__maxZoom !== 22) mapOptions.maxZoom = __maxZoom;
+        if (__maxBounds != null) mapOptions.maxBounds = __maxBounds;
+        if (__bounds != null) mapOptions.bounds = __bounds;
+        if (__fitBoundsOptions && Object.keys(__fitBoundsOptions).length > 0) {
+          mapOptions.fitBoundsOptions = __fitBoundsOptions;
+        }
+        if (this.dragPan() === false) mapOptions.dragPan = false;
+        if (this.dragRotate() === false) mapOptions.dragRotate = false;
+        if (this.scrollZoom() === false) mapOptions.scrollZoom = false;
+        if (this.doubleClickZoom() === false) mapOptions.doubleClickZoom = false;
+        if (this.boxZoom() === false) mapOptions.boxZoom = false;
+        if (this.keyboard() === false) mapOptions.keyboard = false;
+        if (this.touchZoomRotate() === false) mapOptions.touchZoomRotate = false;
+        if (this.touchPitch() === false) mapOptions.touchPitch = false;
+        this.lastStyleKey = this.keyOf(mapOptions.style);
+        this.lastMaxBoundsKey = this.keyOf(mapOptions.maxBounds || null);
+        this.instance = new maplibregl.Map(mapOptions);
+        const created = this.instance;
+
+        // style readiness (F1) — registered FIRST. The constructor's initial style load is
+        // asynchronous, so these catch it; a mapStyle swap that takes the synchronous diff
+        // path fires its `style.load` inside setStyle(), which only a listener registered
+        // BEFORE the swap (this one) can see.
+        this.instance.on('styledataloading', () => {
+          this.styleReady = false;
+        });
+        this.instance.on('style.load', () => {
+          this.styleReady = true;
+          this.applyLayers();
+        });
+
+        // ─── forward map events ─────────────────────────────────────────────────
+        // NOTE: the CONTINUOUS `zoom` and `pitch` events are deliberately NOT forwarded
+        // — `zoom` and `pitch` are also two-way `model: true` camera props, and a same-
+        // named emit collides with the model on Vue (defineModel vs defineEmits) and
+        // Angular (ModelSignal vs OutputEmitterRef). The two-way binding already conveys
+        // zoom/pitch changes; consumers wanting an event get the terminal `zoomend` /
+        // `pitchend` below. `move`/`rotate` have no such clash (the models are `center`
+        // and `bearing`, not `move`/`rotate`), so those continuous events stay.
+        this.instance.on('load', (e: any) => this.__rozieNgZone.run(() => this.load.emit(e)));
+        this.instance.on('idle', (e: any) => this.__rozieNgZone.run(() => this.idle.emit(e)));
+        this.instance.on('move', (e: any) => this.__rozieNgZone.run(() => this.move.emit(e)));
+        this.instance.on('rotate', (e: any) => this.__rozieNgZone.run(() => this.rotate.emit(e)));
+        // The map drag-pan family carries a `map` prefix too (mapDragstart / mapDrag /
+        // mapDragend): a same-named emit collides with the NATIVE HTML5 drag events
+        // (dragstart / drag / dragend) that bubble out of draggable content — e.g. an
+        // `<img>` inside a marker slot — which on Angular binds the component OUTPUT and the
+        // native listener, and on Lit is heard by the same addEventListener. The ENGINE
+        // event names passed to `instance.on` stay as MapLibre spells them.
+        this.instance.on('dragstart', (e: any) => this.__rozieNgZone.run(() => this.mapDragstart.emit(e)));
+        this.instance.on('drag', (e: any) => this.__rozieNgZone.run(() => this.mapDrag.emit(e)));
+        this.instance.on('dragend', (e: any) => this.__rozieNgZone.run(() => this.mapDragend.emit(e)));
+        // The POINTER emits carry a `map` prefix (mapClick / mapDblclick / mapContextmenu
+        // / mapMousemove, plus the layer-scoped mapMouseenter / mapMouseleave above): a
+        // same-named emit collides with the NATIVE DOM event that bubbles out of the
+        // canvas — on Angular a host `(click)` binds the component output AND the native
+        // listener, and on Lit `addEventListener('click')` hears both (the component
+        // listener unwraps `.detail`, so a native click hands over the click count). Same
+        // collision-class family as the zoom/pitch model note above. The ENGINE event
+        // names passed to `instance.on` stay as MapLibre spells them. The four MAP-level
+        // ones fill `features` by hit-testing `interactiveLayerIds` (mapPayload).
+        this.instance.on('click', (e: any) => this.__rozieNgZone.run(() => this.mapClick.emit(this.mapPayload(e))));
+        this.instance.on('dblclick', (e: any) => this.__rozieNgZone.run(() => this.mapDblclick.emit(this.mapPayload(e))));
+        this.instance.on('contextmenu', (e: any) => this.__rozieNgZone.run(() => this.mapContextmenu.emit(this.mapPayload(e))));
+        this.instance.on('mousemove', (e: any) => this.__rozieNgZone.run(() => this.mapMousemove.emit(this.mapPayload(e))));
+        this.instance.on('error', (e: any) => this.__rozieNgZone.run(() => this.error.emit(e)));
+        this.instance.on('styledata', (e: any) => this.__rozieNgZone.run(() => this.styledata.emit(e)));
+        this.instance.on('sourcedata', (e: any) => this.__rozieNgZone.run(() => this.sourcedata.emit(e)));
+
+        // ─── camera-lifecycle + two-way echo (echo-guarded) ─────────────────────
+        this.instance.on('moveend', (e: any) => {
+          this.__rozieNgZone.run(() => this.moveend.emit(e));
+          if (e.rozieProgrammatic || this.suppressEcho) return;
+          const c = this.instance.getCenter();
+          const next = [c.lng, c.lat];
+          // literal written inline so it is contextually typed as the `[lng, lat]` tuple
+          if (!this.sameCenter(next, this.center())) this.__rozieNgZone.run(() => this.center.set([c.lng, c.lat]));
+          const z = this.instance.getZoom();
+          if (z !== this.zoom()) this.__rozieNgZone.run(() => this.zoom.set(z));
+        });
+        this.instance.on('zoomend', (e: any) => {
+          this.__rozieNgZone.run(() => this.zoomend.emit(e));
+          if (e.rozieProgrammatic || this.suppressEcho) return;
+          const z = this.instance.getZoom();
+          if (z !== this.zoom()) this.__rozieNgZone.run(() => this.zoom.set(z));
+        });
+        this.instance.on('rotateend', (e: any) => {
+          this.__rozieNgZone.run(() => this.rotateend.emit(e));
+          if (e.rozieProgrammatic || this.suppressEcho) return;
+          const b = this.instance.getBearing();
+          if (b !== this.bearing()) this.__rozieNgZone.run(() => this.bearing.set(b));
+        });
+        this.instance.on('pitchend', (e: any) => {
+          this.__rozieNgZone.run(() => this.pitchend.emit(e));
+          if (e.rozieProgrammatic || this.suppressEcho) return;
+          const p = this.instance.getPitch();
+          if (p !== this.pitch()) this.__rozieNgZone.run(() => this.pitch.set(p));
+        });
+
+        // Camera write-back (F10): construction can leave the live camera somewhere the
+        // models do not say — `bounds` fits it (the fit's moveend fires inside the
+        // constructor, before any listener exists), `options` may carry camera keys, and
+        // the engine clamps against minZoom/maxZoom/maxBounds. Write the live values back
+        // ONCE, deferred a microtask so the model write stays out of the mount lifecycle
+        // (Angular NG0100, Lit change-in-update, React setState-in-effect), and only while
+        // this is still the live instance (React StrictMode / Lit reconnect replace it).
+        Promise.resolve().then(() => {
+          if (this.instance !== created) return;
+          const c = created.getCenter();
+          if (Math.abs(c.lng - this.center()[0]) > 1e-9 || Math.abs(c.lat - this.center()[1]) > 1e-9) {
+            this.__rozieNgZone.run(() => this.center.set([c.lng, c.lat]));
+          }
+          const z = created.getZoom();
+          if (Math.abs(z - this.zoom()) > 1e-9) this.__rozieNgZone.run(() => this.zoom.set(z));
+          const b = created.getBearing();
+          if (Math.abs(b - this.bearing()) > 1e-9) this.__rozieNgZone.run(() => this.bearing.set(b));
+          const p = created.getPitch();
+          if (Math.abs(p - this.pitch()) > 1e-9) this.__rozieNgZone.run(() => this.pitch.set(p));
+        });
+
+        // ─── mount-once custom CONTROL portal slot ──────────────────────────────
+        if ((this.controlTpl ?? this.__rozieFillMap()['control'] ?? this.templates()?.['control'])) {
+          const host = document.createElement('div');
+          host.className = 'maplibregl-ctrl rozie-maplibre-control';
+          this.customControl = {
+            onAdd() {
+              return host;
+            },
+            onRemove() {
+              if (host.parentNode) host.parentNode.removeChild(host);
+            }
+          };
+          this.instance.addControl(this.customControl, 'top-right');
+          this.controlDispose = this.portals.control(host, {
+            map: this.instance
+          });
+        }
+
+        // standard controls don't need style load. Interaction toggles are NOT re-applied
+        // here: construction already applied them, and re-applying the PROP values would
+        // re-enable a handler that `options` disabled.
+        this.applyControls(true);
+
+        // markers/popups/interactive are DOM/event overlays — no style-load gate.
+        this.reconcileMarkers(this.markers());
+        this.reconcilePopups(this.popups());
+        this.reconcileInteractive(this.interactiveLayerIds());
+
+        // sources/layers apply from the `style.load` listener above (styleReady gate).
+      }
+      this.__rozieDestroyRef.onDestroy(() => {
+        for (const [, entry] of this.markerEntries as any) {
+          entry.handle.dispose();
+          entry.engine.remove();
+        }
+        this.markerEntries.clear();
+        for (const [, entry] of this.popupEntries as any) {
+          entry.handle.dispose();
+          this.dropPopup(entry);
+        }
+        this.popupEntries.clear();
+        this.featureListeners.clear();
+        if (this.controlDispose) this.controlDispose();
+        this.controlDispose = null;
+        this.customControl = null;
+        this.controlInstances = [];
+        this.appliedLayerIds = [];
+        this.appliedSourceIds = [];
+        this.sourceRecords.clear();
+        this.layerRecords.clear();
+        this.styleReady = false;
+        this.lastStyleKey = null;
+        this.lastControlsKey = null;
+        this.lastMaxBoundsKey = null;
+        this.suppressEcho = false;
+        if (this.instance) this.instance.remove();
+        // the docs promise getMap() returns null after destroy; Lit re-runs the mount on
+        // a reconnect with the SAME element, so nothing may leak from the old instance.
+        this.instance = null;
+      });
     });
     this.__rozieDestroyRef.onDestroy(() => {
       for (const view of this._portalViews) view.destroy();
@@ -924,11 +937,11 @@ export class MapLibre {
   });
   // surface a reconcile failure through the `error` emit and keep going (one bad
   // spec must never abort the rest of the reconcile).
-  reportError = (err: any, key: any, id: any) => this.error.emit({
+  reportError = (err: any, key: any, id: any) => this.__rozieNgZone.run(() => this.error.emit({
     type: 'error',
     error: err,
     [key]: id
-  });
+  }));
   // MAP-LEVEL pointer payload: `features` is filled by hit-testing the interactive
   // layers under the pointer (the documented contract of `interactiveLayerIds`). The
   // layer-scoped mapMouseenter / mapMouseleave keep the engine's own `e.features`.
@@ -1291,14 +1304,14 @@ export class MapLibre {
     }).setLngLat([m.lng, m.lat]).addTo(this.instance);
     engine.on('dragend', () => {
       const ll = engine.getLngLat();
-      this.markerDragend.emit({
+      this.__rozieNgZone.run(() => this.markerDragend.emit({
         id: rec.data.id,
         index: rec.index,
         lngLat: {
           lng: ll.lng,
           lat: ll.lat
         }
-      });
+      }));
     });
     return engine;
   };
@@ -1375,10 +1388,10 @@ export class MapLibre {
       anchor: p.anchor,
       offset: p.offset
     }).setLngLat([p.lng, p.lat]).setDOMContent(rec.el).addTo(this.instance);
-    rec.onClose = () => this.popupClose.emit({
+    rec.onClose = () => this.__rozieNgZone.run(() => this.popupClose.emit({
       id: rec.data.id,
       index: rec.index
-    });
+    }));
     engine.on('close', rec.onClose);
     return engine;
   };
@@ -1465,8 +1478,8 @@ export class MapLibre {
     }
     for (const id of want as any) {
       if (this.featureListeners.has(id)) continue;
-      const enter = (e: any) => this.mapMouseenter.emit(this.payload(e));
-      const leave = (e: any) => this.mapMouseleave.emit(this.payload(e));
+      const enter = (e: any) => this.__rozieNgZone.run(() => this.mapMouseenter.emit(this.payload(e)));
+      const leave = (e: any) => this.__rozieNgZone.run(() => this.mapMouseleave.emit(this.payload(e)));
       this.instance.on('mouseenter', id, enter);
       this.instance.on('mouseleave', id, leave);
       this.featureListeners.set(id, {

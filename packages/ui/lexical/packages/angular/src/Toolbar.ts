@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieToken } from '@rozie/runtime-angular';
 
@@ -60,6 +60,7 @@ import * as lexicalUtils from '@lexical/utils';
   `],
 })
 export class Toolbar {
+  private __rozieNgZone = inject(NgZone);
   active = signal({
     bold: false,
     italic: false,
@@ -74,15 +75,17 @@ export class Toolbar {
   }
 
   ngAfterViewInit() {
-    // Defer one microtask so the parent shell's $onMount has created the editor —
-    // child mount hooks fire before the parent's on React/Vue/Solid (see header).
-    queueMicrotask(this.activate);
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.disposed = true;
-      if (this.teardown) {
-        this.teardown();
-        this.teardown = null;
-      }
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // Defer one microtask so the parent shell's $onMount has created the editor —
+      // child mount hooks fire before the parent's on React/Vue/Solid (see header).
+      queueMicrotask(this.activate);
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.disposed = true;
+        if (this.teardown) {
+          this.teardown();
+          this.teardown = null;
+        }
+      });
     });
   }
 

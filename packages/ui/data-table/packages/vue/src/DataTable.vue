@@ -801,11 +801,11 @@ const paginationDefault = ref({
   pageIndex: 0,
   pageSize: 10
 });
-const rowSelectionDefault = ref({});
-const expandedDefault = ref({});
+const rowSelectionDefault = ref<Record<string, any>>({});
+const expandedDefault = ref<Record<string, any>>({});
 const groupingDefault = ref<any[]>([]);
-const columnVisibilityDefault = ref({});
-const columnSizingDefault = ref({});
+const columnVisibilityDefault = ref<Record<string, any>>({});
+const columnSizingDefault = ref<Record<string, any>>({});
 const columnOrderDefault = ref<any[]>([]);
 const columnPinningDefault = ref({
   start: [],
@@ -819,7 +819,7 @@ const columnSizingInfo = ref({
   isResizingColumn: false,
   columnSizingStart: []
 });
-const colReg = ref({});
+const colReg = ref<Record<string, any>>({});
 const rows = ref<any[]>([]);
 const headerGroups = ref<any[]>([]);
 const rowModelVer = ref(0);
@@ -836,7 +836,7 @@ const invalidMsg = ref('');
 const editVer = ref(0);
 const editFocusColId = ref<any>(null);
 const editingRowIndex = ref<any>(null);
-const rowDraft = ref({});
+const rowDraft = ref<Record<string, any>>({});
 const rangeAnchor = ref<any>(null);
 const rangeFocus = ref<any>(null);
 const pasteAnnounce = ref('');

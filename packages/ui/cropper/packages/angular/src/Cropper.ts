@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
 
@@ -46,6 +46,7 @@ import CropperEngine from 'cropperjs';
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Cropper {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The image URL the cropper attaches to. Bound onto the `<img>` and reconciled at runtime — changing it calls the engine `replace(url)`.
    * @example
@@ -149,35 +150,37 @@ export class Cropper {
   private __rozieWatchInitial_4 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.src())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((v: any) => {
+    effect(() => { const __watchVal = (() => this.src())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (this.instance && typeof v === 'string' && v) this.instance.replace(v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.aspectRatio())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.aspectRatio())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (this.instance) this.instance.setAspectRatio(v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.dragMode())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.dragMode())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (this.instance && typeof v === 'string') this.instance.setDragMode(v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => (this.disabled() || this.__rozieCvaDisabled()))(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance) return;
       if (v) this.instance.disable();else this.instance.enable();
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.data())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.data())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (!this.instance || !v) return;
       if (this.sameData(v, this.instance.getData())) return;
       this.instance.setData(v);
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    // Ref the <img> directly — the engine's attach target (the flatpickr/codemirror
-    // pattern). $refs is read ONLY here (ROZ123). The React emitter types an `img`
-    // ref as HTMLElement (not HTMLImageElement) — a strict-tsc mismatch fixed by a
-    // codegen type-aid (scripts/codegen.mjs), NOT an emitter edit (scope fence).
-    this.imgEl = this.imageEl()?.nativeElement;
-    this.buildCropper(null);
-    this.__rozieDestroyRef.onDestroy(() => {
-      if (this.instance) this.instance.destroy();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // Ref the <img> directly — the engine's attach target (the flatpickr/codemirror
+      // pattern). $refs is read ONLY here (ROZ123). The React emitter types an `img`
+      // ref as HTMLElement (not HTMLImageElement) — a strict-tsc mismatch fixed by a
+      // codegen type-aid (scripts/codegen.mjs), NOT an emitter edit (scope fence).
+      this.imgEl = this.imageEl()?.nativeElement;
+      this.buildCropper(null);
+      this.__rozieDestroyRef.onDestroy(() => {
+        if (this.instance) this.instance.destroy();
+      });
     });
   }
 
@@ -240,19 +243,19 @@ export class Cropper {
         // consumers still need to READ the initial box, so echo the now-applied box
         // exactly ONCE here (after `$props.data` has been read for setData — no clobber),
         // then open the gate so genuine post-init user crops drive the model.
-        this.data.set(this.instance.getData()), this.__rozieCvaOnChange(this.instance.getData());
+        this.__rozieNgZone.run(() => (this.data.set(this.instance.getData()), this.__rozieCvaOnChange(this.instance.getData())));
         this.cropReady = true;
-        this.ready.emit();
+        this.__rozieNgZone.run(() => this.ready.emit());
       },
-      cropstart: (e: any) => this.cropstart.emit({
+      cropstart: (e: any) => this.__rozieNgZone.run(() => this.cropstart.emit({
         action: e.detail && e.detail.action
-      }),
-      cropmove: (e: any) => this.cropmove.emit({
+      })),
+      cropmove: (e: any) => this.__rozieNgZone.run(() => this.cropmove.emit({
         action: e.detail && e.detail.action
-      }),
-      cropend: (e: any) => this.cropend.emit({
+      })),
+      cropend: (e: any) => this.__rozieNgZone.run(() => this.cropend.emit({
         action: e.detail && e.detail.action
-      }),
+      })),
       // continuous crop → emit + drive the two-way model (guarded reverse $watch).
       crop: (e: any) => {
         // Suppress the engine's setup-time crops (the default box before `ready`, and
@@ -260,13 +263,13 @@ export class Cropper {
         // pre-init `crop` and (b) on unified-model targets clobber the consumer's
         // initial `:data`. Genuine user crops fire after `cropReady`.
         if (!this.cropReady) return;
-        this.crop.emit(e.detail);
-        if (e.detail) this.data.set(e.detail), this.__rozieCvaOnChange(e.detail);
+        this.__rozieNgZone.run(() => this.crop.emit(e.detail));
+        if (e.detail) this.__rozieNgZone.run(() => (this.data.set(e.detail), this.__rozieCvaOnChange(e.detail)));
       },
-      zoom: (e: any) => this.zoom.emit({
+      zoom: (e: any) => this.__rozieNgZone.run(() => this.zoom.emit({
         ratio: e.detail && e.detail.ratio,
         oldRatio: e.detail && e.detail.oldRatio
-      })
+      }))
     };
     this.instance = new CropperEngine(this.imgEl, cfg);
   };

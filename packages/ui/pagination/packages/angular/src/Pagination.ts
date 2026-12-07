@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -167,6 +167,7 @@ interface NextControlCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Pagination {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The 1-based current page (two-way model). Clamped into `[1, totalPages]`. Bind it with `r-model:modelValue` / `v-model:modelValue` / `modelValue` + `onModelValueChange`; it is also the Angular ControlValueAccessor control value.
    */
@@ -260,10 +261,10 @@ export class Pagination {
     if (target < 1) target = 1;
     if (target > tp) target = tp;
     if (target === this.currentPage()) return;
-    this.modelValue.set(target), this.__rozieCvaOnChange(target);
-    this.change.emit({
+    this.__rozieNgZone.run(() => (this.modelValue.set(target), this.__rozieCvaOnChange(target)));
+    this.__rozieNgZone.run(() => this.change.emit({
       page: target
-    });
+    }));
   };
   goNext = () => {
     if (this.canNext()) this.goToPage(this.currentPage() + 1);

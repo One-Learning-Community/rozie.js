@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, inject, input, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, inject, input, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 import { clampB } from './partial-helpers.js';
@@ -22,10 +22,13 @@ import { clampD } from './wr01-helpers.js';
   `],
 })
 export class InlineEquivHostMulti {
+  private __rozieNgZone = inject(NgZone);
   base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   ngAfterViewInit() {
-    this.editTransitionM = 2;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.editTransitionM = 2;
+    });
   }
 
   inner = computed(() => this.base() + 10);

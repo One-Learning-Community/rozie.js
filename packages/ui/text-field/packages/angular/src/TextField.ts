@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -165,6 +165,7 @@ interface SuffixCtx {}
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class TextField {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The text in the field (two-way `r-model`). As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so `[(ngModel)]` and `[formControl]` bind directly. Written on every keystroke.
    * @example
@@ -281,29 +282,31 @@ export class TextField {
   private __rozieWatchInitial_4 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.modelValue())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => this.fitLater())(); }); });
-    effect(() => { const __watchVal = (() => this.multiline())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => this.fitLater())(); }); });
-    effect(() => { const __watchVal = (() => this.autosize())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => this.fitLater())(); }); });
-    effect(() => { const __watchVal = (() => this.rows())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => this.fitLater())(); }); });
-    effect(() => { const __watchVal = (() => this.maxRows())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } (() => this.fitLater())(); }); });
+    effect(() => { const __watchVal = (() => this.modelValue())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.fitLater())()); }); });
+    effect(() => { const __watchVal = (() => this.multiline())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.fitLater())()); }); });
+    effect(() => { const __watchVal = (() => this.autosize())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.fitLater())()); }); });
+    effect(() => { const __watchVal = (() => this.rows())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.fitLater())()); }); });
+    effect(() => { const __watchVal = (() => this.maxRows())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.fitLater())()); }); });
   }
 
   ngAfterViewInit() {
-    this.unmounted = false;
-    // Generated even when idBase is set, so clearing idBase later still leaves
-    // this instance its own ids.
-    // Generated even when idBase is set, so clearing idBase later still leaves
-    // this instance its own ids.
-    this.autoId.set('rozie-text-field-' + this.nextAutoId());
-    this.fit();
-    const el: any = this.control();
-    this.resetForm = el && el.form ? el.form : null;
-    if (this.resetForm) this.resetForm.addEventListener('reset', this.onFormReset);
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.unmounted = true;
-      this.observeWidth(null);
-      if (this.resetForm) this.resetForm.removeEventListener('reset', this.onFormReset);
-      this.resetForm = null;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.unmounted = false;
+      // Generated even when idBase is set, so clearing idBase later still leaves
+      // this instance its own ids.
+      // Generated even when idBase is set, so clearing idBase later still leaves
+      // this instance its own ids.
+      this.autoId.set('rozie-text-field-' + this.nextAutoId());
+      this.fit();
+      const el: any = this.control();
+      this.resetForm = el && el.form ? el.form : null;
+      if (this.resetForm) this.resetForm.addEventListener('reset', this.onFormReset);
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.unmounted = true;
+        this.observeWidth(null);
+        if (this.resetForm) this.resetForm.removeEventListener('reset', this.onFormReset);
+        this.resetForm = null;
+      });
     });
   }
 
@@ -402,7 +405,7 @@ export class TextField {
   control = () => this.multiline() ? this.textareaEl()?.nativeElement : this.inputEl()?.nativeElement;
   // Named commitText, NOT writeValue (the generated Angular CVA method).
   commitText = (text: any) => {
-    this.modelValue.set(text), this.__rozieCvaOnChange(text);
+    this.__rozieNgZone.run(() => (this.modelValue.set(text), this.__rozieCvaOnChange(text)));
   };
   onInput = (e: any) => {
     this.commitText(e && e.target ? e.target.value : '');
@@ -414,9 +417,9 @@ export class TextField {
   // can't bubble out alongside this component's own `change` (Angular has no
   // shadow boundary to contain it).
   onChange = (e: any) => {
-    this.change.emit({
+    this.__rozieNgZone.run(() => this.change.emit({
       value: e && e.target ? e.target.value : this.currentText()
-    });
+    }));
   };
   // Enter that confirms an IME composition is not a commit. React's synthetic
   // event has no `isComposing`, so read the native event; Safari reports the
@@ -425,9 +428,9 @@ export class TextField {
     if (!e || e.key !== 'Enter' || e.repeat) return;
     const ne = e.nativeEvent ?? e;
     if (ne.isComposing || ne.keyCode === 229) return;
-    this.enter.emit({
+    this.__rozieNgZone.run(() => this.enter.emit({
       value: e.target ? e.target.value : this.currentText()
-    });
+    }));
   };
   // ---- lifecycle -------------------------------------------------------------
   // A form reset puts the control back to its default value without an input

@@ -209,7 +209,7 @@ defineSlots<{
 const liftedIndex = ref<any>(null);
 const ariaLiveText = ref('');
 const instructionsId = ref<any>(null);
-const optionOverrides = ref({});
+const optionOverrides = ref<Record<string, any>>({});
 const hasHopPeer = ref(false);
 
 const listElRef = ref<HTMLElement>();

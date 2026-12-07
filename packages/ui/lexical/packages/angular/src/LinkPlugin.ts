@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ViewEncapsulation, effect, inject } from '@angular/core';
+import { Component, DestroyRef, NgZone, ViewEncapsulation, effect, inject } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
 // NAMESPACE imports (D-05): both the priority constant and the `$`-API come through
@@ -22,6 +22,7 @@ import * as lexicalLink from '@lexical/link';
   `],
 })
 export class LinkPlugin {
+  private __rozieNgZone = inject(NgZone);
   editorCtx = inject(rozieToken('rozie-lexical-editor'));
   private __rozieDestroyRef = inject(DestroyRef);
 
@@ -30,16 +31,18 @@ export class LinkPlugin {
   }
 
   ngAfterViewInit() {
-    // Defer one microtask so the parent shell's $onMount has created the editor —
-    // child mount hooks fire before the parent's on React/Vue/Solid (see RichTextPlugin
-    // header for the full ordering note).
-    queueMicrotask(this.activate);
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.disposed = true;
-      if (this.teardown) {
-        this.teardown();
-        this.teardown = null;
-      }
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // Defer one microtask so the parent shell's $onMount has created the editor —
+      // child mount hooks fire before the parent's on React/Vue/Solid (see RichTextPlugin
+      // header for the full ordering note).
+      queueMicrotask(this.activate);
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.disposed = true;
+        if (this.teardown) {
+          this.teardown();
+          this.teardown = null;
+        }
+      });
     });
   }
 

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
 
 @Component({
@@ -20,6 +20,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   `],
 })
 export class CvaOffState {
+  private __rozieNgZone = inject(NgZone);
   readonly __rozieModelIn_value: import('@angular/core').InputSignal<string | undefined> = input<string | undefined>(undefined, { alias: 'value' });
   valueChange: import('@angular/core').OutputEmitterRef<string> = output<string>();
   value: import('@angular/core').ModelSignal<string> = rozieModel<string, import('@angular/core').ModelSignal<string>>(this.__rozieModelIn_value, this.valueChange, '', { signal, computed, untracked });
@@ -29,7 +30,7 @@ export class CvaOffState {
   // React `onValueChange?.(…)`, Angular `valueChange.emit(…)`, etc.). This is
   // the single-model shape Phase 23's CVA auto-wires the Angular accessor onto.
   onInput = (e: any) => {
-    this.value.set(e.target.value);
+    this.__rozieNgZone.run(() => this.value.set(e.target.value));
   };
 
   private __rozieDestroyRef = inject(DestroyRef);

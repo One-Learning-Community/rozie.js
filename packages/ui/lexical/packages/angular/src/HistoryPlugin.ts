@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ViewEncapsulation, effect, inject, input } from '@angular/core';
+import { Component, DestroyRef, NgZone, ViewEncapsulation, effect, inject, input } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
 // registerHistory installs the undo/redo update listener + command handlers;
@@ -23,6 +23,7 @@ import { registerHistory, createEmptyHistoryState } from '@lexical/history';
   `],
 })
 export class HistoryPlugin {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Coalescing window in milliseconds for the history stack — edits landing within `delay` ms of each other collapse into a single undo step. The `registerHistory` delay argument. Lower values make undo more granular; 0 records every keystroke separately.
    */
@@ -35,16 +36,18 @@ export class HistoryPlugin {
   }
 
   ngAfterViewInit() {
-    // Defer one microtask so the parent shell's $onMount has created the editor —
-    // child mount hooks fire before the parent's on React/Vue/Solid (see RichTextPlugin
-    // header for the full ordering note).
-    queueMicrotask(this.activate);
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.disposed = true;
-      if (this.teardown) {
-        this.teardown();
-        this.teardown = null;
-      }
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // Defer one microtask so the parent shell's $onMount has created the editor —
+      // child mount hooks fire before the parent's on React/Vue/Solid (see RichTextPlugin
+      // header for the full ordering note).
+      queueMicrotask(this.activate);
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.disposed = true;
+        if (this.teardown) {
+          this.teardown();
+          this.teardown = null;
+        }
+      });
     });
   }
 

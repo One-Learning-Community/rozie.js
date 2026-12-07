@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -249,6 +249,7 @@ interface BubbleCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Slider {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The current value (two-way `r-model`). A scalar number in single mode; a sorted `[lo, hi]` array in `range` mode, with each thumb neighbour-clamped so the pair stays sorted on every commit. As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so a Slider **is** a form control (`[(ngModel)]` / `[formControl]` bind directly).
    * @example
@@ -432,14 +433,14 @@ export class Slider {
   // ---- write-back (single emit funnel) -----------------------------------
   // The SOLE `$emit('change')` site, called from every commit path so the React
   // prop-destructure for `onChange` hoists exactly once.
-  fireChange = (value: any) => this.change.emit({
+  fireChange = (value: any) => this.__rozieNgZone.run(() => this.change.emit({
     value: this.value()
-  });
+  }));
   // Single-mode commit: capture the fresh number, write the scalar, emit. Never
   // re-read $data after the write (ROZ138: React setState is async).
   commitSingle = (raw: any) => {
     const v = this.clampStep(raw);
-    this.value.set(v), this.__rozieCvaOnChange(v);
+    this.__rozieNgZone.run(() => (this.value.set(v), this.__rozieCvaOnChange(v)));
     this.fireChange(v);
   };
   // Range-mode commit: keep the [lo, hi] array SORTED and clamp each thumb at its
@@ -452,7 +453,7 @@ export class Slider {
     const v = this.clampStep(raw);
     if (which === 'lo') lo = Math.min(v, hi);else hi = Math.max(v, lo);
     const next = [lo, hi];
-    this.value.set(next), this.__rozieCvaOnChange(next);
+    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
     this.fireChange(next);
   };
   // ---- native input handlers ---------------------------------------------

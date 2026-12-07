@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieToken } from '@rozie/runtime-angular';
 
@@ -102,6 +102,7 @@ interface DefaultCtx {}
   ],
 })
 export class LexicalEditor {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Extra Lexical node classes to register at editor creation. Lexical requires every node class to be declared up front, so consumer node extensions are passed here and composed after the built-in RichText/List/Link + `@mention` `MentionNode` set (the reference DecoratorNode is registered by the shell itself; these consumer nodes are composed last so they win).
    */
@@ -135,51 +136,53 @@ export class LexicalEditor {
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    this.editor = lexical.createEditor({
-      namespace: this.namespace() || 'rozie-lexical',
-      // The full v1.0 node CLASS set is declared here (Lexical requires all node
-      // classes up front); consumer `nodes` are composed LAST so they win.
-      nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, AutoLinkNode, MentionNode, ...this.nodes()],
-      // Fail-loud: rethrow rather than swallow editor-state corruption (T-76-01).
-      onError: (e: any) => {
-        throw e;
-      },
-      theme: this.theme()
-    });
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.editor = lexical.createEditor({
+        namespace: this.namespace() || 'rozie-lexical',
+        // The full v1.0 node CLASS set is declared here (Lexical requires all node
+        // classes up front); consumer `nodes` are composed LAST so they win.
+        nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, AutoLinkNode, MentionNode, ...this.nodes()],
+        // Fail-loud: rethrow rather than swallow editor-state corruption (T-76-01).
+        onError: (e: any) => {
+          throw e;
+        },
+        theme: this.theme()
+      });
 
-    // Bind the editor to the authored contenteditable host.
-    // Bind the editor to the authored contenteditable host.
-    this.editor.setRootElement(this.rootEl()!.nativeElement);
+      // Bind the editor to the authored contenteditable host.
+      // Bind the editor to the authored contenteditable host.
+      this.editor.setRootElement(this.rootEl()!.nativeElement);
 
-    // Register the RichText baseline AND wire the per-target @mention decorator bridge
-    // (D-06): mountDecorators returns an unregister fn, folded into the same
-    // mergeRegister so the decorator listener tears down with everything else. Plugin
-    // components (wave 2) add History/List/Link BEHAVIOR against the same $injected
-    // editor. mountDecorators runs AFTER setRootElement so getElementByKey resolves.
-    // Register the RichText baseline AND wire the per-target @mention decorator bridge
-    // (D-06): mountDecorators returns an unregister fn, folded into the same
-    // mergeRegister so the decorator listener tears down with everything else. Plugin
-    // components (wave 2) add History/List/Link BEHAVIOR against the same $injected
-    // editor. mountDecorators runs AFTER setRootElement so getElementByKey resolves.
-    const cleanup = mergeRegister(registerRichText(this.editor), mountDecorators(this.editor));
+      // Register the RichText baseline AND wire the per-target @mention decorator bridge
+      // (D-06): mountDecorators returns an unregister fn, folded into the same
+      // mergeRegister so the decorator listener tears down with everything else. Plugin
+      // components (wave 2) add History/List/Link BEHAVIOR against the same $injected
+      // editor. mountDecorators runs AFTER setRootElement so getElementByKey resolves.
+      // Register the RichText baseline AND wire the per-target @mention decorator bridge
+      // (D-06): mountDecorators returns an unregister fn, folded into the same
+      // mergeRegister so the decorator listener tears down with everything else. Plugin
+      // components (wave 2) add History/List/Link BEHAVIOR against the same $injected
+      // editor. mountDecorators runs AFTER setRootElement so getElementByKey resolves.
+      const cleanup = mergeRegister(registerRichText(this.editor), mountDecorators(this.editor));
 
-    // Seed an empty paragraph so the caret has a block to land in when the document
-    // is empty (the spike 015 seed pattern, in the `lexical.$…` namespace form).
-    // Seed an empty paragraph so the caret has a block to land in when the document
-    // is empty (the spike 015 seed pattern, in the `lexical.$…` namespace form).
-    this.editor.update(() => {
-      const root = lexical.$getRoot();
-      if (root.getFirstChild() === null) {
-        const paragraph = lexical.$createParagraphNode();
-        root.append(paragraph);
-      }
-    });
+      // Seed an empty paragraph so the caret has a block to land in when the document
+      // is empty (the spike 015 seed pattern, in the `lexical.$…` namespace form).
+      // Seed an empty paragraph so the caret has a block to land in when the document
+      // is empty (the spike 015 seed pattern, in the `lexical.$…` namespace form).
+      this.editor.update(() => {
+        const root = lexical.$getRoot();
+        if (root.getFirstChild() === null) {
+          const paragraph = lexical.$createParagraphNode();
+          root.append(paragraph);
+        }
+      });
 
-    // Teardown colocated in the $onMount return (D-04): unregister everything, then
-    // null the instance so a late teardown read sees a defined value.
-    this.__rozieDestroyRef.onDestroy(() => {
-      cleanup();
-      this.editor = null;
+      // Teardown colocated in the $onMount return (D-04): unregister everything, then
+      // null the instance so a late teardown read sees a defined value.
+      this.__rozieDestroyRef.onDestroy(() => {
+        cleanup();
+        this.editor = null;
+      });
     });
   }
 

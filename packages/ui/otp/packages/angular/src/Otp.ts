@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -70,6 +70,7 @@ import { firstEmptyIndex as firstEmpty, isAllowedChar, planEmits, planWrite } fr
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Otp {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The assembled one-time code (two-way `r-model`). As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so an Otp **is** a form control (`[(ngModel)]` / `[formControl]` bind directly). Always a contiguous string of `0..length` characters; Otp writes the new code back on every edit (type, paste, backspace).
    * @example
@@ -112,7 +113,9 @@ export class Otp {
   private __rozieNativeEventGuard = ((host: HTMLElement, renderer: Renderer2) => ['change'].map((type) => renderer.listen(host, type, (e: Event) => { if (e.target !== host) e.stopImmediatePropagation(); })))(inject(ElementRef).nativeElement, inject(Renderer2));
 
   ngAfterViewInit() {
-    if (this.autoFocus()) this.focusIndex(this.firstEmptyIndex());
+    this.__rozieNgZone.runOutsideAngular(() => {
+      if (this.autoFocus()) this.focusIndex(this.firstEmptyIndex());
+    });
   }
 
   code = () => typeof this.value() === 'string' ? this.value() : '';
@@ -164,13 +167,13 @@ export class Otp {
     const prev = this.code();
     const next = String(raw).slice(0, __length);
     const emits = planEmits(prev, next, __length);
-    this.value.set(next), this.__rozieCvaOnChange(next);
-    if (emits.change) this.change.emit({
+    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
+    if (emits.change) this.__rozieNgZone.run(() => this.change.emit({
       value: next
-    });
-    if (emits.complete) this.complete.emit({
+    }));
+    if (emits.complete) this.__rozieNgZone.run(() => this.complete.emit({
       value: next
-    });
+    }));
   };
   // ---- input handler -----------------------------------------------------
   // One path for every input shape (single char, autofill, swipe, IME commit —

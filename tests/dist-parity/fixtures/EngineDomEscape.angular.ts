@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
 // Tiny inline "engine" that appends a `.cm-editor` element the author cannot
@@ -52,12 +52,15 @@ class MiniEngine {
   `],
 })
 export class EngineDomEscape {
+  private __rozieNgZone = inject(NgZone);
   __rozieRoot = viewChild<ElementRef<HTMLDivElement>>('__rozieRoot');
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    this.instance = new MiniEngine(this.__rozieRoot()!.nativeElement);
-    this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.instance = new MiniEngine(this.__rozieRoot()!.nativeElement);
+      this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
+    });
   }
 
   instance: any = null;

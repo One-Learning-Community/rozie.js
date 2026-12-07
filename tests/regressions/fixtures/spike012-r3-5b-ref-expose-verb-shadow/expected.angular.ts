@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
 @Component({
@@ -14,11 +14,14 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class RefExposeVerbShadow {
+  private __rozieNgZone = inject(NgZone);
   n = signal(0);
   boxRef = viewChild<ElementRef<HTMLDivElement>>('boxRef');
 
   ngAfterViewInit() {
-    void (this.boxRef()?.nativeElement as HTMLElement);
+    this.__rozieNgZone.runOutsideAngular(() => {
+      void (this.boxRef()?.nativeElement as HTMLElement);
+    });
   }
 
   box = (): void => {

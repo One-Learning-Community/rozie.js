@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 @Component({
@@ -28,10 +28,13 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class ClassSelectorProbe {
+  private __rozieNgZone = inject(NgZone);
   ready = signal(false);
 
   ngAfterViewInit() {
-    this.ready.set(true);
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.ready.set(true);
+    });
   }
 
   // script-position class-selector helper call — exercises the rewriteScript.ts

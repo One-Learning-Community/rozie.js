@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
 
@@ -73,6 +73,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class PdfViewer {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The PDF source — a URL string, a `data:` base64 URL, or binary data (`ArrayBuffer` / `Uint8Array`). Changing it tears down the previous document (via its loading task) and loads the new one; `undefined` renders an empty viewer.
    * @example
@@ -154,94 +155,96 @@ export class PdfViewer {
   private __rozieWatchInitial_12 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.engineReady())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => this._load())(); }); });
-    effect(() => { const __watchVal = (() => this.src())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => this._load())(); }); });
-    effect(() => { const __watchVal = (() => this.password())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => this._load())(); }); });
-    effect(() => { const __watchVal = (() => this.workerSrc())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } ((v: any) => {
+    effect(() => { const __watchVal = (() => this.engineReady())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this._load())()); }); });
+    effect(() => { const __watchVal = (() => this.src())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this._load())()); }); });
+    effect(() => { const __watchVal = (() => this.password())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this._load())()); }); });
+    effect(() => { const __watchVal = (() => this.workerSrc())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (this.pdfjsLib && v) this.pdfjsLib.GlobalWorkerOptions.workerSrc = v;
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.page())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.page())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (typeof v === 'number' && v >= 1 && v !== this.current()) {
         this.current.set(v);
         if (this.renderAllPages()) this.scrollToPage(v);
       }
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.scale())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.scale())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (typeof v === 'number' && v > 0) this.zoom.set(v);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.rotation())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.rotation())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (typeof v === 'number') this.rot.set((v % 360 + 360) % 360);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.current())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } ((v: any) => {
-      this.page.set(v), this.__rozieCvaOnChange(v);
-      this.pagechange.emit({
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.current())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
+      this.__rozieNgZone.run(() => (this.page.set(v), this.__rozieCvaOnChange(v)));
+      this.__rozieNgZone.run(() => this.pagechange.emit({
         page: v
-      });
+      }));
       if (!this.renderAllPages()) this.renderView();
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.zoom())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } (() => this.renderView())(); }); });
-    effect(() => { const __watchVal = (() => this.rot())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } (() => this.renderView())(); }); });
-    effect(() => { const __watchVal = (() => this.renderAllPages())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } (() => this.renderView())(); }); });
-    effect(() => { const __watchVal = (() => this.textLayer())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } (() => this.renderView())(); }); });
-    effect(() => { const __watchVal = (() => this.query())(); untracked(() => { if (this.__rozieWatchInitial_12) { this.__rozieWatchInitial_12 = false; return; } ((v: any) => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.zoom())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.renderView())()); }); });
+    effect(() => { const __watchVal = (() => this.rot())(); untracked(() => { if (this.__rozieWatchInitial_9) { this.__rozieWatchInitial_9 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.renderView())()); }); });
+    effect(() => { const __watchVal = (() => this.renderAllPages())(); untracked(() => { if (this.__rozieWatchInitial_10) { this.__rozieWatchInitial_10 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.renderView())()); }); });
+    effect(() => { const __watchVal = (() => this.textLayer())(); untracked(() => { if (this.__rozieWatchInitial_11) { this.__rozieWatchInitial_11 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.renderView())()); }); });
+    effect(() => { const __watchVal = (() => this.query())(); untracked(() => { if (this.__rozieWatchInitial_12) { this.__rozieWatchInitial_12 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => {
       if (v == null) return;
       const q = String(v);
       if (q) this.find(q);else this.clearFind();
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    // mount-local (not a top-level script `let`) — set here so a late-resolving
-    // dynamic import() below bails, and read by the returned teardown. Emitter-
-    // hardening backlog item #2 (project_emitter_hardening_backlog): every
-    // target keeps a $onMount setup-local in scope for its own returned
-    // teardown, so this no longer needs the prior TOP-LEVEL-`let` workaround.
-    let cancelled = false;
-    this.containerEl = this.viewerEl()?.nativeElement;
-    this.current.set(Math.max(1, this.page()));
-    this.zoom.set(this.scale());
-    this.rot.set(this.rotation());
-    // autoFit resize sensor — always observing (cheap when idle); the callback
-    // itself gates on the current $props.autoFit so toggling it at runtime needs
-    // no observer teardown/recreation. No-ops via applyFit's own instance/
-    // containerEl guard before a document has loaded.
-    // autoFit resize sensor — always observing (cheap when idle); the callback
-    // itself gates on the current $props.autoFit so toggling it at runtime needs
-    // no observer teardown/recreation. No-ops via applyFit's own instance/
-    // containerEl guard before a document has loaded.
-    this.resizeObserver = new ResizeObserver(() => {
-      const __autoFit = this.autoFit();
-      if (__autoFit) this.applyFit(__autoFit === 'width' ? 'width' : 'page');
-    });
-    this.resizeObserver.observe(this.containerEl);
-    // lazy-load the engine (SSR-safe + code-split), then configure the worker and
-    // load the document.
-    // lazy-load the engine (SSR-safe + code-split), then configure the worker and
-    // load the document.
-    import('pdfjs-dist').then((mod: any) => {
-      if (cancelled) return;
-      this.pdfjsLib = mod;
-      this.pdfjsLib.GlobalWorkerOptions.workerSrc = this.workerSrc() || this.cdnBase() + '/build/pdf.worker.min.mjs';
-      // hand off to the lazy $watch below rather than calling load() from this
-      // (React: mount-frozen) closure — see the $data.engineReady note above.
-      this.engineReady.set(this.engineReady() + 1);
-    });
-    this.__rozieDestroyRef.onDestroy(() => {
-      cancelled = true;
-      this.renderToken++;
-      if (this.observer) {
-        this.observer.disconnect();
-        this.observer = null;
-      }
-      if (this.resizeObserver) {
-        this.resizeObserver.disconnect();
-        this.resizeObserver = null;
-      }
-      if (this.loadingTask) {
-        this.loadingTask.destroy();
-        this.loadingTask = null;
-      }
-      this.instance = null;
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // mount-local (not a top-level script `let`) — set here so a late-resolving
+      // dynamic import() below bails, and read by the returned teardown. Emitter-
+      // hardening backlog item #2 (project_emitter_hardening_backlog): every
+      // target keeps a $onMount setup-local in scope for its own returned
+      // teardown, so this no longer needs the prior TOP-LEVEL-`let` workaround.
+      let cancelled = false;
+      this.containerEl = this.viewerEl()?.nativeElement;
+      this.current.set(Math.max(1, this.page()));
+      this.zoom.set(this.scale());
+      this.rot.set(this.rotation());
+      // autoFit resize sensor — always observing (cheap when idle); the callback
+      // itself gates on the current $props.autoFit so toggling it at runtime needs
+      // no observer teardown/recreation. No-ops via applyFit's own instance/
+      // containerEl guard before a document has loaded.
+      // autoFit resize sensor — always observing (cheap when idle); the callback
+      // itself gates on the current $props.autoFit so toggling it at runtime needs
+      // no observer teardown/recreation. No-ops via applyFit's own instance/
+      // containerEl guard before a document has loaded.
+      this.resizeObserver = new ResizeObserver(() => {
+        const __autoFit = this.autoFit();
+        if (__autoFit) this.applyFit(__autoFit === 'width' ? 'width' : 'page');
+      });
+      this.resizeObserver.observe(this.containerEl);
+      // lazy-load the engine (SSR-safe + code-split), then configure the worker and
+      // load the document.
+      // lazy-load the engine (SSR-safe + code-split), then configure the worker and
+      // load the document.
+      import('pdfjs-dist').then((mod: any) => {
+        if (cancelled) return;
+        this.pdfjsLib = mod;
+        this.pdfjsLib.GlobalWorkerOptions.workerSrc = this.workerSrc() || this.cdnBase() + '/build/pdf.worker.min.mjs';
+        // hand off to the lazy $watch below rather than calling load() from this
+        // (React: mount-frozen) closure — see the $data.engineReady note above.
+        this.engineReady.set(this.engineReady() + 1);
+      });
+      this.__rozieDestroyRef.onDestroy(() => {
+        cancelled = true;
+        this.renderToken++;
+        if (this.observer) {
+          this.observer.disconnect();
+          this.observer = null;
+        }
+        if (this.resizeObserver) {
+          this.resizeObserver.disconnect();
+          this.resizeObserver = null;
+        }
+        if (this.loadingTask) {
+          this.loadingTask.destroy();
+          this.loadingTask = null;
+        }
+        this.instance = null;
+      });
     });
   }
 
@@ -380,14 +383,14 @@ export class PdfViewer {
     // stable across zoom/rotation/mode changes (renderView() rebuilds every page
     // from scratch on those) — re-acquire via getPageElement() each time this
     // fires for a given pageNumber, don't cache the node.
-    this.pagerendered.emit({
+    this.__rozieNgZone.run(() => this.pagerendered.emit({
       pageNumber: pageNum,
       viewport,
       scale: __zoom,
       rotation: __rot,
       width: Math.floor(viewport.width),
       height: Math.floor(viewport.height)
-    });
+    }));
     return pageDiv;
   };
   // continuous-mode scroll spy — reflect the most-visible page into $data.current.
@@ -453,12 +456,12 @@ export class PdfViewer {
       try {
         await this.renderPage(this.instance, n, this.containerEl);
       } catch (e: any) {
-        if (token === this.renderToken) this.error.emit(e);
+        if (token === this.renderToken) this.__rozieNgZone.run(() => this.error.emit(e));
       }
     }
     if (token !== this.renderToken) return;
     if (__renderAllPages) this.setupScrollSpy();
-    this.pagesrendered.emit();
+    this.__rozieNgZone.run(() => this.pagesrendered.emit());
   };
   // ─── load the document ───────────────────────────────────────────────────────
   _load = async () => {
@@ -480,28 +483,28 @@ export class PdfViewer {
     try {
       this.loadingTask = this.pdfjsLib.getDocument(this.buildSource());
       this.loadingTask.onPassword = (_updatePassword: any, reason: any) => {
-        this.passwordrequest.emit({
+        this.__rozieNgZone.run(() => this.passwordrequest.emit({
           reason
-        });
+        }));
       };
       // download progress in bytes; `total` may be 0/undefined when the server sends
       // no Content-Length header — pass the raw pdfjs onProgress payload through as-is.
-      this.loadingTask.onProgress = (p: any) => this.progress.emit({
+      this.loadingTask.onProgress = (p: any) => this.__rozieNgZone.run(() => this.progress.emit({
         loaded: p && p.loaded,
         total: p && p.total
-      });
+      }));
       const pdf = await this.loadingTask.promise;
       // stale (a newer load bumped the token + destroyed this task) — drop it.
       if (token !== this.renderToken) return;
       this.instance = pdf;
       if (this.current() > pdf.numPages) this.current.set(pdf.numPages);
-      this.load.emit({
+      this.__rozieNgZone.run(() => this.load.emit({
         numPages: pdf.numPages
-      });
+      }));
       await this.renderView();
     } catch (e: any) {
       // a destroyed task rejects its promise — suppress the abort for stale loads.
-      if (token === this.renderToken) this.error.emit(e);
+      if (token === this.renderToken) this.__rozieNgZone.run(() => this.error.emit(e));
     }
   };
   applyFit = async (mode: any) => {
@@ -626,11 +629,11 @@ export class PdfViewer {
     this.findIndex = -1;
     if (!this.instance || !q) {
       this.renderView();
-      this.findresult.emit({
+      this.__rozieNgZone.run(() => this.findresult.emit({
         query: q,
         matches: 0,
         current: 0
-      });
+      }));
       return 0;
     }
     const total = this.instance.numPages;
@@ -657,11 +660,11 @@ export class PdfViewer {
     } else {
       this.renderView();
     }
-    this.findresult.emit({
+    this.__rozieNgZone.run(() => this.findresult.emit({
       query: q,
       matches: this.findMatches.length,
       current: this.findMatches.length ? 1 : 0
-    });
+    }));
     return this.findMatches.length;
   };
   findNext = () => {
@@ -669,33 +672,33 @@ export class PdfViewer {
     this.findIndex = (this.findIndex + 1) % this.findMatches.length;
     const target = this.findMatches[this.findIndex].page;
     if (target !== this.current()) this.goToPage(target);
-    this.findresult.emit({
+    this.__rozieNgZone.run(() => this.findresult.emit({
       query: this.findQuery,
       matches: this.findMatches.length,
       current: this.findIndex + 1
-    });
+    }));
   };
   findPrev = () => {
     if (!this.findMatches.length) return;
     this.findIndex = (this.findIndex - 1 + this.findMatches.length) % this.findMatches.length;
     const target = this.findMatches[this.findIndex].page;
     if (target !== this.current()) this.goToPage(target);
-    this.findresult.emit({
+    this.__rozieNgZone.run(() => this.findresult.emit({
       query: this.findQuery,
       matches: this.findMatches.length,
       current: this.findIndex + 1
-    });
+    }));
   };
   clearFind = () => {
     this.findQuery = '';
     this.findMatches = [];
     this.findIndex = -1;
     this.renderView();
-    this.findresult.emit({
+    this.__rozieNgZone.run(() => this.findresult.emit({
       query: '',
       matches: 0,
       current: 0
-    });
+    }));
   };
 
   private __rozieCvaOnChange: (v: number) => void = () => {};

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, input, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, input, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 @Component({
@@ -17,10 +17,13 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   `],
 })
 export class InlineEquivHostM {
+  private __rozieNgZone = inject(NgZone);
   base: import('@angular/core').InputSignal<number> = input<number>(1);
 
   ngAfterViewInit() {
-    this.refreshRowModelM = this.gridKeydownHandlersM(1, this.headM(2));
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.refreshRowModelM = this.gridKeydownHandlersM(1, this.headM(2));
+    });
   }
 
   headM = (n: number): number => n + 1;

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, effect, inject, signal, viewChild } from '@angular/core';
 import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
 @Component({
@@ -14,11 +14,14 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class RefSuffixCollision {
+  private __rozieNgZone = inject(NgZone);
   n = signal(0);
   box = viewChild<ElementRef<HTMLDivElement>>('box');
 
   ngAfterViewInit() {
-    this.n.set((this.box()?.nativeElement as HTMLElement).childElementCount + this.boxRef);
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.n.set((this.box()?.nativeElement as HTMLElement).childElementCount + this.boxRef);
+    });
   }
 
   boxRef = 7;

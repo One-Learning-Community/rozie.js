@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, TemplateRef, ViewContainerRef, ViewEncapsulation, computed, contentChild, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, NgZone, TemplateRef, ViewContainerRef, ViewEncapsulation, computed, contentChild, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, rozieModel } from '@rozie/runtime-angular';
@@ -147,6 +147,7 @@ interface ReactivePortalHandle {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class CodeMirror {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The two-way document text (`r-model:value`) — the editor's contents as a string. Typing in the editor writes the new text back through the model path (CodeMirror's `updateListener` extension); a consumer write reflects into the live document, echo-guarded so a programmatic set does not ping-pong. As the sole `model: true` prop this **is** the only change channel — there are no events.
    * @example
@@ -221,6 +222,7 @@ export class CodeMirror {
       const tpl = this._panelTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-panel', '34cfda5a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -231,11 +233,13 @@ export class CodeMirror {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     topPanel: (container: HTMLElement, scope: { view: unknown }): (() => void) => {
       const tpl = this._topPanelTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
+      return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-topPanel', '34cfda5a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -246,11 +250,13 @@ export class CodeMirror {
         view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
       };
+      });
     },
     tooltip: (container: HTMLElement, scope: { view: unknown; pos: unknown }): ReactivePortalHandle => {
       const tpl = this._tooltipTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return { update() {}, dispose() {} };
+      return this.__rozieNgZone.run((): ReactivePortalHandle => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-tooltip', '34cfda5a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -259,19 +265,23 @@ export class CodeMirror {
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return {
         update: (s: unknown): void => {
-          Object.assign(view.context as object, s as object);
-          view.detectChanges();
+          this.__rozieNgZone.run(() => {
+            Object.assign(view.context as object, s as object);
+            view.detectChanges();
+          });
         },
         dispose: (): void => {
           view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
         },
       };
+      });
     },
     gutter: (container: HTMLElement, scope: { line: unknown; view: unknown }): ReactivePortalHandle => {
       const tpl = this._gutterTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return { update() {}, dispose() {} };
+      return this.__rozieNgZone.run((): ReactivePortalHandle => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-gutter', '34cfda5a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -280,19 +290,23 @@ export class CodeMirror {
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return {
         update: (s: unknown): void => {
-          Object.assign(view.context as object, s as object);
-          view.detectChanges();
+          this.__rozieNgZone.run(() => {
+            Object.assign(view.context as object, s as object);
+            view.detectChanges();
+          });
         },
         dispose: (): void => {
           view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
         },
       };
+      });
     },
     decoration: (container: HTMLElement, scope: { from: unknown; to: unknown; view: unknown }): ReactivePortalHandle => {
       const tpl = this._decorationTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return { update() {}, dispose() {} };
+      return this.__rozieNgZone.run((): ReactivePortalHandle => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-decoration', '34cfda5a');
       const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
@@ -301,14 +315,17 @@ export class CodeMirror {
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return {
         update: (s: unknown): void => {
-          Object.assign(view.context as object, s as object);
-          view.detectChanges();
+          this.__rozieNgZone.run(() => {
+            Object.assign(view.context as object, s as object);
+            view.detectChanges();
+          });
         },
         dispose: (): void => {
           view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
         },
       };
+      });
     },
   };
   private __rozieDestroyRef = inject(DestroyRef);
@@ -323,39 +340,41 @@ export class CodeMirror {
   private __rozieWatchInitial_8 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.value())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((v: any) => this.writeDoc(v))(__watchVal); }); });
-    effect(() => { const __watchVal = (() => this.language())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => this.value())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((v: any) => this.writeDoc(v))(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => this.language())(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleReconfigure(this.langCompartment, this.langExt);
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.theme())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.theme())(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleReconfigure(this.themeCompartment, this.themeExt);
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.readOnly())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.readOnly())(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleReconfigure(this.readOnlyCompartment, () => EditorState.readOnly.of(this.readOnly()));
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.placeholder())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.placeholder())(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleReconfigure(this.placeholderCompartment, this.phExt);
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.extensions())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.extensions())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleReconfigure(this.extensionsCompartment, () => this.extensions());
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.basicSetup())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.basicSetup())(); untracked(() => { if (this.__rozieWatchInitial_6) { this.__rozieWatchInitial_6 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleReconfigure(this.baselineCompartment, this.baselineExt);
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.gutterLines())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.gutterLines())(); untracked(() => { if (this.__rozieWatchInitial_7) { this.__rozieWatchInitial_7 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleReconfigure(this.gutterCompartment, () => this.rebuildGutterExt());
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.decorations())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.decorations())(); untracked(() => { if (this.__rozieWatchInitial_8) { this.__rozieWatchInitial_8 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.scheduleReconfigure(this.decorationCompartment, () => this.rebuildDecorationExt());
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterViewInit() {
-    this.view = new EditorView({
-      state: this.buildState(this.value()),
-      parent: this.hostEl()!.nativeElement
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.view = new EditorView({
+        state: this.buildState(this.value()),
+        parent: this.hostEl()!.nativeElement
+      });
+      this.__rozieDestroyRef.onDestroy(() => this.view?.destroy());
     });
-    this.__rozieDestroyRef.onDestroy(() => this.view?.destroy());
     this.__rozieDestroyRef.onDestroy(() => {
       for (const view of this._portalViews) view.destroy();
       this._portalViews.clear();
@@ -751,7 +770,7 @@ export class CodeMirror {
       if (this.suppressEmit) return;
       // Push the new doc out through the model:true emit path. Consumers
       // bound via `r-model:value="$data.x"` receive the change.
-      this.value.set(update.state.doc.toString()), this.__rozieCvaOnChange(update.state.doc.toString());
+      this.__rozieNgZone.run(() => (this.value.set(update.state.doc.toString()), this.__rozieCvaOnChange(update.state.doc.toString())));
     }),
     // Consumer extensions LAST so they win CM6's last-registered-wins facets.
     this.extensionsCompartment.of(this.extensions())]

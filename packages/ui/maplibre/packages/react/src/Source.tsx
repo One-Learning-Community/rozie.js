@@ -25,7 +25,7 @@ interface SourceProps {
 export default function Source(_props: SourceProps): JSX.Element {
   const sources = useContext(rozieContext("maplibre:sources"));
   const __ctx_maplibre_source = rozieContext("maplibre:source");
-  const props: Omit<SourceProps, 'spec'> & { spec: SourceSpecification } = {
+  const props: Omit<SourceProps, 'spec'> & { spec: (SourceSpecification) | undefined } = {
     ..._props,
     spec: _props.spec ?? undefined,
   };

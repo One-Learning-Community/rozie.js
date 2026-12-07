@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
 
@@ -37,6 +37,7 @@ import { loadRecaptchaV3, execute as v3Execute } from './internal/loadRecaptchaV
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class RecaptchaV3 {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Required. The public reCAPTCHA v3 site key from your Google admin console.
    */
@@ -62,20 +63,22 @@ export class RecaptchaV3 {
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    this.disposed = false;
-    // Warm the script once for this sitekey. If opted in, run an initial execute.
-    // Warm the script once for this sitekey. If opted in, run an initial execute.
-    loadRecaptchaV3(this.sitekey()).then(() => {
-      if (this.disposed || !this.executeOnMount()) return;
-      this.execute();
-    }).catch((err: any) => {
-      if (this.disposed) return;
-      this.error.emit({
-        error: err
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.disposed = false;
+      // Warm the script once for this sitekey. If opted in, run an initial execute.
+      // Warm the script once for this sitekey. If opted in, run an initial execute.
+      loadRecaptchaV3(this.sitekey()).then(() => {
+        if (this.disposed || !this.executeOnMount()) return;
+        this.execute();
+      }).catch((err: any) => {
+        if (this.disposed) return;
+        this.__rozieNgZone.run(() => this.error.emit({
+          error: err
+        }));
       });
-    });
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.disposed = true;
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.disposed = true;
+      });
     });
   }
 
@@ -99,16 +102,16 @@ export class RecaptchaV3 {
       action: a
     })).then((tok: any) => {
       if (this.disposed) return tok;
-      this.token.set(tok), this.__rozieCvaOnChange(tok);
-      this.verify.emit({
+      this.__rozieNgZone.run(() => (this.token.set(tok), this.__rozieCvaOnChange(tok)));
+      this.__rozieNgZone.run(() => this.verify.emit({
         token: tok,
         action: a
-      });
+      }));
       return tok;
     }).catch((err: any) => {
-      if (!this.disposed) this.error.emit({
+      if (!this.disposed) this.__rozieNgZone.run(() => this.error.emit({
         error: err
-      });
+      }));
       throw err;
     });
   };

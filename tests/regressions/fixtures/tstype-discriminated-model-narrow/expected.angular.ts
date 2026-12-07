@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
 
@@ -36,6 +36,7 @@ export type Sel = {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class DiscriminatedModelNarrow {
+  private __rozieNgZone = inject(NgZone);
   readonly __rozieModelIn_sel: import('@angular/core').InputSignal<Sel | undefined> = input<Sel | undefined>(undefined, { alias: 'sel' });
   selChange: import('@angular/core').OutputEmitterRef<Sel> = output<Sel>();
   sel: import('@angular/core').ModelSignal<Sel> = rozieModel<Sel, import('@angular/core').ModelSignal<Sel>>(this.__rozieModelIn_sel, this.selChange, (() => ({
@@ -70,11 +71,11 @@ export class DiscriminatedModelNarrow {
   reset = (): void => {
     if (this.sel().kind !== 'none') {
       console.info(this.sel().kind);
-      this.sel.set({
+      this.__rozieNgZone.run(() => (this.sel.set({
         kind: 'none'
       }), this.__rozieCvaOnChange({
         kind: 'none'
-      });
+      })));
     }
   };
 

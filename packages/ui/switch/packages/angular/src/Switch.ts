@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -89,6 +89,7 @@ interface DefaultCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Switch {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The on/off state of the switch (two-way `r-model`). As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so a switch **is** a form control (`[(ngModel)]` / `[formControl]` bind directly). `true` is the checked/on state; reflected as `aria-checked`.
    * @example
@@ -138,10 +139,10 @@ export class Switch {
   // not collide with the generated Angular ControlValueAccessor.writeValue (TS2300).
   commitValue = (next: any) => {
     const v = next === true;
-    this.modelValue.set(v), this.__rozieCvaOnChange(v);
-    this.change.emit({
+    this.__rozieNgZone.run(() => (this.modelValue.set(v), this.__rozieCvaOnChange(v)));
+    this.__rozieNgZone.run(() => this.change.emit({
       checked: v
-    });
+    }));
   };
   // Flip the state, unless disabled / readonly. The public toggle verb + the
   // click/keyboard handlers all funnel through here.

@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -163,6 +163,7 @@ interface ThumbCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Carousel {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Slide data for config-array mode (mode a): Rozie renders one `.rozie-embla__slide` per item, optionally via the scoped `slide` slot for custom markup. Optional — leave it unset and use the default slot (mode b) to drop slide DOM directly.
    * @example
@@ -284,21 +285,21 @@ export class Carousel {
   private __rozieWatchInitial_5 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.selectedIndex())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((i: any) => {
+    effect(() => { const __watchVal = (() => this.selectedIndex())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((i: any) => {
       if (this.embla && typeof i === 'number' && i !== this.embla.selectedScrollSnap()) this.embla.scrollTo(i);
-    })(__watchVal); }); });
-    effect(() => { const __watchVal = (() => [this.loop(), this.align(), this.axis(), this.slidesToScroll(), this.dragFree(), this.draggable(), this.containScroll(), this.skipSnaps(), this.duration(), this.direction()].join('|'))(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => this.embla?.reInit(this.reinitOptions()))(); }); });
-    effect(() => { const __watchVal = (() => `${this.autoplay()}|${this.autoplayDelay()}`)(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } (() => this.embla?.reInit(this.reinitOptions(), this.emblaPluginsFromProps()))(); }); });
-    effect(() => { const __watchVal = (() => this.slides().length)(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } (() => {
+    })(__watchVal)); }); });
+    effect(() => { const __watchVal = (() => [this.loop(), this.align(), this.axis(), this.slidesToScroll(), this.dragFree(), this.draggable(), this.containScroll(), this.skipSnaps(), this.duration(), this.direction()].join('|'))(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.embla?.reInit(this.reinitOptions()))()); }); });
+    effect(() => { const __watchVal = (() => `${this.autoplay()}|${this.autoplayDelay()}`)(); untracked(() => { if (this.__rozieWatchInitial_2) { this.__rozieWatchInitial_2 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => this.embla?.reInit(this.reinitOptions(), this.emblaPluginsFromProps()))()); }); });
+    effect(() => { const __watchVal = (() => this.slides().length)(); untracked(() => { if (this.__rozieWatchInitial_3) { this.__rozieWatchInitial_3 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.embla?.reInit(this.reinitOptions());
       this.emblaThumbs?.reInit(this.thumbsOptionsFromProps());
       this.syncNav();
-    })(); }); });
-    effect(() => { const __watchVal = (() => [].length)(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } (() => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => [].length)(); untracked(() => { if (this.__rozieWatchInitial_4) { this.__rozieWatchInitial_4 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.embla?.reInit(this.reinitOptions());
       this.syncNav();
-    })(); }); });
-    effect(() => { const __watchVal = (() => this.thumbnails())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } ((on: any) => {
+    })()); }); });
+    effect(() => { const __watchVal = (() => this.thumbnails())(); untracked(() => { if (this.__rozieWatchInitial_5) { this.__rozieWatchInitial_5 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((on: any) => {
       if (!on) {
         if (this.emblaThumbs) {
           this.emblaThumbs.destroy();
@@ -327,98 +328,100 @@ export class Carousel {
       build();
       if (typeof queueMicrotask !== 'undefined') queueMicrotask(build);
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(build);
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    this.embla = EmblaCarousel(this.viewportEl()!.nativeElement, this.initialOptions(), this.emblaPluginsFromProps());
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.embla = EmblaCarousel(this.viewportEl()!.nativeElement, this.initialOptions(), this.emblaPluginsFromProps());
 
-    // Build the thumbnail strip's own Embla instance when enabled. $refs.thumbsViewportEl
-    // exists exactly when the `thumbnails` r-if has rendered (read here in $onMount, the
-    // only $refs-safe site). Stays null otherwise (zero overhead).
-    // Build the thumbnail strip's own Embla instance when enabled. $refs.thumbsViewportEl
-    // exists exactly when the `thumbnails` r-if has rendered (read here in $onMount, the
-    // only $refs-safe site). Stays null otherwise (zero overhead).
-    if (this.thumbnails() && this.thumbsViewportEl()?.nativeElement) {
-      this.emblaThumbs = EmblaCarousel(this.thumbsViewportEl()!.nativeElement, this.thumbsOptionsFromProps());
-    }
+      // Build the thumbnail strip's own Embla instance when enabled. $refs.thumbsViewportEl
+      // exists exactly when the `thumbnails` r-if has rendered (read here in $onMount, the
+      // only $refs-safe site). Stays null otherwise (zero overhead).
+      // Build the thumbnail strip's own Embla instance when enabled. $refs.thumbsViewportEl
+      // exists exactly when the `thumbnails` r-if has rendered (read here in $onMount, the
+      // only $refs-safe site). Stays null otherwise (zero overhead).
+      if (this.thumbnails() && this.thumbsViewportEl()?.nativeElement) {
+        this.emblaThumbs = EmblaCarousel(this.thumbsViewportEl()!.nativeElement, this.thumbsOptionsFromProps());
+      }
 
-    // engine → consumer: on every snap change write the two-way model AND fire the
-    // distinctly-named `select` emit (model `selectedIndex` ≠ emit `select`). syncNav
-    // refreshes the built-in dots/arrows + thumb sync.
-    // engine → consumer: on every snap change write the two-way model AND fire the
-    // distinctly-named `select` emit (model `selectedIndex` ≠ emit `select`). syncNav
-    // refreshes the built-in dots/arrows + thumb sync.
-    this.embla.on('select', () => {
-      const i = this.embla.selectedScrollSnap();
-      this.selectedIndex.set(i), this.__rozieCvaOnChange(i);
-      this.select.emit(i);
-      this.syncNav();
-    });
-    this.embla.on('settle', () => this.settle.emit());
-    this.embla.on('reInit', () => {
-      this.reInit.emit();
-      this.syncNav();
-    });
-    this.embla.on('pointerDown', () => this.pointerDown.emit());
-    // Embla caches SLIDE sizes at init. If a slide's CSS (or a root width applied via
-    // attribute fallthrough) settles a frame after $onMount, the snap COUNT measured
-    // at init is stale — and a slide-size change (vs a viewport resize or slide
-    // add/remove) fires neither `resize` nor `reInit`, so Embla never re-measures on
-    // its own. Re-measure once after the first layout flush via reInit (its `reInit`
-    // handler resyncs the dot count); `resize` keeps the viewport-resize case covered.
-    // Embla caches SLIDE sizes at init. If a slide's CSS (or a root width applied via
-    // attribute fallthrough) settles a frame after $onMount, the snap COUNT measured
-    // at init is stale — and a slide-size change (vs a viewport resize or slide
-    // add/remove) fires neither `resize` nor `reInit`, so Embla never re-measures on
-    // its own. Re-measure once after the first layout flush via reInit (its `reInit`
-    // handler resyncs the dot count); `resize` keeps the viewport-resize case covered.
-    this.embla.on('resize', () => this.syncNav());
-
-    // seed the nav state immediately (covers the already-laid-out case)…
-    // seed the nav state immediately (covers the already-laid-out case)…
-    this.syncNav();
-    // …then re-measure after layout fully settles (a consumer's slide CSS / a root
-    // width via attribute fallthrough can land a couple of frames after $onMount;
-    // Embla caches slide sizes at init and a slide-size change alone fires no
-    // re-measure). Two rAFs out, then a macrotask, each reInit → its handler resyncs
-    // the dot count. Idempotent: a reInit on already-correct sizes is a no-op diff.
-    // …then re-measure after layout fully settles (a consumer's slide CSS / a root
-    // width via attribute fallthrough can land a couple of frames after $onMount;
-    // Embla caches slide sizes at init and a slide-size change alone fires no
-    // re-measure). Two rAFs out, then a macrotask, each reInit → its handler resyncs
-    // the dot count. Idempotent: a reInit on already-correct sizes is a no-op diff.
-    if (typeof requestAnimationFrame === 'function') {
-      const remeasure = () => {
-        if (this.embla) this.embla.reInit(this.reinitOptions(), this.emblaPluginsFromProps());
-      };
-      this.remeasureRafOuter = requestAnimationFrame(() => {
-        this.remeasureRafInner = requestAnimationFrame(remeasure);
+      // engine → consumer: on every snap change write the two-way model AND fire the
+      // distinctly-named `select` emit (model `selectedIndex` ≠ emit `select`). syncNav
+      // refreshes the built-in dots/arrows + thumb sync.
+      // engine → consumer: on every snap change write the two-way model AND fire the
+      // distinctly-named `select` emit (model `selectedIndex` ≠ emit `select`). syncNav
+      // refreshes the built-in dots/arrows + thumb sync.
+      this.embla.on('select', () => {
+        const i = this.embla.selectedScrollSnap();
+        this.__rozieNgZone.run(() => (this.selectedIndex.set(i), this.__rozieCvaOnChange(i)));
+        this.__rozieNgZone.run(() => this.select.emit(i));
+        this.syncNav();
       });
-      this.remeasureTimer = setTimeout(remeasure, 0);
-    }
+      this.embla.on('settle', () => this.__rozieNgZone.run(() => this.settle.emit()));
+      this.embla.on('reInit', () => {
+        this.__rozieNgZone.run(() => this.reInit.emit());
+        this.syncNav();
+      });
+      this.embla.on('pointerDown', () => this.__rozieNgZone.run(() => this.pointerDown.emit()));
+      // Embla caches SLIDE sizes at init. If a slide's CSS (or a root width applied via
+      // attribute fallthrough) settles a frame after $onMount, the snap COUNT measured
+      // at init is stale — and a slide-size change (vs a viewport resize or slide
+      // add/remove) fires neither `resize` nor `reInit`, so Embla never re-measures on
+      // its own. Re-measure once after the first layout flush via reInit (its `reInit`
+      // handler resyncs the dot count); `resize` keeps the viewport-resize case covered.
+      // Embla caches SLIDE sizes at init. If a slide's CSS (or a root width applied via
+      // attribute fallthrough) settles a frame after $onMount, the snap COUNT measured
+      // at init is stale — and a slide-size change (vs a viewport resize or slide
+      // add/remove) fires neither `resize` nor `reInit`, so Embla never re-measures on
+      // its own. Re-measure once after the first layout flush via reInit (its `reInit`
+      // handler resyncs the dot count); `resize` keeps the viewport-resize case covered.
+      this.embla.on('resize', () => this.syncNav());
 
-    // D7: cancel every scheduled handle AND null both engines on unmount. Nulling
-    // both (not just calling destroy()) makes all 14 exposed verbs + getInstance()
-    // fall through their existing `if (embla)` / ternary guards after unmount, so
-    // the handle-manifest's "Null / 0 / Empty before mount" contract becomes
-    // symmetric — null before mount AND after unmount — instead of calling into a
-    // destroyed engine.
-    this.__rozieDestroyRef.onDestroy(() => {
-      if (this.remeasureRafOuter) cancelAnimationFrame(this.remeasureRafOuter);
-      if (this.remeasureRafInner) cancelAnimationFrame(this.remeasureRafInner);
-      if (this.remeasureTimer) clearTimeout(this.remeasureTimer);
-      this.remeasureRafOuter = null;
-      this.remeasureRafInner = null;
-      this.remeasureTimer = null;
-      if (this.embla) {
-        this.embla.destroy();
-        this.embla = null;
+      // seed the nav state immediately (covers the already-laid-out case)…
+      // seed the nav state immediately (covers the already-laid-out case)…
+      this.syncNav();
+      // …then re-measure after layout fully settles (a consumer's slide CSS / a root
+      // width via attribute fallthrough can land a couple of frames after $onMount;
+      // Embla caches slide sizes at init and a slide-size change alone fires no
+      // re-measure). Two rAFs out, then a macrotask, each reInit → its handler resyncs
+      // the dot count. Idempotent: a reInit on already-correct sizes is a no-op diff.
+      // …then re-measure after layout fully settles (a consumer's slide CSS / a root
+      // width via attribute fallthrough can land a couple of frames after $onMount;
+      // Embla caches slide sizes at init and a slide-size change alone fires no
+      // re-measure). Two rAFs out, then a macrotask, each reInit → its handler resyncs
+      // the dot count. Idempotent: a reInit on already-correct sizes is a no-op diff.
+      if (typeof requestAnimationFrame === 'function') {
+        const remeasure = () => {
+          if (this.embla) this.embla.reInit(this.reinitOptions(), this.emblaPluginsFromProps());
+        };
+        this.remeasureRafOuter = requestAnimationFrame(() => {
+          this.remeasureRafInner = requestAnimationFrame(remeasure);
+        });
+        this.remeasureTimer = setTimeout(remeasure, 0);
       }
-      if (this.emblaThumbs) {
-        this.emblaThumbs.destroy();
-        this.emblaThumbs = null;
-      }
+
+      // D7: cancel every scheduled handle AND null both engines on unmount. Nulling
+      // both (not just calling destroy()) makes all 14 exposed verbs + getInstance()
+      // fall through their existing `if (embla)` / ternary guards after unmount, so
+      // the handle-manifest's "Null / 0 / Empty before mount" contract becomes
+      // symmetric — null before mount AND after unmount — instead of calling into a
+      // destroyed engine.
+      this.__rozieDestroyRef.onDestroy(() => {
+        if (this.remeasureRafOuter) cancelAnimationFrame(this.remeasureRafOuter);
+        if (this.remeasureRafInner) cancelAnimationFrame(this.remeasureRafInner);
+        if (this.remeasureTimer) clearTimeout(this.remeasureTimer);
+        this.remeasureRafOuter = null;
+        this.remeasureRafInner = null;
+        this.remeasureTimer = null;
+        if (this.embla) {
+          this.embla.destroy();
+          this.embla = null;
+        }
+        if (this.emblaThumbs) {
+          this.emblaThumbs.destroy();
+          this.emblaThumbs = null;
+        }
+      });
     });
   }
 

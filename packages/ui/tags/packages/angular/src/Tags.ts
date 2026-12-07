@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -155,6 +155,7 @@ interface TagCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Tags {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The committed tokens — `model: true`, so a commit/remove/paste writes a **fresh** array back through `r-model:modelValue` (uncontrolled fallback `[]`). Because it is the sole model prop, the Angular output is a `ControlValueAccessor` (`[formControl]` / `[(ngModel)]` bind directly).
    * @example
@@ -231,10 +232,10 @@ export class Tags {
   // ---- write funnel (single $emit site) ----------------------------------
   // Write the model and emit change. Every committed-list mutation funnels here.
   commitTokens = (next: any) => {
-    this.modelValue.set(next), this.__rozieCvaOnChange(next);
-    this.change.emit({
+    this.__rozieNgZone.run(() => (this.modelValue.set(next), this.__rozieCvaOnChange(next)));
+    this.__rozieNgZone.run(() => this.change.emit({
       value: next
-    });
+    }));
   };
   // ---- add / remove ------------------------------------------------------
   // Normalize → validate → dedup → cap ONE candidate against the running list
@@ -301,10 +302,10 @@ export class Tags {
     }
     if (added.length > 0) this.commitTokens(next);
     for (let i = 0; i < added.length; i++) {
-      this.add.emit({
+      this.__rozieNgZone.run(() => this.add.emit({
         value: added[i],
         tokens: snapshots[i]
-      });
+      }));
     }
     return {
       added,
@@ -322,11 +323,11 @@ export class Tags {
     const removed = cur[idx];
     const next = cur.slice(0, idx).concat(cur.slice(idx + 1));
     this.commitTokens(next);
-    this.remove.emit({
+    this.__rozieNgZone.run(() => this.remove.emit({
       value: removed,
       index: idx,
       tokens: next
-    });
+    }));
   };
   // ---- focus (container ref, post-mount only) ----------------------------
   // Read $refs.root only here / in $onMount / in $expose verbs (post-mount →

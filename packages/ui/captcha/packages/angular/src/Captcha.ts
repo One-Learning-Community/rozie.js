@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
 
@@ -33,6 +33,7 @@ import { loadCaptchaApi } from './internal/loadCaptchaApi';
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Captcha {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Which widget to render: `recaptcha` (Google reCAPTCHA v2), `hcaptcha`, `turnstile` (Cloudflare), or `friendly` (Friendly Captcha). The first three share a near-identical explicit-render API; Friendly Captcha rides an internal `adapt()` bridge onto the same surface. Construction-time — re-key the component to switch it live.
    */
@@ -72,28 +73,30 @@ export class Captcha {
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    // Mount-local (not top-level) — read only by this closure's own async
-    // .then()/.catch() and the returned teardown below. Emitter-hardening
-    // backlog item #2 (project_emitter_hardening_backlog): every target keeps
-    // a $onMount setup-local in scope for its own returned teardown, so this
-    // no longer needs the prior TOP-LEVEL-`let` workaround (unlike `api`/
-    // `widgetId` above, which stay top-level for the unrelated $expose reason).
-    let disposed = false;
-    loadCaptchaApi(this.provider()).then((a: any) => {
-      if (disposed) return;
-      this.api = a;
-      this.widgetId = this.api.render(this.widgetEl()!.nativeElement, this.buildConfig());
-    }).catch((err: any) => {
-      this.error.emit({
-        provider: this.provider(),
-        error: err
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // Mount-local (not top-level) — read only by this closure's own async
+      // .then()/.catch() and the returned teardown below. Emitter-hardening
+      // backlog item #2 (project_emitter_hardening_backlog): every target keeps
+      // a $onMount setup-local in scope for its own returned teardown, so this
+      // no longer needs the prior TOP-LEVEL-`let` workaround (unlike `api`/
+      // `widgetId` above, which stay top-level for the unrelated $expose reason).
+      let disposed = false;
+      loadCaptchaApi(this.provider()).then((a: any) => {
+        if (disposed) return;
+        this.api = a;
+        this.widgetId = this.api.render(this.widgetEl()!.nativeElement, this.buildConfig());
+      }).catch((err: any) => {
+        this.__rozieNgZone.run(() => this.error.emit({
+          provider: this.provider(),
+          error: err
+        }));
       });
-    });
-    this.__rozieDestroyRef.onDestroy(() => {
-      disposed = true;
-      if (this.widgetId == null || !this.api) return;
-      // Turnstile fully removes a widget; reCAPTCHA/hCaptcha only reset.
-      if (typeof this.api.remove === 'function') this.api.remove(this.widgetId);else if (typeof this.api.reset === 'function') this.api.reset(this.widgetId);
+      this.__rozieDestroyRef.onDestroy(() => {
+        disposed = true;
+        if (this.widgetId == null || !this.api) return;
+        // Turnstile fully removes a widget; reCAPTCHA/hCaptcha only reset.
+        if (typeof this.api.remove === 'function') this.api.remove(this.widgetId);else if (typeof this.api.reset === 'function') this.api.reset(this.widgetId);
+      });
     });
   }
 
@@ -115,23 +118,23 @@ export class Captcha {
     // (`token.value = token` would write the param, not the model → v-model:token
     // never populates). Vue-only footgun (React/Solid lower to a setToken call).
     callback: (response: any) => {
-      this.token.set(response), this.__rozieCvaOnChange(response);
-      this.verify.emit({
+      this.__rozieNgZone.run(() => (this.token.set(response), this.__rozieCvaOnChange(response)));
+      this.__rozieNgZone.run(() => this.verify.emit({
         token: response,
         provider: this.provider()
-      });
+      }));
     },
     'expired-callback': () => {
-      this.token.set(''), this.__rozieCvaOnChange('');
-      this.expire.emit({
+      this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange('')));
+      this.__rozieNgZone.run(() => this.expire.emit({
         provider: this.provider()
-      });
+      }));
     },
     'error-callback': () => {
-      this.token.set(''), this.__rozieCvaOnChange('');
-      this.error.emit({
+      this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange('')));
+      this.__rozieNgZone.run(() => this.error.emit({
         provider: this.provider()
-      });
+      }));
     },
     ...this.options()
   });
@@ -139,7 +142,7 @@ export class Captcha {
   // teardown). reset clears the two-way token to match the cleared widget.
   reset = () => {
     if (this.widgetId != null && this.api && typeof this.api.reset === 'function') this.api.reset(this.widgetId);
-    this.token.set(''), this.__rozieCvaOnChange('');
+    this.__rozieNgZone.run(() => (this.token.set(''), this.__rozieCvaOnChange('')));
   };
   // Invisible / programmatic challenge (size="invisible"). No-op until rendered.
   execute = () => {

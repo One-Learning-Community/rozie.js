@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ViewEncapsulation, effect, inject } from '@angular/core';
+import { Component, DestroyRef, NgZone, ViewEncapsulation, effect, inject } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
 // registerRichText wires the rich-text command set (formatting, paragraph/heading
@@ -25,6 +25,7 @@ import { registerRichText } from '@lexical/rich-text';
   `],
 })
 export class RichTextPlugin {
+  private __rozieNgZone = inject(NgZone);
   editorCtx = inject(rozieToken('rozie-lexical-editor'));
   private __rozieDestroyRef = inject(DestroyRef);
 
@@ -33,18 +34,20 @@ export class RichTextPlugin {
   }
 
   ngAfterViewInit() {
-    // The shell creates the editor in ITS $onMount. On React/Vue/Solid a CHILD's mount
-    // hook runs BEFORE the parent's, so `ctx.instance` is still null at THIS instant.
-    // Defer one microtask: by the time it runs, the parent shell's $onMount has
-    // completed and the live editor is bound through the getter (the shell's stated
-    // "a plugin that mounts AFTER the shell reads the current instance" contract).
-    queueMicrotask(this.activate);
-    this.__rozieDestroyRef.onDestroy(() => {
-      this.disposed = true;
-      if (this.teardown) {
-        this.teardown();
-        this.teardown = null;
-      }
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // The shell creates the editor in ITS $onMount. On React/Vue/Solid a CHILD's mount
+      // hook runs BEFORE the parent's, so `ctx.instance` is still null at THIS instant.
+      // Defer one microtask: by the time it runs, the parent shell's $onMount has
+      // completed and the live editor is bound through the getter (the shell's stated
+      // "a plugin that mounts AFTER the shell reads the current instance" contract).
+      queueMicrotask(this.activate);
+      this.__rozieDestroyRef.onDestroy(() => {
+        this.disposed = true;
+        if (this.teardown) {
+          this.teardown();
+          this.teardown = null;
+        }
+      });
     });
   }
 

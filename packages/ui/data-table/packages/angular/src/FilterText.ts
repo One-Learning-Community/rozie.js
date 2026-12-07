@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation, effect, input, signal, untracked } from '@angular/core';
+import { Component, NgZone, ViewEncapsulation, effect, inject, input, signal, untracked } from '@angular/core';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 @Component({
@@ -14,6 +14,7 @@ import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie
   `],
 })
 export class FilterText {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The column id (mirrors the `#filter` slot scope) — used as the filter key and the input `aria-label`.
    */
@@ -39,9 +40,9 @@ export class FilterText {
   private __rozieWatchInitial_0 = true;
 
   constructor() {
-    effect(() => { const __watchVal = (() => this.value())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => this.value())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.touched.set(false);
-    })(); }); });
+    })()); }); });
   }
 
   // ── C-08 + N-04: the draft is DERIVED from `$props.value`, with a `touched` latch ────────

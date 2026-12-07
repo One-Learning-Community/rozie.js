@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -95,6 +95,7 @@ interface DefaultCtx {}
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Dialog {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Whether the dialog is shown (two-way `r-model`). The sole `model: true` prop — two-way bind it (`r-model:open` / `v-model:open` / `bind:open` / `[(open)]`) and Dialog reconciles the native `<dialog>` to it via `showModal()` / `close()`. Every close path (backdrop, Escape, programmatic `hide()`) writes `open = false` and emits `close`.
    * @example
@@ -166,13 +167,15 @@ export class Dialog {
         if (back.isConnected && lost) back.focus();
       }, 0);
     });
-    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } ((isOpen: any) => {
+    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => ((isOpen: any) => {
       this.sync(isOpen);
-    })(__watchVal); }); });
+    })(__watchVal)); }); });
   }
 
   ngAfterViewInit() {
-    this.sync(this.open());
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.sync(this.open());
+    });
   }
 
   dialogEl: HTMLDialogElement | null = null;
@@ -276,10 +279,10 @@ export class Dialog {
   };
   // ---- close funnel (single $emit site) ----------------------------------
   closeWith = (reason: any) => {
-    this.open.set(false), this.__rozieCvaOnChange(false);
-    this.close.emit({
+    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(false)));
+    this.__rozieNgZone.run(() => this.close.emit({
       reason
-    });
+    }));
   };
   // ---- handlers ----------------------------------------------------------
   // Native Esc fires `cancel` on the <dialog>. preventDefault so WE drive the
@@ -354,7 +357,7 @@ export class Dialog {
   // hide() on a dialog that is not open is a no-op: there is nothing to dismiss, so
   // it must not emit a `close` for a dismissal that never happened.
   show: () => void = () => {
-    this.open.set(true), this.__rozieCvaOnChange(true);
+    this.__rozieNgZone.run(() => (this.open.set(true), this.__rozieCvaOnChange(true)));
   };
   hide: () => void = () => {
     if (!this.open()) return;

@@ -309,8 +309,8 @@ defineSlots<{
 
 const slots = useSlots();
 
-const sourceReg = ref({});
-const layerReg = ref({});
+const sourceReg = ref<Record<string, any>>({});
+const layerReg = ref<Record<string, any>>({});
 
 const containerElRef = ref<HTMLElement>();
 

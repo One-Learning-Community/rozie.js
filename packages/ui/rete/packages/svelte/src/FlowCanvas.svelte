@@ -159,8 +159,8 @@ const node$$slot = $derived(__nodeProp ?? snippets?.node);
 const toolbar = $derived(__toolbarProp ?? snippets?.toolbar);
 const children = $derived(__childrenProp ?? snippets?.children);
 
-let typeReg = $state({});
-let portReg = $state({});
+let typeReg: Record<string, any> = $state({});
+let portReg: Record<string, any> = $state({});
 
 let canvasEl = $state<HTMLElement | undefined>(undefined);
 let minimapEl = $state<HTMLElement | undefined>(undefined);

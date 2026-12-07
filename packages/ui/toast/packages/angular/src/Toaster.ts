@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
@@ -263,6 +263,7 @@ interface ToastCtx {
   `],
 })
 export class Toaster {
+  private __rozieNgZone = inject(NgZone);
   /**
    * Which corner the toast stack renders in: `'top-left'`, `'top-right'`, `'top-center'`, `'bottom-left'`, `'bottom-right'`, or `'bottom-center'`. Drives the fixed-position layout and the stack direction.
    */
@@ -558,10 +559,10 @@ export class Toaster {
     const entry = this.toasts().find((t: any) => t.id === id);
     if (!entry || entry.exiting) return;
     this.clearTimer(id);
-    this.dismissed.emit({
+    this.__rozieNgZone.run(() => this.dismissed.emit({
       toast: entry,
       reason
-    });
+    }));
     this.toasts.set(this.toasts().map((t: any) => t.id === id ? {
       ...t,
       exiting: true,

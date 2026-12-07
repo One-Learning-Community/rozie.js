@@ -20,7 +20,7 @@ export default class ListPlugin extends SignalWatcher(LitElement) {
 :host{display:contents}
 `;
 
-private __rozieCtxConsumer_rozie_lexical_editor = new ContextConsumer(this, { context: __rozieCtx_rozie_lexical_editor, subscribe: true });
+private __rozieCtxConsumer_rozie_lexical_editor = new ContextConsumer(this, { context: __rozieCtx_rozie_lexical_editor, subscribe: true, callback: () => { this.ctx = this.editorCtx; } });
 private get editorCtx() { return this.__rozieCtxConsumer_rozie_lexical_editor.value; }
 
   private _disconnectCleanups: Array<() => void> = [];

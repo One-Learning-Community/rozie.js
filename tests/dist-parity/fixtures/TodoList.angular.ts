@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -87,6 +87,7 @@ interface EmptyCtx {}
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class TodoList {
+  private __rozieNgZone = inject(NgZone);
   readonly __rozieModelIn_items: import('@angular/core').InputSignal<any[] | undefined> = input<any[] | undefined>(undefined, { alias: 'items' });
   itemsChange: import('@angular/core').OutputEmitterRef<any[]> = output<any[]>();
   items: import('@angular/core').ModelSignal<any[]> = rozieModel<any[], import('@angular/core').ModelSignal<any[]>>(this.__rozieModelIn_items, this.itemsChange, (() => [])(), { signal, computed, untracked });
@@ -116,7 +117,7 @@ export class TodoList {
   _add = () => {
     const text = this.draft().trim();
     if (!text) return;
-    this.items.set([...this.items(), {
+    this.__rozieNgZone.run(() => (this.items.set([...this.items(), {
       id: crypto.randomUUID(),
       text,
       done: false
@@ -124,19 +125,19 @@ export class TodoList {
       id: crypto.randomUUID(),
       text,
       done: false
-    }]);
+    }])));
     this.draft.set('');
-    this.add.emit(text);
+    this.__rozieNgZone.run(() => this.add.emit(text));
   };
   _toggle = (id: any) => {
-    this.items.set(this.items().map((i: any) => i.id === id ? {
+    this.__rozieNgZone.run(() => (this.items.set(this.items().map((i: any) => i.id === id ? {
       ...i,
       done: !i.done
     } : i)), this.__rozieCvaOnChange(this.items().map((i: any) => i.id === id ? {
       ...i,
       done: !i.done
-    } : i));
-    this.toggle.emit(id);
+    } : i))));
+    this.__rozieNgZone.run(() => this.toggle.emit(id));
   };
   // Internal method renamed from `remove` to `removeItem` to avoid colliding
   // with `HTMLElement.prototype.remove()` on the Lit target — Lit emits user
@@ -144,8 +145,8 @@ export class TodoList {
   // incompatible with the inherited `remove(): void`. Public API is unchanged:
   // the slot param is still `:remove`, the emitted event is still `'remove'`.
   removeItem = (id: any) => {
-    this.items.set(this.items().filter((i: any) => i.id !== id)), this.__rozieCvaOnChange(this.items().filter((i: any) => i.id !== id));
-    this.remove.emit(id);
+    this.__rozieNgZone.run(() => (this.items.set(this.items().filter((i: any) => i.id !== id)), this.__rozieCvaOnChange(this.items().filter((i: any) => i.id !== id))));
+    this.__rozieNgZone.run(() => this.remove.emit(id));
   };
 
   private __rozieCvaOnChange: (v: any[]) => void = () => {};

@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, inject, input, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, inject, input, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
@@ -22,6 +22,7 @@ interface DefaultCtx {}
   `],
 })
 export class SpikeImportEl {
+  private __rozieNgZone = inject(NgZone);
   __rozieRoot = viewChild<ElementRef<HTMLDivElement>>('__rozieRoot');
   @ContentChild('defaultSlot', { read: TemplateRef }) defaultTpl?: TemplateRef<DefaultCtx>;
   templates: import('@angular/core').InputSignal<Record<string, TemplateRef<unknown>> | undefined> = input<Record<string, TemplateRef<unknown>> | undefined>(undefined);
@@ -39,10 +40,12 @@ export class SpikeImportEl {
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    this.instance = new DummyEngine(this.__rozieRoot()!.nativeElement, {
-      animation: 150
+    this.__rozieNgZone.runOutsideAngular(() => {
+      this.instance = new DummyEngine(this.__rozieRoot()!.nativeElement, {
+        animation: 150
+      });
+      this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
     });
-    this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
   }
 
   instance: any = null;

@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
@@ -463,6 +463,7 @@ interface PresetsCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class DatePicker {
+  private __rozieNgZone = inject(NgZone);
   /**
    * The selected value (two-way `r-model`). **Polymorphic** on `selectionMode`: in `single` mode an ISO `YYYY-MM-DD` string (`""` = nothing selected); in `range` mode a `{ start, end }` object of ISO endpoints (`""` = an unset endpoint). As the sole `model: true` prop it drives the Angular `ControlValueAccessor`, so a DatePicker **is** a form control (`[(ngModel)]` / `[formControl]` bind directly). Selecting a day writes the new value back and emits `change`. **Lit caveat (range mode):** the object form must be delivered via a *property* binding (`.value=${obj}` / `r-model`), never a string `value="..."` attribute — the same rule already in force for `disabledDates`.
    * @example
@@ -803,9 +804,11 @@ export class DatePicker {
   }
 
   ngAfterViewInit() {
-    const nextViewIso = this.viewMonthGrid();
-    this.viewIso.set(nextViewIso);
-    this.seedActiveDay(nextViewIso);
+    this.__rozieNgZone.runOutsideAngular(() => {
+      const nextViewIso = this.viewMonthGrid();
+      this.viewIso.set(nextViewIso);
+      this.seedActiveDay(nextViewIso);
+    });
     this.__rozieKeynavController = createKeynavStateMachine({
       getSource: () => (this.allDayCells()).map((day) => ({ disabled: day.disabled })),
       getActive: () => this.activeDay(),
@@ -1243,11 +1246,11 @@ export class DatePicker {
     if (!isIsoDate(iso)) return;
     if (!this.dayEnabled(iso)) return;
     if (iso === this.selected()) return;
-    this.value.set(iso), this.__rozieCvaOnChange(iso);
+    this.__rozieNgZone.run(() => (this.value.set(iso), this.__rozieCvaOnChange(iso)));
     this.viewIso.set(iso);
-    this.change.emit({
+    this.__rozieNgZone.run(() => this.change.emit({
       value: iso
-    });
+    }));
   };
   // ---- range write funnel (direction-agnostic two-click state machine) ----
   // The anchor IS the partial model's `start` (end ''); there is no separate
@@ -1269,35 +1272,35 @@ export class DatePicker {
     const r = this.readRange();
     if (r.start === '' || r.end !== '' || this.rangeSpanBlocked(r.start, iso)) {
       // No in-progress selection, a completed one, or a blocked span → (re)start the anchor.
-      this.value.set({
+      this.__rozieNgZone.run(() => (this.value.set({
         start: iso,
         end: ''
       }), this.__rozieCvaOnChange({
         start: iso,
         end: ''
-      });
+      })));
       this.viewIso.set(iso);
-      this.change.emit({
+      this.__rozieNgZone.run(() => this.change.emit({
         value: {
           start: iso,
           end: ''
         }
-      });
+      }));
     } else {
       // Anchor set, end empty, span not blocked → complete the range (ordered by normalizeRange).
       const next = normalizeRange({
         start: r.start,
         end: iso
       });
-      this.value.set(next), this.__rozieCvaOnChange(next);
+      this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
       this.viewIso.set(iso);
       this.hoverIso.set('');
-      this.change.emit({
+      this.__rozieNgZone.run(() => this.change.emit({
         value: next
-      });
-      this.rangeComplete.emit({
+      }));
+      this.__rozieNgZone.run(() => this.rangeComplete.emit({
         value: next
-      });
+      }));
     }
   };
   // Hover preview: only meaningful in range mode while a range is in progress
@@ -1558,20 +1561,20 @@ export class DatePicker {
         const r = this.readRange();
         if (r.start !== '' && r.end === '') {
           e.preventDefault();
-          this.value.set({
+          this.__rozieNgZone.run(() => (this.value.set({
             start: '',
             end: ''
           }), this.__rozieCvaOnChange({
             start: '',
             end: ''
-          });
+          })));
           this.hoverIso.set('');
-          this.change.emit({
+          this.__rozieNgZone.run(() => this.change.emit({
             value: {
               start: '',
               end: ''
             }
-          });
+          }));
         }
       }
     }
@@ -1661,14 +1664,14 @@ export class DatePicker {
   applyPreset = (range: any) => {
     if ((this.disabled() || this.__rozieCvaDisabled())) return;
     const next = normalizeRange(range);
-    this.value.set(next), this.__rozieCvaOnChange(next);
+    this.__rozieNgZone.run(() => (this.value.set(next), this.__rozieCvaOnChange(next)));
     this.hoverIso.set('');
-    this.change.emit({
+    this.__rozieNgZone.run(() => this.change.emit({
       value: next
-    });
-    this.rangeComplete.emit({
+    }));
+    this.__rozieNgZone.run(() => this.rangeComplete.emit({
       value: next
-    });
+    }));
   };
   // Whether a preset matches the current value (ordered endpoint equality), used
   // for aria-pressed / is-active. An empty range never reads active.
@@ -1737,26 +1740,26 @@ export class DatePicker {
     if (this.selectionMode() === 'range') {
       const r = this.readRange();
       if (r.start === '' && r.end === '') return;
-      this.value.set({
+      this.__rozieNgZone.run(() => (this.value.set({
         start: '',
         end: ''
       }), this.__rozieCvaOnChange({
         start: '',
         end: ''
-      });
+      })));
       this.hoverIso.set('');
-      this.change.emit({
+      this.__rozieNgZone.run(() => this.change.emit({
         value: {
           start: '',
           end: ''
         }
-      });
+      }));
     } else {
       if (this.selected() === '') return;
-      this.value.set(''), this.__rozieCvaOnChange('');
-      this.change.emit({
+      this.__rozieNgZone.run(() => (this.value.set(''), this.__rozieCvaOnChange('')));
+      this.__rozieNgZone.run(() => this.change.emit({
         value: ''
-      });
+      }));
     }
   };
 
