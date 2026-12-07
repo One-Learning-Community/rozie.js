@@ -100,23 +100,13 @@ function buildTemplateSetterCall(
 }
 
 /**
- * Phase 23 (angular-cva-forms-integration) — the resolved post-write value handed
- * to `__rozieCvaOnChange(...)` from a TEMPLATE-context model write. Mirrors
- * rewriteScript.ts:buildCvaNewValueExpr but the compound inner-read uses the
- * template signal-call shape (`name()`, no `this.`). Plain `=` → rhs clone;
- * compound → `name() OP rhs`.
+ * Phase 23 (angular-cva-forms-integration) — the value handed to `__rozieCvaOnChange(...)` from a
+ * TEMPLATE-context model write: the model's value AFTER the write, read back with the template
+ * signal-call shape (`name()`, no `this.`). quick 261207-aqa — rebuilding it from the rhs
+ * evaluated the rhs twice (see rewriteScript.ts:buildCvaNewValueExpr).
  */
-function buildTemplateCvaNewValue(
-  signalName: string,
-  operator: string,
-  rhs: t.Expression,
-  compoundOpMap: Record<string, t.BinaryExpression['operator']>,
-): t.Expression {
-  if (operator === '=') return t.cloneNode(rhs, true, false);
-  const binOp = compoundOpMap[operator];
-  if (!binOp) return t.cloneNode(rhs, true, false);
-  const innerRead = t.callExpression(t.identifier(signalName), []);
-  return t.binaryExpression(binOp, innerRead, t.cloneNode(rhs, true, false));
+function buildTemplateCvaNewValue(signalName: string): t.Expression {
+  return t.callExpression(t.identifier(signalName), []);
 }
 
 export interface RewriteTemplateOpts {
@@ -495,12 +485,7 @@ export function rewriteTemplateExpression(
         // A SequenceExpression keeps the replacement a single expression node
         // (template event expressions are not statement-context).
         if (prop.name === cvaModelProp) {
-          const newValue = buildTemplateCvaNewValue(
-            prop.name,
-            node.operator,
-            node.right,
-            COMPOUND_OP_MAP,
-          );
+          const newValue = buildTemplateCvaNewValue(prop.name);
           preserveSetterTarget(setterCall);
           path.replaceWith(
             t.sequenceExpression([
@@ -756,6 +741,25 @@ export function rewriteTemplateExpression(
 
   const stmt = wrapper.program.body[0]!;
   const rewrittenExpr = !t.isExpressionStatement(stmt) ? cloned : stmt.expression;
+  // quick 261207-aqa — a CVA model write lowers to `(setter, __rozieCvaOnChange(...))`. Angular's
+  // template parser rejects a comma expression (`Unexpected token ','`, so the whole component
+  // failed to compile), but accepts `;`-separated statements in an event binding. In template
+  // context (not a class-field IIFE / class-body getter) emit the pair as statements.
+  if (
+    !scriptContext &&
+    !prefixThis &&
+    cvaModelProp != null &&
+    t.isSequenceExpression(rewrittenExpr) &&
+    rewrittenExpr.expressions.length === 2 &&
+    t.isCallExpression(rewrittenExpr.expressions[1]) &&
+    t.isIdentifier((rewrittenExpr.expressions[1] as t.CallExpression).callee, {
+      name: '__rozieCvaOnChange',
+    })
+  ) {
+    return rewrittenExpr.expressions
+      .map((e) => flattenInlineCode(generate(e, GEN_OPTS).code))
+      .join('; ');
+  }
   const raw = generate(rewrittenExpr, GEN_OPTS).code;
   return flattenInlineCode(raw);
 }

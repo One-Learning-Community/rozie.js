@@ -128,10 +128,10 @@ export class Dropdown {
   }
 
   toggle = () => {
-    this.__rozieNgZone.run(() => (this.open.set(!this.open()), this.__rozieCvaOnChange(!this.open())));
+    this.__rozieNgZone.run(() => (this.open.set(!this.open()), this.__rozieCvaOnChange(this.open())));
   };
   close = () => {
-    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(false)));
+    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(this.open())));
   };
   reposition = () => {
     if (!this.panelEl()?.nativeElement || !this.triggerEl()?.nativeElement) return;

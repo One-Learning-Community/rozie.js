@@ -121,11 +121,7 @@ export class TodoList {
       id: crypto.randomUUID(),
       text,
       done: false
-    }]), this.__rozieCvaOnChange([...this.items(), {
-      id: crypto.randomUUID(),
-      text,
-      done: false
-    }])));
+    }]), this.__rozieCvaOnChange(this.items())));
     this.draft.set('');
     this.__rozieNgZone.run(() => this.add.emit(text));
   };
@@ -133,10 +129,7 @@ export class TodoList {
     this.__rozieNgZone.run(() => (this.items.set(this.items().map((i: any) => i.id === id ? {
       ...i,
       done: !i.done
-    } : i)), this.__rozieCvaOnChange(this.items().map((i: any) => i.id === id ? {
-      ...i,
-      done: !i.done
-    } : i))));
+    } : i)), this.__rozieCvaOnChange(this.items())));
     this.__rozieNgZone.run(() => this.toggle.emit(id));
   };
   // Internal method renamed from `remove` to `removeItem` to avoid colliding
@@ -145,7 +138,7 @@ export class TodoList {
   // incompatible with the inherited `remove(): void`. Public API is unchanged:
   // the slot param is still `:remove`, the emitted event is still `'remove'`.
   removeItem = (id: any) => {
-    this.__rozieNgZone.run(() => (this.items.set(this.items().filter((i: any) => i.id !== id)), this.__rozieCvaOnChange(this.items().filter((i: any) => i.id !== id))));
+    this.__rozieNgZone.run(() => (this.items.set(this.items().filter((i: any) => i.id !== id)), this.__rozieCvaOnChange(this.items())));
     this.__rozieNgZone.run(() => this.remove.emit(id));
   };
 

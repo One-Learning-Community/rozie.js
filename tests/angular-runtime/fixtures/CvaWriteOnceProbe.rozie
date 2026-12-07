@@ -1,0 +1,43 @@
+<rozie name="CvaWriteOnceProbe">
+
+<!-- quick 261207-aqa follow-up — single-model component (auto-CVA). Every model write must hand
+     `__rozieCvaOnChange` the value the model holds AFTER the write, evaluating the right-hand
+     side exactly once: `$model.value = $props.value + 1` used to report 2 to a `[formControl]`
+     (the RHS re-read the already-updated model), a side-effecting RHS ran twice, and a compound
+     write added twice. Script, `<listeners>` and template write shapes are all covered. -->
+
+<props>
+{
+  value: { type: Number, default: 0, model: true },
+}
+</props>
+
+<script lang="ts">
+let calls = 0
+const next = (): number => {
+  calls++
+  return 40 + calls
+}
+const bump = (): void => { $model.value = $props.value + 1 }
+const compound = (): void => { $model.value += 2 }
+const increment = (): void => { $model.value++ }
+const effectful = (): void => { $model.value = next() }
+const callCount = (): number => calls
+$expose({ bump, compound, increment, effectful, callCount }, {
+  bump: '() => void',
+  compound: '() => void',
+  increment: '() => void',
+  effectful: '() => void',
+  callCount: '() => number',
+})
+</script>
+
+<listeners>
+  <listener :target="document" @keydown="$model.value += 5" />
+</listeners>
+
+<template>
+<button class="t" @click="$model.value += 3">{{ $props.value }}</button>
+</template>
+
+</rozie>

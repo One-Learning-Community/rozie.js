@@ -122,7 +122,7 @@ const set = () => { $model.value = 5 }
 <template><button @click="set()">x</button></template>
 </rozie>`);
     expect(cva).toMatch(
-      /this\.__rozieNgZone\.run\(\(\) => \(this\.value\.set\(5\), this\.__rozieCvaOnChange\(5\)\)\)/,
+      /this\.__rozieNgZone\.run\(\(\) => \(this\.value\.set\(5\), this\.__rozieCvaOnChange\(this\.value\(\)\)\)\)/,
     );
   });
 

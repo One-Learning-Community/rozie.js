@@ -54,10 +54,10 @@ export class Counter {
   canDecrement = computed(() => this.value() - this.step() >= this.min());
 
   increment = () => {
-    if (this.canIncrement()) this.__rozieNgZone.run(() => (this.value.set(this.value() + this.step()), this.__rozieCvaOnChange(this.value() + this.step())));
+    if (this.canIncrement()) this.__rozieNgZone.run(() => (this.value.set(this.value() + this.step()), this.__rozieCvaOnChange(this.value())));
   };
   decrement = () => {
-    if (this.canDecrement()) this.__rozieNgZone.run(() => (this.value.set(this.value() - this.step()), this.__rozieCvaOnChange(this.value() - this.step())));
+    if (this.canDecrement()) this.__rozieNgZone.run(() => (this.value.set(this.value() - this.step()), this.__rozieCvaOnChange(this.value())));
   };
 
   private __rozieCvaOnChange: (v: number) => void = () => {};

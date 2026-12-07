@@ -105,23 +105,13 @@ function buildAngularSetterCall(
 }
 
 /**
- * Phase 23 (angular-cva-forms-integration) — resolved post-write value for the
- * `this.__rozieCvaOnChange(...)` notify in a listener body. Mirrors
- * rewriteScript.ts:buildCvaNewValueExpr (class-context `this.X()` inner read).
+ * Phase 23 (angular-cva-forms-integration) — the value handed to
+ * `this.__rozieCvaOnChange(...)` from a listener-body write: the model's value AFTER the write,
+ * read back (quick 261207-aqa; see rewriteScript.ts:buildCvaNewValueExpr — rebuilding it from
+ * the rhs evaluated the rhs twice).
  */
-function buildListenerCvaNewValue(
-  signalName: string,
-  operator: string,
-  rhs: t.Expression,
-): t.Expression {
-  if (operator === '=') return t.cloneNode(rhs, true, false);
-  const binOp = COMPOUND_OP_MAP[operator];
-  if (!binOp) return t.cloneNode(rhs, true, false);
-  const innerRead = t.callExpression(
-    t.memberExpression(t.thisExpression(), t.identifier(signalName)),
-    [],
-  );
-  return t.binaryExpression(binOp, innerRead, t.cloneNode(rhs, true, false));
+function buildListenerCvaNewValue(signalName: string): t.Expression {
+  return t.callExpression(t.memberExpression(t.thisExpression(), t.identifier(signalName)), []);
 }
 
 /** Phase 23 — `this.__rozieCvaOnChange(<newValue>)` for a listener-body write. */
@@ -278,7 +268,7 @@ export function rewriteListenerExpression(
         // A SequenceExpression keeps the replacement valid in expression position
         // (listener handler bodies can place a write inside a ternary/arrow).
         if (prop.name === cvaModelProp) {
-          const newValue = buildListenerCvaNewValue(prop.name, node.operator, node.right);
+          const newValue = buildListenerCvaNewValue(prop.name);
           path.replaceWith(t.sequenceExpression([setterCall, buildListenerCvaOnChange(newValue)]));
           return;
         }
@@ -313,7 +303,7 @@ export function rewriteListenerExpression(
       // Phase 23 — Task 1: statement-context `$props.<cvaProp>++` in a listener
       // body → setter + onChange as two statements.
       if (isModel && prop.name === cvaModelProp) {
-        const newValue = buildListenerCvaNewValue(prop.name, op, t.numericLiteral(1));
+        const newValue = buildListenerCvaNewValue(prop.name);
         path.replaceWith(setterCall);
         path.parentPath.insertAfter(t.expressionStatement(buildListenerCvaOnChange(newValue)));
         return;

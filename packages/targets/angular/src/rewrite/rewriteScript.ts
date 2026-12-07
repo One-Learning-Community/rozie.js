@@ -171,37 +171,21 @@ const COMPOUND_OP_MAP: Record<string, t.BinaryExpression['operator']> = {
 // reference factory at this file's own call site below.
 
 /**
- * Phase 23 (angular-cva-forms-integration) — build the resolved NEW-VALUE
- * expression the setter writes, for handing to `this.__rozieCvaOnChange(...)`.
+ * Phase 23 (angular-cva-forms-integration) — the value handed to
+ * `this.__rozieCvaOnChange(...)`: the value the model signal holds AFTER the write.
  *
- *   - plain `=`         → the rhs verbatim.
- *   - compound `OP=`    → `this.foo() OP rhs` (the same binary the setter writes).
- *   - `++` / `--`       → modelled as `+= 1` / `-= 1` by the caller, so they
- *                         flow through the compound branch.
- *
- * Used so the onChange callback receives the value the model signal will hold
- * AFTER the write — never the pre-write value (006-B contract). Cloning the rhs
- * keeps the setter's own node referentially independent from the onChange arg
- * (both subtrees are later re-traversed for nested accessor lowering).
+ * quick 261207-aqa — this used to rebuild the new value from the right-hand side (a clone of the
+ * rhs, or `this.foo() OP rhs` for compound writes), evaluated AFTER the setter had already run.
+ * An rhs that read the model (`$model.value = $props.value + 1`, `+=`, `++`) was therefore
+ * applied twice (the form control saw 2 for a write of 1) and a side-effecting rhs ran twice.
+ * Reading the signal back evaluates the rhs exactly once and reports what the model holds.
+ * `rozieModel.set()` makes that value readable at once in both modes: uncontrolled, the local
+ * signal is updated before the emit; controlled, the written value is held as `pending` until the
+ * consumer answers (or one task passes), so `this.foo()` returns it in the same synchronous run.
+ * (006-B contract: never the pre-write value; never an `effect()`.)
  */
-function buildCvaNewValueExpr(
-  signalName: string,
-  operator: string,
-  rhs: t.Expression,
-): t.Expression {
-  if (operator === '=') {
-    return t.cloneNode(rhs, true, false);
-  }
-  const binOp = COMPOUND_OP_MAP[operator];
-  /* v8 ignore next 3 -- defensive: COMPOUND_OP_MAP covers every compound operator @babel/parser produces */
-  if (!binOp) {
-    return t.cloneNode(rhs, true, false);
-  }
-  const innerRead = t.callExpression(
-    t.memberExpression(t.thisExpression(), t.identifier(signalName)),
-    [],
-  );
-  return t.binaryExpression(binOp, innerRead, t.cloneNode(rhs, true, false));
+function buildCvaNewValueExpr(signalName: string): t.Expression {
+  return t.callExpression(t.memberExpression(t.thisExpression(), t.identifier(signalName)), []);
 }
 
 /**
@@ -1297,7 +1281,7 @@ export function rewriteRozieIdentifiers(
         // code. Still a single expression node. `$data` writes are plain signals (no
         // consumer code) and stay unwrapped.
         if (prop.name === cvaModelProp) {
-          const newValue = buildCvaNewValueExpr(prop.name, node.operator, node.right);
+          const newValue = buildCvaNewValueExpr(prop.name);
           path.replaceWith(
             zoneRunCall(t.sequenceExpression([setterCall, buildCvaOnChangeCall(newValue)])),
           );
@@ -1342,7 +1326,7 @@ export function rewriteRozieIdentifiers(
       // is the resolved new value `this.X() + 1` / `this.X() - 1`.
       // quick 261207-aqa (Z-5) — the model write (setter + CVA notify) re-enters the zone.
       if (isModel && prop.name === cvaModelProp) {
-        const newValue = buildCvaNewValueExpr(prop.name, op, t.numericLiteral(1));
+        const newValue = buildCvaNewValueExpr(prop.name);
         const onChangeStmt = t.expressionStatement(zoneRunCall(buildCvaOnChangeCall(newValue)));
         path.replaceWith(zoneRunCall(setterCall));
         path.parentPath.insertAfter(onChangeStmt);

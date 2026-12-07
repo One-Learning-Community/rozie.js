@@ -81,21 +81,44 @@ const WRITE_FILE = 'WriteProbe.rozie';
 describe('emitAngular CVA — Task 1: __rozieCvaOnChange at write sites', () => {
   const { code } = compileAngular(WRITE_SRC, WRITE_FILE);
 
-  it('injects __rozieCvaOnChange adjacent to the statement-context script setter', () => {
+  // quick 261207-aqa — the callback receives the value the model holds AFTER the write, read
+  // back (`this.value()`), so the right-hand side is evaluated exactly once. It used to re-emit a
+  // clone of the rhs after the setter (a model-reading rhs was applied twice).
+  it('injects __rozieCvaOnChange adjacent to the statement-context script setter, reading the value back', () => {
     expect(code).toContain('this.value.set(v)');
-    expect(code).toContain('this.__rozieCvaOnChange(v)');
+    expect(code).toContain('this.__rozieCvaOnChange(this.value())');
+    expect(code).not.toContain('this.__rozieCvaOnChange(v)');
   });
 
   it('emits a SequenceExpression for an expression-context model write', () => {
     // ok ? ($model.value = v) : null
-    //   → ok ? (this.value.set(v), this.__rozieCvaOnChange(v)) : null
-    expect(code).toMatch(/\(this\.value\.set\(v\),\s*this\.__rozieCvaOnChange\(v\)\)/);
+    //   → ok ? (this.value.set(v), this.__rozieCvaOnChange(this.value())) : null
+    expect(code).toMatch(/\(this\.value\.set\(v\),\s*this\.__rozieCvaOnChange\(this\.value\(\)\)\)/);
   });
 
-  it('injects __rozieCvaOnChange at the template handler write site', () => {
-    // @input="$model.value = 'x'" → value.set('x'), __rozieCvaOnChange('x')
-    expect(code).toContain("value.set('x')");
-    expect(code).toContain("__rozieCvaOnChange('x')");
+  it('injects __rozieCvaOnChange at the template handler write site as `;`-separated statements', () => {
+    // @input="$model.value = 'x'" → value.set('x'); __rozieCvaOnChange(value())
+    // (an Angular template parser rejects the comma form: "Unexpected token ','")
+    expect(code).toContain("value.set('x'); __rozieCvaOnChange(value())");
+    expect(code).not.toMatch(/value\.set\('x'\),\s*__rozieCvaOnChange/);
+  });
+
+  it('a compound write evaluates the rhs once: the callback reads the model back', () => {
+    const compound = compileAngular(
+      `<rozie name="CompoundProbe">
+<props>{ value: { type: Number, default: 0, model: true } }</props>
+<script>
+function more() { $model.value += 2 }
+function bump() { $model.value++ }
+</script>
+<template><button @click="$model.value += 3">x</button></template>
+</rozie>`,
+      'CompoundProbe.rozie',
+    ).code;
+    expect(compound).toContain('this.value.set(this.value() + 2)');
+    expect(compound).toContain('this.__rozieCvaOnChange(this.value())');
+    expect(compound).not.toMatch(/__rozieCvaOnChange\(this\.value\(\) [+-]/);
+    expect(compound).toContain('value.set(value() + 3); __rozieCvaOnChange(value())');
   });
 
   it('does NOT wire __rozieCvaOnChange via effect()', () => {
@@ -294,7 +317,7 @@ $onMount(seed)
       /ngAfterViewInit[\s\S]*this\.disabled\(\)\s*\|\|\s*this\.__rozieCvaDisabled\(\)/,
     );
     // The seed write also bridges to the form.
-    expect(seedCode).toContain("this.value.set('seeded'), this.__rozieCvaOnChange('seeded')");
+    expect(seedCode).toContain("this.value.set('seeded'), this.__rozieCvaOnChange(this.value())");
   });
 });
 

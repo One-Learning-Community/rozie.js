@@ -10,7 +10,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   standalone: true,
   template: \`
 
-      <button [attr.title]="rozieAttr(__title)" #rozieSpread_0 (click)="value.set(value() + 1), __rozieCvaOnChange(value() + 1)" #rozieListenersTarget_1>{{ value() }}</button>
+      <button [attr.title]="rozieAttr(__title)" #rozieSpread_0 (click)="value.set(value() + 1); __rozieCvaOnChange(value())" #rozieListenersTarget_1>{{ value() }}</button>
 
   \`,
   styles: [\`
@@ -45,14 +45,14 @@ export class ModelSigil {
   value: import('@angular/core').ModelSignal<number> = rozieModel<number, import('@angular/core').ModelSignal<number>>(this.__rozieModelIn_value, this.valueChange, 0, { signal, computed, untracked });
 
   bump = () => {
-    this.__rozieNgZone.run(() => (this.value.set(this.value() + 1), this.__rozieCvaOnChange(this.value() + 1)));
+    this.__rozieNgZone.run(() => (this.value.set(this.value() + 1), this.__rozieCvaOnChange(this.value())));
   };
   reset = () => {
-    this.__rozieNgZone.run(() => (this.value.set(0), this.__rozieCvaOnChange(0)));
+    this.__rozieNgZone.run(() => (this.value.set(0), this.__rozieCvaOnChange(this.value())));
   };
   step = () => {
     this.__rozieNgZone.run(() => this.value.set(this.value() + 1));
-    this.__rozieNgZone.run(() => this.__rozieCvaOnChange(this.value() + 1));
+    this.__rozieNgZone.run(() => this.__rozieCvaOnChange(this.value()));
   };
   doubled = () => {
     const __value = this.value();
