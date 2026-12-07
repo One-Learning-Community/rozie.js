@@ -278,19 +278,23 @@ describe('rewriteListenerExpression — OptionalMemberExpression sigil rewrites'
 });
 
 describe('rewriteListenerExpression — CallExpression $emit', () => {
-  it("$emit('change', x) → this.change.emit(x)", () => {
+  it("$emit('change', x) → this.change.emit(x), re-entering the zone", () => {
     const ir = buildIR();
-    expect(rw("$emit('change', x)", ir)).toBe('this.change.emit(x)');
+    expect(rw("$emit('change', x)", ir)).toBe(
+      'this.__rozieNgZone.run(() => this.change.emit(x))',
+    );
   });
 
   it("$emit('file-added', x) → this.fileAdded.emit(x) (kebab sanitized)", () => {
     const ir = buildIR();
-    expect(rw("$emit('file-added', x)", ir)).toBe('this.fileAdded.emit(x)');
+    expect(rw("$emit('file-added', x)", ir)).toBe(
+      'this.__rozieNgZone.run(() => this.fileAdded.emit(x))',
+    );
   });
 
   it("$emit('change') with zero rest args → this.change.emit()", () => {
     const ir = buildIR();
-    expect(rw("$emit('change')", ir)).toBe('this.change.emit()');
+    expect(rw("$emit('change')", ir)).toBe('this.__rozieNgZone.run(() => this.change.emit())');
   });
 
   it('$emit with zero arguments is left untouched', () => {

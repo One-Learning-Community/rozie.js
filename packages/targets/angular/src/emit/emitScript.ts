@@ -33,6 +33,21 @@
  *   6. method/arrow declarations from user's <script> body — emitted at class
  *      level (NOT in constructor) so they're invokable as `this.name(...)`.
  *
+ * ZONE BOUNDARY (quick 261207-aqa, owner decision "Universal"): engine work runs
+ * OUTSIDE the Angular zone so an engine frame adds zero change-detection ticks, and
+ * everything that crosses back to consumer code re-enters it.
+ *   - each author `$onMount` hook (setup + its paired onDestroy registration) sits in
+ *     `this.__rozieNgZone.runOutsideAngular(() => { ... })`; `$watch` callbacks do too;
+ *   - script/listener `$emit`, model-prop writes (the `<name>Change` output and the CVA
+ *     callback) and portal view creation re-enter via `this.__rozieNgZone.run(...)`;
+ *   - `private __rozieNgZone = inject(NgZone);` is the FIRST class field, emitted only when
+ *     the final class text references it (emitAngular gates it); `NgZone` comes from the
+ *     component's own `@angular/core`, so a zoneless app (NoopNgZone) is a pass-through;
+ *   - unchanged: `<listeners>` registration, `$onUnmount`, `$onUpdate`, `afterRenderEffect`,
+ *     `$expose` methods, computed/effect tracking, template `$emit`. Consumer callbacks
+ *     passed through props / an `options` passthrough run wherever the engine invokes them.
+ * See rewrite/zoneWrap.ts.
+ *
  * Pitfall 8 mitigation: `inject(Renderer2)` / `inject(DestroyRef)` calls live
  * exclusively in constructor body or as field initializers — NEVER inside
  * method/arrow bodies.
@@ -106,6 +121,7 @@ import {
 } from './refineSlotTypes.js';
 import { functionExpressionAsArrow } from '../../../../core/src/codegen/functionExpressionAsArrow.js';
 import { blockHasOwnReturn } from '../../../../core/src/codegen/blockHasOwnReturn.js';
+import { wrapOutsideAngularText } from '../rewrite/zoneWrap.js';
 
 // CJS interop normalization for @babel/generator default export.
 type GenerateFn = typeof import('@babel/generator').default;
@@ -671,12 +687,19 @@ function renderLifecycleHook(
   }
 
   // phase === 'mount' — runs after view init so viewChild() signals are populated.
+  //
+  // quick 261207-aqa (Z-1) — each author `$onMount` hook runs OUTSIDE the Angular zone, as a
+  // unit: the setup statements PLUS its paired `onDestroy` registration sit inside ONE
+  // `runOutsideAngular` arrow. Per-hook wrapping keeps setup locals visible to the cleanup and
+  // scopes an early `return` to its own hook (as in the source, where each `$onMount` is its
+  // own closure). Emitter-owned `ngAfterViewInit` lines (keynav, portals) stay outside.
   const setupInvocation = invokeAndExpand(setupCloned, classMembers, collisionRenames);
 
   if (cleanupCloned === null) {
     return {
       kind: 'afterViewInit',
-      code: setupInvocation,
+      // An empty body (a comment-only `$onMount`) has no engine work to keep out of the zone.
+      code: setupInvocation.trim() === '' ? setupInvocation : wrapOutsideAngularText(setupInvocation),
       needsDestroyRefField: false,
     };
   }
@@ -684,7 +707,9 @@ function renderLifecycleHook(
   const cleanupRef = invokeOrPass(cleanupCloned, classMembers, collisionRenames);
   return {
     kind: 'afterViewInit',
-    code: `${setupInvocation}\nthis.__rozieDestroyRef.onDestroy(${cleanupRef});`,
+    code: wrapOutsideAngularText(
+      `${setupInvocation}\nthis.__rozieDestroyRef.onDestroy(${cleanupRef});`,
+    ),
     needsDestroyRefField: true,
   };
 }
@@ -723,8 +748,9 @@ function invokeAndExpand(
     if (t.isBlockStatement(fnBody)) {
       // A body that `return`s early cannot be inlined: the hooks share one
       // method, and the `return` would skip every hook after it. Called as
-      // an IIFE instead.
-      if (blockHasOwnReturn(fnBody)) return `(${genCode(setup)})();`;
+      // an IIFE instead. An ASYNC body is also kept as an IIFE (quick 261207-aqa):
+      // inlining its `await`s into the non-async lifecycle method is invalid TS.
+      if (blockHasOwnReturn(fnBody) || setup.async) return `(${genCode(setup)})();`;
       // Inline the body as a sequence of statements rather than as an
       // IIFE — this keeps the constructor reading naturally.
       const stmts = fnBody.body.map((s) => genCode(s)).join('\n');
@@ -1815,15 +1841,21 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
     // first-run flag read/written INSIDE `untracked(...)` (so it does not join
     // the effect's dependency set); the callback fires only on subsequent
     // changes. `{ immediate: true }` keeps today's eager shape.
+    //
+    // quick 261207-aqa (Z-3) — the user callback also runs OUTSIDE the Angular zone
+    // (`runOutsideAngular`): a watch callback that drives an engine (e.g. `easeTo` on a
+    // `zoom` change) otherwise starts a zone-tracked rAF chain that ticks change detection
+    // on every frame of the animation. The getter keeps tracking in the effect scope, and the
+    // `__rozieWatchInitial_*` guard stays outside the wrapper.
     if (immediate) {
       lifecycleConstructorLines.push(
-        `effect(() => { const __watchVal = (${getterCode})(); untracked(() => (${cbCode})(${callArg})); });`,
+        `effect(() => { const __watchVal = (${getterCode})(); untracked(() => this.__rozieNgZone.runOutsideAngular(() => (${cbCode})(${callArg}))); });`,
       );
     } else {
       const flag = `__rozieWatchInitial_${idx}`;
       fieldLines.push(`private ${flag} = true;`);
       lifecycleConstructorLines.push(
-        `effect(() => { const __watchVal = (${getterCode})(); untracked(() => { if (this.${flag}) { this.${flag} = false; return; } (${cbCode})(${callArg}); }); });`,
+        `effect(() => { const __watchVal = (${getterCode})(); untracked(() => { if (this.${flag}) { this.${flag} = false; return; } this.__rozieNgZone.runOutsideAngular(() => (${cbCode})(${callArg})); }); });`,
       );
     }
   }

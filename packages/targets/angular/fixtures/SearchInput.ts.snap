@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, Renderer2, ViewEncapsulation, afterRenderEffect, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runtime-angular';
 
@@ -30,6 +30,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   `],
 })
 export class SearchInput {
+  private __rozieNgZone = inject(NgZone);
   placeholder: import('@angular/core').InputSignal<string> = input<string>('Search…');
   minLength: import('@angular/core').InputSignal<number> = input<number>(2);
   autofocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
@@ -40,23 +41,25 @@ export class SearchInput {
   private __rozieDestroyRef = inject(DestroyRef);
 
   ngAfterViewInit() {
-    if (this.autofocus()) this.inputEl()?.nativeElement?.focus();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      if (this.autofocus()) this.inputEl()?.nativeElement?.focus();
 
-    // Returning a function from $onMount registers a teardown — equivalent to
-    // a separate $onUnmount, useful when setup and teardown logic belong together.
-    this.__rozieDestroyRef.onDestroy(() => {
-      // e.g., abort an in-flight request initialized in this hook
+      // Returning a function from $onMount registers a teardown — equivalent to
+      // a separate $onUnmount, useful when setup and teardown logic belong together.
+      this.__rozieDestroyRef.onDestroy(() => {
+        // e.g., abort an in-flight request initialized in this hook
+      });
     });
   }
 
   isValid = computed(() => this.query().length >= this.minLength());
 
   onSearch = () => {
-    if (this.isValid()) this.search.emit(this.query());
+    if (this.isValid()) this.__rozieNgZone.run(() => this.search.emit(this.query()));
   };
   _clear = () => {
     this.query.set('');
-    this.clear.emit();
+    this.__rozieNgZone.run(() => this.clear.emit());
   };
 
   private rozieSpread_0 = viewChild<ElementRef>('rozieSpread_0');

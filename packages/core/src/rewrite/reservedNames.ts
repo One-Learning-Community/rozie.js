@@ -235,6 +235,8 @@ export const ANGULAR_EMITTER_MEMBERS: ReadonlySet<string> = new Set([
   // `const` local scoped to ngAfterViewInit(), which could never collide
   // with an author identifier since it was never in class scope).
   'portals',
+  // quick 261207-aqa — the injected NgZone the zone boundary calls through.
+  '__rozieNgZone',
 ]);
 
 // collision-angular §2e — decorator / DI reserved tokens in class scope. A
@@ -246,7 +248,7 @@ export const ANGULAR_DI_TOKENS: ReadonlySet<string> = new Set([
   'ElementRef', 'signal', 'computed', 'effect', 'input', 'output', 'model',
   'viewChild', 'contentChild', 'inject', 'DestroyRef', 'forwardRef',
   'EventEmitter', 'NgTemplateOutlet', 'NgClass', 'NgStyle', 'FormsModule',
-  'NG_VALUE_ACCESSOR',
+  'NG_VALUE_ACCESSOR', 'NgZone',
 ]);
 
 // ============================================================================

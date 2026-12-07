@@ -23,6 +23,7 @@ import { hasKeyedFillIntake } from '../emit/refineSlotTypes.js';
 import { buildSlotsMerge } from './buildSlotsMerge.js';
 import { collectComponentRefTypes } from './componentRefs.js';
 import { sanitizeEventName } from './sanitizeEventName.js';
+import { zoneRunCall } from './zoneWrap.js';
 
 // CJS interop normalization.
 type GenerateFn = typeof import('@babel/generator').default;
@@ -471,7 +472,9 @@ export function rewriteListenerExpression(
         ),
         rest as Array<t.Expression | t.SpreadElement | t.ArgumentPlaceholder>,
       );
-      path.replaceWith(replacement);
+      // quick 261207-aqa (Z-2) — a `<listeners>` `$emit` re-enters the Angular zone, like a
+      // script `$emit` (see rewriteScript.ts).
+      path.replaceWith(zoneRunCall(replacement));
     },
 
     /**

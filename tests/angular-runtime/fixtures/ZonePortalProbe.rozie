@@ -1,0 +1,31 @@
+<rozie name="ZonePortalProbe">
+
+<!-- quick 261207-aqa — a portal slot rendered from inside an engine-style `$onMount`
+     listener (outside the Angular zone). The consumer's portal template carries a
+     `(click)` handler; it must keep an in-zone listener. -->
+
+<script>
+$onMount(() => {
+  const box = $refs.box
+  let dispose = null
+  const onGo = () => {
+    const node = document.createElement('div')
+    node.className = 'portal-host'
+    box.appendChild(node)
+    dispose = $portals.item(node, { label: 'portal-content' })
+  }
+  box.addEventListener('portal-go', onGo)
+  return () => {
+    box.removeEventListener('portal-go', onGo)
+    if (dispose) dispose()
+  }
+})
+</script>
+
+<template>
+<div class="zone-portal-probe" ref="box">
+  <slot name="item" portal :params="['label']" />
+</div>
+</template>
+
+</rozie>

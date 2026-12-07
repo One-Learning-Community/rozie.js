@@ -133,6 +133,7 @@ import { buildShell } from './emit/shell.js';
 import { cloneScriptProgram } from './rewrite/cloneProgram.js';
 import { collectUserMethodNames, rewriteRozieIdentifiers } from './rewrite/rewriteScript.js';
 import { sanitizeEventName } from './rewrite/sanitizeEventName.js';
+import { ZONE_FIELD, ZONE_FIELD_DECL } from './rewrite/zoneWrap.js';
 import { composeSourceMap } from './sourcemap/compose.js';
 
 /**
@@ -936,6 +937,25 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
     classBody = classBody + '\n\n' + allFieldInjections.join('\n\n');
   }
 
+  // quick 261207-aqa (Z-6) — the zone boundary's injected NgZone. Gated on the FINAL class
+  // text, so every construct that references `__rozieNgZone` (wrapped `$onMount` / `$watch`,
+  // `$emit` and model-write re-entry, portal views, `<listeners>` `$emit`) turns it on and a
+  // component with none of them stays byte-identical (no `NgZone` import, no field). It is
+  // declared FIRST among the class fields so no field initializer (the portal closure is a
+  // class field) can reach a wrapped call before it exists. `NgZone` is the component's OWN
+  // `@angular/core` import (never `@rozie/runtime-angular`): a foreign core copy would be a
+  // different DI token, and prohibition 2 keeps runtime-free components runtime-free.
+  let preambleSectionLines = scriptResult.preambleSectionLines;
+  if (classBody.includes(ZONE_FIELD)) {
+    imports.add('inject');
+    imports.add('NgZone');
+    // `preambleSectionLines` counts field entries + one blank separator + the constructor
+    // header (see emitScript): a first field adds 2 lines when there were none, else 1.
+    const hadFields = scriptResult.preambleSectionLines > 1;
+    preambleSectionLines += hadFields ? 1 : 2;
+    classBody = `${ZONE_FIELD_DECL}\n${hadFields ? '' : '\n'}${classBody}`;
+  }
+
   // 8. Build the .ts shell.
   // Phase 06.1 Plan 01 (DX-04) — anchor MagicString at .rozie source bytes via
   // overwrite() over the <rozie> envelope's byte range. blockOffsets resolution:
@@ -1012,7 +1032,7 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
     rozieSource: opts.source ?? '',
     blockOffsets: resolvedBlockOffsets,
     scriptMap: scriptResult.scriptMap,
-    preambleSectionLines: scriptResult.preambleSectionLines,
+    preambleSectionLines,
     componentImportsBlock,
     userImports: scriptResult.userImports,
   });

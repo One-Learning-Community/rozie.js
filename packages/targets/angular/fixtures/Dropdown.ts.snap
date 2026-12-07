@@ -1,4 +1,4 @@
-import { Component, ContentChild, DestroyRef, ElementRef, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, TemplateRef, ViewEncapsulation, afterRenderEffect, computed, contentChildren, effect, forwardRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieModel } from '@rozie/runtime-angular';
@@ -58,6 +58,7 @@ interface DefaultCtx {
   host: { '(focusout)': '__rozieCvaOnTouched()' },
 })
 export class Dropdown {
+  private __rozieNgZone = inject(NgZone);
   readonly __rozieModelIn_open: import('@angular/core').InputSignal<boolean | undefined> = input<boolean | undefined>(undefined, { alias: 'open' });
   openChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
   open: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_open, this.openChange, false, { signal, computed, untracked });
@@ -113,22 +114,24 @@ export class Dropdown {
         onCleanup(unlisten);
       });
 
-    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
+    effect(() => { const __watchVal = (() => this.open())(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       if (this.open()) this.reposition();
-    })(); }); });
+    })()); }); });
   }
 
   ngAfterViewInit() {
-    // Initial reposition only if the panel is open at mount time.
-    if (this.open()) this.reposition();
+    this.__rozieNgZone.runOutsideAngular(() => {
+      // Initial reposition only if the panel is open at mount time.
+      if (this.open()) this.reposition();
+    });
 
   }
 
   toggle = () => {
-    this.open.set(!this.open()), this.__rozieCvaOnChange(!this.open());
+    this.__rozieNgZone.run(() => (this.open.set(!this.open()), this.__rozieCvaOnChange(!this.open())));
   };
   close = () => {
-    this.open.set(false), this.__rozieCvaOnChange(false);
+    this.__rozieNgZone.run(() => (this.open.set(false), this.__rozieCvaOnChange(false)));
   };
   reposition = () => {
     if (!this.panelEl()?.nativeElement || !this.triggerEl()?.nativeElement) return;

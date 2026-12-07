@@ -55,6 +55,7 @@ import { lowerClassSelectorCall } from './lowerClassSelectorCall.js';
 import { redirectNestedThis } from './redirectNestedThis.js';
 import { sanitizeEventName } from './sanitizeEventName.js';
 import { hasShadowingBinding, isInBindingPosition } from './scopeAwareSkip.js';
+import { zoneRunCall } from './zoneWrap.js';
 
 // CJS interop normalization (Phase 2 D-T-2-01-04 pattern).
 type TraverseFn = typeof import('@babel/traverse').default;
@@ -1289,12 +1290,20 @@ export function rewriteRozieIdentifiers(
         // a SequenceExpression `(setter, onChange)` evaluates both and yields
         // the onChange call's value in expression position (Pitfall 1). The
         // onChange arg is the resolved post-write value, NOT the live signal.
+        // quick 261207-aqa (Z-5) — a script-side model write re-enters the zone: the setter's
+        // `.set()` emits the `<name>Change` OUTPUT (a consumer `[(x)]` / `(xChange)`
+        // listener) and the CVA callback drives Angular forms, so both run inside
+        // `this.__rozieNgZone.run(...)` even when the write comes from outside-zone engine
+        // code. Still a single expression node. `$data` writes are plain signals (no
+        // consumer code) and stay unwrapped.
         if (prop.name === cvaModelProp) {
           const newValue = buildCvaNewValueExpr(prop.name, node.operator, node.right);
-          path.replaceWith(t.sequenceExpression([setterCall, buildCvaOnChangeCall(newValue)]));
+          path.replaceWith(
+            zoneRunCall(t.sequenceExpression([setterCall, buildCvaOnChangeCall(newValue)])),
+          );
           return;
         }
-        path.replaceWith(setterCall);
+        path.replaceWith(zoneRunCall(setterCall));
         return;
       }
     },
@@ -1331,14 +1340,15 @@ export function rewriteRozieIdentifiers(
       // write. Because the parent is an ExpressionStatement (guarded above), we
       // can emit TWO statements: the setter then the onChange. The onChange arg
       // is the resolved new value `this.X() + 1` / `this.X() - 1`.
+      // quick 261207-aqa (Z-5) — the model write (setter + CVA notify) re-enters the zone.
       if (isModel && prop.name === cvaModelProp) {
         const newValue = buildCvaNewValueExpr(prop.name, op, t.numericLiteral(1));
-        const onChangeStmt = t.expressionStatement(buildCvaOnChangeCall(newValue));
-        path.replaceWith(setterCall);
+        const onChangeStmt = t.expressionStatement(zoneRunCall(buildCvaOnChangeCall(newValue)));
+        path.replaceWith(zoneRunCall(setterCall));
         path.parentPath.insertAfter(onChangeStmt);
         return;
       }
-      path.replaceWith(setterCall);
+      path.replaceWith(isModel ? zoneRunCall(setterCall) : setterCall);
     },
 
     MemberExpression(path) {
@@ -1633,7 +1643,11 @@ export function rewriteRozieIdentifiers(
         ),
         restArgs,
       );
-      path.replaceWith(replacement);
+      // quick 261207-aqa (Z-2) — a CLASS-CODE `$emit` re-enters the Angular zone: the
+      // consumer's `(output)` handler must run in the zone even when the `$emit` is fired
+      // from outside-zone engine code (an `$onMount` listener). One expression node, so it
+      // stays valid in arrow bodies, ternaries and sequences.
+      path.replaceWith(zoneRunCall(replacement));
     },
 
     /**

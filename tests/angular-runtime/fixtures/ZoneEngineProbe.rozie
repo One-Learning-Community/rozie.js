@@ -1,0 +1,96 @@
+<rozie name="ZoneEngineProbe">
+
+<!-- quick 261207-aqa — Angular zone-boundary probe. Registers "engine-style" listeners
+     and timers from `$onMount` / `$watch` (the way an engine wrapper does), and records
+     which zone each frame ran in. `$emit`, a model write and a consumer callback are
+     triggered from those listeners, so the host can prove they re-enter the zone. -->
+
+<props>
+{
+  value: { type: Number, default: 0, model: true },
+  watched: { type: Number, default: 0 },
+  cb: { type: Function, default: undefined },
+}
+</props>
+
+<data>
+{
+  count: 0,
+}
+</data>
+
+<script>
+const log = []
+const inZone = () => globalThis.Zone.current.get('isAngularZone') === true
+
+let watchHandler = null
+
+$onMount(() => {
+  const box = $refs.box
+  // An engine frame is PURE engine work: it records its zone and writes no component
+  // state, so any tick it causes is the zone's doing, not a render the template needs.
+  const onFrame = () => {
+    log.push({ kind: 'frame', zone: inZone() })
+  }
+  const onWrite = () => {
+    log.push({ kind: 'write', zone: inZone() })
+    $data.count = $data.count + 1
+  }
+  const onEmit = () => {
+    log.push({ kind: 'emit', zone: inZone() })
+    $emit('frame', 7)
+  }
+  const onModel = () => {
+    log.push({ kind: 'model', zone: inZone() })
+    $model.value = 5
+  }
+  const onCb = () => {
+    log.push({ kind: 'cb', zone: inZone() })
+    if ($props.cb) $props.cb()
+  }
+  const onGo = () => {
+    let n = 0
+    const step = () => {
+      n++
+      log.push({ kind: 'timer', zone: inZone() })
+      if (n < 5) setTimeout(step, 1)
+    }
+    setTimeout(step, 1)
+  }
+  box.addEventListener('engine-frame', onFrame)
+  box.addEventListener('engine-write', onWrite)
+  box.addEventListener('engine-emit', onEmit)
+  box.addEventListener('engine-model', onModel)
+  box.addEventListener('engine-cb', onCb)
+  box.addEventListener('engine-go', onGo)
+  return () => {
+    if (watchHandler) document.removeEventListener('zone-probe-watch', watchHandler)
+    box.removeEventListener('engine-frame', onFrame)
+    box.removeEventListener('engine-write', onWrite)
+    box.removeEventListener('engine-emit', onEmit)
+    box.removeEventListener('engine-model', onModel)
+    box.removeEventListener('engine-cb', onCb)
+    box.removeEventListener('engine-go', onGo)
+  }
+})
+
+$watch(() => $props.watched, () => {
+  if (watchHandler) document.removeEventListener('zone-probe-watch', watchHandler)
+  watchHandler = () => {
+    log.push({ kind: 'watch', zone: inZone() })
+  }
+  document.addEventListener('zone-probe-watch', watchHandler)
+})
+
+const readLog = () => log.slice()
+const clearLog = () => { log.length = 0 }
+$expose({ readLog, clearLog }, { readLog: '() => { kind: string; zone: boolean }[]', clearLog: '() => void' })
+</script>
+
+<template>
+<div class="zone-engine-probe" ref="box">
+  <span class="count">{{ $data.count }}</span>
+</div>
+</template>
+
+</rozie>

@@ -18,8 +18,8 @@ canIncrement = computed(() => this.value() + this.step() <= this.max());
 canDecrement = computed(() => this.value() - this.step() >= this.min());
 
 increment = () => {
-  if (this.canIncrement()) this.value.set(this.value() + this.step());
+  if (this.canIncrement()) this.__rozieNgZone.run(() => this.value.set(this.value() + this.step()));
 };
 decrement = () => {
-  if (this.canDecrement()) this.value.set(this.value() - this.step());
+  if (this.canDecrement()) this.__rozieNgZone.run(() => this.value.set(this.value() - this.step()));
 };

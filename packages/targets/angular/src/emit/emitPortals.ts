@@ -85,6 +85,11 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    const tpl = this.${tplField}();\n` +
     `    const vcr = this._portalAnchor();\n` +
     `    if (!tpl || !vcr) return () => {};\n` +
+    // quick 261207-aqa (Z-4) — the view is created INSIDE the Angular zone. zone.js runs a DOM
+    // listener in the zone it was REGISTERED in, so a portal view created from outside-zone
+    // engine code (an `$onMount` listener) would otherwise register the consumer's template
+    // `(click)` handlers outside the zone and their plain-field mutations would never render.
+    `    return this.__rozieNgZone.run(() => {\n` +
     setAttrLine(slotName, scopeHash) +
     `    const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);\n` +
     `    view.detectChanges();\n` +
@@ -98,6 +103,7 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `      view.destroy();\n` +
     `      this._portalViews.delete(view as EmbeddedViewRef<unknown>);\n` +
     `    };\n` +
+    `    });\n` +
     `  },`
   );
 }
@@ -122,6 +128,9 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    const tpl = this.${tplField}();\n` +
     `    const vcr = this._portalAnchor();\n` +
     `    if (!tpl || !vcr) return { update() {}, dispose() {} };\n` +
+    // quick 261207-aqa (Z-4) — view creation AND every reactive `update` re-enter the zone
+    // (see buildSlotMethod).
+    `    return this.__rozieNgZone.run((): ReactivePortalHandle => {\n` +
     setAttrLine(slotName, scopeHash) +
     `    const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);\n` +
     `    view.detectChanges();\n` +
@@ -133,14 +142,17 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    this._portalViews.add(view as EmbeddedViewRef<unknown>);\n` +
     `    return {\n` +
     `      update: (s: unknown): void => {\n` +
-    `        Object.assign(view.context as object, s as object);\n` +
-    `        view.detectChanges();\n` +
+    `        this.__rozieNgZone.run(() => {\n` +
+    `          Object.assign(view.context as object, s as object);\n` +
+    `          view.detectChanges();\n` +
+    `        });\n` +
     `      },\n` +
     `      dispose: (): void => {\n` +
     `        view.destroy();\n` +
     `        this._portalViews.delete(view as EmbeddedViewRef<unknown>);\n` +
     `      },\n` +
     `    };\n` +
+    `    });\n` +
     `  },`
   );
 }

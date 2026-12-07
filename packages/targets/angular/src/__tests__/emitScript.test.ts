@@ -282,9 +282,12 @@ $watch(() => $props.open, () => { console.log('fired') })
     // 260602-9lw — $watch is now LAZY by default: an explicit class-field
     // first-run flag (`private __rozieWatchInitial_0 = true;`) is checked
     // INSIDE `untracked(...)` and bails on the first effect run.
+    //
+    // quick 261207-aqa (Z-3) — the user callback then runs inside
+    // `this.__rozieNgZone.runOutsideAngular(...)`; the first-run guard stays outside it.
     expect(classBody).toContain('private __rozieWatchInitial_0 = true;');
     expect(classBody).toMatch(
-      /effect\(\(\) => \{ const __watchVal = \([\s\S]+?\)\(\); untracked\(\(\) => \{ if \(this\.__rozieWatchInitial_0\) \{ this\.__rozieWatchInitial_0 = false; return; \} \([\s\S]+?\)\(\); \}\); \}\);/,
+      /effect\(\(\) => \{ const __watchVal = \([\s\S]+?\)\(\); untracked\(\(\) => \{ if \(this\.__rozieWatchInitial_0\) \{ this\.__rozieWatchInitial_0 = false; return; \} this\.__rozieNgZone\.runOutsideAngular\(\(\) => \([\s\S]+?\)\(\)\); \}\); \}\);/,
     );
     expect(imports.has('effect')).toBe(true);
     expect(imports.has('untracked')).toBe(true);
@@ -310,7 +313,7 @@ $watch(() => $props.open, (v) => { console.log('fired', v) })
     // the first effect run before invoking the callback with __watchVal.
     expect(classBody).toContain('private __rozieWatchInitial_0 = true;');
     expect(classBody).toMatch(
-      /effect\(\(\) => \{ const __watchVal = \([\s\S]+?\)\(\); untracked\(\(\) => \{ if \(this\.__rozieWatchInitial_0\) \{ this\.__rozieWatchInitial_0 = false; return; \} \([\s\S]+?\)\(__watchVal\); \}\); \}\);/,
+      /effect\(\(\) => \{ const __watchVal = \([\s\S]+?\)\(\); untracked\(\(\) => \{ if \(this\.__rozieWatchInitial_0\) \{ this\.__rozieWatchInitial_0 = false; return; \} this\.__rozieNgZone\.runOutsideAngular\(\(\) => \([\s\S]+?\)\(__watchVal\)\); \}\); \}\);/,
     );
     expect(imports.has('effect')).toBe(true);
     expect(imports.has('untracked')).toBe(true);

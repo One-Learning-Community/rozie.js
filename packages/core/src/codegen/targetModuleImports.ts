@@ -393,6 +393,13 @@ export const ANGULAR_CORE_IMPORTS = [
   'ViewContainerRef',
   'EmbeddedViewRef',
   'contentChild',
+  /**
+   * quick 261207-aqa (Angular zone boundary): `NgZone` — `private __rozieNgZone =
+   * inject(NgZone);`. Engine work from `$onMount` / `$watch` runs in
+   * `runOutsideAngular`; `$emit`, model writes and portal views re-enter with `run`.
+   * Imported from the component's own `@angular/core` (never via the runtime package).
+   */
+  'NgZone',
 ] as const;
 
 /** `import { … } from '@angular/forms'`. */
