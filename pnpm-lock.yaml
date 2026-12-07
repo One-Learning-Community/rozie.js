@@ -2545,7 +2545,7 @@ importers:
   packages/ui/combobox/packages/angular:
     dependencies:
       '@rozie-ui/popover-angular':
-        specifier: ^0.2.0 || ^0.3.0
+        specifier: ^0.2.0 || ^0.3.0 || ^0.4.0
         version: link:../../../popover/packages/angular
       '@rozie/runtime-angular':
         specifier: workspace:^
@@ -2776,7 +2776,7 @@ importers:
   packages/ui/command-palette/packages/angular:
     dependencies:
       '@rozie-ui/combobox-angular':
-        specifier: ^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0
+        specifier: ^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0 || ^0.9.0
         version: link:../../../combobox/packages/angular
       '@rozie/runtime-angular':
         specifier: workspace:^
@@ -3143,7 +3143,7 @@ importers:
   packages/ui/data-table/packages/angular:
     dependencies:
       '@rozie-ui/popover-angular':
-        specifier: ^0.1.0 || ^0.2.0 || ^0.3.0
+        specifier: ^0.1.0 || ^0.2.0 || ^0.3.0 || ^0.4.0
         version: link:../../../popover/packages/angular
       '@rozie/runtime-angular':
         specifier: workspace:^
@@ -5858,7 +5858,7 @@ importers:
   packages/ui/select/packages/angular:
     dependencies:
       '@rozie-ui/popover-angular':
-        specifier: ^0.2.0 || ^0.3.0
+        specifier: ^0.2.0 || ^0.3.0 || ^0.4.0
         version: link:../../../popover/packages/angular
       '@rozie/runtime-angular':
         specifier: workspace:^
