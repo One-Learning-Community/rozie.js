@@ -4,10 +4,10 @@
      listener (outside the Angular zone). The consumer's portal template carries a
      `(click)` handler; it must keep an in-zone listener. -->
 
-<script>
+<script lang="ts">
 $onMount(() => {
-  const box = $refs.box
-  let dispose = null
+  const box = $refs.box!
+  let dispose: (() => void) | null = null
   const onGo = () => {
     const node = document.createElement('div')
     node.className = 'portal-host'

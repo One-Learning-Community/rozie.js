@@ -19,14 +19,16 @@
 }
 </data>
 
-<script>
-const log = []
-const inZone = () => globalThis.Zone.current.get('isAngularZone') === true
+<script lang="ts">
+type LogEntry = { kind: string; zone: boolean }
+const log: LogEntry[] = []
+const inZone = (): boolean =>
+  (globalThis as unknown as { Zone: { current: { get(k: string): unknown } } }).Zone.current.get('isAngularZone') === true
 
-let watchHandler = null
+let watchHandler: (() => void) | null = null
 
 $onMount(() => {
-  const box = $refs.box
+  const box = $refs.box!
   // An engine frame is PURE engine work: it records its zone and writes no component
   // state, so any tick it causes is the zone's doing, not a render the template needs.
   const onFrame = () => {
