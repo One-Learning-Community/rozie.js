@@ -201,6 +201,14 @@ update. Write a signal instead, or wrap the update in `NgZone.run` (or call
 zone and are not affected. This is the same convention other Angular engine
 wrappers follow (ngx-maplibre-gl, AG Grid Angular).
 
+If you mount components yourself (`createApplication()` plus a hand-written
+`ApplicationRef.tick()`), call `tick()` inside `NgZone.run`, as
+`bootstrapApplication` (which bootstraps inside `ngZone.run`) and TestBed's
+`fixture.detectChanges()` (which runs change detection in `NgZone.run` when zone
+change detection is on) already do. A tick outside the zone makes a synchronous
+`$emit`, model write or portal call from a mount hook throw `NG0101`
+(`ApplicationRef.tick` called recursively).
+
 ## Incremental adoption
 
 ### Step 1: Pick the lowest-friction install path
