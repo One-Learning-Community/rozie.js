@@ -3661,9 +3661,17 @@ export function emitScript(
     const requiredOverride = defaultedNonModelProps
       .map((p) => {
         const tsTypeForOverride = renderPropTypeForOverride(p);
-        const widened = t.isNullLiteral(p.defaultValue!)
+        // quick 261207-aqa (item 3): `default: undefined` (Identifier `undefined`) widens
+        // with `| undefined` for the same reason `default: null` widens with `| null` —
+        // the `x: _props.x ?? undefined` merge line yields `T | undefined`, which a bare
+        // required `T` override rejects (TS2322). Internal body type only; the `.d.ts`
+        // / consumer surface is untouched.
+        const dv = p.defaultValue!;
+        const widened = t.isNullLiteral(dv)
           ? `(${tsTypeForOverride}) | null`
-          : tsTypeForOverride;
+          : t.isIdentifier(dv, { name: 'undefined' })
+            ? `(${tsTypeForOverride}) | undefined`
+            : tsTypeForOverride;
         return `${p.name}: ${widened}`;
       })
       .join('; ');
