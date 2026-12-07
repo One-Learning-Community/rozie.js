@@ -373,3 +373,11 @@ The ROZ135 steer (below) is intentionally **narrow**: it flags a *direct* `struc
 | `ROZ136` `CLONE_BAD_ARITY` | error | `$clone` called with anything but exactly one non-spread argument (`$clone()`, `$clone(a, b)`, `$clone(...x)`) — the per-target lowering hard-codes a single argument |
 
 Naming a `<data>` field or `r-for` loop variable `$clone` collides with the reserved sigil (`ROZ202`). See the [Diagnostics reference](/reference/diagnostics) for the full code table.
+
+## Angular: engine work runs outside the zone
+
+An engine that registers DOM listeners, timers or an animation-frame chain from `$onMount` (a map, a chart, a drag library) would, in an Angular app with zone.js, trigger a change-detection pass on every event or frame. On Angular, Rozie runs each `$onMount` hook and each `$watch` callback in `NgZone.runOutsideAngular`, so engine frames add no change-detection passes. A `$data` write from that code still updates the template.
+
+Everything that crosses back to consumer code re-enters the zone: `$emit`, a write to a `model: true` prop, and consumer content rendered through a portal slot. A consumer's `(output)`, `[(x)]`, `[formControl]` and portal-content `(click)` handlers keep updating plain fields. In a zoneless app none of this changes anything.
+
+One edge to know about: a **callback the consumer hands to the engine** (through a function prop or an `options` object) is invoked by the engine from its own events, so it runs where the engine runs, outside the zone. If it changes a plain (non-signal) field and nothing else triggers change detection, the view will not update. Have that callback write a signal, or wrap the update in `NgZone.run` (or call `ChangeDetectorRef.markForCheck()`). Outputs and model writes are not affected.

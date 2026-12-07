@@ -172,6 +172,35 @@ components, hoisted `DestroyRef` cleanup, `$onMount` timing via
 `ngAfterViewInit()`, `<listeners>` wiring via `Renderer2.listen`, and
 pre-bound slot-context closures.
 
+### Zone.js: engine work runs outside the zone
+
+Engine-wrapper components start DOM listeners, timers and animation-frame
+chains from `$onMount` and `$watch`. In a zone.js app each of those events
+would normally trigger a change-detection pass, so a map or chart animating at
+60 fps would tick change detection 60 times a second. The compiler runs each
+`$onMount` hook (setup plus its paired cleanup registration) and each `$watch`
+callback inside `NgZone.runOutsideAngular`, so engine frames add no ticks. A
+`$data` write from that code still updates the template.
+
+Everything that crosses back into consumer code re-enters the zone with
+`NgZone.run`: `$emit` (so a consumer `(output)` handler that changes a plain
+field re-renders), a write to a `model: true` prop (the `<name>Change` output
+and the form `ControlValueAccessor` callback, so `[(x)]` and `[formControl]`
+keep working), and consumer content rendered through a portal slot (so its
+`(click)` handlers stay in the zone). In a zoneless app `NgZone` is
+`NoopNgZone` and both calls are pass-throughs. `NgZone` is injected from your
+own `@angular/core`; no runtime helper is involved, and a component that uses
+none of this emits no `NgZone` at all.
+
+**One edge:** a callback you pass to a Rozie component through a function prop
+or an `options` object, and that the engine calls from its own events, now runs
+outside the zone: it runs wherever the engine runs. If it changes a plain
+(non-signal) field and nothing else triggers change detection, the view will not
+update. Write a signal instead, or wrap the update in `NgZone.run` (or call
+`ChangeDetectorRef.markForCheck()`). Outputs and model writes still re-enter the
+zone and are not affected. This is the same convention other Angular engine
+wrappers follow (ngx-maplibre-gl, AG Grid Angular).
+
 ## Incremental adoption
 
 ### Step 1: Pick the lowest-friction install path
@@ -237,6 +266,10 @@ component that works on its own — the same zero-lock-in exit
 - Strict-templates clean (validated under `ngc --strictTemplates` for the
   reference + engine-wrapper examples)
 - ChangeDetection: signal-driven, no zone.js round-trips for state updates
+- Zone.js: `$onMount` / `$watch` engine work runs in `NgZone.runOutsideAngular`;
+  `$emit`, model writes and portal content re-enter with `NgZone.run`; zoneless
+  apps are a pass-through (see [Zone.js: engine work runs outside the
+  zone](#zone-js-engine-work-runs-outside-the-zone))
 
 ### Documented edges
 
