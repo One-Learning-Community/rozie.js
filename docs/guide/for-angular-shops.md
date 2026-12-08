@@ -201,6 +201,13 @@ update. Write a signal instead, or wrap the update in `NgZone.run` (or call
 zone and are not affected. This is the same convention other Angular engine
 wrappers follow (ngx-maplibre-gl, AG Grid Angular).
 
+A plain script `let` is not reactive on any of the six targets, so a view that must follow a value
+needs `<data>` (`$data.x`), not a plain variable. Angular used to look different: any in-zone task
+re-rendered a plain `let` by accident. Engine work from `$onMount` / `$watch` now runs outside the
+zone, so that accident is gone; the compiler warns (`ROZ162`) when a template reads a plain `let`
+that is written from a hook, `$watch`, listener or closure. See
+[A plain `let` is not reactive](/guide/reactivity#a-plain-let-is-not-reactive-use-data-roz162).
+
 If you mount components yourself (`createApplication()` plus a hand-written
 `ApplicationRef.tick()`), call `tick()` inside `NgZone.run`, as
 `bootstrapApplication` (which bootstraps inside `ngZone.run`) and TestBed's

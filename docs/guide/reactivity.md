@@ -193,6 +193,33 @@ Because the expansion is a pure core AST transform, a `.rozie` file with no `$me
 
 Reach for `$memo` when a plain-function derivation is expensive (an O(N) filter/map over a large list, called from a hot path like windowed scrolling or keyboard navigation) and the inputs it depends on don't change every call. For a cheap derivation, the plain-function form above is simpler and the memoization overhead isn't worth it.
 
+## A plain `let` is not reactive — use `<data>` (ROZ162)
+
+Reactive state lives in `<data>` and is read and written as `$data.x`. A plain top-level `let` in `<script>` is **just a variable**: on **all six targets** writing it does **not** re-render the view. React keeps it in a `useRef`; Vue, Svelte, Solid, Lit and Angular keep a plain variable or class field. If the template should update when the value changes, it belongs in `<data>`.
+
+```rozie
+<data>{ msg: 'a' }</data>
+
+<script>
+// ❌ A plain let: the template shows 'a' forever on every target.
+let plain = 'a'
+$onMount(() => {
+  setTimeout(() => { plain = 'b' }, 1000)   // ROZ162: the view does not update
+})
+
+// ✅ Reactive state: the template updates on all six targets.
+$onMount(() => {
+  setTimeout(() => { $data.msg = 'b' }, 1000)
+})
+</script>
+```
+
+Keep a plain `let` for values the template never reads: an engine handle (`let engine = null`), a flag, a cache, a timer id. Those are exactly what a plain variable is for, and the compiler stays quiet about them.
+
+The `ROZ162` warning fires when **all** of these hold: the variable is a top-level `let`; the template **reads** it in a render position (an interpolation, a `:binding`, `r-if` / `r-show` / `r-text` / `r-html`, an `r-for` iterable), directly or through helper functions it calls; and it is **written from inside a function** (a lifecycle hook, a `$watch` callback, a `<listeners>` handler, a helper or any nested closure). It stays silent when the template never reads the variable, when the only writes are in synchronous top-level setup, when the template only reads it in an event handler, and when the read goes through a helper that also reads reactive state (the `let` is then a handle the helper consults, and the reactive state drives the re-render).
+
+Angular used to look like an exception: under zone.js any task running in the zone (a timer, a listener) triggered a change-detection pass, so a plain `let` written from one happened to re-render. Engine work started from `$onMount` and `$watch` now runs outside the zone ([details](/guide/for-angular-shops#zone-js-engine-work-runs-outside-the-zone)), so that accident is gone, and Angular behaves like the other five targets.
+
 ## `$watch(() => getter, cb)` — react to value transitions
 
 `$watch` is the primitive for "do something whenever this value changes." The getter is what the watcher subscribes to; the callback runs whenever a reactive read inside the getter flips:
