@@ -166,7 +166,7 @@ async function focusBodyCell(page: Page, row: number, col: number): Promise<void
 //   FilterNumberRange drives the columnFilters model.
 // ═══════════════════════════════════════════════════════════════════════════════════
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-dropins filter [${target}]: FilterText type+Enter narrows / Escape clears; FilterSelect picks category; FilterNumberRange best-effort`, async ({
+  runnerFor(target)(`data-table-dropins filter [${target}]: FilterText type+Enter narrows / Escape clears; FilterSelect picks category; FilterNumberRange narrows`, async ({
     page,
   }) => {
     await page.goto(`/?example=DataTableFilterDropins&target=${target}`);
@@ -206,23 +206,22 @@ for (const target of TARGETS) {
     await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(5);
     await expect.poll(async () => categoryFilter.inputValue(), { timeout: 10_000 }).toBe('');
 
-    // ── FilterNumberRange (price): BEST-EFFORT / non-gating. Setting the max bound to 50
-    //    and firing change should drop the rows priced above 50 (Beta=90, Epsilon=70 → 3
-    //    remain). Native number-input coercion + the inNumberRange filterFn can be
-    //    environment-flaky, so this is wrapped + non-gating — the text + select assertions
-    //    above are the hard gate. (FilterNumberRange compile-correctness is proven ×6.)
-    try {
-      const priceMax = filterTable.locator('input.rdt-col-filter[aria-label="Price max"]');
-      if (await priceMax.count()) {
-        await priceMax.fill('50');
-        await priceMax.dispatchEvent('change');
-        await expect
-          .poll(async () => bodyRows.count(), { timeout: 5_000 })
-          .toBeLessThanOrEqual(5);
-      }
-    } catch {
-      // best-effort: FilterNumberRange is covered at the compile/manual level.
-    }
+    // ── FilterNumberRange (price) — T-3: asserted exactly on every target (this used to be a
+    //    try/catch around a `<= 5` check that could not fail). Prices: Alpha 30, Beta 90,
+    //    Gamma 10, Delta 50, Epsilon 70.
+    const priceMin = filterTable.locator('input.rdt-col-filter[aria-label="Price min"]');
+    const priceMax = filterTable.locator('input.rdt-col-filter[aria-label="Price max"]');
+    await priceMin.fill('40');
+    await priceMin.blur();
+    // min 40 -> Beta, Delta, Epsilon.
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(3);
+    await priceMin.fill('');
+    await priceMin.blur();
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(5);
+    await priceMax.fill('50');
+    await priceMax.press('Enter');
+    // max 50 -> Alpha, Gamma, Delta.
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(3);
   });
 }
 
@@ -572,6 +571,36 @@ for (const target of TARGETS) {
     await expect
       .poll(async () => `${await priceInputs.nth(0).inputValue()}..${await priceInputs.nth(1).inputValue()}`, { timeout: 10_000 })
       .toBe('..');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// C-06 — FilterNumberRange keeps the bound the user did not touch. Both inputs shared one
+// "touched" latch, so with [20, 60] applied from outside, editing only the min made the max
+// read its empty local draft and the blur applied [min, undefined]: the max bound was lost.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins filter [${target}]: C-06 clearing the range min keeps the max applied`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableFilterDropins&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const filterTable = mount.getByTestId('filter-table');
+    await expect(filterTable.locator('table')).toBeVisible({ timeout: 15_000 });
+    const bodyRows = filterTable.locator('tbody tr');
+    await expect.poll(async () => bodyRows.count(), { timeout: 15_000 }).toBe(5);
+
+    // [20, 60] from outside -> Alpha (30) and Delta (50).
+    await page.getByTestId('set-price-filter').click();
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(2);
+    const priceMin = filterTable.locator('input.rdt-col-filter[aria-label="Price min"]');
+    await expect.poll(async () => priceMin.inputValue(), { timeout: 10_000 }).toBe('20');
+    await priceMin.fill('');
+    await priceMin.blur();
+    // max 60 still applies -> Alpha (30), Gamma (10), Delta (50).
+    await expect(page.getByTestId('filters-readout')).toHaveText('[{"id":"price","value":[null,60]}]');
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(3);
   });
 }
 

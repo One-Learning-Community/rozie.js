@@ -17,7 +17,7 @@ interface Props {
    */
   value?: (unknown) | null;
   /**
-   * `(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.
+   * `(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.
    */
   setFilter?: ((...args: any[]) => any) | null;
   /**
@@ -63,12 +63,19 @@ const onInput = (e: any) => {
   touched = true;
 };
 // setFilter is a Function prop (default null) — guard before calling.
+// C-07: apply only a real change. Blur used to re-apply the unchanged text every time, which
+// fired column-search-change with an equal payload and sent a paginated table back to page 1
+// (and released a held view) when the user had only clicked into the box and out again.
+const appliedText = () => value != null ? String(value) : '';
 const applyFilter = () => {
-  setFilter && setFilter(columnId, draftValue());
+  const next = draftValue();
+  if (next === appliedText()) return;
+  setFilter && setFilter(columnId, next);
 };
 const clearFilter = () => {
   draft = '';
   touched = false;
+  if (appliedText() === '') return;
   setFilter && setFilter(columnId, '');
 };
 const onKeydown = (e: any) => {

@@ -2,6 +2,7 @@ import { Component, NgZone, ViewEncapsulation, effect, inject, input, signal, un
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
 import { createLabelsResolver } from './helpers/labels';
+import { parseNumberDraft } from './helpers/numberDraft';
 
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
 // prop and each key on every call, so an in-place change to a reactive object shows up.
@@ -59,12 +60,14 @@ export class FilterNumberRange {
   labels: import('@angular/core').InputSignal<FilterNumberRangeLabels | null> = input<FilterNumberRangeLabels | null>(null);
   minDraft = signal('');
   maxDraft = signal('');
-  touched = signal(false);
+  minTouched = signal(false);
+  maxTouched = signal(false);
   private __rozieWatchInitial_0 = true;
 
   constructor() {
     effect(() => { const __watchVal = (() => Array.isArray(this.value()) ? String(this.value()[0]) + '\u0000' + String(this.value()[1]) : '')(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
-      this.touched.set(false);
+      this.minTouched.set(false);
+      this.maxTouched.set(false);
     })()); }); });
   }
 
@@ -89,8 +92,12 @@ export class FilterNumberRange {
   // is a joined STRING rather than an array — an array-returning watch getter is compared by
   // identity on Lit, so a fresh array every read means it can never report "unchanged" (measured:
   // the range half of the C-08 case stayed red on lit alone with an array key).
-  minDraftValue = () => this.touched() ? this.minDraft() : Array.isArray(this.value()) && this.value()[0] != null ? String(this.value()[0]) : '';
-  maxDraftValue = () => this.touched() ? this.maxDraft() : Array.isArray(this.value()) && this.value()[1] != null ? String(this.value()[1]) : '';
+  // C-06: each side reads its OWN latch. One shared `touched` made the side the user had not
+  // typed in read its stale local draft ('' on a fresh mount), so with [20, 60] applied, typing a
+  // new max and leaving applied [undefined, max] and the min bound was lost.
+  appliedSide = (i: any) => Array.isArray(this.value()) && this.value()[i] != null ? String(this.value()[i]) : '';
+  minDraftValue = () => this.minTouched() ? this.minDraft() : this.appliedSide(0);
+  maxDraftValue = () => this.maxTouched() ? this.maxDraft() : this.appliedSide(1);
   // Untyped handler params neutralize to `any` (the global-filter idiom).
   // C-01 — the range used to commit from `@change`, which is NOT the same event across
   // targets for a text/number input: React maps `onChange` onto the native `input`
@@ -106,11 +113,11 @@ export class FilterNumberRange {
   // tick. That combination is target-independent rather than a React special case.
   onMinInput = (e: any) => {
     this.minDraft.set(e && e.target ? e.target.value : '');
-    this.touched.set(true);
+    this.minTouched.set(true);
   };
   onMaxInput = (e: any) => {
     this.maxDraft.set(e && e.target ? e.target.value : '');
-    this.touched.set(true);
+    this.maxTouched.set(true);
   };
   // Commit the range on Enter or blur — the same commit-on-commit contract FilterText
   // uses, NOT per keystroke. Both read the drafts in a tick where nothing has just
@@ -132,11 +139,26 @@ export class FilterNumberRange {
   // Takes both drafts as ARGUMENTS — never re-reads $data — so it is correct on all six
   // targets regardless of when in the tick it runs. Callers that have just written a
   // draft pass the value they wrote.
+  // The same number parser the number editors use: '' (and text that is not a number) is an
+  // open bound.
+  boundOf = (draft: any) => {
+    const parsed = parseNumberDraft(draft);
+    return parsed.ok && parsed.value != null ? parsed.value : undefined;
+  };
+  // C-07: an apply that would not change the filter does nothing. Blur used to re-apply the same
+  // range every time, which fired column-search-change with an equal payload and sent a paginated
+  // table back to page 1 (and released a held view) when the user had only clicked into the input.
+  sameBound = (a: any, b: any) => a == null && b == null || a === b;
   applyRange = (minDraft: any, maxDraft: any) => {
+    const __value = this.value();
     const __setFilter = this.setFilter();
     const __columnId = this.columnId();
-    const minNum = minDraft === '' ? undefined : Number(minDraft);
-    const maxNum = maxDraft === '' ? undefined : Number(maxDraft);
+    const minNum = this.boundOf(minDraft);
+    const maxNum = this.boundOf(maxDraft);
+    const cur = Array.isArray(__value) ? __value : null;
+    const curMin = cur && cur[0] != null && cur[0] !== '' ? Number(cur[0]) : undefined;
+    const curMax = cur && cur[1] != null && cur[1] !== '' ? Number(cur[1]) : undefined;
+    if (this.sameBound(minNum, curMin) && this.sameBound(maxNum, curMax)) return;
     if (minNum === undefined && maxNum === undefined) {
       __setFilter && __setFilter(__columnId, '');
     } else {

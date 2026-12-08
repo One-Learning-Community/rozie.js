@@ -40,3 +40,43 @@ for (const target of TARGETS) {
     expect(await searchCount.textContent()).toBe('1');
   });
 }
+
+// 0.10.x patch — V-NEW-1: the built-in filter box on a numeric column matches the typed text
+// against the displayed value (string contains). n = 1..30: `12` matches exactly the row 12.
+// Before the fix table-core's auto rule (inNumberRange) read `12` as the range [1, 2].
+// C-07: focusing a filter drop-in and leaving it without a change applies nothing — no
+// column-search-change and the page stays where it was.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-filter-events [${target}]: V-NEW-1 typing 12 in a numeric column's filter box matches the text`, async ({ page }) => {
+    await page.goto(`/?example=DataTableFilterEvents&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const table = page.getByTestId('num-table');
+    const bodyRows = table.locator('tbody tr');
+    await expect.poll(async () => bodyRows.count(), { timeout: 15_000 }).toBe(10);
+    await table.locator('input.rdt-col-filter').fill('12');
+    await expect.poll(async () => (await table.locator('tbody td').allTextContents()).map((t) => t.trim()), { timeout: 10_000 })
+      .toEqual(['12']);
+  });
+
+  runnerFor(target)(`data-table-filter-events [${target}]: C-07 leaving a filter drop-in unchanged applies nothing and keeps the page`, async ({ page }) => {
+    await page.goto(`/?example=DataTableFilterEvents&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const table = page.getByTestId('dropin-table');
+    await expect(table.locator('tbody tr').first()).toBeVisible({ timeout: 15_000 });
+    const next = table.getByRole('button', { name: 'Next' });
+    await next.click();
+    await expect(page.getByTestId('dropin-page')).toHaveText('2');
+    await next.click();
+    await expect(page.getByTestId('dropin-page')).toHaveText('3');
+    // Into the FilterText box, over to the range's min box, then out to the heading.
+    await table.locator('input.rdt-col-filter[aria-label="Label"]').click();
+    await table.locator('input.rdt-col-filter[aria-label="N min"]').click();
+    await page.getByTestId('dropin-heading').click();
+    // A later render to sync on: one more page forward.
+    await next.click();
+    await expect(page.getByTestId('dropin-page')).toHaveText('4');
+    expect(await page.getByTestId('dropin-column-count').textContent()).toBe('0');
+  });
+}

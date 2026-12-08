@@ -344,3 +344,34 @@ describe('ruleSwapIsViewChange (C12: only a rule in use is a view change)', () =
     expect(ruleSwapIsViewChange(parts('', '', f1), parts('', '', (a: any, b: any) => b - a), 'a', sorted)).toBe(true);
   });
 });
+
+// V-NEW-1 / C-05: a numeric column with no filterFn resolves to table-core's 'auto' rule, which
+// picks inNumberRange. A text filter value ('12' from the built-in filter box or FilterSelect)
+// must match the displayed value as text, and a bare number must not throw.
+describe('auto filter on a numeric column (V-NEW-1)', () => {
+  const numData = [{ n: 12 }, { n: 120 }, { n: 312 }, { n: 5 }, { n: 1 }, { n: 2 }]
+  const numIds = (value: unknown) => {
+    const table: any = constructTable({
+      features: buildTableFeatures({ filtered: createFilteredRowModel(), sorted: createSortedRowModel() }),
+      data: numData,
+      columns: [{ id: 'n', accessorKey: 'n', ...columnRuleKeys({}, 'n') }],
+      state: { columnFilters: [{ id: 'n', value }] },
+      renderFallbackValue: null,
+    } as any)
+    return table.getFilteredRowModel().rows.map((r: any) => r.original.n)
+  }
+
+  it("the string '12' matches 12, 120 and 312, not 5 (or 1 and 2)", () => {
+    expect(numIds('12')).toEqual([12, 120, 312])
+  })
+
+  it('a bare number does not throw', () => {
+    expect(() => numIds(12)).not.toThrow()
+    expect(numIds(12)).toEqual([12, 120, 312])
+  })
+
+  it('an array value is still a number range', () => {
+    expect(numIds([5, 120])).toEqual([12, 120, 5])
+    expect(numIds([10, null])).toEqual([12, 120, 312])
+  })
+})

@@ -22,7 +22,7 @@ export default class FilterText extends SignalWatcher(LitElement) {
    */
   @property({ type: Object }) value: unknown = null;
   /**
-   * `(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.
+   * `(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.
    */
   @property({ type: Function, attribute: 'set-filter' }) setFilter: ((...args: any[]) => any) | null = null;
   /**
@@ -87,13 +87,21 @@ private __rozieFirstUpdateDone = false;
 };
 
   // setFilter is a Function prop (default null) — guard before calling.
+  // C-07: apply only a real change. Blur used to re-apply the unchanged text every time, which
+  // fired column-search-change with an equal payload and sent a paginated table back to page 1
+  // (and released a held view) when the user had only clicked into the box and out again.
+  appliedText = () => this.value != null ? String(this.value) : '';
+
   applyFilter = () => {
-  this.setFilter && this.setFilter(this.columnId, this.draftValue());
+  const next = this.draftValue();
+  if (next === this.appliedText()) return;
+  this.setFilter && this.setFilter(this.columnId, next);
 };
 
   clearFilter = () => {
   this._draft.value = '';
   this._touched.value = false;
+  if (this.appliedText() === '') return;
   this.setFilter && this.setFilter(this.columnId, '');
 };
 

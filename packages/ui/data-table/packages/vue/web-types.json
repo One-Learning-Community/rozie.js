@@ -1351,7 +1351,7 @@
             },
             {
               "name": "set-filter",
-              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.",
+              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
                 "function"

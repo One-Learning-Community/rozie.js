@@ -35,7 +35,7 @@ For checkbox lists / range sliders built on a column's cross-filtered distinct v
 
 ## Custom filter and sort rules {#custom-filter-and-sort-rules}
 
-By default each column filters and sorts with table-core's `'auto'` rule, which picks a rule from the column's value type. Set `filterFn` and/or `sortingFn` on a `<Column>` (or on a `:columns` config entry) to choose the rule yourself. Each takes either a built-in name or a function.
+By default each column filters and sorts with table-core's `'auto'` rule, which picks a rule from the column's value type. On a numeric column the default filter treats a `[min, max]` array as a number range and any other value as text to find in the displayed value, so typing `12` in the filter box matches 12, 112 and 120. Set `filterFn` and/or `sortingFn` on a `<Column>` (or on a `:columns` config entry) to choose the rule yourself. Each takes either a built-in name or a function.
 
 **Built-in names.** Filters: `includesString`, `includesStringSensitive`, `equalsString`, `equalsStringSensitive`, `startsWith`, `endsWith`, `arrIncludes`, `arrIncludesAll`, `arrIncludesSome`, `arrHas`, `equals`, `weakEquals`, `empty`, `notEmpty`, `inNumberRange`, `inDateRange`, `between`, `betweenInclusive`. Sorting: `alphanumeric`, `alphanumericCaseSensitive`, `text`, `textCaseSensitive`, `datetime`, `basic`. An unknown name falls back to `'auto'` and logs one console warning for that column and name.
 

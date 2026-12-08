@@ -28,7 +28,7 @@ export class FilterText {
    */
   value: import('@angular/core').InputSignal<unknown | null> = input<unknown | null>(null);
   /**
-   * `(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.
+   * `(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.
    */
   setFilter: import('@angular/core').InputSignal<((...args: any[]) => any) | null> = input<((...args: any[]) => any) | null>(null);
   /**
@@ -71,14 +71,21 @@ export class FilterText {
     this.touched.set(true);
   };
   // setFilter is a Function prop (default null) — guard before calling.
+  // C-07: apply only a real change. Blur used to re-apply the unchanged text every time, which
+  // fired column-search-change with an equal payload and sent a paginated table back to page 1
+  // (and released a held view) when the user had only clicked into the box and out again.
+  appliedText = () => this.value() != null ? String(this.value()) : '';
   applyFilter = () => {
     const __setFilter = this.setFilter();
-    __setFilter && __setFilter(this.columnId(), this.draftValue());
+    const next = this.draftValue();
+    if (next === this.appliedText()) return;
+    __setFilter && __setFilter(this.columnId(), next);
   };
   clearFilter = () => {
     const __setFilter = this.setFilter();
     this.draft.set('');
     this.touched.set(false);
+    if (this.appliedText() === '') return;
     __setFilter && __setFilter(this.columnId(), '');
   };
   onKeydown = (e: any) => {

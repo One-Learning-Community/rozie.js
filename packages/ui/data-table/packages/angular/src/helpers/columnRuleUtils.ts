@@ -118,3 +118,25 @@ export const columnRuleKeys = (
   if (s !== undefined) out.sortFn = s
   return out
 }
+
+// V-NEW-1 / C-05: table-core's 'auto' rule gives a column whose values are numbers the
+// `inNumberRange` filter, which DESTRUCTURES its filter value as [min, max]. The built-in filter
+// box and FilterSelect hand it a string, so typing `12` filtered to 1 <= n <= 2 and `5` to n >= 5;
+// a bound bare number (`{ id: 'qty', value: 5 }`) threw "val is not iterable" inside the row model.
+// `textOrNumberRange(inNumberRange)` is the registry entry DataTable uses for that name: an ARRAY
+// value is the original number range, unchanged; any other value matches the cell's displayed
+// text (String(value), case-insensitive contains), the same rule a string column gets.
+export const textOrNumberRange = (inNumberRange: any): any => {
+  const base = inNumberRange
+  const fn: any = (row: any, columnId: string, filterValue: any, addMeta?: any) => {
+    if (Array.isArray(filterValue)) return base(row, columnId, filterValue, addMeta)
+    const v = row.getValue(columnId)
+    if (v == null) return false
+    return String(v).toLowerCase().includes(filterValue)
+  }
+  fn.resolveFilterValue = (val: any) =>
+    Array.isArray(val) ? base.resolveFilterValue(val) : String(val).trim().toLowerCase()
+  fn.autoRemove = (val: any) =>
+    Array.isArray(val) ? base.autoRemove(val) : val == null || String(val).trim() === ''
+  return fn
+}

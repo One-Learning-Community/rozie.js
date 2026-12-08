@@ -2,6 +2,7 @@ import type { JSX } from 'solid-js';
 import { createEffect, createSignal, mergeProps, on, splitProps, untrack } from 'solid-js';
 import { rozieAttr } from '@rozie/runtime-solid';
 import { createLabelsResolver } from './helpers/labels';
+import { parseNumberDraft } from './helpers/numberDraft';
 
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
 // prop and each key on every call, so an in-place change to a reactive object shows up.
@@ -48,9 +49,11 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
 
   const [minDraft, setMinDraft] = createSignal('');
   const [maxDraft, setMaxDraft] = createSignal('');
-  const [touched, setTouched] = createSignal(false);
+  const [minTouched, setMinTouched] = createSignal(false);
+  const [maxTouched, setMaxTouched] = createSignal(false);
   createEffect(on(() => (() => Array.isArray(local.value) ? String(local.value[0]) + '\u0000' + String(local.value[1]) : '')(), (v) => untrack(() => (() => {
-    setTouched(false);
+    setMinTouched(false);
+    setMaxTouched(false);
   })()), { defer: true }));
 
   // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
@@ -79,11 +82,17 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
   // is a joined STRING rather than an array — an array-returning watch getter is compared by
   // identity on Lit, so a fresh array every read means it can never report "unchanged" (measured:
   // the range half of the C-08 case stayed red on lit alone with an array key).
+  // C-06: each side reads its OWN latch. One shared `touched` made the side the user had not
+  // typed in read its stale local draft ('' on a fresh mount), so with [20, 60] applied, typing a
+  // new max and leaving applied [undefined, max] and the min bound was lost.
+  function appliedSide(i: any) {
+    return Array.isArray(local.value) && local.value[i] != null ? String(local.value[i]) : '';
+  }
   function minDraftValue() {
-    return touched() ? minDraft() : Array.isArray(local.value) && local.value[0] != null ? String(local.value[0]) : '';
+    return minTouched() ? minDraft() : appliedSide(0);
   }
   function maxDraftValue() {
-    return touched() ? maxDraft() : Array.isArray(local.value) && local.value[1] != null ? String(local.value[1]) : '';
+    return maxTouched() ? maxDraft() : appliedSide(1);
   }
   // Untyped handler params neutralize to `any` (the global-filter idiom).
   // C-01 — the range used to commit from `@change`, which is NOT the same event across
@@ -100,11 +109,11 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
   // tick. That combination is target-independent rather than a React special case.
   function onMinInput(e: any) {
     setMinDraft(e && e.target ? e.target.value : '');
-    setTouched(true);
+    setMinTouched(true);
   }
   function onMaxInput(e: any) {
     setMaxDraft(e && e.target ? e.target.value : '');
-    setTouched(true);
+    setMaxTouched(true);
   }
 
   // Commit the range on Enter or blur — the same commit-on-commit contract FilterText
@@ -133,9 +142,25 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
   // Takes both drafts as ARGUMENTS — never re-reads $data — so it is correct on all six
   // targets regardless of when in the tick it runs. Callers that have just written a
   // draft pass the value they wrote.
+  // The same number parser the number editors use: '' (and text that is not a number) is an
+  // open bound.
+  function boundOf(draft: any) {
+    const parsed = parseNumberDraft(draft);
+    return parsed.ok && parsed.value != null ? parsed.value : undefined;
+  }
+  // C-07: an apply that would not change the filter does nothing. Blur used to re-apply the same
+  // range every time, which fired column-search-change with an equal payload and sent a paginated
+  // table back to page 1 (and released a held view) when the user had only clicked into the input.
+  function sameBound(a: any, b: any) {
+    return a == null && b == null || a === b;
+  }
   function applyRange(minDraft: any, maxDraft: any) {
-    const minNum = minDraft === '' ? undefined : Number(minDraft);
-    const maxNum = maxDraft === '' ? undefined : Number(maxDraft);
+    const minNum = boundOf(minDraft);
+    const maxNum = boundOf(maxDraft);
+    const cur = Array.isArray(local.value) ? local.value : null;
+    const curMin = cur && cur[0] != null && cur[0] !== '' ? Number(cur[0]) : undefined;
+    const curMax = cur && cur[1] != null && cur[1] !== '' ? Number(cur[1]) : undefined;
+    if (sameBound(minNum, curMin) && sameBound(maxNum, curMax)) return;
     if (minNum === undefined && maxNum === undefined) {
       local.setFilter && local.setFilter(local.columnId, '');
     } else {

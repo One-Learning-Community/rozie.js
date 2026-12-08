@@ -16,7 +16,7 @@ interface FilterTextProps {
    */
   value?: (unknown) | null;
   /**
-   * `(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.
+   * `(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.
    */
   setFilter?: ((...args: any[]) => any) | null;
   /**
@@ -64,12 +64,21 @@ export default function FilterText(_props: FilterTextProps): JSX.Element {
   }
 
   // setFilter is a Function prop (default null) — guard before calling.
+  // C-07: apply only a real change. Blur used to re-apply the unchanged text every time, which
+  // fired column-search-change with an equal payload and sent a paginated table back to page 1
+  // (and released a held view) when the user had only clicked into the box and out again.
+  function appliedText() {
+    return local.value != null ? String(local.value) : '';
+  }
   function applyFilter() {
-    local.setFilter && local.setFilter(local.columnId, draftValue());
+    const next = draftValue();
+    if (next === appliedText()) return;
+    local.setFilter && local.setFilter(local.columnId, next);
   }
   function clearFilter() {
     setDraft('');
     setTouched(false);
+    if (appliedText() === '') return;
     local.setFilter && local.setFilter(local.columnId, '');
   }
   function onKeydown(e: any) {
