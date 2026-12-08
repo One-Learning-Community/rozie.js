@@ -10,7 +10,7 @@
  * `?example=&target=` to the matching per-target entry HTML. `pnpm preview`
  * (vite.preview.config.ts) then serves the unified `dist/` on port 4180.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, copyFileSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
@@ -825,8 +825,34 @@ if (targetFilter.length > 0) {
 const SOFT_FAIL_TARGETS = new Set();
 
 const failures = [];
+// Hard (non-soft) sub-build failures. Collected rather than exiting on the
+// spot, so a failure in one parallel sub-build does not orphan its siblings.
+const hardFailures = [];
 
-for (const target of TARGETS) {
+/**
+ * Run one `vite build` with its output buffered, and print the whole log when
+ * it finishes — six builds writing to one terminal at once are unreadable.
+ */
+function runViteBuild(target) {
+  return new Promise((done) => {
+    const child = spawn('pnpm', ['exec', 'vite', 'build', '--config', 'vite.config.ts'], {
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, ROZIE_TARGET: target, FORCE_COLOR: process.env.FORCE_COLOR ?? '1' },
+    });
+    const chunks = [];
+    child.stdout.on('data', (c) => chunks.push(c));
+    child.stderr.on('data', (c) => chunks.push(c));
+    child.on('error', (err) => {
+      chunks.push(Buffer.from(String(err)));
+      done({ status: 1, log: Buffer.concat(chunks) });
+    });
+    child.on('close', (code) => done({ status: code ?? 1, log: Buffer.concat(chunks) }));
+  });
+}
+
+async function buildTarget(target) {
+  const startedAt = Date.now();
   process.stdout.write(`\n[visual-regression] building target: ${target}\n`);
   // Clear THIS target's output before rebuilding it.
   //
@@ -850,15 +876,11 @@ for (const target of TARGETS) {
   // tools/ci-repro/vr.sh, Docker mount IO, and the preview server's startup
   // pre-compression pass, which was compressing 1.67GB to serve ~145MB.
   rmSync(resolve(ROOT, 'dist', target), { recursive: true, force: true });
-  const result = spawnSync(
-    'pnpm',
-    ['exec', 'vite', 'build', '--config', 'vite.config.ts'],
-    {
-      cwd: ROOT,
-      stdio: 'inherit',
-      env: { ...process.env, ROZIE_TARGET: target },
-    },
+  const result = await runViteBuild(target);
+  process.stdout.write(
+    `\n[visual-regression] ---- ${target} build output (${Math.round((Date.now() - startedAt) / 1000)}s) ----\n`,
   );
+  process.stdout.write(result.log);
   // Always clean Angular's cross-tree disk-cache leftovers between targets.
   // Before this hook, the Angular sub-build (which succeeds now per the
   // pnpm.packageExtensions analogjs patch) was leaving `.rozie.ts` and `.ts`
@@ -907,18 +929,48 @@ for (const target of TARGETS) {
           `(known out-of-scope upstream breakage — see deferred-items.md); continuing\n`,
       );
       failures.push(target);
-      continue;
+      return;
     }
     process.stderr.write(
       `\n[visual-regression] sub-build FAILED for target: ${target}\n`,
     );
-    // Clean up cross-tree disk-cache artifacts on failure too — leftover
-    // .rozie.ts files in <repo>/examples/ would break unrelated demos'
-    // typechecks. The user has bigger problems if we got here, but at
-    // least don't leave the workspace in a broken state.
-    cleanupCrossTreeAngularArtifacts();
-    process.exit(result.status ?? 1);
+    hardFailures.push(target);
   }
+}
+
+// Each sub-build is one JavaScript thread, so running them one after another
+// left every other core idle: ~17 min for six targets on an 18-core machine.
+//
+// Angular is the exception and still runs ALONE, after the rest. It writes
+// cross-tree `.rozie.ts` + shim files into `<repo>/examples/` and the package
+// src dirs while it builds, and any other target building at that moment would
+// glob them and fail (see the cleanup note in buildTarget). Running it last
+// also means its leftovers are swept before anything else reads those dirs.
+//
+// `ROZIE_VR_BUILD_CONCURRENCY` caps the parallel phase (default 5 — all of the
+// non-Angular targets). Set it to 1 for the old strictly-sequential behavior.
+const CONCURRENCY = Math.max(1, Number(process.env.ROZIE_VR_BUILD_CONCURRENCY ?? 5) || 1);
+const parallelTargets = TARGETS.filter((t) => t !== 'angular');
+{
+  let next = 0;
+  const worker = async () => {
+    while (next < parallelTargets.length) {
+      await buildTarget(parallelTargets[next++]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, parallelTargets.length) }, worker));
+}
+if (hardFailures.length === 0 && TARGETS.includes('angular')) {
+  await buildTarget('angular');
+}
+if (hardFailures.length > 0) {
+  // Ensure cleanup runs even on hard failure so the working tree stays clean
+  // for the next attempt.
+  cleanupCrossTreeAngularArtifacts();
+  process.stderr.write(
+    `\n[visual-regression] sub-build FAILED for: ${hardFailures.join(', ')}\n`,
+  );
+  process.exit(1);
 }
 
 // Drop the dist-root router. host/index.html redirects ?target= to the matching

@@ -40,7 +40,7 @@
  */
 import cluster from 'node:cluster';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { availableParallelism, cpus } from 'node:os';
 import { dirname, extname, join, normalize, relative, resolve } from 'node:path';
@@ -52,7 +52,12 @@ const gzip = promisify(gzipCb);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..', 'dist');
-const GZ_CACHE = resolve(__dirname, '..', '.preview-gz');
+// Under node_modules/ on purpose: the Rozie plugin walks this package's root for
+// `.rozie` files at every build start and skips `node_modules`. The cache used
+// to live at `<root>/.preview-gz`, was never pruned, and grew to 470k files of
+// stale content-hashed assets — each of the six target builds spent ~30s
+// lstat-ing it.
+const GZ_CACHE = resolve(__dirname, '..', 'node_modules', '.cache', 'rozie-vr-preview-gz');
 const PORT = Number(process.env.VR_PREVIEW_PORT ?? 4180);
 
 /**
@@ -119,12 +124,15 @@ async function walk(dir) {
 }
 
 /**
- * Pre-compress every compressible asset into `.preview-gz/`, mirroring the
+ * Pre-compress every compressible asset into the gzip cache, mirroring the
  * dist/ layout. Runs ONCE in the primary before any worker starts listening, so
  * no request ever pays compression. Cache lives outside dist/ so it cannot
  * pollute build output or be mistaken for an emitted artifact.
  */
 async function precompress() {
+  // Asset names are content-hashed, so every rebuild orphans the previous set.
+  // Start from empty rather than let the cache grow without bound.
+  await rm(GZ_CACHE, { recursive: true, force: true });
   const files = await walk(ROOT);
   let count = 0;
   let rawBytes = 0;
