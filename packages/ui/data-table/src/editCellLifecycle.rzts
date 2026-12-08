@@ -504,6 +504,15 @@ const coerceCellValue = (colId, raw) => {
 const numberDraftRejected = (colId, raw) =>
   typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok
 
+// A paste or fill SOURCE value for a number column. A fill carries the source cell's raw value
+// (B-03), so besides text it can be a boolean, a Date or an object. A number passes, null and ''
+// are a clear (null); text must parse as a number; anything else is rejected — the cell keeps its
+// value and counts as invalid. Before, coercion turned a boolean or object into null and wiped it.
+const numberSourceRejected = (colId, raw) => {
+  if (raw == null || typeof raw === 'number' || editorTypeOf(colId) !== 'number') return false
+  return typeof raw === 'string' ? !parseNumberDraft(raw).ok : true
+}
+
 // G-14 / C-13: remember what an edit was opened on. kind 'cell' carries the column id too (C-13:
 // a column hidden, moved or pinned under an open editor shifts the index it is addressed by, and
 // the commit then wrote the draft into whichever column now sat there).
@@ -785,4 +794,4 @@ const cancelEdit = (skipFocusReturn = false) => {
   if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol)
 }
 
-export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }

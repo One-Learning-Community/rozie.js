@@ -30,8 +30,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *   F2  — a fill-handle drag across number / boolean / Date / object columns keeps each type.
  *   F3  — an UP drag from a two-row source: the painted range is source + filled cells and
  *         the source cells get no commit (B-03, G-16).
+ *   F4  — a fill of an object, a boolean or a Date into a number column leaves the cell
+ *         unchanged and counts it as invalid (it used to write null and wipe the cell).
  *
- * Column indices: 0 label, 1 qty, 2 city, 3 tags, 4 defer, 5 done, 6 n, 7 flag, 8 when, 9 obj.
+ * Column indices: 0 label, 1 qty, 2 city, 3 tags, 4 defer, 5 done, 6 n, 7 flag, 8 when, 9 obj,
+ * 10 m (number editor, no validator).
  * Row 3 is locked (qty only).
  */
 
@@ -45,7 +48,7 @@ function runnerFor(target: Target) {
   return !built || KNOWN_FAILING.has(target) ? test.fixme : test;
 }
 
-interface Row { id: number; label: string; qty: unknown; city: string; tags: unknown; defer: string; done: boolean; locked: boolean; n: unknown; flag: unknown; when: unknown; obj: unknown }
+interface Row { id: number; label: string; qty: unknown; city: string; tags: unknown; defer: string; done: boolean; locked: boolean; n: unknown; flag: unknown; when: unknown; obj: unknown; m: unknown }
 
 /** Shared in-page helper source: finds the grid table, piercing shadow roots. */
 const FIND_GRID = `
@@ -433,5 +436,25 @@ for (const target of TARGETS) {
     await expect.poll(async () => JSON.stringify(await rows(page, 'n')), { timeout: 10_000 }).toBe(JSON.stringify([5, 8, 9, 8, 9, 10]));
     expect(await readout(page, 'commit-count')).toBe('2');
     await expect.poll(async () => rangeCellList(page), { timeout: 5_000 }).toBe('1,6 2,6 3,6 4,6');
+  });
+
+  runnerFor(target)(`data-table-range-fill [${target}]: F4 a fill of an object, boolean or Date into a number column leaves it unchanged`, async ({ page }) => {
+    // Each source is dragged right one column into m (10). A multi-column source tiles, so m
+    // takes the FIRST source column: obj (an object), flag (true), when (a Date).
+    const fills: Array<{ row: number; col: number; keys: string[]; cells: number }> = [
+      { row: 0, col: 9, keys: ['Shift+ArrowRight', 'Shift+ArrowLeft'], cells: 1 },
+      { row: 1, col: 7, keys: ['Shift+ArrowRight', 'Shift+ArrowRight'], cells: 3 },
+      { row: 2, col: 8, keys: ['Shift+ArrowRight'], cells: 2 },
+    ];
+    for (const f of fills) {
+      await gotoFill(page, target);
+      await selectRange(page, f.row, f.col, f.keys, `${f.row},9`, `${f.row},9`, f.cells);
+      await dragFillHandle(page, f.row, 10);
+      await expect
+        .poll(async () => announcement(page), { timeout: 10_000 })
+        .toContain('No cells filled — 1 cells were invalid or read-only');
+      expect(await rows(page, 'm')).toEqual([100, 101, 102, 103, 104, 105]);
+      expect(await readout(page, 'commit-count')).toBe('0');
+    }
   });
 }

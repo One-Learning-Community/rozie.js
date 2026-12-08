@@ -8186,8 +8186,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // Fix round 1: text that is not a number (`1,5`, `abc`) arriving at a number column is
       // REJECTED, like a validator failure: the cell keeps its value and the cell does not count
       // as applied. Before, coercion turned it into null and wiped the cell. An empty string is
-      // still a clear (null).
-      if (numberDraftRejected(colId, t.raw)) continue;
+      // still a clear (null). The same holds for a fill source that is a boolean, Date or object.
+      if (numberSourceRejected(colId, t.raw)) continue;
       const value = coerceCellValue(colId, t.raw);
       // T-51-01: validate the pasted value as plain DATA before any write.
       if (runValidator(colId, value, stagedRow) !== true) continue;
@@ -9405,6 +9405,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // the edit is cancelled — no write, no cell-edit-commit — rather than clearing the cell.
   function numberDraftRejected(colId: any, raw: any) {
     return typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok;
+  }
+
+  // A paste or fill SOURCE value for a number column. A fill carries the source cell's raw value
+  // (B-03), so besides text it can be a boolean, a Date or an object. A number passes, null and ''
+  // are a clear (null); text must parse as a number; anything else is rejected — the cell keeps its
+  // value and counts as invalid. Before, coercion turned a boolean or object into null and wiped it.
+  function numberSourceRejected(colId: any, raw: any) {
+    if (raw == null || typeof raw === 'number' || editorTypeOf(colId) !== 'number') return false;
+    return typeof raw === 'string' ? !parseNumberDraft(raw).ok : true;
   }
 
   // G-14 / C-13: remember what an edit was opened on. kind 'cell' carries the column id too (C-13:

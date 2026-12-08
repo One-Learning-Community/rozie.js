@@ -17,6 +17,14 @@ import { expectRowsMeasured } from '../helpers/data-table-measure';
 
 const DEMOS = ['DataTableBasics', 'DataTableColumns', 'DataTableVirtual'] as const;
 
+/** The full `th` count of each demo, written out: a run stuck at a partial count (some Columns
+ *  registered, some not) holds still too, so "settled" alone cannot tell it from the full count. */
+const EXPECTED_TH: Record<(typeof DEMOS)[number], number> = {
+  DataTableBasics: 11,
+  DataTableColumns: 9,
+  DataTableVirtual: 2,
+};
+
 const url = (example: string, strict: boolean) =>
   `/react/host/entry.react.html?example=${example}&target=react${strict ? '&strict=1' : ''}`;
 
@@ -48,12 +56,13 @@ for (const demo of DEMOS) {
     await page.goto(url(demo, false));
     await expect(page.getByTestId('rozie-mount')).toBeVisible();
     const plain = await settledHeaderCount(page);
+    expect(plain).toBe(EXPECTED_TH[demo]);
 
     await page.goto(url(demo, true));
     await expect(page.getByTestId('rozie-mount')).toBeVisible();
     const th = page.getByTestId('rozie-mount').locator('th');
     await expect.poll(async () => th.count(), { timeout: 15_000 }).toBeGreaterThan(0);
-    await expect.poll(async () => th.count(), { timeout: 15_000 }).toBe(plain);
+    await expect.poll(async () => th.count(), { timeout: 15_000 }).toBe(EXPECTED_TH[demo]);
     await expect
       .poll(async () => page.getByTestId('rozie-mount').locator('tbody td').count(), {
         timeout: 15_000,
