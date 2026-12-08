@@ -530,9 +530,9 @@ for (const target of TARGETS) {
     }
 
     // (d) Fill-drag: a true 1x1 SOURCE at Plum's 'product' cell (row 3) dragged DOWN across
-    // the South group-header row (row 4) writes ONLY the source cell itself — the group row is
-    // SKIPPED. Both candidate outcomes write the SAME VALUE (the fill source's), so
-    // model-readout cannot tell them apart and the discriminator has to be a count.
+    // the South group-header row (row 4) writes nothing — the group row is SKIPPED.
+    // Both candidate outcomes write the SAME VALUE (the fill source's), so model-readout cannot
+    // tell them apart and the discriminator has to be a count.
     //
     // B-08 (260921-tsu) moved which count that is. `commit-count` used to work because an
     // unchanged cell still emitted `cell-edit-commit`, so the self-write showed up as 1 —
@@ -540,7 +540,9 @@ for (const target of TARGETS) {
     // cell emits nothing, so commit-count is 0 whether the group row was written or not, and
     // the case would silently stop discriminating. The aria-live summary is the count that
     // still separates them: it reports APPLIED of TOTAL TARGETS, and a skipped group row is
-    // counted as a target. Group row skipped -> "1 of 2"; group row written -> "2 of 2".
+    // counted as a target. B-03 (0.10.x patch): a fill no longer targets its own source cell, so
+    // the group row is the ONLY target. Group row skipped -> "No cells filled — 1 cells were
+    // invalid or read-only"; group row written -> "1 of 1 cells filled".
     {
       const { mount } = await gotoGroupEditGuard(page, target);
       await focusBodyCellStable(page, 3, PRODUCT_COL);
@@ -549,8 +551,8 @@ for (const target of TARGETS) {
       await fillDragTo(page, 4, PRODUCT_COL); // drag DOWN across the South group-header row
       await expect
         .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
-        .toBe('1 of 2 cells filled');
-      // ...and nothing was committed, because the one cell it DID target already held the value.
+        .toBe('No cells filled — 1 cells were invalid or read-only');
+      // ...and nothing was committed: the source is not a target and the group row was skipped.
       await expect(mount.getByTestId('commit-count')).toHaveText('0', { timeout: 5_000 });
     }
   });

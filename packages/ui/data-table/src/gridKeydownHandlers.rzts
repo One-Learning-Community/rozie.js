@@ -474,6 +474,10 @@ const onGridMouseDown = (e) => {
   // §6: a plain mousedown inside the fill handle is owned by the handle's own pointerdown drag —
   // never begin a range paint from it (the shift path never lands on the 8px handle).
   if (!e.shiftKey && tgt.closest('[data-fill-handle]')) return
+  // B-05: only the primary button selects. A middle or right press used to start a drag-select
+  // (and Shift+right-press moved the range corner); on macOS a right press opens the context menu
+  // and the page never sees its release, so the next pointer movement painted a range.
+  if (e.button != null && e.button !== 0) return
   const cellEl = tgt.closest('[data-grid-cell]')
   if (!cellEl) return
   const rowAttr = cellEl.getAttribute('data-row')

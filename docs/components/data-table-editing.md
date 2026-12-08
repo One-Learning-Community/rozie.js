@@ -75,9 +75,10 @@ commit funnel coerces by the column's `editor` type:
 | `checkbox` | `false` |
 | `custom` | whatever your `#editor` fill passes to `commit(...)`; nothing is coerced |
 
-A `checkbox` column coerces on the way in as well, because every path that writes without
-opening the built-in control — paste, `Cut`, `Delete` over a range, a fill-drag — arrives as a
-plain TSV **string**. `true` / `1` / `yes` / `y` / `on` (any case, any surrounding whitespace)
+A `checkbox` column coerces on the way in as well, because paste, `Cut` and `Delete` over a
+range write without opening the built-in control and arrive as a plain TSV **string**. (A
+fill-drag is different: it copies each source cell's own value, so it writes whatever type the
+source holds.) `true` / `1` / `yes` / `y` / `on` (any case, any surrounding whitespace)
 and a non-zero number commit `true`; everything else, including `''` and unrecognised text,
 commits `false`. That is lossy on purpose: the alternative is letting the literal text
 `"maybe"` land in a field your model declares boolean.

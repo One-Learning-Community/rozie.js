@@ -1,3 +1,5 @@
+import { fillDragCorners } from './helpers/rangeFill'
+
 // Phase 87 87-06 (D-13): per-axis edge-triggered auto-scroll for the fill drag.
 // FILL_EDGE_SCROLL_PX — the pixel distance from the scroll container's edge, on either axis,
 // that engages auto-scroll. 24px: comfortably wider than the fill handle's own hit target but
@@ -36,7 +38,10 @@ const edgeDelta = (clientX, clientY) => {
 const teardownFillDrag = () => {
   if (typeof document !== 'undefined') {
     if (fillDragMove) document.removeEventListener('pointermove', fillDragMove)
-    if (fillDragUp) document.removeEventListener('pointerup', fillDragUp)
+    if (fillDragUp) {
+      document.removeEventListener('pointerup', fillDragUp)
+      document.removeEventListener('pointercancel', fillDragUp)
+    }
   }
   fillDragMove = null
   fillDragUp = null
@@ -110,6 +115,10 @@ const cellIndexFromPoint = (clientX, clientY) => {
 }
 const onFillHandlePointerDown = (e) => {
   if (!e) return
+  // B-05: only the primary button drags the fill handle. A right press (macOS opens the context
+  // menu on press, so its pointerup never reaches the page) used to arm a drag whose NEXT pointerup
+  // anywhere ran a fill.
+  if (e.button != null && e.button !== 0) return
   if (e.preventDefault) e.preventDefault()
   if (e.stopPropagation) e.stopPropagation()
   // #leak: tear down any orphaned PRIOR gesture BEFORE reassigning the module-let handlers. If a
@@ -143,7 +152,15 @@ const onFillHandlePointerDown = (e) => {
     const cell = cellIndexFromPoint(clientX, clientY)
     if (cell && (!lastCell || cell.r !== lastCell.r || cell.c !== lastCell.c)) {
       lastCell = cell
-      setRangeFocus(cell.r, cell.c)
+      // G-16: paint the source box plus the cells the drag reached, with the anchor on the source
+      // corner opposite the drag. `setRangeFocus(cell)` alone kept the source's own anchor, so an
+      // up or left drag painted a rectangle that dropped part of the source.
+      if (sourceBox) {
+        const corners = fillDragCorners(sourceBox, cell)
+        setRangeFocus(corners.focus.r, corners.focus.c, corners.anchor.r, corners.anchor.c)
+      } else {
+        setRangeFocus(cell.r, cell.c)
+      }
     }
   }
   // scrollStep: the single rAF loop (T-87-06-02) — reads the LAST known pointer position each
@@ -187,10 +204,13 @@ const onFillHandlePointerDown = (e) => {
       if (d.dx !== 0 || d.dy !== 0) fillEdgeScrollRaf = requestAnimationFrame(scrollStep)
     }
   }
-  const up = () => {
-    // teardownFillDrag clears fillDragging + removes both listeners + cancels any in-flight
+  // `up` handles pointerup AND pointercancel. B-05: a cancelled gesture (a touch pan taken over by
+  // the browser, a lost pointer) tears down and writes nothing.
+  const up = (ev) => {
+    // teardownFillDrag clears fillDragging + removes the listeners + cancels any in-flight
     // edge-auto-scroll rAF (CR-04 / T-87-06-02 shared path).
     teardownFillDrag()
+    if (ev && ev.type === 'pointercancel') return
     // A plain click on the fill handle (pointerdown+up with NO intervening drag) leaves lastCell
     // at the source box's own origin corner (r1,c1), so fillRange(sourceBox, corner) would
     // recommit the source range onto ITSELF — a no-op write that pollutes undo history and fires
@@ -206,6 +226,7 @@ const onFillHandlePointerDown = (e) => {
   if (typeof document !== 'undefined') {
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', up)
+    document.addEventListener('pointercancel', up)
   }
 }
 

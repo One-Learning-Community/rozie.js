@@ -90,6 +90,8 @@ const extendRange = (dRow, dCol) => {
   const nextRow = clamp(focus.rowIndex + dRow, 0, maxRow)
   const nextCol = clamp(focus.colIndex + dCol, 0, maxCol)
   const nextFocus = { rowIndex: nextRow, colIndex: nextCol }
+  // B-02: the cell that holds focus before this extend (read before the writes below).
+  const focusMoves = nextRow !== $data.activeRow || nextCol !== $data.activeColIndex
   $data.rangeAnchor = anchor
   $data.rangeFocus = nextFocus
   rangeActive = true
@@ -99,7 +101,13 @@ const extendRange = (dRow, dCol) => {
   $data.activeColIndex = nextCol
   // Suppress the focus-move's @focusin clearRange (no shiftKey on a programmatic focus): the
   // settle on the new focus corner is part of THIS range extension, not a fresh navigation.
-  rangeTransition = true
+  // B-02: armed ONLY when focus really moves to another cell. A clamped extend (Shift+Arrow into
+  // the grid edge) re-focuses the cell that already has focus, so no focusin ever consumes the
+  // flag; left armed, it made the NEXT click / Home / PageDown keep the old range, and Delete /
+  // Cut then acted on a range the user had left. Compared with the active cell rather than the
+  // old focus corner: after a drag-select the two differ, and a clamped Shift+Arrow there still
+  // moves focus from the drag's start cell to the corner.
+  if (focusMoves) rangeTransition = true
   focusActiveCell(nextRow, nextCol, false)
   // B18: emit range-change ONLY on an actual change. A clamped no-op (a range already exists
   // and the focus corner did not move — Shift+Arrow into the grid boundary) is not a selection
@@ -132,14 +140,19 @@ const extendRange = (dRow, dCol) => {
 // call site's two-argument `setRangeFocus(row, col)` fails the strict leaf typecheck with
 // TS2554 "Expected 4 arguments, but got 2" on react and solid. Same rule the `focusActiveCell`
 // comment in gridKeydownHandlers records for its own optional params.
+// B-04: an EXPLICIT anchor wins over the stored one. A drag-select and a fill drag know their
+// anchor; reading `$data.rangeAnchor` first meant a drag over an existing range extended the OLD
+// range on React, whose pointermove closure still holds the mousedown render's anchor after the
+// focusin cleared it. Shift+Click passes no anchor and keeps the stored one.
 const setRangeFocus = (rIdx, cIdx, anchorR = null, anchorC = null) => {
   const maxRow = bodyRowCount() - 1
   const maxCol = visibleColCount() - 1
   if (maxRow < 0 || maxCol < 0) return
-  let anchor = $data.rangeAnchor
-  if (!anchor && anchorR != null && anchorC != null) {
+  let anchor = null
+  if (anchorR != null && anchorC != null) {
     anchor = { rowIndex: clamp(Math.trunc(Number(anchorR)) || 0, 0, maxRow), colIndex: clamp(Math.trunc(Number(anchorC)) || 0, 0, maxCol) }
   }
+  if (!anchor) anchor = $data.rangeAnchor
   if (!anchor) anchor = { rowIndex: $data.activeRow, colIndex: $data.activeColIndex }
   const r = clamp(Math.trunc(Number(rIdx)) || 0, 0, maxRow)
   const c = clamp(Math.trunc(Number(cIdx)) || 0, 0, maxCol)

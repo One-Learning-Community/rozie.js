@@ -14,7 +14,7 @@ import { callRowClass } from './helpers/rowClass';
 import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpers/selectAll';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
-import { rangeFillTargets } from './helpers/rangeFill';
+import { rangeFillTargets, fillPlan, fillDragCorners } from './helpers/rangeFill';
 import { getDeep, replaceRowValue, indexOfRowIn, shallowEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
 import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
 import { parseNumberDraft } from './helpers/numberDraft';
@@ -5945,6 +5945,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // §6: a plain mousedown inside the fill handle is owned by the handle's own pointerdown drag —
     // never begin a range paint from it (the shift path never lands on the 8px handle).
     if (!e.shiftKey && tgt.closest('[data-fill-handle]')) return;
+    // B-05: only the primary button selects. A middle or right press used to start a drag-select
+    // (and Shift+right-press moved the range corner); on macOS a right press opens the context menu
+    // and the page never sees its release, so the next pointer movement painted a range.
+    if (e.button != null && e.button !== 0) return;
     const cellEl = tgt.closest('[data-grid-cell]');
     if (!cellEl) return;
     const rowAttr = cellEl.getAttribute('data-row');
@@ -6710,6 +6714,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       rowIndex: nextRow,
       colIndex: nextCol
     };
+    // B-02: the cell that holds focus before this extend (read before the writes below).
+    const focusMoves = nextRow !== activeRow || nextCol !== activeColIndex;
     setRangeAnchor(anchor);
     setRangeFocus(nextFocus);
     rangeActive.current = true;
@@ -6719,7 +6725,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     setActiveColIndex(nextCol);
     // Suppress the focus-move's @focusin clearRange (no shiftKey on a programmatic focus): the
     // settle on the new focus corner is part of THIS range extension, not a fresh navigation.
-    rangeTransition.current = true;
+    // B-02: armed ONLY when focus really moves to another cell. A clamped extend (Shift+Arrow into
+    // the grid edge) re-focuses the cell that already has focus, so no focusin ever consumes the
+    // flag; left armed, it made the NEXT click / Home / PageDown keep the old range, and Delete /
+    // Cut then acted on a range the user had left. Compared with the active cell rather than the
+    // old focus corner: after a drag-select the two differ, and a clamped Shift+Arrow there still
+    // moves focus from the drag's start cell to the corner.
+    if (focusMoves) rangeTransition.current = true;
     focusActiveCell(nextRow, nextCol, false);
     // B18: emit range-change ONLY on an actual change. A clamped no-op (a range already exists
     // and the focus corner did not move — Shift+Arrow into the grid boundary) is not a selection
@@ -6752,17 +6764,22 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // call site's two-argument `setRangeFocus(row, col)` fails the strict leaf typecheck with
   // TS2554 "Expected 4 arguments, but got 2" on react and solid. Same rule the `focusActiveCell`
   // comment in gridKeydownHandlers records for its own optional params.
+  // B-04: an EXPLICIT anchor wins over the stored one. A drag-select and a fill drag know their
+  // anchor; reading `$data.rangeAnchor` first meant a drag over an existing range extended the OLD
+  // range on React, whose pointermove closure still holds the mousedown render's anchor after the
+  // focusin cleared it. Shift+Click passes no anchor and keeps the stored one.
   function setRangeFocus$local(rIdx: any, cIdx: any, anchorR = null, anchorC = null) {
     const maxRow = bodyRowCount() - 1;
     const maxCol = visibleColCount() - 1;
     if (maxRow < 0 || maxCol < 0) return;
-    let anchor = rangeAnchor;
-    if (!anchor && anchorR != null && anchorC != null) {
+    let anchor: any = null;
+    if (anchorR != null && anchorC != null) {
       anchor = {
         rowIndex: clamp(Math.trunc(Number(anchorR)) || 0, 0, maxRow),
         colIndex: clamp(Math.trunc(Number(anchorC)) || 0, 0, maxCol)
       };
     }
+    if (!anchor) anchor = rangeAnchor;
     if (!anchor) anchor = {
       rowIndex: activeRow,
       colIndex: activeColIndex
@@ -7023,7 +7040,27 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // no other signal that the destructive operation they invoked actually happened. `op` is one of
   // 'paste' | 'cut' | 'clear' | 'fill' | 'update' (DataTableCellsChangedOp) and is handed to
   // labels.cellsChanged / labels.noCellsChanged (surface freeze §5); defaults to 'paste'.
+  // applyGridToRange is the grid-shaped front door: it turns the grid into a list of cell writes
+  // (row-major, anchored at the origin) and hands them to applyCellWrites, which owns every rule
+  // below. B-03: the fill handle builds its write list directly (helpers/rangeFill.ts fillPlan) so it
+  // can leave its own source cells out and carry each source's RAW value.
   function applyGridToRange(grid: any, originRow: any, originCol: any, op: any) {
+    const writes = [];
+    for (let gr = 0; gr < grid.length; gr++) {
+      const cols = grid[gr] || [];
+      for (let gc = 0; gc < cols.length; gc++) writes.push({
+        r: originRow + gr,
+        c: originCol + gc,
+        value: cols[gc]
+      });
+    }
+    return applyCellWrites(writes, op);
+  }
+
+  // applyCellWrites(writes, op): the shared write funnel. `writes` is a row-major list of
+  // { r, c, value } addressed by visible body index; a write outside the grid bounds is dropped
+  // without counting (T-51-02).
+  function applyCellWrites(writes: any, op: any) {
     const opName = op || 'paste';
     const maxRow = bodyRowCount() - 1;
     const maxCol = visibleColCount() - 1;
@@ -7048,65 +7085,70 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     const committed = [];
     // Build the fresh data array incrementally so the whole paste is ONE writeData.
     let next = currentData();
-    for (let gr = 0; gr < grid.length; gr++) {
-      const r = originRow + gr;
-      if (r > maxRow) break;
-      // C2 (quick 260906-cvo) — hoisted ONCE per ROW (never per cell): a group-header row's
-      // `original` is table-core's `leafRows[0].original` (a synthetic row), so a write
-      // resolved through it silently lands on an unrelated record. This ONE placement closes
-      // pasteRange, cutRange, clearActiveRange AND fillRange — all four build a grid and hand
-      // it to this single funnel, so guarding the four callers individually would be four
-      // chances to miss one.
-      const rowGrouped = rowIndexIsGrouped(r);
-      // Debug 260926-dtl-edit-guard: a LAZY PLACEHOLDER row (virtual+manual+rowCount, a row not
-      // loaded yet) has no real underlying record — rowOriginalAt(r) returns the placeholder
-      // sentinel ({__rdtLazyPlaceholder:true,index:i}, virtualization.rzts), which is never IN
-      // currentData() (only the consumer's own array is), so sourceIndexOfRow's data.indexOf(...)
-      // is always -1 and falls back to the VISIBLE index — either a no-op write with a FABRICATED
-      // cell-edit-commit, or, inside a sparse hole, the hole gets clobbered with a partial row via
-      // replaceRowValue. Hoisted per-ROW exactly like rowGrouped above (the SAME single placement
-      // closes pasteRange/cutRange/clearActiveRange/fillRange all at once).
-      const rowPlaceholder = rowIsLazyPlaceholder((rows || [])[r]);
-      // Audit C-01 (0.9.2): a getSubRows CHILD row's record is not in the top-level data array
-      // either (its `original` lives in its parent's children), so sourceIndexOfRow is -1 and a
-      // write could only land on a DIFFERENT top-level record. Skipped per ROW like the two above
-      // — one placement for paste/cut/clear/fill.
-      const rowUnlocatable = rowIndexIsUnlocatable(r);
-      const cols = grid[gr] || [];
-      for (let gc = 0; gc < cols.length; gc++) {
-        const c = originCol + gc;
-        if (c > maxCol) break;
-        // A group-row / placeholder-row cell still counts toward `total` — it is a skipped
-        // TARGET, exactly like a non-editable or validator-rejected cell — so the "N of M cells
-        // pasted" / "no cells pasted" announce keeps its existing semantics (never silently
-        // under-reports M).
-        total = total + 1;
-        if (rowGrouped || rowPlaceholder || rowUnlocatable) continue;
-        const colId = columnIdAt(r, c);
-        if (colId == null || !columnEditable(colId)) continue;
-        const rowObj = rowOriginalAt(r);
-        // B9: coerce the raw TSV string to the target column's type at commit (mirrors B3's
-        // single-cell commit coercion) — a numeric column commits a real Number, an empty cell
-        // commits null; every other editor type passes through verbatim. No mixed/garbage types
-        // ever reach the model (T-63-03-01). Validation then runs on the COERCED value.
-        const value = coerceCellValue(colId, cols[gc]);
-        // T-51-01: validate the pasted value as plain DATA before any write.
-        if (runValidator(colId, value, rowObj) !== true) continue;
-        const field = fieldOfColId(colId);
-        const srcIndex = sourceIndexOfRow(r);
-        const oldValue = rowObj ? getDeep(rowObj, field) : null;
-        applied = applied + 1;
-        // B-08: the cell already holds this value — it counts as applied, but there is nothing
-        // to write, nothing to emit and nothing to undo.
-        if (oldValue === value) continue;
-        next = replaceRowValue(next, srcIndex, field, value);
-        committed.push({
-          rowId: rowIdAt(r),
-          columnId: colId,
-          oldValue,
-          newValue: value
-        });
+    let rowSeen = -1;
+    let rowGrouped = false;
+    let rowPlaceholder = false;
+    let rowUnlocatable = false;
+    for (let wi = 0; wi < writes.length; wi++) {
+      const w = writes[wi];
+      const r = w.r;
+      const c = w.c;
+      if (r < 0 || r > maxRow || c < 0 || c > maxCol) continue;
+      if (r !== rowSeen) {
+        rowSeen = r;
+        // C2 (quick 260906-cvo) — hoisted ONCE per ROW (never per cell): a group-header row's
+        // `original` is table-core's `leafRows[0].original` (a synthetic row), so a write
+        // resolved through it silently lands on an unrelated record. This ONE placement closes
+        // pasteRange, cutRange, clearActiveRange AND fillRange — all four build a grid and hand
+        // it to this single funnel, so guarding the four callers individually would be four
+        // chances to miss one.
+        rowGrouped = rowIndexIsGrouped(r);
+        // Debug 260926-dtl-edit-guard: a LAZY PLACEHOLDER row (virtual+manual+rowCount, a row not
+        // loaded yet) has no real underlying record — rowOriginalAt(r) returns the placeholder
+        // sentinel ({__rdtLazyPlaceholder:true,index:i}, virtualization.rzts), which is never IN
+        // currentData() (only the consumer's own array is), so sourceIndexOfRow's data.indexOf(...)
+        // is always -1 and falls back to the VISIBLE index — either a no-op write with a FABRICATED
+        // cell-edit-commit, or, inside a sparse hole, the hole gets clobbered with a partial row via
+        // replaceRowValue. Hoisted per-ROW exactly like rowGrouped above (the SAME single placement
+        // closes pasteRange/cutRange/clearActiveRange/fillRange all at once).
+        rowPlaceholder = rowIsLazyPlaceholder((rows || [])[r]);
+        // Audit C-01 (0.9.2): a getSubRows CHILD row's record is not in the top-level data array
+        // either (its `original` lives in its parent's children), so sourceIndexOfRow is -1 and a
+        // write could only land on a DIFFERENT top-level record. Skipped per ROW like the two above
+        // — one placement for paste/cut/clear/fill.
+        rowUnlocatable = rowIndexIsUnlocatable(r);
       }
+      // A group-row / placeholder-row cell still counts toward `total` — it is a skipped
+      // TARGET, exactly like a non-editable or validator-rejected cell — so the "N of M cells
+      // pasted" / "no cells pasted" announce keeps its existing semantics (never silently
+      // under-reports M).
+      total = total + 1;
+      if (rowGrouped || rowPlaceholder || rowUnlocatable) continue;
+      const colId = columnIdAt(r, c);
+      if (colId == null || !columnEditable(colId)) continue;
+      const rowObj = rowOriginalAt(r);
+      // B9: coerce the raw TSV string to the target column's type at commit (mirrors B3's
+      // single-cell commit coercion) — a numeric column commits a real Number, an empty cell
+      // commits null; every other editor type passes through verbatim. No mixed/garbage types
+      // ever reach the model (T-63-03-01). Validation then runs on the COERCED value.
+      const value = coerceCellValue(colId, w.value);
+      // T-51-01: validate the pasted value as plain DATA before any write.
+      if (runValidator(colId, value, rowObj) !== true) continue;
+      const field = fieldOfColId(colId);
+      const srcIndex = sourceIndexOfRow(r);
+      const oldValue = rowObj ? getDeep(rowObj, field) : null;
+      applied = applied + 1;
+      // B-08: the cell already holds this value — it counts as applied, but there is nothing
+      // to write, nothing to emit and nothing to undo.
+      // B-03: Object.is, so NaN equals NaN and nothing is rewritten with the value it holds.
+      if (Object.is(oldValue, value)) continue;
+      next = replaceRowValue(next, srcIndex, field, value);
+      committed.push({
+        rowId: rowIdAt(r),
+        columnId: colId,
+        oldValue,
+        newValue: value
+      });
     }
     if (committed.length > 0) {
       editTransition.current = true;
@@ -7265,59 +7307,22 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     applyGridToRange(grid, r0, c0, 'clear');
   }
 
-  // fillRange(sourceBox): drag-fill (D-04 — VALUE-COPY ONLY, no series detection). B7: the fill
-  // SOURCE is the PRE-DRAG rectangle (`sourceBox`, captured at pointerdown before the drag grew
-  // the range); each target cell copies the source cell in its OWN column (and row, when the
-  // source spans rows), TILED across the source dimensions. This fixes two data-loss bugs: (1) a
-  // single-scalar broadcast clobbered the other columns' data, and (2) reading box.r0/box.c0
-  // flipped to the WRONG corner on an up/left drag (the box top-left is a TARGET cell there, not
-  // the source). `sourceBox` falls back to the box's top-left 1×1 for a no-source fill. Honors the
-  // SAME editable + validation + type-coercion skip rule as paste (via applyGridToRange): one
-  // writeData + one cell-edit-commit per committed cell + the N-of-M announce. No-op without a range.
+  // fillRange(sourceBox, endCell): drag-fill (D-04 — VALUE-COPY ONLY, no series detection). B7: the
+  // fill SOURCE is the PRE-DRAG rectangle (`sourceBox`, captured at pointerdown before the drag grew
+  // the range); each target cell copies the source cell in its OWN column (and row, when the source
+  // spans rows), TILED across the source dimensions. B7 (React-stale-safe): the grown rectangle comes
+  // from the gesture's own endpoints (sourceBox ∪ endCell), never a $data.rangeFocus re-read.
+  // B-03: the plan (helpers/rangeFill.ts fillPlan) carries each source's RAW value — a number stays a
+  // number, a boolean a boolean, an object the same reference; the old path stringified every value,
+  // which only number and checkbox columns coerced back — and it leaves the source cells out, so a
+  // fill no longer rewrites (and emits cell-edit-commit for) the cells it was dragged from. The funnel
+  // still applies the editable + validation + type-coercion skip rule: one writeData + one
+  // cell-edit-commit per changed cell + the N-of-M announce (M = the new cells only).
   function fillRange(sourceBox: any, endCell: any) {
-    // B7 (React-stale-safe): compute the EXTENDED rectangle from the gesture's FRESH endpoints —
-    // the pre-drag sourceBox (∪) the drag's final end cell — NOT a $data.rangeFocus re-read. On
-    // React the `up` closure captured at pointerdown reads the PRE-move range (the rectangle never
-    // grows), so deriving the box from the threaded endpoints is what makes the fill cover the
-    // dragged cells on React. Falls back to normalizedRange() for a no-gesture (programmatic) call.
-    let box;
-    if (sourceBox && sourceBox.r0 != null && endCell) {
-      let r0 = sourceBox.r0;
-      let r1 = sourceBox.r1;
-      let c0 = sourceBox.c0;
-      let c1 = sourceBox.c1;
-      if (endCell.r < r0) r0 = endCell.r;
-      if (endCell.r > r1) r1 = endCell.r;
-      if (endCell.c < c0) c0 = endCell.c;
-      if (endCell.c > c1) c1 = endCell.c;
-      box = {
-        r0,
-        r1,
-        c0,
-        c1
-      };
-    } else {
-      box = normalizedRange();
-    }
-    if (!box) return;
-    const src = sourceBox && sourceBox.r0 != null ? sourceBox : {
-      r0: box.r0,
-      r1: box.r0,
-      c0: box.c0,
-      c1: box.c0
-    };
-    const grid = [];
-    for (let r = box.r0; r <= box.r1; r++) {
-      const cols = [];
-      for (let c = box.c0; c <= box.c1; c++) {
-        const sr = tileIndex(r, src.r0, src.r1);
-        const sc = tileIndex(c, src.c0, src.c1);
-        const v = cellValueAt(sr, sc);
-        cols.push(v == null ? '' : String(v));
-      }
-      grid.push(cols);
-    }
-    applyGridToRange(grid, box.r0, box.c0, 'fill');
+    if (!sourceBox || sourceBox.r0 == null || !endCell) return;
+    const plan = fillPlan(sourceBox, endCell, cellValueAt);
+    if (plan.writes.length === 0) return;
+    applyCellWrites(plan.writes, 'fill');
   }
 
   // ══ Range fill (Ctrl/Cmd+Enter from an editor; Space on a checkbox range) ════════════════
@@ -7396,7 +7401,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const teardownFillDrag = useCallback(() => {
     if (typeof document !== 'undefined') {
       if (fillDragMove.current) document.removeEventListener('pointermove', fillDragMove.current);
-      if (fillDragUp.current) document.removeEventListener('pointerup', fillDragUp.current);
+      if (fillDragUp.current) {
+        document.removeEventListener('pointerup', fillDragUp.current);
+        document.removeEventListener('pointercancel', fillDragUp.current);
+      }
     }
     fillDragMove.current = null;
     fillDragUp.current = null;
@@ -7473,6 +7481,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   }
   const onFillHandlePointerDown = useCallback((e: any) => {
     if (!e) return;
+    // B-05: only the primary button drags the fill handle. A right press (macOS opens the context
+    // menu on press, so its pointerup never reaches the page) used to arm a drag whose NEXT pointerup
+    // anywhere ran a fill.
+    if (e.button != null && e.button !== 0) return;
     if (e.preventDefault) e.preventDefault();
     if (e.stopPropagation) e.stopPropagation();
     // #leak: tear down any orphaned PRIOR gesture BEFORE reassigning the module-let handlers. If a
@@ -7509,7 +7521,15 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       const cell = cellIndexFromPoint(clientX, clientY);
       if (cell && (!lastCell || cell.r !== lastCell.r || cell.c !== lastCell.c)) {
         lastCell = cell;
-        setRangeFocus$local(cell.r, cell.c);
+        // G-16: paint the source box plus the cells the drag reached, with the anchor on the source
+        // corner opposite the drag. `setRangeFocus(cell)` alone kept the source's own anchor, so an
+        // up or left drag painted a rectangle that dropped part of the source.
+        if (sourceBox) {
+          const corners = fillDragCorners(sourceBox, cell);
+          setRangeFocus$local(corners.focus.r, corners.focus.c, corners.anchor.r, corners.anchor.c);
+        } else {
+          setRangeFocus$local(cell.r, cell.c);
+        }
       }
     };
     // scrollStep: the single rAF loop (T-87-06-02) — reads the LAST known pointer position each
@@ -7559,10 +7579,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         if (d.dx !== 0 || d.dy !== 0) fillEdgeScrollRaf.current = requestAnimationFrame(scrollStep);
       }
     };
-    const up = () => {
-      // teardownFillDrag clears fillDragging + removes both listeners + cancels any in-flight
+    // `up` handles pointerup AND pointercancel. B-05: a cancelled gesture (a touch pan taken over by
+    // the browser, a lost pointer) tears down and writes nothing.
+    const up = (ev: any) => {
+      // teardownFillDrag clears fillDragging + removes the listeners + cancels any in-flight
       // edge-auto-scroll rAF (CR-04 / T-87-06-02 shared path).
       teardownFillDrag();
+      if (ev && ev.type === 'pointercancel') return;
       // A plain click on the fill handle (pointerdown+up with NO intervening drag) leaves lastCell
       // at the source box's own origin corner (r1,c1), so fillRange(sourceBox, corner) would
       // recommit the source range onto ITSELF — a no-op write that pollutes undo history and fires
@@ -7578,6 +7601,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (typeof document !== 'undefined') {
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
     }
   }, [cellIndexFromPoint, edgeDelta, fillRange, normalizedRange, setRangeFocus$local, teardownFillDrag]);
   // §6 (260709-3qt) drag-to-select — mirror the fill-drag listener discipline. rangeDragging gates
@@ -7600,7 +7624,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const teardownRangeDrag = useCallback(() => {
     if (typeof document !== 'undefined') {
       if (rangeDragMove.current) document.removeEventListener('pointermove', rangeDragMove.current);
-      if (rangeDragUp.current) document.removeEventListener('pointerup', rangeDragUp.current);
+      if (rangeDragUp.current) {
+        document.removeEventListener('pointerup', rangeDragUp.current);
+        document.removeEventListener('pointercancel', rangeDragUp.current);
+      }
     }
     rangeDragMove.current = null;
     rangeDragUp.current = null;
@@ -7626,6 +7653,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // teardownRangeDrag is idempotent (no-op when nothing is attached) and does NOT touch
     // rangeDragMoved, which is reset per-gesture immediately below.
     teardownRangeDrag();
+    // B-04: a new drag starts a new range. The focusin that follows the press clears the old range
+    // too, but not when the press lands on the cell that already holds focus (no focusin fires).
+    clearRange();
     rangeDragging.current = true;
     rangeDragMoved.current = false;
     let lastCell = {
@@ -7641,8 +7671,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         setRangeFocus$local(cell.r, cell.c, anchorR, anchorC);
       }
     };
+    // `up` also ends the drag on a pointercancel (B-05: touch pans, a lost pointer).
     const up = () => {
-      // teardownRangeDrag clears rangeDragging + removes both listeners (the fill-drag CR-04 path).
+      // teardownRangeDrag clears rangeDragging + removes the listeners (the fill-drag CR-04 path).
       teardownRangeDrag();
     };
     // Track the live handlers so $onUnmount can remove them on a mid-drag unmount (CR-04).
@@ -7651,6 +7682,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (typeof document !== 'undefined') {
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
     }
   }
   // The column id at the active cell (the active row's visible cell list @ activeColIndex).

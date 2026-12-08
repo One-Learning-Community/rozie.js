@@ -15,6 +15,11 @@
                editor does.
     4 defer  — custom slot editor that commits only on blur
     5 done   — checkbox (no editor; Space/Enter acts on it directly)
+    6 n      — custom, no editor slot; a NUMBER (fill-handle drags keep the type)
+    7 flag   — custom, no editor slot; a BOOLEAN
+    8 when   — custom, no editor slot; a Date
+    9 obj    — custom, no editor slot; an OBJECT
+  The type readout lists, per row, the type of n / flag / when / obj ('date' for a Date).
 -->
 
 <rozie name="DataTableRangeFillDemo">
@@ -29,12 +34,12 @@
 <data>
 {
   rows: [
-    { id: 1, label: 'Alpha', qty: 1, city: 'a', tags: ['x'], defer: 'p', done: true,  locked: false },
-    { id: 2, label: 'Beta',  qty: 2, city: 'a', tags: ['y'], defer: 'q', done: false, locked: false },
-    { id: 3, label: 'Gamma', qty: 3, city: 'b', tags: [],    defer: 'r', done: true,  locked: false },
-    { id: 4, label: 'Delta', qty: 4, city: 'b', tags: ['z'], defer: 's', done: false, locked: true  },
-    { id: 5, label: 'Echo',  qty: 5, city: 'c', tags: ['w'], defer: 't', done: false, locked: false },
-    { id: 6, label: 'Fox',   qty: 6, city: 'c', tags: [],    defer: 'u', done: true,  locked: false },
+    { id: 1, label: 'Alpha', qty: 1, city: 'a', tags: ['x'], defer: 'p', done: true,  locked: false, n: 5,  flag: false, when: new Date(Date.UTC(2024, 0, 1)), obj: { k: 1 } },
+    { id: 2, label: 'Beta',  qty: 2, city: 'a', tags: ['y'], defer: 'q', done: false, locked: false, n: 6,  flag: true,  when: new Date(Date.UTC(2024, 0, 2)), obj: { k: 2 } },
+    { id: 3, label: 'Gamma', qty: 3, city: 'b', tags: [],    defer: 'r', done: true,  locked: false, n: 7,  flag: true,  when: new Date(Date.UTC(2024, 0, 3)), obj: { k: 3 } },
+    { id: 4, label: 'Delta', qty: 4, city: 'b', tags: ['z'], defer: 's', done: false, locked: true,  n: 8,  flag: true,  when: new Date(Date.UTC(2024, 0, 4)), obj: { k: 4 } },
+    { id: 5, label: 'Echo',  qty: 5, city: 'c', tags: ['w'], defer: 't', done: false, locked: false, n: 9,  flag: true,  when: new Date(Date.UTC(2024, 0, 5)), obj: { k: 5 } },
+    { id: 6, label: 'Fox',   qty: 6, city: 'c', tags: [],    defer: 'u', done: true,  locked: false, n: 10, flag: true,  when: new Date(Date.UTC(2024, 0, 6)), obj: { k: 6 } },
   ],
   cityOptions: [
     { value: 'a', label: 'a' },
@@ -64,6 +69,18 @@ const onRangeChange = (payload: { anchor: { rowIndex: number; colIndex: number }
 // Sort by city — a fill on the city column then re-sorts the filled rows.
 const sortByCity = (): void => {
   $data.sorting = [{ id: 'city', desc: false }]
+}
+
+// Per row, the type of n / flag / when / obj ('date' for a Date), e.g. "number,boolean,date,object".
+const typeOf = (v: unknown): string => (v instanceof Date ? 'date' : typeof v)
+const typeReadout = (): string =>
+  $data.rows.map((r: any) => [typeOf(r.n), typeOf(r.flag), typeOf(r.when), typeOf(r.obj)].join(',')).join(' | ')
+
+const cellText = (value: unknown): string => {
+  if (Array.isArray(value)) return value.join(',')
+  if (value instanceof Date) return value.toISOString().slice(0, 10)
+  if (value && typeof value === 'object') return JSON.stringify(value)
+  return String(value)
 }
 
 const onCellEditCommit = (): void => {
@@ -126,6 +143,7 @@ const onDeferInput = (e: any): void => {
     <span class="readout" data-testid="commit-count">{{ $data.commitCount }}</span>
   </div>
 
+  <pre class="model" data-testid="type-readout">{{ typeReadout() }}</pre>
   <pre class="model" data-testid="model-readout">{{ JSON.stringify($data.rows) }}</pre>
 
   <div data-testid="grid-table">
@@ -144,9 +162,13 @@ const onDeferInput = (e: any): void => {
       <Column field="tags"  header="Tags"  :editable="true" editor="custom" />
       <Column field="defer" header="Defer" :editable="true" editor="custom" />
       <Column field="done"  header="Done"  :editable="true" editor="checkbox" />
+      <Column field="n"     header="N"     :editable="true" editor="custom" />
+      <Column field="flag"  header="Flag"  :editable="true" editor="custom" />
+      <Column field="when"  header="When"  :editable="true" editor="custom" />
+      <Column field="obj"   header="Obj"   :editable="true" editor="custom" />
 
       <template #cell="{ columnId, value }">
-        <span data-testid="cell-display">{{ Array.isArray(value) ? value.join(',') : String(value) }}</span>
+        <span data-testid="cell-display">{{ cellText(value) }}</span>
       </template>
 
       <template #editor-tags="{ value, commit, cancel, rangeSize }">
@@ -182,7 +204,7 @@ const onDeferInput = (e: any): void => {
   font-family: system-ui, -apple-system, sans-serif;
   color: #1a1a1a;
   padding: 1rem;
-  width: 720px;
+  width: 1180px;
 }
 .dt-range-fill-demo h3 { margin: 0 0 0.75rem; font-size: 1rem; }
 .controls { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; font-size: 0.8125rem; margin-bottom: 0.5rem; }
