@@ -230,3 +230,87 @@ describe('React leaves ship every relative css import in dist', () => {
     });
   }
 });
+
+// ---------------------------------------------------------------------------
+// (e) No leaf inlines a peer (data-table 0.10.x patch, P-1). A peer the build
+//     does not externalise is bundled into the leaf, so the consumer ships two
+//     copies (and, for a component peer, two registrations / two stylesheets).
+//     For each declared peer, the built JS either imports it by specifier or
+//     contains no code from it. "No code from it" is checked by a marker that
+//     survives minification: the data-table vue leaf inlined @floating-ui/dom
+//     with `computePosition` renamed away, but its string literals remain.
+// ---------------------------------------------------------------------------
+
+const PEER_MARKERS: Array<{ peer: RegExp; markers: string[] }> = [
+  { peer: /^@floating-ui\/dom$/, markers: ['computePosition', 'CSS1Compat', 'clippingAncestors', ':popover-open'] },
+  // virtual-core's scroll-end listener ("scrollend") and its feature probe.
+  { peer: /^@tanstack\/virtual-core$/, markers: ['"scrollend"', 'supportsScrollend'] },
+  // The popover component's own stylesheet class: the consumer of a popover renders the
+  // element, only the popover's own build carries its floating-panel rule.
+  { peer: /^@rozie-ui\/popover-/, markers: ['rozie-popover-floating{', 'rozie-popover-floating['] },
+];
+
+function builtJsFiles(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    if (!existsSync(d)) return;
+    for (const entry of readdirSync(d)) {
+      const full = join(d, entry);
+      if (statSync(full).isDirectory()) { walk(full); continue; }
+      if (/\.d\.[cm]?ts$/.test(entry)) continue;
+      if (/\.(mjs|cjs|js|svelte)$/.test(entry)) out.push(full);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+describe('no leaf inlines a declared peer', () => {
+  const built = leaves.filter((l) => existsSync(join(l.dir, 'dist')));
+
+  it('finds built leaves to check', () => {
+    expect(built.length).toBeGreaterThan(0);
+  });
+
+  it.each(built)('$fam/$target imports its peers instead of bundling them', ({ dir, pkg }) => {
+    const text = builtJsFiles(join(dir, 'dist')).map((f) => readFileSync(f, 'utf8')).join('\n');
+    const violations: string[] = [];
+    for (const peer of Object.keys(pkg.peerDependencies || {})) {
+      const spec = new RegExp(`["'\`]${escapeRe(peer)}(/[^"'\`]*)?["'\`]`);
+      if (spec.test(text)) continue;
+      const entry = PEER_MARKERS.find((m) => m.peer.test(peer));
+      if (!entry) continue;
+      const found = entry.markers.filter((m) => text.includes(m));
+      if (found.length) violations.push(`${peer} inlined (markers: ${found.join(', ')})`);
+    }
+    expect(violations).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (f) CSS is a side effect (W-NEW-1). A leaf that ships CSS (a `./themes/*`
+//     export of css files, or any published `.css`) and declares a `sideEffects`
+//     ARRAY must list a css glob in it, or a bundler may drop
+//     `import '@rozie-ui/x-lit/themes/y.css'`. (`sideEffects` absent or `true`
+//     keeps every module, so css is safe; bare `false` is (c) above.)
+// ---------------------------------------------------------------------------
+
+describe('a leaf that exports css lists css in sideEffects', () => {
+  it.each(leaves)('$fam/$target sideEffects covers its css exports', ({ dir, pkg }) => {
+    if (!hasPublishedCss(dir, pkg)) return;
+    if (!Array.isArray(pkg.sideEffects)) return;
+    expect(pkg.sideEffects.some((g: string) => /\*\.css$/.test(g))).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (g) The six data-table leaves declare one popover peer range.
+// ---------------------------------------------------------------------------
+
+describe('data-table popover peer range is uniform', () => {
+  it.each(leaves.filter((l) => l.fam === 'data-table'))('data-table/$target popover peer range', ({ target, pkg }) => {
+    expect((pkg.peerDependencies || {})[`@rozie-ui/popover-${target}`]).toBe('^0.1 || ^0.2 || ^0.3 || ^0.4');
+  });
+});

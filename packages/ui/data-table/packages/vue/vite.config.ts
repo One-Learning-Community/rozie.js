@@ -24,6 +24,8 @@ export default defineConfig({
         /^@tanstack\/table-core(\/|$)/,
         '@tanstack/virtual-core',
         '@rozie/runtime-vue',
+        /^@rozie-ui\/popover-vue(\/|$)/,
+        /^@floating-ui\//,
       ],
     },
   },

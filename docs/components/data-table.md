@@ -35,7 +35,7 @@ And because **the table's primary surfaces are themed through 18 `--rozie-data-t
 | `@rozie-ui/data-table-solid` | `npm i @rozie-ui/data-table-solid` | [solid/README](https://github.com/One-Learning-Community/rozie.js/blob/main/packages/ui/data-table/packages/solid/README.md) |
 | `@rozie-ui/data-table-lit` | `npm i @rozie-ui/data-table-lit` | [lit/README](https://github.com/One-Learning-Community/rozie.js/blob/main/packages/ui/data-table/packages/lit/README.md) |
 
-Each package carries **three required peers** besides its framework peer (`react + react-dom`, `vue`, `svelte`, `@angular/core + @angular/common + @angular/forms`, `solid-js`, or `lit + @lit/context + @lit-labs/preact-signals + @preact/signals-core`): `@tanstack/table-core` (the row-model engine), `@tanstack/virtual-core` (row windowing), and `@rozie-ui/popover-<target>` (the popover primitive behind the per-column header menus). All three are peers so you control the versions; none is a bundled copy. Install them alongside the framework package:
+Each package carries **three required peers** besides its framework peer (`react + react-dom`, `vue`, `svelte`, `@angular/core + @angular/common`, `solid-js`, or `lit + @lit/context + @lit-labs/preact-signals + @preact/signals-core`): `@tanstack/table-core` (the row-model engine), `@tanstack/virtual-core` (row windowing), and `@rozie-ui/popover-<target>` (the popover primitive behind the per-column header menus). All three are peers so you control the versions; none is a bundled copy. Install them alongside the framework package:
 
 ```bash
 npm i @rozie-ui/data-table-react @tanstack/table-core@^9.3 @tanstack/virtual-core @rozie-ui/popover-react

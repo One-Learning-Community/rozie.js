@@ -80,6 +80,8 @@
   },
   "sideEffects": [
     "./dist/index.mjs",
-    "./dist/index.cjs"
+    "./dist/index.cjs",
+    "*.css",
+    "**/*.css"
   ]
 }

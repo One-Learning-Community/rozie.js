@@ -15,7 +15,7 @@ The state engine is [`@tanstack/table-core`](https://tanstack.com/table) — the
 | Svelte | [`@rozie-ui/data-table-svelte`](./packages/svelte) | `svelte` · `@tanstack/table-core` · `@tanstack/virtual-core` · `@rozie-ui/popover-svelte` |
 | Solid | [`@rozie-ui/data-table-solid`](./packages/solid) | `solid-js` · `@tanstack/table-core` · `@tanstack/virtual-core` · `@rozie-ui/popover-solid` |
 | Lit | [`@rozie-ui/data-table-lit`](./packages/lit) | `lit` · `@lit/context` · `@lit-labs/preact-signals` · `@preact/signals-core` · `@tanstack/table-core` · `@tanstack/virtual-core` · `@rozie-ui/popover-lit` |
-| Angular | [`@rozie-ui/data-table-angular`](./packages/angular) | `@angular/core` · `@angular/common` · `@angular/forms` · `@tanstack/table-core` · `@tanstack/virtual-core` · `@rozie-ui/popover-angular` |
+| Angular | [`@rozie-ui/data-table-angular`](./packages/angular) | `@angular/core` · `@angular/common` · `@tanstack/table-core` · `@tanstack/virtual-core` · `@rozie-ui/popover-angular` |
 
 ```bash
 npm i @rozie-ui/data-table-react   # + its peers
