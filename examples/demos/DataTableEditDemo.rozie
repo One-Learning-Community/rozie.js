@@ -84,6 +84,21 @@
     { id: 1, first: 'a1', second: 'b1' },
     { id: 2, first: 'a2', second: 'b2' },
   ],
+  // ── Task 9: edit data integrity (the `integrity-table` grid below, no getRowId) ──────────
+  // C-04 a dotted field (address.city); G-12 a select whose options exclude the row-0 value
+  // (null); S-6 a validator closing over maxI, raised 5 → 99 by a button; G-14 replace-data
+  // buttons (equal records / first row removed).
+  rowsI: [
+    { id: 1, name: 'i1', address: { city: 'Oslo', zip: '0150' }, status: null, qty: 1 },
+    { id: 2, name: 'i2', address: { city: 'Rome', zip: '00100' }, status: 'open', qty: 2 },
+    { id: 3, name: 'i3', address: { city: 'Lima', zip: '15001' }, status: 'closed', qty: 3 },
+  ],
+  statusOptionsI: [
+    { value: 'open', label: 'Open' },
+    { value: 'closed', label: 'Closed' },
+  ],
+  maxI: 5,
+  commitCountI: 0,
 }
 </data>
 
@@ -141,6 +156,16 @@ const callGetSelectedRange = (): void => {
   const r = api.getSelectedRange()
   $data.selectedRangeReadout = fmtCorner(r ? r.anchor : null) + ':' + fmtCorner(r ? r.focus : null)
 }
+
+// S-6: a validator that closes over consumer state.
+const validateQtyI = (v: unknown): true | string => (typeof v === 'number' && v > $data.maxI ? 'over ' + $data.maxI : true)
+const raiseMaxI = (): void => { $data.maxI = 99 }
+const onCommitI = (): void => { $data.commitCountI = $data.commitCountI + 1 }
+// G-14: an external refresh — a fresh array of fresh, equal records; or the same with the first
+// row gone. The buttons keep focus where it is (their mousedown is cancelled), as a timer would.
+const keepFocusI = (e: MouseEvent): void => { e.preventDefault() }
+const replaceEqualI = (): void => { $data.rowsI = $data.rowsI.map((r) => ({ ...r })) }
+const replaceRemovedI = (): void => { $data.rowsI = $data.rowsI.slice(1).map((r) => ({ ...r })) }
 
 // G-10: open the table-mode table's first drop-in through the editCell verb (table mode has no
 // keyboard edit entry).
@@ -223,6 +248,24 @@ const callToggleAllRows = (): void => {
           <button type="button" data-testid="step-cancel" @click="cancel()">esc</button>
         </span>
       </template>
+    </DataTable>
+  </div>
+
+  <!-- Task 9 — edit data integrity (C-04, G-12, S-6, G-14). -->
+  <div class="controls">
+    <button type="button" data-testid="i-raise-max" @click="raiseMaxI">raise max to 99</button>
+    <button type="button" data-testid="i-replace-equal" @mousedown="keepFocusI($event)" @click="replaceEqualI">replace data (equal)</button>
+    <button type="button" data-testid="i-replace-removed" @mousedown="keepFocusI($event)" @click="replaceRemovedI">replace data (row removed)</button>
+    <span class="label">i-commits:</span>
+    <span class="readout" data-testid="i-commit-count">{{ $data.commitCountI }}</span>
+  </div>
+  <pre class="model" data-testid="i-model">{{ JSON.stringify($data.rowsI) }}</pre>
+  <div data-testid="integrity-table">
+    <DataTable interactionMode="grid" r-model:data="$data.rowsI" @cell-edit-commit="onCommitI()">
+      <Column field="name" header="Name" :editable="true" />
+      <Column field="address.city" header="City" :editable="true" />
+      <Column field="status" header="Status" :editable="true" editor="select" :editorOptions="$data.statusOptionsI" />
+      <Column field="qty" header="Qty" :editable="true" editor="number" :validate="validateQtyI" />
     </DataTable>
   </div>
 

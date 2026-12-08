@@ -93,8 +93,9 @@ export class EditorDate {
   };
   doCommit = () => {
     const __commit = this.commit();
-    // commit the ISO date string the native control already produced.
-    __commit && __commit(this.draftValue());
+    // commit the ISO date string the native control already produced. C-08: untouched, commit the
+    // stored value as it is (a Date, an ISO timestamp or a null stays itself — no change).
+    __commit && __commit(this.touched() ? this.draftValue() : this.value());
   };
   doCancel = () => {
     const __cancel = this.cancel();

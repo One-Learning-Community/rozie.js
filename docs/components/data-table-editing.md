@@ -24,9 +24,11 @@ A cell enters edit mode on **double-click**, on `F2` / `Enter` (which seeds the 
 
 A printable keypress also opens the editor, but what it does with the typed character depends on the editor type: on `text` / `number` it seeds the editor with that character (replacing the current value); on `select` / `custom` it opens with the current value instead, exactly like `F2` / `Enter` (a typed character is not a valid option or custom value, so it is not used to seed). A `checkbox` cell is different again — `Space`, `Enter`, and `F2` toggle and commit it **instantly, with no editor opening at all**; no other printable key does anything on a checkbox cell.
 
+Committing an editor you did not change (a bare `Enter`, `Tab` or click-away) writes nothing: the cell keeps its value exactly as stored, even when the editor would have shown it as text.
+
 **Built-in editor types** (the `editor` Column prop): `'text'` (default `<input type="text">`), `'number'`, `'select'` (populate `editorOptions` with `[{ value, label }]`), `'checkbox'`, `'date'` (a native `<input type="date">` committing an ISO `YYYY-MM-DD` string), and `'custom'` (no built-in editor — the `#editor` slot drives it).
 
-**Validation.** The `validate` Column prop runs synchronously on commit: return `true`/falsy to accept, or a string to reject — the editor stays open and the message is announced via an aria-live region, and `cell-edit-commit` does **not** fire. Validators are defensively wrapped (a thrown error coerces to a generic message).
+**Validation.** The `validate` Column prop runs synchronously on commit: return `true` (or nothing) to accept, or a string to reject (any other value, such as `false`, rejects with a generic message) — the editor stays open and the message is announced via an aria-live region, and `cell-edit-commit` does **not** fire. Validators are defensively wrapped (a thrown error coerces to a generic message).
 
 **Full-row edit.** `Shift+F2` on a row (or the [`editRow(rowIndex)`](/components/data-table-api#imperative-handle) verb) opens every editable cell in the row at once; `Tab`/`Shift+Tab` move between editors. `Enter` commits the whole row in one `r-model:data` write + one `row-edit-commit` (validated together — one failure blocks the commit); `Escape` reverts the row as a unit. Like every other pointer/keyboard edit-entry path, `Shift+F2` is gated on `interactionMode="grid"`; the imperative `editRow` verb is not.
 
@@ -69,7 +71,7 @@ commit funnel coerces by the column's `editor` type:
 | --- | --- |
 | `number` | `null` — there is no empty number, and `Number('')` is `0`, which would silently write a real zero. An editor holding text that is not a number (`-`, `.`, `1e`) cancels the edit instead: nothing is written |
 | `text` (and the `r-else` fallback) | `''` |
-| `select` | `''` — a select's model type *is* the option string, so a string is already correct; an out-of-range option is a validation question, not a coercion one, and nothing is coerced here |
+| `select` | `''`. A value that matches an option is written as that option's own `value`, so a numeric option stays a number. A select editor whose cell value is not among the options shows the first option, and committing writes that option; a value outside the options that arrives without the editor (a paste) is left to your validator |
 | `checkbox` | `false` |
 | `custom` | whatever your `#editor` fill passes to `commit(...)`; nothing is coerced |
 

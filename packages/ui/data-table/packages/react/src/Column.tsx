@@ -127,6 +127,8 @@ export default function Column(_props: ColumnProps): JSX.Element {
   const lastId = useRef<any>(null);
   const latestFilterFn = useRef<any>(null);
   const latestSortingFn = useRef<any>(null);
+  const latestValidate = useRef<any>(null);
+  const latestAggregationFn = useRef<any>(null);
   const anchor = useRef<HTMLDivElement | null>(null);
   const _watch0Seen = useRef<unknown[] | null>(null);
 
@@ -161,6 +163,16 @@ export default function Column(_props: ColumnProps): JSX.Element {
   function sortingTrampoline(...args: any[]) {
     return typeof latestSortingFn.current === 'function' ? latestSortingFn.current(...args) : 0;
   }
+  // S-6: `validate` and a custom `aggregationFn` get the same trampoline. A validator that closes
+  // over consumer state (a `max` held in data) is re-created when that state changes; the registry
+  // compares functions by source, sees no change and kept the FIRST closure, so a raised limit was
+  // never seen. The trampoline always calls the latest function.
+  function validateTrampoline(...args: any[]) {
+    return typeof latestValidate.current === 'function' ? latestValidate.current(...args) : true;
+  }
+  function aggregationTrampoline(...args: any[]) {
+    return typeof latestAggregationFn.current === 'function' ? latestAggregationFn.current(...args) : undefined;
+  }
 
   // the column SPEC builder — shared by the $onMount register and the late-context
   // $onUpdate below. Carries METADATA ONLY (no cell/header render callbacks — D-A moved
@@ -170,6 +182,8 @@ export default function Column(_props: ColumnProps): JSX.Element {
     // Seed the trampolines' targets at first registration (Lit props may not exist earlier).
     latestFilterFn.current = props.filterFn;
     latestSortingFn.current = props.sortingFn;
+    latestValidate.current = props.validate;
+    latestAggregationFn.current = props.aggregationFn;
     return {
       id: colId(),
       field: props.field !== '' ? props.field : colId(),
@@ -190,7 +204,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
       // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
       // custom fn) and filters groupableColumns by `disableGrouping`.
       disableGrouping: props.disableGrouping,
-      aggregationFn: props.aggregationFn,
+      aggregationFn: typeof props.aggregationFn === 'function' ? aggregationTrampoline : props.aggregationFn,
       filterFn: typeof props.filterFn === 'function' ? filterTrampoline : props.filterFn,
       sortingFn: typeof props.sortingFn === 'function' ? sortingTrampoline : props.sortingFn,
       // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
@@ -199,14 +213,15 @@ export default function Column(_props: ColumnProps): JSX.Element {
       // parent folds these into its column signature (ruleSignature) and re-runs the stages.
       filterFnSource: typeof props.filterFn === 'function' ? String(props.filterFn) : '',
       sortingFnSource: typeof props.sortingFn === 'function' ? String(props.sortingFn) : '',
+      aggregationFnSource: typeof props.aggregationFn === 'function' ? String(props.aggregationFn) : '',
       // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
       // registry (the existing per-column metadata path; NO parallel registry).
       editable: props.editable,
       editor: props.editor,
       editorOptions: props.editorOptions,
-      validate: props.validate
+      validate: typeof props.validate === 'function' ? validateTrampoline : props.validate
     };
-  }, [colId, props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width, sortingTrampoline]);
+  }, [aggregationTrampoline, colId, props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width, sortingTrampoline, validateTrampoline]);
 
   const _buildSpecRef = useRef(buildSpec);
   _buildSpecRef.current = buildSpec;
@@ -248,6 +263,8 @@ export default function Column(_props: ColumnProps): JSX.Element {
     if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     latestFilterFn.current = props.filterFn;
     latestSortingFn.current = props.sortingFn;
+    latestValidate.current = props.validate;
+    latestAggregationFn.current = props.aggregationFn;
     if (reg.current) {
       const nextId = colId();
       // A changed id leaves the old registration behind: drop it before registering the new one.

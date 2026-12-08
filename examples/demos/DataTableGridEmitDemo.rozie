@@ -200,6 +200,9 @@ const shrinkViaDataSwap = (): void => {
 
   <!-- The focusable element immediately BEFORE the grid: Tab from here enters the grid (1.0 §2). -->
   <button type="button" data-testid="before-grid">before grid</button>
+  <!-- G-05: plain text (not focusable) — a click here leaves nothing focused, so the next Tab
+       enters the grid with a null relatedTarget. -->
+  <span data-testid="before-grid-text">text before the grid</span>
 
   <!-- (A) GRID mode — range selection + fill handle; active-cell-change/range-change readouts. -->
   <div data-testid="grid-table">

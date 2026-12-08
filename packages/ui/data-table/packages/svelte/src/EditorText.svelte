@@ -73,8 +73,10 @@ const onInput = (e: any) => {
   touched = true;
 };
 // commit/cancel are Function props (default null) — guard before calling.
+// C-08: an untouched editor commits the stored value as it is (a number 5 or a null stays
+// itself; the text draft would have committed "5" / ""), which the host sees as no change.
 const doCommit = () => {
-  commit && commit(draftValue());
+  commit && commit(touched ? draft : value);
 };
 const doCancel = () => {
   cancel && cancel();

@@ -116,6 +116,8 @@ export class Column {
     effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.align(), this.minWidth(), this.maxWidth(), this.disableResize(), this.disableHiding(), this.disablePinning(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.latestFilterFn = this.filterFn();
       this.latestSortingFn = this.sortingFn();
+      this.latestValidate = this.validate();
+      this.latestAggregationFn = this.aggregationFn();
       if (this.reg) {
         const nextId = this.colId();
         // A changed id leaves the old registration behind: drop it before registering the new one.
@@ -201,6 +203,14 @@ export class Column {
     resolveFilterValue: (value: any) => typeof this.latestFilterFn === 'function' && typeof this.latestFilterFn.resolveFilterValue === 'function' ? this.latestFilterFn.resolveFilterValue(value) : value
   });
   sortingTrampoline = (...args: any[]) => typeof this.latestSortingFn === 'function' ? this.latestSortingFn(...args) : 0;
+  // S-6: `validate` and a custom `aggregationFn` get the same trampoline. A validator that closes
+  // over consumer state (a `max` held in data) is re-created when that state changes; the registry
+  // compares functions by source, sees no change and kept the FIRST closure, so a raised limit was
+  // never seen. The trampoline always calls the latest function.
+  latestValidate: any = null;
+  latestAggregationFn: any = null;
+  validateTrampoline = (...args: any[]) => typeof this.latestValidate === 'function' ? this.latestValidate(...args) : true;
+  aggregationTrampoline = (...args: any[]) => typeof this.latestAggregationFn === 'function' ? this.latestAggregationFn(...args) : undefined;
   // the column SPEC builder — shared by the $onMount register and the late-context
   // $onUpdate below. Carries METADATA ONLY (no cell/header render callbacks — D-A moved
   // per-cell rendering to the parent's #cell/#header scoped slot, dispatched by columnId).
@@ -208,10 +218,14 @@ export class Column {
   buildSpec = () => {
     const __filterFn = this.filterFn();
     const __sortingFn = this.sortingFn();
+    const __validate = this.validate();
+    const __aggregationFn = this.aggregationFn();
     const __field = this.field();
     // Seed the trampolines' targets at first registration (Lit props may not exist earlier).
     this.latestFilterFn = __filterFn;
     this.latestSortingFn = __sortingFn;
+    this.latestValidate = __validate;
+    this.latestAggregationFn = __aggregationFn;
     return {
       id: this.colId(),
       field: __field !== '' ? __field : this.colId(),
@@ -232,7 +246,7 @@ export class Column {
       // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
       // custom fn) and filters groupableColumns by `disableGrouping`.
       disableGrouping: this.disableGrouping(),
-      aggregationFn: this.aggregationFn(),
+      aggregationFn: typeof __aggregationFn === 'function' ? this.aggregationTrampoline : __aggregationFn,
       filterFn: typeof __filterFn === 'function' ? this.filterTrampoline : __filterFn,
       sortingFn: typeof __sortingFn === 'function' ? this.sortingTrampoline : __sortingFn,
       // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
@@ -241,12 +255,13 @@ export class Column {
       // parent folds these into its column signature (ruleSignature) and re-runs the stages.
       filterFnSource: typeof __filterFn === 'function' ? String(__filterFn) : '',
       sortingFnSource: typeof __sortingFn === 'function' ? String(__sortingFn) : '',
+      aggregationFnSource: typeof __aggregationFn === 'function' ? String(__aggregationFn) : '',
       // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
       // registry (the existing per-column metadata path; NO parallel registry).
       editable: this.editable(),
       editor: this.editor(),
       editorOptions: this.editorOptions(),
-      validate: this.validate()
+      validate: typeof __validate === 'function' ? this.validateTrampoline : __validate
     };
   };
 }

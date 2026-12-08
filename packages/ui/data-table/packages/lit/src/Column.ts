@@ -148,6 +148,8 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     if (this.__rozieFirstUpdateDone && (changedProperties.has('id') || changedProperties.has('field') || changedProperties.has('header') || changedProperties.has('sortable') || changedProperties.has('filterable') || changedProperties.has('pinned') || changedProperties.has('width') || changedProperties.has('align') || changedProperties.has('minWidth') || changedProperties.has('maxWidth') || changedProperties.has('disableResize') || changedProperties.has('disableHiding') || changedProperties.has('disablePinning') || changedProperties.has('disableGrouping') || changedProperties.has('aggregationFn') || changedProperties.has('filterFn') || changedProperties.has('sortingFn') || changedProperties.has('editable') || changedProperties.has('editor') || changedProperties.has('editorOptions') || changedProperties.has('validate'))) { const __watchVal = (() => [this.id, this.field, this.header, this.sortable, this.filterable, this.pinned, this.width, this.align, this.minWidth, this.maxWidth, this.disableResize, this.disableHiding, this.disablePinning, this.disableGrouping, this.aggregationFn, this.filterFn, this.sortingFn, this.editable, this.editor, this.editorOptions, this.validate])(); (() => {
       this.latestFilterFn = this.filterFn;
       this.latestSortingFn = this.sortingFn;
+      this.latestValidate = this.validate;
+      this.latestAggregationFn = this.aggregationFn;
       if (this.reg) {
         const nextId = this.colId();
         // A changed id leaves the old registration behind: drop it before registering the new one.
@@ -228,6 +230,18 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
 
   sortingTrampoline = (...args: any[]) => typeof this.latestSortingFn === 'function' ? this.latestSortingFn(...args) : 0;
 
+  // S-6: `validate` and a custom `aggregationFn` get the same trampoline. A validator that closes
+  // over consumer state (a `max` held in data) is re-created when that state changes; the registry
+  // compares functions by source, sees no change and kept the FIRST closure, so a raised limit was
+  // never seen. The trampoline always calls the latest function.
+  latestValidate: any = null;
+
+  latestAggregationFn: any = null;
+
+  validateTrampoline = (...args: any[]) => typeof this.latestValidate === 'function' ? this.latestValidate(...args) : true;
+
+  aggregationTrampoline = (...args: any[]) => typeof this.latestAggregationFn === 'function' ? this.latestAggregationFn(...args) : undefined;
+
   // the column SPEC builder — shared by the $onMount register and the late-context
   // $onUpdate below. Carries METADATA ONLY (no cell/header render callbacks — D-A moved
   // per-cell rendering to the parent's #cell/#header scoped slot, dispatched by columnId).
@@ -237,6 +251,8 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
   // Seed the trampolines' targets at first registration (Lit props may not exist earlier).
   this.latestFilterFn = this.filterFn;
   this.latestSortingFn = this.sortingFn;
+  this.latestValidate = this.validate;
+  this.latestAggregationFn = this.aggregationFn;
   return {
     id: this.colId(),
     field: this.field !== '' ? this.field : this.colId(),
@@ -257,7 +273,7 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
     // custom fn) and filters groupableColumns by `disableGrouping`.
     disableGrouping: this.disableGrouping,
-    aggregationFn: this.aggregationFn,
+    aggregationFn: typeof this.aggregationFn === 'function' ? this.aggregationTrampoline : this.aggregationFn,
     filterFn: typeof this.filterFn === 'function' ? this.filterTrampoline : this.filterFn,
     sortingFn: typeof this.sortingFn === 'function' ? this.sortingTrampoline : this.sortingFn,
     // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
@@ -266,12 +282,13 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     // parent folds these into its column signature (ruleSignature) and re-runs the stages.
     filterFnSource: typeof this.filterFn === 'function' ? String(this.filterFn) : '',
     sortingFnSource: typeof this.sortingFn === 'function' ? String(this.sortingFn) : '',
+    aggregationFnSource: typeof this.aggregationFn === 'function' ? String(this.aggregationFn) : '',
     // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
     // registry (the existing per-column metadata path; NO parallel registry).
     editable: this.editable,
     editor: this.editor,
     editorOptions: this.editorOptions,
-    validate: this.validate
+    validate: typeof this.validate === 'function' ? this.validateTrampoline : this.validate
   };
 };
 }

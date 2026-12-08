@@ -163,6 +163,14 @@ const filterTrampoline: any = Object.assign((...args: any[]) => typeof latestFil
   resolveFilterValue: (value: any) => typeof latestFilterFn === 'function' && typeof latestFilterFn.resolveFilterValue === 'function' ? latestFilterFn.resolveFilterValue(value) : value
 });
 const sortingTrampoline = (...args: any[]) => typeof latestSortingFn === 'function' ? latestSortingFn(...args) : 0;
+// S-6: `validate` and a custom `aggregationFn` get the same trampoline. A validator that closes
+// over consumer state (a `max` held in data) is re-created when that state changes; the registry
+// compares functions by source, sees no change and kept the FIRST closure, so a raised limit was
+// never seen. The trampoline always calls the latest function.
+let latestValidate: any = null;
+let latestAggregationFn: any = null;
+const validateTrampoline = (...args: any[]) => typeof latestValidate === 'function' ? latestValidate(...args) : true;
+const aggregationTrampoline = (...args: any[]) => typeof latestAggregationFn === 'function' ? latestAggregationFn(...args) : undefined;
 // the column SPEC builder — shared by the $onMount register and the late-context
 // $onUpdate below. Carries METADATA ONLY (no cell/header render callbacks — D-A moved
 // per-cell rendering to the parent's #cell/#header scoped slot, dispatched by columnId).
@@ -171,6 +179,8 @@ const buildSpec = () => {
   // Seed the trampolines' targets at first registration (Lit props may not exist earlier).
   latestFilterFn = filterFn;
   latestSortingFn = sortingFn;
+  latestValidate = validate;
+  latestAggregationFn = aggregationFn;
   return {
     id: colId(),
     field: field !== '' ? field : colId(),
@@ -191,7 +201,7 @@ const buildSpec = () => {
     // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
     // custom fn) and filters groupableColumns by `disableGrouping`.
     disableGrouping: disableGrouping,
-    aggregationFn: aggregationFn,
+    aggregationFn: typeof aggregationFn === 'function' ? aggregationTrampoline : aggregationFn,
     filterFn: typeof filterFn === 'function' ? filterTrampoline : filterFn,
     sortingFn: typeof sortingFn === 'function' ? sortingTrampoline : sortingFn,
     // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
@@ -200,12 +210,13 @@ const buildSpec = () => {
     // parent folds these into its column signature (ruleSignature) and re-runs the stages.
     filterFnSource: typeof filterFn === 'function' ? String(filterFn) : '',
     sortingFnSource: typeof sortingFn === 'function' ? String(sortingFn) : '',
+    aggregationFnSource: typeof aggregationFn === 'function' ? String(aggregationFn) : '',
     // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
     // registry (the existing per-column metadata path; NO parallel registry).
     editable: editable,
     editor: editor,
     editorOptions: editorOptions,
-    validate: validate
+    validate: typeof validate === 'function' ? validateTrampoline : validate
   };
 };
 
@@ -213,6 +224,8 @@ let __rozieWatchInitial_0 = true;
 $effect(() => { (() => [id, field, header, sortable, filterable, pinned, width, align, minWidth, maxWidth, disableResize, disableHiding, disablePinning, disableGrouping, aggregationFn, filterFn, sortingFn, editable, editor, editorOptions, validate])(); untrack(() => { if (__rozieWatchInitial_0) { __rozieWatchInitial_0 = false; return; } (() => {
   latestFilterFn = filterFn;
   latestSortingFn = sortingFn;
+  latestValidate = validate;
+  latestAggregationFn = aggregationFn;
   if (reg) {
     const nextId = colId();
     // A changed id leaves the old registration behind: drop it before registering the new one.

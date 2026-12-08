@@ -1630,6 +1630,11 @@ $onMount(() => {
     const swapWithoutIds = dataChanged && !pendingWrite && !pendingViewChange && table.options.getRowId == null
     pendingViewChange = false
     if (dataChanged) pendingWrite = false
+    // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
+    // is still the one at its index. Cancel the edit when the data length changed or the record at
+    // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
+    // array of equal records keeps it open.
+    if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData)) cancelEditForSwap()
     followActiveCell(swapWithoutIds ? null : prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow != null)
     prevRowIds = nextIds
     // G-08: a page turn moves the active cell and the range to other absolute rows (both are held
@@ -2315,7 +2320,7 @@ $provide('data-table:columns', {
 
 import { runVerb, sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState } from './exposeStateVerbs.rzts'
 
-import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, absRowIndexOf, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, absRowCount, clampAbsRow, clearPendingAbsTarget, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, emptyRowShown, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
+import { ownedByGrid, foreignTableEvent, isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, absRowIndexOf, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, absRowCount, clampAbsRow, clearPendingAbsTarget, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, emptyRowShown, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
 
 import { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, announcePageTurn, rowIdInModel, modelIndexOfRowId } from './gridKeydownHandlers.rzts'
 
@@ -2522,7 +2527,7 @@ let rangeDragUp = null
 let rangeDragMoved = false
 import { teardownRangeDrag, beginRangeDrag } from './dragSelect.rzts'
 
-import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, numberDraftRejected, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
+import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
 
 import { editableColumnsForRow, focusRowEditorAt, beginRowEdit, commitRow, cancelRow, replaceRowValues, nextEditableCell, prevEditableCell } from './editRowLifecycle.rzts'
 
@@ -2598,6 +2603,9 @@ let rangeCommitIntent = false
 let editSession = 0
 let editRejectedSession = -1
 let editorCheckSession = -1
+// G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
+// record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
+let editSnapshot = null
 
 // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
 // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
@@ -2606,7 +2614,7 @@ let editorCheckSession = -1
 // helpers let the ONE editor template branch serve BOTH modes (no per-mode template fork):
 // the template binds editorValueFor(colId)/editorCheckedFor(colId) and writes via
 // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
-import { isComposingKey, eventInOpenEditor, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget } from './editorBindings.rzts'
+import { isComposingKey, eventInOpenEditor, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, selectEditorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget } from './editorBindings.rzts'
 
 import { focusCell, landFocusAtAbs, getActiveCell, clearActiveCell } from './gridActiveCellVerbs.rzts'
 
@@ -3315,7 +3323,7 @@ $expose({
             data-editing-cell
             data-builtin-editor
             :aria-invalid="$data.invalidMsg ? 'true' : null"
-            :value="editorValueFor(cell.column.id)"
+            :value="selectEditorValueFor(cell.column.id)"
             @change="onCellEditorInput(cell.column.id, $event)"
             @keydown="onEditorKeyDown($event)"
             @blur="onEditorBlur($event)"
@@ -3896,7 +3904,7 @@ $expose({
             data-editing-cell
             data-builtin-editor
             :aria-invalid="$data.invalidMsg ? 'true' : null"
-            :value="editorValueFor(cell.column.id)"
+            :value="selectEditorValueFor(cell.column.id)"
             @change="onCellEditorInput(cell.column.id, $event)"
             @keydown="onEditorKeyDown($event)"
             @blur="onEditorBlur($event)"

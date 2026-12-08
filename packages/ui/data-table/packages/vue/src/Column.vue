@@ -150,6 +150,14 @@ const filterTrampoline: any = Object.assign((...args: any[]) => typeof latestFil
   resolveFilterValue: (value: any) => typeof latestFilterFn === 'function' && typeof latestFilterFn.resolveFilterValue === 'function' ? latestFilterFn.resolveFilterValue(value) : value
 });
 const sortingTrampoline = (...args: any[]) => typeof latestSortingFn === 'function' ? latestSortingFn(...args) : 0;
+// S-6: `validate` and a custom `aggregationFn` get the same trampoline. A validator that closes
+// over consumer state (a `max` held in data) is re-created when that state changes; the registry
+// compares functions by source, sees no change and kept the FIRST closure, so a raised limit was
+// never seen. The trampoline always calls the latest function.
+let latestValidate: any = null;
+let latestAggregationFn: any = null;
+const validateTrampoline = (...args: any[]) => typeof latestValidate === 'function' ? latestValidate(...args) : true;
+const aggregationTrampoline = (...args: any[]) => typeof latestAggregationFn === 'function' ? latestAggregationFn(...args) : undefined;
 // the column SPEC builder — shared by the $onMount register and the late-context
 // $onUpdate below. Carries METADATA ONLY (no cell/header render callbacks — D-A moved
 // per-cell rendering to the parent's #cell/#header scoped slot, dispatched by columnId).
@@ -158,6 +166,8 @@ const buildSpec = () => {
   // Seed the trampolines' targets at first registration (Lit props may not exist earlier).
   latestFilterFn = props.filterFn;
   latestSortingFn = props.sortingFn;
+  latestValidate = props.validate;
+  latestAggregationFn = props.aggregationFn;
   return {
     id: colId(),
     field: props.field !== '' ? props.field : colId(),
@@ -178,7 +188,7 @@ const buildSpec = () => {
     // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
     // custom fn) and filters groupableColumns by `disableGrouping`.
     disableGrouping: props.disableGrouping,
-    aggregationFn: props.aggregationFn,
+    aggregationFn: typeof props.aggregationFn === 'function' ? aggregationTrampoline : props.aggregationFn,
     filterFn: typeof props.filterFn === 'function' ? filterTrampoline : props.filterFn,
     sortingFn: typeof props.sortingFn === 'function' ? sortingTrampoline : props.sortingFn,
     // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
@@ -187,12 +197,13 @@ const buildSpec = () => {
     // parent folds these into its column signature (ruleSignature) and re-runs the stages.
     filterFnSource: typeof props.filterFn === 'function' ? String(props.filterFn) : '',
     sortingFnSource: typeof props.sortingFn === 'function' ? String(props.sortingFn) : '',
+    aggregationFnSource: typeof props.aggregationFn === 'function' ? String(props.aggregationFn) : '',
     // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
     // registry (the existing per-column metadata path; NO parallel registry).
     editable: props.editable,
     editor: props.editor,
     editorOptions: props.editorOptions,
-    validate: props.validate
+    validate: typeof props.validate === 'function' ? validateTrampoline : props.validate
   };
 };
 
@@ -231,6 +242,8 @@ onUpdated(() => {
 watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.align, props.minWidth, props.maxWidth, props.disableResize, props.disableHiding, props.disablePinning, props.disableGrouping, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
   latestFilterFn = props.filterFn;
   latestSortingFn = props.sortingFn;
+  latestValidate = props.validate;
+  latestAggregationFn = props.aggregationFn;
   if (reg) {
     const nextId = colId();
     // A changed id leaves the old registration behind: drop it before registering the new one.

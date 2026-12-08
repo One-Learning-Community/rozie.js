@@ -1,6 +1,21 @@
 import { Component, DestroyRef, ElementRef, NgZone, ViewEncapsulation, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie/runtime-angular';
 
+import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
+
+// Seed the draft once from the incoming value (setup-once). Normalize null/undefined
+// to '' so the <select> binds to a string.
+// ── N-04: the draft is DERIVED, not seeded setup-once ───────────────────────────────────
+// A top-level `$data.draft = <read of $props.x>` is setup-once, and on ANGULAR the emitter
+// places setup-once statements in the CONSTRUCTOR, where an `input()` signal still returns its
+// DEFAULT — Angular sets inputs after construction. Measured on the sibling EditorDate: it
+// opened EMPTY on angular for every row while vue and lit seeded correctly. Reading the prop
+// through a derived function is correct on all six by construction, with no flash of an empty
+// control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
+// already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
+// `touched` keeps the live prop read from overwriting the user once they start typing.
+// G-12: the control shows the option the value matches, else the first option.
+
 @Component({
   selector: 'rozie-editor-select',
   standalone: true,
@@ -72,27 +87,26 @@ export class EditorSelect {
     });
   }
 
-  // Seed the draft once from the incoming value (setup-once). Normalize null/undefined
-  // to '' so the <select> binds to a string.
-  // ── N-04: the draft is DERIVED, not seeded setup-once ───────────────────────────────────
-  // A top-level `$data.draft = <read of $props.x>` is setup-once, and on ANGULAR the emitter
-  // places setup-once statements in the CONSTRUCTOR, where an `input()` signal still returns its
-  // DEFAULT — Angular sets inputs after construction. Measured on the sibling EditorDate: it
-  // opened EMPTY on angular for every row while vue and lit seeded correctly. Reading the prop
-  // through a derived function is correct on all six by construction, with no flash of an empty
-  // control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
-  // already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
-  // `touched` keeps the live prop read from overwriting the user once they start typing.
-  draftValue = () => this.touched() ? this.draft() : this.value() != null ? String(this.value()) : '';
+  draftValue = () => selectShownValue(this.options(), this.touched() ? this.draft() : this.value());
   // Picking/arrow-cycling an option updates the draft only — no commit.
   onChange = (e: any) => {
     this.draft.set(e && e.target ? e.target.value : '');
     this.touched.set(true);
   };
   // commit/cancel are Function props (default null) — guard before calling.
+  // G-12 / C-11 / C-08: commit the option the control shows, as that option's OWN value (a numeric
+  // option stays a number). Untouched, a value that matches an option is committed as it is.
   doCommit = () => {
     const __commit = this.commit();
-    __commit && __commit(this.draftValue());
+    const __touched = this.touched();
+    const __value = this.value();
+    if (!__commit) return;
+    const opts = this.options();
+    if (!__touched && (!Array.isArray(opts) || opts.length === 0 || matchOption(opts, __value))) {
+      __commit(__value);
+      return;
+    }
+    __commit(selectCommitValue(opts, __touched ? this.draft() : __value));
   };
   doCancel = () => {
     const __cancel = this.cancel();

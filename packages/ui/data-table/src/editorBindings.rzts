@@ -1,5 +1,6 @@
 import { toIsoDateString } from './helpers/dateValue'
 import { firstFocusableDeep } from './helpers/indexMath'
+import { selectShownValue } from './helpers/selectOption'
 const inRowEdit = () => $data.editingRowIndex != null
 
 // ── Host ↔ editor channel (C-02, G-02, G-06, G-09, G-10, G-11, G-13; spec "Calls" §1) ─────────
@@ -128,6 +129,9 @@ const editorValueFor = (colId) => (inRowEdit() ? ($data.rowDraft ? $data.rowDraf
 // Built-in 'date' editor: the native <input type="date"> only renders ISO YYYY-MM-DD, so coerce the
 // draft (a Date, ISO datetime, epoch number...) the same way the EditorDate drop-in does.
 const editorDateValueFor = (colId) => toIsoDateString(editorValueFor(colId))
+// G-12: a built-in select shows the option its draft matches, else the first option — the one
+// the browser displays anyway — so the bound value and the committed value agree.
+const selectEditorValueFor = (colId) => selectShownValue(editorOptionsOf(colId), editorValueFor(colId))
 const editorCheckedFor = (colId) => !!(inRowEdit() ? ($data.rowDraft ? $data.rowDraft[colId] : null) : $data.draftValue)
 
 // #editor custom-slot callbacks (req-2/6): the consumer's slot calls commit(value)/cancel().
@@ -137,6 +141,9 @@ const editorCheckedFor = (colId) => !!(inRowEdit() ? ($data.rowDraft ? $data.row
 // row-mode commit targets the right draft key.
 const editorCommitFor = (colId) => (value, options) => {
   if (inRowEdit()) { setRowDraft(colId, value); return }
+  // C-19: a late commit from an editor of ANOTHER column (a drop-in's unmount-blur arriving after
+  // the edit moved on) must not be written into the editor that is open now.
+  if ($data.editingRow >= 0 && editingColumnId() != null && editingColumnId() !== colId) return
   // Range fill: an explicit `commit(v, { toRange: true })`, or any commit made during a
   // Ctrl/Cmd+Enter keypress (rangeCommitIntent), writes v to every selected cell in this column.
   const wantsRange = (options != null && options.toRange === true) || rangeCommitIntent
@@ -360,6 +367,9 @@ const onEditorDropinKeyDown = (e) => {
   const fromRow = $data.editingRow
   const fromCol = $data.editingCol
   const target = e.shiftKey ? prevEditableCell(fromRow, fromCol) : nextEditableCell(fromRow, fromCol)
+  // C-14: address the advance target by RECORD, as the built-in Tab path does — the commit below
+  // can re-sort or re-filter the rows, so the target's index is resolved again afterwards.
+  const targetRowId = target ? rowIdInModel(target.row) : null
   const el = e.target
   // Move focus to the drop-in's OWN cell rather than calling blur(): that still fires the
   // drop-in's blur-commit, but keeps focus inside the grid instead of dropping it to <body>.
@@ -380,10 +390,13 @@ const onEditorDropinKeyDown = (e) => {
     if (back && back.focus) back.focus()
     return
   }
-  if (target) {
-    $data.activeRow = target.row
+  const advanceRow = targetRowId != null ? modelIndexOfRowId(targetRowId) : -1
+  if (target && advanceRow >= 0) {
+    $data.activeRow = advanceRow
     $data.activeColIndex = target.col
-    beginEdit(target.row, target.col, null)
+    beginEdit(advanceRow, target.col, null)
+  } else if (target) {
+    // The target record left the view: nothing to advance into.
   } else {
     // B5 twin: no editable cell in the Tab direction — keep focus INSIDE the grid.
     focusCellWhenReady(fromRow, fromCol)
@@ -649,4 +662,4 @@ const editRow = (rowIndex) => {
   openEditorAtAbs(clampAbsRow(rowIndex), 0, true)
 }
 
-export { isComposingKey, eventInOpenEditor, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget }
+export { isComposingKey, eventInOpenEditor, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, selectEditorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget }

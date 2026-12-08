@@ -77,8 +77,10 @@ export default function EditorText(_props: EditorTextProps): JSX.Element {
     setTouched(true);
   }, []);
   // commit/cancel are Function props (default null) — guard before calling.
+  // C-08: an untouched editor commits the stored value as it is (a number 5 or a null stays
+  // itself; the text draft would have committed "5" / ""), which the host sees as no change.
   function doCommit() {
-    props.commit && props.commit(draftValue());
+    props.commit && props.commit(touched ? draft : props.value);
   }
   function doCancel() {
     props.cancel && props.cancel();

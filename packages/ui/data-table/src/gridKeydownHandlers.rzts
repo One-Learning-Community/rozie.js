@@ -7,6 +7,8 @@ import { resolveFollow, sameIdSequence } from './helpers/activeFollow'
 // SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
 const onGridKeyDown = (e) => {
   if (!isGrid() || !e) return
+  // G-07: a key in a nested table (a DataTable inside #detail) is that table's, not ours.
+  if (foreignTableEvent(e)) return
   // C-17 / B-09c: a key that is part of an IME composition belongs to the IME.
   if (isComposingKey(e)) return
   // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
@@ -328,11 +330,14 @@ const onGridKeyDown = (e) => {
 // paths emit for themselves or are not a move.
 const syncActiveFromEvent = (e) => {
   if (!isGrid() || !e) return
+  if (foreignTableEvent(e)) return
   const tgt = e.target
   if (!tgt || !tgt.closest) { pointerCellPending = null; return }
   const cellEl = tgt.closest('[data-grid-cell]')
   // 1.0 §2: every early return still consumes the click marker (it belongs to THIS focusin).
   if (!cellEl) { pointerCellPending = null; return }
+  // G-05: was focus ever in this grid before this focusin? (read before it is set below)
+  const wasEngaged = activeCellEngaged
   activeCellEngaged = true
   const rowAttr = cellEl.getAttribute('data-row')
   const colAttr = cellEl.getAttribute('data-col-index')
@@ -420,7 +425,9 @@ const syncActiveFromEvent = (e) => {
   pointerCellPending = null
   const rel = e.relatedTarget
   const gridEl = cellEl.closest('table')
-  const fromOutside = !!rel && !!gridEl && !gridEl.contains(rel)
+  // G-05: a null relatedTarget is a Tab-in too when focus was never in the grid before (Tab from
+  // the page with nothing focused). Afterwards it stays "focus recovered after a node removal".
+  const fromOutside = rel ? (!!gridEl && !gridEl.contains(rel)) : !wasEngaged
   const intoOwnEditor = !isHeader && tgt !== cellEl &&
     (($data.editingRow === movedRow && $data.editingCol === col) || $data.editingRowIndex === movedRow)
   // `editorReentry`: focus moved from elsewhere in the grid INTO this cell's open editor — a
@@ -452,6 +459,8 @@ const onGridMouseDown = (e) => {
   // commit (or, one frame later, cancels an editor that did not).
   if (e && !eventInOpenEditor(e)) flushOpenEditor('click-away')
   if (!isGrid() || !e) return
+  // G-07: a press inside a nested table (a DataTable in #detail) is that table's.
+  if (foreignTableEvent(e)) return
   // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
   clearPendingAbsTarget()
@@ -509,6 +518,7 @@ const onGridMouseDown = (e) => {
 // no new edit or expand machinery. isGrid()-gated so 'table' mode never runs it.
 const onGridDblClick = (e) => {
   if (!isGrid() || !e) return
+  if (foreignTableEvent(e)) return
   // G-06: a double-click INSIDE the open editor selects a word — it must not re-open the editor
   // (which re-seeded the draft from the stored value, and in a row edit threw the row away).
   if (eventInOpenEditor(e)) return
@@ -580,6 +590,8 @@ const ROW_ACTIVATE_CONTROLS =
 const maybeActivateRowFromClick = (e) => {
   if (!e || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
   if (rangeDragMoved) return
+  // G-07: a click on a nested table's row activates THAT table's row, never ours.
+  if (foreignTableEvent(e)) return
   // G-11: a click inside the open editor never activates the row. On Lit a drop-in's control is
   // in its own shadow root, so the target is the drop-in host, which matches no control selector.
   if (eventInOpenEditor(e)) return
@@ -607,6 +619,7 @@ const onGridClick = (e) => {
   pointerCellPending = null
   maybeActivateRowFromClick(e)
   if (!isGrid() || !e) return
+  if (foreignTableEvent(e)) return
   if (!$props.singleClickEdit) return
   if (e.shiftKey) return
   // §6 (260709-3qt): a drag-select that MOVED must never open the editor — the editor opens only
@@ -640,6 +653,7 @@ const onGridClick = (e) => {
 // the cell (interaction mode) keeps relatedTarget inside cellEl → no reset.
 const onGridFocusOut = (e) => {
   if (!isGrid() || !$data.activeInControl) return
+  if (foreignTableEvent(e)) return
   const next = e ? e.relatedTarget : null
   const cellEl = currentCellEl()
   if (!cellEl || !next || !cellEl.contains(next)) $data.activeInControl = false
@@ -666,7 +680,7 @@ const recoverGridFocus = (rowKey, col, level, guardMoved = false) => {
     if (guardMoved) {
       const ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
       const aeCell = ae && ae.closest ? ae.closest('[data-grid-cell]') : null
-      if (aeCell && gridRoot.contains(aeCell)) {
+      if (aeCell && ownedByGrid(aeCell)) {
         const aeRow = aeCell.getAttribute('data-row')
         if (aeRow != null && aeRow !== rowKey) return
       }
@@ -829,7 +843,7 @@ const clampActiveCell = (rowCount, colCount, follow: any = null, editFollowPendi
     const rootNode = gridRoot.getRootNode ? gridRoot.getRootNode() : null
     const focusedEl = rootNode ? rootNode.activeElement : null
     const focusedCell = focusedEl && focusedEl.closest ? focusedEl.closest('[data-grid-cell]') : null
-    if (focusedCell && gridRoot.contains(focusedCell)) {
+    if (focusedCell && ownedByGrid(focusedCell)) {
       const fRowAttr = focusedCell.getAttribute('data-row')
       const fColAttr = focusedCell.getAttribute('data-col-index')
       if (fRowAttr != null && fRowAttr !== '__header') {

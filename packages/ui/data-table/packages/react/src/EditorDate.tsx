@@ -98,8 +98,9 @@ export default function EditorDate(_props: EditorDateProps): JSX.Element {
     setTouched(true);
   }, []);
   function doCommit() {
-    // commit the ISO date string the native control already produced.
-    props.commit && props.commit(draftValue());
+    // commit the ISO date string the native control already produced. C-08: untouched, commit the
+    // stored value as it is (a Date, an ISO timestamp or a null stays itself — no change).
+    props.commit && props.commit(touched ? draftValue() : props.value);
   }
   function doCancel() {
     props.cancel && props.cancel();

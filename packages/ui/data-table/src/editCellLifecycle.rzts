@@ -9,7 +9,8 @@
 // module below — pure, sigil-free, no cross-partial host-symbol calls (runValidator and
 // coerceCellValue stay HERE — both call cross-partial host symbols editMetaOf/editorTypeOf).
 // Re-exported unchanged from this partial's trailing export list.
-import { replaceRowValue, indexOfRowIn } from './helpers/rowValueUtils'
+import { replaceRowValue, indexOfRowIn, shallowEqualRecord } from './helpers/rowValueUtils'
+import { matchOption, selectCommitValue } from './helpers/selectOption'
 import { parseNumberDraft } from './helpers/numberDraft'
 
 // The column id at the active cell (the active row's visible cell list @ activeColIndex).
@@ -78,8 +79,8 @@ const isEditing = (rowIndex, colIndex) => {
 const cellAriaInvalid = (rowIndex, colIndex): 'true' | null => (isEditing(rowIndex, colIndex) && !!$data.invalidMsg ? 'true' : null)
 
 // runValidator: the sync per-column validator (req-5). Reads col.meta.validate; not a
-// function → valid (true). Calls it (defensively wrapped — a thrown/non-true/non-string
-// return coerces to a generic message so a misbehaving validator can never wedge the
+// function → valid (true). Calls it (defensively wrapped — a thrown error or a return that is
+// not true / nothing / a string coerces to a generic message so a misbehaving validator can never wedge the
 // keymap, Security V5 DoS). A string return is the error message (commit rejected, D-01).
 const runValidator = (colId, value, row) => {
   const m = editMetaOf(colId)
@@ -91,7 +92,9 @@ const runValidator = (colId, value, row) => {
   } catch (err) {
     return labelsFor().invalidValue
   }
-  if (r === true) return true
+  // C-20: a validator that returns nothing (undefined / null) accepts, as the docs always said;
+  // a string rejects with that message; any other value (false, 0) rejects with the generic one.
+  if (r === true || r == null) return true
   if (typeof r === 'string') return r
   return labelsFor().invalidValue
 }
@@ -330,6 +333,7 @@ const beginEdit = (rowIndex, colIndex, seed) => {
   $data.editingRow = rowIndex
   $data.editingCol = colIndex
   $data.draftValue = seed != null ? seed : cellValueAt(rowIndex, colIndex)
+  takeEditSnapshot('cell', rowIndex, colId)
   $data.activeInControl = true
   $data.editVer = $data.editVer + 1
   // Editor-owns-focus contract (quick 260711-i5m): THIS cell's column is the current
@@ -411,6 +415,7 @@ const focusCellWhenReady = (row, col) => {
 // decide where focus lands — commit/cancel return it to the owning cell).
 const endEdit = () => {
   editSession = editSession + 1
+  editSnapshot = null
   $data.editingRow = -1
   $data.editingCol = -1
   $data.draftValue = null
@@ -425,6 +430,7 @@ const endEdit = () => {
 // move focus (callers return it to the active cell). Mirrors endEdit for the row mode.
 const endRowEdit = () => {
   editSession = editSession + 1
+  editSnapshot = null
   $data.editingRowIndex = null
   $data.rowDraft = {}
   rowDraftSync = {}
@@ -463,9 +469,9 @@ const coerceCellValue = (colId, raw) => {
   // the built-in control — paste, Cut, Delete/Backspace over a range, a fill-drag — arrives
   // here with a plain TSV STRING, so a `checkbox` column took `''` from a Delete and the
   // literal text `'true'` from a paste, straight into a field the consumer declared boolean.
-  // `select` is deliberately NOT coerced: its model type IS the option string, so a string is
-  // already correct there, and an out-of-range option is a validation question (C-03's class),
-  // not a type one.
+  // `select`: a value matching an option (by value, else by its string — a paste, the DOM's
+  // read-back) becomes that option's OWN value, so a numeric option stays a number (C-11). An
+  // out-of-range value passes through: that is a validation question, not a type one.
   //
   // Recognised spellings both ways; ANYTHING else — including '' and unrecognised text —
   // becomes `false`. That is lossy by construction and deterministic by design: the
@@ -476,6 +482,10 @@ const coerceCellValue = (colId, raw) => {
     if (raw == null) return false
     if (typeof raw === 'number') return raw !== 0
     return /^\s*(true|1|yes|y|on)\s*$/i.test(String(raw))
+  }
+  if (kind === 'select') {
+    const m = matchOption(editorOptionsOf(colId), raw)
+    return m ? m.value : raw
   }
   if (kind !== 'number') return raw
   if (raw == null) return null
@@ -493,6 +503,44 @@ const coerceCellValue = (colId, raw) => {
 // the edit is cancelled — no write, no cell-edit-commit — rather than clearing the cell.
 const numberDraftRejected = (colId, raw) =>
   typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok
+
+// G-14 / C-13: remember what an edit was opened on. kind 'cell' carries the column id too (C-13:
+// a column hidden, moved or pinned under an open editor shifts the index it is addressed by, and
+// the commit then wrote the draft into whichever column now sat there).
+const takeEditSnapshot = (kind, rowIndex, colId) => {
+  const data = currentData() || []
+  const srcIndex = sourceIndexOfRow(rowIndex)
+  editSnapshot = { kind, colId, srcIndex, record: srcIndex >= 0 ? data[srcIndex] : null, length: data.length }
+}
+// True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
+const swapInvalidatesEdit = (data) => {
+  if (!editSnapshot) return false
+  const list = data || []
+  if (list.length !== editSnapshot.length) return true
+  if (editSnapshot.srcIndex < 0) return true
+  return !shallowEqualRecord(list[editSnapshot.srcIndex], editSnapshot.record)
+}
+// Close the open edit without writing (latched, so its unmount blur cannot commit the draft).
+const cancelEditForSwap = () => {
+  const kind = editSnapshot ? editSnapshot.kind : null
+  committedThisSession = true
+  if (kind === 'row') cancelRow()
+  else cancelEdit()
+}
+
+// editorCommitValue(colId, raw, oldValue): the value a built-in editor commits.
+// C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
+// is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
+// G-12: a select whose draft is not among its options shows the first option, and commits it.
+const editorCommitValue = (colId, raw, oldValue) => {
+  const isSelect = editorTypeOf(colId) === 'select'
+  if (Object.is(raw, oldValue)) {
+    if (!isSelect) return oldValue
+    const opts = editorOptionsOf(colId)
+    return opts.length === 0 || matchOption(opts, oldValue) ? oldValue : selectCommitValue(opts, oldValue)
+  }
+  return coerceCellValue(colId, isSelect ? selectCommitValue(editorOptionsOf(colId), raw) : raw)
+}
 
 // commitEdit: validate the draft (req-5); on success replace one row in a fresh array,
 // funnel it through writeData (the controlled r-model:data write, req-4), emit EXACTLY
@@ -513,6 +561,13 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   if (committedThisSession) return false
   const colId = editingColumnId()
   if (colId == null) { endEdit(); return false }
+  // C-13: the column under the editor is no longer the one it was opened on — never write the
+  // draft into another field. Close it as a cancel.
+  if (editSnapshot && editSnapshot.kind === 'cell' && editSnapshot.colId != null && colId !== editSnapshot.colId) {
+    committedThisSession = true
+    cancelEdit(skipFocusReturn)
+    return true
+  }
   const field = editingColumnField()
   const oldValue = editingCellValue()
   const rowOriginal = editingRowOriginal()
@@ -523,7 +578,7 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
   // no write, no event, editor closed), and the validator is not asked about text it never sees.
   const rejected = numberDraftRejected(colId, rawValue)
-  const newValue = rejected ? oldValue : coerceCellValue(colId, rawValue)
+  const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue)
   const err = rejected ? true : runValidator(colId, newValue, rowOriginal)
   if (err !== true) {
     // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
@@ -597,7 +652,9 @@ const commitEditToRange = (overrideValue = undefined) => {
   if (committedThisSession) return false
   const colId = editingColumnId()
   if (colId == null) { endEdit(); return false }
-  const rawValue = overrideValue !== undefined ? overrideValue : $data.draftValue
+  const typed = overrideValue !== undefined ? overrideValue : $data.draftValue
+  // G-12 / C-11: a select commits the option it shows, as that option's own value.
+  const rawValue = editorTypeOf(colId) === 'select' ? selectCommitValue(editorOptionsOf(colId), typed) : typed
   if (numberDraftRejected(colId, rawValue)) { cancelEdit(); return true }
   const err = runValidator(colId, coerceCellValue(colId, rawValue), editingRowOriginal())
   if (err !== true) {
@@ -712,4 +769,4 @@ const cancelEdit = (skipFocusReturn = false) => {
   if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol)
 }
 
-export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, numberDraftRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }

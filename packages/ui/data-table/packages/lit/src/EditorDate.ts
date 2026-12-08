@@ -113,8 +113,9 @@ private __rozieFirstUpdateDone = false;
 };
 
   doCommit = () => {
-  // commit the ISO date string the native control already produced.
-  this.commit && this.commit(this.draftValue());
+  // commit the ISO date string the native control already produced. C-08: untouched, commit the
+  // stored value as it is (a Date, an ISO timestamp or a null stays itself — no change).
+  this.commit && this.commit(this._touched.value ? this.draftValue() : this.value);
 };
 
   doCancel = () => {

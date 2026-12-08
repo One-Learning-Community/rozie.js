@@ -1462,3 +1462,83 @@ for (const target of TARGETS) {
     await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).not.toBe('body');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Task 9 — edit data integrity, on the `integrity-table` grid of DataTableEditDemo (no getRowId).
+// Columns: name(0) address.city(1) status(2, select open/closed; row 0 holds null)
+// qty(3, number, validate qty <= maxI, maxI raised 5 → 99 by `i-raise-max`).
+//   C-04 — a dotted field writes deep (it wrote a flat 'address.city' key; the cell kept the old value).
+//   G-12 — Enter on a select showing its first option (the value is not an option) commits it.
+//   S-6  — a validator closing over consumer state sees the current state.
+//   G-14 — an external swap: equal records keep the editor open; a removed row closes it unwritten.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+const iCell = (page: Page, r: number, c: number) =>
+  page.getByTestId('rozie-mount').getByTestId('integrity-table').locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+
+async function iModel(page: Page): Promise<Array<Record<string, any>>> {
+  const raw = ((await page.getByTestId('rozie-mount').getByTestId('i-model').textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+async function openIntegrity(page: Page, target: Target) {
+  await page.goto(`/?example=DataTableEdit&target=${target}`);
+  const mount = page.getByTestId('rozie-mount');
+  await expect(mount.getByTestId('integrity-table').locator('table')).toBeVisible({ timeout: 15_000 });
+  return mount;
+}
+
+/** Focus a cell of the integrity table and open its built-in editor with F2. */
+async function f2At(page: Page, r: number, c: number) {
+  await iCell(page, r, c).click();
+  await page.keyboard.press('F2');
+  await expect(iCell(page, r, c).locator('[data-editing-cell]')).toBeFocused({ timeout: 10_000 });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: C-04 a dotted field writes deep`, async ({ page }) => {
+    await openIntegrity(page, target);
+    await f2At(page, 0, 1);
+    await iCell(page, 0, 1).locator('[data-editing-cell]').fill('Bergen');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.address?.city, { timeout: 10_000 }).toBe('Bergen');
+    const row0 = (await iModel(page))[0];
+    expect(Object.keys(row0)).not.toContain('address.city');
+    expect(row0.address.zip).toBe('0150');
+    await expect(iCell(page, 0, 1)).toHaveText('Bergen');
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-12 Enter on a select showing its first option commits it`, async ({ page }) => {
+    await openIntegrity(page, target);
+    await f2At(page, 0, 2);
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.status, { timeout: 10_000 }).toBe('open');
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: S-6 a validator sees the consumer state it closes over`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await mount.getByTestId('i-raise-max').click();
+    await f2At(page, 0, 3);
+    await iCell(page, 0, 3).locator('[data-editing-cell]').fill('50');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.qty, { timeout: 10_000 }).toBe(50);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-14 a data swap keeps the editor on equal records and closes it on a removed row`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await f2At(page, 1, 0);
+    const ed = iCell(page, 1, 0).locator('[data-editing-cell]');
+    await ed.fill('draft');
+    await mount.getByTestId('i-replace-equal').click();
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    await expect(ed).toHaveValue('draft');
+    await mount.getByTestId('i-replace-removed').click();
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+    const model = await iModel(page);
+    expect(model.map((r) => r.name)).toEqual(['i2', 'i3']);
+    expect(Number(await mount.getByTestId('i-commit-count').textContent())).toBe(0);
+  });
+}

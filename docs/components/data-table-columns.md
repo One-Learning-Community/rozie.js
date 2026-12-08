@@ -28,7 +28,7 @@ A `<Column>` declares one column of the table. It is **renderless** — it draws
 | `editable` | `Boolean` | `false` | Whether this column's cells can be edited (and their committed values written back through the `data` model). See [Editing](/components/data-table-editing). Bare `<Column editable />` only coerces to `true` on Vue + Lit; bind `:editable="true"` elsewhere. |
 | `editor` | `String` | `'text'` | The built-in editor when `editable`: `'text'` \| `'number'` \| `'select'` \| `'checkbox'` \| `'date'` \| `'custom'`. `'date'` is a native date input that commits an ISO `YYYY-MM-DD` string. `'custom'` ships no built-in editor — the `#editor` scoped slot (or a [drop-in editor component](/components/data-table-editing#drop-in-editor-components)) renders it. |
 | `editorOptions` | `Array` | `[]` | For `editor="select"`: the `[{ value, label }]` dropdown options. Ignored for the other editor types. |
-| `validate` | `Function` | `null` | A synchronous per-column validator `(value, row) => true \| string`: return `true`/falsy to accept, a string to reject with that message (the editor stays open and the error is announced via aria-live). Defensively wrapped — a thrown error coerces to a generic message. |
+| `validate` | `Function` | `null` | A synchronous per-column validator `(value, row) => true \| string`: return `true` (or nothing) to accept, a string to reject with that message (any other value, such as `false`, rejects with a generic message) (the editor stays open and the error is announced via aria-live). Defensively wrapped — a thrown error coerces to a generic message. |
 
 ::: warning Changed in 0.5.0
 `pinned` is now a real initial pin seed. In 0.4.0 and earlier the field was carried onto the column

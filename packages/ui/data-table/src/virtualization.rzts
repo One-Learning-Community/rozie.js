@@ -348,6 +348,8 @@ const remeasureWindow = () => {
   const trs = gridRoot.querySelectorAll('tbody.rdt-tbody > tr[data-index]')
   const rendered = new Set()
   for (const tr of trs) {
+    // G-07: a nested table's rows match the selector too.
+    if (!ownedByGrid(tr)) continue
     virtualizer.measureElement(tr)
     rendered.add(tr.getAttribute('data-index'))
   }

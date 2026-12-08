@@ -13,6 +13,7 @@
 // them from HERE, not from the helper module directly).
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid'
 import { rangeFillTargets } from './helpers/rangeFill'
+import { getDeep } from './helpers/rowValueUtils'
 
 // announce(msg): write the polite aria-live PASTE-announce region (D-03 — "N of M cells
 // pasted"). SEPARATE from the validation invalidMsg region (different semantics). '' clears it.
@@ -191,7 +192,7 @@ const applyGridToRange = (grid, originRow, originCol, op) => {
       if (runValidator(colId, value, rowObj) !== true) continue
       const field = fieldOfColId(colId)
       const srcIndex = sourceIndexOfRow(r)
-      const oldValue = rowObj ? rowObj[field] : null
+      const oldValue = rowObj ? getDeep(rowObj, field) : null
       applied = applied + 1
       // B-08: the cell already holds this value — it counts as applied, but there is nothing
       // to write, nothing to emit and nothing to undo.

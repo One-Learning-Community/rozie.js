@@ -58,6 +58,7 @@ const touched = ref(false);
 
 const selectElRef = ref<HTMLSelectElement>();
 
+import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
 // Seed the draft once from the incoming value (setup-once). Normalize null/undefined
 // to '' so the <select> binds to a string.
 // ── N-04: the draft is DERIVED, not seeded setup-once ───────────────────────────────────
@@ -69,15 +70,24 @@ const selectElRef = ref<HTMLSelectElement>();
 // control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
 // already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
 // `touched` keeps the live prop read from overwriting the user once they start typing.
-const draftValue = () => touched.value ? draft.value : props.value != null ? String(props.value) : '';
+// G-12: the control shows the option the value matches, else the first option.
+const draftValue = () => selectShownValue(props.options, touched.value ? draft.value : props.value);
 // Picking/arrow-cycling an option updates the draft only — no commit.
 const onChange = (e: any) => {
   draft.value = e && e.target ? e.target.value : '';
   touched.value = true;
 };
 // commit/cancel are Function props (default null) — guard before calling.
+// G-12 / C-11 / C-08: commit the option the control shows, as that option's OWN value (a numeric
+// option stays a number). Untouched, a value that matches an option is committed as it is.
 const doCommit = () => {
-  props.commit && props.commit(draftValue());
+  if (!props.commit) return;
+  const opts = props.options;
+  if (!touched.value && (!Array.isArray(opts) || opts.length === 0 || matchOption(opts, props.value))) {
+    props.commit(props.value);
+    return;
+  }
+  props.commit(selectCommitValue(opts, touched.value ? draft.value : props.value));
 };
 const doCancel = () => {
   props.cancel && props.cancel();

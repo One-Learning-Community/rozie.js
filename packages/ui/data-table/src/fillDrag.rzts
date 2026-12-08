@@ -82,7 +82,8 @@ const resolveCellAt = (clientX, clientY) => {
   }
   if (!el || !el.closest) return null
   const cellEl = el.closest('[data-grid-cell]')
-  if (!cellEl) return null
+  // G-07: a cell of a nested table (a DataTable in #detail) is not one of ours.
+  if (!cellEl || !ownedByGrid(cellEl)) return null
   const rowAttr = cellEl.getAttribute('data-row')
   const colAttr = cellEl.getAttribute('data-col-index')
   if (rowAttr == null || colAttr == null || rowAttr === '__header') return null

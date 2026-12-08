@@ -101,7 +101,7 @@
           </span>
           <span class="rdt-group-count">{{ '(' + groupSubRowCount(wr.row) + ')' }}</span>
         </span><span v-else-if="isEditing(wr.vi.index, colIndexOf(wr.row, cell))" style="display:contents">
-          <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
+          <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="selectEditorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
             <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
@@ -197,7 +197,7 @@
           </span>
           <span class="rdt-group-count">{{ '(' + groupSubRowCount(row) + ')' }}</span>
         </span><span v-else-if="isEditing(rowIndexOf(row), colIndexOf(row, cell))" style="display:contents">
-          <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
+          <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="selectEditorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
             <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
@@ -480,7 +480,8 @@ import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpe
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
-import { replaceRowValue, indexOfRowIn, replaceRowValues } from './helpers/rowValueUtils';
+import { getDeep, replaceRowValue, indexOfRowIn, shallowEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
+import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
 import { parseNumberDraft } from './helpers/numberDraft';
 import { toIsoDateString } from './helpers/dateValue';
 // table-core 9: constructTable + an opt-in feature set. buildTableFeatures (helpers/
@@ -2473,6 +2474,8 @@ const remeasureWindow = () => {
   const trs = gridRoot.querySelectorAll('tbody.rdt-tbody > tr[data-index]');
   const rendered = new Set();
   for (const tr of trs as any) {
+    // G-07: a nested table's rows match the selector too.
+    if (!ownedByGrid(tr)) continue;
     virtualizer.measureElement(tr);
     rendered.add(tr.getAttribute('data-index'));
   }
@@ -4729,6 +4732,32 @@ const isActiveCell = (rowKey: any, colIndex: any, level = null) => {
 // `level` is ANNOTATED, not just defaulted: an untyped `level = null` infers the param type as
 // `null`, so every header call site passing a real level (`lvl`, activeHeaderLevel) was a
 // TS2345 under the strict leaf typecheck (quick 260922-mkb — B-03 added one more such call).
+// G-07: a DataTable nested in a #detail panel renders its own [data-grid-cell]s INSIDE this
+// table. ownedByGrid(el): el belongs to THIS table (its nearest table root is gridRoot), not to a
+// nested one. foreignTableEvent(e): the event came from inside a nested table — every grid
+// handler returns on it, so keys, clicks and focus in the inner table never drive this one.
+// Walks the composed path (Lit: a nested table's events are retargeted to its host), stopping at
+// the table the handler is bound to.
+const ownedByGrid = (el: any) => !!el && !!gridRoot && (!el.closest || el.closest('.rozie-data-table') === gridRoot);
+const foreignTableEvent = (e: any) => {
+  if (!e) return false;
+  const ct = e.currentTarget;
+  const own = ct && ct.classList && ct.classList.contains('rozie-data-table') ? ct : gridRoot;
+  if (!own) return false;
+  const ne = e.nativeEvent || e;
+  const path = typeof ne.composedPath === 'function' ? ne.composedPath() : null;
+  if (path && path.length) {
+    for (let i = 0; i < path.length; i++) {
+      const n = path[i];
+      if (n === own) return false;
+      if (n && n.classList && n.classList.contains('rozie-data-table')) return true;
+    }
+    return false;
+  }
+  const t = e.target;
+  const root = t && t.closest ? t.closest('.rozie-data-table') : null;
+  return !!root && root !== own;
+};
 const resolveCellEl = (rowKey: any, colIndex: any, level: number | null = null) => {
   if (!gridRoot) return null;
   // B12: a grouped multi-level header has MULTIPLE cells sharing data-row="__header" at the
@@ -4739,7 +4768,10 @@ const resolveCellEl = (rowKey: any, colIndex: any, level: number | null = null) 
   // byte-unchanged.
   let sel = '[data-grid-cell][data-row="' + rowKey + '"][data-col-index="' + colIndex + '"]';
   if (rowKey === '__header' && level != null) sel = sel + '[data-header-level="' + level + '"]';
-  return gridRoot.querySelector(sel);
+  // G-07: the first match that belongs to THIS table (a nested table's cells match too).
+  const all = gridRoot.querySelectorAll(sel);
+  for (let i = 0; i < all.length; i++) if (ownedByGrid(all[i])) return all[i];
+  return null;
 };
 // focusActiveCell: THE single DOM-focus-resolution path (req-6). Every focus change —
 // the D-04 entry cell here, and (plan 03) arrow nav / focusCell() / the data-change clamp —
@@ -5206,6 +5238,8 @@ const cycleWithinCell = (cellEl: any, forward: any) => {
 // SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
 const onGridKeyDown = (e: any) => {
   if (!isGrid() || !e) return;
+  // G-07: a key in a nested table (a DataTable inside #detail) is that table's, not ours.
+  if (foreignTableEvent(e)) return;
   // C-17 / B-09c: a key that is part of an IME composition belongs to the IME.
   if (isComposingKey(e)) return;
   // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
@@ -5615,6 +5649,7 @@ const onGridKeyDown = (e: any) => {
 // paths emit for themselves or are not a move.
 const syncActiveFromEvent = (e: any) => {
   if (!isGrid() || !e) return;
+  if (foreignTableEvent(e)) return;
   const tgt = e.target;
   if (!tgt || !tgt.closest) {
     pointerCellPending = null;
@@ -5626,6 +5661,8 @@ const syncActiveFromEvent = (e: any) => {
     pointerCellPending = null;
     return;
   }
+  // G-05: was focus ever in this grid before this focusin? (read before it is set below)
+  const wasEngaged = activeCellEngaged;
   activeCellEngaged = true;
   const rowAttr = cellEl.getAttribute('data-row');
   const colAttr = cellEl.getAttribute('data-col-index');
@@ -5712,7 +5749,9 @@ const syncActiveFromEvent = (e: any) => {
   pointerCellPending = null;
   const rel = e.relatedTarget;
   const gridEl = cellEl.closest('table');
-  const fromOutside = !!rel && !!gridEl && !gridEl.contains(rel);
+  // G-05: a null relatedTarget is a Tab-in too when focus was never in the grid before (Tab from
+  // the page with nothing focused). Afterwards it stays "focus recovered after a node removal".
+  const fromOutside = rel ? !!gridEl && !gridEl.contains(rel) : !wasEngaged;
   const intoOwnEditor = !isHeader && tgt !== cellEl && (editingRow.value === movedRow && editingCol.value === col || editingRowIndex.value === movedRow);
   // `editorReentry`: focus moved from elsewhere in the grid INTO this cell's open editor — a
   // failed-validation click-away handing focus back to the rejected editor (D-01), or a
@@ -5742,6 +5781,8 @@ const onGridMouseDown = (e: any) => {
   // commit (or, one frame later, cancels an editor that did not).
   if (e && !eventInOpenEditor(e)) flushOpenEditor('click-away');
   if (!isGrid() || !e) return;
+  // G-07: a press inside a nested table (a DataTable in #detail) is that table's.
+  if (foreignTableEvent(e)) return;
   // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
   clearPendingAbsTarget();
@@ -5800,6 +5841,7 @@ const onGridMouseDown = (e: any) => {
 // no new edit or expand machinery. isGrid()-gated so 'table' mode never runs it.
 const onGridDblClick = (e: any) => {
   if (!isGrid() || !e) return;
+  if (foreignTableEvent(e)) return;
   // G-06: a double-click INSIDE the open editor selects a word — it must not re-open the editor
   // (which re-seeded the draft from the stored value, and in a row edit threw the row away).
   if (eventInOpenEditor(e)) return;
@@ -5871,6 +5913,8 @@ const ROW_ACTIVATE_CONTROLS = 'input, button, a[href], select, textarea, label, 
 const maybeActivateRowFromClick = (e: any) => {
   if (!e || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
   if (rangeDragMoved) return;
+  // G-07: a click on a nested table's row activates THAT table's row, never ours.
+  if (foreignTableEvent(e)) return;
   // G-11: a click inside the open editor never activates the row. On Lit a drop-in's control is
   // in its own shadow root, so the target is the drop-in host, which matches no control selector.
   if (eventInOpenEditor(e)) return;
@@ -5897,6 +5941,7 @@ const onGridClick = (e: any) => {
   pointerCellPending = null;
   maybeActivateRowFromClick(e);
   if (!isGrid() || !e) return;
+  if (foreignTableEvent(e)) return;
   if (!props.singleClickEdit) return;
   if (e.shiftKey) return;
   // §6 (260709-3qt): a drag-select that MOVED must never open the editor — the editor opens only
@@ -5932,6 +5977,7 @@ const onGridClick = (e: any) => {
 // the cell (interaction mode) keeps relatedTarget inside cellEl → no reset.
 const onGridFocusOut = (e: any) => {
   if (!isGrid() || !activeInControl.value) return;
+  if (foreignTableEvent(e)) return;
   const next = e ? e.relatedTarget : null;
   const cellEl = currentCellEl();
   if (!cellEl || !next || !cellEl.contains(next)) activeInControl.value = false;
@@ -5957,7 +6003,7 @@ const recoverGridFocus = (rowKey: any, col: any, level: any, guardMoved = false)
     if (guardMoved) {
       const ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
       const aeCell = ae && ae.closest ? ae.closest('[data-grid-cell]') : null;
-      if (aeCell && gridRoot.contains(aeCell)) {
+      if (aeCell && ownedByGrid(aeCell)) {
         const aeRow = aeCell.getAttribute('data-row');
         if (aeRow != null && aeRow !== rowKey) return;
       }
@@ -6116,7 +6162,7 @@ const clampActiveCell = (rowCount: any, colCount: any, follow: any = null, editF
     const rootNode = gridRoot.getRootNode ? gridRoot.getRootNode() : null;
     const focusedEl = rootNode ? rootNode.activeElement : null;
     const focusedCell = focusedEl && focusedEl.closest ? focusedEl.closest('[data-grid-cell]') : null;
-    if (focusedCell && gridRoot.contains(focusedCell)) {
+    if (focusedCell && ownedByGrid(focusedCell)) {
       const fRowAttr = focusedCell.getAttribute('data-row');
       const fColAttr = focusedCell.getAttribute('data-col-index');
       if (fRowAttr != null && fRowAttr !== '__header') {
@@ -6875,7 +6921,7 @@ const applyGridToRange = (grid: any, originRow: any, originCol: any, op: any) =>
       if (runValidator(colId, value, rowObj) !== true) continue;
       const field = fieldOfColId(colId);
       const srcIndex = sourceIndexOfRow(r);
-      const oldValue = rowObj ? rowObj[field] : null;
+      const oldValue = rowObj ? getDeep(rowObj, field) : null;
       applied = applied + 1;
       // B-08: the cell already holds this value — it counts as applied, but there is nothing
       // to write, nothing to emit and nothing to undo.
@@ -7211,7 +7257,8 @@ const resolveCellAt = (clientX: any, clientY: any) => {
   }
   if (!el || !el.closest) return null;
   const cellEl = el.closest('[data-grid-cell]');
-  if (!cellEl) return null;
+  // G-07: a cell of a nested table (a DataTable in #detail) is not one of ours.
+  if (!cellEl || !ownedByGrid(cellEl)) return null;
   const rowAttr = cellEl.getAttribute('data-row');
   const colAttr = cellEl.getAttribute('data-col-index');
   if (rowAttr == null || colAttr == null || rowAttr === '__header') return null;
@@ -7488,8 +7535,8 @@ const isEditing = (rowIndex: any, colIndex: any) => {
 // keeps React's aria-invalid (Booleanish incl. 'true') happy instead of widening to string.
 const cellAriaInvalid = (rowIndex: any, colIndex: any): 'true' | null => isEditing(rowIndex, colIndex) && !!invalidMsg.value ? 'true' : null;
 // runValidator: the sync per-column validator (req-5). Reads col.meta.validate; not a
-// function → valid (true). Calls it (defensively wrapped — a thrown/non-true/non-string
-// return coerces to a generic message so a misbehaving validator can never wedge the
+// function → valid (true). Calls it (defensively wrapped — a thrown error or a return that is
+// not true / nothing / a string coerces to a generic message so a misbehaving validator can never wedge the
 // keymap, Security V5 DoS). A string return is the error message (commit rejected, D-01).
 const runValidator = (colId: any, value: any, row: any) => {
   const m = editMetaOf(colId);
@@ -7501,7 +7548,9 @@ const runValidator = (colId: any, value: any, row: any) => {
   } catch (err: any) {
     return labelsFor().invalidValue;
   }
-  if (r === true) return true;
+  // C-20: a validator that returns nothing (undefined / null) accepts, as the docs always said;
+  // a string rejects with that message; any other value (false, 0) rejects with the generic one.
+  if (r === true || r == null) return true;
   if (typeof r === 'string') return r;
   return labelsFor().invalidValue;
 };
@@ -7735,6 +7784,7 @@ const beginEdit = (rowIndex: any, colIndex: any, seed: any) => {
   editingRow.value = rowIndex;
   editingCol.value = colIndex;
   draftValue.value = seed != null ? seed : cellValueAt(rowIndex, colIndex);
+  takeEditSnapshot('cell', rowIndex, colId);
   activeInControl.value = true;
   editVer.value = editVer.value + 1;
   // Editor-owns-focus contract (quick 260711-i5m): THIS cell's column is the current
@@ -7824,6 +7874,7 @@ const focusCellWhenReady = (row: any, col: any) => {
 // decide where focus lands — commit/cancel return it to the owning cell).
 const endEdit = () => {
   editSession = editSession + 1;
+  editSnapshot = null;
   editingRow.value = -1;
   editingCol.value = -1;
   draftValue.value = null;
@@ -7837,6 +7888,7 @@ const endEdit = () => {
 // move focus (callers return it to the active cell). Mirrors endEdit for the row mode.
 const endRowEdit = () => {
   editSession = editSession + 1;
+  editSnapshot = null;
   editingRowIndex.value = null;
   rowDraft.value = {};
   rowDraftSync = {};
@@ -7873,9 +7925,9 @@ const coerceCellValue = (colId: any, raw: any) => {
   // the built-in control — paste, Cut, Delete/Backspace over a range, a fill-drag — arrives
   // here with a plain TSV STRING, so a `checkbox` column took `''` from a Delete and the
   // literal text `'true'` from a paste, straight into a field the consumer declared boolean.
-  // `select` is deliberately NOT coerced: its model type IS the option string, so a string is
-  // already correct there, and an out-of-range option is a validation question (C-03's class),
-  // not a type one.
+  // `select`: a value matching an option (by value, else by its string — a paste, the DOM's
+  // read-back) becomes that option's OWN value, so a numeric option stays a number (C-11). An
+  // out-of-range value passes through: that is a validation question, not a type one.
   //
   // Recognised spellings both ways; ANYTHING else — including '' and unrecognised text —
   // becomes `false`. That is lossy by construction and deterministic by design: the
@@ -7886,6 +7938,10 @@ const coerceCellValue = (colId: any, raw: any) => {
     if (raw == null) return false;
     if (typeof raw === 'number') return raw !== 0;
     return /^\s*(true|1|yes|y|on)\s*$/i.test(String(raw));
+  }
+  if (kind === 'select') {
+    const m = matchOption(editorOptionsOf(colId), raw);
+    return m ? m.value : raw;
   }
   if (kind !== 'number') return raw;
   if (raw == null) return null;
@@ -7901,6 +7957,47 @@ const coerceCellValue = (colId: any, raw: any) => {
 // True when an editor's text draft for a number column is not a number ('-', '.', '1e', 'abc'):
 // the edit is cancelled — no write, no cell-edit-commit — rather than clearing the cell.
 const numberDraftRejected = (colId: any, raw: any) => typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok;
+// G-14 / C-13: remember what an edit was opened on. kind 'cell' carries the column id too (C-13:
+// a column hidden, moved or pinned under an open editor shifts the index it is addressed by, and
+// the commit then wrote the draft into whichever column now sat there).
+const takeEditSnapshot = (kind: any, rowIndex: any, colId: any) => {
+  const data = currentData() || [];
+  const srcIndex = sourceIndexOfRow(rowIndex);
+  editSnapshot = {
+    kind,
+    colId,
+    srcIndex,
+    record: srcIndex >= 0 ? data[srcIndex] : null,
+    length: data.length
+  };
+};
+// True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
+const swapInvalidatesEdit = (data: any) => {
+  if (!editSnapshot) return false;
+  const list = data || [];
+  if (list.length !== editSnapshot.length) return true;
+  if (editSnapshot.srcIndex < 0) return true;
+  return !shallowEqualRecord(list[editSnapshot.srcIndex], editSnapshot.record);
+};
+// Close the open edit without writing (latched, so its unmount blur cannot commit the draft).
+const cancelEditForSwap = () => {
+  const kind = editSnapshot ? editSnapshot.kind : null;
+  committedThisSession = true;
+  if (kind === 'row') cancelRow();else cancelEdit();
+};
+// editorCommitValue(colId, raw, oldValue): the value a built-in editor commits.
+// C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
+// is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
+// G-12: a select whose draft is not among its options shows the first option, and commits it.
+const editorCommitValue = (colId: any, raw: any, oldValue: any) => {
+  const isSelect = editorTypeOf(colId) === 'select';
+  if (Object.is(raw, oldValue)) {
+    if (!isSelect) return oldValue;
+    const opts = editorOptionsOf(colId);
+    return opts.length === 0 || matchOption(opts, oldValue) ? oldValue : selectCommitValue(opts, oldValue);
+  }
+  return coerceCellValue(colId, isSelect ? selectCommitValue(editorOptionsOf(colId), raw) : raw);
+};
 // commitEdit: validate the draft (req-5); on success replace one row in a fresh array,
 // funnel it through writeData (the controlled r-model:data write, req-4), emit EXACTLY
 // ONE cell-edit-commit from THIS single call site (React multi-emit dedup, D-07), then
@@ -7923,6 +8020,13 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
     endEdit();
     return false;
   }
+  // C-13: the column under the editor is no longer the one it was opened on — never write the
+  // draft into another field. Close it as a cancel.
+  if (editSnapshot && editSnapshot.kind === 'cell' && editSnapshot.colId != null && colId !== editSnapshot.colId) {
+    committedThisSession = true;
+    cancelEdit(skipFocusReturn);
+    return true;
+  }
   const field = editingColumnField();
   const oldValue = editingCellValue();
   const rowOriginal = editingRowOriginal();
@@ -7933,7 +8037,7 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
   // no write, no event, editor closed), and the validator is not asked about text it never sees.
   const rejected = numberDraftRejected(colId, rawValue);
-  const newValue = rejected ? oldValue : coerceCellValue(colId, rawValue);
+  const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue);
   const err = rejected ? true : runValidator(colId, newValue, rowOriginal);
   if (err !== true) {
     // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
@@ -8018,7 +8122,9 @@ const commitEditToRange = (overrideValue = undefined) => {
     endEdit();
     return false;
   }
-  const rawValue = overrideValue !== undefined ? overrideValue : draftValue.value;
+  const typed = overrideValue !== undefined ? overrideValue : draftValue.value;
+  // G-12 / C-11: a select commits the option it shows, as that option's own value.
+  const rawValue = editorTypeOf(colId) === 'select' ? selectCommitValue(editorOptionsOf(colId), typed) : typed;
   if (numberDraftRejected(colId, rawValue)) {
     cancelEdit();
     return true;
@@ -8257,10 +8363,11 @@ const beginRowEdit = (row: any) => {
   const orig = r ? r.original : null;
   for (let i = 0; i < editable.length; i++) {
     const ec = editable[i];
-    draft[ec.colId] = orig ? orig[ec.field] : null;
+    draft[ec.colId] = orig ? getDeep(orig, ec.field) : null;
   }
   rowDraft.value = draft;
   rowDraftSync = draft;
+  takeEditSnapshot('row', rowIndex, null);
   editingRowIndex.value = rowIndex;
   activeInControl.value = true;
   editVer.value = editVer.value + 1;
@@ -8302,7 +8409,7 @@ const commitRow = () => {
     const ec = editable[i];
     // X-7/C-03: a number draft that is not a number keeps the field's value (see below).
     if (numberDraftRejected(ec.colId, draft[ec.colId])) continue;
-    const err = runValidator(ec.colId, coerceCellValue(ec.colId, draft[ec.colId]), rowOriginal);
+    const err = runValidator(ec.colId, editorCommitValue(ec.colId, draft[ec.colId], rowOriginal ? getDeep(rowOriginal, ec.field) : null), rowOriginal);
     if (err !== true) {
       setInvalid(err);
       // Editor-owns-focus contract (quick 260711-i5m): the OFFENDING column becomes the new
@@ -8330,9 +8437,11 @@ const commitRow = () => {
     const ec = editable[i];
     // B3 (Rule 1): commit the TYPE-COERCED value (number editor → Number/null), not the raw draft
     // string — matches the single-cell commitEdit funnel so a row column never holds a stray string.
-    const oldValue = rowOriginal ? rowOriginal[ec.field] : null;
+    const oldValue = rowOriginal ? getDeep(rowOriginal, ec.field) : null;
     // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
-    const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : coerceCellValue(ec.colId, draft[ec.colId]);
+    // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
+    // and a select commits the option it shows as that option's own value.
+    const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue);
     fieldValues[ec.field] = newValue;
     if (oldValue !== newValue) changes.push({
       columnId: ec.colId,
@@ -8401,6 +8510,10 @@ const cancelRow = () => {
   editTransition = false;
   focusCellWhenReady(focusRow, focusCol);
 };
+// C-09: a row an editor can never open on — a group header, a lazy placeholder, a getSubRows child
+// (beginEdit declines all three). Tab skips over them instead of landing on one, which opened
+// nothing and dropped focus to <body>.
+const rowTakesNoEditor = (rowIndex: any) => rowIndexIsGrouped(rowIndex) || rowIsLazyPlaceholder((rows.value || [])[rowIndex]) || rowIndexIsUnlocatable(rowIndex);
 // Compute the next editable cell for Tab-advance (req-3, RESEARCH Open-Q3 deterministic
 // rule): skip non-editable columns within the row; wrap to the NEXT row's first editable
 // cell at the row's end; stop (return null) at grid end. Pure index math over the visible
@@ -8413,7 +8526,7 @@ const nextEditableCell = (fromRow: any, fromCol: any) => {
   let c = fromCol + 1;
   while (r < rowCount) {
     const row = rowList[r];
-    const cells = row ? visibleCellsFor(row) : [];
+    const cells = row && !rowTakesNoEditor(r) ? visibleCellsFor(row) : [];
     while (c < cells.length) {
       const cell = cells[c];
       const cid = cell && cell.column ? cell.column.id : null;
@@ -8440,7 +8553,7 @@ const prevEditableCell = (fromRow: any, fromCol: any) => {
   let c = fromCol - 1;
   while (r >= 0) {
     const row = rowList[r];
-    const cells = row ? visibleCellsFor(row) : [];
+    const cells = row && !rowTakesNoEditor(r) ? visibleCellsFor(row) : [];
     while (c >= 0) {
       const cell = cells[c];
       const cid = cell && cell.column ? cell.column.id : null;
@@ -8527,6 +8640,9 @@ let rangeCommitIntent = false;
 let editSession = 0;
 let editRejectedSession = -1;
 let editorCheckSession = -1;
+// G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
+// record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
+let editSnapshot: any = null;
 // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
 // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
 // (editingRowIndex != null) each editable cell owns its OWN draft keyed by columnId in
@@ -8659,6 +8775,9 @@ const editorValueFor = (colId: any) => inRowEdit() ? rowDraft.value ? rowDraft.v
 // Built-in 'date' editor: the native <input type="date"> only renders ISO YYYY-MM-DD, so coerce the
 // draft (a Date, ISO datetime, epoch number...) the same way the EditorDate drop-in does.
 const editorDateValueFor = (colId: any) => toIsoDateString(editorValueFor(colId));
+// G-12: a built-in select shows the option its draft matches, else the first option — the one
+// the browser displays anyway — so the bound value and the committed value agree.
+const selectEditorValueFor = (colId: any) => selectShownValue(editorOptionsOf(colId), editorValueFor(colId));
 const editorCheckedFor = (colId: any) => !!(inRowEdit() ? rowDraft.value ? rowDraft.value[colId] : null : draftValue.value);
 // #editor custom-slot callbacks (req-2/6): the consumer's slot calls commit(value)/cancel().
 // In SINGLE-CELL mode commit(v) commits that cell (commitEdit override); in ROW mode commit(v)
@@ -8670,6 +8789,9 @@ const editorCommitFor = (colId: any) => (value: any, options: any) => {
     setRowDraft(colId, value);
     return;
   }
+  // C-19: a late commit from an editor of ANOTHER column (a drop-in's unmount-blur arriving after
+  // the edit moved on) must not be written into the editor that is open now.
+  if (editingRow.value >= 0 && editingColumnId() != null && editingColumnId() !== colId) return;
   // Range fill: an explicit `commit(v, { toRange: true })`, or any commit made during a
   // Ctrl/Cmd+Enter keypress (rangeCommitIntent), writes v to every selected cell in this column.
   const wantsRange = options != null && options.toRange === true || rangeCommitIntent;
@@ -8918,6 +9040,9 @@ const onEditorDropinKeyDown = (e: any) => {
   const fromRow = editingRow.value;
   const fromCol = editingCol.value;
   const target = e.shiftKey ? prevEditableCell(fromRow, fromCol) : nextEditableCell(fromRow, fromCol);
+  // C-14: address the advance target by RECORD, as the built-in Tab path does — the commit below
+  // can re-sort or re-filter the rows, so the target's index is resolved again afterwards.
+  const targetRowId = target ? rowIdInModel(target.row) : null;
   const el = e.target;
   // Move focus to the drop-in's OWN cell rather than calling blur(): that still fires the
   // drop-in's blur-commit, but keeps focus inside the grid instead of dropping it to <body>.
@@ -8943,10 +9068,13 @@ const onEditorDropinKeyDown = (e: any) => {
     if (back && back.focus) back.focus();
     return;
   }
-  if (target) {
-    activeRow.value = target.row;
+  const advanceRow = targetRowId != null ? modelIndexOfRowId(targetRowId) : -1;
+  if (target && advanceRow >= 0) {
+    activeRow.value = advanceRow;
     activeColIndex.value = target.col;
-    beginEdit(target.row, target.col, null);
+    beginEdit(advanceRow, target.col, null);
+  } else if (target) {
+    // The target record left the view: nothing to advance into.
   } else {
     // B5 twin: no editable cell in the Tab direction — keep focus INSIDE the grid.
     focusCellWhenReady(fromRow, fromCol);
@@ -9746,6 +9874,11 @@ onMounted(() => {
     const swapWithoutIds = dataChanged && !pendingWrite && !pendingViewChange && table.options.getRowId == null;
     pendingViewChange = false;
     if (dataChanged) pendingWrite = false;
+    // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
+    // is still the one at its index. Cancel the edit when the data length changed or the record at
+    // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
+    // array of equal records keeps it open.
+    if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData)) cancelEditForSwap();
     followActiveCell(swapWithoutIds ? null : prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow != null);
     prevRowIds = nextIds;
     // G-08: a page turn moves the active cell and the range to other absolute rows (both are held

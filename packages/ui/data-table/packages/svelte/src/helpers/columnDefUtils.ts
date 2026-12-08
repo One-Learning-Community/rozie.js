@@ -66,7 +66,9 @@ const ruleParts = (spec: any): string[] => {
   if (!spec) return ['', '', '']
   const filterTag = spec.filterFnSource ? 'f:' + spec.filterFnSource : ruleTag(spec.filterFn)
   const sortingTag = spec.sortingFnSource ? 'f:' + spec.sortingFnSource : ruleTag(spec.sortingFn)
-  return [ruleTag(spec.aggregationFn), filterTag, sortingTag]
+  // S-6: a custom aggregationFn is registered as a trampoline too, so its source rides along.
+  const aggTag = spec.aggregationFnSource ? 'f:' + spec.aggregationFnSource : ruleTag(spec.aggregationFn)
+  return [aggTag, filterTag, sortingTag]
 }
 const ruleSignature = (spec: any): string => {
   if (!spec) return ''
