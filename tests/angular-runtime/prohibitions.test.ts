@@ -104,7 +104,16 @@ function readExample(name: string): string {
 
 /**
  * The byte-identity baseline for every tracked Angular fixture (prohibition
- * 4b). Advanced to `6551e0928` (2026-12-07), quick 261207-aqa's second regen commit (the
+ * 4b). Advanced to `25b9cd778` (2026-12-07), quick 261207-aqa's third regen commit (the
+ * review fixes): a component whose TEMPLATE calls `__rozieCvaOnChange(...)` (an `r-model` binding on
+ * a form input) now declares it `protected` instead of `private`, because a template type-check
+ * block cannot reach a private member (TS2341 under strictTemplates). The owed prohibition-5
+ * hand-diff (performed, not deferred): `git diff --name-only 6551e0928 25b9cd778` over the three
+ * tracked globs changed 2 of 133 fixtures (`dist-parity/WrapperModal`, `regressions/
+ * 06.4-lit-checkbox-rmodel`), and they are exactly the fixtures whose emitted template calls
+ * `__rozieCvaOnChange(` or the new `__rozieCvaSet(`; the other 131 have no such template call and
+ * keep `private`. The next advance owes the same by-hand diff.
+ * Previously advanced to `6551e0928` (2026-12-07), quick 261207-aqa's second regen commit (the
  * auto-CVA write site): the `__rozieCvaOnChange(...)` argument is no longer a re-evaluated clone
  * of the write's right-hand side but the model read back after the setter (`this.value()` in
  * class code, `value()` in a template), and a CVA write inline in a template handler is emitted as
@@ -244,7 +253,7 @@ function readExample(name: string): string {
 // contain this object, and every gate below then fails with
 // "Command failed: git show …" (134 of 144 tests, one root cause). The
 // angular-matrix workflow sets it explicitly; keep them in sync.
-const BASELINE_COMMIT = '6551e0928';
+const BASELINE_COMMIT = '25b9cd778';
 
 /** `git show <commit>:<path>` — throws if the path did not exist at that commit. */
 function readAtBaseline(relPath: string): string {
