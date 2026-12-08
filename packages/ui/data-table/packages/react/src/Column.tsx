@@ -123,6 +123,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
   };
   const reg = useRef<any>(null);
   const registered = useRef(false);
+  const lastId = useRef<any>(null);
   const latestFilterFn = useRef<any>(null);
   const latestSortingFn = useRef<any>(null);
   const _watch0Seen = useRef<unknown[] | null>(null);
@@ -131,6 +132,11 @@ export default function Column(_props: ColumnProps): JSX.Element {
 
   // idempotency flag so a reactive late-context registration (Lit async first paint,
   // REQ-30) and the $onMount registration never double-register the column.
+
+  // The id this column is CURRENTLY registered under (null while unregistered). A runtime
+  // change of `id`/`field` re-registers under the new id; the previous id must be unregistered
+  // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
+  // colId() has already moved on by then.
 
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
@@ -204,10 +210,17 @@ export default function Column(_props: ColumnProps): JSX.Element {
     // the value arrives.
     if (reg.current && !registered.current) {
       registered.current = true;
-      reg.current.registerColumn(_colIdRef.current(), _buildSpecRef.current());
+      lastId.current = _colIdRef.current();
+      reg.current.registerColumn(lastId.current, _buildSpecRef.current());
     }
     return () => {
-      if (reg.current) reg.current.unregisterColumn(_colIdRef.current());
+      if (reg.current && lastId.current != null) reg.current.unregisterColumn(lastId.current);
+      // The cleanup also runs when React replays effects with the SAME refs (StrictMode in dev,
+      // <Activity> in production) and when a Lit element is detached and re-appended: the latch
+      // must drop with the registration or the replayed mount skips registerColumn and the
+      // column never comes back.
+      registered.current = false;
+      lastId.current = null;
     };
   }, []);
   useEffect(() => {
@@ -216,8 +229,9 @@ export default function Column(_props: ColumnProps): JSX.Element {
     if (live == null) return;
     reg.current = live;
     registered.current = true;
-    reg.current.registerColumn(colId(), buildSpec());
-  }, [buildSpec, colId, reg, registered, registry]);
+    lastId.current = colId();
+    reg.current.registerColumn(lastId.current, buildSpec());
+  }, [buildSpec, colId, lastId, reg, registered, registry]);
   useEffect(() => {
     const _watch0Cur = [props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width];
     const _watch0Prev = _watch0Seen.current;
@@ -225,7 +239,13 @@ export default function Column(_props: ColumnProps): JSX.Element {
     if (_watch0Prev === null || _watch0Cur.every((_v, _i) => Object.is(_v, _watch0Prev[_i]))) return;
     latestFilterFn.current = props.filterFn;
     latestSortingFn.current = props.sortingFn;
-    if (reg.current) reg.current.registerColumn(colId(), buildSpec());
+    if (reg.current) {
+      const nextId = colId();
+      // A changed id leaves the old registration behind: drop it before registering the new one.
+      if (lastId.current != null && lastId.current !== nextId) reg.current.unregisterColumn(lastId.current);
+      lastId.current = nextId;
+      reg.current.registerColumn(nextId, buildSpec());
+    }
   }, [props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

@@ -22,7 +22,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './specs',
-  testMatch: ['tiptap-strictmode.spec.ts', 'maplibre-strictmode.spec.ts', 'portal-strictmode.spec.ts'],
+  testMatch: ['tiptap-strictmode.spec.ts', 'maplibre-strictmode.spec.ts', 'portal-strictmode.spec.ts', 'data-table-strictmode.spec.ts'],
   timeout: 30_000,
   retries: process.env.CI ? 2 : 0,
   use: {

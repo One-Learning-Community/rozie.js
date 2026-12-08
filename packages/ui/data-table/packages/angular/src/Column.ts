@@ -115,7 +115,13 @@ export class Column {
     effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.align(), this.minWidth(), this.maxWidth(), this.disableResize(), this.disableHiding(), this.disablePinning(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.latestFilterFn = this.filterFn();
       this.latestSortingFn = this.sortingFn();
-      if (this.reg) this.reg.registerColumn(this.colId(), this.buildSpec());
+      if (this.reg) {
+        const nextId = this.colId();
+        // A changed id leaves the old registration behind: drop it before registering the new one.
+        if (this.lastId != null && this.lastId !== nextId) this.reg.unregisterColumn(this.lastId);
+        this.lastId = nextId;
+        this.reg.registerColumn(nextId, this.buildSpec());
+      }
     })()); }); });
   }
 
@@ -126,10 +132,17 @@ export class Column {
       // the value arrives.
       if (this.reg && !this.registered) {
         this.registered = true;
-        this.reg.registerColumn(this.colId(), this.buildSpec());
+        this.lastId = this.colId();
+        this.reg.registerColumn(this.lastId, this.buildSpec());
       }
       this.__rozieDestroyRef.onDestroy(() => {
-        if (this.reg) this.reg.unregisterColumn(this.colId());
+        if (this.reg && this.lastId != null) this.reg.unregisterColumn(this.lastId);
+        // The cleanup also runs when React replays effects with the SAME refs (StrictMode in dev,
+        // <Activity> in production) and when a Lit element is detached and re-appended: the latch
+        // must drop with the registration or the replayed mount skips registerColumn and the
+        // column never comes back.
+        this.registered = false;
+        this.lastId = null;
       });
     });
   }
@@ -141,7 +154,8 @@ export class Column {
       if (live == null) return;
       this.reg = live;
       this.registered = true;
-      this.reg.registerColumn(this.colId(), this.buildSpec());
+      this.lastId = this.colId();
+      this.reg.registerColumn(this.lastId, this.buildSpec());
     })();
   }
 
@@ -156,6 +170,11 @@ export class Column {
   // idempotency flag so a reactive late-context registration (Lit async first paint,
   // REQ-30) and the $onMount registration never double-register the column.
   registered = false;
+  // The id this column is CURRENTLY registered under (null while unregistered). A runtime
+  // change of `id`/`field` re-registers under the new id; the previous id must be unregistered
+  // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
+  // colId() has already moved on by then.
+  lastId: any = null;
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
   // (a function compares by source, but table-core would hold a stale closure). The spec holds

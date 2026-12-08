@@ -2192,6 +2192,9 @@ export class DataTable {
       // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
       // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
       // $onUnmount.
+      // A remount (React StrictMode / <Activity> replaying effects with the same refs, a Lit element
+      // detached and re-appended) runs this mount again on an instance whose unmount already latched
+      // the remeasure sweep off (teardownRemeasure). Re-arm it, or every row keeps the estimate height.
       // WR-04: NO on-mount auto-focus of the entry cell. Auto-focusing here stole focus on
       // page load AND was non-deterministic on React/Solid (the entry cell may not be
       // committed to the DOM yet at the $onMount microtask). The roving tabindex="0" entry
@@ -2206,6 +2209,10 @@ export class DataTable {
       // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
       // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
       // $onUnmount.
+      // A remount (React StrictMode / <Activity> replaying effects with the same refs, a Lit element
+      // detached and re-appended) runs this mount again on an instance whose unmount already latched
+      // the remeasure sweep off (teardownRemeasure). Re-arm it, or every row keeps the estimate height.
+      this.remeasureDisposed = false;
       if (this.isWindowed()) {
         this.gridScrollEl = this.__rozieRoot()?.nativeElement ? this.__rozieRoot()!.nativeElement.querySelector('.rdt-scroll') : null;
       }

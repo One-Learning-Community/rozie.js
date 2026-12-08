@@ -1821,6 +1821,10 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
     // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
     // $onUnmount.
+    // A remount (React StrictMode / <Activity> replaying effects with the same refs, a Lit element
+    // detached and re-appended) runs this mount again on an instance whose unmount already latched
+    // the remeasure sweep off (teardownRemeasure). Re-arm it, or every row keeps the estimate height.
+    this.remeasureDisposed = false;
     if (this.isWindowed()) {
       this.gridScrollEl = this._ref__rozieRoot ? this._ref__rozieRoot.querySelector('.rdt-scroll') : null;
     }

@@ -122,6 +122,11 @@ reg = registry;
 // idempotency flag so a reactive late-context registration (Lit async first paint,
 // REQ-30) and the $onMount registration never double-register the column.
 let registered = false;
+// The id this column is CURRENTLY registered under (null while unregistered). A runtime
+// change of `id`/`field` re-registers under the new id; the previous id must be unregistered
+// first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
+// colId() has already moved on by then.
+let lastId: any = null;
 // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
 // consumer render; registering it directly would defeat the registerColumn equivalence guard
 // (a function compares by source, but table-core would hold a stale closure). The spec holds
@@ -190,10 +195,17 @@ onMounted(() => {
   // the value arrives.
   if (reg && !registered) {
     registered = true;
-    reg.registerColumn(colId(), buildSpec());
+    lastId = colId();
+    reg.registerColumn(lastId, buildSpec());
   }
   _cleanup_0 = () => {
-    if (reg) reg.unregisterColumn(colId());
+    if (reg && lastId != null) reg.unregisterColumn(lastId);
+    // The cleanup also runs when React replays effects with the SAME refs (StrictMode in dev,
+    // <Activity> in production) and when a Lit element is detached and re-appended: the latch
+    // must drop with the registration or the replayed mount skips registerColumn and the
+    // column never comes back.
+    registered = false;
+    lastId = null;
   };
 });
 onBeforeUnmount(() => { _cleanup_0?.(); });
@@ -203,12 +215,19 @@ onUpdated(() => {
   if (live == null) return;
   reg = live;
   registered = true;
-  reg.registerColumn(colId(), buildSpec());
+  lastId = colId();
+  reg.registerColumn(lastId, buildSpec());
 });
 
 watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.align, props.minWidth, props.maxWidth, props.disableResize, props.disableHiding, props.disablePinning, props.disableGrouping, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
   latestFilterFn = props.filterFn;
   latestSortingFn = props.sortingFn;
-  if (reg) reg.registerColumn(colId(), buildSpec());
+  if (reg) {
+    const nextId = colId();
+    // A changed id leaves the old registration behind: drop it before registering the new one.
+    if (lastId != null && lastId !== nextId) reg.unregisterColumn(lastId);
+    lastId = nextId;
+    reg.registerColumn(nextId, buildSpec());
+  }
 }, { flush: 'post' });
 </script>

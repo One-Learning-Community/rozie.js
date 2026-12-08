@@ -578,6 +578,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const gridRoot = useRef<any>(null);
   const docPointerDown = useRef<any>(null);
   const outsidePointerDown = useRef(false);
+  const remeasureDisposed = useRef(false);
   const gridScrollEl = useRef<any>(null);
   const virtualizerCleanup = useRef<any>(null);
   const colVirtualizer = useRef<any>(null);
@@ -597,7 +598,6 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const measuredRowCount = useRef(0);
   const measuredRowTotal = useRef(0);
   const windowVerBumpPending = useRef(false);
-  const remeasureDisposed = useRef(false);
   const scrollEndPinnedTop = useRef<number>(-1);
   const scrollEndPinned = useRef<boolean>(false);
   const scrollEndPinnedCount = useRef<number>(-1);
@@ -9485,6 +9485,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
     // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
     // $onUnmount.
+    // A remount (React StrictMode / <Activity> replaying effects with the same refs, a Lit element
+    // detached and re-appended) runs this mount again on an instance whose unmount already latched
+    // the remeasure sweep off (teardownRemeasure). Re-arm it, or every row keeps the estimate height.
+    remeasureDisposed.current = false;
     if (_isWindowedRef.current()) {
       gridScrollEl.current = __rozieRoot.current ? __rozieRoot.current!.querySelector('.rdt-scroll') : null;
     }

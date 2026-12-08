@@ -1386,6 +1386,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
     // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
     // $onUnmount.
+    // A remount (React StrictMode / <Activity> replaying effects with the same refs, a Lit element
+    // detached and re-appended) runs this mount again on an instance whose unmount already latched
+    // the remeasure sweep off (teardownRemeasure). Re-arm it, or every row keeps the estimate height.
+    remeasureDisposed = false;
     if (isWindowed()) {
       gridScrollEl = __rozieRootRef! ? __rozieRootRef!.querySelector('.rdt-scroll') : null;
     }

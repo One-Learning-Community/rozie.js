@@ -103,7 +103,13 @@ export default function Column(_props: ColumnProps): JSX.Element {
   createEffect(on(() => (() => [local.id, local.field, local.header, local.sortable, local.filterable, local.pinned, local.width, local.align, local.minWidth, local.maxWidth, local.disableResize, local.disableHiding, local.disablePinning, local.disableGrouping, local.aggregationFn, local.filterFn, local.sortingFn, local.editable, local.editor, local.editorOptions, local.validate])(), (v) => untrack(() => (() => {
     latestFilterFn = local.filterFn;
     latestSortingFn = local.sortingFn;
-    if (reg) reg.registerColumn(colId(), buildSpec());
+    if (reg) {
+      const nextId = colId();
+      // A changed id leaves the old registration behind: drop it before registering the new one.
+      if (lastId != null && lastId !== nextId) reg.unregisterColumn(lastId);
+      lastId = nextId;
+      reg.registerColumn(nextId, buildSpec());
+    }
   })()), { defer: true }));
   onMount(() => {
     const _cleanup = (() => {
@@ -112,12 +118,19 @@ export default function Column(_props: ColumnProps): JSX.Element {
     // the value arrives.
     if (reg && !registered) {
       registered = true;
-      reg.registerColumn(colId(), buildSpec());
+      lastId = colId();
+      reg.registerColumn(lastId, buildSpec());
     }
   })() as unknown;
     if (_cleanup) onCleanup(_cleanup as () => void);
     onCleanup(() => {
-    if (reg) reg.unregisterColumn(colId());
+    if (reg && lastId != null) reg.unregisterColumn(lastId);
+    // The cleanup also runs when React replays effects with the SAME refs (StrictMode in dev,
+    // <Activity> in production) and when a Lit element is detached and re-appended: the latch
+    // must drop with the registration or the replayed mount skips registerColumn and the
+    // column never comes back.
+    registered = false;
+    lastId = null;
   });
   });
   createEffect(() => {
@@ -126,7 +139,8 @@ export default function Column(_props: ColumnProps): JSX.Element {
     if (live == null) return;
     reg = live;
     registered = true;
-    reg.registerColumn(colId(), buildSpec());
+    lastId = colId();
+    reg.registerColumn(lastId, buildSpec());
   });
 
   // $inject is typed `unknown` (Phase 36 D-4: no rich type synthesis yet), which the
@@ -142,6 +156,12 @@ export default function Column(_props: ColumnProps): JSX.Element {
   // idempotency flag so a reactive late-context registration (Lit async first paint,
   // REQ-30) and the $onMount registration never double-register the column.
   let registered = false;
+
+  // The id this column is CURRENTLY registered under (null while unregistered). A runtime
+  // change of `id`/`field` re-registers under the new id; the previous id must be unregistered
+  // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
+  // colId() has already moved on by then.
+  let lastId: any = null;
 
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
