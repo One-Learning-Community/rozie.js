@@ -346,8 +346,8 @@ describe('ruleSwapIsViewChange (C12: only a rule in use is a view change)', () =
 });
 
 // V-NEW-1 / C-05: a numeric column with no filterFn resolves to table-core's 'auto' rule, which
-// picks inNumberRange. A text filter value ('12' from the built-in filter box or FilterSelect)
-// must match the displayed value as text, and a bare number must not throw.
+// picks inNumberRange. A text filter value ('12' from the built-in filter box) matches the value
+// as text; a number (FilterSelect's raw key) is an exact match and must not throw.
 describe('auto filter on a numeric column (V-NEW-1)', () => {
   const numData = [{ n: 12 }, { n: 120 }, { n: 312 }, { n: 5 }, { n: 1 }, { n: 2 }]
   const numIds = (value: unknown) => {
@@ -361,13 +361,29 @@ describe('auto filter on a numeric column (V-NEW-1)', () => {
     return table.getFilteredRowModel().rows.map((r: any) => r.original.n)
   }
 
-  it("the string '12' matches 12, 120 and 312, not 5 (or 1 and 2)", () => {
+  it("the string '12' matches 12, 120 and 312 as text, not 5 (or 1 and 2)", () => {
     expect(numIds('12')).toEqual([12, 120, 312])
   })
 
-  it('a bare number does not throw', () => {
+  it('a bare number does not throw and is an exact match', () => {
     expect(() => numIds(12)).not.toThrow()
-    expect(numIds(12)).toEqual([12, 120, 312])
+    expect(numIds(12)).toEqual([12])
+    expect(numIds(1)).toEqual([1])
+  })
+
+  it("the string '1' still matches as text", () => {
+    expect(numIds('1')).toEqual([12, 120, 312, 1])
+  })
+
+  it("an explicit filterFn 'inNumberRange' behaves the same", () => {
+    const table: any = constructTable({
+      features: buildTableFeatures({ filtered: createFilteredRowModel(), sorted: createSortedRowModel() }),
+      data: numData,
+      columns: [{ id: 'n', accessorKey: 'n', ...columnRuleKeys({ filterFn: 'inNumberRange' }, 'n') }],
+      state: { columnFilters: [{ id: 'n', value: '12' }] },
+      renderFallbackValue: null,
+    } as any)
+    expect(table.getFilteredRowModel().rows.map((r: any) => r.original.n)).toEqual([12, 120, 312])
   })
 
   it('an array value is still a number range', () => {

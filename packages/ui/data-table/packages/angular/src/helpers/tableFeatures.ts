@@ -74,8 +74,8 @@ export const buildTableFeatures = (held: { filtered: RowModelFactory; sorted: Ro
     facetedRowModel: createFacetedRowModel(),
     facetedUniqueValues: createFacetedUniqueValues(),
     facetedMinMaxValues: createFacetedMinMaxValues(),
-    // V-NEW-1 / C-05: 'auto' picks inNumberRange for a numeric column; a text or bare-number
-    // filter value matches the displayed text instead of being destructured as [min, max].
+    // V-NEW-1 / C-05: 'auto' picks inNumberRange for a numeric column. A number filter value is an
+    // exact match and a text value matches the value as text; only an array is a [min, max] range.
     filterFns: { ...filterFns, inNumberRange: textOrNumberRange(filterFns.inNumberRange) },
     sortFns,
     aggregationFns,

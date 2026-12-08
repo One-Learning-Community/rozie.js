@@ -7,7 +7,9 @@
 
   0.10.x patch additions (same spec):
     num-table    — a numeric column n = 1..30 with the BUILT-IN filter box (V-NEW-1: typing
-                   `12` must match the displayed value as text, one row).
+                   `12` must match the value as text, one row).
+    select-table — the same column with a FilterSelect drop-in (fix round 1: choosing `1` is an
+                   exact match on the number 1, not a text match that keeps 10..19 and 21).
     dropin-table — the same rows, paginated 5 per page, with FilterText (label) and
                    FilterNumberRange (n) drop-ins and its own column-search-change counter
                    (C-07: focusing and leaving a drop-in without a change applies nothing and
@@ -22,6 +24,7 @@
   Column: '../../packages/ui/data-table/src/Column.rozie',
   FilterText: '../../packages/ui/data-table/src/FilterText.rozie',
   FilterNumberRange: '../../packages/ui/data-table/src/FilterNumberRange.rozie',
+  FilterSelect: '../../packages/ui/data-table/src/FilterSelect.rozie',
 }
 </components>
 
@@ -105,6 +108,23 @@ const onColumnSearchChange = (payload) => {
   <div data-testid="num-table">
     <DataTable :data="$data.numRows">
       <Column field="n" header="N" :filterable="true" />
+    </DataTable>
+  </div>
+
+  <h4>numeric column, FilterSelect</h4>
+  <div data-testid="select-table">
+    <DataTable :data="$data.numRows">
+      <Column field="n" header="N" :filterable="true" />
+      <template #filter="{ columnId, value, uniqueValues, setFilter, columnLabel, labels }">
+        <FilterSelect
+          :columnId="columnId"
+          :columnLabel="columnLabel"
+          :value="value"
+          :setFilter="setFilter"
+          :uniqueValues="uniqueValues"
+          :labels="labels"
+        />
+      </template>
     </DataTable>
   </div>
 

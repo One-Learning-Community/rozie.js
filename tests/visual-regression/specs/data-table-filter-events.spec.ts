@@ -42,21 +42,42 @@ for (const target of TARGETS) {
 }
 
 // 0.10.x patch — V-NEW-1: the built-in filter box on a numeric column matches the typed text
-// against the displayed value (string contains). n = 1..30: `12` matches exactly the row 12.
+// against the value as text (string contains). n = 1..30: `12` matches exactly the row 12, and
+// `1` matches 1, 10..19 and 21. Fix round 1: FilterSelect hands back the raw number, which is an
+// exact match — choosing 1 shows only the row whose value is 1.
 // Before the fix table-core's auto rule (inNumberRange) read `12` as the range [1, 2].
 // C-07: focusing a filter drop-in and leaving it without a change applies nothing — no
 // column-search-change and the page stays where it was.
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-filter-events [${target}]: V-NEW-1 typing 12 in a numeric column's filter box matches the text`, async ({ page }) => {
+  runnerFor(target)(`data-table-filter-events [${target}]: V-NEW-1 typing in a numeric column's filter box matches the value as text`, async ({ page }) => {
     await page.goto(`/?example=DataTableFilterEvents&target=${target}`);
     const mount = page.getByTestId('rozie-mount');
     await expect(mount).toBeVisible();
     const table = page.getByTestId('num-table');
     const bodyRows = table.locator('tbody tr');
+    const cellTexts = async () => (await table.locator('tbody td').allTextContents()).map((t) => t.trim());
     await expect.poll(async () => bodyRows.count(), { timeout: 15_000 }).toBe(10);
-    await table.locator('input.rdt-col-filter').fill('12');
+    const box = table.locator('input.rdt-col-filter');
+    await box.fill('12');
+    await expect.poll(cellTexts, { timeout: 10_000 }).toEqual(['12']);
+    // `1` -> 1, 10..19, 21: twelve rows, ten on the first page.
+    await box.fill('1');
+    await expect.poll(cellTexts, { timeout: 10_000 }).toEqual(['1', '10', '11', '12', '13', '14', '15', '16', '17', '18']);
+    await table.getByRole('button', { name: 'Next' }).click();
+    await expect.poll(cellTexts, { timeout: 10_000 }).toEqual(['19', '21']);
+  });
+
+  runnerFor(target)(`data-table-filter-events [${target}]: fix-1 FilterSelect on a numeric column is an exact match`, async ({ page }) => {
+    await page.goto(`/?example=DataTableFilterEvents&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const table = page.getByTestId('select-table');
+    await expect.poll(async () => table.locator('tbody tr').count(), { timeout: 15_000 }).toBe(10);
+    const select = table.locator('select.rdt-col-filter');
+    await select.selectOption('1');
     await expect.poll(async () => (await table.locator('tbody td').allTextContents()).map((t) => t.trim()), { timeout: 10_000 })
-      .toEqual(['12']);
+      .toEqual(['1']);
+    await expect.poll(async () => select.inputValue(), { timeout: 10_000 }).toBe('1');
   });
 
   runnerFor(target)(`data-table-filter-events [${target}]: C-07 leaving a filter drop-in unchanged applies nothing and keeps the page`, async ({ page }) => {
