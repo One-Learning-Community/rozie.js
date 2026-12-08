@@ -83,6 +83,11 @@ export interface EmitTemplateOpts {
    * its own `.selected`. See `withSelectedBinding`.
    */
   selectValueExpr?: bt.Expression | undefined;
+  /**
+   * X-2 — true while emitting the children of a `<pre>` / `<textarea>`, where whitespace is
+   * content and formatting whitespace must survive. See `emitStaticText`.
+   */
+  preserveWhitespace?: boolean | undefined;
 
   lit: LitImportCollector;
   decorators: LitDecoratorImportCollector;
@@ -468,7 +473,15 @@ function emitInterpolation(
   return `\${${code}}`;
 }
 
-function emitStaticText(node: TemplateStaticTextIR): string {
+function emitStaticText(node: TemplateStaticTextIR, opts: EmitTemplateOpts): string {
+  // X-2 — formatting whitespace between tags on separate source lines (whitespace-only AND
+  // containing a newline) is dropped, the same rule Svelte applies
+  // (`isInsignificantWhitespaceText`, svelte emitTemplateNode.ts) and the JSX rule React/Solid
+  // get from Babel; Vue's compiler condenses it away too. Kept verbatim it became a real text
+  // node that renders as a space between inline siblings. Whitespace without a newline
+  // (`<b>a</b> <i>b</i>`, `Hi {{ x }}`) is deliberate spacing and stays, and so does anything
+  // inside `<pre>` / `<textarea>`.
+  if (!opts.preserveWhitespace && node.text.includes('\n') && node.text.trim() === '') return '';
   // Static text — lit-html escapes interpolated values but leaves raw HTML
   // characters in static segments alone. Preserve byte-for-byte.
   return node.text;
@@ -1797,7 +1810,7 @@ function emitNode(
     case 'TemplateInterpolation':
       return emitInterpolation(node, ir, opts);
     case 'TemplateStaticText':
-      return emitStaticText(node);
+      return emitStaticText(node, opts);
     case 'TemplateElement':
       return emitElement(node, ir, hostListenerWiring, opts);
     case 'TemplateConditional':
@@ -2071,8 +2084,12 @@ function emitElementInner(
   const prevSelectValue = opts.selectValueExpr;
   const ownSelectValue = selectValueBindingOf(node);
   if (ownSelectValue) opts.selectValueExpr = ownSelectValue;
+  // X-2 — whitespace inside <pre>/<textarea> is content (see emitStaticText). Same save/restore.
+  const prevPreserveWhitespace = opts.preserveWhitespace;
+  if (node.tagKind === 'html' && (node.tagName === 'pre' || node.tagName === 'textarea')) opts.preserveWhitespace = true;
   const children = node.children.map((c) => emitNode(c, ir, hostListenerWiring, opts)).join('');
   opts.selectValueExpr = prevSelectValue;
+  opts.preserveWhitespace = prevPreserveWhitespace;
   // `r-external` engine-wrapper marker — wrap the marked element's children
   // in `keyed(this._rozieReconcileSeq ?? 0, html\`…\`)` so that the runtime
   // helper `__rozieReconcileAfterDomMutation` can dispose orphan DOM and

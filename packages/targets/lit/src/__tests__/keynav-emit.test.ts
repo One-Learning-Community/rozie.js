@@ -484,13 +484,8 @@ describe('Lit r-keynav emitter — multi-root, grid, page, explicit index (Plan 
         '    });\n' +
         '  }\n\n' +
         '  render() {\n' +
-        '    return html`\n' +
-        '<div role="menu" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d30ecb02>\n' +
-        '  ${repeat<any>(this.items, (it, _idx) => it.id, (it, _idx) => html`<button role="menuitem" id=${`${this._rozieKeynavGroupId}-item-${_idx}`} data-rozie-keynav-item=${_idx} ?data-rozie-keynav-active=${this._active.value === _idx} tabindex=${this._active.value === _idx ? 0 : -1} data-rozie-s-d30ecb02>\n' +
-        '    ${rozieDisplay(it.label)}\n' +
-        '  </button>`)}\n' +
-        '</div>\n' +
-        '`;\n' +
+        // X-2 (data-table 0.10 patch): formatting whitespace between tags is no longer emitted.
+        '    return html`<div role="menu" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d30ecb02>${repeat<any>(this.items, (it, _idx) => it.id, (it, _idx) => html`<button role="menuitem" id=${`${this._rozieKeynavGroupId}-item-${_idx}`} data-rozie-keynav-item=${_idx} ?data-rozie-keynav-active=${this._active.value === _idx} tabindex=${this._active.value === _idx ? 0 : -1} data-rozie-s-d30ecb02>${rozieDisplay(it.label)}</button>`)}</div>`;\n' +
         '  }\n\n' +
         '  run = (item: any) => {\n' +
         '  console.log(item);\n' +
