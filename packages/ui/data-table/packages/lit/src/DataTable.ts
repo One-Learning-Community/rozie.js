@@ -3616,16 +3616,28 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // (gridFocusNav.rzts), the SAME index space colIndexOf()/data-col-index already address (D-08).
   columnCount = (): number => this.visibleColCount();
 
-  // columnSize(i): the authoritative width of absolute leaf column i (D-06). Reads table-core's
-  // OWN getVisibleLeafColumns() directly — NOT the host's allLeafColumns() wrapper
-  // (columnChrome.rzts), which returns plain `{ id, label, visible }` POJOs with no getSize()
-  // and also EXCLUDES the auto-injected chrome columns (select/expander), breaking the index
-  // alignment with columnCount()/colIndexOf(). getVisibleLeafColumns() is the array
-  // row.getVisibleCells() itself is built from, so its index space matches exactly. Falls back
-  // to table-core's own default column width (150) when the index is out of range.
+  // renderOrderLeafColumns() (D-01 / X-9): the visible leaf columns in the order they RENDER —
+  // start-pinned, then center, then end-pinned. This is the single index space of the column
+  // virtualizer: row.getVisibleCells() (what the body cells, colIndexOf() and data-col-index
+  // follow) orders its cells by pinning the same way, and so does headerGroupsForRender()
+  // (columnChrome.rzts) for the header row windowedHeadersFor() walks. table-core's
+  // getVisibleLeafColumns() does NOT — it is leaf order, pinning ignored — so indexing sizes and
+  // forced columns by it sized a pinned column as its neighbour and forced the wrong index.
+  // Includes the auto-injected chrome columns (select/expander), unlike the host's
+  // allLeafColumns() POJO wrapper.
+  renderOrderLeafColumns = (): any[] => {
+  if (!this.table || !this.table.getVisibleLeafColumns) return [];
+  if (!this.table.getStartVisibleLeafColumns || !this.table.getCenterVisibleLeafColumns || !this.table.getEndVisibleLeafColumns) {
+    return this.table.getVisibleLeafColumns();
+  }
+  return [...this.table.getStartVisibleLeafColumns(), ...this.table.getCenterVisibleLeafColumns(), ...this.table.getEndVisibleLeafColumns()];
+};
+
+  // columnSize(i): the authoritative width of render-order leaf column i (D-06), from table-core's
+  // own Column.getSize(). Falls back to table-core's default column width (150) when the index is
+  // out of range.
   columnSize = (i: number): number => {
-  if (!this.table || !this.table.getVisibleLeafColumns) return 150;
-  const cols = this.table.getVisibleLeafColumns();
+  const cols = this.renderOrderLeafColumns();
   const c = cols[i];
   return c && typeof c.getSize === 'function' ? c.getSize() : 150;
 };
@@ -3633,11 +3645,8 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // forcedColumns() (Phase 87 87-05, D-10): the column-axis mirror of pinnedEditIndex()/
   // pinnedMeasurement() (the row axis's D-05 pin-extension hook) — unions pinned + active-cell +
   // editing column indices into the window slice so none of them ever recycle out from under the
-  // user. Reads table.getVisibleLeafColumns() DIRECTLY (the SAME array columnCount()/columnSize()
-  // index against, and the array row.getVisibleCells() is itself built from) — NOT
-  // allLeafColumns() (columnChrome.rzts), which excludes the auto-injected chrome columns and
-  // returns plain POJOs with no getSize(), breaking the index alignment (the exact columnSize()
-  // Rule-1 fix from 87-04, mirrored here rather than repeated).
+  // user. Pinned indices come from renderOrderLeafColumns() (D-01 / X-9), the index space the
+  // window, columnSize() and the rendered cells share.
   //
   // The fill-handle corner is DELIBERATELY not forced (D-10 explicit) — no call to
   // isFillHandleCell here. The whole selected RANGE is not forced either: a range's moving
@@ -3647,8 +3656,8 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   forcedColumns = (): number[] => {
   if (!this.colsWindowed()) return [];
   const out = [];
-  if (this.table && this.table.getVisibleLeafColumns) {
-    const cols = this.table.getVisibleLeafColumns();
+  {
+    const cols = this.renderOrderLeafColumns();
     for (let i = 0; i < cols.length; i++) {
       const c = cols[i];
       if (c && c.getIsPinned && c.getIsPinned()) out.push(i);
@@ -5233,7 +5242,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // single declared width ACROSS all N spanned <th>s (150/5 = 30px for this codebase's 5-column
   // "Group A" fixture) — a 5x collapse of the actual rendered column width, independent of (and
   // invisible to) columnSize()/the column virtualizer's windowing math, which reads
-  // table.getVisibleLeafColumns()[i].getSize() directly and was never affected. Root cause +
+  // renderOrderLeafColumns()[i].getSize() directly and was never affected. Root cause +
   // fix confirmed via .planning/debug/datatable-d13-column-axis-all-targets.md and previously
   // documented as "Gap 1" in .planning/phases/87-.../deferred-items.md (the identical grouped-
   // header/colspan mismatch, found independently during 87-05/87-06 authoring and deferred).

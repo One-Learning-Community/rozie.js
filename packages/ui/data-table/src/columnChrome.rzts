@@ -96,7 +96,7 @@ const headerLabel = (colId) => {
 // single declared width ACROSS all N spanned <th>s (150/5 = 30px for this codebase's 5-column
 // "Group A" fixture) — a 5x collapse of the actual rendered column width, independent of (and
 // invisible to) columnSize()/the column virtualizer's windowing math, which reads
-// table.getVisibleLeafColumns()[i].getSize() directly and was never affected. Root cause +
+// renderOrderLeafColumns()[i].getSize() directly and was never affected. Root cause +
 // fix confirmed via .planning/debug/datatable-d13-column-axis-all-targets.md and previously
 // documented as "Gap 1" in .planning/phases/87-.../deferred-items.md (the identical grouped-
 // header/colspan mismatch, found independently during 87-05/87-06 authoring and deferred).

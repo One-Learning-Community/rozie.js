@@ -38,6 +38,9 @@
   editor, D-10's editing-column case). Columns 20 and 21 are FILTERABLE (D-11's dedicated
   filter row under column windowing). Columns 10-14 are wrapped in a two-level GROUPED header
   ("Group A") spanning a contiguous run of leaf columns (D-06/D-11's colspan-clamp target).
+  D-01 / X-9 (data-table 0.10.x patch): "pin Col 3 start", "pin Col 6 end" and "unpin all" rewrite
+  the bound `columnPinning`, so a pinned column sits away from its unpinned position (the column
+  window must index the render order, not table-core's leaf order).
   Every 5th row is "tall" (a real multi-line block, not a CSS trick) so `measureElement`
   observes genuinely variable content height — the D-15/D-16/D-17/D-19 auto-measure seed.
 
@@ -182,6 +185,16 @@ const callGetActiveCell = (): void => {
 
 // Open an editor on col 5 (an editable column) so D-10's "editing column stays rendered
 // outside the window" case has a live editor to keep alive across a horizontal scroll.
+const pinCol3Start = (): void => {
+  $data.colPinning = { start: ['col3'], end: $data.colPinning.end || [] }
+}
+const pinCol6End = (): void => {
+  $data.colPinning = { start: $data.colPinning.start || [], end: ['col6'] }
+}
+const unpinAll = (): void => {
+  $data.colPinning = { start: [], end: [] }
+}
+
 const editCol5 = (): void => {
   const api = $refs.dt
   if (api && api.editCell) api.editCell(0, 5)
@@ -198,6 +211,9 @@ const editCol5 = (): void => {
     <button type="button" data-testid="call-focuscell-both" @click="callFocusBothAxes">dtBoth.focusCell(150,55)</button>
     <button type="button" data-testid="call-getactivecell" @click="callGetActiveCell">getActiveCell()</button>
     <button type="button" data-testid="edit-col5" @click="editCol5">editCell(0,5)</button>
+    <button type="button" data-testid="pin-col3-start" @click="pinCol3Start">pin Col 3 start</button>
+    <button type="button" data-testid="pin-col6-end" @click="pinCol6End">pin Col 6 end</button>
+    <button type="button" data-testid="unpin-all" @click="unpinAll">unpin all</button>
     <span class="label">cols:</span>
     <span class="readout" data-testid="col-count">{{ $data.colCount }}</span>
     <span class="label">rows:</span>
