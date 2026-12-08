@@ -160,19 +160,12 @@ const onToggleExpand = (row, evt) => {
     })
   }
 }
-// bodyCellStyle: the non-virtual <td> inline style — pinStyle PLUS a depth-proportional
-// left pad on the EXPANDER cell so nested getSubRows children visibly indent (row.depth).
-// Only the expander column indents (the tree affordance lives in its dedicated column);
-// data columns stay grid-aligned. depth 0 → unchanged (byte-identical-off).
-const bodyCellStyle = (row, colId) => {
-  const base = pinStyle(colId) + alignStyle(colId)
-  if (isExpanderColumn(colId) && row && row.depth) {
-    // Only the expander column indents (the tree affordance lives here).
-    const pad = 'padding-left:' + (0.5 + row.depth * 1.25) + 'rem'
-    return base ? base + pad : pad
-  }
-  return base
-}
+// bodyCellStyle: the body <td> inline style (both body paths) — pin offsets plus alignment.
+// S-8 (0.10.x patch): tree depth is NOT indented here. It used to pad the expander cell by
+// 0.5 + depth × 1.25rem, on top of the first data cell's [data-depth] ::before indent in the
+// <style>, so depth was indented twice and the fixed-width (40px) expander rail overflowed.
+// The single indent lives on the content cell (see the E-06 rule in DataTable.rozie).
+const bodyCellStyle = (row, colId) => pinStyle(colId) + alignStyle(colId)
 // ── Grouping template helpers (phase 50 reqs 4-7, D-04/D-05) ───────────────────────────
 // Group-header rows ARE expandable rows: table-core's getGroupedRowModel FLATTENS them into
 // $data.rows carrying getIsGrouped()/subRows, so they ride the SAME D-04 <template r-for> seam

@@ -52,6 +52,7 @@ $onMount(() => {
 })
 
 const manualSelCount = $computed(() => Object.keys($data.manualSel || {}).length)
+const unboundedRows = $computed(() => $data.rows.slice(0, 40))
 </script>
 
 <template>
@@ -84,6 +85,14 @@ const manualSelCount = $computed(() => Object.keys($data.manualSel || {}).length
       selectionMode="multiple"
       r-model:rowSelection="$data.manualSel"
     >
+      <Column field="name" header="Name" />
+      <Column field="value" header="Value" />
+    </DataTable>
+  </div>
+
+  <!-- (C) virtual with NO bounded height → the "no bounded height" warn fires exactly once. -->
+  <div data-testid="unbounded-table">
+    <DataTable :data="unboundedRows" :virtual="true">
       <Column field="name" header="Name" />
       <Column field="value" header="Value" />
     </DataTable>

@@ -832,3 +832,116 @@ for (const target of TARGETS) {
     await expect(firstCell.locator('input.rdt-select-row')).toHaveCount(1, { timeout: 15_000 });
   });
 }
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// X-3 (0.10.x patch) — no false "no bounded height" warning. Every virtual demo here bounds
+// its scroll container (--rozie-data-table-max-height), so none may log the warning on any
+// target. React used to log it on every one. The positive case (an unbounded virtual table
+// still warns) is the `unbounded-table` in DataTableVirtualWarn.
+// ════════════════════════════════════════════════════════════════════════════════════
+const BOUNDED_VIRTUAL_DEMOS = [
+  'DataTableVirtual',
+  'DataTableVirtualVarHeight',
+  'DataTableVirtualGrid',
+  'DataTableVirtualStickySelect',
+  'DataTableVirtualGroup',
+  'DataTableVirtualExpand',
+  'DataTableEditVirtual',
+  'DataTableGroupAtMount',
+] as const;
+
+/** Wait three animation frames in the page: past the table's post-mount double-rAF checks. */
+async function afterMountFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => res())))),
+  );
+}
+
+async function boundedHeightWarns(page: Page, example: string, target: Target): Promise<string[]> {
+  const warns: string[] = [];
+  const onConsole = (msg: import('@playwright/test').ConsoleMessage) => {
+    if (msg.text().includes('bounded height')) warns.push(msg.text());
+  };
+  page.on('console', onConsole);
+  await page.goto(`/?example=${example}&target=${target}`);
+  await expect(page.getByTestId('rozie-mount')).toBeVisible();
+  await expect
+    .poll(async () => page.getByTestId('rozie-mount').locator('.rdt-scroll tbody.rdt-tbody > tr[data-index]').count(), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+  await afterMountFrames(page);
+  await afterMountFrames(page);
+  page.off('console', onConsole);
+  return warns;
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-virtual [${target}]: X-3 a bounded virtual table logs no "bounded height" warning`, async ({ page }) => {
+    const found: Record<string, number> = {};
+    for (const example of BOUNDED_VIRTUAL_DEMOS) {
+      found[example] = (await boundedHeightWarns(page, example, target)).length;
+    }
+    expect(found).toEqual(Object.fromEntries(BOUNDED_VIRTUAL_DEMOS.map((d) => [d, 0])));
+  });
+
+  runnerFor(target)(`data-table-virtual [${target}]: X-3 an unbounded virtual table still warns once`, async ({ page }) => {
+    const warns = await boundedHeightWarns(page, 'DataTableVirtualWarn', target);
+    expect(warns.length).toBe(1);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// S-9 (0.10.x patch) — row windowing counts an open #detail panel in its row's size. The panel
+// used to sit in flow outside the virtualizer's total, so when its row scrolled out of the
+// window and the panel unmounted, the scroll height dropped by the panel height and the
+// content jumped (34px on all six). DataTableVirtualExpand `detail-table`.
+// ════════════════════════════════════════════════════════════════════════════════════
+async function detailScroll(page: Page, top: number | null): Promise<{ sh: number; st: number }> {
+  return page.evaluate((t) => {
+    const deep = (sel: string, root: Document | ShadowRoot | Element): Element | null => {
+      const direct = root.querySelector(sel);
+      if (direct) return direct;
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+        if (sr) { const inner = deep(sel, sr); if (inner) return inner; }
+      }
+      return null;
+    };
+    const host = deep('[data-testid="detail-table"]', document)!;
+    const sc = (deep('.rdt-scroll', host) ?? deep('.rdt-scroll', host.shadowRoot ?? host)) as HTMLElement;
+    if (t != null) sc.scrollTop = t;
+    return { sh: sc.scrollHeight, st: sc.scrollTop };
+  }, top);
+}
+
+async function frames(page: Page, n = 3): Promise<void> {
+  for (let i = 0; i < n; i++) await page.evaluate(() => new Promise<void>((res) => requestAnimationFrame(() => res())));
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-virtual [${target}]: S-9 an open #detail panel does not make the content jump when its row leaves the window`, async ({ page }) => {
+    await page.goto(`/?example=DataTableVirtualExpand&target=${target}`);
+    const table = page.getByTestId('rozie-mount').getByTestId('detail-table');
+    const row = (i: number) => table.locator(`tbody tr[data-index="${i}"]`);
+    await expect(row(0)).toBeVisible({ timeout: 20_000 });
+    // Measure rows 0..~60 first, so later scroll-height changes come from the panel only.
+    await detailScroll(page, 1400);
+    await expect(row(45)).toHaveCount(1, { timeout: 10_000 });
+    await frames(page);
+    await detailScroll(page, 400);
+    await expect(row(14)).toBeVisible({ timeout: 10_000 });
+    await frames(page);
+    const topBefore = (await row(14).boundingBox())!.y;
+    await row(14).locator('button.rdt-expander').click();
+    await expect(table.locator('.rdt-detail-row')).toHaveCount(1, { timeout: 10_000 });
+    await frames(page);
+    // Opening the panel leaves the clicked row where it was.
+    expect(Math.abs((await row(14).boundingBox())!.y - topBefore)).toBeLessThanOrEqual(1);
+    const withPanel = (await detailScroll(page, null)).sh;
+    // Scroll the expanded row out of the window: its panel unmounts.
+    await detailScroll(page, 1400);
+    await expect(row(14)).toHaveCount(0, { timeout: 10_000 });
+    await expect(table.locator('.rdt-detail-row')).toHaveCount(0);
+    await frames(page);
+    expect(Math.abs((await detailScroll(page, null)).sh - withPanel)).toBeLessThanOrEqual(1);
+  });
+}

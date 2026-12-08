@@ -48,6 +48,9 @@ describe('resolveLabels', () => {
     expect(l.sorted('Price', true)).toBe('Sorted by Price, descending')
     expect(l.sorted('Price', false)).toBe('Sorted by Price, ascending')
     expect(l.filterResults(7)).toBe('7 results')
+    // S-14 (0.10.x patch): singular for one.
+    expect(l.filterResults(1)).toBe('1 result')
+    expect(l.filterResults(2)).toBe('2 results')
     expect(l.cellsChanged(3, 4, 'paste')).toBe('3 of 4 cells pasted')
     expect(l.cellsChanged(3, 4, 'cut')).toBe('3 of 4 cells cut')
     expect(l.cellsChanged(3, 4, 'fill')).toBe('3 of 4 cells filled')

@@ -37,14 +37,16 @@ import { sliceEqual } from './helpers/sliceEqual';
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
 // guard so they never execute when off — the import token is the only static virtual-core
 // presence. NO per-framework adapter (the codegen guard forbids @tanstack/<fw>-virtual).
-import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, measureElement } from '@tanstack/virtual-core';
+import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, measureElement as measureVirtualElement } from '@tanstack/virtual-core';
 import { createHoldController, viewStatesEqual, CLEAN_VIEW_STATE } from './helpers/heldView';
 
-// table-core instance — top-level `let` referenced from hooks → React hoists to
-// useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
-// getRowModel-reading closures capture the LIVE instance, NOT an empty initial
-// snapshot (the rete stale-closure anti-pattern — a top-level $computed/useCallback
-// freezes the table at the empty-initial state on React).
+// S-9 (0.10.x patch): the row virtualizer's `measureElement` (the windowing partial takes it from
+// the host). An open #detail panel is a sibling <tr> with no data-index, so virtual-core never
+// counted it: the scroll height ran one panel taller than its total, and when the row left the
+// window and the panel unmounted, the content jumped by the panel height. A row's size is now its
+// own <tr> plus the detail <tr> right after it. A row measured with a panel is re-read from the
+// DOM on the next sweep (not from virtual-core's cache), so closing the panel shrinks it again.
+// The column virtualizer (horizontal) keeps virtual-core's own measure.
 
 // C-09's value-equality guard. Imported HERE, in DataTable.rozie's OWN script, because that
 // is where it is USED: a `.rzts` partial's import of a symbol the partial itself never
@@ -839,18 +841,57 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const _watch2Seen = useRef<unknown[] | null>(null);
   const _watch3Seen = useRef<unknown[] | null>(null);
 
-  // D-19 (quick 260923-rrr): "the user scrolled to the end" — recorded only when the scroll
-  // offset actually MOVED (a growth-driven onChange leaves it where it was), with the row count
-  // and offset at that moment. See scheduleRemeasure() in virtualization.rzts.
-  // Gap-closure 87-13: the deferred sweep's own rAF handle, plus a disposed latch. Until 87-07 a
-  // post-unmount sweep was inert — it re-measured a detached tree and wrote nothing. 87-07's D-15
-  // re-feed changed that: remeasureWindow() now reaches refineRowEstimate(), which calls
-  // virtualizer.setOptions()/_willUpdate(), mutates gridScrollEl.scrollTop, and WRITES
-  // $data.windowVer. remeasureWindow()'s existing `!virtualizer || !gridRoot` guard cannot catch
-  // this — neither ref is ever nulled after $onMount assigns it — so a scroll/resize burst that
-  // leaves a pass pending across unmount (a route transition mid-scroll) lands a state write on a
-  // torn-down instance. Handle init is `null`, never 0: an Angular leaf types this as the DOM
-  // handle and TS2322s on a numeric seed.
+  // S-9 (0.10.x patch): the row virtualizer's `measureElement` (the windowing partial takes it from
+  // the host). An open #detail panel is a sibling <tr> with no data-index, so virtual-core never
+  // counted it: the scroll height ran one panel taller than its total, and when the row left the
+  // window and the panel unmounted, the content jumped by the panel height. A row's size is now its
+  // own <tr> plus the detail <tr> right after it. A row measured with a panel is re-read from the
+  // DOM on the next sweep (not from virtual-core's cache), so closing the panel shrinks it again.
+  // The column virtualizer (horizontal) keeps virtual-core's own measure.
+  const detailMeasuredKeys = useMemo(() => new Set(), []);
+  function detailRowAfter(element: any) {
+    const next = element.nextElementSibling;
+    return next && next.classList && next.classList.contains('rdt-detail-row') ? next : null;
+  }
+  // rowSizeIncludesDetail(tr): the row has a panel now, or was last measured with one.
+  function rowSizeIncludesDetail(element: any) {
+    if (detailRowAfter(element)) return true;
+    if (!virtualizer.current || !detailMeasuredKeys.size) return false;
+    return detailMeasuredKeys.has(virtualizer.current.options.getItemKey(virtualizer.current.indexFromElement(element)));
+  }
+  function measureElement(element: any, entry: any, instance: any) {
+    if (instance.options.horizontal) return measureVirtualElement(element, entry, instance);
+    const detail = detailRowAfter(element);
+    const key = instance.options.getItemKey(instance.indexFromElement(element));
+    if (!detail && !detailMeasuredKeys.has(key)) return measureVirtualElement(element, entry, instance);
+    const box = entry && entry.borderBoxSize ? entry.borderBoxSize[0] : null;
+    const own = box ? Math.round(box.blockSize) : element.offsetHeight;
+    if (detail) {
+      detailMeasuredKeys.add(key);
+      return own + detail.offsetHeight;
+    }
+    detailMeasuredKeys.delete(key);
+    return own;
+  }
+
+  // table-core instance — top-level `let` referenced from hooks → React hoists to
+  // useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
+  // getRowModel-reading closures capture the LIVE instance, NOT an empty initial
+  // snapshot (the rete stale-closure anti-pattern — a top-level $computed/useCallback
+  // freezes the table at the empty-initial state on React).
+
+  // ── Vertical row windowing instance state (phase 53) ──────────────────────────────────
+  // Mutable top-level instances (the `let table` precedent — React hoists to useRef; do NOT
+  // const). NULL until $onMount, and ONLY constructed when $props.virtual. virtualizerCleanup
+  // holds the _didMount() teardown for $onUnmount; gridScrollEl is the captured .rdt-scroll div
+  // the virtualizer observes.
+
+  // ── Horizontal (column-axis) windowing instance state (Phase 87 87-04) ─────────────────
+  // The SECOND, independent virtual-core instance (AXIS MECHANISM, windowing.rzts): mutable
+  // top-level `let`s (the `virtualizer` precedent above — React hoists to useRef). NULL until
+  // $onMount, and ONLY constructed when colsWindowed(). Shares gridScrollEl (the SAME
+  // .rdt-scroll element) with the row instance — D-03.
+
   // CR-01 remeasure scheduling state. remeasurePending dedupes the deferred sweep — at most ONE
   // rAF is in flight, so a burst of onChange ticks (a fast scroll) collapses to a single measure
   // pass per frame instead of piling up rAF callbacks that fire mid-gesture. The piled-up
@@ -860,22 +901,20 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // (virtualizer.isScrolling), so a measure can't run during scrollToIndex; the next settled
   // onChange re-measures the now-stable window. Scroll-driven recycling (the CR-01 case, measured
   // once motion settles between scroll steps) is unaffected.
-  // ── Horizontal (column-axis) windowing instance state (Phase 87 87-04) ─────────────────
-  // The SECOND, independent virtual-core instance (AXIS MECHANISM, windowing.rzts): mutable
-  // top-level `let`s (the `virtualizer` precedent above — React hoists to useRef). NULL until
-  // $onMount, and ONLY constructed when colsWindowed(). Shares gridScrollEl (the SAME
-  // .rdt-scroll element) with the row instance — D-03.
-  // ── Vertical row windowing instance state (phase 53) ──────────────────────────────────
-  // Mutable top-level instances (the `let table` precedent — React hoists to useRef; do NOT
-  // const). NULL until $onMount, and ONLY constructed when $props.virtual. virtualizerCleanup
-  // holds the _didMount() teardown for $onUnmount; gridScrollEl is the captured .rdt-scroll div
-  // the virtualizer observes.
-  // table-core instance — top-level `let` referenced from hooks → React hoists to
-  // useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
-  // getRowModel-reading closures capture the LIVE instance, NOT an empty initial
-  // snapshot (the rete stale-closure anti-pattern — a top-level $computed/useCallback
-  // freezes the table at the empty-initial state on React).
 
+  // Gap-closure 87-13: the deferred sweep's own rAF handle, plus a disposed latch. Until 87-07 a
+  // post-unmount sweep was inert — it re-measured a detached tree and wrote nothing. 87-07's D-15
+  // re-feed changed that: remeasureWindow() now reaches refineRowEstimate(), which calls
+  // virtualizer.setOptions()/_willUpdate(), mutates gridScrollEl.scrollTop, and WRITES
+  // $data.windowVer. remeasureWindow()'s existing `!virtualizer || !gridRoot` guard cannot catch
+  // this — neither ref is ever nulled after $onMount assigns it — so a scroll/resize burst that
+  // leaves a pass pending across unmount (a route transition mid-scroll) lands a state write on a
+  // torn-down instance. Handle init is `null`, never 0: an Angular leaf types this as the DOM
+  // handle and TS2322s on a numeric seed.
+
+  // D-19 (quick 260923-rrr): "the user scrolled to the end" — recorded only when the scroll
+  // offset actually MOVED (a growth-driven onChange leaves it where it was), with the row count
+  // and offset at that moment. See scheduleRemeasure() in virtualization.rzts.
   // ── Grid interaction-mode constants + DOM root (phase 49, REQ-2/6) ────────────────────
   // Fixed PageUp/PageDown row step (D-06). Phase 53 swaps this for the visible-window size
   // via the same focusActiveCell() scroll-into-view seam — kept a top-level const so that
@@ -2336,71 +2375,6 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Upper bound on the frames scheduleRemeasure() will wait for the framework to commit a recycled
   // window (N-05). Measured commit lag is 1 frame on React/Angular; 10 is generous headroom.
   const REMEASURE_MAX_FRAMES = 10;
-  function scheduleRemeasure() {
-    // 87-13: never arm a new sweep after teardown — an onChange can still fire from a
-    // virtualizer whose own ResizeObserver cleanup has run but whose queued tick was already
-    // in flight.
-    if (remeasureDisposed.current) return;
-    // D-19 (quick 260923-rrr): remember whether the view is at the END — but only when the scroll
-    // offset MOVED since the last record. A measurement-driven onChange (rows growing) arrives
-    // with the offset unchanged, and it is exactly that growth that moves the view off the end,
-    // so it must not clear the pin. (virtual-core's isScrolling cannot tell the two apart: it
-    // stays true for 150ms after the user's scroll, spanning the growth.)
-    if (virtualizer.current && gridScrollEl.current && !virtualizer.current.scrollState && gridScrollEl.current.scrollTop !== scrollEndPinnedTop.current) {
-      scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
-      // Judged on virtual-core's MODEL (total size − viewport − offset), not DOM geometry: its own
-      // above-viewport adjustments move scrollTop before the framework commits the matching
-      // spacer, so the DOM transiently reads "not at the end" for a view that is (measured on
-      // Angular: a 12px adjustment cleared a DOM-judged pin and left the view 12px short).
-      scrollEndPinned.current = virtualizer.current.getVirtualDistanceFromEnd() <= 1;
-      scrollEndPinnedCount.current = windowSource().length;
-    }
-    if (remeasurePending.current) return;
-    remeasurePending.current = true;
-    let ranMicro = false;
-    const microPass = () => {
-      remeasureWindow();
-    };
-    // N-05 (quick 260923-rrr): the rAF pass keys on the OUTCOME, not on "a frame went by". React
-    // and Angular commit the recycled window AFTER that first rAF, so a single pass measured the
-    // OLD rows and the new ones were only handed to measureElement when virtual-core's 150ms
-    // scrolling-ended tick fired an onChange — the user saw the un-adjusted layout, then a 1–3 row
-    // jump (measured). While the committed <tr> set does not yet cover the virtualizer's window,
-    // re-run next frame, bounded so a window that can never be covered cannot spin forever.
-    let rafAttempts = 0;
-    const rafPass = () => {
-      remeasureRaf.current = null;
-      const covered = remeasureWindow();
-      rafAttempts = rafAttempts + 1;
-      if (!covered && rafAttempts < REMEASURE_MAX_FRAMES && !remeasureDisposed.current && typeof requestAnimationFrame === 'function') {
-        remeasureRaf.current = requestAnimationFrame(rafPass);
-        return;
-      }
-      // D-19: keep a user who scrolled to the END at the end. When rows at/above the viewport
-      // measure taller than their estimate, virtual-core compensates with a scroll adjustment — but
-      // on React/Angular that adjustment is written BEFORE the framework commits the taller spacer,
-      // so the browser clamps it to the OLD maximum and it is lost (measured: the view ended
-      // 593–1025px above the bottom on React, 30px on Angular). This pass runs after the commit, so
-      // the real maximum is known. Not when the row count changed: appending rows must not
-      // auto-follow them.
-      if (scrollEndPinned.current && gridScrollEl.current && !remeasureDisposed.current && windowSource().length === scrollEndPinnedCount.current) {
-        const maxTop = gridScrollEl.current.scrollHeight - gridScrollEl.current.clientHeight;
-        if (maxTop - gridScrollEl.current.scrollTop > 1) {
-          gridScrollEl.current.scrollTop = maxTop;
-          scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
-        }
-      }
-      remeasurePending.current = false;
-    };
-    if (typeof queueMicrotask !== 'undefined') {
-      ranMicro = true;
-      queueMicrotask(microPass);
-    }
-    // 87-13: retain the handle so teardownRemeasure() can cancel a pass that is still pending
-    // at unmount. Without this the callback survives teardown and writes $data.windowVer.
-    if (typeof requestAnimationFrame === 'function') remeasureRaf.current = requestAnimationFrame(rafPass);else if (ranMicro) remeasurePending.current = false;else remeasureRaf.current = setTimeout(rafPass, 0);
-  }
-
   // 87-13 (CR-01): idempotent teardown for the deferred sweep — the same discipline
   // teardownFillDrag()/teardownRangeDrag() already follow. Cancels a pending pass and latches
   // `remeasureDisposed` so the microtask twin (which carries no cancellable handle) and any
@@ -2484,6 +2458,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // G-07: a nested table's rows match the selector too.
       if (!ownedByGrid(tr)) continue;
       virtualizer.current.measureElement(tr);
+      // S-9: virtual-core skips measuring for 150ms after a scroll (isScrolling). A #detail panel
+      // opened or closed in that time must still reach the row's size before the row can leave the
+      // window, or the scroll height jumps by the panel when it unmounts. measureElement here is
+      // the host's (it adds the panel; DataTable.rozie).
+      if (virtualizer.current.isScrolling && rowSizeIncludesDetail(tr)) {
+        virtualizer.current.resizeItem(Number(tr.getAttribute('data-index')), measureElement(tr, null, virtualizer.current));
+      }
       rendered.add(tr.getAttribute('data-index'));
     }
     // N-05: did the committed rows cover the virtualizer's CURRENT window? False while the
@@ -2505,7 +2486,71 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // off/pre-mount path never reaches this line since virtualizer is null there.
     if (afterRowRemeasure.current) afterRowRemeasure.current();
     return covered;
-  }, [ownedByGrid]);
+  }, [measureElement, ownedByGrid, rowSizeIncludesDetail]);
+  const scheduleRemeasure = useCallback(() => {
+    // 87-13: never arm a new sweep after teardown — an onChange can still fire from a
+    // virtualizer whose own ResizeObserver cleanup has run but whose queued tick was already
+    // in flight.
+    if (remeasureDisposed.current) return;
+    // D-19 (quick 260923-rrr): remember whether the view is at the END — but only when the scroll
+    // offset MOVED since the last record. A measurement-driven onChange (rows growing) arrives
+    // with the offset unchanged, and it is exactly that growth that moves the view off the end,
+    // so it must not clear the pin. (virtual-core's isScrolling cannot tell the two apart: it
+    // stays true for 150ms after the user's scroll, spanning the growth.)
+    if (virtualizer.current && gridScrollEl.current && !virtualizer.current.scrollState && gridScrollEl.current.scrollTop !== scrollEndPinnedTop.current) {
+      scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
+      // Judged on virtual-core's MODEL (total size − viewport − offset), not DOM geometry: its own
+      // above-viewport adjustments move scrollTop before the framework commits the matching
+      // spacer, so the DOM transiently reads "not at the end" for a view that is (measured on
+      // Angular: a 12px adjustment cleared a DOM-judged pin and left the view 12px short).
+      scrollEndPinned.current = virtualizer.current.getVirtualDistanceFromEnd() <= 1;
+      scrollEndPinnedCount.current = windowSource().length;
+    }
+    if (remeasurePending.current) return;
+    remeasurePending.current = true;
+    let ranMicro = false;
+    const microPass = () => {
+      remeasureWindow();
+    };
+    // N-05 (quick 260923-rrr): the rAF pass keys on the OUTCOME, not on "a frame went by". React
+    // and Angular commit the recycled window AFTER that first rAF, so a single pass measured the
+    // OLD rows and the new ones were only handed to measureElement when virtual-core's 150ms
+    // scrolling-ended tick fired an onChange — the user saw the un-adjusted layout, then a 1–3 row
+    // jump (measured). While the committed <tr> set does not yet cover the virtualizer's window,
+    // re-run next frame, bounded so a window that can never be covered cannot spin forever.
+    let rafAttempts = 0;
+    const rafPass = () => {
+      remeasureRaf.current = null;
+      const covered = remeasureWindow();
+      rafAttempts = rafAttempts + 1;
+      if (!covered && rafAttempts < REMEASURE_MAX_FRAMES && !remeasureDisposed.current && typeof requestAnimationFrame === 'function') {
+        remeasureRaf.current = requestAnimationFrame(rafPass);
+        return;
+      }
+      // D-19: keep a user who scrolled to the END at the end. When rows at/above the viewport
+      // measure taller than their estimate, virtual-core compensates with a scroll adjustment — but
+      // on React/Angular that adjustment is written BEFORE the framework commits the taller spacer,
+      // so the browser clamps it to the OLD maximum and it is lost (measured: the view ended
+      // 593–1025px above the bottom on React, 30px on Angular). This pass runs after the commit, so
+      // the real maximum is known. Not when the row count changed: appending rows must not
+      // auto-follow them.
+      if (scrollEndPinned.current && gridScrollEl.current && !remeasureDisposed.current && windowSource().length === scrollEndPinnedCount.current) {
+        const maxTop = gridScrollEl.current.scrollHeight - gridScrollEl.current.clientHeight;
+        if (maxTop - gridScrollEl.current.scrollTop > 1) {
+          gridScrollEl.current.scrollTop = maxTop;
+          scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
+        }
+      }
+      remeasurePending.current = false;
+    };
+    if (typeof queueMicrotask !== 'undefined') {
+      ranMicro = true;
+      queueMicrotask(microPass);
+    }
+    // 87-13: retain the handle so teardownRemeasure() can cancel a pass that is still pending
+    // at unmount. Without this the callback survives teardown and writes $data.windowVer.
+    if (typeof requestAnimationFrame === 'function') remeasureRaf.current = requestAnimationFrame(rafPass);else if (ranMicro) remeasurePending.current = false;else remeasureRaf.current = setTimeout(rafPass, 0);
+  }, [remeasureWindow, windowSource]);
   // D-04: this shell exports ONLY the impure, data-table-specific host pieces. The pure windowing
   // math (windowedRows / padTop / padBottom / pmIndexInWindow / rowIsOutsideWindow / virtualizerOptions
   // / virtualItemKey) is imported DIRECTLY by the host (DataTable.rozie) from
@@ -2848,7 +2893,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         setWindowVer(prev => prev + 1);
       }
     };
-  }, [columnCount, columnSize, ensureColRtlWatch, isColRtl]);
+  }, [columnCount, columnSize, ensureColRtlWatch, isColRtl, measureElement]);
   // ══ Phase 87 87-07 (D-15/D-18) — content-driven auto-measure: the shared engine's FIRST
   // mutable top-level state. Hoisted to `useRef` PER-INSTANCE by the React emitter's
   // hoistModuleLet — the SAME mechanism already load-bearing for `table`, `virtualizer`,
@@ -3052,7 +3097,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // re-measure is a no-op.
       scheduleRemeasure();
     }
-  }), [bumpWindowVer, estimateRowSize, scheduleRemeasure, virtualItemKey, windowSource]);
+  }), [bumpWindowVer, estimateRowSize, measureElement, scheduleRemeasure, virtualItemKey, windowSource]);
   // pinMeasurement(pin): the D-05 pin-hook read, RE-TYPED at the windowing layer so the
   // shared math is strict-clean across every host. The host-provided pinnedMeasurement() has
   // two shapes: the DataTable host returns a real virtual-core measurement; the listbox/combobox
@@ -4223,18 +4268,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       });
     }
   }, [toggleRowExpandedState]);
-  // bodyCellStyle: the non-virtual <td> inline style — pinStyle PLUS a depth-proportional
-  // left pad on the EXPANDER cell so nested getSubRows children visibly indent (row.depth).
-  // Only the expander column indents (the tree affordance lives in its dedicated column);
-  // data columns stay grid-aligned. depth 0 → unchanged (byte-identical-off).
+  // bodyCellStyle: the body <td> inline style (both body paths) — pin offsets plus alignment.
+  // S-8 (0.10.x patch): tree depth is NOT indented here. It used to pad the expander cell by
+  // 0.5 + depth × 1.25rem, on top of the first data cell's [data-depth] ::before indent in the
+  // <style>, so depth was indented twice and the fixed-width (40px) expander rail overflowed.
+  // The single indent lives on the content cell (see the E-06 rule in DataTable.rozie).
   function bodyCellStyle(row: any, colId: any) {
-    const base = pinStyle(colId) + alignStyle(colId);
-    if (isExpanderColumn(colId) && row && row.depth) {
-      // Only the expander column indents (the tree affordance lives here).
-      const pad = 'padding-left:' + (0.5 + row.depth * 1.25) + 'rem';
-      return base ? base + pad : pad;
-    }
-    return base;
+    return pinStyle(colId) + alignStyle(colId);
   }
   // ── Grouping template helpers (phase 50 reqs 4-7, D-04/D-05) ───────────────────────────
   // Group-header rows ARE expandable rows: table-core's getGroupedRowModel FLATTENS them into
@@ -10240,6 +10280,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   _rowsWindowedRef.current = rowsWindowed;
   const _rulesChangedRef = useRef(rulesChanged);
   _rulesChangedRef.current = rulesChanged;
+  const _scheduleRemeasureRef = useRef(scheduleRemeasure);
+  _scheduleRemeasureRef.current = scheduleRemeasure;
   const _seedColumnPinningRef = useRef(seedColumnPinning);
   _seedColumnPinningRef.current = seedColumnPinning;
   const _swapInvalidatesEditRef = useRef(swapInvalidatesEdit);
@@ -10451,6 +10493,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         _migratePlaceholderSizeCacheRef.current();
         virtualizer.current.setOptions(_virtualizerOptionsRef.current());
         virtualizer.current._willUpdate();
+        // S-9: a re-pull can open or close a #detail panel without any <tr data-index> resizing, so
+        // no ResizeObserver entry arrives. Sweep the window so the row's size takes the panel in.
+        if (_expandableRef.current === true) _scheduleRemeasureRef.current();
       }
       // Phase 87 87-04: re-feed the column virtualizer's count/size on the SAME re-derive cycle
       // (a column-visibility/order/pinning change is already in the $watch list below and re-pulls
@@ -10663,6 +10708,26 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // row-specific measurement + warns stay further guarded by rowsWindowed() (byte-identical to
     // before this restructure); the column-axis warn (Phase 87 D-07(a)) is guarded by
     // colsWindowed() so it can fire ONLY on the 'columns'/'both' path, never on 'rows'/true/false.
+    // X-3 (0.10.x patch): judge the bound by what the box does, not by its height. A content-sized
+    // box has a non-zero height on every target once anything renders, so `clientHeight === 0`
+    // missed every truly unbounded table on five targets, while React, whose first window has not
+    // rendered two frames after mount, warned on bounded ones. Unbounded = no resolved max-height
+    // AND the box does not scroll. Wait (up to ~30 frames) for a rendered row first, so a bound
+    // that comes from consumer CSS on a parent is judged against real content.
+    const checkBoundedHeight = (tries: any) => {
+      if (!gridScrollEl.current || tableDisposed.current) return;
+      const hasRow = gridScrollEl.current.querySelector('tr[data-index]') != null;
+      if (!hasRow && tries < 30 && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => checkBoundedHeight(tries + 1));
+        return;
+      }
+      const cs = typeof getComputedStyle === 'function' ? getComputedStyle(gridScrollEl.current) : null;
+      const bound = cs ? cs.getPropertyValue('max-height') : 'none';
+      const scrolls = gridScrollEl.current.scrollHeight > gridScrollEl.current.clientHeight + 1;
+      if ((!bound || bound === 'none') && !scrolls) {
+        console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
+      }
+    };
     if (_isWindowedRef.current()) {
       const afterFirstFrame = () => {
         if (_rowsWindowedRef.current()) {
@@ -10671,10 +10736,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
           // D-08/A1: a dev-mode runtime warn when the scroll container has no bounded height (the
           // bound may come from consumer CSS the compiler can't see — no compile diagnostic). No
           // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
-          const h = gridScrollEl.current ? gridScrollEl.current.clientHeight : 0;
-          if (!h) {
-            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
-          }
+          checkBoundedHeight(0);
           // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
           // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
           // virtual+manual combo per D-09 is silent). The pagination prop carries a non-null default

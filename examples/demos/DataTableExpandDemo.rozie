@@ -59,7 +59,10 @@
     {
       id: 't1', name: 'Engineering', region: 'North', score: 80,
       children: [
-        { id: 't1a', name: 'Frontend', region: 'North', score: 70 },
+        // S-8 (0.10.x patch): one grandchild, so a depth-2 row exists for the indent check.
+        { id: 't1a', name: 'Frontend', region: 'North', score: 70, children: [
+          { id: 't1a1', name: 'Web', region: 'North', score: 72 },
+        ] },
         { id: 't1b', name: 'Backend',  region: 'North', score: 90 },
       ],
     },

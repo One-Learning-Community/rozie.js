@@ -574,8 +574,40 @@ import { sliceEqual } from './helpers/sliceEqual';
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
 // guard so they never execute when off — the import token is the only static virtual-core
 // presence. NO per-framework adapter (the codegen guard forbids @tanstack/<fw>-virtual).
-import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, measureElement } from '@tanstack/virtual-core';
+import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, measureElement as measureVirtualElement } from '@tanstack/virtual-core';
 import { createHoldController, viewStatesEqual, CLEAN_VIEW_STATE } from './helpers/heldView';
+// S-9 (0.10.x patch): the row virtualizer's `measureElement` (the windowing partial takes it from
+// the host). An open #detail panel is a sibling <tr> with no data-index, so virtual-core never
+// counted it: the scroll height ran one panel taller than its total, and when the row left the
+// window and the panel unmounted, the content jumped by the panel height. A row's size is now its
+// own <tr> plus the detail <tr> right after it. A row measured with a panel is re-read from the
+// DOM on the next sweep (not from virtual-core's cache), so closing the panel shrinks it again.
+// The column virtualizer (horizontal) keeps virtual-core's own measure.
+const detailMeasuredKeys = new Set();
+const detailRowAfter = (element: any) => {
+  const next = element.nextElementSibling;
+  return next && next.classList && next.classList.contains('rdt-detail-row') ? next : null;
+};
+// rowSizeIncludesDetail(tr): the row has a panel now, or was last measured with one.
+const rowSizeIncludesDetail = (element: any) => {
+  if (detailRowAfter(element)) return true;
+  if (!virtualizer || !detailMeasuredKeys.size) return false;
+  return detailMeasuredKeys.has(virtualizer.options.getItemKey(virtualizer.indexFromElement(element)));
+};
+const measureElement = (element: any, entry: any, instance: any) => {
+  if (instance.options.horizontal) return measureVirtualElement(element, entry, instance);
+  const detail = detailRowAfter(element);
+  const key = instance.options.getItemKey(instance.indexFromElement(element));
+  if (!detail && !detailMeasuredKeys.has(key)) return measureVirtualElement(element, entry, instance);
+  const box = entry && entry.borderBoxSize ? entry.borderBoxSize[0] : null;
+  const own = box ? Math.round(box.blockSize) : element.offsetHeight;
+  if (detail) {
+    detailMeasuredKeys.add(key);
+    return own + detail.offsetHeight;
+  }
+  detailMeasuredKeys.delete(key);
+  return own;
+};
 // table-core instance — top-level `let` referenced from hooks → React hoists to
 // useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
 // getRowModel-reading closures capture the LIVE instance, NOT an empty initial
@@ -2209,6 +2241,13 @@ const remeasureWindow = () => {
     // G-07: a nested table's rows match the selector too.
     if (!ownedByGrid(tr)) continue;
     virtualizer.measureElement(tr);
+    // S-9: virtual-core skips measuring for 150ms after a scroll (isScrolling). A #detail panel
+    // opened or closed in that time must still reach the row's size before the row can leave the
+    // window, or the scroll height jumps by the panel when it unmounts. measureElement here is
+    // the host's (it adds the panel; DataTable.rozie).
+    if (virtualizer.isScrolling && rowSizeIncludesDetail(tr)) {
+      virtualizer.resizeItem(Number(tr.getAttribute('data-index')), measureElement(tr, null, virtualizer));
+    }
     rendered.add(tr.getAttribute('data-index'));
   }
   // N-05: did the committed rows cover the virtualizer's CURRENT window? False while the
@@ -3912,19 +3951,12 @@ const onToggleExpand = (row: any, evt: any) => {
     });
   }
 };
-// bodyCellStyle: the non-virtual <td> inline style — pinStyle PLUS a depth-proportional
-// left pad on the EXPANDER cell so nested getSubRows children visibly indent (row.depth).
-// Only the expander column indents (the tree affordance lives in its dedicated column);
-// data columns stay grid-aligned. depth 0 → unchanged (byte-identical-off).
-const bodyCellStyle = (row: any, colId: any) => {
-  const base = pinStyle(colId) + alignStyle(colId);
-  if (isExpanderColumn(colId) && row && row.depth) {
-    // Only the expander column indents (the tree affordance lives here).
-    const pad = 'padding-left:' + (0.5 + row.depth * 1.25) + 'rem';
-    return base ? base + pad : pad;
-  }
-  return base;
-};
+// bodyCellStyle: the body <td> inline style (both body paths) — pin offsets plus alignment.
+// S-8 (0.10.x patch): tree depth is NOT indented here. It used to pad the expander cell by
+// 0.5 + depth × 1.25rem, on top of the first data cell's [data-depth] ::before indent in the
+// <style>, so depth was indented twice and the fixed-width (40px) expander rail overflowed.
+// The single indent lives on the content cell (see the E-06 rule in DataTable.rozie).
+const bodyCellStyle = (row: any, colId: any) => pinStyle(colId) + alignStyle(colId);
 // ── Grouping template helpers (phase 50 reqs 4-7, D-04/D-05) ───────────────────────────
 // Group-header rows ARE expandable rows: table-core's getGroupedRowModel FLATTENS them into
 // $data.rows carrying getIsGrouped()/subRows, so they ride the SAME D-04 <template r-for> seam
@@ -9887,6 +9919,9 @@ onMount(() => {
       migratePlaceholderSizeCache();
       virtualizer.setOptions(virtualizerOptions());
       virtualizer._willUpdate();
+      // S-9: a re-pull can open or close a #detail panel without any <tr data-index> resizing, so
+      // no ResizeObserver entry arrives. Sweep the window so the row's size takes the panel in.
+      if (expandable === true) scheduleRemeasure();
     }
     // Phase 87 87-04: re-feed the column virtualizer's count/size on the SAME re-derive cycle
     // (a column-visibility/order/pinning change is already in the $watch list below and re-pulls
@@ -10099,6 +10134,26 @@ onMount(() => {
   // row-specific measurement + warns stay further guarded by rowsWindowed() (byte-identical to
   // before this restructure); the column-axis warn (Phase 87 D-07(a)) is guarded by
   // colsWindowed() so it can fire ONLY on the 'columns'/'both' path, never on 'rows'/true/false.
+  // X-3 (0.10.x patch): judge the bound by what the box does, not by its height. A content-sized
+  // box has a non-zero height on every target once anything renders, so `clientHeight === 0`
+  // missed every truly unbounded table on five targets, while React, whose first window has not
+  // rendered two frames after mount, warned on bounded ones. Unbounded = no resolved max-height
+  // AND the box does not scroll. Wait (up to ~30 frames) for a rendered row first, so a bound
+  // that comes from consumer CSS on a parent is judged against real content.
+  const checkBoundedHeight = (tries: any) => {
+    if (!gridScrollEl || tableDisposed) return;
+    const hasRow = gridScrollEl.querySelector('tr[data-index]') != null;
+    if (!hasRow && tries < 30 && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => checkBoundedHeight(tries + 1));
+      return;
+    }
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(gridScrollEl) : null;
+    const bound = cs ? cs.getPropertyValue('max-height') : 'none';
+    const scrolls = gridScrollEl.scrollHeight > gridScrollEl.clientHeight + 1;
+    if ((!bound || bound === 'none') && !scrolls) {
+      console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
+    }
+  };
   if (isWindowed()) {
     const afterFirstFrame = () => {
       if (rowsWindowed()) {
@@ -10107,10 +10162,7 @@ onMount(() => {
         // D-08/A1: a dev-mode runtime warn when the scroll container has no bounded height (the
         // bound may come from consumer CSS the compiler can't see — no compile diagnostic). No
         // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
-        const h = gridScrollEl ? gridScrollEl.clientHeight : 0;
-        if (!h) {
-          console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
-        }
+        checkBoundedHeight(0);
         // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
         // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
         // virtual+manual combo per D-09 is silent). The pagination prop carries a non-null default

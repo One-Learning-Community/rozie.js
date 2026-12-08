@@ -351,6 +351,13 @@ const remeasureWindow = () => {
     // G-07: a nested table's rows match the selector too.
     if (!ownedByGrid(tr)) continue
     virtualizer.measureElement(tr)
+    // S-9: virtual-core skips measuring for 150ms after a scroll (isScrolling). A #detail panel
+    // opened or closed in that time must still reach the row's size before the row can leave the
+    // window, or the scroll height jumps by the panel when it unmounts. measureElement here is
+    // the host's (it adds the panel; DataTable.rozie).
+    if (virtualizer.isScrolling && rowSizeIncludesDetail(tr)) {
+      virtualizer.resizeItem(Number(tr.getAttribute('data-index')), measureElement(tr, null, virtualizer))
+    }
     rendered.add(tr.getAttribute('data-index'))
   }
   // N-05: did the committed rows cover the virtualizer's CURRENT window? False while the

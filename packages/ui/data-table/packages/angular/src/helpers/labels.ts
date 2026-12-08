@@ -131,7 +131,7 @@ const DEFAULT_LABELS = {
   pageStatus: (page: number, pageCount: number): string => 'Page ' + page + ' of ' + pageCount,
   sorted: (label: string, desc: boolean): string => 'Sorted by ' + label + ', ' + (desc ? 'descending' : 'ascending'),
   sortCleared: 'Sorting cleared',
-  filterResults: (count: number): string => count + ' results',
+  filterResults: (count: number): string => count + (count === 1 ? ' result' : ' results'),
   cellsChanged: (applied: number, total: number, op: CellsChangedOp): string =>
     applied + ' of ' + total + ' cells ' + opVerb(op),
   noCellsChanged: (total: number, op: CellsChangedOp): string =>

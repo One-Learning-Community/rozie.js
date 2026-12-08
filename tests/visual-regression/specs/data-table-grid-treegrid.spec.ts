@@ -323,3 +323,45 @@ for (const target of TARGETS) {
     await expect(qtyAgg).toHaveText('10', { timeout: 15_000 });
   });
 }
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// S-8 (0.10.x patch) — tree depth is indented once, on the first data cell. The expander cell
+// is a fixed-width rail: it used to get `padding-left: 0.5 + depth × 1.25rem` as well, so a
+// depth-2 row carried 48px of padding in a 40px cell on top of the data-cell indent.
+// DataTableExpand `subrow-table`: Engineering > Frontend > Web gives depths 0, 1, 2.
+// ════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-treegrid [${target}]: S-8 tree depth indents the content cell once, never the expander cell`, async ({ page }) => {
+    await page.goto(`/?example=DataTableExpand&target=${target}`);
+    const table = page.getByTestId('rozie-mount').getByTestId('subrow-table');
+    await table.locator('tr[data-depth="0"] [data-expander]').first().click();
+    await expect(table.locator('tr[data-depth="1"]').first()).toContainText('Frontend', { timeout: 10_000 });
+    await table.locator('tr[data-depth="1"] [data-expander]').first().click();
+    await expect(table.locator('tr[data-depth="2"]').first()).toContainText('Web', { timeout: 10_000 });
+    const geometry = await page.evaluate(() => {
+      const deepAll = (root: Document | ShadowRoot | Element, sel: string): Element[] => {
+        const out: Element[] = [...root.querySelectorAll(sel)];
+        for (const el of root.querySelectorAll('*')) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) out.push(...deepAll(sr, sel));
+        }
+        return out;
+      };
+      const host = deepAll(document, '[data-testid="subrow-table"]')[0];
+      const at = (d: number) => {
+        const expander = deepAll(host, `tr[data-depth="${d}"] > .rdt-expander-td`)[0];
+        const content = deepAll(host, `tr[data-depth="${d}"] > .rdt-expander-td + .rdt-td`)[0];
+        const before = getComputedStyle(content, '::before');
+        return {
+          expanderPad: getComputedStyle(expander).paddingLeft,
+          indent: before.content === 'none' ? 0 : parseFloat(before.width) || 0,
+        };
+      };
+      return { d0: at(0), d1: at(1), d2: at(2) };
+    });
+    expect(geometry.d1.expanderPad).toBe(geometry.d0.expanderPad);
+    expect(geometry.d2.expanderPad).toBe(geometry.d0.expanderPad);
+    expect(geometry.d1.indent).toBeGreaterThan(0);
+    expect(geometry.d2.indent).toBe(2 * geometry.d1.indent);
+  });
+}
