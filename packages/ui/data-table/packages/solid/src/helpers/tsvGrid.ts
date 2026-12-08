@@ -15,6 +15,27 @@ const escapeTsvField = (s: any) => {
   return s
 }
 
+// serializeTsv(grid): string[][] → TSV — cells joined by '\t' (each B10-escaped), rows by '\n'.
+// G-03: when the LAST row is a lone empty cell, a trailing '\n' is added. Without it the text
+// is '' (one empty cell) or ends in '\n' (a column ending in an empty cell), and parseTsv reads
+// '' as nothing and drops a trailing empty row, so the empty cell was lost on the way back. With
+// it, parseTsv's own "a trailing newline is not a row" rule returns exactly the copied block.
+// Spreadsheets write the same trailing newline (Excel ends every copy with one), so the text
+// stays ordinary TSV for other apps; every other block is unchanged.
+const serializeTsv = (grid: any) => {
+  const rows = grid || []
+  const lines = []
+  for (let r = 0; r < rows.length; r++) {
+    const cells = rows[r] || []
+    const out = []
+    for (let c = 0; c < cells.length; c++) out.push(escapeTsvField(cells[c] != null ? String(cells[c]) : ''))
+    lines.push(out.join('\t'))
+  }
+  const last = rows.length ? rows[rows.length - 1] || [] : null
+  const endsInLoneEmpty = !!last && last.length === 1 && (last[0] == null || String(last[0]) === '')
+  return lines.join('\n') + (endsInLoneEmpty ? '\n' : '')
+}
+
 // parseTsv(text): a TSV string → string[][] (rows of cells). Tolerates \r\n; a trailing
 // newline does not add a phantom empty row. Pure — produces plain string DATA only (T-51-01:
 // the cells are NEVER eval'd / interpolated into a selector / rendered as markup).
@@ -112,4 +133,4 @@ const tileIndex = (i: any, lo: any, hi: any) => {
   return lo + k
 }
 
-export { escapeTsvField, parseTsv, tileGridToBox, tileIndex }
+export { escapeTsvField, serializeTsv, parseTsv, tileGridToBox, tileIndex }

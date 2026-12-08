@@ -694,3 +694,130 @@ for (const target of TARGETS) {
     }
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// 0.10.x patch — Cut waits for the clipboard (B-06), empty cells round-trip (G-03), cut() is
+// grid-only (G-15), and a paste cut off by the page end says so (G-16).
+//
+// These cases replace `navigator.clipboard` IN THE PAGE with a stub (writeText records the
+// text, readText returns it), so they never touch the OS clipboard that the other clipboard
+// cases share and cannot be disturbed by them in a parallel run. The serialisation under test
+// is the table's own: the stub only stores what the table wrote.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+
+type StubMode = 'store' | 'reject' | 'deferred';
+
+async function stubClipboard(page: Page, mode: StubMode, initial = ''): Promise<void> {
+  await page.evaluate(({ m, init }) => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__clipText = init;
+    w.__clipWrites = 0;
+    const writeText = (t: string): Promise<void> => {
+      w.__clipWrites = (w.__clipWrites as number) + 1;
+      if (m === 'reject') return Promise.reject(new Error('clipboard write denied'));
+      if (m === 'deferred') {
+        return new Promise<void>((res) => { w.__clipResolve = () => { w.__clipText = t; res(); }; });
+      }
+      w.__clipText = t;
+      return Promise.resolve();
+    };
+    const readText = (): Promise<string> => Promise.resolve(w.__clipText as string);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText, readText } });
+  }, { m: mode, init: initial });
+}
+
+async function clipWrites(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { __clipWrites: number }).__clipWrites);
+}
+
+async function clipStored(page: Page): Promise<string> {
+  return page.evaluate(() => (window as unknown as { __clipText: string }).__clipText);
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: B-06 a cut whose clipboard write rejects clears nothing`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await stubClipboard(page, 'reject');
+    await focusBodyCellStable(page, 1, 1);
+    await page.keyboard.press('Control+x');
+    await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(1);
+    // A later render to sync on: move the active cell.
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => (await activeCellCoords(page))?.row, { timeout: 5_000 }).toBe('2');
+    expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, 11, 12, 13, 14]);
+    expect(await readoutText(page, 'commit-count')).toBe('0');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: B-06 a cut clears its cells only after the clipboard write resolves`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await stubClipboard(page, 'deferred');
+    await focusBodyCellStable(page, 1, 1);
+    await extendRangeBy(page, 'Down', 1, 2, 1);
+    await page.keyboard.press('Control+x');
+    await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(1);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await activeCellCoords(page))?.col, { timeout: 5_000 }).toBe('2');
+    // The write has not settled: nothing is cleared yet.
+    expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, 11, 12, 13, 14]);
+    expect(await readoutText(page, 'commit-count')).toBe('0');
+    await page.evaluate(() => (window as unknown as { __clipResolve: () => void }).__clipResolve());
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
+      .toBe(JSON.stringify([10, null, null, 13, 14]));
+    expect(await readoutText(page, 'commit-count')).toBe('2');
+    expect(await clipStored(page)).toBe('11\n12');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: G-03 a copied empty cell pastes as empty`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await stubClipboard(page, 'store', 'untouched');
+    await focusBodyCellStable(page, 1, 0);
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => (await modelRows(page))[1]?.label, { timeout: 10_000 }).toBe('');
+    await page.keyboard.press('Control+c');
+    await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(1);
+    await focusBodyCellStable(page, 2, 0);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => (await modelRows(page))[2]?.label, { timeout: 10_000 }).toBe('');
+    expect((await modelRows(page))[3]?.label).toBe('Delta');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: G-03 a one-column copy ending in an empty cell pastes both rows`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await stubClipboard(page, 'store', 'untouched');
+    await focusBodyCellStable(page, 2, 0);
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => (await modelRows(page))[2]?.label, { timeout: 10_000 }).toBe('');
+    await focusBodyCellStable(page, 1, 0);
+    await extendRangeBy(page, 'Down', 1, 2, 0);
+    await page.keyboard.press('Control+c');
+    await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(1);
+    await focusBodyCellStable(page, 3, 0);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => (await modelRows(page))[3]?.label, { timeout: 10_000 }).toBe('Beta');
+    await expect.poll(async () => (await modelRows(page))[4]?.label, { timeout: 10_000 }).toBe('');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: G-15 cut() in table mode changes nothing`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await stubClipboard(page, 'store');
+    await mount.getByTestId('toggle-table-mode').click();
+    await expect(mount.getByTestId('mode-state')).toHaveText('table');
+    await mount.getByTestId('cut-btn').click();
+    // A later render to sync on.
+    await mount.getByTestId('toggle-throw-commit').click();
+    await expect(mount.getByTestId('throw-commit-state')).toHaveText('on');
+    expect((await modelRows(page)).map((r) => r.label)).toEqual(['a"x\ty\nz', 'Beta', 'Gamma', 'Delta', 'Echo']);
+    expect(await readoutText(page, 'commit-count')).toBe('0');
+    expect(await clipWrites(page)).toBe(0);
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: G-16 a paste cut off by the end of the page announces the shortfall`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await stubClipboard(page, 'store', 'p\nq\nr');
+    await focusBodyCellStable(page, 3, 0);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.label).slice(3)), { timeout: 10_000 })
+      .toBe(JSON.stringify(['p', 'q']));
+    await expect.poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 }).toBe('2 of 3 cells pasted');
+  });
+}

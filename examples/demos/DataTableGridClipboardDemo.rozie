@@ -79,6 +79,8 @@
   // escapes and could not have proven anything. OFF by default — every other case in
   // data-table-grid-clipboard.spec.ts is unaffected.
   throwOnCommit: false,
+  // G-15: switch the table to interactionMode="table" (the cut() verb is grid-only).
+  tableMode: false,
 }
 </data>
 
@@ -97,6 +99,11 @@ const onCellEditCommit = (payload: { rowId: unknown; columnId: string; oldValue:
   $data.commitCount = $data.commitCount + 1
   // A-08 vehicle (opt-in, off by default) — see $data.throwOnCommit.
   if ($data.throwOnCommit) throw new Error('cell-edit-commit listener blew up')
+}
+
+// G-15: switch between grid and table interaction modes.
+const toggleTableMode = (): void => {
+  $data.tableMode = !$data.tableMode
 }
 
 // A-08: the opt-in throwing commit listener toggle.
@@ -151,6 +158,8 @@ const callCut = (): void => {
     <button type="button" data-testid="rows-per-page-2" @click="callRowsPerPage2">setPageSize(2)</button>
     <button type="button" data-testid="toggle-throw-commit" @click="toggleThrowOnCommit">toggle throwing commit listener</button>
     <span class="readout" data-testid="throw-commit-state">{{ $data.throwOnCommit ? 'on' : 'off' }}</span>
+    <button type="button" data-testid="toggle-table-mode" @click="toggleTableMode">toggle table mode</button>
+    <span class="readout" data-testid="mode-state">{{ $data.tableMode ? 'table' : 'grid' }}</span>
     <input
       class="gf"
       type="text"
@@ -175,7 +184,7 @@ const callCut = (): void => {
   <div data-testid="grid-table">
     <DataTable
       ref="dt"
-      interactionMode="grid"
+      :interactionMode="$data.tableMode ? 'table' : 'grid'"
       r-model:data="$data.rows"
       r-model:sorting="$data.sorting"
       r-model:globalFilter="$data.globalFilter"

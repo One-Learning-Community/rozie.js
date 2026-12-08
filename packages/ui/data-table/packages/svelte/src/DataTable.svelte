@@ -550,7 +550,7 @@ import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/page
 import { callRowClass } from './helpers/rowClass';
 import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpers/selectAll';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
-import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
+import { escapeTsvField, serializeTsv, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets, fillPlan, fillDragCorners } from './helpers/rangeFill';
 import { getDeep, replaceRowValue, indexOfRowIn, shallowEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
 import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
@@ -6552,16 +6552,17 @@ const rangeToTsv = () => {
   const r1 = box ? box.r1 : activeRow;
   const c0 = box ? box.c0 : activeColIndex;
   const c1 = box ? box.c1 : activeColIndex;
-  const lines = [];
+  const grid = [];
   for (let r = r0; r <= r1; r++) {
     const cells = [];
     for (let c = c0; c <= c1; c++) {
       const v = cellValueAt(r, c);
-      cells.push(escapeTsvField(v == null ? '' : String(v)));
+      cells.push(v == null ? '' : String(v));
     }
-    lines.push(cells.join('\t'));
+    grid.push(cells);
   }
-  return lines.join('\n');
+  // G-03: serializeTsv escapes each field and keeps a trailing empty cell readable on the way back.
+  return serializeTsv(grid);
 };
 // copyRange(): write the current range as TSV to the clipboard (async). No-op when the
 // async Clipboard API is unavailable (older/insecure contexts) — a copy is best-effort.
@@ -6615,8 +6616,10 @@ const applyGridToRange = (grid: any, originRow: any, originCol: any, op: any) =>
   return applyCellWrites(writes, op);
 };
 // applyCellWrites(writes, op): the shared write funnel. `writes` is a row-major list of
-// { r, c, value } addressed by visible body index; a write outside the grid bounds is dropped
-// without counting (T-51-02).
+// { r, c, value } addressed by visible body index. A write outside the grid bounds is dropped
+// (T-51-02) but still counts toward the announced total (G-16): a paste taller or wider than
+// what is left of the page used to announce "3 of 3 cells pasted" for a 20-row clipboard, with
+// nothing to say the rest was cut off. Now it reads "3 of 20".
 const applyCellWrites = (writes: any, op: any) => {
   const opName = op || 'paste';
   const maxRow = bodyRowCount() - 1;
@@ -6650,7 +6653,10 @@ const applyCellWrites = (writes: any, op: any) => {
     const w = writes[wi];
     const r = w.r;
     const c = w.c;
-    if (r < 0 || r > maxRow || c < 0 || c > maxCol) continue;
+    if (r < 0 || r > maxRow || c < 0 || c > maxCol) {
+      total = total + 1;
+      continue;
+    }
     if (r !== rowSeen) {
       rowSeen = r;
       // C2 (quick 260906-cvo) — hoisted ONCE per ROW (never per cell): a group-header row's
@@ -6684,15 +6690,18 @@ const applyCellWrites = (writes: any, op: any) => {
     const colId = columnIdAt(r, c);
     if (colId == null || !columnEditable(colId)) continue;
     const rowObj = rowOriginalAt(r);
+    const srcIndex = sourceIndexOfRow(r);
+    // G-16: the validator sees the row AS STAGED by this write so far, so a cross-field rule on a
+    // multi-column paste checks the new sibling values, not the ones the paste is replacing.
+    const stagedRow = srcIndex >= 0 && next[srcIndex] ? next[srcIndex] : rowObj;
     // B9: coerce the raw TSV string to the target column's type at commit (mirrors B3's
     // single-cell commit coercion) — a numeric column commits a real Number, an empty cell
     // commits null; every other editor type passes through verbatim. No mixed/garbage types
     // ever reach the model (T-63-03-01). Validation then runs on the COERCED value.
     const value = coerceCellValue(colId, w.value);
     // T-51-01: validate the pasted value as plain DATA before any write.
-    if (runValidator(colId, value, rowObj) !== true) continue;
+    if (runValidator(colId, value, stagedRow) !== true) continue;
     const field = fieldOfColId(colId);
-    const srcIndex = sourceIndexOfRow(r);
     const oldValue = rowObj ? getDeep(rowObj, field) : null;
     applied = applied + 1;
     // B-08: the cell already holds this value — it counts as applied, but there is nothing
@@ -6808,31 +6817,45 @@ const pasteRange = () => {
 // ONE writeData + one cell-edit-commit per cleared cell + the N-of-M announce. A read-only /
 // required cell is left intact (the funnel skips it). B11: a no-op while a header cell is active
 // (reuses clipboardActiveAllowed — Cut can never silently clear a body cell from a header anchor).
-// The clear is SYNCHRONOUS and runs AFTER rangeToTsv has already serialized, so the copy reads the
-// pre-clear values; the clipboard write is best-effort/async and never blocks the clear.
+// G-15: a no-op outside grid mode (the `cut()` verb is documented grid-only; in table mode it
+// cleared cell (0,0)).
+// B-06: the clear waits for the clipboard write to SUCCEED. A cut whose copy fails (permission
+// denied, an iframe without clipboard-write, an unfocused document) used to clear the cells
+// anyway, leaving nothing on the clipboard to paste back. The range is snapshotted now (the
+// ROZ138 concern pasteRange shares) and cleared in the fulfilment handler; a rejected or throwing
+// write clears nothing.
 const cutRange = () => {
+  if (!isGrid()) return;
   if (!clipboardActiveAllowed()) return;
+  if (!clipboardWriteAvailable()) return;
   // Snapshot the source rectangle synchronously (same ROZ138 concern as pasteRange).
   const box = normalizedRange();
   const r0 = box ? box.r0 : activeRow;
   const r1 = box ? box.r1 : activeRow;
   const c0 = box ? box.c0 : activeColIndex;
   const c1 = box ? box.c1 : activeColIndex;
-  // Copy first (best-effort) — rangeToTsv() reads the CURRENT range/active cell NOW, before the clear.
-  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-    try {
-      const cp = navigator.clipboard.writeText(rangeToTsv());
-      if (cp && cp.catch) cp.catch(() => {});
-    } catch (err: any) {/* best-effort copy */}
-  }
-  // Clear the source: a grid of empty strings sized to the range, applied at the top-left.
+  // The clear: a grid of empty strings sized to the range, applied at the top-left.
   const grid = [];
   for (let r = r0; r <= r1; r++) {
     const cols = [];
     for (let c = c0; c <= c1; c++) cols.push('');
     grid.push(cols);
   }
-  applyGridToRange(grid, r0, c0, 'cut');
+  const clear = () => {
+    try {
+      applyGridToRange(grid, r0, c0, 'cut');
+    } catch (err: any) {
+      console.error('[rozie-data-table] cut failed after the copy: a row accessor, the data model setter or ' + 'other consumer code threw.', err);
+    }
+  };
+  // rangeToTsv() reads the CURRENT range/active cell NOW, before any clear.
+  let p: any = null;
+  try {
+    p = navigator.clipboard.writeText(rangeToTsv());
+  } catch (err: any) {
+    return;
+  }
+  if (p && typeof p.then === 'function') p.then(clear, () => {/* copy failed: keep the cells */});else clear();
 };
 // clearActiveRange(): the §7 (260709-3qt) Delete/Backspace clear — cutRange() MINUS the clipboard
 // copy. Clears the active cell / selected range through the SAME write-funnel as Cut/paste/fill:
