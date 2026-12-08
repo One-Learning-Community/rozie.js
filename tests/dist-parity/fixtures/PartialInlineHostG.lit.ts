@@ -27,15 +27,7 @@ export default class PartialInlineHostG extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-298827ca>
-  <span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.selectAllBoxG)}</span>
-  <span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.afterDeclG(1))}</span>
-  <span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.rangeTransitionG)}</span>
-  <span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.beforeDeclG(1))}</span>
-  <span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.fillDragUpG)}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-298827ca><span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.selectAllBoxG)}</span><span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.afterDeclG(1))}</span><span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.rangeTransitionG)}</span><span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.beforeDeclG(1))}</span><span class="echo" data-rozie-s-298827ca>${rozieDisplay(this.fillDragUpG)}</span></div>`;
   }
 
   headG = (n: number): number => n + 1;

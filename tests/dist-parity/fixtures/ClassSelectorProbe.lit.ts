@@ -49,11 +49,7 @@ export default class ClassSelectorProbe extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="panel" data-handle=${rozieAttr(".panel")} data-grip=${rozieAttr(this.gripSelector)} ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-899140be>
-  <span class="grip" aria-hidden="true" data-rozie-s-899140be>⋮⋮</span>
-  ${this._ready.value ? html`<span data-rozie-s-899140be>ready</span>` : nothing}</div>
-`;
+    return html`<div class="panel" data-handle=${rozieAttr(".panel")} data-grip=${rozieAttr(this.gripSelector)} ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-899140be><span class="grip" aria-hidden="true" data-rozie-s-899140be>⋮⋮</span>${this._ready.value ? html`<span data-rozie-s-899140be>ready</span>` : nothing}</div>`;
   }
 
   // script-position class-selector helper call — exercises the rewriteScript.ts

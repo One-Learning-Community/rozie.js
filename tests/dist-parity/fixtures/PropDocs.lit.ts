@@ -37,12 +37,7 @@ export default class PropDocs extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="prop-docs" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-727424de>
-  <span class="label" data-rozie-s-727424de>${this.label}</span>
-  <span class="count" data-rozie-s-727424de>${this.count}</span>
-</div>
-`;
+    return html`<div class="prop-docs" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-727424de><span class="label" data-rozie-s-727424de>${this.label}</span><span class="count" data-rozie-s-727424de>${this.count}</span></div>`;
   }
 
   /**

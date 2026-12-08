@@ -18,8 +18,7 @@ export type Sel = {
   template: `
 
     <div class="sel" #rozieSpread_0 #rozieListenersTarget_1>
-      {{ rozieDisplay(label()) }} {{ rozieDisplay(count()) }} {{ rozieDisplay(first()) }} {{ rozieDisplay(both()) }}
-      <button (click)="reset()">reset</button>
+      {{ rozieDisplay(label()) }}&ngsp;{{ rozieDisplay(count()) }}&ngsp;{{ rozieDisplay(first()) }}&ngsp;{{ rozieDisplay(both()) }}&ngsp;<button (click)="reset()">reset</button>
     </div>
 
   `,

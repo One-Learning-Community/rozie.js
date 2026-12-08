@@ -10,9 +10,7 @@ import { Producer } from './producer';
 
     <rozie-producer><ng-template #header>
         <h2>Custom Header</h2>
-      </ng-template><ng-template #defaultSlot>
-      Custom body content
-    </ng-template></rozie-producer>
+      </ng-template><ng-template #defaultSlot> Custom body content </ng-template></rozie-producer>
 
   `,
   styles: [`

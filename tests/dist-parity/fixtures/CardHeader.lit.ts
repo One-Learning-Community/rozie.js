@@ -31,11 +31,7 @@ export default class CardHeader extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<header class="card-header" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-f3e60f5a>
-  <h3 class="card-header__title" data-rozie-s-f3e60f5a>${this.title}</h3>
-  ${this.onClose ? html`<button class="card-header__close" @click=${this.onClose} data-rozie-s-f3e60f5a>×</button>` : nothing}</header>
-`;
+    return html`<header class="card-header" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-f3e60f5a><h3 class="card-header__title" data-rozie-s-f3e60f5a>${this.title}</h3>${this.onClose ? html`<button class="card-header__close" @click=${this.onClose} data-rozie-s-f3e60f5a>×</button>` : nothing}</header>`;
   }
 
   /**

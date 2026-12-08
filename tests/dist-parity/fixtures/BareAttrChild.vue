@@ -1,7 +1,6 @@
 <template>
 
-<div class="bare-attr-child" :data-combobox="props.combobox" v-bind="$attrs">
-  combobox = {{ props.combobox }}
+<div class="bare-attr-child" :data-combobox="props.combobox" v-bind="$attrs"> combobox = {{ props.combobox }}
 </div>
 
 </template>

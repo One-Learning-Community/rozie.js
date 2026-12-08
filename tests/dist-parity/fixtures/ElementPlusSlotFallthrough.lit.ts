@@ -90,12 +90,7 @@ export default class ElementPlusSlotFallthrough extends SignalWatcher(LitElement
   }
 
   render() {
-    return html`
-<slot name="header"></slot>
-<div class="epsf-root ${(rozieClass('epsf-root--' + this.variant))}" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-986e3472>chrome</div>
-<slot></slot>
-<slot name="footer"></slot>
-`;
+    return html`<slot name="header"></slot><div class="epsf-root ${(rozieClass('epsf-root--' + this.variant))}" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-986e3472>chrome</div><slot></slot><slot name="footer"></slot>`;
   }
 
   /**

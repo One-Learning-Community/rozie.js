@@ -40,9 +40,7 @@ export default class RefSuffixCollision extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-3039287c><div data-rozie-ref="box" data-rozie-s-3039287c>x</div></div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-3039287c><div data-rozie-ref="box" data-rozie-s-3039287c>x</div></div>`;
   }
 
   boxRef = 7;

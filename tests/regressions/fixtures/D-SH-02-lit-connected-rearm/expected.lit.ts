@@ -46,9 +46,7 @@ export default class ConnectedRearm extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="rearm" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-453272bf>${this._pressed.value}</div>
-`;
+    return html`<div class="rearm" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-453272bf>${this._pressed.value}</div>`;
   }
 
   onKey = () => {

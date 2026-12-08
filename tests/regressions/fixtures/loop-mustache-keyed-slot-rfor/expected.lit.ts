@@ -72,10 +72,7 @@ export default class LoopMustacheKeyedSlotRfor extends SignalWatcher(LitElement)
   }
 
   render() {
-    return html`
-
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-10bfe9b6>${repeat<any>(this.rows, (row, _idx) => row.id, (row, _idx) => html`${this.rozieSlots?.[row] !== undefined ? this.rozieSlots?.[row]!({}) : html`<slot name="${row}"></slot>`}`)}</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-10bfe9b6>${repeat<any>(this.rows, (row, _idx) => row.id, (row, _idx) => html`${this.rozieSlots?.[row] !== undefined ? this.rozieSlots?.[row]!({}) : html`<slot name="${row}"></slot>`}`)}</div>`;
   }
 
   noop(): void {}

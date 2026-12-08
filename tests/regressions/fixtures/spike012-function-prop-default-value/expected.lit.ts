@@ -46,9 +46,7 @@ export default class FunctionPropDefaultValue extends SignalWatcher(LitElement) 
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-8a79dce7><input @input=${this._tw0} data-rozie-s-8a79dce7 /></div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-8a79dce7><input @input=${this._tw0} data-rozie-s-8a79dce7 /></div>`;
   }
 
   bump(): void {

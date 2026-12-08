@@ -34,15 +34,7 @@ export default class EventLoopVarShadow extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<ul ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-a955b18d>
-  ${repeat<any>(this._items.value, (e, _idx) => e.id, (e, _idx) => html`<li data-rozie-s-a955b18d>
-    <span data-rozie-s-a955b18d>${rozieDisplay(e.label)}</span>
-    
-    <button type="button" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.removeItem(e.id); }} data-rozie-s-a955b18d>×</button>
-  </li>`)}
-</ul>
-`;
+    return html`<ul ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-a955b18d>${repeat<any>(this._items.value, (e, _idx) => e.id, (e, _idx) => html`<li data-rozie-s-a955b18d><span data-rozie-s-a955b18d>${rozieDisplay(e.label)}</span><button type="button" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.removeItem(e.id); }} data-rozie-s-a955b18d>×</button></li>`)}</ul>`;
   }
 
   removeItem = (id: any) => {

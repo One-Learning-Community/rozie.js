@@ -45,9 +45,7 @@ export default class ComputedInDebounceLift extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<input ${rozieSpread(this.$attrs)} @input=${this._tw0} ${rozieListeners(this.$listeners)} data-rozie-s-e598eaaa />
-`;
+    return html`<input ${rozieSpread(this.$attrs)} @input=${this._tw0} ${rozieListeners(this.$listeners)} data-rozie-s-e598eaaa />`;
   }
 
   get label() { return rozieMemo(this, 'label', [], () => ('x')); }

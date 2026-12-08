@@ -161,11 +161,7 @@ private portals = {
   }
 
   render() {
-    return html`
-<div class="rozie-portal-list" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="__rozieRoot" data-rozie-s-18e5aac6>
-  <slot name="item"></slot>
-</div>
-`;
+    return html`<div class="rozie-portal-list" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="__rozieRoot" data-rozie-s-18e5aac6><slot name="item"></slot></div>`;
   }
 
   instance: any = null;

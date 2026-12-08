@@ -45,11 +45,7 @@ export default class ThemedButtonAllManual extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<button class="btn ${(this.variant)}" style=${styleMap({ '--btn-bg': '#3b82f6', '--btn-fg': '#ffffff' })} ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-de172510>
-  ${this.label}
-</button>
-`;
+    return html`<button class="btn ${(this.variant)}" style=${styleMap({ '--btn-bg': '#3b82f6', '--btn-fg': '#ffffff' })} ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-de172510>${this.label}</button>`;
   }
 
   /**

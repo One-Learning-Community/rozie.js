@@ -227,7 +227,14 @@ const FAMILIES: FamilySpec[] = [
         // strict-null residual already recorded for cellTabindex's header calls.
         // Quick 260922-mkb: 11 → 9 — resolveCellEl's `level` annotated `number | null`
         // (494ff8630). A decrease only.
-        TS2345: 9,
+        // data-table 0.10 patch: 9 → 11. Two inherent body-passthrough sites: the cut record's
+        // `rows: []` infers `never[]`, so `cut.rows.push({...})` is TS2345 (8737146d7), and one more
+        // `false` passed to focusActiveCell's untyped `= null` param (gridActiveCellVerbs).
+        TS2345: 11,
+        // data-table 0.10 patch: columnChrome's untyped `const out = []` (c1c53b407) — TS7034 at the
+        // declaration and TS7005 at the return. Body passthrough, not emitter-fixable.
+        TS7034: 1,
+        TS7005: 1,
         // 4 → 6 (gap-closure 87-11, correcting a misattribution in
         // deferred-items.md that blamed gap-closure 87-09's isColRtl() RTL
         // wiring): the actual introducing commit is gap-closure 87-05 Task 1
@@ -238,13 +245,16 @@ const FAMILIES: FamilySpec[] = [
         // through 87-04, became 6 at 1598ae96d, unchanged through 87-09/
         // 87-10). Identical inherent Class-6 implicit-any-index residual
         // already tolerated for the other 4 sites in this file; not a defect.
-        TS7053: 6,
+        // data-table 0.10 patch: 6 → 7. groupDetailDefault's bare `{}` lookup map indexed by row id
+        // (f37384c93), the same implicit-any-index idiom as the other sites.
+        TS7053: 7,
         TS2379: 1,
         TS7006: 12,
         TS2322: 4,
       },
       'DetailPanel.tsx': {
-        TS7053: 2,
+        // data-table 0.10 patch: 2 → 1. A decrease only.
+        TS7053: 1,
       },
     },
   },
@@ -261,7 +271,14 @@ const FAMILIES: FamilySpec[] = [
         // no longer TS2345 (`null` not assignable to `T`) under strictNullChecks.
         // Quick 260922-mkb: 11 → 9 — resolveCellEl's `level` annotated `number | null`
         // (494ff8630). A decrease only.
-        TS2345: 9,
+        // data-table 0.10 patch: 9 → 11. Two inherent body-passthrough sites: the cut record's
+        // `rows: []` infers `never[]`, so `cut.rows.push({...})` is TS2345 (8737146d7), and one more
+        // `false` passed to focusActiveCell's untyped `= null` param (gridActiveCellVerbs).
+        TS2345: 11,
+        // data-table 0.10 patch: columnChrome's untyped `const out = []` (c1c53b407) — TS7034 at the
+        // declaration and TS7005 at the return. Body passthrough, not emitter-fixable.
+        TS7034: 1,
+        TS7005: 1,
         TS2379: 1,
         TS7023: 1,
         TS7022: 1,
@@ -271,7 +288,9 @@ const FAMILIES: FamilySpec[] = [
         // recorded — see the react baseline's full account above (same root
         // cause, same shared DataTable.rozie template function, all six
         // compile targets).
-        TS7053: 6,
+        // data-table 0.10 patch: 6 → 7. groupDetailDefault's bare `{}` lookup map indexed by row id
+        // (f37384c93), the same implicit-any-index idiom as the other sites.
+        TS7053: 7,
         // TS2322 (2) cleared 2026-07-05: the rozieAttr nullish-union type fix
         // (a nullish member of a mixed string-literal union now maps to `never`,
         // not `string`) narrows the two role/aria attr bindings that previously
@@ -280,7 +299,8 @@ const FAMILIES: FamilySpec[] = [
         // :param-types and $expose signatures leave no implicit-any parameter.
       },
       'DetailPanel.tsx': {
-        TS7053: 2,
+        // data-table 0.10 patch: 2 → 1. A decrease only.
+        TS7053: 1,
       },
       // GroupBar.tsx TS2345/TS2322 cleared 260712-a09 (Pattern D onMount
       // ref-call non-null assertion + Pattern F object/array-prop default
@@ -302,7 +322,14 @@ const FAMILIES: FamilySpec[] = [
         // calls mirror `cellTabindex`'s existing `level = null` inherent strict-null shape.
         // Quick 260922-mkb: 11 → 9 — resolveCellEl's `level` annotated `number | null`
         // (494ff8630). A decrease only.
-        TS2345: 9,
+        // data-table 0.10 patch: 9 → 11. Two inherent body-passthrough sites: the cut record's
+        // `rows: []` infers `never[]`, so `cut.rows.push({...})` is TS2345 (8737146d7), and one more
+        // `false` passed to focusActiveCell's untyped `= null` param (gridActiveCellVerbs).
+        TS2345: 11,
+        // data-table 0.10 patch: columnChrome's untyped `const out = []` (c1c53b407) — TS7034 at the
+        // declaration and TS7005 at the return. Body passthrough, not emitter-fixable.
+        TS7034: 1,
+        TS7005: 1,
         // TS7006 2 → 0 (quick 261002-ekf): typed `<emits>` payloads, slot
         // :param-types and $expose signatures leave no implicit-any parameter.
         TS7024: 1,
@@ -310,10 +337,13 @@ const FAMILIES: FamilySpec[] = [
         // 4 → 6 (gap-closure 87-11): same windowedHeadersFor() idxSet
         // bracket-indexed lookup-map introduced by gap-closure 87-05 Task 1
         // (1598ae96d) — see the react baseline's full account above.
-        TS7053: 6,
+        // data-table 0.10 patch: 6 → 7. groupDetailDefault's bare `{}` lookup map indexed by row id
+        // (f37384c93), the same implicit-any-index idiom as the other sites.
+        TS7053: 7,
       },
       'DetailPanel.ts': {
-        TS7053: 2,
+        // data-table 0.10 patch: 2 → 1. A decrease only.
+        TS7053: 1,
       },
     },
   },

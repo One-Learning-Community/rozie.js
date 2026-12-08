@@ -29,13 +29,7 @@ export default class FnPropNullGate extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="fpg" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-a5944868>
-  <button class="save" @click=${this.onSave} data-rozie-s-a5944868>save</button>
-  <button class="cancel" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onCancel && this.onCancel(); }} data-rozie-s-a5944868>cancel</button>
-  <span class="n" data-rozie-s-a5944868>${this._n.value}</span>
-</div>
-`;
+    return html`<div class="fpg" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-a5944868><button class="save" @click=${this.onSave} data-rozie-s-a5944868>save</button><button class="cancel" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onCancel && this.onCancel(); }} data-rozie-s-a5944868>cancel</button><span class="n" data-rozie-s-a5944868>${this._n.value}</span></div>`;
   }
 
   /**

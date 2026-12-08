@@ -57,10 +57,7 @@ export default class SlotConditionalNamedSlotRIf extends SignalWatcher(LitElemen
   }
 
   render() {
-    return html`
-
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-91cab247>${this.show ? html`<slot name="header"></slot>` : nothing}</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-91cab247>${this.show ? html`<slot name="header"></slot>` : nothing}</div>`;
   }
 
   noop(): void {}

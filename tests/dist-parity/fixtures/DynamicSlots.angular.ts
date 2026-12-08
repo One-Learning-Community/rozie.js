@@ -25,10 +25,8 @@ interface CellCtx {
       @if ((__rozieFillMap()['cell-total'] ?? templates()?.['cell-total'])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()['cell-total'] ?? templates()?.['cell-total']); context: { $implicit: { value: total() }, value: total() }" />
     } @else {
-
         <strong>{{ total() }}</strong>
-      
-    }
+      }
 
       
       @for (col of columns(); track col.key) {
@@ -36,10 +34,8 @@ interface CellCtx {
         @if ((__rozieFillMap()[\`cell-\${col.key}\`] ?? templates()?.[\`cell-\${col.key}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`cell-\${col.key}\`] ?? templates()?.[\`cell-\${col.key}\`]); context: { $implicit: { row: row(), value: row()[col.key] }, row: row(), value: row()[col.key] }" />
     } @else {
-
           <span>{{ rozieDisplay(row()[col.key]) }}</span>
-        
-    }
+        }
       </div>
     }
 
@@ -47,19 +43,15 @@ interface CellCtx {
       @if ((__rozieFillMap()[freeSlotName()] ?? templates()?.[freeSlotName()])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[freeSlotName()] ?? templates()?.[freeSlotName()]); context: { $implicit: { label: freeSlotName() }, label: freeSlotName() }" />
     } @else {
-
         <em>fallback</em>
-      
-    }
+      }
 
       
       @if ((headerCellTpl ?? __rozieFillMap()['headerCell'] ?? templates()?.['headerCell'])) {
     <ng-container *ngTemplateOutlet="(headerCellTpl ?? __rozieFillMap()['headerCell'] ?? templates()?.['headerCell']); context: { $implicit: { title: heading() }, title: heading() }" />
     } @else {
-
         <h2>{{ heading() }}</h2>
-      
-    }
+      }
 
     </div>
 

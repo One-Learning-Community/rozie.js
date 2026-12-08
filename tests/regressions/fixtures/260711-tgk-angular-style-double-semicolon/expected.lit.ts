@@ -28,15 +28,7 @@ export default class StyleDoubleSemicolon extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-6db87b32>
-  
-  <span style=${rozieStyle(this.pinStyle(this.colId) + ';' + this._pad.value)} data-rozie-s-6db87b32>bug element</span>
-
-  
-  <span style="color:red" style=${rozieStyle('font-weight:bold;')} data-rozie-s-6db87b32>merge-guard element</span>
-</div>
-`;
+    return html`<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-6db87b32><span style=${rozieStyle(this.pinStyle(this.colId) + ';' + this._pad.value)} data-rozie-s-6db87b32>bug element</span><span style="color:red" style=${rozieStyle('font-weight:bold;')} data-rozie-s-6db87b32>merge-guard element</span></div>`;
   }
 
   pinStyle = (id: any) => `z-index:1;`;

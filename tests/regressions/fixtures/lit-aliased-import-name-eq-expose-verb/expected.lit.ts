@@ -28,9 +28,7 @@ export default class AliasedImportExposeVerb extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="viewEl" data-rozie-s-dcd3c32a></div>
-`;
+    return html`<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="viewEl" data-rozie-s-dcd3c32a></div>`;
   }
 
   view: any = null;

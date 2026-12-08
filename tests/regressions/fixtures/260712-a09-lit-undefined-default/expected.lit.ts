@@ -31,13 +31,7 @@ export default class LitUndefinedDefault extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="lit-undefined-default" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-b84ffa4c>
-  <h1 data-rozie-s-b84ffa4c>${this.title}</h1>
-  <h2 data-rozie-s-b84ffa4c>${this.subtitle}</h2>
-  ${this.label ? html`<p data-rozie-s-b84ffa4c>${this.label}</p>` : nothing}<p data-rozie-s-b84ffa4c>${this.width}</p>
-</div>
-`;
+    return html`<div class="lit-undefined-default" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-b84ffa4c><h1 data-rozie-s-b84ffa4c>${this.title}</h1><h2 data-rozie-s-b84ffa4c>${this.subtitle}</h2>${this.label ? html`<p data-rozie-s-b84ffa4c>${this.label}</p>` : nothing}<p data-rozie-s-b84ffa4c>${this.width}</p></div>`;
   }
 
   /**

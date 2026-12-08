@@ -36,12 +36,7 @@ export default class LitRModelCheckbox extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-e747003c>
-  <input type="checkbox" .checked=${this.checked} @change=${($event: Event) => this.checked = ($event.target as HTMLInputElement).checked} data-rozie-s-e747003c />
-  <input type="text" .value=${this.text} @input=${($event: Event) => this.text = ($event.target as HTMLInputElement).value} data-rozie-s-e747003c />
-</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-e747003c><input type="checkbox" .checked=${this.checked} @change=${($event: Event) => this.checked = ($event.target as HTMLInputElement).checked} data-rozie-s-e747003c /><input type="text" .value=${this.text} @input=${($event: Event) => this.text = ($event.target as HTMLInputElement).value} data-rozie-s-e747003c /></div>`;
   }
 
   noop(): void {}

@@ -28,9 +28,7 @@ export default class RforAsCastParen extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-1453ae2b><ul data-rozie-s-1453ae2b>${repeat<any>(this._items.value as number[], (it, _idx) => it, (it, _idx) => html`<li data-rozie-s-1453ae2b>${rozieDisplay(it)}</li>`)}</ul></div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-1453ae2b><ul data-rozie-s-1453ae2b>${repeat<any>(this._items.value as number[], (it, _idx) => it, (it, _idx) => html`<li data-rozie-s-1453ae2b>${rozieDisplay(it)}</li>`)}</ul></div>`;
   }
 
   noop(): void {}

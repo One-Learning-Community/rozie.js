@@ -57,10 +57,7 @@ export default class SlotConditionalElementRIfSlotRElse extends SignalWatcher(Li
   }
 
   render() {
-    return html`
-
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-536fe913>${!this.show ? html`<p data-rozie-s-536fe913>nothing</p>` : html`<slot></slot>`}</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-536fe913>${!this.show ? html`<p data-rozie-s-536fe913>nothing</p>` : html`<slot></slot>`}</div>`;
   }
 
   noop(): void {}

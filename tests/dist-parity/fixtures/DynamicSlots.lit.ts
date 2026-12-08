@@ -136,33 +136,7 @@ export default class DynamicSlots extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="dynamic-slots" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-96693586>
-
-  
-  ${this.rozieSlots?.['cell-total'] !== undefined ? this.rozieSlots?.['cell-total']!({value: this.total}) : html`<slot name="cell-total" data-rozie-params=${(() => { try { return JSON.stringify({value: this.total}); } catch { return '{}'; } })()}>
-    <strong data-rozie-s-96693586>${this.total}</strong>
-  </slot>`}
-
-  
-  ${repeat<any>(this.columns, (col, _idx) => col.key, (col, _idx) => html`<div data-rozie-s-96693586>
-    ${this.rozieSlots?.[`cell-${col.key}`] !== undefined ? this.rozieSlots?.[`cell-${col.key}`]!({row: this.row, value: this.row[col.key]}) : html`<slot name="${`cell-${col.key}`}" data-rozie-params=${(() => { try { return JSON.stringify({row: this.row, value: this.row[col.key]}); } catch { return '{}'; } })()}>
-      <span data-rozie-s-96693586>${rozieDisplay(this.row[col.key])}</span>
-    </slot>`}
-  </div>`)}
-
-  
-  ${this.rozieSlots?.[this._freeSlotName.value] !== undefined ? this.rozieSlots?.[this._freeSlotName.value]!({label: this._freeSlotName.value}) : html`<slot name="${this._freeSlotName.value}" data-rozie-params=${(() => { try { return JSON.stringify({label: this._freeSlotName.value}); } catch { return '{}'; } })()}>
-    <em data-rozie-s-96693586>fallback</em>
-  </slot>`}
-
-  
-  ${this.rozieSlots?.['headerCell'] !== undefined ? this.rozieSlots?.['headerCell']!({title: this.heading}) : this.headerCell !== undefined ? this.headerCell({title: this.heading}) : html`<slot name="headerCell" data-rozie-params=${(() => { try { return JSON.stringify({title: this.heading}); } catch { return '{}'; } })()}>
-    <h2 data-rozie-s-96693586>${this.heading}</h2>
-  </slot>`}
-
-</div>
-`;
+    return html`<div class="dynamic-slots" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-96693586>${this.rozieSlots?.['cell-total'] !== undefined ? this.rozieSlots?.['cell-total']!({value: this.total}) : html`<slot name="cell-total" data-rozie-params=${(() => { try { return JSON.stringify({value: this.total}); } catch { return '{}'; } })()}><strong data-rozie-s-96693586>${this.total}</strong></slot>`}${repeat<any>(this.columns, (col, _idx) => col.key, (col, _idx) => html`<div data-rozie-s-96693586>${this.rozieSlots?.[`cell-${col.key}`] !== undefined ? this.rozieSlots?.[`cell-${col.key}`]!({row: this.row, value: this.row[col.key]}) : html`<slot name="${`cell-${col.key}`}" data-rozie-params=${(() => { try { return JSON.stringify({row: this.row, value: this.row[col.key]}); } catch { return '{}'; } })()}><span data-rozie-s-96693586>${rozieDisplay(this.row[col.key])}</span></slot>`}</div>`)}${this.rozieSlots?.[this._freeSlotName.value] !== undefined ? this.rozieSlots?.[this._freeSlotName.value]!({label: this._freeSlotName.value}) : html`<slot name="${this._freeSlotName.value}" data-rozie-params=${(() => { try { return JSON.stringify({label: this._freeSlotName.value}); } catch { return '{}'; } })()}><em data-rozie-s-96693586>fallback</em></slot>`}${this.rozieSlots?.['headerCell'] !== undefined ? this.rozieSlots?.['headerCell']!({title: this.heading}) : this.headerCell !== undefined ? this.headerCell({title: this.heading}) : html`<slot name="headerCell" data-rozie-params=${(() => { try { return JSON.stringify({title: this.heading}); } catch { return '{}'; } })()}><h2 data-rozie-s-96693586>${this.heading}</h2></slot>`}</div>`;
   }
 
   /**

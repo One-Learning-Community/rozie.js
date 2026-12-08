@@ -34,9 +34,7 @@ export default class NestedFnThis extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="selected" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-bc9d7a27>${rozieDisplay(this.selected())}</div>
-`;
+    return html`<div class="selected" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-bc9d7a27>${rozieDisplay(this.selected())}</div>`;
   }
 
   selected(): string {

@@ -28,12 +28,7 @@ export default class TemplateAsCast extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-18b4a8ad>
-  <input @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this._q.value = ($event.currentTarget as HTMLInputElement).value; }} data-rozie-s-18b4a8ad />
-  <span data-rozie-s-18b4a8ad>${rozieDisplay((this._n.value as number).toFixed(0))}</span>
-</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-18b4a8ad><input @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this._q.value = ($event.currentTarget as HTMLInputElement).value; }} data-rozie-s-18b4a8ad /><span data-rozie-s-18b4a8ad>${rozieDisplay((this._n.value as number).toFixed(0))}</span></div>`;
   }
 
   noop(): void {}

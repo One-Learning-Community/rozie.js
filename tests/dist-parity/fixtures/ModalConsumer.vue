@@ -7,23 +7,17 @@
     </template><template #footer="{ close }">
       <button @click="close">Cancel</button>
       <button @click="onConfirm()">OK</button>
-    </template>
-    Are you sure you want to proceed?
-    </Modal>
+    </template> Are you sure you want to proceed? </Modal>
 
   <Modal v-model:open="open2"><template #[slotName]>
       <span class="dynamic-fill">Dynamic header via slotName</span>
-    </template>
-    Dynamic-name demo body
-  </Modal>
+    </template> Dynamic-name demo body </Modal>
 
   <WrapperModal v-model:open="open3" :title="props.title"><template #brand>
       <h2>Re-projected brand</h2>
     </template><template #actions>
       <button>Wrapper action</button>
-    </template>
-    Body via wrapper's default slot
-    </WrapperModal>
+    </template> Body via wrapper's default slot </WrapperModal>
 </div>
 
 </template>

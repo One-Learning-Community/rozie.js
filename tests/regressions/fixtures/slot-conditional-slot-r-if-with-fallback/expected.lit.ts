@@ -57,10 +57,7 @@ export default class SlotConditionalSlotRIfWithFallback extends SignalWatcher(Li
   }
 
   render() {
-    return html`
-
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-44d0c1d8>${this.show ? html`<slot><span data-rozie-s-44d0c1d8>fallback</span></slot>` : nothing}</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-44d0c1d8>${this.show ? html`<slot><span data-rozie-s-44d0c1d8>fallback</span></slot>` : nothing}</div>`;
   }
 
   noop(): void {}

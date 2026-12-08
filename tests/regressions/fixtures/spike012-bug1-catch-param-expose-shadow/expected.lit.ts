@@ -27,9 +27,7 @@ export default class CatchParamExposeShadow extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="n" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d8b6fe71>${this._n.value}</div>
-`;
+    return html`<div class="n" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d8b6fe71>${this._n.value}</div>`;
   }
 
   reset(a: number, b?: number): void {

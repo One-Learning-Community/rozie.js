@@ -1,9 +1,7 @@
 <template>
 
 <div class="part-card-consumer" v-bind="$attrs">
-  <PartCard :title="'Hello'">
-    Cross-shadow styled body content.
-  </PartCard>
+  <PartCard :title="'Hello'"> Cross-shadow styled body content. </PartCard>
 </div>
 
 </template>

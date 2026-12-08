@@ -34,13 +34,7 @@ rozie-part-card[data-rozie-s-7f4fb92a]::part(body) {
   }
 
   render() {
-    return html`
-<div class="part-card-consumer" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-7f4fb92a>
-  <rozie-part-card .title=${'Hello'} data-rozie-s-7f4fb92a>
-    Cross-shadow styled body content.
-  </rozie-part-card>
-</div>
-`;
+    return html`<div class="part-card-consumer" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-7f4fb92a><rozie-part-card .title=${'Hello'} data-rozie-s-7f4fb92a> Cross-shadow styled body content. </rozie-part-card></div>`;
   }
 
   /**

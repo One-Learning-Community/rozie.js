@@ -57,10 +57,7 @@ export default class SlotConditionalSlotInElseifChain extends SignalWatcher(LitE
   }
 
   render() {
-    return html`
-
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-da247b87>${this.mode === 0 ? html`<span data-rozie-s-da247b87>zero</span>` : this.mode === 1 ? html`<slot></slot>` : html`<span data-rozie-s-da247b87>other</span>`}</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-da247b87>${this.mode === 0 ? html`<span data-rozie-s-da247b87>zero</span>` : this.mode === 1 ? html`<slot></slot>` : html`<span data-rozie-s-da247b87>other</span>`}</div>`;
   }
 
   noop(): void {}

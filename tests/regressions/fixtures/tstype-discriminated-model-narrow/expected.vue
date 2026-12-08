@@ -1,8 +1,7 @@
 <template>
 
 <div class="sel" v-bind="$attrs">
-  {{ label() }} {{ count() }} {{ first() }} {{ both() }}
-  <button @click="reset()">reset</button>
+  {{ label() }} {{ count() }} {{ first() }} {{ both() }} <button @click="reset()">reset</button>
 </div>
 
 </template>

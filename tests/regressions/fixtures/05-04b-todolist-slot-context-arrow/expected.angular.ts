@@ -22,10 +22,8 @@ interface ItemCtx {
         @if ((itemTpl ?? __rozieFillMap()['item'] ?? templates()?.['item'])) {
     <ng-container *ngTemplateOutlet="(itemTpl ?? __rozieFillMap()['item'] ?? templates()?.['item']); context: { $implicit: { item: item, remaining: remaining() }, item: item, remaining: remaining() }" />
     } @else {
-
           {{ rozieDisplay(item.label) }}
-        
-    }
+        }
       </li>
     }
     </ul>

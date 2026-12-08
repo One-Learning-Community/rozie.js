@@ -40,9 +40,7 @@ export default class RefExposeVerbShadow extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d26c63bb><div data-rozie-ref="box" data-rozie-s-d26c63bb>x</div></div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d26c63bb><div data-rozie-ref="box" data-rozie-s-d26c63bb>x</div></div>`;
   }
 
   box(): void {

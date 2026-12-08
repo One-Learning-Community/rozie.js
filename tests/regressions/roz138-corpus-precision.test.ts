@@ -135,9 +135,11 @@ describe('ROZ138 corpus precision (quick task 260829-8w1)', () => {
         // branch in syncActiveFromEvent; same 3 statements.
         // 1.0 surface freeze: +50 (827/830/831 → 877/880/881) across 48a4bb46b, eda072d4b,
         // ce1881ee0 and 4f8fae9f7, all inserting above clampActiveCell; same 3 statements.
-        'packages/ui/data-table/src/gridKeydownHandlers.rzts:877',
-        'packages/ui/data-table/src/gridKeydownHandlers.rzts:880',
-        'packages/ui/data-table/src/gridKeydownHandlers.rzts:881',
+        // data-table 0.10 patch: +55 (877/880/881 → 932/935/936) from the batch A-D edits
+        // above clampActiveCell; same 3 statements, verified line-for-line against main.
+        'packages/ui/data-table/src/gridKeydownHandlers.rzts:932',
+        'packages/ui/data-table/src/gridKeydownHandlers.rzts:935',
+        'packages/ui/data-table/src/gridKeydownHandlers.rzts:936',
       ].sort(),
     );
   });

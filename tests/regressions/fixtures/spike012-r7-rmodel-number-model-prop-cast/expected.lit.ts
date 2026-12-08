@@ -33,11 +33,7 @@ export default class RModelNumberModelProp extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="rmodel-number-model-prop" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-ce78b2e7>
-  <input type="text" .value=${this.quantity} @input=${($event: Event) => this.quantity = ((Number.isNaN(Number.parseFloat((($event.target as HTMLInputElement).value))) ? (($event.target as HTMLInputElement).value) : Number.parseFloat((($event.target as HTMLInputElement).value))) as number)} data-rozie-s-ce78b2e7 />
-</div>
-`;
+    return html`<div class="rmodel-number-model-prop" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-ce78b2e7><input type="text" .value=${this.quantity} @input=${($event: Event) => this.quantity = ((Number.isNaN(Number.parseFloat((($event.target as HTMLInputElement).value))) ? (($event.target as HTMLInputElement).value) : Number.parseFloat((($event.target as HTMLInputElement).value))) as number)} data-rozie-s-ce78b2e7 /></div>`;
   }
 
   get quantity(): number { return this._quantityControllable.read(); }

@@ -17,14 +17,10 @@ interface DefaultCtx {}
     <rozie-inner><ng-template #header>
         @if ((titleTpl ?? __rozieFillMap()['title'] ?? templates()?.['title'])) {
     <ng-container *ngTemplateOutlet="(titleTpl ?? __rozieFillMap()['title'] ?? templates()?.['title'])" />
-    } @else {
-    default title
-    }
+    } @else {default title}
       </ng-template><ng-template #defaultSlot>@if ((defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])) {
     <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])" />
-    } @else {
-    default body
-    }</ng-template></rozie-inner>
+    } @else {default body}</ng-template></rozie-inner>
 
   `,
   styles: [`

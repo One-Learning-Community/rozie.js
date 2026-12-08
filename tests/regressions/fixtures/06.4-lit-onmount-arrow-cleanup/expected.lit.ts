@@ -43,9 +43,7 @@ export default class OnMountArrowCleanup extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="ticker" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-722b58d1>${this._ticks.value}</div>
-`;
+    return html`<div class="ticker" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-722b58d1>${this._ticks.value}</div>`;
   }
 
   // CR-04 reproduction: a concise-arrow $onMount whose body returns a teardown

@@ -47,11 +47,7 @@ export default class CloneProbe extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="probe" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-67c332fe>
-  <span class="count" data-rozie-s-67c332fe>count: ${rozieDisplay(this._state.value.count)}</span>
-  ${this._cloned.value ? html`<span class="cloned" data-rozie-s-67c332fe>cloned</span>` : nothing}</div>
-`;
+    return html`<div class="probe" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-67c332fe><span class="count" data-rozie-s-67c332fe>count: ${rozieDisplay(this._state.value.count)}</span>${this._cloned.value ? html`<span class="cloned" data-rozie-s-67c332fe>cloned</span>` : nothing}</div>`;
   }
 
   /**

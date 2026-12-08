@@ -64,11 +64,7 @@ export default class SpikeImportEl extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="spike-root" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="__rozieRoot" data-rozie-s-f590f443>
-  <slot></slot>
-</div>
-`;
+    return html`<div class="spike-root" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="__rozieRoot" data-rozie-s-f590f443><slot></slot></div>`;
   }
 
   instance: any = null;

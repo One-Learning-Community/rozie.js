@@ -72,10 +72,7 @@ export default class LoopMustacheNestedConditionalSlotRfor extends SignalWatcher
   }
 
   render() {
-    return html`
-
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-bc149f2f>${repeat<any>(this.items, (x, _idx) => x, (x, _idx) => html`${x ? html`${this.rozieSlots?.[x] !== undefined ? this.rozieSlots?.[x]!({}) : html`<slot name="${x}"></slot>`}` : nothing}`)}</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-bc149f2f>${repeat<any>(this.items, (x, _idx) => x, (x, _idx) => html`${x ? html`${this.rozieSlots?.[x] !== undefined ? this.rozieSlots?.[x]!({}) : html`<slot name="${x}"></slot>`}` : nothing}`)}</div>`;
   }
 
   noop(): void {}

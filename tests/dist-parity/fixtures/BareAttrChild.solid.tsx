@@ -11,8 +11,7 @@ export default function BareAttrChild(_props: BareAttrChildProps): JSX.Element {
 
   return (
     <>
-    <div data-combobox={local.combobox} {...attrs} class={"bare-attr-child" + (((attrs as unknown as Record<string, unknown>).class as string | undefined) ? " " + ((attrs as unknown as Record<string, unknown>).class as string | undefined) : "")} data-rozie-s-f0cdfe8a="">
-      combobox = {local.combobox}
+    <div data-combobox={local.combobox} {...attrs} class={"bare-attr-child" + (((attrs as unknown as Record<string, unknown>).class as string | undefined) ? " " + ((attrs as unknown as Record<string, unknown>).class as string | undefined) : "")} data-rozie-s-f0cdfe8a=""> combobox = {local.combobox}
     </div>
     </>
   );

@@ -25,8 +25,6 @@ export default class Consumer extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<rozie-wrapper data-rozie-s-bd0c3708><div slot="title">Hello from consumer</div></rozie-wrapper>
-`;
+    return html`<rozie-wrapper data-rozie-s-bd0c3708><div slot="title">Hello from consumer</div></rozie-wrapper>`;
   }
 }

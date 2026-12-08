@@ -30,11 +30,7 @@ export default class ObjectInterp extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="object-interp" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-aca60b6e>
-  <p class="card--${rozieDisplay(this._obj.value)}" data-x=${rozieAttr(this._obj.value)} data-rozie-s-aca60b6e>${rozieDisplay(this._obj.value)}</p>
-</div>
-`;
+    return html`<div class="object-interp" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-aca60b6e><p class="card--${rozieDisplay(this._obj.value)}" data-x=${rozieAttr(this._obj.value)} data-rozie-s-aca60b6e>${rozieDisplay(this._obj.value)}</p></div>`;
   }
 
   /**

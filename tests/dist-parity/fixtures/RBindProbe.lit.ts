@@ -32,12 +32,7 @@ export default class RBindProbe extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="rbind-probe" ${rozieListeners(this.$listeners)} data-rozie-s-8e2458d6>
-  <span class="${('a')}" ${rozieSpread({ class: 'b', id: 'x' })} data-rozie-s-8e2458d6>canonical</span>
-  <span class="${('a')}" ${rozieSpread({ class: 'b', id: 'y' })} data-rozie-s-8e2458d6>reordered</span>
-</div>
-`;
+    return html`<div class="rbind-probe" ${rozieListeners(this.$listeners)} data-rozie-s-8e2458d6><span class="${('a')}" ${rozieSpread({ class: 'b', id: 'x' })} data-rozie-s-8e2458d6>canonical</span><span class="${('a')}" ${rozieSpread({ class: 'b', id: 'y' })} data-rozie-s-8e2458d6>reordered</span></div>`;
   }
 
   /**

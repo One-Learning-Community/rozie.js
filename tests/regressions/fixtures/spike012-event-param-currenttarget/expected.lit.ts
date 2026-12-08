@@ -27,9 +27,7 @@ export default class EventParamCurrentTarget extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-f0266236><input @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this._q.value = $event.currentTarget.value; }} data-rozie-s-f0266236 /></div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-f0266236><input @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this._q.value = $event.currentTarget.value; }} data-rozie-s-f0266236 /></div>`;
   }
 
   /**

@@ -6,8 +6,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
   standalone: true,
   template: `
 
-    <div class="bare-attr-child" [attr.data-combobox]="combobox()" #rozieSpread_0 #rozieListenersTarget_1>
-      combobox = {{ combobox() }}
+    <div class="bare-attr-child" [attr.data-combobox]="combobox()" #rozieSpread_0 #rozieListenersTarget_1> combobox = {{ combobox() }}
     </div>
 
   `,

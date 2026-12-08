@@ -21,10 +21,8 @@ interface ActionsCtx {}
         @if ((brandTpl ?? __rozieFillMap()['brand'] ?? templates()?.['brand'])) {
     <ng-container *ngTemplateOutlet="(brandTpl ?? __rozieFillMap()['brand'] ?? templates()?.['brand'])" />
     } @else {
-
           <h2>{{ title() }}</h2>
-        
-    }
+        }
       </ng-template><ng-template #footer>
         <ng-container *ngTemplateOutlet="(actionsTpl ?? __rozieFillMap()['actions'] ?? templates()?.['actions'])" />
       </ng-template><ng-template #defaultSlot><ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])" /></ng-template></rozie-modal>

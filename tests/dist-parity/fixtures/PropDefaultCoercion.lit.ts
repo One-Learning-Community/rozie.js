@@ -64,14 +64,7 @@ export default class PropDefaultCoercion extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="pdc" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-109e595c>
-  <pre data-rozie-pdc-output="" data-rozie-s-109e595c>${rozieDisplay(JSON.stringify(this._observed.value))}</pre>
-  
-  <span data-rozie-pdc-e-identity="" data-rozie-s-109e595c>${rozieDisplay(this.e === this.e ? 'true' : 'false')}</span>
-  <span data-rozie-pdc-f-identity="" data-rozie-s-109e595c>${rozieDisplay(this.f === this.f ? 'true' : 'false')}</span>
-</div>
-`;
+    return html`<div class="pdc" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-109e595c><pre data-rozie-pdc-output="" data-rozie-s-109e595c>${rozieDisplay(JSON.stringify(this._observed.value))}</pre><span data-rozie-pdc-e-identity="" data-rozie-s-109e595c>${rozieDisplay(this.e === this.e ? 'true' : 'false')}</span><span data-rozie-pdc-f-identity="" data-rozie-s-109e595c>${rozieDisplay(this.f === this.f ? 'true' : 'false')}</span></div>`;
   }
 
   /**

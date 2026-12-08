@@ -27,8 +27,6 @@ export default class Consumer extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<rozie-producer data-rozie-s-bd0c3708><div slot="${this._slotName.value}">Dynamic fill</div></rozie-producer>
-`;
+    return html`<rozie-producer data-rozie-s-bd0c3708><div slot="${this._slotName.value}">Dynamic fill</div></rozie-producer>`;
   }
 }

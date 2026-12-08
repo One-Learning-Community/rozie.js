@@ -14,9 +14,7 @@ interface DefaultCtx {}
     <div class="r" #rozieSpread_0 #rozieListenersTarget_1>@if (show()) {
     @if ((defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])) {
     <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])" />
-    } @else {
-    <span>fallback</span>
-    }
+    } @else {<span>fallback</span>}
     }</div>
 
   `,

@@ -45,9 +45,7 @@ export default class OnMountMountLocalCleanup extends SignalWatcher(LitElement) 
   }
 
   render() {
-    return html`
-<div class="ticks" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-c1a25008>${this._ticks.value}</div>
-`;
+    return html`<div class="ticks" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-c1a25008>${this._ticks.value}</div>`;
   }
 
   /**

@@ -25,10 +25,6 @@ export default class Consumer extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<rozie-producer data-rozie-s-bd0c3708><h2 data-rozie-s-bd0c3708 slot="header">Custom Header</h2>
-  Custom body content
-</rozie-producer>
-`;
+    return html`<rozie-producer data-rozie-s-bd0c3708><h2 data-rozie-s-bd0c3708 slot="header">Custom Header</h2> Custom body content </rozie-producer>`;
   }
 }

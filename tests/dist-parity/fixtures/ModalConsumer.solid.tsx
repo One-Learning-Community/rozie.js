@@ -34,23 +34,17 @@ export default function ModalConsumer(_props: ModalConsumerProps): JSX.Element {
         </>)} footerSlot={(_rozieSlot) => (<>
           <button onClick={_rozieSlot.close} data-rozie-s-5d081d3a="">Cancel</button>
           <button onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onConfirm(); }} data-rozie-s-5d081d3a="">OK</button>
-        </>)}>
-        Are you sure you want to proceed?
-        </Modal>
+        </>)}> Are you sure you want to proceed? </Modal>
 
       <Modal open={open2()} onOpenChange={setOpen2} data-rozie-s-5d081d3a="" slots={{ [slotName()]: () => (<>
           <span class={"dynamic-fill"} data-rozie-s-5d081d3a="">Dynamic header via slotName</span>
-        </>) }}>
-        Dynamic-name demo body
-      </Modal>
+        </>) }}> Dynamic-name demo body </Modal>
 
       <WrapperModal open={open3()} onOpenChange={setOpen3} title={local.title} data-rozie-s-5d081d3a="" brandSlot={() => (<>
           <h2 data-rozie-s-5d081d3a="">Re-projected brand</h2>
         </>)} actionsSlot={() => (<>
           <button data-rozie-s-5d081d3a="">Wrapper action</button>
-        </>)}>
-        Body via wrapper's default slot
-        </WrapperModal>
+        </>)}> Body via wrapper's default slot </WrapperModal>
     </div>
     </>
   );

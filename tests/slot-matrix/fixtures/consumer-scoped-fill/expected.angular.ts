@@ -10,9 +10,7 @@ import { Producer } from './producer';
 
     <rozie-producer><ng-template #header let-close="close">
         <button (click)="close($event)">×</button>
-      </ng-template><ng-template #defaultSlot>
-      Body text
-    </ng-template></rozie-producer>
+      </ng-template><ng-template #defaultSlot> Body text </ng-template></rozie-producer>
 
   `,
   styles: [`

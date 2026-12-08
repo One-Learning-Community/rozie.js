@@ -27,13 +27,7 @@ export default class PartialInlineHostI extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-58c4107a>
-  <span class="echo" data-rozie-s-58c4107a>${rozieDisplay(this.rangeTransitionI)}</span>
-  <span class="echo" data-rozie-s-58c4107a>${rozieDisplay(this.afterDeclI(1))}</span>
-  <span class="echo" data-rozie-s-58c4107a>${rozieDisplay(this.fillDragUpI)}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-58c4107a><span class="echo" data-rozie-s-58c4107a>${rozieDisplay(this.rangeTransitionI)}</span><span class="echo" data-rozie-s-58c4107a>${rozieDisplay(this.afterDeclI(1))}</span><span class="echo" data-rozie-s-58c4107a>${rozieDisplay(this.fillDragUpI)}</span></div>`;
   }
 
   headI = (n: number): number => n + 1;

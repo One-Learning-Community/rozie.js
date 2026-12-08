@@ -61,11 +61,7 @@ export default class ThemePassthrough extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="theme-passthrough" data-theme-passthrough="" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-515c25a2>
-  <slot></slot>
-</div>
-`;
+    return html`<div class="theme-passthrough" data-theme-passthrough="" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-515c25a2><slot></slot></div>`;
   }
 
   /**
