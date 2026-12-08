@@ -5,7 +5,7 @@
 import { collectGroupableLeafDefs } from './helpers/columnDefUtils'
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions'
 import { callRowClass } from './helpers/rowClass'
-import { allRowsSelectedIn, someRowsSelectedIn } from './helpers/selectAll'
+import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpers/selectAll'
 
 // ── Filter chrome handlers ─────────────────────────────────────────────────────────
 // Global search input → funnel through table-core's setGlobalFilter so the
@@ -100,7 +100,29 @@ const isExpanderColumn = (colId) => colId === EXPANDER_COL_ID
 // leading column (both fire onToggleExpand on the shared expanded state). A group row's
 // expand affordance is the group-toggle; the leading-column chevron is detail-only.
 const rowCanExpand = (row) => !!(tick() >= 0 && row && row.getCanExpand && row.getCanExpand() && !(row.getIsGrouped && row.getIsGrouped()))
-const rowIsExpanded = (row) => !!(tick() >= 0 && row && row.getIsExpanded && row.getIsExpanded())
+// S-2: under the grouping auto-expand default only GROUP rows are expanded; a record row reads
+// collapsed (table-core's `true` literal would report it expanded).
+const rowIsExpanded = (row) => !!(tick() >= 0 && row && row.getIsExpanded && row.getIsExpanded() && (rowIsGrouped(row) || !groupDetailDefault()))
+// groupRowsExpanded(): the grouping auto-expand default as an explicit ExpandedState — every
+// group row id, no record row. The base a table-originated expand change starts from (S-2).
+const groupRowsExpanded = () => {
+  const out = {}
+  if (!table) return out
+  for (const r of table.getPreExpandedRowModel().flatRows) if (r.getIsGrouped && r.getIsGrouped()) out[r.id] = true
+  return out
+}
+// toggleRowExpandedState(row): toggle one row through table-core. Under the grouping auto-expand
+// default a record row cannot be expanded that way (table-core sees it as already expanded under
+// the `true` literal and returns), so expand it explicitly on top of the group rows (S-2).
+const toggleRowExpandedState = (row) => {
+  if (!row || !row.toggleExpanded) return
+  if (!rowIsGrouped(row) && groupDetailDefault()) {
+    if (!(row.getCanExpand && row.getCanExpand())) return
+    onExpandedChangeCb((old) => ({ ...(old && old !== true ? old : {}), [row.id]: true }))
+    return
+  }
+  row.toggleExpanded()
+}
 // rowShowsDetail: the #detail <tr> renders ONLY in #detail mode (no getSubRows) when the
 // row is expanded AND is NOT a group-header row. With getSubRows the children arrive as
 // ordinary depth-indented rows in $data.rows (table-core flattens) — NO additive detail
@@ -109,7 +131,9 @@ const rowIsExpanded = (row) => !!(tick() >= 0 && row && row.getIsExpanded && row
 // `getIsExpanded()===true` the moment its group opens; without this guard that expanded
 // group row also satisfied `getSubRows==null && rowIsExpanded`, painting a spurious
 // #detail panel under every opened group (the group-toggle looked "linked" to detail).
-const rowShowsDetail = (row) => ($props.getSubRows == null && !rowIsGrouped(row) && rowIsExpanded(row))
+// S-2: and only with `expandable` (a #detail slot alone does not make rows expandable), and only
+// for a real per-row expanded entry — never the grouping auto-expand default (rowIsExpanded).
+const rowShowsDetail = (row) => ($props.expandable === true && $props.getSubRows == null && !rowIsGrouped(row) && rowIsExpanded(row))
 // Toggle a row's expanded state through table-core so onExpandedChange → writeExpanded
 // fires exactly one expanded-change. Used by the chevron @click (native <button> handles
 // Enter/Space → click, so NO explicit @keydown.enter/.space — that would DOUBLE-toggle on
@@ -128,7 +152,7 @@ const onToggleExpand = (row, evt) => {
   // precedent). Kept for safety; it costs nothing when the node is unchanged. The rAF defers
   // past the synchronous reactive flush so any (re)created node exists first.
   const ownerRow = evt && evt.currentTarget && evt.currentTarget.closest ? evt.currentTarget.closest('tr') : null
-  row.toggleExpanded()
+  toggleRowExpandedState(row)
   if (ownerRow && typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(() => {
       const btn = ownerRow.querySelector('[data-expander]')
@@ -323,7 +347,10 @@ const isSomeRowsSelected = () =>
   !!(tick() >= 0 && table && someRowsSelectedIn(currentState().rowSelection) && !isAllRowsSelected())
 const onToggleAllRows = (evt) => {
   if (!table) return
-  table.toggleAllRowsSelected(!!(evt && evt.target && evt.target.checked))
+  const value = !!(evt && evt.target && evt.target.checked)
+  // D-07: select-all is not a single-selection action.
+  if (!selectAllAllowed($props.selectionMode, value)) return
+  table.toggleAllRowsSelected(value)
 }
 // per-row checkbox state + toggle (checkbox-only, D-05 — row body does NOT select).
 // Read selection from the LIVE controlled state (currentState().rowSelection keyed by
@@ -368,4 +395,4 @@ const hasAnyFilterableColumn = () => {
   return false
 }
 
-export { rowClassFor, onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }
+export { rowClassFor, onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, groupRowsExpanded, toggleRowExpandedState, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }

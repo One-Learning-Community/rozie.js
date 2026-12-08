@@ -6,12 +6,12 @@ import './DataTable.css';
 import Popover from '@rozie-ui/popover-react';
 import { createLabelsResolver } from './helpers/labels';
 import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs, isProductionEnv } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables, locateAbsRow } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
 import { callRowClass } from './helpers/rowClass';
-import { allRowsSelectedIn, someRowsSelectedIn } from './helpers/selectAll';
+import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpers/selectAll';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
@@ -29,6 +29,7 @@ import { toIsoDateString } from './helpers/dateValue';
 import { constructTable, createFilteredRowModel, createSortedRowModel } from '@tanstack/table-core';
 import { buildTableFeatures } from './helpers/tableFeatures';
 import { installPageResetGuard, samePagination } from './helpers/pageResetGuard';
+import { sliceEqual } from './helpers/sliceEqual';
 // Vertical row windowing (phase 53). A3: this static import line is emitted UNCONDITIONALLY
 // (virtual-core is a peer dep the consumer installs); byte-identical-off (req-1) is satisfied
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
@@ -562,11 +563,15 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   };
   const lastColumnSig = useRef('');
   const table = useRef<any>(null);
+  const paginationWritePending = useRef(false);
   const lastEmittedPagination = useRef<any>(null);
   const lastHoldSorting = useRef<unknown>(null);
   const lastHoldColumnFilters = useRef<unknown>(null);
   const lastHoldGlobalFilter = useRef<unknown>(null);
   const lastPageGrouping = useRef<unknown>(null);
+  const lastFedPagination = useRef<any>(null);
+  const lastPropsExpanded = useRef<any>(undefined);
+  const lastSelectionMode = useRef<any>(null);
   const lastPropsData = useRef<unknown>(null);
   const refreshRowModel = useRef<any>(null);
   const virtualizer = useRef<any>(null);
@@ -631,6 +636,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const redoStack = useRef<unknown[]>([]);
   const lastRangeStart = useRef(-1);
   const lastRangeEnd = useRef(-1);
+  const verbFlushing = useRef(false);
+  const pendingVerbs = useRef<any>(null);
   const focusIntentEpoch = useRef(0);
   const pointerCellPending = useRef<any>(null);
   const pendingAbsTarget = useRef<any>(null);
@@ -763,6 +770,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   _selectionModeRef.current = props.selectionMode;
   const _dataRef = useRef(data);
   _dataRef.current = data;
+  const _expandedRef = useRef(expanded);
+  _expandedRef.current = expanded;
   const _paginationRef = useRef(pagination);
   _paginationRef.current = pagination;
   const [dataDefault, setDataDefault] = useState<any[]>([]);
@@ -882,6 +891,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Echo-guard: while WE are writing a slice back, the re-feed watcher must not re-enter
   // the funnel. A counter (not a boolean) so nested writes are safe.
 
+  // D-04: exposed verbs called while a write funnel is running (from inside a change handler) are
+  // queued here, one per verb name (last call wins), and run in a microtask once the write has
+  // settled — see runVerb in exposeStateVerbs.rzts. verbFlushing marks that run.
+
   // Focus-intent epoch (#9) — a monotonic counter bumped at every focus-INTENT entry point
   // (focusActiveCell / focusCell+focusAbsCellWhenReady arm / a genuine active-cell-moving
   // focusin in syncActiveFromEvent). The two async focus-recovery polls (focusWhenReady for the
@@ -951,6 +964,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // D-03: the last pagination payload `page-change` carried (seeded with the mount-time state in
   // constructTable). writePagination re-writes an unchanged page as a re-render tick (the page-reset
   // guard) and must not report it again — see writePagination.
+  // D-04: set by writePagination, cleared by the next reFeed (which feeds the written page, or the
+  // consumer's refusal of it). See installPageResetGuard's call below.
   // The last emitted view-state-change payload (refreshRowModel edge-triggers the emit).
   // reFeed bookkeeping: the sort/filter references fed last time (a change releases the hold)
   // and the one-shot fallback warning latch.
@@ -1092,6 +1107,12 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // writeExpanded), after which the user's expanded state wins. Stays false (untouched) on the
   // non-grouping path → byte-identical-off (the `expanded` slice resolves to $data.expandedDefault
   // exactly as before, both for the plain table AND the expandable-rows feature).
+  // S-5: the `expanded` prop value the last re-feed saw. A consumer write that changes it
+  // structurally (sliceEqual) also latches expandedTouched — after which `{}` means "collapsed",
+  // not the grouping auto-expand default. undefined until the table is built.
+  // D-17: the selectionMode the last re-feed saw (a switch to 'single' prunes the selection).
+  // S-7: the pagination the last re-feed fed. A sort / filter / grouping change resets the page
+  // only when the page did not ALSO change in the same update (restoring saved sort + page).
   // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
   const resolveLabelsInput = useMemo(() => createLabelsResolver(), []);
@@ -1121,6 +1142,22 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // anything" reads; paired with !expandedTouched it gates the grouping auto-expand default.
   function expandedIsEmpty(v: any) {
     return v !== true && typeof v === 'object' && Object.keys(v).length === 0;
+  }
+
+  // groupAutoExpand(): is the grouping auto-expand default in effect — grouping engaged, nobody
+  // (user, verb or consumer write — S-5) has touched `expanded` yet, and the consumer's `expanded`
+  // is unbound or empty? Then currentState() feeds table-core the `true` expand-all literal. That
+  // literal marks EVERY row expanded, record rows included; it is meant for the group rows only
+  // (S-2): rowIsExpanded / rowShowsDetail read record rows as collapsed while it holds, and a
+  // table-originated toggle starts from the group rows only (onExpandedChangeCb).
+  function groupAutoExpand() {
+    return groupingActiveDefault() && !expandedTouched.current && (expanded == null || expandedIsEmpty(expanded));
+  }
+  // groupDetailDefault(): the same, for a table whose record rows can only open a #detail panel
+  // (no getSubRows) — the case where "record rows read collapsed" applies. Tree data keeps
+  // table-core's meaning of `true` (its parent rows really are expanded).
+  function groupDetailDefault() {
+    return props.getSubRows == null && groupAutoExpand();
   }
 
   // effectiveColumnPinning(): the auto-injected select/expander chrome columns are a STRUCTURAL
@@ -1261,7 +1298,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // expandedTouched and the user's expanded state wins thereafter. Non-grouping path is
     // unchanged → byte-identical-off (the table + the expandable-rows feature both keep
     // $data.expandedDefault).
-    expanded: expanded != null ? groupingActiveDefault() && !expandedTouched.current && expandedIsEmpty(expanded) ? true : expanded : groupingActiveDefault() && !expandedTouched.current ? true : expandedDefault,
+    expanded: groupAutoExpand() ? true : expanded != null ? expanded : expandedDefault,
     // grouping (phase 50 reqs 4-7): GroupingState = ordered string[] of column ids. Falls back
     // to $data.groupingDefault when r-model:grouping is unbound. table-core's getGroupedRowModel
     // is inert when this is empty (byte-identical-off, req-10).
@@ -1277,7 +1314,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // (transient gesture state, not consumer state) — held in $data.columnSizingInfo (internal
     // name kept) and written by table-core mid-drag through onColumnResizingChange.
     columnResizing: columnSizingInfo
-  }), [columnFilters, columnFiltersDefault, columnOrder, columnOrderDefault, columnSizing, columnSizingDefault, columnSizingInfo, columnVisibility, columnVisibilityDefault, effectiveColumnPinning, expanded, expandedDefault, expandedIsEmpty, globalFilter, globalFilterDefault, grouping, groupingActiveDefault, groupingDefault, pagination, paginationDefault, rowSelection, rowSelectionDefault, sorting, sortingDefault]);
+  }), [columnFilters, columnFiltersDefault, columnOrder, columnOrderDefault, columnSizing, columnSizingDefault, columnSizingInfo, columnVisibility, columnVisibilityDefault, effectiveColumnPinning, expanded, expandedDefault, globalFilter, globalFilterDefault, groupAutoExpand, grouping, groupingDefault, pagination, paginationDefault, rowSelection, rowSelectionDefault, sorting, sortingDefault]);
   // The live row data (Phase 51 req-4): the bound `data` prop when controlled, else the
   // uncontrolled $data.dataDefault fallback (mirrors currentState's per-slice ?? pattern).
   // A committed edit funnels a FRESH array through writeData, which writes BOTH sinks; the
@@ -1699,6 +1736,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const writePagination = useCallback((next: any) => {
     if (programmatic.current) return;
     programmatic.current++;
+    paginationWritePending.current = true;
     setPaginationDefault(next);
     setPagination(next);
     const held = table.current ? table.current.atoms.pagination.get() : null;
@@ -1971,9 +2009,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const onSortingChangeCb = useCallback((updater: any) => {
     writeSorting(applyUpdater(updater, currentState().sorting));
   }, [currentState, writeSorting]);
+  // S-2: under the grouping auto-expand default the fed state is the `true` literal, which table-core
+  // expands into "every row id" on the first toggle — opening every record row's #detail. Start a
+  // table-originated change from the group rows only (groupRowsExpanded) instead.
   const onExpandedChangeCb = useCallback((updater: any) => {
-    writeExpanded(applyUpdater(updater, currentState().expanded));
-  }, [currentState, writeExpanded]);
+    const cur = currentState().expanded;
+    const base = cur === true && groupDetailDefault() ? groupRowsExpanded() : cur;
+    writeExpanded(applyUpdater(updater, base));
+  }, [currentState, groupDetailDefault, groupRowsExpanded, writeExpanded]);
   const onGroupingChangeCb = useCallback((updater: any) => {
     writeGrouping(applyUpdater(updater, currentState().grouping));
   }, [currentState, writeGrouping]);
@@ -3314,8 +3357,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     const nextSorting = effectiveSorting();
     const nextColumnFilters = effectiveColumnFilters();
     const nextGlobalFilter = effectiveGlobalFilter();
-    const sortChanged = nextSorting !== announceState.sorting;
-    const filterChanged = nextColumnFilters !== announceState.columnFilters || nextGlobalFilter !== announceState.globalFilter;
+    // S-7: structural, so an inline literal with the same contents is not a change.
+    const sortChanged = !sliceEqual(nextSorting, announceState.sorting);
+    const filterChanged = !sliceEqual(nextColumnFilters, announceState.columnFilters) || !sliceEqual(nextGlobalFilter, announceState.globalFilter);
     announceState.sorting = nextSorting;
     announceState.columnFilters = nextColumnFilters;
     announceState.globalFilter = nextGlobalFilter;
@@ -3360,6 +3404,22 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     const run = () => writePagination(next);
     if (typeof queueMicrotask !== 'undefined') queueMicrotask(run);else Promise.resolve().then(run);
   }, [writePagination]);
+  // D-17: keep the first selected row when the mode switches to 'single'. Through the funnel (the
+  // two-way model + selection-change); deferred like writePaginationSoon when a funnel is running.
+  function pruneSelectionToOne(sel: any) {
+    const keys = Object.keys(sel || {}).filter((k: any) => !!sel[k]);
+    if (keys.length < 2) return;
+    const next = {
+      [keys[0]]: true
+    };
+    if (!programmatic.current) {
+      writeRowSelection(next);
+      return;
+    }
+    const run = () => writeRowSelection(next);
+    if (typeof queueMicrotask !== 'undefined') queueMicrotask(run);else Promise.resolve().then(run);
+  }
+
   // Push fresh options into table-core + re-pull the row model. Extracted so BOTH the
   // re-feed $watch (above) and the Lit data-change $onUpdate (below) call it.
   const reFeed = useCallback(() => {
@@ -3374,9 +3434,19 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // Held view: decide whether the hold applies (it falls back to live behaviour under
     // grouping, `manual`, and tree data), and re-derive on a sort/filter change. Fresh locals
     // only — the state object is read once here and passed to setOptions below.
+    // S-5: a consumer write to `expanded` (a structural change of the prop) counts as a touch, like
+    // a table-originated toggle does in writeExpanded. Before currentState(), which reads the latch.
+    if (expanded != null && !sliceEqual(expanded, lastPropsExpanded.current)) expandedTouched.current = true;
+    lastPropsExpanded.current = expanded;
     const st0 = currentState();
     syncHoldActive(st0);
     let st = st0;
+    // D-17: switching selectionMode to 'single' keeps at most one selected row.
+    const selMode = props.selectionMode;
+    if (selMode !== lastSelectionMode.current) {
+      lastSelectionMode.current = selMode;
+      if (selMode === 'single') pruneSelectionToOne(st0.rowSelection);
+    }
     // Page reset (table-core's auto reset no longer turns the page — see installPageResetGuard): a sort / filter / grouping change
     // returns to page 1. The first page is fed to table-core in THIS re-feed (a fresh state
     // object), so the re-derive — and the active-cell follow, which resolves against the current
@@ -3387,13 +3457,16 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       pageIndex: number;
       pageSize: number;
     } | null = null;
-    const groupingChanged = st0.grouping !== lastPageGrouping.current;
+    // S-7: "changed" is structural (sliceEqual) for grouping, sorting, columnFilters and globalFilter:
+    // an inline literal with the same contents on every parent render is not a change.
+    const groupingChanged = !sliceEqual(st0.grouping, lastPageGrouping.current);
     lastPageGrouping.current = st0.grouping;
+    const pageMovedToo = !samePagination(st0.pagination, lastFedPagination.current);
     // A column's sort / filter / aggregation rule that the view uses changed: a view change like
     // a sort or filter change (see rulesChanged). The stages themselves re-run through the column
     // signature below, whether or not the rule is in use.
     const ruleChanged = rulesChanged(st0);
-    const viewChanged = ruleChanged || st0.sorting !== lastHoldSorting.current || st0.columnFilters !== lastHoldColumnFilters.current || st0.globalFilter !== lastHoldGlobalFilter.current;
+    const viewChanged = ruleChanged || !sliceEqual(st0.sorting, lastHoldSorting.current) || !sliceEqual(st0.columnFilters, lastHoldColumnFilters.current) || !sliceEqual(st0.globalFilter, lastHoldGlobalFilter.current);
     if (viewChanged) {
       lastHoldSorting.current = st0.sorting;
       lastHoldColumnFilters.current = st0.columnFilters;
@@ -3401,7 +3474,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       holdCtrl.release();
       pendingViewChange.current = true;
     }
-    if ((viewChanged || groupingChanged) && props.manual !== true && st0.pagination && st0.pagination.pageIndex !== 0) {
+    // S-7: not when the page changed in the same update — the consumer set both (restoring a saved
+    // view, or a sort handler that turns the page), and the page they set wins.
+    if ((viewChanged || groupingChanged) && !pageMovedToo && props.manual !== true && st0.pagination && st0.pagination.pageIndex !== 0) {
       pageReset = {
         pageIndex: 0,
         pageSize: st0.pagination.pageSize
@@ -3411,6 +3486,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         pagination: pageReset
       };
     }
+    lastFedPagination.current = st.pagination;
+    paginationWritePending.current = false;
     // The column set changed (a <Column> registered, a `columns` entry was added, a column became
     // sortable/filterable): table-core's sort, filter AND grouping stages do not key on column
     // defs, so a sort, filter or grouping that referenced a column which did not exist yet stays
@@ -3460,6 +3537,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // $watch keys on both props below.
       rowCount: props.rowCount ?? undefined,
       pageCount: props.pageCount ?? undefined,
+      // D-18: re-pass `manual` so a runtime toggle reaches the row models (the watch keys on it).
+      manualPagination: props.manual === true,
+      manualFiltering: props.manual === true,
+      manualSorting: props.manual === true,
       // Re-pass the expand accessors + callback (setOptions REPLACES via `...prev`; on React the
       // onExpandedChange callback must re-capture fresh currentState each cycle, F6). The row
       // models themselves live in the instance's feature set (buildTableFeatures), not here.
@@ -3497,7 +3578,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     }));
     if (refreshRowModel.current) refreshRowModel.current();
     if (pageReset) writePaginationSoon(pageReset);
-  }, [accessorChanged, columnSetSignature, currentState, feedData, isExternalSwap, onColumnFiltersChangeCb, onColumnOrderChangeCb, onColumnPinningChangeCb, onColumnSizingChangeCb, onColumnSizingInfoChangeCb, onColumnVisibilityChangeCb, onExpandedChangeCb, onGlobalFilterChangeCb, onGroupingChangeCb, onPaginationChangeCb, onRowSelectionChangeCb, onSortingChangeCb, pageIndex, pageSize, props.expandable, props.getSubRows, props.manual, props.pageCount, props.rowCount, props.selectionMode, rowIdOption, rowIsLazyPlaceholder, rowSelectionOption, rulesChanged, syncHoldActive, tableColumns, writePaginationSoon]);
+  }, [accessorChanged, columnSetSignature, currentState, expanded, feedData, isExternalSwap, onColumnFiltersChangeCb, onColumnOrderChangeCb, onColumnPinningChangeCb, onColumnSizingChangeCb, onColumnSizingInfoChangeCb, onColumnVisibilityChangeCb, onExpandedChangeCb, onGlobalFilterChangeCb, onGroupingChangeCb, onPaginationChangeCb, onRowSelectionChangeCb, onSortingChangeCb, pageIndex, pageSize, props.expandable, props.getSubRows, props.manual, props.pageCount, props.rowCount, props.selectionMode, pruneSelectionToOne, rowIdOption, rowIsLazyPlaceholder, rowSelectionOption, rulesChanged, syncHoldActive, tableColumns, writePaginationSoon]);
   // LIT (+ any fine-grained target whose effect-tracked watch does NOT observe the plain
   // `data` PROPERTY): the re-feed $watch reads `(this.data||[]).length` inside a
   // preact-signals effect, but `data` is a Lit @property (not a signal) so the effect
@@ -4033,8 +4114,33 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   function rowCanExpand(row: any) {
     return !!(tick() >= 0 && row && row.getCanExpand && row.getCanExpand() && !(row.getIsGrouped && row.getIsGrouped()));
   }
+  // S-2: under the grouping auto-expand default only GROUP rows are expanded; a record row reads
+  // collapsed (table-core's `true` literal would report it expanded).
   function rowIsExpanded(row: any) {
-    return !!(tick() >= 0 && row && row.getIsExpanded && row.getIsExpanded());
+    return !!(tick() >= 0 && row && row.getIsExpanded && row.getIsExpanded() && (rowIsGrouped(row) || !groupDetailDefault()));
+  }
+  // groupRowsExpanded(): the grouping auto-expand default as an explicit ExpandedState — every
+  // group row id, no record row. The base a table-originated expand change starts from (S-2).
+  function groupRowsExpanded() {
+    const out = {};
+    if (!table.current) return out;
+    for (const r of table.current.getPreExpandedRowModel().flatRows as any) if (r.getIsGrouped && r.getIsGrouped()) out[r.id] = true;
+    return out;
+  }
+  // toggleRowExpandedState(row): toggle one row through table-core. Under the grouping auto-expand
+  // default a record row cannot be expanded that way (table-core sees it as already expanded under
+  // the `true` literal and returns), so expand it explicitly on top of the group rows (S-2).
+  function toggleRowExpandedState(row: any) {
+    if (!row || !row.toggleExpanded) return;
+    if (!rowIsGrouped(row) && groupDetailDefault()) {
+      if (!(row.getCanExpand && row.getCanExpand())) return;
+      onExpandedChangeCb((old: any) => ({
+        ...(old && old !== true ? old : {}),
+        [row.id]: true
+      }));
+      return;
+    }
+    row.toggleExpanded();
   }
   // rowShowsDetail: the #detail <tr> renders ONLY in #detail mode (no getSubRows) when the
   // row is expanded AND is NOT a group-header row. With getSubRows the children arrive as
@@ -4044,8 +4150,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // `getIsExpanded()===true` the moment its group opens; without this guard that expanded
   // group row also satisfied `getSubRows==null && rowIsExpanded`, painting a spurious
   // #detail panel under every opened group (the group-toggle looked "linked" to detail).
+  // S-2: and only with `expandable` (a #detail slot alone does not make rows expandable), and only
+  // for a real per-row expanded entry — never the grouping auto-expand default (rowIsExpanded).
   function rowShowsDetail(row: any) {
-    return props.getSubRows == null && !rowIsGrouped(row) && rowIsExpanded(row);
+    return props.expandable === true && props.getSubRows == null && !rowIsGrouped(row) && rowIsExpanded(row);
   }
   // Toggle a row's expanded state through table-core so onExpandedChange → writeExpanded
   // fires exactly one expanded-change. Used by the chevron @click (native <button> handles
@@ -4065,14 +4173,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // precedent). Kept for safety; it costs nothing when the node is unchanged. The rAF defers
     // past the synchronous reactive flush so any (re)created node exists first.
     const ownerRow = evt && evt.currentTarget && evt.currentTarget.closest ? evt.currentTarget.closest('tr') : null;
-    row.toggleExpanded();
+    toggleRowExpandedState(row);
     if (ownerRow && typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => {
         const btn = ownerRow.querySelector('[data-expander]');
         if (btn) btn.focus();
       });
     }
-  }, []);
+  }, [toggleRowExpandedState]);
   // bodyCellStyle: the non-virtual <td> inline style — pinStyle PLUS a depth-proportional
   // left pad on the EXPANDER cell so nested getSubRows children visibly indent (row.depth).
   // Only the expander column indents (the tree affordance lives in its dedicated column);
@@ -4279,8 +4387,11 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   }
   const onToggleAllRows = useCallback((evt: any) => {
     if (!table.current) return;
-    table.current.toggleAllRowsSelected(!!(evt && evt.target && evt.target.checked));
-  }, []);
+    const value = !!(evt && evt.target && evt.target.checked);
+    // D-07: select-all is not a single-selection action.
+    if (!selectAllAllowed(props.selectionMode, value)) return;
+    table.current.toggleAllRowsSelected(value);
+  }, [props.selectionMode]);
   // per-row checkbox state + toggle (checkbox-only, D-05 — row body does NOT select).
   // Read selection from the LIVE controlled state (currentState().rowSelection keyed by
   // row.id) — NOT row.getIsSelected(). The latter reads table-core's row model, which
@@ -4349,39 +4460,87 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // is dropped on ALL SIX targets, only the by-reference key survives → a
   // runtime ReferenceError at `defineExpose`/`useImperativeHandle`). Sorting verbs +
   // a fresh column-def readout, selection, pagination, and column-management verbs.
+  //
+  // D-04: every verb that writes a state slice goes through runVerb. Called while a write funnel is
+  // running — that is, from inside a change handler — the call used to reach the funnel's
+  // `programmatic` guard and vanish. It is now queued (one per verb name, last call wins) and run in
+  // a microtask once the write has settled. A verb called from a handler WHILE the queue runs is
+  // still dropped, with a development-build warning (a handler loop is never re-queued).
+  function flushPendingVerbs() {
+    const queued = pendingVerbs.current;
+    pendingVerbs.current = null;
+    if (!queued) return;
+    verbFlushing.current = true;
+    try {
+      for (const name of Object.keys(queued) as any) queued[name]();
+    } finally {
+      verbFlushing.current = false;
+    }
+  }
+  function runVerb(name: any, run: any) {
+    if (!programmatic.current) {
+      run();
+      return;
+    }
+    if (verbFlushing.current) {
+      if (!isProductionEnv()) console.warn('[rozie-data-table] ' + name + '() was called from a change handler while queued verb calls were running, and was ignored.');
+      return;
+    }
+    if (!pendingVerbs.current) {
+      pendingVerbs.current = Object.create(null);
+      if (typeof queueMicrotask !== 'undefined') queueMicrotask(flushPendingVerbs);else Promise.resolve().then(flushPendingVerbs);
+    }
+    pendingVerbs.current[name] = run;
+  }
   function sortColumn(columnId: any, desc: any) {
-    if (table.current) table.current.getColumn(columnId) && table.current.getColumn(columnId).toggleSorting(desc, false);
+    return runVerb('sortColumn', () => {
+      if (table.current) table.current.getColumn(columnId) && table.current.getColumn(columnId).toggleSorting(desc, false);
+    });
   }
   function clearSorting() {
-    if (table.current) table.current.resetSorting(true);
+    return runVerb('clearSorting', () => {
+      if (table.current) table.current.resetSorting(true);
+    });
   }
   function getColumnDefs() {
     return columnDefs();
   }
   // selection verbs (req-7) — drive table-core so the onRowSelectionChange funnel
   // emits the fresh state + selection-change.
+  // D-07: in `single` mode only a clear (`false`) goes through — never select-all.
   function toggleAllRows(value: any) {
-    if (table.current) table.current.toggleAllRowsSelected(value);
+    return runVerb('toggleAllRows', () => {
+      if (!table.current || !selectAllAllowed(props.selectionMode, value)) return;
+      table.current.toggleAllRowsSelected(value);
+    });
   }
   function clearSelection() {
-    if (table.current) table.current.resetRowSelection(true);
+    return runVerb('clearSelection', () => {
+      if (table.current) table.current.resetRowSelection(true);
+    });
   }
   function getSelectedRows() {
     return table.current ? table.current.getSelectedRowModel().rows.map((r: any) => r.original) : [];
   }
   // pagination verbs.
   function setPage(index: any) {
-    if (table.current) table.current.setPageIndex(index);
+    return runVerb('setPage', () => {
+      if (table.current) table.current.setPageIndex(index);
+    });
   }
   function setPageSize(size: any) {
-    if (table.current) table.current.setPageSize(size);
+    return runVerb('setPageSize', () => {
+      if (table.current) table.current.setPageSize(size);
+    });
   }
   // column-management verbs (req-8/9/10/11) — drive table-core so the funnels fire.
   function toggleColumnVisibility(columnId: any) {
-    if (table.current) {
-      const c = table.current.getColumn(columnId);
-      if (c && c.toggleVisibility) c.toggleVisibility();
-    }
+    return runVerb('toggleColumnVisibility', () => {
+      if (table.current) {
+        const c = table.current.getColumn(columnId);
+        if (c && c.toggleVisibility) c.toggleVisibility();
+      }
+    });
   }
   // NOT `setColumnOrder`: a verb named `set<ModelProp>` collides with React's
   // auto-generated `setColumnOrder` useState setter for the `columnOrder` model
@@ -4391,10 +4550,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // new column order). The other set* verbs (setPage/setPageSize) do NOT match
   // any model prop's setter, so they are collision-free.
   function applyColumnOrder(order: any) {
-    if (table.current) table.current.setColumnOrder(order);
+    return runVerb('applyColumnOrder', () => {
+      if (table.current) table.current.setColumnOrder(order);
+    });
   }
   function resetColumnSizing() {
-    if (table.current) table.current.resetColumnSizing(true);
+    return runVerb('resetColumnSizing', () => {
+      if (table.current) table.current.resetColumnSizing(true);
+    });
   }
   // pinColumn: the verb that drives column.pin; distinct from the template handler
   // onPinColumn (no shadow — the deferred-items finding #4 collision check). `side` is
@@ -4402,10 +4565,12 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // deprecation warning. Normalizing is load-bearing: table-core 9's column.pin() treats any
   // value other than 'start'/'end' as UNPIN, so a raw 'left' would silently unpin.
   function pinColumn(columnId: any, side: any) {
-    if (table.current) {
-      const c = table.current.getColumn(columnId);
-      if (c && c.pin) c.pin(normalizePinSide(side, pinLegacyWarn));
-    }
+    return runVerb('pinColumn', () => {
+      if (table.current) {
+        const c = table.current.getColumn(columnId);
+        if (c && c.pin) c.pin(normalizePinSide(side, pinLegacyWarn));
+      }
+    });
   }
   // getRowIndexRelativeToPage(absRow?) — C1 (phase 63 wave-6) converter: an ABSOLUTE display-order
   // index (the focusCell/getActiveCell/active-cell-change space) → the PAGE-RELATIVE index. Mirrors
@@ -9230,30 +9395,44 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // toggleRowExpanded(rowId) — toggle ONE row's expanded state, addressed by the consumer's
   // row id (the data `id` field) OR the table-core row id. Scans the core flat-row set (all
   // rows regardless of current expansion) so a collapsed parent is still resolvable.
+  // D-09: the two id spaces can collide. Without `getRowId` the table-core id is the row's index,
+  // so `toggleRowExpanded(1)` matched index 1 before the record whose `id` is 1; there the data id
+  // wins. With `getRowId` the table-core id IS the consumer's id and wins.
   function toggleRowExpanded(rowId: any) {
-    if (!table.current) return;
-    const target = String(rowId);
-    const flat = table.current.getCoreRowModel().flatRows;
-    for (const r of flat as any) {
-      if (r.id === target || r.original && String(r.original.id) === target) {
-        r.toggleExpanded();
-        return;
+    return runVerb('toggleRowExpanded', () => {
+      if (!table.current) return;
+      const target = String(rowId);
+      const flat = table.current.getCoreRowModel().flatRows;
+      const byRowId = (r: any) => r.id === target;
+      const byDataId = (r: any) => !!r.original && r.original.id != null && String(r.original.id) === target;
+      const passes = table.current.options.getRowId == null ? [byDataId, byRowId] : [byRowId, byDataId];
+      for (const match of passes as any) {
+        for (const r of flat as any) {
+          if (match(r)) {
+            toggleRowExpandedState(r);
+            return;
+          }
+        }
       }
-    }
+    });
   }
 
   // expandAll() — open every expandable row (table-core sets ExpandedState to the `true`
   // literal under the hood → Pitfall 2: writeExpanded passes it through verbatim).
   function expandAll() {
-    if (!table.current) return;
-    table.current.toggleAllRowsExpanded(true);
+    return runVerb('expandAll', () => {
+      if (!table.current) return;
+      table.current.toggleAllRowsExpanded(true);
+    });
   }
 
   // collapseAll() — reset to a blank expanded state ({}). resetExpanded(true) forces the
   // blank reset (NOT the initialState) and fires onExpandedChange → one expanded-change.
   function collapseAll() {
-    if (!table.current) return;
-    table.current.resetExpanded(true);
+    return runVerb('collapseAll', () => {
+      if (!table.current) return;
+      table.current.resetExpanded(true);
+    });
   }
 
   // getExpandedRows() — return the original row data for every currently-expanded row
@@ -9274,10 +9453,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // table.setGrouping so the onGroupingChange → writeGrouping funnel fires one group-change with
   // the fresh ordered key list. Also handed to the headless #groupBar slot as apply/clear helpers.
   function applyGrouping(cols: any) {
-    if (table.current) table.current.setGrouping(cols);
+    return runVerb('applyGrouping', () => {
+      if (table.current) table.current.setGrouping(cols);
+    });
   }
   function clearGrouping() {
-    if (table.current) table.current.setGrouping([]);
+    return runVerb('clearGrouping', () => {
+      if (table.current) table.current.setGrouping([]);
+    });
   }
   // ── Faceted filtering read helpers (phase 50 reqs 8-9, D-03) ────────────────────────────────
   // Shared by BOTH the getFaceted* $expose verbs AND the #filter slot props. They resolve a
@@ -9526,8 +9709,11 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // So installPageResetGuard (helpers/pageResetGuard.ts) replaces it with one that re-writes the
     // CURRENT page (table-core's fed state — fresh on every target, and already page 1 after an
     // explicit reset), page 0 included, instead of turning to page 1.
+    // D-04: not while a pagination write has not been fed yet — that write is itself the re-render
+    // tick, and the fed state the guard reads is the page it is replacing (a setPage run from the
+    // verb queue right after a sort would be undone on the coarse-render targets).
     installPageResetGuard(table.current, (pg: any) => {
-      if (table.current) _writePaginationRef.current(pg);
+      if (table.current && !paginationWritePending.current) _writePaginationRef.current(pg);
     });
     // D-03: page-change reports a change, so its baseline is the page the table was built on.
     const pg0 = table.current.atoms.pagination.get();
@@ -9543,6 +9729,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     lastHoldColumnFilters.current = st0.columnFilters;
     lastHoldGlobalFilter.current = st0.globalFilter;
     lastPageGrouping.current = st0.grouping;
+    lastFedPagination.current = st0.pagination;
+    lastPropsExpanded.current = _expandedRef.current;
+    lastSelectionMode.current = _selectionModeRef.current;
     _syncHoldActiveRef.current(st0);
     // Seed the external-swap baseline with the mount-time dataset, so the first re-feed after an
     // early write (before any maybeClearHistoryOnExternalSwap ran) cannot misread the initial,
@@ -9641,10 +9830,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       const pgState = table.current.atoms.pagination.get();
       const o = table.current.options;
       const totalUnknown = o.manualPagination && o.rowCount == null && o.pageCount == null;
+      //   • D-12: zero pages (empty data, or `rowCount` 0) is page 1 of nothing — return to the first
+      //     page rather than leave the index stranded ("Page 3 of 1", Previous enabled).
       const pc = totalUnknown ? -1 : table.current.getPageCount();
-      if (pc > 0 && pgState.pageIndex > pc - 1) {
+      const lastPage = pc > 0 ? pc - 1 : 0;
+      if (pc >= 0 && pgState.pageIndex > lastPage) {
         _writePaginationSoonRef.current({
-          pageIndex: pc - 1,
+          pageIndex: lastPage,
           pageSize: pgState.pageSize
         });
       }
@@ -9901,7 +10093,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     consumePendingAbsTarget();
   }, [rowModelVer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const _watch2Cur = [colReg, columnFilters, columnOrder, columnPinning, columnSizing, columnVisibility, data, dataDefault, expanded, globalFilter, grouping, pagination, props.columns, props.expandable, props.groupable, props.holdView, props.pageCount, props.rowCount, props.selectionMode, rowSelection, sorting];
+    const _watch2Cur = [colReg, columnFilters, columnOrder, columnPinning, columnSizing, columnVisibility, data, dataDefault, expanded, globalFilter, grouping, pagination, props.columns, props.expandable, props.groupable, props.holdView, props.manual, props.pageCount, props.rowCount, props.selectionMode, rowSelection, sorting];
     const _watch2Prev = _watch2Seen.current;
     _watch2Seen.current = _watch2Cur;
     if (_watch2Prev === null || _watch2Cur.every((_v, _i) => Object.is(_v, _watch2Prev[_i]))) return;
@@ -9913,7 +10105,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     seedColumnPinning();
     reFeed();
     maybeClearHistoryOnExternalSwap();
-  }, [colReg, columnFilters, columnOrder, columnPinning, columnSizing, columnVisibility, data, dataDefault, expanded, globalFilter, grouping, pagination, props.columns, props.expandable, props.groupable, props.holdView, props.pageCount, props.rowCount, props.selectionMode, rowSelection, sorting]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [colReg, columnFilters, columnOrder, columnPinning, columnSizing, columnVisibility, data, dataDefault, expanded, globalFilter, grouping, pagination, props.columns, props.expandable, props.groupable, props.holdView, props.manual, props.pageCount, props.rowCount, props.selectionMode, rowSelection, sorting]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const _watch3Cur = [columnFilters, columnFiltersDefault, globalFilter, globalFilterDefault, sorting, sortingDefault];
     const _watch3Prev = _watch3Seen.current;

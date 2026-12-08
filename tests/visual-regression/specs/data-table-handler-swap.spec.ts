@@ -42,13 +42,13 @@ for (const target of TARGETS) {
   test.describe(`data-table handler swap [${target}]`, () => {
     runnerFor(target)(`search-change reaches the handler chosen after mount [${target}]`, async ({ page }) => {
       await open(page, target);
-      await page.locator('.rdt-global-filter').fill('Row 1');
+      await page.locator('.rdt-global-filter').first().fill('Row 1');
       await expect(page.getByTestId('last-search')).toHaveText('a:Row 1');
       const aBefore = await count(page, 'search-a');
       expect(aBefore).toBeGreaterThan(0);
 
       await flipToB(page);
-      await page.locator('.rdt-global-filter').fill('Row 2');
+      await page.locator('.rdt-global-filter').first().fill('Row 2');
       await expect(page.getByTestId('last-search')).toHaveText('b:Row 2');
       expect(await count(page, 'search-b')).toBeGreaterThan(0);
       expect(await count(page, 'search-a')).toBe(aBefore);
@@ -56,12 +56,12 @@ for (const target of TARGETS) {
 
     runnerFor(target)(`page-change reaches the handler chosen after mount [${target}]`, async ({ page }) => {
       await open(page, target);
-      await page.locator('.rdt-page-next').click();
+      await page.locator('.rdt-page-next').first().click();
       await expect(page.getByTestId('last-page')).toHaveText('a:1');
       const aBefore = await count(page, 'page-a');
 
       await flipToB(page);
-      await page.locator('.rdt-page-next').click();
+      await page.locator('.rdt-page-next').first().click();
       await expect(page.getByTestId('last-page')).toHaveText('b:2');
       expect(await count(page, 'page-b')).toBeGreaterThan(0);
       expect(await count(page, 'page-a')).toBe(aBefore);
@@ -78,6 +78,44 @@ for (const target of TARGETS) {
       await expect(page.getByTestId('last-cell')).toHaveText('b:2');
       expect(await count(page, 'cell-b')).toBeGreaterThan(0);
       expect(await count(page, 'cell-a')).toBe(aBefore);
+    });
+  });
+}
+
+// data-table 0.10.x patch, Task 5. #verb-table: single selection, sortable Name, a sort-change
+// handler that calls the exposed setPage(2).
+//   D-04 — a verb called from inside a change handler used to be dropped (the write funnels'
+//          shared `programmatic` guard). It is now queued and runs once the write settles.
+//   D-07 — toggleAllRows(true) in single mode selected every row.
+for (const target of TARGETS) {
+  test.describe(`data-table verbs from handlers [${target}]`, () => {
+    runnerFor(target)(`D-04 a verb called from a sort-change handler takes effect once [${target}]`, async ({ page }) => {
+      await open(page, target);
+      const table = page.getByTestId('verb-table');
+      const status = table.locator('.rdt-page-status');
+      await expect(status).toHaveText('Page 1 of 3', { timeout: 15_000 });
+      await table.locator('.rdt-sort-btn').first().click();
+      await expect(page.getByTestId('sort-hits')).toHaveText('1');
+      await expect(status).toHaveText('Page 3 of 3', { timeout: 15_000 });
+      await expect(page.getByTestId('verb-page')).toHaveText('2');
+      // Two animation frames, then the counts are final: one sort, one page change.
+      await page.evaluate(
+        () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
+      await expect(page.getByTestId('sort-hits')).toHaveText('1');
+      await expect(page.getByTestId('verb-page-hits')).toHaveText('1');
+    });
+
+    runnerFor(target)(`D-07 toggleAllRows(true) never selects every row in single mode [${target}]`, async ({ page }) => {
+      await open(page, target);
+      const table = page.getByTestId('verb-table');
+      await expect(table.locator('tbody tr').first()).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId('toggle-all').click();
+      await page.evaluate(
+        () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
+      expect(await count(page, 'selected-count')).toBeLessThanOrEqual(1);
+      expect(await table.locator('tbody input[type="checkbox"]:checked').count()).toBeLessThanOrEqual(1);
     });
   });
 }

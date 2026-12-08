@@ -3,6 +3,9 @@
 
   Grouped table with `expanded` bound. `full` mode binds `{}` (empty: auto-expands the groups);
   `collapsed` mode binds `{ none: true }` (non-empty, matches no row: groups stay collapsed).
+  S-5: the consumer can open one group ("open North") and then collapse everything again by
+  setting `expanded = {}` ("collapse all"); once the consumer has written `expanded`, `{}` means
+  collapsed, not the auto-expand default.
   Static data.
 -->
 
@@ -29,8 +32,15 @@
 }
 </data>
 
+<script>
+const openNorth = () => { $data.expandedA = { 'region:North': true } }
+const collapseAllA = () => { $data.expandedA = {} }
+</script>
+
 <template>
 <div class="dt-group-collapsed-demo">
+  <button type="button" data-testid="open-north" @click="openNorth()">open North</button>
+  <button type="button" data-testid="collapse-all" @click="collapseAllA()">collapse all</button>
   <div data-testid="empty-bound">
     <DataTable :data="$data.rows" r-model:grouping="$data.groupingA" r-model:expanded="$data.expandedA">
       <Column field="region" header="Region" />

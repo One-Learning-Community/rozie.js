@@ -19,13 +19,15 @@
 // focus, the column-virtual window, the header tab stop, editor focus return all regress
 // without it).
 //
-// Only a real input change re-writes: the data, sorting, column filters, global filter or
-// grouping reference differs from the last re-write. table-core 9's grouped row model also
+// Only a real input change re-writes: the data reference, or the sorting, column filters, global
+// filter or grouping content, differs from the last re-write. table-core 9's grouped row model also
 // memoizes on `table.options.columns`, and DataTable's reFeed passes a freshly built columns
 // array every time, so with grouping on every re-feed re-runs the grouped and sorted stages
 // and schedules a reset. Re-writing on those would re-feed again, forever (React "Maximum
 // update depth exceeded", a hung Vue mount). The inputs checked are exactly the ones v8's
 // resets keyed on, so the re-writes match v8's.
+
+import { sliceEqual } from './sliceEqual'
 
 export interface PaginationState {
   pageIndex: number
@@ -46,7 +48,11 @@ export const installPageResetGuard = (table: any, rewrite: (pg: PaginationState)
     if (!(o.autoResetAll ?? o.autoResetPageIndex ?? !o.manualPagination)) return
     const inputs = resetInputs(table)
     const prev = lastInputs
-    if (prev && inputs.every((v, i) => v === prev[i])) return
+    // S-7: data by reference (a new array is new rows), the view slices by content — an inline
+    // sorting literal re-fed with the same contents on every parent render is not a change, and
+    // re-writing the page for it would loop (the write re-renders the parent, which makes a new
+    // literal, which re-feeds).
+    if (prev && inputs[0] === prev[0] && inputs.every((v, i) => i === 0 || sliceEqual(v, prev[i]))) return
     lastInputs = inputs
     const pg = table.atoms.pagination.get()
     rewrite({ pageIndex: pg.pageIndex, pageSize: pg.pageSize })

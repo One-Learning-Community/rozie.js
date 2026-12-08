@@ -99,6 +99,7 @@ const writeColumnFilters = (next) => {
 const writePagination = (next) => {
   if (programmatic) return
   programmatic++
+  paginationWritePending = true
   $data.paginationDefault = next
   $model.pagination = next
   const held = table ? table.atoms.pagination.get() : null

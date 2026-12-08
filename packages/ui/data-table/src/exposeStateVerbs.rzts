@@ -1,26 +1,64 @@
+import { isProductionEnv } from './helpers/columnDefUtils'
+import { selectAllAllowed } from './helpers/selectAll'
+
 // Imperative handle (consumer-callable). Each verb is a PRE-DECLARED top-level
 // `const` (the canonical $expose contract — `$expose({ name })` references a
 // binding ALREADY in scope; an INLINE-defined verb `$expose({ name: () => {} })`
 // is dropped on ALL SIX targets, only the by-reference key survives → a
 // runtime ReferenceError at `defineExpose`/`useImperativeHandle`). Sorting verbs +
 // a fresh column-def readout, selection, pagination, and column-management verbs.
-const sortColumn = (columnId, desc) => {
-  if (table) table.getColumn(columnId) && table.getColumn(columnId).toggleSorting(desc, false)
+//
+// D-04: every verb that writes a state slice goes through runVerb. Called while a write funnel is
+// running — that is, from inside a change handler — the call used to reach the funnel's
+// `programmatic` guard and vanish. It is now queued (one per verb name, last call wins) and run in
+// a microtask once the write has settled. A verb called from a handler WHILE the queue runs is
+// still dropped, with a development-build warning (a handler loop is never re-queued).
+const flushPendingVerbs = () => {
+  const queued = pendingVerbs
+  pendingVerbs = null
+  if (!queued) return
+  verbFlushing = true
+  try {
+    for (const name of Object.keys(queued)) queued[name]()
+  } finally {
+    verbFlushing = false
+  }
 }
-const clearSorting = () => { if (table) table.resetSorting(true) }
+const runVerb = (name, run) => {
+  if (!programmatic) { run(); return }
+  if (verbFlushing) {
+    if (!isProductionEnv()) console.warn('[rozie-data-table] ' + name + '() was called from a change handler while queued verb calls were running, and was ignored.')
+    return
+  }
+  if (!pendingVerbs) {
+    pendingVerbs = Object.create(null)
+    if (typeof queueMicrotask !== 'undefined') queueMicrotask(flushPendingVerbs)
+    else Promise.resolve().then(flushPendingVerbs)
+  }
+  pendingVerbs[name] = run
+}
+
+const sortColumn = (columnId, desc) => runVerb('sortColumn', () => {
+  if (table) table.getColumn(columnId) && table.getColumn(columnId).toggleSorting(desc, false)
+})
+const clearSorting = () => runVerb('clearSorting', () => { if (table) table.resetSorting(true) })
 const getColumnDefs = () => columnDefs()
 // selection verbs (req-7) — drive table-core so the onRowSelectionChange funnel
 // emits the fresh state + selection-change.
-const toggleAllRows = (value) => { if (table) table.toggleAllRowsSelected(value) }
-const clearSelection = () => { if (table) table.resetRowSelection(true) }
+// D-07: in `single` mode only a clear (`false`) goes through — never select-all.
+const toggleAllRows = (value) => runVerb('toggleAllRows', () => {
+  if (!table || !selectAllAllowed($props.selectionMode, value)) return
+  table.toggleAllRowsSelected(value)
+})
+const clearSelection = () => runVerb('clearSelection', () => { if (table) table.resetRowSelection(true) })
 const getSelectedRows = () => (table ? table.getSelectedRowModel().rows.map((r) => r.original) : [])
 // pagination verbs.
-const setPage = (index) => { if (table) table.setPageIndex(index) }
-const setPageSize = (size) => { if (table) table.setPageSize(size) }
+const setPage = (index) => runVerb('setPage', () => { if (table) table.setPageIndex(index) })
+const setPageSize = (size) => runVerb('setPageSize', () => { if (table) table.setPageSize(size) })
 // column-management verbs (req-8/9/10/11) — drive table-core so the funnels fire.
-const toggleColumnVisibility = (columnId) => {
+const toggleColumnVisibility = (columnId) => runVerb('toggleColumnVisibility', () => {
   if (table) { const c = table.getColumn(columnId); if (c && c.toggleVisibility) c.toggleVisibility() }
-}
+})
 // NOT `setColumnOrder`: a verb named `set<ModelProp>` collides with React's
 // auto-generated `setColumnOrder` useState setter for the `columnOrder` model
 // prop, and an $expose verb is PUBLIC-CONTRACT-PROTECTED from the React
@@ -28,16 +66,16 @@ const toggleColumnVisibility = (columnId) => {
 // off-limits). So the public verb is `applyColumnOrder` (semantically: apply a
 // new column order). The other set* verbs (setPage/setPageSize) do NOT match
 // any model prop's setter, so they are collision-free.
-const applyColumnOrder = (order) => { if (table) table.setColumnOrder(order) }
-const resetColumnSizing = () => { if (table) table.resetColumnSizing(true) }
+const applyColumnOrder = (order) => runVerb('applyColumnOrder', () => { if (table) table.setColumnOrder(order) })
+const resetColumnSizing = () => runVerb('resetColumnSizing', () => { if (table) table.resetColumnSizing(true) })
 // pinColumn: the verb that drives column.pin; distinct from the template handler
 // onPinColumn (no shadow — the deferred-items finding #4 collision check). `side` is
 // 'start' | 'end' | false; the legacy 'left' | 'right' map to them with the once-per-table
 // deprecation warning. Normalizing is load-bearing: table-core 9's column.pin() treats any
 // value other than 'start'/'end' as UNPIN, so a raw 'left' would silently unpin.
-const pinColumn = (columnId, side) => {
+const pinColumn = (columnId, side) => runVerb('pinColumn', () => {
   if (table) { const c = table.getColumn(columnId); if (c && c.pin) c.pin(normalizePinSide(side, pinLegacyWarn)) }
-}
+})
 // getRowIndexRelativeToPage(absRow?) — C1 (phase 63 wave-6) converter: an ABSOLUTE display-order
 // index (the focusCell/getActiveCell/active-cell-change space) → the PAGE-RELATIVE index. Mirrors
 // MUI getRowIndexRelativeToVisibleRows. With NO argument it converts the CURRENT active cell
@@ -89,4 +127,4 @@ const refreshView = () => {
 }
 const getViewState = () => holdCtrl.viewState(table)
 
-export { sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState }
+export { runVerb, sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState }

@@ -21,6 +21,9 @@
       grouping model. The component renders NO built-in drag affordance.
     - Grouping state API + event (req-7): @group-change wired to a readout + counter,
       and $expose-handle buttons for applyGrouping / clearGrouping.
+    - S-2: two more grouped tables (grouping ['region']) with a `#detail` slot — one without
+      `expandable` (no detail row may render) and one with it (no detail row at mount; one
+      after expanding one record row).
 
   IMPORTANT (Wave-0 status, Plan 50-01): the `groupable` table prop, the per-Column
   `aggregationFn` prop, the `#groupBar` slot, the `grouping` model:true slice, the
@@ -104,6 +107,8 @@ const callApplyGrouping = (): void => {
   if (api && api.applyGrouping) api.applyGrouping(['region', 'category'])
 }
 
+const detailGrouping: string[] = ['region']
+
 const callClearGrouping = (): void => {
   const api = $refs.dt
   if (api && api.clearGrouping) api.clearGrouping()
@@ -163,6 +168,28 @@ const callClearGrouping = (): void => {
             @click="clearGrouping()"
           >clear</button>
         </div>
+      </template>
+    </DataTable>
+  </div>
+
+  <div data-testid="detail-plain">
+    <h4>grouped + #detail, no expandable</h4>
+    <DataTable :data="$data.rows" :grouping="detailGrouping">
+      <Column field="region" header="Region" />
+      <Column field="category" header="Category" />
+      <template #detail="{ row }">
+        <div class="dt-detail-panel" data-testid="detail-panel">Detail {{ row.id }}</div>
+      </template>
+    </DataTable>
+  </div>
+
+  <div data-testid="detail-expandable">
+    <h4>grouped + #detail + expandable</h4>
+    <DataTable :data="$data.rows" :grouping="detailGrouping" :expandable="true">
+      <Column field="region" header="Region" />
+      <Column field="category" header="Category" />
+      <template #detail="{ row }">
+        <div class="dt-detail-panel" data-testid="detail-panel">Detail {{ row.id }}</div>
       </template>
     </DataTable>
   </div>

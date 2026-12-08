@@ -8,7 +8,14 @@
 // fresh (recreated each render on React, reading fresh currentState) in the re-feed
 // keeps the Updater base value current. No-op cost on the other five.
 const onSortingChangeCb = (updater) => { writeSorting(applyUpdater(updater, currentState().sorting)) }
-const onExpandedChangeCb = (updater) => { writeExpanded(applyUpdater(updater, currentState().expanded)) }
+// S-2: under the grouping auto-expand default the fed state is the `true` literal, which table-core
+// expands into "every row id" on the first toggle — opening every record row's #detail. Start a
+// table-originated change from the group rows only (groupRowsExpanded) instead.
+const onExpandedChangeCb = (updater) => {
+  const cur = currentState().expanded
+  const base = (cur === true && groupDetailDefault()) ? groupRowsExpanded() : cur
+  writeExpanded(applyUpdater(updater, base))
+}
 const onGroupingChangeCb = (updater) => { writeGrouping(applyUpdater(updater, currentState().grouping)) }
 const onGlobalFilterChangeCb = (updater) => { writeGlobalFilter(applyUpdater(updater, currentState().globalFilter)) }
 const onColumnFiltersChangeCb = (updater) => { writeColumnFilters(applyUpdater(updater, currentState().columnFilters)) }
