@@ -53,6 +53,7 @@ import { runBareSigilValidator } from './validators/bareSigilValidator.js';
 import { runMemoValidator } from './validators/memoValidator.js';
 import { runLitInheritedPropertyValidator } from './validators/litInheritedPropertyValidator.js';
 import { runReservedSlotNameValidator } from './validators/reservedSlotNameValidator.js';
+import { runPlainLetNotReactiveValidator } from './validators/plainLetNotReactiveValidator.js';
 
 export interface AnalyzeResult {
   bindings: BindingsTable;
@@ -165,5 +166,10 @@ export function analyzeAST(ast: RozieAST): AnalyzeResult {
   // Quick 260808-iyh (D5) — ROZ210: a <slot> whose name is the reserved
   // unnamed-slot key "default". Plain AST walk; no binding dependency.
   runReservedSlotNameValidator(ast, diagnostics);
+
+  // ROZ162 (quick 261207-aqa) — a plain top-level `let` the template reads, written from a nested
+  // function. A plain script variable is not reactive on any target; steer to <data>. Core-only, so
+  // all six targets report the same warning.
+  runPlainLetNotReactiveValidator(ast, diagnostics);
   return { bindings, diagnostics };
 }

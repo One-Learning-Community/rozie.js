@@ -687,6 +687,12 @@ export const RozieErrorCode = {
   // lowers `$data.x` / `$props.x` to a bare `x`, which the alias shadows, and
   // each resolved the clash differently (all wrong). Rejected instead.
   RFOR_ALIAS_SHADOWS_STATE: 'ROZ161', // error — r-for="open in items" where `open` is a <data> key or a prop; inside the loop `open` and `$data.open` / `$props.open` lower to the same bare name. Rename the alias.
+  // ROZ162 — a plain top-level `let` is NOT reactive state on any target (React keeps it in a ref,
+  // Vue / Svelte / Solid / Lit / Angular in a plain variable or field): writing it never re-renders
+  // the view. It looks like it works on Angular under zone.js, where any in-zone task triggers a
+  // change-detection pass, and silently does not on the other five. Declared once, in core, so all
+  // six targets report the same thing. ROZ163 is the next free code after ROZ162.
+  PLAIN_LET_NOT_REACTIVE: 'ROZ162', // warning — a plain top-level `let` that the <template> reads (directly or through a helper) is written from inside a lifecycle hook, $watch, <listeners> handler or other nested function. A plain script variable is not reactive on any target, so the view does not update when it changes. Declare it in <data> and write $data.x.
 
   // ---- Compile-time correctness errors (Phase 2 Plan 02) — ROZ200..ROZ299 ----
   WRITE_TO_NON_MODEL_PROP: 'ROZ200', // error — SEM-02: $props.foo = … where foo lacks model: true (Phase 2 success criterion 2)
