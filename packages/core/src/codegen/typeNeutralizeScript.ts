@@ -152,25 +152,30 @@ function foldMin(min: number | null, n: number): number {
  * same-named function PARAMETER belonging to a totally unrelated helper)
  * was indistinguishable from a genuine internal call to the exposed verb,
  * polluting the observed minimum arity.
+ *
+ * Returned for EVERY top-level-bound callee name in one pass. This used to be
+ * a per-name function that re-traversed (and re-crawled the scopes of) the
+ * whole script once per exposed verb — 12s of a 119s host build, most of it on
+ * DataTable's script.
  */
-function minScriptCallArity(file: File, fnName: string): number | null {
-  let min: number | null = null;
+function scriptCallArities(file: File): Map<string, number> {
+  const mins = new Map<string, number>();
   traverse(file, {
     CallExpression(path) {
       const callee = path.node.callee;
-      if (t.isIdentifier(callee) && callee.name === fnName) {
-        const binding = path.scope.getBinding(fnName);
-        // Only count this call if `fnName` resolves (in the call's own
-        // scope chain) to a binding registered directly on the Program's
-        // own scope — i.e. the SAME top-level declaration as the exposed
-        // verb, not a shadowing local (function param, nested const, etc.).
-        if (binding && binding.scope === path.scope.getProgramParent()) {
-          min = foldMin(min, path.node.arguments.length);
-        }
+      if (!t.isIdentifier(callee)) return;
+      const name = callee.name;
+      const binding = path.scope.getBinding(name);
+      // Only count this call if `name` resolves (in the call's own scope
+      // chain) to a binding registered directly on the Program's own scope —
+      // i.e. the SAME top-level declaration as the exposed verb, not a
+      // shadowing local (function param, nested const, etc.).
+      if (binding && binding.scope === path.scope.getProgramParent()) {
+        mins.set(name, foldMin(mins.get(name) ?? null, path.node.arguments.length));
       }
     },
   });
-  return min;
+  return mins;
 }
 
 /**
@@ -180,7 +185,7 @@ function minScriptCallArity(file: File, fnName: string): number | null {
  * `@event` bindings + `<listeners>` entries lower to the SAME `Listener`
  * shape, D-20). This Expression is never part of a real `Program` (no
  * `File`/module-level scope exists for it), so `@babel/traverse`'s
- * scope/binding resolution — used by `minScriptCallArity` above — is not
+ * scope/binding resolution — used by `scriptCallArities` above — is not
  * available here. `null` when there is no such call.
  *
  * CR-02 fix (73-REVIEW.md, 73-10 gap-closure): a nested function's own
@@ -292,11 +297,11 @@ function minExpressionCallArity(
  * call does not).
  */
 function minInternalCallArity(
-  file: File,
+  scriptArities: Map<string, number>,
   ir: IRComponent,
   fnName: string,
 ): number | null {
-  let min = minScriptCallArity(file, fnName);
+  let min: number | null = scriptArities.get(fnName) ?? null;
   for (const listener of ir.listeners) {
     const handlerMin = minExpressionCallArity(listener.handler, fnName);
     if (handlerMin !== null) min = foldMin(min, handlerMin);
@@ -321,8 +326,10 @@ function computeOptionalFromIndex(
   const out = new Map<t.Node, number>();
   if (!ir) return out;
   const fnsByName = collectExposedFunctionsByName(ir);
+  if (fnsByName.size === 0) return out;
+  const scriptArities = scriptCallArities(file);
   for (const [name, fn] of fnsByName) {
-    const minArity = minInternalCallArity(file, ir, name);
+    const minArity = minInternalCallArity(scriptArities, ir, name);
     if (minArity !== null && minArity < fn.params.length) {
       out.set(fn, minArity);
     }
