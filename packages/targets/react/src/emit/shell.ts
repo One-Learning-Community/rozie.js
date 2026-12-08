@@ -23,6 +23,7 @@
 import type { EncodedSourceMap } from '@ampproject/remapping';
 import type { BlockMap } from '@rozie/core';
 import MagicString from 'magic-string';
+import { indentCode } from '../../../../core/src/codegen/indentCode.js';
 
 export interface ShellParts {
   componentName: string;
@@ -348,10 +349,7 @@ export function buildShell(parts: ShellParts): BuildShellResult {
 
   // Script body — indented 2 spaces per line.
   if (parts.script.trim().length > 0) {
-    const indented = parts.script
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.script, '  ');
     moduleParts.push(indented);
     moduleParts.push('\n\n');
   }
@@ -360,10 +358,7 @@ export function buildShell(parts: ShellParts): BuildShellResult {
   if (parts.scriptInjections && parts.scriptInjections.length > 0) {
     const inFn = parts.scriptInjections.filter((s) => !s.startsWith('function '));
     for (const inj of inFn) {
-      const indented = inj
-        .split('\n')
-        .map((line) => (line.length > 0 ? '  ' + line : line))
-        .join('\n');
+      const indented = indentCode(inj, '  ');
       moduleParts.push(indented);
       moduleParts.push('\n');
     }
@@ -372,10 +367,7 @@ export function buildShell(parts: ShellParts): BuildShellResult {
 
   // Plan 04-04 — listener-block useEffect / useOutsideClick blocks.
   if (parts.listenerEffects && parts.listenerEffects.trim().length > 0) {
-    const indented = parts.listenerEffects
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.listenerEffects, '  ');
     moduleParts.push(indented);
     moduleParts.push('\n\n');
   }
@@ -387,18 +379,12 @@ export function buildShell(parts: ShellParts): BuildShellResult {
   if (hasExpose && parts.imperativeHandleBlock && parts.imperativeHandleBlock.length > 0) {
     // 260618-ao9 — the handle block is now multi-line (useRef mirror + sync +
     // useImperativeHandle), so indent PER LINE, not just the first line.
-    const indented = parts.imperativeHandleBlock
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.imperativeHandleBlock, '  ');
     moduleParts.push(indented + '\n\n');
   }
 
   // JSX body — wrap in `return ( ... );`.
-  const jsxIndented = parts.jsx
-    .split('\n')
-    .map((line) => (line.length > 0 ? '    ' + line : line))
-    .join('\n');
+  const jsxIndented = indentCode(parts.jsx, '    ');
   moduleParts.push('  return (\n');
   // Phase 36 ($provide) — wrap ONLY the jsxIndented payload in the
   // `<C.Provider value={…}>` subtree(s). The `return (` line above and the
@@ -523,10 +509,7 @@ function buildShellLegacy(parts: ShellParts): BuildShellResult {
   );
 
   if (parts.script.trim().length > 0) {
-    const indented = parts.script
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.script, '  ');
     ms.append(indented);
     ms.append('\n\n');
   }
@@ -534,10 +517,7 @@ function buildShellLegacy(parts: ShellParts): BuildShellResult {
   if (parts.scriptInjections && parts.scriptInjections.length > 0) {
     const inFn = parts.scriptInjections.filter((s) => !s.startsWith('function '));
     for (const inj of inFn) {
-      const indented = inj
-        .split('\n')
-        .map((line) => (line.length > 0 ? '  ' + line : line))
-        .join('\n');
+      const indented = indentCode(inj, '  ');
       ms.append(indented);
       ms.append('\n');
     }
@@ -545,10 +525,7 @@ function buildShellLegacy(parts: ShellParts): BuildShellResult {
   }
 
   if (parts.listenerEffects && parts.listenerEffects.trim().length > 0) {
-    const indented = parts.listenerEffects
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.listenerEffects, '  ');
     ms.append(indented);
     ms.append('\n\n');
   }
@@ -556,17 +533,11 @@ function buildShellLegacy(parts: ShellParts): BuildShellResult {
   // Phase 21 ($expose) — useImperativeHandle before `return (` (legacy mirror).
   if (hasExpose && parts.imperativeHandleBlock && parts.imperativeHandleBlock.length > 0) {
     // 260618-ao9 — multi-line handle block, indent per line (legacy mirror).
-    const indented = parts.imperativeHandleBlock
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.imperativeHandleBlock, '  ');
     ms.append(indented + '\n\n');
   }
 
-  const jsxIndented = parts.jsx
-    .split('\n')
-    .map((line) => (line.length > 0 ? '    ' + line : line))
-    .join('\n');
+  const jsxIndented = indentCode(parts.jsx, '    ');
   ms.append('  return (\n');
   // Phase 36 ($provide) — payload-only Provider wrap (legacy-path mirror).
   ms.append(wrapWithProviders(jsxIndented, parts));
@@ -617,9 +588,7 @@ function withPortalHost(jsxIndented: string, parts: ShellParts): string {
   if (lines.length >= 2 && lines[0]!.trim() === '<>' && lines[lines.length - 1]!.trim() === '</>') {
     return [...lines.slice(0, -1), '      ' + host, lines[lines.length - 1]!].join('\n');
   }
-  const nested = lines
-    .map((line) => (line.length > 0 ? '  ' + line : line))
-    .join('\n');
+  const nested = indentCode(lines.join('\n'), '  ');
   // The root is a JSX element or fragment; anything else would need braces.
   const root = jsxIndented.trimStart().startsWith('<') ? nested : `      {${nested.trim()}}`;
   return '    <>\n' + root + '\n      ' + host + '\n    </>';

@@ -41,6 +41,7 @@ import type {
 } from '../rewrite/collectReactImports.js';
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
 import { renderDepArray } from './renderDepArray.js';
+import { indentCode } from '../../../../core/src/codegen/indentCode.js';
 
 export interface EmitListenerNativeResult {
   code: string;
@@ -132,11 +133,7 @@ function renderOptionsSuffix(opts: Set<string>, kind: 'add' | 'remove'): string 
  * Indent a multi-line block by `n` spaces.
  */
 function indent(text: string, n: number): string {
-  const pad = ' '.repeat(n);
-  return text
-    .split('\n')
-    .map((line) => (line.length > 0 ? pad + line : line))
-    .join('\n');
+  return indentCode(text, ' '.repeat(n));
 }
 
 /**

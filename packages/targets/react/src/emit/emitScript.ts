@@ -70,6 +70,7 @@ import { toPascalCase } from './emitPropsInterface.js';
 import { slotPropFieldNames } from './emitSlotDecl.js';
 import { renderDepArray as renderDepArrayWithIR } from './renderDepArray.js';
 import { propsInterfaceName } from '../../../../core/src/codegen/generatedTypeNames.js';
+import { linesStartingInsideTemplateText } from '../../../../core/src/codegen/indentCode.js';
 
 // CJS interop normalization for @babel/generator default export.
 type GenerateFn = typeof import('@babel/generator').default;
@@ -186,9 +187,13 @@ function genBlockInner(block: t.BlockStatement, indent: string): string {
   const code = genCode(block);
   const inner = code.slice(1, -1).replace(/^\n/, '').replace(/\s+$/, '');
   if (inner === '') return '';
+  // A line that begins inside the TEXT of a multi-line template literal is string content: neither
+  // the dedent nor the indent below may touch it (it changes the string's runtime value).
+  const insideTemplate = linesStartingInsideTemplateText(inner);
   return inner
     .split('\n')
     .map((line, i) => {
+      if (insideTemplate[i] === true) return line;
       // Drop @babel/generator's base 2-space block indent; deeper
       // (nested) indentation is preserved relative to it.
       const dedented = line.startsWith('  ') ? line.slice(2) : line;

@@ -18,6 +18,7 @@
 import type { EncodedSourceMap } from '@ampproject/remapping';
 import type { BlockMap } from '@rozie/core';
 import MagicString from 'magic-string';
+import { indentCode } from '../../../../core/src/codegen/indentCode.js';
 
 export interface SolidShellParts {
   componentName: string;
@@ -337,20 +338,14 @@ export function buildShell(parts: SolidShellParts): BuildShellResult {
 
   // Script body — indented 2 spaces per line.
   if (parts.script.trim().length > 0) {
-    const indented = parts.script
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.script, '  ');
     moduleParts.push(indented);
     moduleParts.push('\n\n');
   }
 
   // Listener createEffect blocks.
   if (parts.listenerEffects && parts.listenerEffects.trim().length > 0) {
-    const indented = parts.listenerEffects
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.listenerEffects, '  ');
     moduleParts.push(indented);
     moduleParts.push('\n\n');
   }
@@ -358,10 +353,7 @@ export function buildShell(parts: SolidShellParts): BuildShellResult {
   // Script injections (debounce/throttle wrappers from listener emitter).
   if (parts.scriptInjections && parts.scriptInjections.length > 0) {
     for (const inj of parts.scriptInjections) {
-      const indented = inj
-        .split('\n')
-        .map((line) => (line.length > 0 ? '  ' + line : line))
-        .join('\n');
+      const indented = indentCode(inj, '  ');
       moduleParts.push(indented);
       moduleParts.push('\n');
     }
@@ -372,10 +364,7 @@ export function buildShell(parts: SolidShellParts): BuildShellResult {
   // longer wraps in a `<>…</>` fragment for a sibling `<style>` element;
   // styles are injected into `document.head` at module top instead (see
   // `styleInjectStatement` splice earlier in this composition path).
-  const jsxIndented = parts.jsx
-    .split('\n')
-    .map((line) => (line.length > 0 ? '    ' + line : line))
-    .join('\n');
+  const jsxIndented = indentCode(parts.jsx, '    ');
   moduleParts.push('  return (\n');
   // Phase 36 ($provide) — payload-only Provider wrap; `return (` and the
   // function close-tail below are left byte-untouched.
@@ -498,29 +487,20 @@ function buildShellLegacy(parts: SolidShellParts): BuildShellResult {
   ms.append('\n');
 
   if (parts.script.trim().length > 0) {
-    const indented = parts.script
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.script, '  ');
     ms.append(indented);
     ms.append('\n\n');
   }
 
   if (parts.listenerEffects && parts.listenerEffects.trim().length > 0) {
-    const indented = parts.listenerEffects
-      .split('\n')
-      .map((line) => (line.length > 0 ? '  ' + line : line))
-      .join('\n');
+    const indented = indentCode(parts.listenerEffects, '  ');
     ms.append(indented);
     ms.append('\n\n');
   }
 
   if (parts.scriptInjections && parts.scriptInjections.length > 0) {
     for (const inj of parts.scriptInjections) {
-      const indented = inj
-        .split('\n')
-        .map((line) => (line.length > 0 ? '  ' + line : line))
-        .join('\n');
+      const indented = indentCode(inj, '  ');
       ms.append(indented);
       ms.append('\n');
     }
@@ -528,10 +508,7 @@ function buildShellLegacy(parts: SolidShellParts): BuildShellResult {
   }
 
   // Item-1-residual closure: no more fragment-wrap for inline `<style>`.
-  const jsxIndented = parts.jsx
-    .split('\n')
-    .map((line) => (line.length > 0 ? '    ' + line : line))
-    .join('\n');
+  const jsxIndented = indentCode(parts.jsx, '    ');
   ms.append('  return (\n');
   // Phase 36 ($provide) — payload-only Provider wrap (legacy-path mirror).
   ms.append(wrapWithProviders(jsxIndented, parts));

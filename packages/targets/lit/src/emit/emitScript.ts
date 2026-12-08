@@ -60,6 +60,7 @@ import { toKebabCase } from './emitDecorator.js';
 import { emitPortals } from './emitPortals.js';
 import { renderLitListenerOverloads } from './litEventMap.js';
 import { functionExpressionAsArrow } from '../../../../core/src/codegen/functionExpressionAsArrow.js';
+import { indentCode } from '../../../../core/src/codegen/indentCode.js';
 
 type GenerateFn = typeof import('@babel/generator').default;
 const generate: GenerateFn =
@@ -1597,11 +1598,7 @@ function classBodyFromStatements(
 }
 
 function indent(text: string, spaces: number): string {
-  const pad = ' '.repeat(spaces);
-  return text
-    .split('\n')
-    .map((line) => (line.length > 0 ? pad + line : line))
-    .join('\n');
+  return indentCode(text, ' '.repeat(spaces));
 }
 
 /**

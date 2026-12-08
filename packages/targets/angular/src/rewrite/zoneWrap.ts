@@ -18,6 +18,7 @@
  * @experimental — shape may change before v1.0
  */
 import * as t from '@babel/types';
+import { indentCode } from '../../../../core/src/codegen/indentCode.js';
 
 /** The injected-NgZone class field every wrapped construct references. */
 export const ZONE_FIELD = '__rozieNgZone';
@@ -108,9 +109,7 @@ export function zoneRunWithArgs<A extends t.Expression | t.SpreadElement | t.Arg
  * and `$watch` assembly sites build strings). `code` is already-generated statements.
  */
 export function wrapOutsideAngularText(code: string): string {
-  const indented = code
-    .split('\n')
-    .map((l) => (l.length > 0 ? `  ${l}` : l))
-    .join('\n');
+  // indentCode leaves the lines inside a multi-line template literal alone (they are string content)
+  const indented = indentCode(code);
   return `this.${ZONE_FIELD}.runOutsideAngular(() => {\n${indented}\n});`;
 }

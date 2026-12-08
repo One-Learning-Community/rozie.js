@@ -23,6 +23,7 @@
  * @experimental — shape may change before v1.0
  */
 
+import { indentCode } from '../../../../core/src/codegen/indentCode.js';
 import type { EncodedSourceMap } from '@ampproject/remapping';
 import type { BlockMap } from '@rozie/core';
 import MagicString from 'magic-string';
@@ -154,10 +155,7 @@ export function buildShell(parts: ShellParts): BuildShellResult {
   const preClassBodyLength = moduleParts.join('').length;
 
   // Indent each line of class body by 2 spaces.
-  const indented = parts.classBody
-    .split('\n')
-    .map((line) => (line.length > 0 ? '  ' + line : line))
-    .join('\n');
+  const indented = indentCode(parts.classBody);
   moduleParts.push(indented);
   moduleParts.push('\n}\n');
 
@@ -234,10 +232,7 @@ function buildShellLegacy(parts: ShellParts): BuildShellResult {
   ms.append('\n');
   ms.append(`export class ${parts.componentName} {\n`);
 
-  const indented = parts.classBody
-    .split('\n')
-    .map((line) => (line.length > 0 ? '  ' + line : line))
-    .join('\n');
+  const indented = indentCode(parts.classBody);
   ms.append(indented);
   ms.append('\n}\n');
 

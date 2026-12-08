@@ -121,6 +121,7 @@ import {
 } from './refineSlotTypes.js';
 import { functionExpressionAsArrow } from '../../../../core/src/codegen/functionExpressionAsArrow.js';
 import { blockHasOwnReturn } from '../../../../core/src/codegen/blockHasOwnReturn.js';
+import { indentCode } from '../../../../core/src/codegen/indentCode.js';
 import { wrapOutsideAngularText } from '../rewrite/zoneWrap.js';
 
 // CJS interop normalization for @babel/generator default export.
@@ -2260,12 +2261,7 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
   }
   if (constructorBodyLines.length > 0) {
     const indented = constructorBodyLines
-      .map((l) =>
-        l
-          .split('\n')
-          .map((line) => (line.length > 0 ? '  ' + line : line))
-          .join('\n'),
-      )
+      .map((l) => indentCode(l))
       .join('\n');
     classBodyParts.push(`constructor() {\n${indented}\n}`);
   }
@@ -2276,34 +2272,19 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
   // precedent (no `implements AfterViewInit` clause either).
   if (lifecycleAfterContentInitLines.length > 0) {
     const indented = lifecycleAfterContentInitLines
-      .map((l) =>
-        l
-          .split('\n')
-          .map((line) => (line.length > 0 ? '  ' + line : line))
-          .join('\n'),
-      )
+      .map((l) => indentCode(l))
       .join('\n');
     classBodyParts.push(`ngAfterContentInit() {\n${indented}\n}`);
   }
   if (lifecycleAfterViewInitLines.length > 0) {
     const indented = lifecycleAfterViewInitLines
-      .map((l) =>
-        l
-          .split('\n')
-          .map((line) => (line.length > 0 ? '  ' + line : line))
-          .join('\n'),
-      )
+      .map((l) => indentCode(l))
       .join('\n');
     classBodyParts.push(`ngAfterViewInit() {\n${indented}\n}`);
   }
   if (lifecycleAfterViewCheckedLines.length > 0) {
     const indented = lifecycleAfterViewCheckedLines
-      .map((l) =>
-        l
-          .split('\n')
-          .map((line) => (line.length > 0 ? '  ' + line : line))
-          .join('\n'),
-      )
+      .map((l) => indentCode(l))
       .join('\n');
     classBodyParts.push(`ngAfterViewChecked() {\n${indented}\n}`);
   }

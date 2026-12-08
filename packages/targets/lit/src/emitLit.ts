@@ -60,6 +60,7 @@ import {
   RuntimeLitImportCollector,
 } from './rewrite/collectLitImports.js';
 import { LIT_KEYED_IMPORT, LIT_REF_IMPORT, LIT_REPEAT_IMPORT, LIT_STYLE_MAP_IMPORT, LIT_UNSAFE_HTML_IMPORT } from '../../../core/src/codegen/targetModuleImports.js';
+import { indentCode } from '../../../core/src/codegen/indentCode.js';
 
 export interface EmitLitOptions {
   filename?: string;
@@ -987,11 +988,7 @@ function composeClassBody(parts: ComposeClassBodyParts): string {
 }
 
 function indent(text: string, spaces: number): string {
-  const pad = ' '.repeat(spaces);
-  return text
-    .split('\n')
-    .map((line) => (line.length > 0 ? pad + line : line))
-    .join('\n');
+  return indentCode(text, ' '.repeat(spaces));
 }
 
 function buildComponentImportsBlock(
