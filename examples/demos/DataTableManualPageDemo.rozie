@@ -74,6 +74,8 @@
   pageChangeCountC: 0,
   lastActiveC: '',
   activeChangeCountC: 0,
+  // D-12: a server total of zero (rowCount 0).
+  zeroRowCountC: false,
   getActiveC: '',
   lastActivateC: '',
 
@@ -86,6 +88,12 @@
   lastActiveD: '',
   rangeChangeCountD: 0,
   lastRangeD: '',
+
+  // ── #late-grid (D-12 ruling) — client pagination with a saved page and no rows until "load" ──
+  rowsE: [],
+  pageE: { pageIndex: 2, pageSize: 10 },
+  pageChangeCountE: 0,
+  lastPageE: '',
 }
 </data>
 
@@ -162,6 +170,7 @@ const onActiveC = (payload: any): void => {
   $data.activeChangeCountC = $data.activeChangeCountC + 1
   $data.lastActiveC = cellText(payload)
 }
+const setZeroRowCountC = (): void => { $data.zeroRowCountC = true }
 const onActivateC = (payload: any): void => { $data.lastActivateC = payload ? String(payload.index) : '' }
 const callGetActiveC = (): void => {
   const api = $refs.gridC
@@ -197,6 +206,14 @@ const onRangeD = (payload: any): void => {
   $data.rangeChangeCountD = $data.rangeChangeCountD + 1
   $data.lastRangeD = rangeText(payload)
 }
+// ── #late-grid ──
+const onPageE = (payload: { pageIndex: number; pageSize: number }): void => {
+  $data.pageChangeCountE = $data.pageChangeCountE + 1
+  $data.lastPageE = payload ? payload.pageIndex + '/' + payload.pageSize : ''
+}
+const loadE = (): void => { $data.rowsE = $data.rowsD.slice() }
+const loadShortE = (): void => { $data.rowsE = $data.rowsD.slice(0, 15) }
+
 const callSetPage999D = (): void => {
   const api = $refs.gridD
   if (api && api.setPage) api.setPage(999)
@@ -250,6 +267,7 @@ const callSetPage999D = (): void => {
     <button type="button" data-testid="c-toggle-rowcount" @click="toggleRowCountC">toggle rowCount</button>
     <button type="button" data-testid="c-toggle-defer" @click="toggleDeferC">toggle deferred feed</button>
     <button type="button" data-testid="c-deliver" @click="deliverC">deliver</button>
+    <button type="button" data-testid="c-rowcount-zero" @click="setZeroRowCountC">rowCount 0</button>
   </div>
   <div class="controls">
     <span class="label">rowCount:</span>
@@ -271,7 +289,7 @@ const callSetPage999D = (): void => {
       interactionMode="grid"
       :data="$data.rowsC"
       :manual="true"
-      :rowCount="$data.useRowCountC ? 95 : null"
+      :rowCount="$data.zeroRowCountC ? 0 : ($data.useRowCountC ? 95 : null)"
       r-model:pagination="$data.pageC"
       @page-change="onPageC($event)"
       @active-cell-change="onActiveC($event)"
@@ -309,6 +327,20 @@ const callSetPage999D = (): void => {
     >
       <Column field="name" header="Name" />
       <Column field="qty" header="Qty" :sortable="true" />
+    </DataTable>
+  </div>
+
+  <div class="controls">
+    <button type="button" data-testid="e-load" @click="loadE">load 95 rows</button>
+    <button type="button" data-testid="e-load-short" @click="loadShortE">load 15 rows</button>
+    <span class="label">page-change:</span>
+    <span class="readout" data-testid="e-page-count">{{ $data.pageChangeCountE }}</span>
+    <span class="readout" data-testid="e-last-page">{{ $data.lastPageE }}</span>
+  </div>
+  <div data-testid="late-grid">
+    <h4>client pagination, saved page 3, rows load later</h4>
+    <DataTable :data="$data.rowsE" r-model:pagination="$data.pageE" @page-change="onPageE($event)">
+      <Column field="name" header="Name" />
     </DataTable>
   </div>
 </div>

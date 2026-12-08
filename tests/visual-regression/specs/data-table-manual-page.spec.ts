@@ -505,3 +505,54 @@ for (const target of TARGETS) {
     expect(await status(page, 'client-grid')).toBe('Page 1 of 10');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+// D-12 (fix round 1 ruling).
+//   • `manual` with a server total of zero (`rowCount` 0) on page 3 returns to page 1.
+//   • Client pagination with a saved `pagination: {pageIndex: 2}` and `data = []` until a fetch
+//     resolves: the empty data must not clamp the page or fire page-change. When the rows arrive
+//     the saved page applies; it is clamped then only if it is still past the last page.
+// ═══════════════════════════════════════════════════════════════════════════════════
+const lateFirstCell = async (page: Page): Promise<string> =>
+  ((await page.getByTestId('late-grid').locator('tbody tr.rdt-tr td').first().textContent()) || '').trim();
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: D-12 manual: rowCount 0 returns to the first page`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await toServerPage3(page);
+    await page.getByTestId('c-rowcount-zero').click();
+    await expect.poll(() => status(page, 'manual-grid'), { timeout: 15_000 }).toBe('Page 1 of 1');
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: D-12 client: a saved page survives data = [] and applies when rows arrive`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await settleFrames(page);
+    await settleFrames(page);
+    expect(await readout(page, 'e-page-count')).toBe('0');
+    await page.getByTestId('e-load').click();
+    await expect.poll(() => status(page, 'late-grid'), { timeout: 15_000 }).toBe('Page 3 of 10');
+    await expect.poll(() => lateFirstCell(page), { timeout: 15_000 }).toBe('Item 21');
+    await settleFrames(page);
+    expect(await readout(page, 'e-page-count')).toBe('0');
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: D-12 client: a saved page past the loaded rows clamps once they arrive`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await settleFrames(page);
+    expect(await readout(page, 'e-page-count')).toBe('0');
+    await page.getByTestId('e-load-short').click();
+    await expect.poll(() => status(page, 'late-grid'), { timeout: 15_000 }).toBe('Page 2 of 2');
+    await expect.poll(() => readout(page, 'e-last-page'), { timeout: 15_000 }).toBe('1/10');
+    await expect.poll(() => lateFirstCell(page), { timeout: 15_000 }).toBe('Item 11');
+  });
+}

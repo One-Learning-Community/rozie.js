@@ -511,3 +511,20 @@ for (const target of TARGETS) {
     await expect(status).toHaveText('Page 3 of 3');
   });
 }
+
+// D-09 (fix round 1): without getRowId the table-core row ids are indices, which collide with the
+// data ids [5,3,1,4,2]. toggleRowExpanded(1) must open the record whose data id is 1 (index 2),
+// not index 1 (data id 3).
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-roundout expand [${target}]: D-09 toggleRowExpanded addresses the data id when ids collide`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableExpand&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const table = mount.getByTestId('collide-table');
+    await expect(table.locator('tbody tr').first()).toBeVisible({ timeout: 15_000 });
+    await mount.getByTestId('toggle-collide-1').click();
+    await expect(table.getByTestId('collide-detail')).toHaveCount(1, { timeout: 10_000 });
+    await expect(table.getByTestId('collide-detail')).toHaveText('Detail 1');
+  });
+}

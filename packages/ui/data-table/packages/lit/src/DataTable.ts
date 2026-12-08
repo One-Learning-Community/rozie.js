@@ -1786,11 +1786,16 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       const pgState = this.table.atoms.pagination.get();
       const o = this.table.options;
       const totalUnknown = o.manualPagination && o.rowCount == null && o.pageCount == null;
-      //   • D-12: zero pages (empty data, or `rowCount` 0) is page 1 of nothing — return to the first
-      //     page rather than leave the index stranded ("Page 3 of 1", Previous enabled).
+      //   • D-12: under `manual`, a server total of zero (`rowCount` 0 / `pageCount` 0) is page 1 of
+      //     nothing — return to the first page rather than leave the index stranded ("Page 3 of 1",
+      //     Previous enabled).
+      //   • Client pagination with no rows yet is NOT clamped: a saved / controlled page (say
+      //     `pageIndex: 2`) bound before a fetch resolves must survive the empty `data` and apply once
+      //     the rows arrive — clamped then only if it is still past the last page.
       const pc = totalUnknown ? -1 : this.table.getPageCount();
+      const clientEmpty = !o.manualPagination && pc === 0;
       const lastPage = pc > 0 ? pc - 1 : 0;
-      if (pc >= 0 && pgState.pageIndex > lastPage) {
+      if (pc >= 0 && !clientEmpty && pgState.pageIndex > lastPage) {
         this.writePaginationSoon({
           pageIndex: lastPage,
           pageSize: pgState.pageSize
