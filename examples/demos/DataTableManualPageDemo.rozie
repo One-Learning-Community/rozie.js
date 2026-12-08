@@ -92,6 +92,7 @@
   // ── #late-grid (D-12 ruling) — client pagination with a saved page and no rows until "load" ──
   rowsE: [],
   pageE: { pageIndex: 2, pageSize: 10 },
+  filterE: '',
   pageChangeCountE: 0,
   lastPageE: '',
 }
@@ -213,6 +214,13 @@ const onPageE = (payload: { pageIndex: number; pageSize: number }): void => {
 }
 const loadE = (): void => { $data.rowsE = $data.rowsD.slice() }
 const loadShortE = (): void => { $data.rowsE = $data.rowsD.slice(0, 15) }
+// Restore a saved view in one update: a filter that matches nothing AND a page. The page set in
+// the same update wins over the filter's page reset (S-7), so only the overflow clamp can bring
+// the table back from page 4 of nothing.
+const filterNoneE = (): void => {
+  $data.filterE = 'no such row'
+  $data.pageE = { pageIndex: 3, pageSize: 10 }
+}
 
 const callSetPage999D = (): void => {
   const api = $refs.gridD
@@ -333,13 +341,14 @@ const callSetPage999D = (): void => {
   <div class="controls">
     <button type="button" data-testid="e-load" @click="loadE">load 95 rows</button>
     <button type="button" data-testid="e-load-short" @click="loadShortE">load 15 rows</button>
+    <button type="button" data-testid="e-filter-none" @click="filterNoneE">filter to nothing on page 4</button>
     <span class="label">page-change:</span>
     <span class="readout" data-testid="e-page-count">{{ $data.pageChangeCountE }}</span>
     <span class="readout" data-testid="e-last-page">{{ $data.lastPageE }}</span>
   </div>
   <div data-testid="late-grid">
     <h4>client pagination, saved page 3, rows load later</h4>
-    <DataTable :data="$data.rowsE" r-model:pagination="$data.pageE" @page-change="onPageE($event)">
+    <DataTable :data="$data.rowsE" r-model:pagination="$data.pageE" r-model:globalFilter="$data.filterE" @page-change="onPageE($event)">
       <Column field="name" header="Name" />
     </DataTable>
   </div>

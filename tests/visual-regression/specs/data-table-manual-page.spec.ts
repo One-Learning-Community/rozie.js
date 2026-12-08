@@ -556,3 +556,19 @@ for (const target of TARGETS) {
     await expect.poll(() => lateFirstCell(page), { timeout: 15_000 }).toBe('Item 11');
   });
 }
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: D-12 client: a filter that matches nothing does not strand the page`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await page.getByTestId('e-load').click();
+    await expect.poll(() => status(page, 'late-grid'), { timeout: 15_000 }).toBe('Page 3 of 10');
+    // Filter to zero matches and set page 4 in the same update: the page set by the consumer wins
+    // over the filter's own page reset, so only the overflow clamp can return it to the first page.
+    // The source data is not empty, so the "saved page survives data = []" rule does not apply.
+    await page.getByTestId('e-filter-none').click();
+    await expect.poll(async () => await bodyRowCount(page, 'late-grid'), { timeout: 15_000 }).toBe(0);
+    await expect.poll(() => readout(page, 'e-last-page'), { timeout: 15_000 }).toBe('0/10');
+  });
+}

@@ -9326,9 +9326,12 @@ onMount(() => {
     //     Previous enabled).
     //   • Client pagination with no rows yet is NOT clamped: a saved / controlled page (say
     //     `pageIndex: 2`) bound before a fetch resolves must survive the empty `data` and apply once
-    //     the rows arrive — clamped then only if it is still past the last page.
+    //     the rows arrive — clamped then only if it is still past the last page. "No rows yet" is
+    //     the fed SOURCE data being empty, not a page count of zero: a filter that matches nothing
+    //     leaves zero pages too, and a page set in the same update (which wins over the filter's
+    //     page reset) must still be pulled back to the first page.
     const pc = totalUnknown ? -1 : table.getPageCount();
-    const clientEmpty = !o.manualPagination && pc === 0;
+    const clientEmpty = !o.manualPagination && !(o.data && o.data.length);
     const lastPage = pc > 0 ? pc - 1 : 0;
     if (pc >= 0 && !clientEmpty && pgState.pageIndex > lastPage) {
       writePaginationSoon({
