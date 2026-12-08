@@ -972,7 +972,8 @@ for (const target of TARGETS) {
     // that is the table's data on Svelte, and the cut must agree with it.
     const qtyCell = page.getByTestId('grid-table').locator('[data-grid-cell][data-row="1"][data-col-index="1"]');
     const shown = ((await qtyCell.textContent()) ?? '').trim();
-    expect(['11', '99']).toContain(shown);
+    // Svelte 5 lets a component assign an unbound one-way prop, so only Svelte shows the 99.
+    expect(shown).toBe(target === 'svelte' ? '99' : '11');
     await stubClipboard(page, 'deferred');
     await focusBodyCellStable(page, 1, 1);
     await page.keyboard.press('Control+x');
@@ -1015,5 +1016,73 @@ for (const target of TARGETS) {
     await mount.getByTestId('refresh-records').click();
     await expect(mount.getByTestId('commit-count')).toHaveText('0');
     expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, 11, 12, 13, 14]);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Deferred Cut — coverage added after the cut path was reviewed fit to ship: a cut record that
+// leaves the view before the write settles, the one-pending-cut latch after a REJECTED write,
+// and undo of a deferred cut.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: cut records filtered out before the cut settles are still cleared`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await cutBetaGammaQtyDeferred(page);
+    // 'Oslo' keeps rows 0 and 4 only: Beta and Gamma leave the view.
+    await mount.getByTestId('global-filter').fill('Oslo');
+    await expect.poll(async () => mount.getByTestId('grid-table').locator('tbody tr').count(), { timeout: 10_000 }).toBe(2);
+    await settleClipboard(page);
+    await expect.poll(async () => readoutText(page, 'commit-count'), { timeout: 10_000 }).toBe('2');
+    expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, null, null, 13, 14]);
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: cut records paged away before the cut settles are still cleared`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await cutBetaGammaQtyDeferred(page);
+    // Two rows per page: Gamma (row 2) is no longer on the page.
+    await mount.getByTestId('rows-per-page-2').click();
+    await expect.poll(async () => mount.getByTestId('grid-table').locator('tbody tr').count(), { timeout: 10_000 }).toBe(2);
+    await settleClipboard(page);
+    await expect.poll(async () => readoutText(page, 'commit-count'), { timeout: 10_000 }).toBe('2');
+    expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, null, null, 13, 14]);
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: a cut after a rejected clipboard write works`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await stubClipboard(page, 'reject');
+    await focusBodyCellStable(page, 1, 1);
+    await page.keyboard.press('Control+x');
+    await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(1);
+    // The rejected cut is no longer pending: the next cut writes and clears.
+    await stubClipboard(page, 'store');
+    await focusBodyCellStable(page, 2, 1);
+    await page.keyboard.press('Control+x');
+    await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(1);
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
+      .toBe(JSON.stringify([10, 11, null, 13, 14]));
+    expect(await clipStored(page)).toBe('12');
+    expect(await readoutText(page, 'commit-count')).toBe('1');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: undo after a deferred cut restores exactly the cut cells in one step`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await mount.getByTestId('toggle-undoable').click();
+    await expect(mount.getByTestId('undoable-state')).toHaveText('on');
+    await cutBetaGammaQtyDeferred(page);
+    // An edit in the gap: it is its own undo step and must survive undoing the cut.
+    await focusBodyCellStable(page, 4, 0);
+    await page.keyboard.type('Z');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await modelRows(page))[4]?.label, { timeout: 10_000 }).toBe('Z');
+    await settleClipboard(page);
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
+      .toBe(JSON.stringify([10, null, null, 13, 14]));
+    await focusBodyCellStable(page, 0, 3);
+    await page.keyboard.press('Control+z');
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
+      .toBe(JSON.stringify([10, 11, 12, 13, 14]));
+    const rows = await modelRows(page);
+    expect(rows.map((r) => r.label)).toEqual(['a"x\ty\nz', 'Beta', 'Gamma', 'Delta', 'Z']);
+    expect(rows.map((r) => r.cost)).toEqual([20, 21, 22, 23, 24]);
   });
 }

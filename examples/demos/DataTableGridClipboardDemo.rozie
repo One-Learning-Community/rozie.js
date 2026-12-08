@@ -81,6 +81,9 @@
   throwOnCommit: false,
   // G-15: switch the table to interactionMode="table" (the cut() verb is grid-only).
   tableMode: false,
+  // Undo after a deferred Cut: turns on `undoable`. OFF by default so the other cases record
+  // no history.
+  undoable: false,
 }
 </data>
 
@@ -104,6 +107,11 @@ const onCellEditCommit = (payload: { rowId: unknown; columnId: string; oldValue:
 // G-15: switch between grid and table interaction modes.
 const toggleTableMode = (): void => {
   $data.tableMode = !$data.tableMode
+}
+
+// Turn on `undoable` (the undo-after-a-deferred-cut case).
+const toggleUndoable = (): void => {
+  $data.undoable = !$data.undoable
 }
 
 // A-08: the opt-in throwing commit listener toggle.
@@ -171,6 +179,8 @@ const callCut = (): void => {
     <span class="readout" data-testid="throw-commit-state">{{ $data.throwOnCommit ? 'on' : 'off' }}</span>
     <button type="button" data-testid="toggle-table-mode" @click="toggleTableMode">toggle table mode</button>
     <span class="readout" data-testid="mode-state">{{ $data.tableMode ? 'table' : 'grid' }}</span>
+    <button type="button" data-testid="toggle-undoable" @click="toggleUndoable">toggle undoable</button>
+    <span class="readout" data-testid="undoable-state">{{ $data.undoable ? 'on' : 'off' }}</span>
     <input
       class="gf"
       type="text"
@@ -196,6 +206,7 @@ const callCut = (): void => {
     <DataTable
       ref="dt"
       :interactionMode="$data.tableMode ? 'table' : 'grid'"
+      :undoable="$data.undoable"
       r-model:data="$data.rows"
       r-model:sorting="$data.sorting"
       r-model:globalFilter="$data.globalFilter"
