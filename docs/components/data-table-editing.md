@@ -26,11 +26,11 @@ A printable keypress also opens the editor, but what it does with the typed char
 
 Committing an editor you did not change (a bare `Enter`, `Tab` or click-away) writes nothing: the cell keeps its value exactly as stored, even when the editor would have shown it as text.
 
-**Built-in editor types** (the `editor` Column prop): `'text'` (default `<input type="text">`), `'number'`, `'select'` (populate `editorOptions` with `[{ value, label }]`), `'checkbox'`, `'date'` (a native `<input type="date">` committing an ISO `YYYY-MM-DD` string), and `'custom'` (no built-in editor — the `#editor` slot drives it).
+**Built-in editor types** (the `editor` Column prop): `'text'` (default `<input type="text">`), `'number'` (also a text input, with no spinner and no `inputmode`: it accepts `-5`, `.5` and `1e3` and cancels on text that is not a number, such as `1,5`), `'select'` (populate `editorOptions` with `[{ value, label }]`), `'checkbox'`, `'date'` (a native `<input type="date">` committing an ISO `YYYY-MM-DD` string), and `'custom'` (no built-in editor — the `#editor` slot drives it).
 
 **Validation.** The `validate` Column prop runs synchronously on commit: return `true` (or nothing) to accept, or a string to reject (any other value, such as `false`, rejects with a generic message) — the editor stays open and the message is announced via an aria-live region, and `cell-edit-commit` does **not** fire. Validators are defensively wrapped (a thrown error coerces to a generic message).
 
-**Full-row edit.** `Shift+F2` on a row (or the [`editRow(rowIndex)`](/components/data-table-api#imperative-handle) verb) opens every editable cell in the row at once; `Tab`/`Shift+Tab` move between editors. `Enter` commits the whole row in one `r-model:data` write + one `row-edit-commit` (validated together — one failure blocks the commit); `Escape` reverts the row as a unit. Like every other pointer/keyboard edit-entry path, `Shift+F2` is gated on `interactionMode="grid"`; the imperative `editRow` verb is not.
+**Full-row edit.** `Shift+F2` on a row (or the [`editRow(rowIndex)`](/components/data-table-api#imperative-handle) verb) opens every editable cell in the row at once; `Tab`/`Shift+Tab` move between editors. `Enter` commits the whole row in one `r-model:data` write + one `row-edit-commit` (validated together — one failure blocks the commit); `Escape` reverts the row as a unit. Clicking outside the row commits it, the same as `Enter`. Like every other pointer/keyboard edit-entry path, `Shift+F2` is gated on `interactionMode="grid"`; the imperative `editRow` verb is not.
 
 **The `#editor` scoped slot** (scope `{ columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize }`) replaces the built-in editor for a column — dispatch by `columnId`. `commit(newValue)` validates + commits (firing `cell-edit-commit`); `cancel()` closes without saving; `autofocus` tells the editor whether the host wants it to take initial focus — drive your input's focus from it.
 
@@ -73,6 +73,7 @@ commit funnel coerces by the column's `editor` type:
 | `text` (and the `r-else` fallback) | `''` |
 | `select` | `''`. A value that matches an option is written as that option's own `value`, so a numeric option stays a number. A select editor whose cell value is not among the options shows the first option, and committing writes that option; a value outside the options that arrives without the editor (a paste) is left to your validator |
 | `checkbox` | `false` |
+| `date` | `''`. The value is written as it arrives, so a paste writes its text unchanged; check the format in your validator if you need to |
 | `custom` | whatever your `#editor` fill passes to `commit(...)`; nothing is coerced |
 
 A `checkbox` column coerces on the way in as well, because paste, `Cut` and `Delete` over a

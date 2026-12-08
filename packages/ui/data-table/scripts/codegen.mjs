@@ -77,7 +77,7 @@ import { typedSurfaceBarrelLines } from '../../typed-surface-barrel.mjs';
 import { buildCustomElementsManifest } from './cem.mjs';
 import { eventManifest } from './event-manifest.mjs';
 import { handleManifest } from './handle-manifest.mjs';
-import { derivePeerLabel, renderReadme, validateDocsPropsTable } from './readme.mjs';
+import { countThemeTokens, derivePeerLabel, patchFamilyReadme, renderReadme, validateDocsPropsTable } from './readme.mjs';
 import { buildWebTypes } from './web-types.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..'); // packages/ui/data-table
@@ -496,6 +496,15 @@ function main() {
 
   // F-01: fail fast if the duplicated :host wiring and base.css disagree.
   assertHostWiringMatchesBaseCss();
+
+  // P-2: the family README's surface counts and token count are generated from the IR + base.css.
+  {
+    const famReadme = resolve(ROOT, 'README.md');
+    const before = readFileSync(famReadme, 'utf8');
+    const tokens = countThemeTokens(readFileSync(resolve(ROOT, 'src', 'themes', 'base.css'), 'utf8'));
+    const after = patchFamilyReadme(before, ir, tokens);
+    if (after !== before) writeFileSync(famReadme, after);
+  }
 
   // (3)(4)(5)(6) per-target emit + req-1 check + vendor themes + README + LICENSE.
   for (const [target, cfg] of Object.entries(TARGETS)) {

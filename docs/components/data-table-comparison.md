@@ -50,7 +50,7 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | Expandable rows / master-detail | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ `expandable` + `#detail` / `getSubRows` |
 | Grouping + aggregation | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ `grouping` + `aggregationFn` |
 | Faceted filtering | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ headless `#filter` + drop-ins |
-| Inline editing (cell + full-row) | ⚠️ assemble | ⚠️ (PrimeVue ✅) | ⚠️ assemble | ⚠️ assemble | ✅ (AG) | ❌ | ✅ four built-in editors + custom slot + validation |
+| Inline editing (cell + full-row) | ⚠️ assemble | ⚠️ (PrimeVue ✅) | ⚠️ assemble | ⚠️ assemble | ✅ (AG) | ❌ | ✅ five built-in editors + custom slot + validation |
 | Cell range selection + clipboard (grid mode) | ❌ | ❌ | ❌ | ❌ | ✅ (AG) | ❌ | ✅ `Shift+Arrow` / `Shift+Click` + `Ctrl+C` / `Ctrl+X` / `Ctrl+V` (range-tiling paste) + `Ctrl/Cmd+Enter` range fill from any editor |
 | CSV / Excel **file** export | ❌ | ⚠️ (PrimeVue `exportCSV` ✅) | ❌ | ❌ | ✅ (AG: CSV community, Excel enterprise) | ❌ | ⚠️ clipboard TSV only — no file download |
 | APG grid keyboard navigation (`role="grid"`) | ❌ | ⚠️ (PrimeVue) | ❌ | ❌ | ✅ (AG) | ❌ | ✅ `interactionMode="grid"` |

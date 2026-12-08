@@ -36,7 +36,7 @@ Mark the table `expandable`, then forward the slot scope to the drop-in — or f
 
 ## Per-framework code
 
-The per-target wiring is the [expandable rows snippet](/components/data-table-usage#expandable-rows-detail-slot-nested-sub-rows) and the [drop-in group bar + detail panel snippet](/components/data-table-usage#drop-in-group-bar-detail-panel-groupbar-detail) on the usage page.
+The per-target wiring is the [expandable rows snippet](/components/data-table-usage#expandable-rows-nested-sub-rows-getsubrows), the [detail panel snippet](/components/data-table-usage#expandable-rows-a-detail-panel-detail) and the [drop-in group bar + detail panel snippet](/components/data-table-usage#drop-in-group-bar-detail-panel-groupbar-detail) on the usage page.
 
 ## See also
 

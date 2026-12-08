@@ -35,6 +35,7 @@
 
 import { litEventName } from '../../lit-event-name.mjs';
 import { printTSType } from '@rozie/core';
+import { slotIdentity } from './web-types.mjs';
 
 const SCHEMA_VERSION = '2.1.0';
 
@@ -171,12 +172,21 @@ export function buildCustomElementsManifest({
   }
 
   // Slots (real light-DOM <slot>s the emitter renders): default '' + named.
-  const slots = ir.slots.map((s) => ({
-    name: s.name === '' ? '' : s.name,
-    ...(s.params?.length
-      ? { description: `Scoped slot — props: ${s.params.map((p) => p.name).join(', ')}.` }
-      : {}),
-  }));
+  // One entry per slot identity (P-19): the template repeats a slot per structural branch, and a
+  // per-column family is listed by family name (`cell-<id>`), not as a second nameless slot.
+  const slots = [];
+  const seen = new Set();
+  for (const s of ir.slots) {
+    const name = slotIdentity(s);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    slots.push({
+      name,
+      ...(s.params?.length
+        ? { description: `Scoped slot — props: ${s.params.map((p) => p.name).join(', ')}.` }
+        : {}),
+    });
+  }
 
   const declRef = { name: componentName, module: modulePath };
 

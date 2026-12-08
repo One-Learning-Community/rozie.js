@@ -1170,15 +1170,11 @@
               "description": "Scoped slot — props: checked, indeterminate, toggle."
             },
             {
-              "name": "",
+              "name": "colHeader-<id>",
               "description": "Scoped slot — props: columnId, column, label."
             },
             {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, label."
-            },
-            {
-              "name": "",
+              "name": "filter-<id>",
               "description": "Scoped slot — props: columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels."
             },
             {
@@ -1190,55 +1186,12 @@
               "description": "Scoped slot — props: row, checked, toggle."
             },
             {
-              "name": "",
+              "name": "cell-<id>",
               "description": "Scoped slot — props: columnId, column, row, value."
             },
             {
-              "name": "",
+              "name": "editor-<id>",
               "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, row, value."
-            },
-            {
-              "name": "detail",
-              "description": "Scoped slot — props: row."
-            },
-            {
-              "name": "empty"
-            },
-            {
-              "name": "selectAll",
-              "description": "Scoped slot — props: checked, indeterminate, toggle."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, label."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, label."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels."
-            },
-            {
-              "name": "selectCell",
-              "description": "Scoped slot — props: row, checked, toggle."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, row, value."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, row, value."
             },
             {
               "name": "detail",

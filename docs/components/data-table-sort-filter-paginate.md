@@ -79,6 +79,8 @@ Things to know:
 
 `r-model:pagination` is `{ pageIndex, pageSize }` (default `{ pageIndex: 0, pageSize: 10 }`); it feeds the built-in prev/next + page-size chrome and surfaces through `page-change`. Drive it with the `setPage(index)` / `setPageSize(size)` handle verbs.
 
+A `pageIndex` past the last page is pulled back to the last page. With client pagination this waits until `data` has rows, so a saved page bound before your fetch resolves survives the empty table and applies once the rows arrive. Under `manual`, a server total of zero returns to the first page.
+
 The rows-per-page select offers `pageSizeOptions` (default `[10, 25, 50, 100]`); if the current page size is not in the list it is added, and the list is shown in ascending order. `disablePager` hides the pager controls but keeps pagination, so the body still shows one page of `pageSize` rows — set a `pageSize` at least as large as the data to show every row.
 
 The toolbar above the table holds the search box and the Columns menu. `disableToolbar` hides the whole toolbar (the `globalFilter` model still filters); `disableColumnMenu` hides the Columns menu and each header's ⋯ options menu but keeps the search box. Per column, `disableResize`, `disableHiding` and `disablePinning` remove that column's resize handle, its Columns-menu entry and Hide action, and its Pin actions — see [Columns](/components/data-table-columns). These options hide built-in UI only: the models and the `toggleColumnVisibility()` / `pinColumn()` handle verbs still work.

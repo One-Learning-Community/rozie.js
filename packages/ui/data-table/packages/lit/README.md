@@ -59,8 +59,8 @@ const rows = [
 render(html`
   <rozie-data-table
     .data=${rows}
-    selectionmode="multiple"
-    stickyheader
+    selection-mode="multiple"
+    sticky-header
     .cell=${({ columnId, value }) =>
       columnId === 'status' ? html`<span class="badge">${value}</span>` : value}
   >
@@ -86,8 +86,8 @@ const rows = Array.from({ length: 10_000 }, (_, i) => ({
 
 
 // HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS custom
-// property (there is no height prop). `estimaterowheight` tunes the seed:
-//   <rozie-data-table .data=${rows} virtual estimaterowheight="48"
+// property (there is no height prop). `estimate-row-height` tunes the seed:
+//   <rozie-data-table .data=${rows} virtual estimate-row-height="48"
 //     style="--rozie-data-table-max-height: 400px"> … </rozie-data-table>
 ```
 
@@ -96,11 +96,13 @@ const rows = Array.from({ length: 10_000 }, (_, i) => ({
 ```ts
 import { html, render } from 'lit';
 import '@rozie-ui/data-table-lit';
+import type { DataTable } from '@rozie-ui/data-table-lit';
 
-// The component OWNS edit state — set the `data` property + listen for commits.
+// Setting the `data` property makes `data` controlled on Lit: the table reports each edit with
+// `data-change` and shows it once you write `e.detail` back to the element.
 let rows = [
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ];
 const statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -111,9 +113,9 @@ const validateQty = (value: unknown) => Number(value) >= 0 || 'must be >= 0';
 
 render(html`
   <rozie-data-table
-    interactionmode="grid"
+    interaction-mode="grid"
     .data=${rows}
-    @data-change=${(e: CustomEvent) => { rows = e.detail; }}
+    @data-change=${(e: CustomEvent) => { rows = e.detail; (e.currentTarget as DataTable).data = rows; }}
     @cell-edit-commit=${(e: CustomEvent) => console.log('cell commit', e.detail)}
     @row-edit-commit=${(e: CustomEvent) => console.log('row commit', e.detail)}
     .editor=${({ columnId, value, commit, cancel }) =>
@@ -134,7 +136,7 @@ render(html`
 `, document.body);
 ```
 
-### Expandable rows (`#detail` slot + nested sub-rows)
+### Expandable rows: nested sub-rows (`getSubRows`)
 
 ```ts
 import { html, render } from 'lit';
@@ -148,18 +150,44 @@ const rows = [
     { id: 2, name: 'Sales', headcount: 8 },
   ];
 
-// expandable opts in; listen for `expand-change`; getSubRows yields depth-indented nested
-// rows; the #detail scoped slot is the `.detail` property (a function returning a template).
+// expandable opts in; getSubRows yields depth-indented nested rows. `expanded-change` reports
+// the open set (unbound, the table keeps it itself).
 render(html`
   <rozie-data-table
     .data=${rows}
     expandable
     .getSubRows=${(row: { children?: unknown[] }) => row.children}
-    .detail=${({ row }) => html`<aside class="detail">More about ${row.name}</aside>`}
-    @expand-change=${(e: CustomEvent) => console.log('expanded', e.detail)}
+    @expanded-change=${(e: CustomEvent) => console.log('expanded', e.detail)}
   >
     <rozie-column field="name" header="Name"></rozie-column>
     <rozie-column field="headcount" header="Headcount"></rozie-column>
+  </rozie-data-table>
+`, document.body);
+```
+
+### Expandable rows: a detail panel (`#detail`)
+
+```ts
+import { html, render } from 'lit';
+import '@rozie-ui/data-table-lit';
+
+const rows = [
+    { id: 1, name: 'Ada Lovelace',   email: 'ada@analytical.engine',  status: 'active' },
+    { id: 2, name: 'Alan Turing',    email: 'alan@bletchley.park',    status: 'active' },
+    { id: 3, name: 'Grace Hopper',   email: 'grace@navy.mil',         status: 'away'   },
+  ];
+
+// The #detail scoped slot is the `.detail` property (a function returning a template); it
+// renders under each open row (no sub-rows: a row with children would expand into its
+// children instead).
+render(html`
+  <rozie-data-table
+    .data=${rows}
+    expandable
+    .detail=${({ row }) => html`<aside class="detail">More about ${row.name}</aside>`}
+  >
+    <rozie-column field="name" header="Name"></rozie-column>
+    <rozie-column field="email" header="Email"></rozie-column>
   </rozie-data-table>
 `, document.body);
 ```
@@ -242,10 +270,11 @@ import { html, render } from 'lit';
 // <rozie-editor-checkbox>, <rozie-editor-date>). DataTable stays the headless default;
 // the editors are additive.
 import '@rozie-ui/data-table-lit';
+import type { DataTable } from '@rozie-ui/data-table-lit';
 
 let rows = [
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ];
 const statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -258,18 +287,18 @@ const statusOptions = [
 // commit, cancel, autofocus }) as element properties; <rozie-editor-select> also takes `.options`.
 render(html`
   <rozie-data-table
-    interactionmode="grid"
+    interaction-mode="grid"
     .data=${rows}
-    @data-change=${(e: CustomEvent) => { rows = e.detail; }}
+    @data-change=${(e: CustomEvent) => { rows = e.detail; (e.currentTarget as DataTable).data = rows; }}
     @cell-edit-commit=${(e: CustomEvent) => console.log('cell commit', e.detail)}
-    .editor=${({ columnId, column, row, value, commit, cancel, autofocus }) => {
-      const p = { columnId, column, row, value, commit, cancel, autofocus };
+    .editor=${({ columnId, columnLabel, column, row, value, commit, cancel, autofocus }) => {
+      const p = { columnId, columnLabel, column, row, value, commit, cancel, autofocus };
       switch (columnId) {
         case 'name':   return html`<rozie-editor-text .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-text>`;
         case 'qty':    return html`<rozie-editor-number .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-number>`;
         case 'status': return html`<rozie-editor-select .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus} .options=${statusOptions}></rozie-editor-select>`;
         case 'active': return html`<rozie-editor-checkbox .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-checkbox>`;
-        case 'score':  return html`<rozie-editor-date .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-date>`;
+        case 'due':    return html`<rozie-editor-date .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-date>`;
         default:       return null;
       }
     }}
@@ -278,7 +307,7 @@ render(html`
     <rozie-column field="qty" header="Qty" editable editor="custom"></rozie-column>
     <rozie-column field="status" header="Status" editable editor="custom"></rozie-column>
     <rozie-column field="active" header="Active" editable editor="custom"></rozie-column>
-    <rozie-column field="score" header="Score" editable editor="custom"></rozie-column>
+    <rozie-column field="due" header="Due" editable editor="custom"></rozie-column>
   </rozie-data-table>
 `, document.body);
 ```
@@ -291,6 +320,7 @@ import { html, render } from 'lit';
 // custom elements (<rozie-filter-text>, <rozie-filter-number-range>,
 // <rozie-filter-select>). DataTable stays the headless default; the filters are additive.
 import '@rozie-ui/data-table-lit';
+import type { DataTable } from '@rozie-ui/data-table-lit';
 
 let rows = [
     { id: 1, name: 'Alpha',   category: 'Hardware', price: 30 },
@@ -307,9 +337,9 @@ render(html`
   <rozie-data-table
     .data=${rows}
     .columnFilters=${columnFilters}
-    @column-search-change=${(e: CustomEvent) => { columnFilters = e.detail; }}
-    .filter=${({ columnId, value, setFilter, uniqueValues, minMax }) => {
-      const p = { columnId, value, setFilter, uniqueValues, minMax };
+    @column-filters-change=${(e: CustomEvent) => { columnFilters = e.detail; (e.currentTarget as DataTable).columnFilters = columnFilters; }}
+    .filter=${({ columnId, columnLabel, value, setFilter, uniqueValues, minMax }) => {
+      const p = { columnId, columnLabel, value, setFilter, uniqueValues, minMax };
       switch (columnId) {
         case 'name':     return html`<rozie-filter-text .columnId=${p.columnId} .columnLabel=${p.columnLabel} .value=${p.value} .setFilter=${p.setFilter}></rozie-filter-text>`;
         case 'category': return html`<rozie-filter-select .columnId=${p.columnId} .columnLabel=${p.columnLabel} .value=${p.value} .setFilter=${p.setFilter} .uniqueValues=${p.uniqueValues}></rozie-filter-select>`;
@@ -400,7 +430,7 @@ render(html`
 
 ## Theming
 
-The table's primary surfaces are themed through 18 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope (on Lit, set them at or above the `<rozie-data-table>` element — `:root`, a wrapper, or the element itself — never on the `.rozie-data-table` classes, which render inside the shadow root where a document stylesheet cannot reach them). Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
+The table's primary surfaces are themed through 20 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope (on Lit, set them at or above the `<rozie-data-table>` element — `:root`, a wrapper, or the element itself — never on the `.rozie-data-table` classes, which render inside the shadow root where a document stylesheet cannot reach them). Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
 
 ```ts
 import '@rozie-ui/data-table-lit/themes/base.css';

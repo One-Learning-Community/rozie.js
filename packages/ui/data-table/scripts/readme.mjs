@@ -16,10 +16,51 @@
 import { renderPropDescription } from '@rozie/core';
 import { litEventName, litEventNamesDiverge, LIT_EVENT_NOTE } from '../../lit-event-name.mjs';
 import { runtimeDepNote } from '../../runtime-dep-note.mjs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 // ---------------------------------------------------------------------------
 // IR-derivation helpers (shared by README rendering AND the docs validator).
 // ---------------------------------------------------------------------------
+
+/**
+ * The family README's "surface at a glance" block, from the IR (P-2). codegen patches it between
+ * the `<!-- surface:start -->` / `<!-- surface:end -->` markers, and the token count in the
+ * "themed through N `--rozie-data-table-*`" sentences, so the counts cannot drift from the source.
+ * tests/readmeSamples.test.ts compares them with a fresh parse.
+ */
+export function renderSurfaceAtAGlance(ir) {
+  const models = ir.props.filter((p) => p.isModel);
+  const named = [...new Set(ir.slots.filter((s) => s.name && !s.namePrefix && s.params?.length).map((s) => s.name))];
+  const families = [...new Set(ir.slots.filter((s) => s.namePrefix).map((s) => s.namePrefix))];
+  return [
+    `- **${ir.props.length} props**, including ${models.length} independent **two-way \`r-model\` slices** (\`data\` + ${models.length - 1} table-state slices) — each an optional two-way binding with an uncontrolled fallback.`,
+    `- **${ir.emits.length} events**, plus each two-way slice's own model-update event. Every table-state slice also fires a change event *regardless* of whether it's bound, so you can observe transitions without two-way binding.`,
+    `- **A ${ir.expose.length}-method imperative handle** (\`$expose\`) — \`sortColumn\`, \`toggleAllRows\`, \`expandAll\`, \`applyGrouping\`, \`focusCell\`, \`editRow\`, \`undo\`/\`redo\`, and more — grabbed via each framework's native ref mechanism.`,
+    `- **${named.length} scoped slots** — ${named.map((n) => `\`${n}\``).join(', ')} — and ${families.length} per-column slot families (${families.map((f) => `\`${f}<id>\``).join(', ')}).`,
+  ].join('\n');
+}
+
+/** Count of the public `--rozie-data-table-*` tokens in a family `base.css`. */
+export function countThemeTokens(css) {
+  return new Set(css.match(/--rozie-data-table-[a-z0-9-]+/g) || []).size;
+}
+
+// The public token count, read from the family's own base.css (P-22).
+const THEME_TOKEN_COUNT = countThemeTokens(
+  readFileSync(fileURLToPath(new URL('../src/themes/base.css', import.meta.url)), 'utf8'),
+);
+
+/** Patch the family README's generated counts (surface block + token count); returns the text. */
+export function patchFamilyReadme(text, ir, tokenCount) {
+  const start = '<!-- surface:start -->';
+  const end = '<!-- surface:end -->';
+  const a = text.indexOf(start);
+  const b = text.indexOf(end);
+  if (a < 0 || b < a) throw new Error('data-table README: missing <!-- surface:start/end --> markers');
+  const out = `${text.slice(0, a + start.length)}\n${renderSurfaceAtAGlance(ir)}\n${text.slice(b)}`;
+  return out.replace(/themed through \d+ `--rozie-data-table-\*`/g, `themed through ${tokenCount} \`--rozie-data-table-*\``);
+}
 
 export function renderPropType(typeAnnotation) {
   if (!typeAnnotation) return 'any';
@@ -94,7 +135,11 @@ const SET_A_TITLE = 'Columns as a config array';
 const SET_B_TITLE = 'Declarative `<Column>` children + a custom cell';
 const SET_C_TITLE = 'Virtualized rows (windowing)';
 const SET_D_TITLE = 'Editable cells (inline edit + validation)';
-const SET_E_TITLE = 'Expandable rows (`#detail` slot + nested sub-rows)';
+// Two samples, not one: with \`getSubRows\` set, a row with children expands into its children and
+// the \`#detail\` panel never renders, so one sample showing both would show a panel that never
+// appears (E-03). tests/readmeSamples.test.ts rejects a sample that passes both.
+const SET_E_TITLE = 'Expandable rows: nested sub-rows (`getSubRows`)';
+const SET_E2_TITLE = 'Expandable rows: a detail panel (`#detail`)';
 const SET_F_TITLE = 'Grouping + aggregation (headless `#groupBar`)';
 const SET_G_TITLE = 'Faceted filtering exposure (headless `#filter`)';
 const SET_H_TITLE = 'Drop-in editor components (`#editor`)';
@@ -138,8 +183,8 @@ const FAMILY_SYNTAX_NOTE = {
 // component OWNS edit state: the consumer binds ONE model (`data`) and listens for the
 // commit events; no manual re-sync.
 const EDIT_ROWS = `[
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ]`;
 const STATUS_OPTIONS = `[
     { value: 'active',   label: 'Active' },
@@ -203,7 +248,7 @@ export function Demo() {
       data={rows}
       columns={columns}
       sorting={sorting}
-      onSortChange={setSorting}
+      onSortingChange={setSorting}
       selectionMode="multiple"
       stickyHeader
     />
@@ -303,26 +348,46 @@ export function Demo() {
       title: SET_E_TITLE,
       lang: 'tsx',
       code: `import { useState } from 'react';
+import type { ExpandedState } from '@tanstack/table-core';
 import { DataTable, Column } from '@rozie-ui/data-table-react';
 
 export function Demo() {
   // \`expandable\` opts the table into getExpandedRowModel + the auto-injected chevron
-  // column. \`getSubRows\` yields depth-indented child rows; the #detail slot renders an
-  // arbitrary panel under any open row. The two-way \`expanded\` set keeps MULTIPLE rows open.
+  // column. \`getSubRows\` yields depth-indented child rows. The two-way \`expanded\` state
+  // keeps MULTIPLE rows open (\`true\` means every row).
   const rows = ${TREE_ROWS};
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<ExpandedState>({});
   return (
     <DataTable
       data={rows}
       expandable
       expanded={expanded}
-      onExpandChange={setExpanded}             // the event is \`expand-change\` → onExpandChange
-      getSubRows={(row) => row.children}       // depth-indented nested rows (pattern b)
-      // The #detail scoped slot is a render prop on React (the documented edge).
-      renderDetail={({ row }) => <aside className="detail">More about {row.name}</aside>}
+      onExpandedChange={setExpanded}
+      getSubRows={(row) => row.children}
     >
       <Column field="name" header="Name" />
       <Column field="headcount" header="Headcount" />
+    </DataTable>
+  );
+}`,
+    },
+    {
+      title: SET_E2_TITLE,
+      lang: 'tsx',
+      code: `import { DataTable, Column } from '@rozie-ui/data-table-react';
+
+export function Demo() {
+  // The #detail scoped slot renders a panel under any open row (no sub-rows: a row
+  // with children would expand into its children instead). It is a render prop on React.
+  const rows = ${ROWS};
+  return (
+    <DataTable
+      data={rows}
+      expandable
+      renderDetail={({ row }) => <aside className="detail">More about {row.name}</aside>}
+    >
+      <Column field="name" header="Name" />
+      <Column field="email" header="Email" />
     </DataTable>
   );
 }`,
@@ -349,7 +414,7 @@ export function Demo() {
       data={rows}
       groupable
       grouping={grouping}
-      onGroupChange={setGrouping}              // the event is \`group-change\` → onGroupChange
+      onGroupingChange={setGrouping}
       // The #groupBar scoped slot is a render prop on React (the documented edge).
       renderGroupBar={({ grouping, groupableColumns, applyGrouping, clearGrouping }) => (
         <div>
@@ -386,7 +451,7 @@ export function Demo() {
       ref={tbl}
       data={rows}
       columnFilters={columnFilters}
-      onColumnSearchChange={(filters) => setColumnFilters(filters)}
+      onColumnFiltersChange={setColumnFilters}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={({ columnId, uniqueValues, minMax }) =>
         columnId === 'category' ? (
@@ -437,7 +502,7 @@ export function Demo() {
           case 'qty':    return <EditorNumber {...scope} />;
           case 'status': return <EditorSelect {...scope} options={statusOptions} />;
           case 'active': return <EditorCheckbox {...scope} />;
-          case 'score':  return <EditorDate {...scope} />;
+          case 'due':    return <EditorDate {...scope} />;
           default:       return null;
         }
       }}
@@ -446,7 +511,7 @@ export function Demo() {
       <Column field="qty" header="Qty" editable editor="custom" />
       <Column field="status" header="Status" editable editor="custom" />
       <Column field="active" header="Active" editable editor="custom" />
-      <Column field="score" header="Score" editable editor="custom" />
+      <Column field="due" header="Due" editable editor="custom" />
     </DataTable>
   );
 }`,
@@ -473,7 +538,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters}
-      onColumnSearchChange={(filters) => setColumnFilters(filters)}
+      onColumnFiltersChange={setColumnFilters}
       // The #filter scoped slot is a render prop on React (the documented edge).
       renderFilter={(scope) => {
         switch (scope.columnId) {
@@ -495,6 +560,7 @@ export function Demo() {
       title: SET_J_TITLE,
       lang: 'tsx',
       code: `import { useState } from 'react';
+import type { ExpandedState } from '@tanstack/table-core';
 import {
   DataTable, Column, GroupBar, DetailPanel,
 } from '@rozie-ui/data-table-react';
@@ -506,16 +572,16 @@ export function Demo() {
   // headless DEFAULT. Forward the slot scope to each; fork either as a starter.
   const rows = ${GROUP_ROWS};
   const [grouping, setGrouping] = useState<string[]>([]);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<ExpandedState>({});
   return (
     <DataTable
       data={rows}
       groupable
       expandable
       grouping={grouping}
-      onGroupChange={setGrouping}
+      onGroupingChange={setGrouping}
       expanded={expanded}
-      onExpandChange={setExpanded}
+      onExpandedChange={setExpanded}
       // The #groupBar / #detail scoped slots are render props on React (the documented edge).
       renderGroupBar={(scope) => <GroupBar {...scope} />}
       renderDetail={(scope) => <DetailPanel {...scope} />}
@@ -678,16 +744,34 @@ import { ref } from 'vue';
 import DataTable, { Column } from '@rozie-ui/data-table-vue';
 
 const rows = ${TREE_ROWS};
-const expanded = ref<Record<string, boolean>>({});
+const expanded = ref<Record<string, boolean> | true>({});
 const getSubRows = (row: { children?: unknown[] }) => row.children;
 </script>
 
 <template>
   <!-- expandable opts in; v-model:expanded keeps MULTIPLE rows open; getSubRows yields
-       depth-indented child rows; the #detail scoped slot renders a panel under each open row. -->
+       depth-indented child rows. -->
   <DataTable :data="rows" :expandable="true" v-model:expanded="expanded" :getSubRows="getSubRows">
     <Column field="name" header="Name" />
     <Column field="headcount" header="Headcount" />
+  </DataTable>
+</template>`,
+    },
+    {
+      title: SET_E2_TITLE,
+      lang: 'vue',
+      code: `<script setup lang="ts">
+import DataTable, { Column } from '@rozie-ui/data-table-vue';
+
+const rows = ${ROWS};
+</script>
+
+<template>
+  <!-- The #detail scoped slot renders a panel under each open row (no sub-rows: a row with
+       children would expand into its children instead). -->
+  <DataTable :data="rows" :expandable="true">
+    <Column field="name" header="Name" />
+    <Column field="email" header="Email" />
 
     <template #detail="{ row }">
       <aside class="detail">More about {{ row.name }}</aside>
@@ -787,7 +871,7 @@ const statusOptions = ${STATUS_OPTIONS};
     <Column field="qty" header="Qty" :editable="true" editor="custom" />
     <Column field="status" header="Status" :editable="true" editor="custom" />
     <Column field="active" header="Active" :editable="true" editor="custom" />
-    <Column field="score" header="Score" :editable="true" editor="custom" />
+    <Column field="due" header="Due" :editable="true" editor="custom" />
 
     <!-- One #editor slot, dispatched by columnId, wiring the drop-in editors. -->
     <template #editor="scope">
@@ -795,7 +879,7 @@ const statusOptions = ${STATUS_OPTIONS};
       <EditorNumber v-else-if="scope.columnId === 'qty'" v-bind="scope" />
       <EditorSelect v-else-if="scope.columnId === 'status'" v-bind="scope" :options="statusOptions" />
       <EditorCheckbox v-else-if="scope.columnId === 'active'" v-bind="scope" />
-      <EditorDate v-else-if="scope.columnId === 'score'" v-bind="scope" />
+      <EditorDate v-else-if="scope.columnId === 'due'" v-bind="scope" />
     </template>
   </DataTable>
 </template>`,
@@ -847,7 +931,7 @@ import DataTable, {
 // DetailPanel gets { row }). Use them as-is, or fork either as a starter.
 const rows = ref(${GROUP_ROWS});
 const grouping = ref<string[]>([]);
-const expanded = ref<Record<string, boolean>>({});
+const expanded = ref<Record<string, boolean> | true>({});
 </script>
 
 <template>
@@ -1007,15 +1091,30 @@ const rows = ${FACET_ROWS};
 
   const rows = ${TREE_ROWS};
   // bind:expanded keeps MULTIPLE rows open; getSubRows yields depth-indented child rows.
-  let expanded = $state<Record<string, boolean>>({});
+  let expanded = $state<Record<string, boolean> | true>({});
   const getSubRows = (row: { children?: unknown[] }) => row.children;
 </script>
 
 <DataTable data={rows} expandable bind:expanded {getSubRows}>
   <Column field="name" header="Name" />
   <Column field="headcount" header="Headcount" />
+</DataTable>`,
+    },
+    {
+      title: SET_E2_TITLE,
+      lang: 'svelte',
+      code: `<script lang="ts">
+  import DataTable, { Column } from '@rozie-ui/data-table-svelte';
 
-  <!-- The #detail scoped slot is a snippet on Svelte; it renders under each open row. -->
+  const rows = ${ROWS};
+</script>
+
+<DataTable data={rows} expandable>
+  <Column field="name" header="Name" />
+  <Column field="email" header="Email" />
+
+  <!-- The #detail scoped slot is a snippet on Svelte; it renders under each open row
+       (no sub-rows: a row with children would expand into its children instead). -->
   {#snippet detail({ row })}
     <aside class="detail">More about {row.name}</aside>
   {/snippet}
@@ -1106,7 +1205,7 @@ const rows = ${FACET_ROWS};
   <Column field="qty" header="Qty" editable editor="custom" />
   <Column field="status" header="Status" editable editor="custom" />
   <Column field="active" header="Active" editable editor="custom" />
-  <Column field="score" header="Score" editable editor="custom" />
+  <Column field="due" header="Due" editable editor="custom" />
 
   <!-- One #editor snippet, dispatched by columnId, wiring the drop-in editors. -->
   {#snippet editor(scope)}
@@ -1118,7 +1217,7 @@ const rows = ${FACET_ROWS};
       <EditorSelect {...scope} options={statusOptions} />
     {:else if scope.columnId === 'active'}
       <EditorCheckbox {...scope} />
-    {:else if scope.columnId === 'score'}
+    {:else if scope.columnId === 'due'}
       <EditorDate {...scope} />
     {/if}
   {/snippet}
@@ -1171,7 +1270,7 @@ const rows = ${FACET_ROWS};
   // DetailPanel gets { row }). Use them as-is, or fork either as a starter.
   let rows = $state(${GROUP_ROWS});
   let grouping = $state<string[]>([]);
-  let expanded = $state<Record<string, boolean>>({});
+  let expanded = $state<Record<string, boolean> | true>({});
 </script>
 
 <DataTable data={rows} groupable expandable bind:grouping bind:expanded>
@@ -1362,8 +1461,32 @@ import { DataTable, Column } from '@rozie-ui/data-table-angular';
     <rozie-data-table [data]="rows" [expandable]="true" [(expanded)]="expanded" [getSubRows]="getSubRows">
       <rozie-column field="name" header="Name" />
       <rozie-column field="headcount" header="Headcount" />
+    </rozie-data-table>
+  \`,
+})
+export class DemoComponent {
+  rows = ${TREE_ROWS};
+  expanded: Record<string, boolean> | true = {};
+  getSubRows = (row: { children?: unknown[] }) => row.children;
+}`,
+    },
+    {
+      title: SET_E2_TITLE,
+      lang: 'ts',
+      code: `import { Component } from '@angular/core';
+import { DataTable, Column } from '@rozie-ui/data-table-angular';
 
-      <!-- The #detail scoped slot is an ng-template receiving { row }. -->
+@Component({
+  selector: 'app-demo',
+  standalone: true,
+  imports: [DataTable, Column],
+  template: \`
+    <!-- The #detail scoped slot is an ng-template receiving { row }; it renders under each open
+         row (no sub-rows: a row with children would expand into its children instead). -->
+    <rozie-data-table [data]="rows" [expandable]="true">
+      <rozie-column field="name" header="Name" />
+      <rozie-column field="email" header="Email" />
+
       <ng-template #detail let-row="row">
         <aside class="detail">More about {{ row.name }}</aside>
       </ng-template>
@@ -1371,9 +1494,7 @@ import { DataTable, Column } from '@rozie-ui/data-table-angular';
   \`,
 })
 export class DemoComponent {
-  rows = ${TREE_ROWS};
-  expanded: Record<string, boolean> = {};
-  getSubRows = (row: { children?: unknown[] }) => row.children;
+  rows = ${ROWS};
 }`,
     },
     {
@@ -1478,7 +1599,7 @@ import {
       <rozie-column field="qty" header="Qty" [editable]="true" editor="custom" />
       <rozie-column field="status" header="Status" [editable]="true" editor="custom" />
       <rozie-column field="active" header="Active" [editable]="true" editor="custom" />
-      <rozie-column field="score" header="Score" [editable]="true" editor="custom" />
+      <rozie-column field="due" header="Due" [editable]="true" editor="custom" />
 
       <ng-template #editor let-columnId="columnId" let-columnLabel="columnLabel" let-column="column" let-row="row" let-value="value" let-commit="commit" let-cancel="cancel" let-autofocus="autofocus">
         @switch (columnId) {
@@ -1494,7 +1615,7 @@ import {
           @case ('active') {
             <rozie-editor-checkbox [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" />
           }
-          @case ('score') {
+          @case ('due') {
             <rozie-editor-date [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" />
           }
         }
@@ -1593,7 +1714,7 @@ import {
 export class DemoComponent {
   rows = ${GROUP_ROWS};
   grouping: string[] = [];
-  expanded: Record<string, boolean> = {};
+  expanded: Record<string, boolean> | true = {};
 }`,
     },
     {
@@ -1650,7 +1771,7 @@ export function Demo() {
   const columns = ${COLS};
   const [sorting, setSorting] = createSignal<{ id: string; desc: boolean }[]>([]);
   return (
-    <DataTable data={rows} columns={columns} sorting={sorting()} onSortChange={setSorting} selectionMode="multiple" stickyHeader />
+    <DataTable data={rows} columns={columns} sorting={sorting()} onSortingChange={setSorting} selectionMode="multiple" stickyHeader />
   );
 }`,
     },
@@ -1667,7 +1788,7 @@ export function Demo() {
     <DataTable
       data={rows}
       sorting={sorting()}
-      onSortChange={setSorting}
+      onSortingChange={setSorting}
       selectionMode="multiple"
       stickyHeader
       cellSlot={({ columnId, value }) =>
@@ -1748,25 +1869,45 @@ export function Demo() {
       title: SET_E_TITLE,
       lang: 'tsx',
       code: `import { createSignal } from 'solid-js';
+import type { ExpandedState } from '@tanstack/table-core';
 import { DataTable, Column } from '@rozie-ui/data-table-solid';
 
 export function Demo() {
-  // expandable opts in; the two-way \`expanded\` set keeps MULTIPLE rows open; getSubRows
-  // yields depth-indented child rows; the #detail slot renders a panel under any open row.
+  // expandable opts in; the two-way \`expanded\` state keeps MULTIPLE rows open; getSubRows
+  // yields depth-indented child rows.
   const rows = ${TREE_ROWS};
-  const [expanded, setExpanded] = createSignal<Record<string, boolean>>({});
+  const [expanded, setExpanded] = createSignal<ExpandedState>({});
   return (
     <DataTable
       data={rows}
       expandable
       expanded={expanded()}
-      onExpandChange={setExpanded}             // the event is \`expand-change\` → onExpandChange
-      getSubRows={(row) => row.children}       // depth-indented nested rows
-      // The #detail scoped slot is a render prop on Solid (the documented edge).
-      detailSlot={({ row }) => <aside class="detail">More about {row.name}</aside>}
+      onExpandedChange={setExpanded}
+      getSubRows={(row) => row.children}
     >
       <Column field="name" header="Name" />
       <Column field="headcount" header="Headcount" />
+    </DataTable>
+  );
+}`,
+    },
+    {
+      title: SET_E2_TITLE,
+      lang: 'tsx',
+      code: `import { DataTable, Column } from '@rozie-ui/data-table-solid';
+
+export function Demo() {
+  // The #detail scoped slot renders a panel under any open row (no sub-rows: a row with
+  // children would expand into its children instead). It is a render prop on Solid.
+  const rows = ${ROWS};
+  return (
+    <DataTable
+      data={rows}
+      expandable
+      detailSlot={({ row }) => <aside class="detail">More about {row.name}</aside>}
+    >
+      <Column field="name" header="Name" />
+      <Column field="email" header="Email" />
     </DataTable>
   );
 }`,
@@ -1791,7 +1932,7 @@ export function Demo() {
       data={rows}
       groupable
       grouping={grouping()}
-      onGroupChange={setGrouping}              // the event is \`group-change\` → onGroupChange
+      onGroupingChange={setGrouping}
       // The #groupBar scoped slot is a render prop on Solid (the documented edge).
       groupBarSlot={({ grouping, groupableColumns, applyGrouping, clearGrouping }) => (
         <div>
@@ -1824,9 +1965,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onColumnSearchChange={(...args: unknown[]) => {
-        setColumnFilters(args[0] as { id: string; value: unknown }[]);
-      }}
+      onColumnFiltersChange={setColumnFilters}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={({ columnId, uniqueValues, minMax }) =>
         columnId === 'category' ? (
@@ -1874,7 +2013,7 @@ export function Demo() {
           <Match when={scope.columnId === 'qty'}><EditorNumber {...scope} /></Match>
           <Match when={scope.columnId === 'status'}><EditorSelect {...scope} options={statusOptions} /></Match>
           <Match when={scope.columnId === 'active'}><EditorCheckbox {...scope} /></Match>
-          <Match when={scope.columnId === 'score'}><EditorDate {...scope} /></Match>
+          <Match when={scope.columnId === 'due'}><EditorDate {...scope} /></Match>
         </Switch>
       )}
     >
@@ -1882,7 +2021,7 @@ export function Demo() {
       <Column field="qty" header="Qty" editable editor="custom" />
       <Column field="status" header="Status" editable editor="custom" />
       <Column field="active" header="Active" editable editor="custom" />
-      <Column field="score" header="Score" editable editor="custom" />
+      <Column field="due" header="Due" editable editor="custom" />
     </DataTable>
   );
 }`,
@@ -1907,9 +2046,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onColumnSearchChange={(...args: unknown[]) => {
-        setColumnFilters(args[0] as { id: string; value: unknown }[]);
-      }}
+      onColumnFiltersChange={setColumnFilters}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={(scope) => (
         <Switch>
@@ -1930,6 +2067,7 @@ export function Demo() {
       title: SET_J_TITLE,
       lang: 'tsx',
       code: `import { createSignal } from 'solid-js';
+import type { ExpandedState } from '@tanstack/table-core';
 import {
   DataTable, Column, GroupBar, DetailPanel,
 } from '@rozie-ui/data-table-solid';
@@ -1941,16 +2079,16 @@ export function Demo() {
   // DetailPanel gets { row }). Use them as-is, or fork either as a starter.
   const rows = ${GROUP_ROWS};
   const [grouping, setGrouping] = createSignal<string[]>([]);
-  const [expanded, setExpanded] = createSignal<Record<string, boolean>>({});
+  const [expanded, setExpanded] = createSignal<ExpandedState>({});
   return (
     <DataTable
       data={rows}
       groupable
       expandable
       grouping={grouping()}
-      onGroupChange={setGrouping}
+      onGroupingChange={setGrouping}
       expanded={expanded()}
-      onExpandChange={setExpanded}
+      onExpandedChange={setExpanded}
       // The #groupBar / #detail scoped slots are render props on Solid (the documented edge).
       groupBarSlot={(scope) => <GroupBar {...scope} />}
       detailSlot={(scope) => <DetailPanel {...scope} />}
@@ -2016,11 +2154,10 @@ if (el) {
   });
 }`,
     },
-    // Lit derives an observed attribute as propertyName.toLowerCase() with NO dash insertion unless the
-    // @property declaration passes an explicit `attribute:`. None of these five do, so `interaction-mode`
-    // is NOT observed — it is silently ignored, and because the props are `reflect: true` Lit also writes
-    // the lowercase form back onto the element. Use the lowercase attribute here. Do NOT "tidy" these to
-    // kebab-case; that shipped two dead editable examples in 0.4.0 (audit 260910, D-15).
+    // Lit attributes are kebab-case: every multi-word prop declares an explicit `attribute:`
+    // (`interaction-mode`, `selection-mode`, `sticky-header`, `estimate-row-height`, …), and the
+    // lowercase form is ignored. tests/readmeSamples.test.ts checks every attribute a sample writes
+    // against the CEM sidecar (E-02 / P-3).
     {
       title: SET_B_TITLE,
       lang: 'ts',
@@ -2034,8 +2171,8 @@ const rows = ${ROWS};
 render(html\`
   <rozie-data-table
     .data=\${rows}
-    selectionmode="multiple"
-    stickyheader
+    selection-mode="multiple"
+    sticky-header
     .cell=\${({ columnId, value }) =>
       columnId === 'status' ? html\`<span class="badge">\${value}</span>\` : value}
   >
@@ -2055,8 +2192,8 @@ const rows = ${MANY_ROWS};
 
 
 // HEIGHT — bound the scroll container with the --rozie-data-table-max-height CSS custom
-// property (there is no height prop). \`estimaterowheight\` tunes the seed:
-//   <rozie-data-table .data=\${rows} virtual estimaterowheight="48"
+// property (there is no height prop). \`estimate-row-height\` tunes the seed:
+//   <rozie-data-table .data=\${rows} virtual estimate-row-height="48"
 //     style="--rozie-data-table-max-height: 400px"> … </rozie-data-table>`,
     },
     {
@@ -2064,17 +2201,19 @@ const rows = ${MANY_ROWS};
       lang: 'ts',
       code: `import { html, render } from 'lit';
 import '@rozie-ui/data-table-lit';
+import type { DataTable } from '@rozie-ui/data-table-lit';
 
-// The component OWNS edit state — set the \`data\` property + listen for commits.
+// Setting the \`data\` property makes \`data\` controlled on Lit: the table reports each edit with
+// \`data-change\` and shows it once you write \`e.detail\` back to the element.
 let rows = ${EDIT_ROWS};
 const statusOptions = ${STATUS_OPTIONS};
 const validateQty = (value: unknown) => Number(value) >= 0 || 'must be >= 0';
 
 render(html\`
   <rozie-data-table
-    interactionmode="grid"
+    interaction-mode="grid"
     .data=\${rows}
-    @data-change=\${(e: CustomEvent) => { rows = e.detail; }}
+    @data-change=\${(e: CustomEvent) => { rows = e.detail; (e.currentTarget as DataTable).data = rows; }}
     @cell-edit-commit=\${(e: CustomEvent) => console.log('cell commit', e.detail)}
     @row-edit-commit=\${(e: CustomEvent) => console.log('row commit', e.detail)}
     .editor=\${({ columnId, value, commit, cancel }) =>
@@ -2102,18 +2241,39 @@ import '@rozie-ui/data-table-lit';
 
 const rows = ${TREE_ROWS};
 
-// expandable opts in; listen for \`expand-change\`; getSubRows yields depth-indented nested
-// rows; the #detail scoped slot is the \`.detail\` property (a function returning a template).
+// expandable opts in; getSubRows yields depth-indented nested rows. \`expanded-change\` reports
+// the open set (unbound, the table keeps it itself).
 render(html\`
   <rozie-data-table
     .data=\${rows}
     expandable
     .getSubRows=\${(row: { children?: unknown[] }) => row.children}
-    .detail=\${({ row }) => html\`<aside class="detail">More about \${row.name}</aside>\`}
-    @expand-change=\${(e: CustomEvent) => console.log('expanded', e.detail)}
+    @expanded-change=\${(e: CustomEvent) => console.log('expanded', e.detail)}
   >
     <rozie-column field="name" header="Name"></rozie-column>
     <rozie-column field="headcount" header="Headcount"></rozie-column>
+  </rozie-data-table>
+\`, document.body);`,
+    },
+    {
+      title: SET_E2_TITLE,
+      lang: 'ts',
+      code: `import { html, render } from 'lit';
+import '@rozie-ui/data-table-lit';
+
+const rows = ${ROWS};
+
+// The #detail scoped slot is the \`.detail\` property (a function returning a template); it
+// renders under each open row (no sub-rows: a row with children would expand into its
+// children instead).
+render(html\`
+  <rozie-data-table
+    .data=\${rows}
+    expandable
+    .detail=\${({ row }) => html\`<aside class="detail">More about \${row.name}</aside>\`}
+  >
+    <rozie-column field="name" header="Name"></rozie-column>
+    <rozie-column field="email" header="Email"></rozie-column>
   </rozie-data-table>
 \`, document.body);`,
     },
@@ -2183,6 +2343,7 @@ render(html\`
 // <rozie-editor-checkbox>, <rozie-editor-date>). DataTable stays the headless default;
 // the editors are additive.
 import '@rozie-ui/data-table-lit';
+import type { DataTable } from '@rozie-ui/data-table-lit';
 
 let rows = ${EDIT_ROWS};
 const statusOptions = ${STATUS_OPTIONS};
@@ -2192,18 +2353,18 @@ const statusOptions = ${STATUS_OPTIONS};
 // commit, cancel, autofocus }) as element properties; <rozie-editor-select> also takes \`.options\`.
 render(html\`
   <rozie-data-table
-    interactionmode="grid"
+    interaction-mode="grid"
     .data=\${rows}
-    @data-change=\${(e: CustomEvent) => { rows = e.detail; }}
+    @data-change=\${(e: CustomEvent) => { rows = e.detail; (e.currentTarget as DataTable).data = rows; }}
     @cell-edit-commit=\${(e: CustomEvent) => console.log('cell commit', e.detail)}
-    .editor=\${({ columnId, column, row, value, commit, cancel, autofocus }) => {
-      const p = { columnId, column, row, value, commit, cancel, autofocus };
+    .editor=\${({ columnId, columnLabel, column, row, value, commit, cancel, autofocus }) => {
+      const p = { columnId, columnLabel, column, row, value, commit, cancel, autofocus };
       switch (columnId) {
         case 'name':   return html\`<rozie-editor-text .columnId=\${p.columnId} .columnLabel=\${p.columnLabel} .column=\${p.column} .row=\${p.row} .value=\${p.value} .commit=\${p.commit} .cancel=\${p.cancel} .autofocus=\${p.autofocus}></rozie-editor-text>\`;
         case 'qty':    return html\`<rozie-editor-number .columnId=\${p.columnId} .columnLabel=\${p.columnLabel} .column=\${p.column} .row=\${p.row} .value=\${p.value} .commit=\${p.commit} .cancel=\${p.cancel} .autofocus=\${p.autofocus}></rozie-editor-number>\`;
         case 'status': return html\`<rozie-editor-select .columnId=\${p.columnId} .columnLabel=\${p.columnLabel} .column=\${p.column} .row=\${p.row} .value=\${p.value} .commit=\${p.commit} .cancel=\${p.cancel} .autofocus=\${p.autofocus} .options=\${statusOptions}></rozie-editor-select>\`;
         case 'active': return html\`<rozie-editor-checkbox .columnId=\${p.columnId} .columnLabel=\${p.columnLabel} .column=\${p.column} .row=\${p.row} .value=\${p.value} .commit=\${p.commit} .cancel=\${p.cancel} .autofocus=\${p.autofocus}></rozie-editor-checkbox>\`;
-        case 'score':  return html\`<rozie-editor-date .columnId=\${p.columnId} .columnLabel=\${p.columnLabel} .column=\${p.column} .row=\${p.row} .value=\${p.value} .commit=\${p.commit} .cancel=\${p.cancel} .autofocus=\${p.autofocus}></rozie-editor-date>\`;
+        case 'due':    return html\`<rozie-editor-date .columnId=\${p.columnId} .columnLabel=\${p.columnLabel} .column=\${p.column} .row=\${p.row} .value=\${p.value} .commit=\${p.commit} .cancel=\${p.cancel} .autofocus=\${p.autofocus}></rozie-editor-date>\`;
         default:       return null;
       }
     }}
@@ -2212,7 +2373,7 @@ render(html\`
     <rozie-column field="qty" header="Qty" editable editor="custom"></rozie-column>
     <rozie-column field="status" header="Status" editable editor="custom"></rozie-column>
     <rozie-column field="active" header="Active" editable editor="custom"></rozie-column>
-    <rozie-column field="score" header="Score" editable editor="custom"></rozie-column>
+    <rozie-column field="due" header="Due" editable editor="custom"></rozie-column>
   </rozie-data-table>
 \`, document.body);`,
     },
@@ -2224,6 +2385,7 @@ render(html\`
 // custom elements (<rozie-filter-text>, <rozie-filter-number-range>,
 // <rozie-filter-select>). DataTable stays the headless default; the filters are additive.
 import '@rozie-ui/data-table-lit';
+import type { DataTable } from '@rozie-ui/data-table-lit';
 
 let rows = ${FACET_ROWS};
 let columnFilters: { id: string; value: unknown }[] = [];
@@ -2235,9 +2397,9 @@ render(html\`
   <rozie-data-table
     .data=\${rows}
     .columnFilters=\${columnFilters}
-    @column-search-change=\${(e: CustomEvent) => { columnFilters = e.detail; }}
-    .filter=\${({ columnId, value, setFilter, uniqueValues, minMax }) => {
-      const p = { columnId, value, setFilter, uniqueValues, minMax };
+    @column-filters-change=\${(e: CustomEvent) => { columnFilters = e.detail; (e.currentTarget as DataTable).columnFilters = columnFilters; }}
+    .filter=\${({ columnId, columnLabel, value, setFilter, uniqueValues, minMax }) => {
+      const p = { columnId, columnLabel, value, setFilter, uniqueValues, minMax };
       switch (columnId) {
         case 'name':     return html\`<rozie-filter-text .columnId=\${p.columnId} .columnLabel=\${p.columnLabel} .value=\${p.value} .setFilter=\${p.setFilter}></rozie-filter-text>\`;
         case 'category': return html\`<rozie-filter-select .columnId=\${p.columnId} .columnLabel=\${p.columnLabel} .value=\${p.value} .setFilter=\${p.setFilter} .uniqueValues=\${p.uniqueValues}></rozie-filter-select>\`;
@@ -2506,7 +2668,7 @@ export function renderReadme(target, ir, eventManifest, pkgName, handleManifest 
   lines.push('## Theming');
   lines.push('');
   lines.push(
-    'The table\'s primary surfaces are themed through 18 `--rozie-data-table-*` CSS custom ' +
+    `The table's primary surfaces are themed through ${THEME_TOKEN_COUNT} \`--rozie-data-table-*\` CSS custom ` +
       'properties — override any of them at any ancestor scope' +
       (target === 'lit'
         ? ' (on Lit, set them at or above the `<rozie-data-table>` element — `:root`, a ' +
