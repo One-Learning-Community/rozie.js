@@ -1,5 +1,17 @@
 # @rozie/unplugin
 
+## 0.11.2
+
+### Patch Changes
+
+- Updated dependencies [7d377b0]
+- Updated dependencies [7d377b0]
+- Updated dependencies [7d377b0]
+- Updated dependencies [7d377b0]
+- Updated dependencies [009a8a7]
+- Updated dependencies [060208b]
+  - @rozie/core@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes

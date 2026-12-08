@@ -1,5 +1,11 @@
 # @rozie/runtime-solid
 
+## 0.11.2
+
+### Patch Changes
+
+- @rozie/runtime-keynav-core@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes

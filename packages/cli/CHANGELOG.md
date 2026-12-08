@@ -1,5 +1,22 @@
 # @rozie/cli
 
+## 0.11.2
+
+### Patch Changes
+
+- Updated dependencies [7d377b0]
+- Updated dependencies [7d377b0]
+- Updated dependencies [7d377b0]
+- Updated dependencies [7d377b0]
+- Updated dependencies [009a8a7]
+- Updated dependencies [060208b]
+  - @rozie/core@0.11.2
+  - @rozie/runtime-react@0.11.2
+  - @rozie/runtime-vue@0.11.2
+  - @rozie/runtime-svelte@0.11.2
+  - @rozie/runtime-solid@0.11.2
+  - @rozie/runtime-lit@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes

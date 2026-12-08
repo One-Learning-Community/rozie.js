@@ -1,5 +1,12 @@
 # @rozie-ui/maplibre-react
 
+## 0.2.1
+
+### Patch Changes
+
+- 7d377b0: React: the internal merged `props` type of a component now includes `| undefined` for a non-model prop declared `default: undefined` (as `default: null` already included `| null`). Under a strict compile the merge line `x: _props.x ?? undefined` produced a TS2322 for every such prop (a `tsType` prop such as a map `paint` or `layout`). This is an internal body type: the public prop types and the `.d.ts` are unchanged.
+  - @rozie/runtime-react@0.11.2
+
 ## 0.2.0
 
 ### Minor Changes
