@@ -456,7 +456,10 @@ export function emitSlotInvocation(
     return `@if (${mergedTplRef}) {\n${outletTag}\n}`;
   }
 
-  // Has fallback — verbose form.
+  // Has fallback — verbose form. X-2: the fallback goes into the @else block exactly as
+  // authored, with no newlines of our own around it. Angular collapses whitespace that shares a
+  // text node with content, so `@else {\n{{ label }}\n}` rendered the text " Name " (a space each
+  // side) where every other target renders "Name". `@else {{{ x }}}` parses as block + interpolation.
   const fallbackMarkup = ctx.emitChildren(fallbackChildren);
-  return `@if (${mergedTplRef}) {\n${outletTag}\n} @else {\n${fallbackMarkup}\n}`;
+  return `@if (${mergedTplRef}) {\n${outletTag}\n} @else {${fallbackMarkup}}`;
 }

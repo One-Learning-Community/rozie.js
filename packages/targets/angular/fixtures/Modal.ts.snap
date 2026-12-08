@@ -32,10 +32,8 @@ interface FooterCtx {
           @if ((headerTpl ?? __rozieFillMap()['header'] ?? templates()?.['header'])) {
     <ng-container *ngTemplateOutlet="(headerTpl ?? __rozieFillMap()['header'] ?? templates()?.['header']); context: { $implicit: { close: _close }, close: _close }" />
     } @else {
-
             <h2>{{ title() }}</h2>
-          
-    }
+          }
           <button class="close-btn" aria-label="Close" (click)="_close()">×</button>
         </header>
     }<div class="modal-body">
