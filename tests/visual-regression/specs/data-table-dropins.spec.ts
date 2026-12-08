@@ -610,7 +610,9 @@ async function focusedGridCell(page: Page): Promise<string | null> {
   });
 }
 
-const NAME_DROPIN = 'input.rdt-cell-editor[data-editing-cell]:not([type="date"])';
+// `[aria-label="Name"]`: full-row edit opens every drop-in at once, and EditorNumber (qty) is a
+// text input too, so the name editor is picked by its accessible name.
+const NAME_DROPIN = 'input.rdt-cell-editor[data-editing-cell][aria-label="Name"]';
 
 async function openRowEditor(page: Page, row: number, col: number): Promise<void> {
   await focusBodyCell(page, row, col);
@@ -819,5 +821,63 @@ for (const target of TARGETS) {
     await page.getByTestId('direct-replace').click();
     await expect(direct).toHaveText('Quitar', { timeout: 10_000 });
     await expect(english).toHaveText('Clear');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// X-7 / X-8 / C-10 — EditorNumber takes a negative, a decimal and an exponent, and a draft that
+// is not a number cancels the edit instead of clearing the cell.
+//
+// EditorNumber was an `<input type="number">`: it reads back '' for the partial input on the way
+// to a number ('-', '1e'), so on Lit/Angular/Solid (which write the bound value back) `-5`
+// committed 5 and `1e3` committed 3, and on every target `-` + Enter committed null. It is now a
+// text input (inputmode="decimal") whose draft is parsed at commit time.
+//
+// The drop-in is opened with F2, not by typing: type-to-edit seeds only the built-in text and
+// number editors (B24 — a custom editor opens with the existing value).
+// ═══════════════════════════════════════════════════════════════════════════════════════
+const QTY_DROPIN = 'input.rdt-cell-editor[data-editing-cell][aria-label="Qty"]';
+
+async function dropinQty(page: Page, row: number): Promise<unknown> {
+  const raw = ((await page.getByTestId('model-readout').textContent()) || '').trim();
+  try {
+    return (JSON.parse(raw) as Array<{ qty: unknown }>)[row]?.qty;
+  } catch {
+    return undefined;
+  }
+}
+
+async function typeIntoQtyDropin(page: Page, row: number, text: string): Promise<void> {
+  await openCustomEditor(page, QTY_DROPIN, row, 3);
+  const ed = page.getByTestId('rozie-mount').locator(QTY_DROPIN);
+  await expect(ed).toBeFocused({ timeout: 10_000 });
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(text);
+  await expect(ed).toHaveValue(text, { timeout: 10_000 });
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: X-7/X-8 EditorNumber takes -5, .5 and 1e3; "-" cancels`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableEditorDropins&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.getByTestId('edit-table').locator('table')).toBeVisible({ timeout: 15_000 });
+    const commits = async () => Number(await mount.getByTestId('commit-count').textContent());
+
+    await typeIntoQtyDropin(page, 0, '-5');
+    await expect.poll(() => dropinQty(page, 0), { timeout: 10_000 }).toBe(-5);
+    await typeIntoQtyDropin(page, 1, '.5');
+    await expect.poll(() => dropinQty(page, 1), { timeout: 10_000 }).toBe(0.5);
+    await typeIntoQtyDropin(page, 2, '1e3');
+    await expect.poll(() => dropinQty(page, 2), { timeout: 10_000 }).toBe(1000);
+    await expect.poll(commits, { timeout: 10_000 }).toBe(3);
+
+    // '-' is not a number: the edit is cancelled — the stored value stays, nothing commits.
+    await typeIntoQtyDropin(page, 3, '-');
+    expect(await dropinQty(page, 3)).toBe(5);
+    expect(await commits()).toBe(3);
   });
 }

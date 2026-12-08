@@ -282,7 +282,9 @@ async function openEditor(
     const cell = el.closest('[data-grid-cell]');
     return {
       tag: el.tagName.toLowerCase(),
-      type: el.getAttribute('type'),
+      // X-7: the built-in number editor is a text input with inputmode="decimal" (a number
+      // input dropped the partial '-' / '.' / '1e'), so it is reported as 'number' by inputmode.
+      type: el.getAttribute('inputmode') === 'decimal' ? 'number' : el.getAttribute('type'),
       value: el.value != null ? String(el.value) : '',
       checked: !!el.checked,
       col: cell ? cell.getAttribute('data-col-index') : null,

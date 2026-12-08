@@ -101,7 +101,7 @@
           </span>
           <span class="rdt-group-count">{{ '(' + groupSubRowCount(wr.row) + ')' }}</span>
         </span><span v-else-if="isEditing(wr.vi.index, colIndexOf(wr.row, cell))" style="display:contents">
-          <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="number" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
+          <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)">
             <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
@@ -197,7 +197,7 @@
           </span>
           <span class="rdt-group-count">{{ '(' + groupSubRowCount(row) + ')' }}</span>
         </span><span v-else-if="isEditing(rowIndexOf(row), colIndexOf(row, cell))" style="display:contents">
-          <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="number" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
+          <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)">
             <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
@@ -481,6 +481,7 @@ import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
 import { replaceRowValue, indexOfRowIn, replaceRowValues } from './helpers/rowValueUtils';
+import { parseNumberDraft } from './helpers/numberDraft';
 import { toIsoDateString } from './helpers/dateValue';
 // table-core 9: constructTable + an opt-in feature set. buildTableFeatures (helpers/
 // tableFeatures.ts) registers every feature DataTable uses, the row models (the held
@@ -7834,11 +7835,17 @@ const coerceCellValue = (colId: any, raw: any) => {
   if (kind !== 'number') return raw;
   if (raw == null) return null;
   if (typeof raw === 'number') return Number.isNaN(raw) ? null : raw;
-  const s = String(raw).trim();
-  if (s === '') return null;
-  const n = Number(s);
-  return Number.isNaN(n) ? null : n;
+  // X-7/C-03: one parser for every text that reaches a number column (the editor's text draft,
+  // a paste, a fill). Text that is not a number commits null on the write-without-an-editor paths;
+  // an editor commit checks numberDraftRejected first and cancels instead.
+  const parsed = parseNumberDraft(String(raw));
+  return parsed.ok ? parsed.value : null;
 };
+// X-7, X-8, C-03, C-10: a number editor holds its draft as TEXT (a number input reads back '' for
+// the partial input on the way to a number, so '-5' committed 5 and '-' + Enter cleared the cell).
+// True when an editor's text draft for a number column is not a number ('-', '.', '1e', 'abc'):
+// the edit is cancelled — no write, no cell-edit-commit — rather than clearing the cell.
+const numberDraftRejected = (colId: any, raw: any) => typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok;
 // commitEdit: validate the draft (req-5); on success replace one row in a fresh array,
 // funnel it through writeData (the controlled r-model:data write, req-4), emit EXACTLY
 // ONE cell-edit-commit from THIS single call site (React multi-emit dedup, D-07), then
@@ -7868,8 +7875,11 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // B3: coerce by the column's editor type BEFORE validation + write so the validator
   // and the model both see the typed value (number/null), not the raw draft string.
   const rawValue = overrideValue !== undefined ? overrideValue : draftValue.value;
-  const newValue = coerceCellValue(colId, rawValue);
-  const err = runValidator(colId, newValue, rowOriginal);
+  // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
+  // no write, no event, editor closed), and the validator is not asked about text it never sees.
+  const rejected = numberDraftRejected(colId, rawValue);
+  const newValue = rejected ? oldValue : coerceCellValue(colId, rawValue);
+  const err = rejected ? true : runValidator(colId, newValue, rowOriginal);
   if (err !== true) {
     // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
     // $data.editingRow/editingCol are STABLE here (set by a prior beginEdit call, not this
@@ -7954,6 +7964,10 @@ const commitEditToRange = (overrideValue = undefined) => {
     return false;
   }
   const rawValue = overrideValue !== undefined ? overrideValue : draftValue.value;
+  if (numberDraftRejected(colId, rawValue)) {
+    cancelEdit();
+    return true;
+  }
   const err = runValidator(colId, coerceCellValue(colId, rawValue), editingRowOriginal());
   if (err !== true) {
     setInvalid(err);
@@ -8225,6 +8239,8 @@ const commitRow = () => {
   // see the typed value, identical to the single-cell funnel.
   for (let i = 0; i < editable.length; i++) {
     const ec = editable[i];
+    // X-7/C-03: a number draft that is not a number keeps the field's value (see below).
+    if (numberDraftRejected(ec.colId, draft[ec.colId])) continue;
     const err = runValidator(ec.colId, coerceCellValue(ec.colId, draft[ec.colId]), rowOriginal);
     if (err !== true) {
       setInvalid(err);
@@ -8253,8 +8269,9 @@ const commitRow = () => {
     const ec = editable[i];
     // B3 (Rule 1): commit the TYPE-COERCED value (number editor → Number/null), not the raw draft
     // string — matches the single-cell commitEdit funnel so a row column never holds a stray string.
-    const newValue = coerceCellValue(ec.colId, draft[ec.colId]);
     const oldValue = rowOriginal ? rowOriginal[ec.field] : null;
+    // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
+    const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : coerceCellValue(ec.colId, draft[ec.colId]);
     fieldValues[ec.field] = newValue;
     if (oldValue !== newValue) changes.push({
       columnId: ec.colId,

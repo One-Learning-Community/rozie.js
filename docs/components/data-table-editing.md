@@ -67,7 +67,7 @@ commit funnel coerces by the column's `editor` type:
 
 | `editor` | An emptied cell commits |
 | --- | --- |
-| `number` | `null` — there is no empty number, and `Number('')` is `0`, which would silently write a real zero |
+| `number` | `null` — there is no empty number, and `Number('')` is `0`, which would silently write a real zero. An editor holding text that is not a number (`-`, `.`, `1e`) cancels the edit instead: nothing is written |
 | `text` (and the `r-else` fallback) | `''` |
 | `select` | `''` — a select's model type *is* the option string, so a string is already correct; an out-of-range option is a validation question, not a coercion one, and nothing is coerced here |
 | `checkbox` | `false` |
@@ -102,7 +102,7 @@ Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column
 | Component | Renders | Extra props |
 | --- | --- | --- |
 | `EditorText` | `<input type="text">` | — |
-| `EditorNumber` | `<input type="number">` | — |
+| `EditorNumber` | `<input type="text" inputmode="decimal">` | — |
 | `EditorSelect` | `<select>` | `options: [{ value, label }]` |
 | `EditorCheckbox` | `<input type="checkbox">` | — |
 | `EditorDate` | `<input type="date">` | — |

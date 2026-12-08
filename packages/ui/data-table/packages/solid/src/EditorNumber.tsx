@@ -1,6 +1,18 @@
 import type { JSX } from 'solid-js';
 import { createEffect, createSignal, mergeProps, on, onMount, splitProps, untrack } from 'solid-js';
 import { rozieAttr } from '@rozie/runtime-solid';
+import { parseNumberDraft } from './helpers/numberDraft';
+
+// Seed the draft string once from the incoming value (setup-once).
+// ── N-04: the draft is DERIVED, not seeded setup-once ───────────────────────────────────
+// A top-level `$data.draft = <read of $props.x>` is setup-once, and on ANGULAR the emitter
+// places setup-once statements in the CONSTRUCTOR, where an `input()` signal still returns its
+// DEFAULT — Angular sets inputs after construction. Measured on the sibling EditorDate: it
+// opened EMPTY on angular for every row while vue and lit seeded correctly. Reading the prop
+// through a derived function is correct on all six by construction, with no flash of an empty
+// control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
+// already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
+// `touched` keeps the live prop read from overwriting the user once they start typing.
 
 interface EditorNumberProps {
   /**
@@ -20,7 +32,7 @@ interface EditorNumberProps {
    */
   value?: (unknown) | null;
   /**
-   * `(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.
+   * `(value) => void` — commit the cell. The text draft is parsed at commit time: an empty/whitespace draft commits `null`, a number (`-5`, `.5`, `1e3`) commits that number, and text that is not a number cancels the edit instead (never `NaN`). Null-guarded at call sites.
    */
   commit?: ((...args: any[]) => any) | null;
   /**
@@ -69,18 +81,14 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
     setTouched(true);
   }
 
-  // Coerce to a Number at commit time. Defensive guard: an empty/whitespace draft
-  // commits null rather than NaN (Number('') === 0 is a silent footgun); a
-  // non-numeric draft also commits null. Otherwise commit the coerced number.
+  // Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input with
+  // inputmode="decimal": a number input reads back '' for the partial input on the way to a
+  // number ('-', '.', '1e'), so '-5' committed 5 and '-' + Enter cleared the cell. An empty draft
+  // commits null; a complete number commits it; anything else is not a number and cancels the edit.
   function doCommit() {
     if (!local.commit) return;
-    const raw = draftValue();
-    if (raw == null || String(raw).trim() === '') {
-      local.commit(null);
-      return;
-    }
-    const n = Number(raw);
-    local.commit(Number.isNaN(n) ? null : n);
+    const parsed = parseNumberDraft(draftValue());
+    if (parsed.ok) local.commit(parsed.value);else doCancel();
   }
   function doCancel() {
     local.cancel && local.cancel();
@@ -117,7 +125,7 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
 
   return (
     <>
-    <input type="number" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} ref={(el) => { inputElRef = el as HTMLElement; }} class={"rdt-cell-editor"} value={draftValue()} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onInput($event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onKeydown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onBlur(); }} data-rozie-s-b2792b32="" />
+    <input type="text" inputMode="decimal" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} ref={(el) => { inputElRef = el as HTMLElement; }} class={"rdt-cell-editor"} value={draftValue()} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onInput($event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onKeydown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onBlur(); }} data-rozie-s-b2792b32="" />
     </>
   );
 }

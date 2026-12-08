@@ -16,6 +16,7 @@ import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets } from './helpers/rangeFill';
 import { replaceRowValue, indexOfRowIn, replaceRowValues } from './helpers/rowValueUtils';
+import { parseNumberDraft } from './helpers/numberDraft';
 import { toIsoDateString } from './helpers/dateValue';
 // table-core 9: constructTable + an opt-in feature set. buildTableFeatures (helpers/
 // tableFeatures.ts) registers every feature DataTable uses, the row models (the held
@@ -8023,10 +8024,19 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (kind !== 'number') return raw;
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isNaN(raw) ? null : raw;
-    const s = String(raw).trim();
-    if (s === '') return null;
-    const n = Number(s);
-    return Number.isNaN(n) ? null : n;
+    // X-7/C-03: one parser for every text that reaches a number column (the editor's text draft,
+    // a paste, a fill). Text that is not a number commits null on the write-without-an-editor paths;
+    // an editor commit checks numberDraftRejected first and cancels instead.
+    const parsed = parseNumberDraft(String(raw));
+    return parsed.ok ? parsed.value : null;
+  }
+
+  // X-7, X-8, C-03, C-10: a number editor holds its draft as TEXT (a number input reads back '' for
+  // the partial input on the way to a number, so '-5' committed 5 and '-' + Enter cleared the cell).
+  // True when an editor's text draft for a number column is not a number ('-', '.', '1e', 'abc'):
+  // the edit is cancelled — no write, no cell-edit-commit — rather than clearing the cell.
+  function numberDraftRejected(colId: any, raw: any) {
+    return typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok;
   }
 
   // commitEdit: validate the draft (req-5); on success replace one row in a fresh array,
@@ -8058,8 +8068,11 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // B3: coerce by the column's editor type BEFORE validation + write so the validator
     // and the model both see the typed value (number/null), not the raw draft string.
     const rawValue = overrideValue !== undefined ? overrideValue : draftValue;
-    const newValue = coerceCellValue(colId, rawValue);
-    const err = runValidator(colId, newValue, rowOriginal);
+    // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
+    // no write, no event, editor closed), and the validator is not asked about text it never sees.
+    const rejected = numberDraftRejected(colId, rawValue);
+    const newValue = rejected ? oldValue : coerceCellValue(colId, rawValue);
+    const err = rejected ? true : runValidator(colId, newValue, rowOriginal);
     if (err !== true) {
       // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
       // $data.editingRow/editingCol are STABLE here (set by a prior beginEdit call, not this
@@ -8145,6 +8158,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       return false;
     }
     const rawValue = overrideValue !== undefined ? overrideValue : draftValue;
+    if (numberDraftRejected(colId, rawValue)) {
+      cancelEdit();
+      return true;
+    }
     const err = runValidator(colId, coerceCellValue(colId, rawValue), editingRowOriginal());
     if (err !== true) {
       setInvalid(err);
@@ -8421,6 +8438,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // see the typed value, identical to the single-cell funnel.
     for (let i = 0; i < editable.length; i++) {
       const ec = editable[i];
+      // X-7/C-03: a number draft that is not a number keeps the field's value (see below).
+      if (numberDraftRejected(ec.colId, draft[ec.colId])) continue;
       const err = runValidator(ec.colId, coerceCellValue(ec.colId, draft[ec.colId]), rowOriginal);
       if (err !== true) {
         setInvalid(err);
@@ -8449,8 +8468,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       const ec = editable[i];
       // B3 (Rule 1): commit the TYPE-COERCED value (number editor → Number/null), not the raw draft
       // string — matches the single-cell commitEdit funnel so a row column never holds a stray string.
-      const newValue = coerceCellValue(ec.colId, draft[ec.colId]);
       const oldValue = rowOriginal ? rowOriginal[ec.field] : null;
+      // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
+      const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : coerceCellValue(ec.colId, draft[ec.colId]);
       fieldValues[ec.field] = newValue;
       if (oldValue !== newValue) changes.push({
         columnId: ec.colId,
@@ -10260,7 +10280,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
               </span>
               <span className={"rdt-group-count"} data-rozie-s-d5dcab4c="">{rozieDisplay('(' + groupSubRowCount(wr.row) + ')')}</span>
             </span> : (isEditing(wr.vi.index, colIndexOf(wr.row, cell))) ? <span key={"rozie-if-27-6"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {(editorTypeOf(cell.column.id) === 'number') ? <input key={"rozie-if-29-0"} className={"rdt-cell-editor"} type="number" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'select') ? <select className={"rdt-cell-editor"} data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onChange={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
+              {(editorTypeOf(cell.column.id) === 'number') ? <input key={"rozie-if-29-0"} className={"rdt-cell-editor"} type="text" inputMode="decimal" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'select') ? <select className={"rdt-cell-editor"} data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onChange={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
                 {editorOptionsOf(cell.column.id).map((opt) => <option key={opt.value} value={rozieAttr(opt.value)} data-rozie-s-d5dcab4c="">{rozieDisplay(opt.label)}</option>)}
               </select> : (editorTypeOf(cell.column.id) === 'checkbox') ? <input key={"rozie-if-29-2"} className={"rdt-cell-editor"} type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} checked={editorCheckedFor(cell.column.id)} onChange={($event) => { onCellEditorCheckbox(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'date') ? <input key={"rozie-if-29-3"} className={"rdt-cell-editor"} type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorDateValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'custom') ? <span style={{ display: "contents" }} onKeyDown={($event) => { onEditorDropinKeyDown($event); }} data-rozie-s-d5dcab4c="">
                 {typeof props.slots?.[`editor-${cell.column.id}`] === 'function' ? (props.slots?.[`editor-${cell.column.id}`] as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : (props.slots?.[`editor-${cell.column.id}`] ?? ((props.renderEditor ?? props.slots?.['editor']) ? ((props.renderEditor ?? props.slots?.['editor']) as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : <input className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />))}
@@ -10336,7 +10356,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
               </span>
               <span className={"rdt-group-count"} data-rozie-s-d5dcab4c="">{rozieDisplay('(' + groupSubRowCount(row) + ')')}</span>
             </span> : (isEditing(rowIndexOf(row), colIndexOf(row, cell))) ? <span key={"rozie-if-47-3"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {(editorTypeOf(cell.column.id) === 'number') ? <input key={"rozie-if-49-0"} className={"rdt-cell-editor"} type="number" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'select') ? <select className={"rdt-cell-editor"} data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onChange={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
+              {(editorTypeOf(cell.column.id) === 'number') ? <input key={"rozie-if-49-0"} className={"rdt-cell-editor"} type="text" inputMode="decimal" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'select') ? <select className={"rdt-cell-editor"} data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onChange={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
                 {editorOptionsOf(cell.column.id).map((opt) => <option key={opt.value} value={rozieAttr(opt.value)} data-rozie-s-d5dcab4c="">{rozieDisplay(opt.label)}</option>)}
               </select> : (editorTypeOf(cell.column.id) === 'checkbox') ? <input key={"rozie-if-49-2"} className={"rdt-cell-editor"} type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} checked={editorCheckedFor(cell.column.id)} onChange={($event) => { onCellEditorCheckbox(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'date') ? <input key={"rozie-if-49-3"} className={"rdt-cell-editor"} type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorDateValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'custom') ? <span style={{ display: "contents" }} onKeyDown={($event) => { onEditorDropinKeyDown($event); }} data-rozie-s-d5dcab4c="">
                 {typeof props.slots?.[`editor-${cell.column.id}`] === 'function' ? (props.slots?.[`editor-${cell.column.id}`] as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : (props.slots?.[`editor-${cell.column.id}`] ?? ((props.renderEditor ?? props.slots?.['editor']) ? ((props.renderEditor ?? props.slots?.['editor']) as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : <input className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />))}

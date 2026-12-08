@@ -446,6 +446,63 @@ for (const target of TARGETS) {
   });
 
   // ════════════════════════════════════════════════════════════════════════════════
+  // X-7 / X-8 / C-03 / C-10 — negative, decimal and exponent numbers. The built-in number
+  //   editor was an `<input type="number">`, which reads back '' for the partial input on the
+  //   way to a number: type-to-edit `-5` committed 5 and `.5` committed 5 on all six, an open
+  //   editor could not take `-` or `1e3` on lit/angular/solid, and `-` + Enter cleared the
+  //   cell. The draft is text now and is parsed at commit; text that is not a number cancels.
+  // ════════════════════════════════════════════════════════════════════════════════
+  runnerFor(target)(`data-table-grid-edit [${target}]: X-7 type-to-edit takes -5 and .5 in a number cell`, async ({ page }) => {
+    await gotoGrid(page, target);
+    const typeToEdit = async (row: number, text: string) => {
+      await focusBodyCellStable(page, row, 1);
+      await page.keyboard.press(text[0]);
+      await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
+      await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+      await page.keyboard.type(text.slice(1));
+      await expect.poll(async () => (await openEditor(page))?.value, { timeout: 10_000 }).toBe(text);
+      await page.keyboard.press('Enter');
+      await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    };
+    await typeToEdit(0, '-5');
+    await expect.poll(async () => (await modelRows(page))[0]?.qty, { timeout: 10_000 }).toBe(-5);
+    await typeToEdit(1, '.5');
+    await expect.poll(async () => (await modelRows(page))[1]?.qty, { timeout: 10_000 }).toBe(0.5);
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: X-8 an open number editor takes -5 and 1e3`, async ({ page }) => {
+    await gotoGrid(page, target);
+    const typeIntoOpen = async (row: number, text: string) => {
+      await enterEditAt(page, row, 1);
+      await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type(text);
+      await expect.poll(async () => (await openEditor(page))?.value, { timeout: 10_000 }).toBe(text);
+      await page.keyboard.press('Enter');
+      await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    };
+    await typeIntoOpen(2, '1e3');
+    await expect.poll(async () => (await modelRows(page))[2]?.qty, { timeout: 10_000 }).toBe(1000);
+    await typeIntoOpen(1, '-5');
+    await expect.poll(async () => (await modelRows(page))[1]?.qty, { timeout: 10_000 }).toBe(-5);
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: C-03 "-" + Enter in a number cell cancels the edit`, async ({ page }) => {
+    await gotoGrid(page, target);
+    const before = await commitCount(page);
+    await focusBodyCellStable(page, 3, 1);
+    await page.keyboard.press('-');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
+    await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+    await expect.poll(async () => (await openEditor(page))?.value, { timeout: 10_000 }).toBe('-');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    // The previous value stays and nothing committed.
+    expect((await modelRows(page))[3]?.qty).toBe(5);
+    expect(await commitCount(page)).toBe(before);
+  });
+
+  // ════════════════════════════════════════════════════════════════════════════════
   // B4 — Shift+Tab inside an editor moves the active cell BACKWARD. Pre-fix: the Tab
   //   handler always advances FORWARD (nextEditableCell), ignoring shiftKey.
   // ════════════════════════════════════════════════════════════════════════════════

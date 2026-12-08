@@ -24,6 +24,7 @@
   EditorText: '../../packages/ui/data-table/src/EditorText.rozie',
   EditorSelect: '../../packages/ui/data-table/src/EditorSelect.rozie',
   EditorDate: '../../packages/ui/data-table/src/EditorDate.rozie',
+  EditorNumber: '../../packages/ui/data-table/src/EditorNumber.rozie',
 }
 </components>
 
@@ -39,10 +40,10 @@
   // coercion. Row 3 is the OFF-BY-ONE shape specifically (midnight UTC), which renders as the
   // previous day if the date is re-derived from local parts instead of read as written.
   rows: [
-    { id: 1, name: 'Alpha', status: 'active',   orderedAt: '2026-01-01' },
-    { id: 2, name: 'Beta',  status: 'archived', orderedAt: '2026-02-01' },
-    { id: 3, name: 'Gamma', status: 'active',   orderedAt: 'March 1, 2026' },
-    { id: 4, name: 'Delta', status: 'pending',  orderedAt: '2026-04-01T00:00:00.000Z' },
+    { id: 1, name: 'Alpha', status: 'active',   orderedAt: '2026-01-01', qty: 12 },
+    { id: 2, name: 'Beta',  status: 'archived', orderedAt: '2026-02-01', qty: 7 },
+    { id: 3, name: 'Gamma', status: 'active',   orderedAt: 'March 1, 2026', qty: 1 },
+    { id: 4, name: 'Delta', status: 'pending',  orderedAt: '2026-04-01T00:00:00.000Z', qty: 5 },
   ],
   // Select-editor options for the `status` column.
   statusOptions: [
@@ -95,6 +96,9 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
     <span class="label">row-commit-count:</span>
     <span class="readout" data-testid="row-commit-count">{{ $data.rowCommitCount }}</span>
   </div>
+  <!-- The committed model, JSON-dumped: the EditorNumber (qty) checks read the VALUE and its
+       TYPE (a number, not a string) back from here. -->
+  <pre class="model" data-testid="model-readout">{{ JSON.stringify($data.rows) }}</pre>
 
   <div data-testid="edit-table">
     <DataTable
@@ -108,6 +112,9 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
       <Column field="name"      header="Name"    :editable="true" editor="custom" />
       <Column field="status"    header="Status"  :editable="true" editor="custom" />
       <Column field="orderedAt" header="Ordered" :editable="true" editor="custom" />
+      <!-- X-7/X-8: a number column through the EditorNumber drop-in. Kept LAST so the
+           existing 0..2 column indices are unchanged. -->
+      <Column field="qty"       header="Qty"     :editable="true" editor="custom" />
 
       <!-- The default #cell display slot (read-only display path). -->
       <template #cell="{ value }">
@@ -161,6 +168,17 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
           :autofocus="autofocus"
           :columnLabel="columnLabel"
         />
+        <EditorNumber
+          r-else-if="columnId === 'qty'"
+          :columnId="columnId"
+          :column="column"
+          :row="row"
+          :value="value"
+          :commit="commit"
+          :cancel="cancel"
+          :autofocus="autofocus"
+          :columnLabel="columnLabel"
+        />
       </template>
     </DataTable>
   </div>
@@ -185,6 +203,7 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
 }
 .controls .label { color: #555; }
 .controls .readout { font-weight: 600; font-family: ui-monospace, monospace; min-width: 1.5rem; }
+.model { font-size: 0.6875rem; font-family: ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; margin: 0 0 0.75rem; color: #333; }
 </style>
 
 </rozie>

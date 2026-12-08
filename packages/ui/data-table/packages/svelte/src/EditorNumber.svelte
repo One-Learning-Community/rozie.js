@@ -21,7 +21,7 @@ interface Props {
    */
   value?: (unknown) | null;
   /**
-   * `(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.
+   * `(value) => void` — commit the cell. The text draft is parsed at commit time: an empty/whitespace draft commits `null`, a number (`-5`, `.5`, `1e3`) commits that number, and text that is not a number cancels the edit instead (never `NaN`). Null-guarded at call sites.
    */
   commit?: ((...args: any[]) => any) | null;
   /**
@@ -54,6 +54,7 @@ let touched = $state(false);
 
 let inputEl = $state<HTMLInputElement | undefined>(undefined);
 
+import { parseNumberDraft } from './helpers/numberDraft';
 // Seed the draft string once from the incoming value (setup-once).
 // ── N-04: the draft is DERIVED, not seeded setup-once ───────────────────────────────────
 // A top-level `$data.draft = <read of $props.x>` is setup-once, and on ANGULAR the emitter
@@ -69,18 +70,14 @@ const onInput = (e: any) => {
   draft = e && e.target ? e.target.value : '';
   touched = true;
 };
-// Coerce to a Number at commit time. Defensive guard: an empty/whitespace draft
-// commits null rather than NaN (Number('') === 0 is a silent footgun); a
-// non-numeric draft also commits null. Otherwise commit the coerced number.
+// Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input with
+// inputmode="decimal": a number input reads back '' for the partial input on the way to a
+// number ('-', '.', '1e'), so '-5' committed 5 and '-' + Enter cleared the cell. An empty draft
+// commits null; a complete number commits it; anything else is not a number and cancels the edit.
 const doCommit = () => {
   if (!commit) return;
-  const raw = draftValue();
-  if (raw == null || String(raw).trim() === '') {
-    commit(null);
-    return;
-  }
-  const n = Number(raw);
-  commit(Number.isNaN(n) ? null : n);
+  const parsed = parseNumberDraft(draftValue());
+  if (parsed.ok) commit(parsed.value);else doCancel();
 };
 const doCancel = () => {
   cancel && cancel();
@@ -124,4 +121,4 @@ onMount(() => {
 });
 </script>
 
-<input bind:this={inputEl} class="rdt-cell-editor" type="number" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} value={draftValue()} oninput={($event) => { onInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-b2792b32 />
+<input bind:this={inputEl} class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} value={draftValue()} oninput={($event) => { onInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-b2792b32 />

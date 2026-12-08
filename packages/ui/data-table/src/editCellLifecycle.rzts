@@ -10,6 +10,7 @@
 // coerceCellValue stay HERE — both call cross-partial host symbols editMetaOf/editorTypeOf).
 // Re-exported unchanged from this partial's trailing export list.
 import { replaceRowValue, indexOfRowIn } from './helpers/rowValueUtils'
+import { parseNumberDraft } from './helpers/numberDraft'
 
 // The column id at the active cell (the active row's visible cell list @ activeColIndex).
 // Null when out of range (no body rows, or active cell is a header / select column).
@@ -446,11 +447,19 @@ const coerceCellValue = (colId, raw) => {
   if (kind !== 'number') return raw
   if (raw == null) return null
   if (typeof raw === 'number') return Number.isNaN(raw) ? null : raw
-  const s = String(raw).trim()
-  if (s === '') return null
-  const n = Number(s)
-  return Number.isNaN(n) ? null : n
+  // X-7/C-03: one parser for every text that reaches a number column (the editor's text draft,
+  // a paste, a fill). Text that is not a number commits null on the write-without-an-editor paths;
+  // an editor commit checks numberDraftRejected first and cancels instead.
+  const parsed = parseNumberDraft(String(raw))
+  return parsed.ok ? parsed.value : null
 }
+
+// X-7, X-8, C-03, C-10: a number editor holds its draft as TEXT (a number input reads back '' for
+// the partial input on the way to a number, so '-5' committed 5 and '-' + Enter cleared the cell).
+// True when an editor's text draft for a number column is not a number ('-', '.', '1e', 'abc'):
+// the edit is cancelled — no write, no cell-edit-commit — rather than clearing the cell.
+const numberDraftRejected = (colId, raw) =>
+  typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok
 
 // commitEdit: validate the draft (req-5); on success replace one row in a fresh array,
 // funnel it through writeData (the controlled r-model:data write, req-4), emit EXACTLY
@@ -478,8 +487,11 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // B3: coerce by the column's editor type BEFORE validation + write so the validator
   // and the model both see the typed value (number/null), not the raw draft string.
   const rawValue = overrideValue !== undefined ? overrideValue : $data.draftValue
-  const newValue = coerceCellValue(colId, rawValue)
-  const err = runValidator(colId, newValue, rowOriginal)
+  // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
+  // no write, no event, editor closed), and the validator is not asked about text it never sees.
+  const rejected = numberDraftRejected(colId, rawValue)
+  const newValue = rejected ? oldValue : coerceCellValue(colId, rawValue)
+  const err = rejected ? true : runValidator(colId, newValue, rowOriginal)
   if (err !== true) {
     // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
     // $data.editingRow/editingCol are STABLE here (set by a prior beginEdit call, not this
@@ -553,6 +565,7 @@ const commitEditToRange = (overrideValue = undefined) => {
   const colId = editingColumnId()
   if (colId == null) { endEdit(); return false }
   const rawValue = overrideValue !== undefined ? overrideValue : $data.draftValue
+  if (numberDraftRejected(colId, rawValue)) { cancelEdit(); return true }
   const err = runValidator(colId, coerceCellValue(colId, rawValue), editingRowOriginal())
   if (err !== true) {
     setInvalid(err)
@@ -664,4 +677,4 @@ const cancelEdit = () => {
   focusCellWhenReady(focusRow, focusCol)
 }
 
-export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, numberDraftRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }
