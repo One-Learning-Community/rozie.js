@@ -33,7 +33,7 @@ export class CheckboxRModel {
   checkedChange: import('@angular/core').OutputEmitterRef<boolean> = output<boolean>();
   checked: import('@angular/core').ModelSignal<boolean> = rozieModel<boolean, import('@angular/core').ModelSignal<boolean>>(this.__rozieModelIn_checked, this.checkedChange, false, { signal, computed, untracked });
 
-  private __rozieCvaOnChange: (v: boolean) => void = () => {};
+  protected __rozieCvaOnChange: (v: boolean) => void = () => {};
   private __rozieCvaOnTouchedFn: () => void = () => {};
   protected __rozieCvaDisabled = signal(false);
 

@@ -63,7 +63,7 @@ export class WrapperModal {
     return map;
   });
 
-  private __rozieCvaOnChange: (v: boolean) => void = () => {};
+  protected __rozieCvaOnChange: (v: boolean) => void = () => {};
   private __rozieCvaOnTouchedFn: () => void = () => {};
   protected __rozieCvaDisabled = signal(false);
 
