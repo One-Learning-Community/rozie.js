@@ -538,6 +538,13 @@ interface LifecycleClonedBody {
   setupCloned: t.Expression | t.BlockStatement;
   cleanupCloned: t.Expression | null;
   phase: 'mount' | 'unmount' | 'update';
+  /**
+   * quick 261207-aqa review — the setup has an EARLY `return` AND returns a cleanup over its setup
+   * locals. The cleanup cannot be peeled out of the hook (it would reference variables of a scope
+   * that no longer encloses it), so the whole setup stays an IIFE and its returned value is
+   * registered as the cleanup.
+   */
+  registerReturned?: boolean;
 }
 
 /**
@@ -596,11 +603,13 @@ function pairClonedLifecycle(
         lh.phase === 'mount' &&
         (t.isArrowFunctionExpression(setupCloned) || t.isFunctionExpression(setupCloned)) &&
         !setupCloned.async &&
-        t.isBlockStatement(setupCloned.body) &&
-        (() => {
-          const last = setupCloned.body.body[setupCloned.body.body.length - 1];
-          return last !== undefined && t.isReturnStatement(last) && last.argument != null;
-        })();
+        (t.isBlockStatement(setupCloned.body)
+          ? (() => {
+              const last = setupCloned.body.body[setupCloned.body.body.length - 1];
+              return last !== undefined && t.isReturnStatement(last) && last.argument != null;
+            })()
+          : // a concise body that is itself a function IS the cleanup
+            t.isArrowFunctionExpression(setupCloned.body) || t.isFunctionExpression(setupCloned.body));
       if (lh.cleanup && !hasInlineReturnCleanup) {
         if (cursor < lifecycleCallIndices.length) {
           const next = lifecycleCallIndices[cursor]!;
@@ -619,8 +628,31 @@ function pairClonedLifecycle(
         (t.isArrowFunctionExpression(setupCloned) || t.isFunctionExpression(setupCloned))
       ) {
         const fnBody = setupCloned.body;
-        if (t.isBlockStatement(fnBody) && !setupCloned.async) {
+        // quick 261207-aqa review — a CONCISE body that is itself a function,
+        // `$onMount(() => () => teardown())`, IS the cleanup: it used to be emitted as a dead
+        // expression statement, so the teardown never registered. The setup is then empty.
+        if (
+          !setupCloned.async &&
+          (t.isArrowFunctionExpression(fnBody) || t.isFunctionExpression(fnBody))
+        ) {
+          cleanupCloned = fnBody;
+          setupCloned = t.arrowFunctionExpression(setupCloned.params, t.blockStatement([]), false);
+        } else if (t.isBlockStatement(fnBody) && !setupCloned.async) {
           const lastStmt = fnBody.body[fnBody.body.length - 1];
+          // quick 261207-aqa review — an EARLY `return` plus a returned cleanup that closes over
+          // setup locals: peeling the final `return` out leaves a cleanup referencing variables of
+          // a scope that no longer encloses it (TS2304), and the early return forces the setup to
+          // be an IIFE anyway. Keep the whole setup, final return included, as the IIFE and
+          // register its returned value.
+          const earlyReturn =
+            lastStmt !== undefined &&
+            t.isReturnStatement(lastStmt) &&
+            lastStmt.argument != null &&
+            blockHasOwnReturn(t.blockStatement(fnBody.body.slice(0, -1)));
+          if (earlyReturn) {
+            perHook.push({ setupCloned, cleanupCloned: null, phase: lh.phase, registerReturned: true });
+            break;
+          }
           if (lastStmt && t.isReturnStatement(lastStmt) && lastStmt.argument) {
             cleanupCloned = lastStmt.argument;
             const newBody = t.blockStatement(fnBody.body.slice(0, -1));
@@ -700,7 +732,7 @@ function renderLifecycleHook(
   classMembers: ReadonlySet<string>,
   collisionRenames: ReadonlyMap<string, string>,
 ): RenderedLifecycleHook {
-  const { setupCloned, cleanupCloned, phase } = hook;
+  const { setupCloned, cleanupCloned, phase, registerReturned } = hook;
 
   if (phase === 'unmount') {
     return {
@@ -715,6 +747,19 @@ function renderLifecycleHook(
       kind: 'afterViewChecked',
       code: invokeAndExpand(setupCloned, classMembers, collisionRenames),
       needsDestroyRefField: false,
+    };
+  }
+
+  // quick 261207-aqa review — an early `return` plus a returned cleanup over setup locals: run the
+  // whole setup as an IIFE (the early return stays its own) and register what it returns.
+  if (registerReturned === true) {
+    return {
+      kind: 'afterViewInit',
+      code: wrapOutsideAngularText(
+        `const __rozieCleanup = (${genCode(setupCloned)})();\n` +
+          `if (typeof __rozieCleanup === 'function') this.__rozieDestroyRef.onDestroy(__rozieCleanup);`,
+      ),
+      needsDestroyRefField: true,
     };
   }
 
@@ -740,7 +785,7 @@ function renderLifecycleHook(
   return {
     kind: 'afterViewInit',
     code: wrapOutsideAngularText(
-      `${setupInvocation}\nthis.__rozieDestroyRef.onDestroy(${cleanupRef});`,
+      `${setupInvocation.trim() === '' ? '' : `${setupInvocation}\n`}this.__rozieDestroyRef.onDestroy(${cleanupRef});`,
     ),
     needsDestroyRefField: true,
   };

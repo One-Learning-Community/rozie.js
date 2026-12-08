@@ -1,0 +1,35 @@
+<rozie name="LifecycleCleanupShapesProbe">
+
+<!-- quick 261207-aqa review follow-up — two `$onMount` shapes whose returned cleanup the Angular
+     emitter lost or mis-scoped:
+       1. a CONCISE body that is itself the cleanup, `$onMount(() => () => teardown())`
+          (emitted as a dead statement, the teardown never registered);
+       2. an early `return` PLUS a returned cleanup that closes over setup locals (the cleanup was
+          peeled out of the hook and referenced out-of-scope variables: TS2304). -->
+
+<script lang="ts">
+type Log = { __cleanups?: string[]; __skipSetup?: boolean }
+const record = (what: string): void => {
+  const g = globalThis as unknown as Log
+  ;(g.__cleanups ??= []).push(what)
+}
+
+$onMount(() => () => {
+  record('concise')
+})
+
+$onMount(() => {
+  const tag = 'early-return-cleanup'
+  const skip = (globalThis as unknown as Log).__skipSetup === true
+  if (skip) return
+  return () => {
+    record(tag)
+  }
+})
+</script>
+
+<template>
+<div class="lifecycle-cleanup-shapes-probe">x</div>
+</template>
+
+</rozie>

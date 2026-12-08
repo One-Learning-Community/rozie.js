@@ -69,4 +69,34 @@ $onMount(() => {
     expect(code.match(/console\.log\(t\)/g)).toHaveLength(1);
     expect(code).toMatch(/const t = 1;[\s\S]*?this\.__rozieDestroyRef\.onDestroy\(\(\) => \{[\s\S]*?console\.log\(t\)/);
   });
+
+  it('a concise function body is the cleanup (not a dead statement)', () => {
+    const code = compile(`<rozie name="Concise">
+<script>
+$onMount(() => () => { console.log('teardown-concise') })
+</script>
+<template><div>x</div></template>
+</rozie>`);
+    expect(code).toMatch(/this\.__rozieDestroyRef\.onDestroy\(\(\) => \{\s*console\.log\('teardown-concise'\)/);
+    // the arrow must not be left as a bare expression statement
+    expect(code).not.toMatch(/runOutsideAngular\(\(\) => \{\s*\(\) => \{/);
+  });
+
+  it('an early return plus a returned cleanup over locals keeps the cleanup inside the IIFE', () => {
+    const code = compile(`<rozie name="Early">
+<data>{ n: 0 }</data>
+<script>
+$onMount(() => {
+  const el = document.createElement('div')
+  if ($data.n > 5) return
+  const t = setInterval(() => {}, 100)
+  return () => { clearInterval(t); el.remove() }
+})
+</script>
+<template><div>{{ $data.n }}</div></template>
+</rozie>`);
+    // the IIFE's returned value is registered; the cleanup still closes over `t` and `el`
+    expect(code).toMatch(/const __rozieCleanup = \(\(\) => \{[\s\S]*?const t = setInterval[\s\S]*?return \(\) => \{\s*clearInterval\(t\);\s*el\.remove\(\);/);
+    expect(code).toContain("if (typeof __rozieCleanup === 'function') this.__rozieDestroyRef.onDestroy(__rozieCleanup);");
+  });
 });
