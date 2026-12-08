@@ -43,7 +43,7 @@
   rows: [
     { id: 1, name: 'Alpha', status: 'active',   orderedAt: '2026-01-01', qty: 12, done: false, memo: 'm1' },
     { id: 2, name: 'Beta',  status: 'archived', orderedAt: '2026-02-01', qty: 7, done: true, memo: 'm2' },
-    { id: 3, name: 'Gamma', status: 'active',   orderedAt: 'March 1, 2026', qty: 1, done: false, memo: 'm3' },
+    { id: 3, name: 'Gamma', status: 'active',   orderedAt: 'March 1, 2026', qty: '1', done: false, memo: 'm3' },
     { id: 4, name: 'Delta', status: 'pending',  orderedAt: '2026-04-01T00:00:00.000Z', qty: 5, done: true, memo: 'm4' },
   ],
   // Select-editor options for the `status` column.
@@ -63,6 +63,8 @@
   // C14: a partial labels object; the #editor scope must carry the table's MERGED labels
   // (this key, plus the English defaults for every other key) — read back by the hidden probe.
   tableLabels: { invalidValue: 'Valor no válido' },
+  // Row 2's qty is the STRING '1' on purpose: an untouched EditorNumber commit must not rewrite it
+  // as the number 1 (C-08).
   // G-11: row-activate emits (a click inside an open editor must not count).
   rowActivateCount: 0,
 }

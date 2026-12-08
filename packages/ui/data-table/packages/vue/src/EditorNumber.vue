@@ -74,6 +74,12 @@ const onInput = (e: any) => {
 // commits null; a complete number commits it; anything else is not a number and cancels the edit.
 const doCommit = () => {
   if (!props.commit) return;
+  // C-08: an untouched editor commits the stored value as it is — a stored "5" or an undefined is
+  // not rewritten to 5 / null by a bare Enter or blur (the host sees no change).
+  if (!touched.value) {
+    props.commit(props.value);
+    return;
+  }
   const parsed = parseNumberDraft(draftValue());
   if (parsed.ok) props.commit(parsed.value);else doCancel();
 };

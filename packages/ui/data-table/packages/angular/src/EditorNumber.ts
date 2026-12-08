@@ -89,6 +89,12 @@ export class EditorNumber {
   doCommit = () => {
     const __commit = this.commit();
     if (!__commit) return;
+    // C-08: an untouched editor commits the stored value as it is — a stored "5" or an undefined is
+    // not rewritten to 5 / null by a bare Enter or blur (the host sees no change).
+    if (!this.touched()) {
+      __commit(this.value());
+      return;
+    }
     const parsed = parseNumberDraft(this.draftValue());
     if (parsed.ok) __commit(parsed.value);else this.doCancel();
   };

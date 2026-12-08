@@ -1041,3 +1041,17 @@ for (const target of TARGETS) {
     await expect.poll(focusShape, { timeout: 10_000 }).toBe('chip');
   });
 }
+
+// ── Fix round 1 (Task 7): the C-08 rule for EditorNumber — an untouched commit over a stored
+// string '1' writes nothing (it was rewritten as the number 1 and fired cell-edit-commit).
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: C-08 an untouched EditorNumber commit keeps a stored string`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, QTY_DROPIN, 2, 3);
+    await expect(mount.locator(QTY_DROPIN)).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    expect(await dropinQty(page, 2)).toBe('1');
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
+}
