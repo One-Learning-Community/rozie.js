@@ -512,6 +512,19 @@ const takeEditSnapshot = (kind, rowIndex, colId) => {
   const srcIndex = sourceIndexOfRow(rowIndex)
   editSnapshot = { kind, colId, srcIndex, record: srcIndex >= 0 ? data[srcIndex] : null, length: data.length }
 }
+// Re-read the snapshot's record and length from data the table itself just wrote (see the call
+// in refreshRowModel). The source index stays: our writes replace records in place.
+const refreshEditSnapshot = (data) => {
+  if (!editSnapshot) return
+  const list = data || []
+  editSnapshot = {
+    kind: editSnapshot.kind,
+    colId: editSnapshot.colId,
+    srcIndex: editSnapshot.srcIndex,
+    record: editSnapshot.srcIndex >= 0 ? list[editSnapshot.srcIndex] : null,
+    length: list.length,
+  }
+}
 // True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
 const swapInvalidatesEdit = (data) => {
   if (!editSnapshot) return false
@@ -532,10 +545,13 @@ const cancelEditForSwap = () => {
 // C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
 // is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
 // G-12: a select whose draft is not among its options shows the first option, and commits it.
-const editorCommitValue = (colId, raw, oldValue) => {
+// keepUntouched (row edit): an untouched field keeps its stored value even for a select — a row
+// commit writes the first option only into a select the user actually changed, so a bare row
+// commit, or one that changed another field, never rewrites it.
+const editorCommitValue = (colId, raw, oldValue, keepUntouched = false) => {
   const isSelect = editorTypeOf(colId) === 'select'
   if (Object.is(raw, oldValue)) {
-    if (!isSelect) return oldValue
+    if (!isSelect || keepUntouched === true) return oldValue
     const opts = editorOptionsOf(colId)
     return opts.length === 0 || matchOption(opts, oldValue) ? oldValue : selectCommitValue(opts, oldValue)
   }
@@ -769,4 +785,4 @@ const cancelEdit = (skipFocusReturn = false) => {
   if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol)
 }
 
-export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }

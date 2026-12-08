@@ -1542,3 +1542,70 @@ for (const target of TARGETS) {
     expect(Number(await mount.getByTestId('i-commit-count').textContent())).toBe(0);
   });
 }
+
+// ── Fix round 1 (Task 9 review) ──────────────────────────────────────────────────────────────
+// G-14: a Tab-advance opens the next editor in the same handler as the commit's write, before the
+// new data comes back; the snapshot must still end up holding the committed record, or an
+// equal-content refresh afterwards cancels the draft. A same-length refresh whose edited record
+// changed must cancel.
+// G-12 (row edit): a select the user did not touch keeps its stored value on a row commit (it
+// was rewritten to the first option and reported in row-edit-commit); a bare row commit is a no-op.
+async function settle2(page: Page) {
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: G-14 an equal refresh after a Tab-advance keeps the next editor's draft`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await f2At(page, 0, 0);
+    await iCell(page, 0, 0).locator('[data-editing-cell]').fill('nn');
+    await page.keyboard.press('Tab');
+    const next = iCell(page, 0, 1).locator('[data-editing-cell]');
+    await expect(next).toBeFocused({ timeout: 10_000 });
+    await expect.poll(async () => (await iModel(page))[0]?.name, { timeout: 10_000 }).toBe('nn');
+    await next.fill('Paris');
+    await mount.getByTestId('i-replace-equal').click();
+    await settle2(page);
+    await expect(next).toHaveValue('Paris');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.address?.city, { timeout: 10_000 }).toBe('Paris');
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-14 a same-length refresh that changed the edited record closes the editor unwritten`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await f2At(page, 0, 1);
+    await iCell(page, 0, 1).locator('[data-editing-cell]').fill('X');
+    await mount.getByTestId('i-replace-changed').click();
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+    const row0 = (await iModel(page))[0];
+    expect(row0.name).toBe('i1!');
+    expect(row0.address.city).toBe('Oslo');
+    expect(Number(await mount.getByTestId('i-commit-count').textContent())).toBe(0);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-12 a row commit leaves an untouched select alone`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await iCell(page, 0, 0).click();
+    await page.keyboard.press('Shift+F2');
+    const name = iCell(page, 0, 0).locator('[data-editing-cell]');
+    await expect(name).toBeFocused({ timeout: 10_000 });
+    await name.fill('rr');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.name, { timeout: 10_000 }).toBe('rr');
+    expect((await iModel(page))[0]?.status).toBeNull();
+    await expect(mount.getByTestId('i-row-commit-cols')).toHaveText('name');
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-12 a bare row commit writes nothing`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    const before = await iModel(page);
+    await iCell(page, 0, 0).click();
+    await page.keyboard.press('Shift+F2');
+    await expect(iCell(page, 0, 0).locator('[data-editing-cell]')).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+    await settle2(page);
+    expect(Number(await mount.getByTestId('i-row-commit-count').textContent())).toBe(0);
+    expect(await iModel(page)).toEqual(before);
+  });
+}

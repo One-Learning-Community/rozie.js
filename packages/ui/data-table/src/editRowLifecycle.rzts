@@ -153,7 +153,7 @@ const commitRow = () => {
     const ec = editable[i]
     // X-7/C-03: a number draft that is not a number keeps the field's value (see below).
     if (numberDraftRejected(ec.colId, draft[ec.colId])) continue
-    const err = runValidator(ec.colId, editorCommitValue(ec.colId, draft[ec.colId], rowOriginal ? getDeep(rowOriginal, ec.field) : null), rowOriginal)
+    const err = runValidator(ec.colId, editorCommitValue(ec.colId, draft[ec.colId], rowOriginal ? getDeep(rowOriginal, ec.field) : null, true), rowOriginal)
     if (err !== true) {
       setInvalid(err)
       // Editor-owns-focus contract (quick 260711-i5m): the OFFENDING column becomes the new
@@ -185,7 +185,7 @@ const commitRow = () => {
     // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
     // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
     // and a select commits the option it shows as that option's own value.
-    const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue)
+    const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true)
     fieldValues[ec.field] = newValue
     if (oldValue !== newValue) changes.push({ columnId: ec.colId, oldValue, newValue })
   }

@@ -99,6 +99,8 @@
   ],
   maxI: 5,
   commitCountI: 0,
+  rowCommitCountI: 0,
+  lastRowCommitI: '',
 }
 </data>
 
@@ -161,11 +163,18 @@ const callGetSelectedRange = (): void => {
 const validateQtyI = (v: unknown): true | string => (typeof v === 'number' && v > $data.maxI ? 'over ' + $data.maxI : true)
 const raiseMaxI = (): void => { $data.maxI = 99 }
 const onCommitI = (): void => { $data.commitCountI = $data.commitCountI + 1 }
+// G-12 (row edit): which columns a row commit reported.
+const onRowCommitI = (payload: { changes: Array<{ columnId: string }> }): void => {
+  $data.rowCommitCountI = $data.rowCommitCountI + 1
+  $data.lastRowCommitI = payload && payload.changes ? payload.changes.map((c) => c.columnId).join(',') : ''
+}
 // G-14: an external refresh — a fresh array of fresh, equal records; or the same with the first
 // row gone. The buttons keep focus where it is (their mousedown is cancelled), as a timer would.
 const keepFocusI = (e: MouseEvent): void => { e.preventDefault() }
 const replaceEqualI = (): void => { $data.rowsI = $data.rowsI.map((r) => ({ ...r })) }
 const replaceRemovedI = (): void => { $data.rowsI = $data.rowsI.slice(1).map((r) => ({ ...r })) }
+// G-14: same length, but the first record's content changed.
+const replaceChangedI = (): void => { $data.rowsI = $data.rowsI.map((r, i) => (i === 0 ? { ...r, name: r.name + '!' } : { ...r })) }
 
 // G-10: open the table-mode table's first drop-in through the editCell verb (table mode has no
 // keyboard edit entry).
@@ -256,12 +265,16 @@ const callToggleAllRows = (): void => {
     <button type="button" data-testid="i-raise-max" @click="raiseMaxI">raise max to 99</button>
     <button type="button" data-testid="i-replace-equal" @mousedown="keepFocusI($event)" @click="replaceEqualI">replace data (equal)</button>
     <button type="button" data-testid="i-replace-removed" @mousedown="keepFocusI($event)" @click="replaceRemovedI">replace data (row removed)</button>
+    <button type="button" data-testid="i-replace-changed" @mousedown="keepFocusI($event)" @click="replaceChangedI">replace data (row 0 changed)</button>
+    <span class="label">i-row-commits:</span>
+    <span class="readout" data-testid="i-row-commit-count">{{ $data.rowCommitCountI }}</span>
+    <span class="readout" data-testid="i-row-commit-cols">{{ $data.lastRowCommitI }}</span>
     <span class="label">i-commits:</span>
     <span class="readout" data-testid="i-commit-count">{{ $data.commitCountI }}</span>
   </div>
   <pre class="model" data-testid="i-model">{{ JSON.stringify($data.rowsI) }}</pre>
   <div data-testid="integrity-table">
-    <DataTable interactionMode="grid" r-model:data="$data.rowsI" @cell-edit-commit="onCommitI()">
+    <DataTable interactionMode="grid" r-model:data="$data.rowsI" @cell-edit-commit="onCommitI()" @row-edit-commit="onRowCommitI($event)">
       <Column field="name" header="Name" :editable="true" />
       <Column field="address.city" header="City" :editable="true" />
       <Column field="status" header="Status" :editable="true" editor="select" :editorOptions="$data.statusOptionsI" />

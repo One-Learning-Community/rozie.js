@@ -1748,6 +1748,11 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       // them could land the active cell (or an open editor) on an unrelated record. Don't follow:
       // the D-05 clamp keeps today's position. Reads table.options (fresh on every target).
       const swapWithoutIds = dataChanged && !this.pendingWrite && !this.pendingViewChange && this.table.options.getRowId == null;
+      // G-14: our OWN write arriving here (a commit, then a Tab-advance that opened the next editor
+      // before the new data came back) brings the edited record up to date in the snapshot. The
+      // snapshot was taken from the data as it stood when the editor opened, which can still be
+      // the pre-commit array; without this an equal-content refresh afterwards looked like a change.
+      if (dataChanged && this.pendingWrite && this.editSnapshot) this.refreshEditSnapshot(fedData);
       this.pendingViewChange = false;
       if (dataChanged) this.pendingWrite = false;
       // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
@@ -9740,6 +9745,20 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   };
 };
 
+  // Re-read the snapshot's record and length from data the table itself just wrote (see the call
+  // in refreshRowModel). The source index stays: our writes replace records in place.
+  refreshEditSnapshot = (data: any) => {
+  if (!this.editSnapshot) return;
+  const list = data || [];
+  this.editSnapshot = {
+    kind: this.editSnapshot.kind,
+    colId: this.editSnapshot.colId,
+    srcIndex: this.editSnapshot.srcIndex,
+    record: this.editSnapshot.srcIndex >= 0 ? list[this.editSnapshot.srcIndex] : null,
+    length: list.length
+  };
+};
+
   // True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
   swapInvalidatesEdit = (data: any) => {
   if (!this.editSnapshot) return false;
@@ -9760,10 +9779,13 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
   // is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
   // G-12: a select whose draft is not among its options shows the first option, and commits it.
-  editorCommitValue = (colId: any, raw: any, oldValue: any) => {
+  // keepUntouched (row edit): an untouched field keeps its stored value even for a select — a row
+  // commit writes the first option only into a select the user actually changed, so a bare row
+  // commit, or one that changed another field, never rewrites it.
+  editorCommitValue = (colId: any, raw: any, oldValue: any, keepUntouched = false) => {
   const isSelect = this.editorTypeOf(colId) === 'select';
   if (Object.is(raw, oldValue)) {
-    if (!isSelect) return oldValue;
+    if (!isSelect || keepUntouched === true) return oldValue;
     const opts = this.editorOptionsOf(colId);
     return opts.length === 0 || matchOption(opts, oldValue) ? oldValue : selectCommitValue(opts, oldValue);
   }
@@ -10196,7 +10218,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     const ec = editable[i];
     // X-7/C-03: a number draft that is not a number keeps the field's value (see below).
     if (this.numberDraftRejected(ec.colId, draft[ec.colId])) continue;
-    const err = this.runValidator(ec.colId, this.editorCommitValue(ec.colId, draft[ec.colId], rowOriginal ? getDeep(rowOriginal, ec.field) : null), rowOriginal);
+    const err = this.runValidator(ec.colId, this.editorCommitValue(ec.colId, draft[ec.colId], rowOriginal ? getDeep(rowOriginal, ec.field) : null, true), rowOriginal);
     if (err !== true) {
       this.setInvalid(err);
       // Editor-owns-focus contract (quick 260711-i5m): the OFFENDING column becomes the new
@@ -10228,7 +10250,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
     // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
     // and a select commits the option it shows as that option's own value.
-    const newValue = this.numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : this.editorCommitValue(ec.colId, draft[ec.colId], oldValue);
+    const newValue = this.numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : this.editorCommitValue(ec.colId, draft[ec.colId], oldValue, true);
     fieldValues[ec.field] = newValue;
     if (oldValue !== newValue) changes.push({
       columnId: ec.colId,

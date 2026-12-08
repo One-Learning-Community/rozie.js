@@ -1628,6 +1628,11 @@ $onMount(() => {
     // them could land the active cell (or an open editor) on an unrelated record. Don't follow:
     // the D-05 clamp keeps today's position. Reads table.options (fresh on every target).
     const swapWithoutIds = dataChanged && !pendingWrite && !pendingViewChange && table.options.getRowId == null
+    // G-14: our OWN write arriving here (a commit, then a Tab-advance that opened the next editor
+    // before the new data came back) brings the edited record up to date in the snapshot. The
+    // snapshot was taken from the data as it stood when the editor opened, which can still be
+    // the pre-commit array; without this an equal-content refresh afterwards looked like a change.
+    if (dataChanged && pendingWrite && editSnapshot) refreshEditSnapshot(fedData)
     pendingViewChange = false
     if (dataChanged) pendingWrite = false
     // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
@@ -2527,7 +2532,7 @@ let rangeDragUp = null
 let rangeDragMoved = false
 import { teardownRangeDrag, beginRangeDrag } from './dragSelect.rzts'
 
-import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
+import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
 
 import { editableColumnsForRow, focusRowEditorAt, beginRowEdit, commitRow, cancelRow, replaceRowValues, nextEditableCell, prevEditableCell } from './editRowLifecycle.rzts'
 
