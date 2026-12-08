@@ -546,3 +546,30 @@ for (const target of TARGETS) {
     expect((await modelRows(page))[0]?.name).toBe(before[0]?.name);
   });
 }
+
+// Owner decision (fix round 1, 2026-12-08): a FULL-ROW edit commits on click-away — a click on
+// another row's cell, or on plain page content outside the grid, commits the row as a unit. The
+// single-cell counterpart for an editor that cannot commit itself (a consumer #editor that ignores
+// blur) is cancelled instead: data-table-dropins "a consumer editor that ignores blur is cancelled
+// on click-away".
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-rowedit [${target}]: a click on another row commits the row edit`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await mount.getByTestId('edit-row').click();
+    await expect.poll(async () => editorCount(page), { timeout: 10_000 }).toBe(4);
+    await fillRowEditor(page, 0, 0, 'Away');
+    await mount.getByTestId('grid-table').locator('[data-grid-cell][data-row="1"][data-col-index="0"]').click();
+    await expect.poll(async () => editorCount(page), { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => (await modelRows(page))[0]?.name, { timeout: 10_000 }).toBe('Away');
+  });
+
+  runnerFor(target)(`data-table-grid-rowedit [${target}]: a click outside the grid commits the row edit`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await mount.getByTestId('edit-row').click();
+    await expect.poll(async () => editorCount(page), { timeout: 10_000 }).toBe(4);
+    await fillRowEditor(page, 0, 0, 'Outside');
+    await page.mouse.click(2, 2);
+    await expect.poll(async () => editorCount(page), { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => (await modelRows(page))[0]?.name, { timeout: 10_000 }).toBe('Outside');
+  });
+}
