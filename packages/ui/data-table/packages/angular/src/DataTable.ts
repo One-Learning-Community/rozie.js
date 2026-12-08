@@ -7586,6 +7586,11 @@ export class DataTable {
   announcePageTurn = (rowCount: any) => {
     if (!this.isGrid() || this.rowsWindowed()) return;
     this.clearRange();
+    // G-01: a page turn made to reach a parked absolute target (focusCell / editCell / editRow under
+    // `manual`) reports nothing here — the rows on screen are still the old page's, and the target's
+    // landing (landFocusAtAbs) reports the cell once its rows arrive. Dropping the target (a key,
+    // a click) reports through that input instead.
+    if (this.pendingAbsTarget != null) return;
     if (!this.activeCellEngaged || this.activeIsHeader() || rowCount <= 0) return;
     const row = clamp(this.activeRow(), 0, rowCount - 1);
     const col = this.activeColIndex();

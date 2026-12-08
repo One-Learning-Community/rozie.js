@@ -364,19 +364,30 @@ for (const target of TARGETS) {
     await gotoGridDemo(page, target);
     await toServerPage3(page);
     await page.getByTestId('c-toggle-defer').click();
+    // Engage the grid first (a click on page 3, row 6 = absolute 25): the page turn below must
+    // not report that page-relative cell on page 5 (absolute 45) before the target lands.
+    await gridCell(page, 'manual-grid', 5, 1).click();
+    await expect.poll(() => readout(page, 'c-last-active'), { timeout: 15_000 }).toBe('25,1');
+    await settleFrames(page);
+    const activeBefore = Number(await readout(page, 'c-active-count'));
 
     // Absolute row 47 = server page 5 (pageIndex 4), row 8 (local 7).
     await page.getByTestId('c-focus-47').click();
     await expect.poll(() => status(page, 'manual-grid'), { timeout: 15_000 }).toBe('Page 5 of 10');
-    // The server has not answered: page 3's rows are still on screen, nothing has landed.
+    // The server has not answered: page 3's rows are still on screen, nothing has landed, and
+    // nothing has been reported for a page whose rows have not arrived.
     await settleFrames(page);
     expect(await firstCellText(page, 'manual-grid')).toBe('Item 21');
-    expect(await focusedCell(page)).toBe('');
+    expect(Number(await readout(page, 'c-active-count'))).toBe(activeBefore);
+    expect(await readout(page, 'c-last-active')).toBe('25,1');
 
     await page.getByTestId('c-deliver').click();
     await expect.poll(() => firstCellText(page, 'manual-grid'), { timeout: 15_000 }).toBe('Item 41');
     await expect.poll(() => focusedCell(page), { timeout: 15_000 }).toBe('7,1');
     await expect.poll(() => readout(page, 'c-last-active'), { timeout: 15_000 }).toBe('47,1');
+    // Exactly one active-cell-change for the focusCell call: the landing.
+    await settleFrames(page);
+    expect(Number(await readout(page, 'c-active-count'))).toBe(activeBefore + 1);
     await page.getByTestId('c-get-active').click();
     await expect.poll(() => readout(page, 'c-get-active-readout'), { timeout: 15_000 }).toBe('47,1');
   });
@@ -391,12 +402,21 @@ for (const target of TARGETS) {
     await page.getByTestId('c-toggle-defer').click();
     await gridCell(page, 'manual-grid', 5, 0).click();
     await expect.poll(() => focusedCell(page), { timeout: 15_000 }).toBe('5,0');
+    await expect.poll(() => readout(page, 'c-last-active'), { timeout: 15_000 }).toBe('25,0');
+    await settleFrames(page);
+    const activeBefore = Number(await readout(page, 'c-active-count'));
 
     // dispatchEvent: a click that leaves DOM focus on the grid cell, so the key below reaches it.
     await page.getByTestId('c-focus-47').dispatchEvent('click');
     await expect.poll(() => status(page, 'manual-grid'), { timeout: 15_000 }).toBe('Page 5 of 10');
+    await settleFrames(page);
+    // The page turned for the parked target: nothing reported for it.
+    expect(Number(await readout(page, 'c-active-count'))).toBe(activeBefore);
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => focusedCell(page), { timeout: 15_000 }).toBe('6,0');
+    // The key reports its own move, and only that.
+    await expect.poll(() => readout(page, 'c-last-active'), { timeout: 15_000 }).toBe('46,0');
+    expect(Number(await readout(page, 'c-active-count'))).toBe(activeBefore + 1);
 
     await page.getByTestId('c-deliver').dispatchEvent('click');
     await expect.poll(() => firstCellText(page, 'manual-grid'), { timeout: 15_000 }).toBe('Item 41');
@@ -404,6 +424,7 @@ for (const target of TARGETS) {
     await settleFrames(page);
     // No late jump to row 47: the active cell is where the key put it (page 5, row 7 = abs 46).
     expect(await focusedCell(page)).toBe('6,0');
+    expect(Number(await readout(page, 'c-active-count'))).toBe(activeBefore + 1);
     await page.getByTestId('c-get-active').dispatchEvent('click');
     await expect.poll(() => readout(page, 'c-get-active-readout'), { timeout: 15_000 }).toBe('46,0');
   });

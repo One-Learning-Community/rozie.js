@@ -73,6 +73,7 @@
   heldPageC: -1,
   pageChangeCountC: 0,
   lastActiveC: '',
+  activeChangeCountC: 0,
   getActiveC: '',
   lastActivateC: '',
 
@@ -157,7 +158,10 @@ const deliverC = (): void => {
 const toggleRowCountC = (): void => { $data.useRowCountC = !$data.useRowCountC }
 const toggleDeferC = (): void => { $data.deferFeedC = !$data.deferFeedC }
 const cellText = (p: any): string => (p ? (p.isHeader ? 'header,' + p.colIndex : p.rowIndex + ',' + p.colIndex) : '')
-const onActiveC = (payload: any): void => { $data.lastActiveC = cellText(payload) }
+const onActiveC = (payload: any): void => {
+  $data.activeChangeCountC = $data.activeChangeCountC + 1
+  $data.lastActiveC = cellText(payload)
+}
 const onActivateC = (payload: any): void => { $data.lastActivateC = payload ? String(payload.index) : '' }
 const callGetActiveC = (): void => {
   const api = $refs.gridC
@@ -254,6 +258,7 @@ const callSetPage999D = (): void => {
     <span class="readout" data-testid="c-page-count">{{ $data.pageChangeCountC }}</span>
     <span class="label">active-cell-change:</span>
     <span class="readout" data-testid="c-last-active">{{ $data.lastActiveC }}</span>
+    <span class="readout" data-testid="c-active-count">{{ $data.activeChangeCountC }}</span>
     <span class="label">getActiveCell:</span>
     <span class="readout" data-testid="c-get-active-readout">{{ $data.getActiveC }}</span>
     <span class="label">row-activate:</span>

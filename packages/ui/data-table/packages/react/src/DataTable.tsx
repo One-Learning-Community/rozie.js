@@ -621,6 +621,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const rowDraftSync = useRef<Record<string, any>>({});
   const rangeActive = useRef(false);
   const reportedActiveCell = useRef<any>(null);
+  const pendingAbsTarget = useRef<any>(null);
   const selectAllBox = useRef<any>(null);
   const rangeCommitIntent = useRef(false);
   const fillDragMove = useRef<any>(null);
@@ -640,7 +641,6 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const pendingVerbs = useRef<any>(null);
   const focusIntentEpoch = useRef(0);
   const pointerCellPending = useRef<any>(null);
-  const pendingAbsTarget = useRef<any>(null);
   const pendingAbsFed = useRef<any>(null);
   const restoringHistory = useRef<boolean>(false);
   const groupRowDescriptorCache = useRef<any>(null);
@@ -6198,6 +6198,11 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const announcePageTurn = useCallback((rowCount: any) => {
     if (!isGrid() || rowsWindowed()) return;
     clearRange();
+    // G-01: a page turn made to reach a parked absolute target (focusCell / editCell / editRow under
+    // `manual`) reports nothing here — the rows on screen are still the old page's, and the target's
+    // landing (landFocusAtAbs) reports the cell once its rows arrive. Dropping the target (a key,
+    // a click) reports through that input instead.
+    if (pendingAbsTarget.current != null) return;
     if (!activeCellEngaged.current || activeIsHeader || rowCount <= 0) return;
     const row = clamp(activeRow, 0, rowCount - 1);
     const col = activeColIndex;

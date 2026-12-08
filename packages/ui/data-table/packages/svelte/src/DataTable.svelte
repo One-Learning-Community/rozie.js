@@ -5782,6 +5782,11 @@ const followActiveCell = (prevIds: any, nextIds: any, viewChangeOrWrite: any, ro
 const announcePageTurn = (rowCount: any) => {
   if (!isGrid() || rowsWindowed()) return;
   clearRange();
+  // G-01: a page turn made to reach a parked absolute target (focusCell / editCell / editRow under
+  // `manual`) reports nothing here — the rows on screen are still the old page's, and the target's
+  // landing (landFocusAtAbs) reports the cell once its rows arrive. Dropping the target (a key,
+  // a click) reports through that input instead.
+  if (pendingAbsTarget != null) return;
   if (!activeCellEngaged || activeIsHeader || rowCount <= 0) return;
   const row = clamp(activeRow, 0, rowCount - 1);
   const col = activeColIndex;
