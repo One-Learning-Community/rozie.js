@@ -1455,8 +1455,12 @@ for (const target of TARGETS) {
 // that A-03 is about — so a failure here is a spacer/geometry fault, not a header-span fault.
 // ═══════════════════════════════════════════════════════════════════════════════════════
 const F08_COL_COUNT = 60;
-const F08_COL_W = 150; // table-core's default; this demo sets no per-column size (see A-01)
-const F08_EXPECTED_TOTAL = F08_COL_COUNT * F08_COL_W; // 9000
+const F08_COL_W = 150; // table-core's default, for every column but two (see A-01)
+// D-01 / X-9: the demo gives Col 3 260px and Col 6 90px, so the pin test can tell a column sized
+// as its neighbour. Col 3 is in the window at scrollLeft 0, so it is the widest cell there.
+const F08_COL3_W = 260;
+const F08_COL6_W = 90;
+const F08_EXPECTED_TOTAL = (F08_COL_COUNT - 2) * F08_COL_W + F08_COL3_W + F08_COL6_W; // 9050
 
 async function columnAxisRowGeometry(
   page: Page,
@@ -1507,8 +1511,8 @@ for (const target of TARGETS) {
     const probe0 = await columnAxisRowGeometry(page);
     expect(probe0, 'F-08 probe must resolve a body row').not.toBeNull();
     expect(
-      Math.abs((probe0 as NonNullable<typeof probe0>).widest - F08_COL_W),
-      `F-08 assumes ${F08_COL_W}px data columns; demo now renders ${(probe0 as NonNullable<typeof probe0>).widest}px`,
+      Math.abs((probe0 as NonNullable<typeof probe0>).widest - F08_COL3_W),
+      `F-08 assumes a ${F08_COL3_W}px Col 3 and ${F08_COL_W}px data columns; demo now renders a ${(probe0 as NonNullable<typeof probe0>).widest}px widest cell`,
     ).toBeLessThanOrEqual(1);
 
     for (const left of [0, 3000, 6000]) {
@@ -1621,7 +1625,7 @@ for (const target of TARGETS) {
 // forced as the wrong index, and dropped out when the window scrolled away from its old slot.
 // With Col 3 pinned to the start and Col 6 to the end: at scrollLeft 0, mid and max, Col 3 hugs
 // the container's left edge, Col 6 its right edge, every rendered body cell lines up with its
-// header, and every rendered column is its declared width.
+// header, and every rendered column is its declared width (Col 3 260px, Col 6 90px, others 150px).
 // ═══════════════════════════════════════════════════════════════════════════════════
 type ColGeom = {
   container: { left: number; right: number };
@@ -1691,8 +1695,9 @@ for (const target of TARGETS) {
             if (!th) { problems.push(`td ${td.id} has no header`); continue; }
             if (Math.abs(th.left - td.left) > 1 || Math.abs(th.right - td.right) > 1) problems.push(`td ${td.id} misaligned`);
           }
-          // Every column in the demo is the default 150px wide (getSize()).
-          for (const th of g.ths) if (Math.abs(th.width - 150) > 1) problems.push(`${th.id} width ${th.width}`);
+          // Each rendered column is its declared width: Col 3 260px, Col 6 90px, the rest 150px.
+          const declared = (id: string) => (id === 'col3' ? 260 : id === 'col6' ? 90 : 150);
+          for (const th of g.ths) if (Math.abs(th.width - declared(th.id)) > 1) problems.push(`${th.id} width ${th.width}`);
           return problems.join('; ');
         }, { timeout: 10_000, message: `geometry at scrollLeft ${left}` })
         .toBe('');

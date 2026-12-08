@@ -40,7 +40,8 @@
   ("Group A") spanning a contiguous run of leaf columns (D-06/D-11's colspan-clamp target).
   D-01 / X-9 (data-table 0.10.x patch): "pin Col 3 start", "pin Col 6 end" and "unpin all" rewrite
   the bound `columnPinning`, so a pinned column sits away from its unpinned position (the column
-  window must index the render order, not table-core's leaf order).
+  window must index the render order, not table-core's leaf order). Col 3 is 260px wide and Col 6
+  90px; every other column is the default 150px.
   Every 5th row is "tall" (a real multi-line block, not a CSS trick) so `measureElement`
   observes genuinely variable content height — the D-15/D-16/D-17/D-19 auto-measure seed.
 
@@ -107,6 +108,10 @@ $onMount(() => {
     // key's comment for why the per-column config `pinned` field is deliberately NOT used here.
     if (i >= 2 && i <= 55) { cfg.editable = true; cfg.editor = 'text' }
     if (i === 20 || i === 21) cfg.filterable = true
+    // D-01 / X-9: the two columns the pin buttons move get their own widths, so a column sized
+    // as its neighbour (leaf order vs render order) shows up in the geometry.
+    if (i === 3) cfg.width = 260
+    if (i === 6) cfg.width = 90
     leafCols.push(cfg)
   }
   // Group cols 10-14 (5 leaf columns) under a two-level "Group A" header — a CONTIGUOUS run,
