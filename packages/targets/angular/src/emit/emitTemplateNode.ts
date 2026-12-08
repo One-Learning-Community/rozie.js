@@ -247,6 +247,19 @@ export interface EmitNodeCtx {
 }
 
 function emitStaticText(node: TemplateStaticTextIR): string {
+  // Gate A (data-table 0.10.x patch). Core already applied Vue's condense rules, so:
+  //  - <pre>/<textarea> text is authored whitespace. Its line breaks are written as `&#10;` so
+  //    the template's re-indent (it lives in an indented template literal) cannot add spaces
+  //    after them; Angular decodes the entity and keeps the text verbatim inside <pre>.
+  //  - a `formatting` node renders nothing; Angular drops every whitespace-only node, so it is
+  //    printed as is and keeps the template's line layout.
+  //  - any other whitespace-only node is a ' ' core decided must render (next to text or an
+  //    interpolation, or between two elements on one line). Angular's default
+  //    `preserveWhitespaces: false` would delete it, so it is written as `&ngsp;`, which Angular
+  //    renders as one space.
+  if (node.preserveWhitespace) return node.text.replace(/\r?\n/g, '&#10;');
+  if (node.formatting) return node.text;
+  if (node.text !== '' && node.text.trim() === '') return '&ngsp;';
   return node.text;
 }
 

@@ -38,6 +38,7 @@ const SRC = `<rozie name="WsProbe">
   <span class="lab"><slot name="lab">{{ $props.label }}</slot></span>
   <span class="count">(4)</span>
   <p class="inline"><b>a</b> <i>b</i> Hello <em>x</em> Hi {{ $props.label }}!</p>
+  <span class="edge"> <b>x</b> </span>
   <pre class="pre">
   <b>x</b>
 </pre>
@@ -66,7 +67,14 @@ describe('Lit template whitespace (X-2)', () => {
 
   it('keeps whitespace inside <pre> and <textarea>', () => {
     const t = renderTemplate(SRC);
-    expect(t).toContain('<pre class="pre">\n  <b>x</b>\n</pre>');
-    expect(t).toContain('<textarea class="ta">\n</textarea>');
+    // Gate A: core drops the one newline right after <pre>/<textarea>, as the HTML parser and
+    // Vue do (the rendered text is the same); everything after it is kept as authored.
+    expect(t).toContain('<pre class="pre">  <b>x</b>\n</pre>');
+    expect(t).toContain('<textarea class="ta"></textarea>');
+  });
+
+  it('Gate A: a whitespace-only first/last child renders nothing, even without a line break', () => {
+    const t = renderTemplate(SRC);
+    expect(t).toContain('<span class="edge"><b>x</b></span>');
   });
 });

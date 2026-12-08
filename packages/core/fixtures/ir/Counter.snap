@@ -1659,7 +1659,8 @@
         "sourceLoc": {
           "start": 1015,
           "end": 1016
-        }
+        },
+        "formatting": true
       },
       {
         "type": "TemplateElement",
@@ -1824,7 +1825,8 @@
             "sourceLoc": {
               "start": 1157,
               "end": 1160
-            }
+            },
+            "formatting": true
           },
           {
             "type": "TemplateElement",
@@ -1917,7 +1919,8 @@
             "sourceLoc": {
               "start": 1246,
               "end": 1249
-            }
+            },
+            "formatting": true
           },
           {
             "type": "TemplateElement",
@@ -2012,7 +2015,8 @@
             "sourceLoc": {
               "start": 1305,
               "end": 1308
-            }
+            },
+            "formatting": true
           },
           {
             "type": "TemplateElement",
@@ -2105,7 +2109,8 @@
             "sourceLoc": {
               "start": 1394,
               "end": 1395
-            }
+            },
+            "formatting": true
           }
         ],
         "sourceLoc": {
@@ -2120,7 +2125,8 @@
         "sourceLoc": {
           "start": 1401,
           "end": 1402
-        }
+        },
+        "formatting": true
       }
     ],
     "sourceLoc": {

@@ -481,6 +481,9 @@ function emitStaticText(node: TemplateStaticTextIR, opts: EmitTemplateOpts): str
   // node that renders as a space between inline siblings. Whitespace without a newline
   // (`<b>a</b> <i>b</i>`, `Hi {{ x }}`) is deliberate spacing and stays, and so does anything
   // inside `<pre>` / `<textarea>`.
+  // Gate A: a whitespace-only node core marked `formatting` renders nothing under Vue's rules; a
+  // lit-html template would render it, so it is omitted.
+  if (node.formatting) return '';
   if (!opts.preserveWhitespace && node.text.includes('\n') && node.text.trim() === '') return '';
   // Static text — lit-html escapes interpolated values but leaves raw HTML
   // characters in static segments alone. Preserve byte-for-byte.

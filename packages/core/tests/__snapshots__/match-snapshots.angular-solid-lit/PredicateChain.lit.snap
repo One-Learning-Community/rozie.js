@@ -29,8 +29,6 @@ export default class PredicateChain extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-${this._count.value > 10 ? html`<strong class="high" data-rozie-s-e116a46e>plenty</strong>` : this._count.value > 0 ? html`<span class="some" data-rozie-s-e116a46e>a few</span>` : html`<span class="none" data-rozie-s-e116a46e>none</span>`}
-`;
+    return html`${this._count.value > 10 ? html`<strong class="high" data-rozie-s-e116a46e>plenty</strong>` : this._count.value > 0 ? html`<span class="some" data-rozie-s-e116a46e>a few</span>` : html`<span class="none" data-rozie-s-e116a46e>none</span>`}`;
   }
 }

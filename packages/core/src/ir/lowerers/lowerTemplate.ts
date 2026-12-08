@@ -1772,6 +1772,8 @@ function lowerNodeList(
         type: 'TemplateStaticText',
         text: node.text,
         sourceLoc: node.loc,
+        ...(node.preserveWhitespace ? { preserveWhitespace: true as const } : {}),
+        ...(node.formatting ? { formatting: true as const } : {}),
       };
       out.push(t1);
       continue;

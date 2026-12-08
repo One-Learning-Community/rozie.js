@@ -734,6 +734,9 @@ export const EXAMPLES = [
   // the bound value selects its option at mount, on change, and as options change.
   // Behavioral-only (native-select-value.spec.ts).
   'NativeSelectValue',
+  // Template whitespace parity (loader → examples/demos/WhitespaceParityDemo.rozie): drives
+  // whitespace-parity.spec.ts. DOM assertions only.
+  'WhitespaceParity',
   // @rozie-ui/select value identity (loader → examples/demos/SelectIdentityDemo.rozie): object option
   // values read back through reactive state, a consumer that keeps the old value, and a multi-select
   // model holding a value twice. Behavioral-only (select-identity.spec.ts).
@@ -1820,6 +1823,7 @@ export const LIT_TAGS: Record<Example, string> = {
   SelectOpenState: 'rozie-select-open-state',
   // 'rozie-native-select-value-demo' = kebab of NativeSelectValueDemo.
   NativeSelectValue: 'rozie-native-select-value',
+  WhitespaceParity: 'rozie-whitespace-parity',
   // 'rozie-select-identity-demo' = kebab of SelectIdentityDemo.
   SelectIdentity: 'rozie-select-identity',
   // 'rozie-select-screenshot-demo' = kebab of SelectScreenshotDemo.
@@ -2436,6 +2440,8 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   SelectOpenState: {},
   // NativeSelectValueDemo is self-contained. No parent props.
   NativeSelectValue: {},
+  // WhitespaceParityDemo is self-contained. No parent props.
+  WhitespaceParity: {},
   // SelectIdentityDemo is self-contained (own options + internal models). No parent props.
   SelectIdentity: {},
   // SelectScreenshotDemo is self-contained (own options + internal r-models). No parent props.

@@ -42,7 +42,7 @@ import type {
   TemplateStaticTextIR,
 } from '@rozie/core';
 import { RozieErrorCode } from '@rozie/core';
-import { jsxBoundaryText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
+import { jsxBoundaryText, jsxFormattingText, jsxPreservedText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type {
   RuntimeSolidImport,
   RuntimeSolidImportCollector,
@@ -224,6 +224,9 @@ export interface EmitNodeCtx {
 }
 
 function emitStaticText(node: TemplateStaticTextIR, _ctx: EmitNodeCtx): string {
+  // Gate A: <pre>/<textarea> text is emitted as a string literal (JSX would re-flow it).
+  if (node.preserveWhitespace) return jsxPreservedText(node.text);
+  if (node.formatting) return jsxFormattingText(node.text);
   return node.text;
 }
 
@@ -240,7 +243,11 @@ function emitChildren(children: readonly TemplateNode[], ctx: EmitNodeCtx): stri
   return children
     .map((c, i) =>
       c.type === 'TemplateStaticText'
-        ? jsxBoundaryText(c.text, i > 0, i < len - 1)
+        ? c.preserveWhitespace
+          ? jsxPreservedText(c.text)
+          : c.formatting
+            ? jsxFormattingText(c.text)
+            : jsxBoundaryText(c.text, i > 0, i < len - 1)
         : emitNode(c, ctx),
     )
     .join('');

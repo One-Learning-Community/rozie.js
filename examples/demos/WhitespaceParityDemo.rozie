@@ -1,0 +1,51 @@
+<!--
+  WhitespaceParityDemo.rozie — BEHAVIORAL fixture for template whitespace
+  (whitespace-parity.spec.ts). Each case span holds one shape; the spec asserts
+  its textContent exactly on all six targets. Vue's `condense` rules are the
+  reference:
+    - a whitespace-only node with a line break between text or an interpolation
+      and an element (either side) renders as ONE space;
+    - a whitespace-only node with a line break between two elements is dropped;
+    - same-line whitespace renders as one space;
+    - whitespace inside <pre> is untouched.
+  Each case's content starts right after its opening tag and ends right before
+  its closing tag, so only the node in the middle is under test.
+-->
+<rozie name="WhitespaceParityDemo">
+<data>{ n: 3, list: [1, 2] }</data>
+<template>
+<div class="ws">
+  <span data-testid="interp-nl-el">{{ $data.n }}
+    <b>items</b></span>
+  <span data-testid="el-nl-interp"><b>items</b>
+    {{ $data.n }}</span>
+  <span data-testid="text-nl-el">Total
+    <b>items</b></span>
+  <span data-testid="el-nl-text"><b>items</b>
+    left</span>
+  <span data-testid="el-nl-el"><b>a</b>
+    <i>b</i></span>
+  <span data-testid="text-nl-text">one
+    two</span>
+  <span data-testid="interp-sp-el">{{ $data.n }} <b>items</b></span>
+  <span data-testid="el-sp-interp"><b>items</b> {{ $data.n }}</span>
+  <span data-testid="text-sp-el">Total <b>items</b></span>
+  <span data-testid="el-sp-text"><b>items</b> left</span>
+  <span data-testid="el-sp-el"><b>a</b> <i>b</i></span>
+  <pre data-testid="pre">a  b
+  c </pre>
+  <span data-testid="edge-text">x<span>
+    Close
+  </span>y</span>
+  <span data-testid="edge-space-el"> <b>x</b> </span>
+  <span data-testid="slot-fb-sp"><slot name="fb"><b>a</b> <i>b</i></slot></span>
+  <span data-testid="slot-fb-nl"><slot name="fb2">{{ $data.n }}
+    <b>items</b></slot></span>
+  <span data-testid="slot-fb-text">x<slot name="fb3"> Close </slot>y</span>
+  <span data-testid="rif-nl">{{ $data.n }}
+    <b r-if="$data.n > 0">items</b></span>
+  <span data-testid="rfor-nl"><b r-for="x in $data.list" :key="x">{{ x }}</b>
+    left</span>
+</div>
+</template>
+</rozie>

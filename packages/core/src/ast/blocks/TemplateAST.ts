@@ -60,6 +60,18 @@ export interface TemplateText {
   type: 'TemplateText';
   text: string;
   loc: SourceLoc;
+  /**
+   * Set only by `condenseTemplateWhitespace` (ir/lowerers/condenseWhitespace.ts) on text inside
+   * `<pre>` / `<textarea>`: the text is authored whitespace and must be emitted verbatim.
+   * Optional and additive — absent everywhere else, never `false`.
+   */
+  preserveWhitespace?: true;
+  /**
+   * Set only by `condenseTemplateWhitespace` on a whitespace-only node that renders nothing (the
+   * first/last child of an element, or a line break between two elements). Kept verbatim as the
+   * emitted output's line layout. Optional and additive.
+   */
+  formatting?: true;
 }
 
 export interface TemplateInterpolation {

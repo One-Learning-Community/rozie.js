@@ -1533,6 +1533,20 @@ export interface TemplateStaticTextIR {
   type: 'TemplateStaticText';
   text: string;
   sourceLoc: SourceLoc;
+  /**
+   * Text inside `<pre>` / `<textarea>`: authored whitespace that must render verbatim, so an
+   * emitter that re-indents or re-flows text (JSX, Angular's template literal) emits it as a
+   * literal. Optional and additive — absent everywhere else, never `false`.
+   */
+  preserveWhitespace?: true;
+  /**
+   * A whitespace-only node that renders NOTHING (Vue's condense rules, decided once in core: the
+   * first/last child of an element or of the template root, or a line break between two
+   * elements). Its text is the authored whitespace, kept as the emitted output's line layout. An
+   * emitter prints it only where its framework is certain to drop it (Vue; Angular; JSX when it
+   * holds a line break) and omits it otherwise (Svelte, Lit). Optional and additive.
+   */
+  formatting?: true;
 }
 
 /**

@@ -44,7 +44,7 @@ import type {
   TemplateStaticTextIR,
 } from '@rozie/core';
 import { RozieErrorCode, renderHtmlAttrsBaseType } from '@rozie/core';
-import { jsxBoundaryText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
+import { jsxBoundaryText, jsxFormattingText, jsxPreservedText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type {
   ReactImportCollector,
   RuntimeReactImportCollector,
@@ -283,6 +283,9 @@ function emitStaticText(node: TemplateStaticTextIR, _ctx: EmitNodeCtx): string {
   // NOT rewrite whitespace. Cross-framework whitespace parity is applied one
   // level up in `emitChildren`, which alone has the sibling context needed to
   // decide boundary significance (260709-f7q).
+  // Gate A: <pre>/<textarea> text is emitted as a string literal (JSX would re-flow it).
+  if (node.preserveWhitespace) return jsxPreservedText(node.text);
+  if (node.formatting) return jsxFormattingText(node.text);
   return node.text;
 }
 
@@ -303,7 +306,11 @@ function emitChildren(
   return children
     .map((c, i) =>
       c.type === 'TemplateStaticText'
-        ? jsxBoundaryText(c.text, i > 0, i < len - 1)
+        ? c.preserveWhitespace
+          ? jsxPreservedText(c.text)
+          : c.formatting
+            ? jsxFormattingText(c.text)
+            : jsxBoundaryText(c.text, i > 0, i < len - 1)
         : emitNode(c, ctxFor ? ctxFor(c) : ctx),
     )
     .join('');
