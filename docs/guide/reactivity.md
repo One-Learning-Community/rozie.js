@@ -193,7 +193,7 @@ Because the expansion is a pure core AST transform, a `.rozie` file with no `$me
 
 Reach for `$memo` when a plain-function derivation is expensive (an O(N) filter/map over a large list, called from a hot path like windowed scrolling or keyboard navigation) and the inputs it depends on don't change every call. For a cheap derivation, the plain-function form above is simpler and the memoization overhead isn't worth it.
 
-## A plain `let` is not reactive — use `<data>` (ROZ162)
+## A plain `let` is not reactive: use `<data>` (ROZ162)
 
 Reactive state lives in `<data>` and is read and written as `$data.x`. A plain top-level `let` in `<script>` is **just a variable**: on **all six targets** writing it does **not** re-render the view. React keeps it in a `useRef`; Vue, Svelte, Solid, Lit and Angular keep a plain variable or class field. If the template should update when the value changes, it belongs in `<data>`.
 
