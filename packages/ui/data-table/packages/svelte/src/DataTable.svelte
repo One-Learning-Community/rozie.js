@@ -1605,12 +1605,16 @@ const writeColumnPinning = (next: any) => {
 // through a proxy's trap, so stamping the raw copy (never the possibly-proxied `next`) keeps the
 // marker readable. Normal edits already pass a fresh array; the copy shares row references (cheap).
 // `try` guards the (never-expected) frozen/sealed-array case.
-const writeData = (next: any) => {
+// `base` (optional): the data array `next` was built from. The write funnel passes it so the undo
+// snapshot and the held-view note describe the data actually replaced — for the deferred Cut clear
+// that is `liveData`, which on React is newer than this render's currentData().
+const writeData = (next: any, base: any) => {
   if (programmatic) return;
+  const prevData = base || currentData();
   if (undoable && !restoringHistory) {
     const prevU = canUndo();
     const prevR = canRedo();
-    recordSnapshot(currentData());
+    recordSnapshot(prevData);
     emitHistoryChangeIfEdged(prevU, prevR);
   }
   // Held view (`holdView`): freeze the view as it is BEFORE this write (a no-op when the
@@ -1619,7 +1623,7 @@ const writeData = (next: any) => {
   // undo/redo replays are table writes too. pendingWrite is consumed by the active-cell
   // follow.
   if (table) holdCtrl.capture(table);
-  holdCtrl.noteWrite(currentData() || [], Array.isArray(next) ? next : []);
+  holdCtrl.noteWrite(prevData || [], Array.isArray(next) ? next : []);
   pendingWrite = true;
   const fresh = Array.isArray(next) ? next.slice() : next;
   try {
@@ -3257,6 +3261,7 @@ const reFeed = () => {
   // An external swap is a reset, not one of our writes: drop a write flag the echo never
   // consumed (one-way `data`, no r-model), so the swap keeps the D-05 clamp fallback.
   if (pendingWrite && isExternalSwap()) pendingWrite = false;
+  liveData = currentData() || [];
   table.setOptions((prev: any) => ({
     ...prev,
     data: fieldChanged ? feedData().slice() : feedData(),
@@ -3355,6 +3360,13 @@ const maybeClearHistoryOnExternalSwap = () => {
 };
 let lastData: any = null;
 let lastDataLen = -1;
+// liveRows / liveData: the body rows of the last row-model refresh and the data array the table
+// was last fed. Plain lets, so every closure reads the newest pair — including a closure from an
+// older React render. The deferred Cut clear (clipboardFill.rzts cutRange) resolves its rows and
+// builds its write from these: a sort, filter, page change, edit or data refresh between Ctrl+X and
+// the clipboard write settling must not make it clear the wrong records or write over newer data.
+let liveRows: any = null;
+let liveData: any = null;
 // Header click → toggle sort. Shift-click → ADD a secondary sort (multi-sort). Driven
 // through table-core's column API so the onSortingChange funnel emits the fresh state.
 const onHeaderSort = (colId: any, evt: any) => {
@@ -6620,10 +6632,15 @@ const applyGridToRange = (grid: any, originRow: any, originCol: any, op: any) =>
 // (T-51-02) but still counts toward the announced total (G-16): a paste taller or wider than
 // what is left of the page used to announce "3 of 3 cells pasted" for a 20-row clipboard, with
 // nothing to say the rest was cut off. Now it reads "3 of 20".
-const applyCellWrites = (writes: any, op: any) => {
+// `rowListArg` / `dataArg` (optional): the body rows and the data array to resolve and write
+// against. Omitted, they are this render's `$data.rows` and `currentData()`. The deferred Cut clear
+// passes `liveRows` / `liveData`, which the table keeps current, because on React this function is
+// the keypress render's closure and its own reads would be that render's rows and data.
+const applyCellWrites = (writes: any, op: any, rowListArg: any, dataArg: any) => {
   const opName = op || 'paste';
-  const maxRow = bodyRowCount() - 1;
-  const maxCol = visibleColCount() - 1;
+  const rowList = rowListArg || rows || [];
+  const maxRow = rowList.length - 1;
+  const maxCol = rowList.length ? visibleCellsFor(rowList[0]).length - 1 : visibleColCount() - 1;
   if (maxRow < 0 || maxCol < 0) return {
     wrote: 0,
     changed: 0,
@@ -6641,11 +6658,16 @@ const applyCellWrites = (writes: any, op: any) => {
   // already-empty cell pushed an undo step that undoes nothing. Consumers persisting on
   // `cell-edit-commit` were issuing writes for data that had not moved.
   let total = 0;
+  // Fix round 1: writes past the table edge. They count toward the attempted total (G-16) but not
+  // toward "N cells were invalid or read-only" — nothing was wrong with them.
+  let clipped = 0;
   let applied = 0;
   const committed = [];
   // Build the fresh data array incrementally so the whole paste is ONE writeData.
-  let next = currentData();
+  const baseData = dataArg || currentData();
+  let next = baseData;
   let rowSeen = -1;
+  let rowObjAt: any = null;
   let rowGrouped = false;
   let rowPlaceholder = false;
   let rowUnlocatable = false;
@@ -6655,17 +6677,19 @@ const applyCellWrites = (writes: any, op: any) => {
     const c = w.c;
     if (r < 0 || r > maxRow || c < 0 || c > maxCol) {
       total = total + 1;
+      clipped = clipped + 1;
       continue;
     }
     if (r !== rowSeen) {
       rowSeen = r;
+      rowObjAt = rowList[r];
       // C2 (quick 260906-cvo) — hoisted ONCE per ROW (never per cell): a group-header row's
       // `original` is table-core's `leafRows[0].original` (a synthetic row), so a write
       // resolved through it silently lands on an unrelated record. This ONE placement closes
       // pasteRange, cutRange, clearActiveRange AND fillRange — all four build a grid and hand
       // it to this single funnel, so guarding the four callers individually would be four
       // chances to miss one.
-      rowGrouped = rowIndexIsGrouped(r);
+      rowGrouped = rowIsGrouped(rowObjAt);
       // Debug 260926-dtl-edit-guard: a LAZY PLACEHOLDER row (virtual+manual+rowCount, a row not
       // loaded yet) has no real underlying record — rowOriginalAt(r) returns the placeholder
       // sentinel ({__rdtLazyPlaceholder:true,index:i}, virtualization.rzts), which is never IN
@@ -6674,12 +6698,12 @@ const applyCellWrites = (writes: any, op: any) => {
       // cell-edit-commit, or, inside a sparse hole, the hole gets clobbered with a partial row via
       // replaceRowValue. Hoisted per-ROW exactly like rowGrouped above (the SAME single placement
       // closes pasteRange/cutRange/clearActiveRange/fillRange all at once).
-      rowPlaceholder = rowIsLazyPlaceholder((rows || [])[r]);
+      rowPlaceholder = rowIsLazyPlaceholder(rowObjAt);
       // Audit C-01 (0.9.2): a getSubRows CHILD row's record is not in the top-level data array
       // either (its `original` lives in its parent's children), so sourceIndexOfRow is -1 and a
       // write could only land on a DIFFERENT top-level record. Skipped per ROW like the two above
       // — one placement for paste/cut/clear/fill.
-      rowUnlocatable = rowIndexIsUnlocatable(r);
+      rowUnlocatable = !!rowObjAt && sourceIndexIn(rowObjAt, baseData || []) < 0;
     }
     // A group-row / placeholder-row cell still counts toward `total` — it is a skipped
     // TARGET, exactly like a non-editable or validator-rejected cell — so the "N of M cells
@@ -6687,10 +6711,11 @@ const applyCellWrites = (writes: any, op: any) => {
     // under-reports M).
     total = total + 1;
     if (rowGrouped || rowPlaceholder || rowUnlocatable) continue;
-    const colId = columnIdAt(r, c);
+    const cellAt = rowObjAt ? visibleCellsFor(rowObjAt)[c] : null;
+    const colId = cellAt && cellAt.column ? cellAt.column.id : null;
     if (colId == null || !columnEditable(colId)) continue;
-    const rowObj = rowOriginalAt(r);
-    const srcIndex = sourceIndexOfRow(r);
+    const rowObj = rowObjAt ? rowObjAt.original : null;
+    const srcIndex = sourceIndexIn(rowObjAt, baseData || []);
     // G-16: the validator sees the row AS STAGED by this write so far, so a cross-field rule on a
     // multi-column paste checks the new sibling values, not the ones the paste is replacing.
     const stagedRow = srcIndex >= 0 && next[srcIndex] ? next[srcIndex] : rowObj;
@@ -6710,7 +6735,7 @@ const applyCellWrites = (writes: any, op: any) => {
     if (Object.is(oldValue, value)) continue;
     next = replaceRowValue(next, srcIndex, field, value);
     committed.push({
-      rowId: rowIdAt(r),
+      rowId: rowObjAt ? rowObjAt.id : null,
       columnId: colId,
       oldValue,
       newValue: value
@@ -6718,7 +6743,7 @@ const applyCellWrites = (writes: any, op: any) => {
   }
   if (committed.length > 0) {
     editTransition = true;
-    writeData(next);
+    writeData(next, baseData);
     editTransition = false;
     // One cell-edit-commit per COMMITTED cell (the per-cell event contract, D-03).
     // A-08: each emit is guarded INDIVIDUALLY. These listeners are consumer code, and a single
@@ -6739,7 +6764,7 @@ const applyCellWrites = (writes: any, op: any) => {
   // WR-02: announce the N-of-M summary only when at least one cell was written. When the paste
   // targeted real cells but every one was skipped (validation-failed / non-editable), announce a
   // distinct validation-failed message instead of a misleading "0 of M cells pasted".
-  if (applied > 0) announce(labelsFor().cellsChanged(applied, total, opName));else if (total > 0) announce(labelsFor().noCellsChanged(total, opName));
+  if (applied > 0) announce(labelsFor().cellsChanged(applied, total, opName));else if (total - clipped > 0) announce(labelsFor().noCellsChanged(total - clipped, opName));
   // `wrote` stays the ANNOUNCED count (targets satisfied), not the written one, so every
   // existing caller and assertion keeps its meaning; `changed` is the new, narrower number.
   return {
@@ -6828,22 +6853,32 @@ const cutRange = () => {
   if (!isGrid()) return;
   if (!clipboardActiveAllowed()) return;
   if (!clipboardWriteAvailable()) return;
-  // Snapshot the source rectangle synchronously (same ROZ138 concern as pasteRange).
+  // Snapshot the source rectangle synchronously (same ROZ138 concern as pasteRange), as RECORDS
+  // and COLUMN IDS, not visible indices (fix round 1): the clear runs when the clipboard write
+  // settles, and by then a sort, filter, page change or data refresh can have put other records at
+  // those positions.
   const box = normalizedRange();
   const r0 = box ? box.r0 : activeRow;
   const r1 = box ? box.r1 : activeRow;
   const c0 = box ? box.c0 : activeColIndex;
   const c1 = box ? box.c1 : activeColIndex;
-  // The clear: a grid of empty strings sized to the range, applied at the top-left.
-  const grid = [];
+  const rowList = rows || [];
+  const cutRows = [];
   for (let r = r0; r <= r1; r++) {
-    const cols = [];
-    for (let c = c0; c <= c1; c++) cols.push('');
-    grid.push(cols);
+    const row = rowList[r];
+    if (row) cutRows.push({
+      id: row.id,
+      original: row.original
+    });
+  }
+  const cutCols = [];
+  for (let c = c0; c <= c1; c++) {
+    const colId = columnIdAt(r0, c);
+    if (colId != null) cutCols.push(colId);
   }
   const clear = () => {
     try {
-      applyGridToRange(grid, r0, c0, 'cut');
+      clearCutCells(cutRows, cutCols);
     } catch (err: any) {
       console.error('[rozie-data-table] cut failed after the copy: a row accessor, the data model setter or ' + 'other consumer code threw.', err);
     }
@@ -6856,6 +6891,49 @@ const cutRange = () => {
     return;
   }
   if (p && typeof p.then === 'function') p.then(clear, () => {/* copy failed: keep the cells */});else clear();
+};
+// clearCutCells(cutRows, cutCols): the deferred half of a Cut. Resolves the snapshotted records
+// against the CURRENT rows (`liveRows`) and writes over the CURRENT data (`liveData`) — both plain
+// lets the table keeps up to date, so this is right on all six targets, including React, where
+// this function is the keypress render's closure. With `getRowId` a row matches on its id. Without
+// it the ids are source positions, which a data refresh reassigns (remove one record and every
+// later record takes a new id), so the row matches on its record object instead. A cut row that is
+// gone (filtered out, paged away, removed, or replaced by a refresh) is skipped; so is a column no
+// longer visible.
+const clearCutCells = (cutRows: any, cutCols: any) => {
+  const rows$local = liveRows || rows || [];
+  const data = liveData || currentData() || [];
+  const idsAreStable = !!(table && table.options && table.options.getRowId != null);
+  const writes = [];
+  for (let i = 0; i < cutRows.length; i++) {
+    const want = cutRows[i];
+    let r = -1;
+    for (let k = 0; k < rows$local.length; k++) {
+      const row = rows$local[k];
+      if (row && (idsAreStable ? row.id === want.id : row.original === want.original)) {
+        r = k;
+        break;
+      }
+    }
+    if (r < 0) continue;
+    const cells = visibleCellsFor(rows$local[r]);
+    for (let j = 0; j < cutCols.length; j++) {
+      let c = -1;
+      for (let k = 0; k < cells.length; k++) {
+        if (cells[k] && cells[k].column && cells[k].column.id === cutCols[j]) {
+          c = k;
+          break;
+        }
+      }
+      if (c >= 0) writes.push({
+        r,
+        c,
+        value: ''
+      });
+    }
+  }
+  if (writes.length === 0) return;
+  applyCellWrites(writes, 'cut', rows$local, data);
 };
 // clearActiveRange(): the §7 (260709-3qt) Delete/Backspace clear — cutRange() MINUS the clipboard
 // copy. Clears the active cell / selected range through the SAME write-funnel as Cut/paste/fill:
@@ -7387,11 +7465,12 @@ const recordRowDepth = () => {
   const known = new Set(table.getAllFlatColumns().map((c: any) => c.id));
   return ids.filter((id: any) => known.has(id)).length;
 };
-const sourceIndexOfRow = (visibleRowIndex: any) => {
-  const rowList = rows || [];
-  const row = rowList[visibleRowIndex];
+const sourceIndexOfRow = (visibleRowIndex: any) => sourceIndexIn((rows || [])[visibleRowIndex], currentData() || []);
+// sourceIndexIn(row, data): the same lookup for a row object against a given data array — the
+// write funnel's deferred Cut clear resolves rows and data read when it RUNS (liveRows/liveData),
+// not the ones this render closed over.
+const sourceIndexIn = (row: any, data: any) => {
   if (!row) return -1;
-  const data = currentData() || [];
   const idx = data.indexOf(row.original);
   if (idx >= 0) return idx;
   if (rowIsLazyPlaceholder(row)) return -1;
@@ -9554,6 +9633,7 @@ onMount(() => {
   lastColumnSig = columnSetSignature(cols0);
   accessorChanged(cols0);
   rulesChanged(null);
+  liveData = currentData() || [];
   table = constructTable({
     // The feature set (helpers/tableFeatures.ts): every feature DataTable uses, the row models
     // — the held filtered/sorted wrappers among them, ALWAYS (see holdCtrl's declaration) — and
@@ -9699,6 +9779,7 @@ onMount(() => {
     // headerGroupsForRender(): getHeaderGroups(), split per pin region when a multi-level
     // header has pinned columns (S-13 — see its comment in columnChrome.rzts).
     const nextGroups = headerGroupsForRender();
+    liveRows = nextRows;
     rows = nextRows;
     headerGroups = nextGroups;
     rowModelVer = rowModelVer + 1;

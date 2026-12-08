@@ -821,3 +821,80 @@ for (const target of TARGETS) {
     await expect.poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 }).toBe('2 of 3 cells pasted');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Fix round 1 — the deferred Cut clear acts on the records that were cut, over current data.
+// The clear runs when the clipboard write settles. It used to clear by VISIBLE ROW INDEX, read
+// when it ran (vue/svelte/angular/solid/lit: a sort in between cleared other records), and on
+// React it rebuilt the data from the keypress render (an edit made in between was lost, a removed
+// row came back). Cut rows 1..2 of qty = Beta (11) and Gamma (12), then change things, then settle.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+async function cutBetaGammaQtyDeferred(page: Page): Promise<void> {
+  await stubClipboard(page, 'deferred');
+  await focusBodyCellStable(page, 1, 1);
+  await extendRangeBy(page, 'Down', 1, 2, 1);
+  await page.keyboard.press('Control+x');
+  await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(1);
+}
+
+async function settleClipboard(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as { __clipResolve: () => void }).__clipResolve());
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-1 a sort before the cut settles still clears the cut records`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await cutBetaGammaQtyDeferred(page);
+    await mount.getByTestId('sort-qty-desc').click();
+    // Rows now show Echo, Delta, Gamma, Beta, Alpha.
+    await expect.poll(async () => (await page.getByTestId('grid-table').locator('tbody tr').first().textContent()) ?? '', { timeout: 10_000 })
+      .toContain('Echo');
+    await settleClipboard(page);
+    await expect.poll(async () => readoutText(page, 'commit-count'), { timeout: 10_000 }).toBe('2');
+    expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, null, null, 13, 14]);
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-1 an edit made before the cut settles survives`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await cutBetaGammaQtyDeferred(page);
+    // Edit Echo's label: type-to-edit, Enter commits.
+    await focusBodyCellStable(page, 4, 0);
+    await page.keyboard.type('Z');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await modelRows(page))[4]?.label, { timeout: 10_000 }).toBe('Z');
+    await settleClipboard(page);
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
+      .toBe(JSON.stringify([10, null, null, 13, 14]));
+    expect((await modelRows(page))[4]?.label).toBe('Z');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-1 a cut row removed before the cut settles is skipped`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await cutBetaGammaQtyDeferred(page);
+    await mount.getByTestId('drop-beta').click();
+    await expect.poll(async () => (await modelRows(page)).length, { timeout: 10_000 }).toBe(4);
+    await settleClipboard(page);
+    await expect.poll(async () => readoutText(page, 'commit-count'), { timeout: 10_000 }).toBe('1');
+    const rows = await modelRows(page);
+    expect(rows.map((r) => r.id)).toEqual([1, 3, 4, 5]);
+    expect(rows.map((r) => r.qty)).toEqual([10, null, 13, 14]);
+    expect(errors).toEqual([]);
+  });
+
+  // Fix round 1 — cells cut off by the table edge are not "invalid or read-only". Range-fill demo:
+  // the label column is read-only; a 3-row paste at row 4 of 6 hits two read-only cells and one
+  // cell past the end.
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-1 clipped cells are not counted as invalid or read-only`, async ({ page }) => {
+    await page.goto(`/?example=DataTableRangeFill&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    await expect(page.getByTestId('grid-table').locator('table[role="grid"]')).toBeVisible({ timeout: 15_000 });
+    await stubClipboard(page, 'store', 'p\nq\nr');
+    await focusBodyCellStable(page, 4, 0);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
+      .toBe('No cells pasted — 2 cells were invalid or read-only');
+  });
+}

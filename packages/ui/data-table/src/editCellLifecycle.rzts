@@ -135,11 +135,12 @@ const recordRowDepth = () => {
   const known = new Set(table.getAllFlatColumns().map((c) => c.id))
   return ids.filter((id) => known.has(id)).length
 }
-const sourceIndexOfRow = (visibleRowIndex) => {
-  const rowList = $data.rows || []
-  const row = rowList[visibleRowIndex]
+const sourceIndexOfRow = (visibleRowIndex) => sourceIndexIn(($data.rows || [])[visibleRowIndex], currentData() || [])
+// sourceIndexIn(row, data): the same lookup for a row object against a given data array — the
+// write funnel's deferred Cut clear resolves rows and data read when it RUNS (liveRows/liveData),
+// not the ones this render closed over.
+const sourceIndexIn = (row, data) => {
   if (!row) return -1
-  const data = currentData() || []
   const idx = data.indexOf(row.original)
   if (idx >= 0) return idx
   if (rowIsLazyPlaceholder(row)) return -1
@@ -785,4 +786,4 @@ const cancelEdit = (skipFocusReturn = false) => {
   if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol)
 }
 
-export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }

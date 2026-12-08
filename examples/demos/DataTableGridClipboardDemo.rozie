@@ -129,6 +129,15 @@ const sortByQtyAsc = (): void => {
   $data.sorting = [{ id: 'qty', desc: false }]
 }
 
+// Fix round 1 (deferred Cut): a sort that reorders the rows, and a parent data refresh that drops
+// Beta (id 2), between Ctrl+X and the clipboard write settling.
+const sortByQtyDesc = (): void => {
+  $data.sorting = [{ id: 'qty', desc: true }]
+}
+const dropBeta = (): void => {
+  $data.rows = $data.rows.filter((r: any) => r.id !== 2)
+}
+
 // B8 (clamp proof, moved here by the 2026-11-06 design Part 3): shrink the page to 2 rows via the
 // setPageSize() $expose verb — a NAVIGATION shrink, which still clamps the range corners
 // (a sort/filter view change now clears the range instead).
@@ -153,6 +162,8 @@ const callCut = (): void => {
 
   <div class="controls">
     <button type="button" data-testid="sort-qty" @click="sortByQtyAsc">sort qty ↑</button>
+    <button type="button" data-testid="sort-qty-desc" @click="sortByQtyDesc">sort qty ↓</button>
+    <button type="button" data-testid="drop-beta" @click="dropBeta">drop Beta</button>
     <button type="button" data-testid="get-range" @click="callGetSelectedRange">getSelectedRange()</button>
     <button type="button" data-testid="cut-btn" @click="callCut">cut()</button>
     <button type="button" data-testid="rows-per-page-2" @click="callRowsPerPage2">setPageSize(2)</button>

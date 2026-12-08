@@ -1444,6 +1444,7 @@ $onMount(() => {
   lastColumnSig = columnSetSignature(cols0)
   accessorChanged(cols0)
   rulesChanged(null)
+  liveData = currentData() || []
   table = constructTable({
     // The feature set (helpers/tableFeatures.ts): every feature DataTable uses, the row models
     // — the held filtered/sorted wrappers among them, ALWAYS (see holdCtrl's declaration) — and
@@ -1584,6 +1585,7 @@ $onMount(() => {
     // headerGroupsForRender(): getHeaderGroups(), split per pin region when a multi-level
     // header has pinned columns (S-13 — see its comment in columnChrome.rzts).
     const nextGroups = headerGroupsForRender()
+    liveRows = nextRows
     $data.rows = nextRows
     $data.headerGroups = nextGroups
     $data.rowModelVer = $data.rowModelVer + 1
@@ -2114,6 +2116,7 @@ const reFeed = () => {
   // An external swap is a reset, not one of our writes: drop a write flag the echo never
   // consumed (one-way `data`, no r-model), so the swap keeps the D-05 clamp fallback.
   if (pendingWrite && isExternalSwap()) pendingWrite = false
+  liveData = currentData() || []
   table.setOptions((prev) => ({
     ...prev,
     data: fieldChanged ? feedData().slice() : feedData(),
@@ -2215,6 +2218,13 @@ const maybeClearHistoryOnExternalSwap = () => {
 
 let lastData = null
 let lastDataLen = -1
+// liveRows / liveData: the body rows of the last row-model refresh and the data array the table
+// was last fed. Plain lets, so every closure reads the newest pair — including a closure from an
+// older React render. The deferred Cut clear (clipboardFill.rzts cutRange) resolves its rows and
+// builds its write from these: a sort, filter, page change, edit or data refresh between Ctrl+X and
+// the clipboard write settling must not make it clear the wrong records or write over newer data.
+let liveRows = null
+let liveData = null
 $onUpdate(() => {
   maybeClearHistoryOnExternalSwap()
   // visible-range-change backstop (quick 260925-dtl part 2): a re-render from new data can move

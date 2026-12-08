@@ -209,12 +209,16 @@ const writeColumnPinning = (next) => {
 // through a proxy's trap, so stamping the raw copy (never the possibly-proxied `next`) keeps the
 // marker readable. Normal edits already pass a fresh array; the copy shares row references (cheap).
 // `try` guards the (never-expected) frozen/sealed-array case.
-const writeData = (next) => {
+// `base` (optional): the data array `next` was built from. The write funnel passes it so the undo
+// snapshot and the held-view note describe the data actually replaced — for the deferred Cut clear
+// that is `liveData`, which on React is newer than this render's currentData().
+const writeData = (next, base) => {
   if (programmatic) return
+  const prevData = base || currentData()
   if ($props.undoable && !restoringHistory) {
     const prevU = canUndo()
     const prevR = canRedo()
-    recordSnapshot(currentData())
+    recordSnapshot(prevData)
     emitHistoryChangeIfEdged(prevU, prevR)
   }
   // Held view (`holdView`): freeze the view as it is BEFORE this write (a no-op when the
@@ -223,7 +227,7 @@ const writeData = (next) => {
   // undo/redo replays are table writes too. pendingWrite is consumed by the active-cell
   // follow.
   if (table) holdCtrl.capture(table)
-  holdCtrl.noteWrite(currentData() || [], Array.isArray(next) ? next : [])
+  holdCtrl.noteWrite(prevData || [], Array.isArray(next) ? next : [])
   pendingWrite = true
   const fresh = Array.isArray(next) ? next.slice() : next
   try {
