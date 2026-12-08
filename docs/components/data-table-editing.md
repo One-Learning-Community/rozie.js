@@ -69,7 +69,7 @@ commit funnel coerces by the column's `editor` type:
 
 | `editor` | An emptied cell commits |
 | --- | --- |
-| `number` | `null` — there is no empty number, and `Number('')` is `0`, which would silently write a real zero. An editor holding text that is not a number (`-`, `.`, `1e`) cancels the edit instead: nothing is written |
+| `number` | `null` — there is no empty number, and `Number('')` is `0`, which would silently write a real zero. An editor holding text that is not a number (`-`, `.`, `1e`) cancels the edit instead: nothing is written. A paste or fill of text that is not a number (`1,5`, `abc`) leaves the cell unchanged and counts as invalid in the announcement, like a value your validator rejects |
 | `text` (and the `r-else` fallback) | `''` |
 | `select` | `''`. A value that matches an option is written as that option's own `value`, so a numeric option stays a number. A select editor whose cell value is not among the options shows the first option, and committing writes that option; a value outside the options that arrives without the editor (a paste) is left to your validator |
 | `checkbox` | `false` |
