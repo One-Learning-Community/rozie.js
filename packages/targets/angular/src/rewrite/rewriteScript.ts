@@ -55,7 +55,7 @@ import { lowerClassSelectorCall } from './lowerClassSelectorCall.js';
 import { redirectNestedThis } from './redirectNestedThis.js';
 import { sanitizeEventName } from './sanitizeEventName.js';
 import { hasShadowingBinding, isInBindingPosition } from './scopeAwareSkip.js';
-import { zoneRunCall } from './zoneWrap.js';
+import { zoneRunCall, zoneRunWithArgs } from './zoneWrap.js';
 
 // CJS interop normalization (Phase 2 D-T-2-01-04 pattern).
 type TraverseFn = typeof import('@babel/traverse').default;
@@ -1264,7 +1264,6 @@ export function rewriteRozieIdentifiers(
 
       if (obj.name === '$props') {
         if (!modelProps.has(prop.name)) return;
-        const setterCall = buildAngularSetterCall(prop.name, node.operator, node.right);
         // Phase 23 — Task 1: the CVA view→model bridge. When this write targets
         // the single CVA model prop, additionally notify Angular's form
         // machinery via `this.__rozieCvaOnChange(<newValue>)`. The
@@ -1280,14 +1279,25 @@ export function rewriteRozieIdentifiers(
         // `this.__rozieNgZone.run(...)` even when the write comes from outside-zone engine
         // code. Still a single expression node. `$data` writes are plain signals (no
         // consumer code) and stay unwrapped.
+        // An awaited right-hand side is evaluated OUTSIDE `run` (its callback is not async; see
+        // zoneRunWithArgs), then passed in.
         if (prop.name === cvaModelProp) {
           const newValue = buildCvaNewValueExpr(prop.name);
           path.replaceWith(
-            zoneRunCall(t.sequenceExpression([setterCall, buildCvaOnChangeCall(newValue)])),
+            zoneRunWithArgs([node.right], ([rhs]) =>
+              t.sequenceExpression([
+                buildAngularSetterCall(prop.name, node.operator, rhs as t.Expression),
+                buildCvaOnChangeCall(newValue),
+              ]),
+            ),
           );
           return;
         }
-        path.replaceWith(zoneRunCall(setterCall));
+        path.replaceWith(
+          zoneRunWithArgs([node.right], ([rhs]) =>
+            buildAngularSetterCall(prop.name, node.operator, rhs as t.Expression),
+          ),
+        );
         return;
       }
     },
@@ -1620,18 +1630,22 @@ export function rewriteRozieIdentifiers(
       const restArgs = args.slice(1) as Array<
         t.Expression | t.SpreadElement | t.ArgumentPlaceholder
       >;
-      const replacement = t.callExpression(
-        t.memberExpression(
-          t.memberExpression(t.thisExpression(), t.identifier(eventName)),
-          t.identifier('emit'),
-        ),
-        restArgs,
-      );
       // quick 261207-aqa (Z-2) — a CLASS-CODE `$emit` re-enters the Angular zone: the
       // consumer's `(output)` handler must run in the zone even when the `$emit` is fired
       // from outside-zone engine code (an `$onMount` listener). One expression node, so it
-      // stays valid in arrow bodies, ternaries and sequences.
-      path.replaceWith(zoneRunCall(replacement));
+      // stays valid in arrow bodies, ternaries and sequences. An awaited argument is evaluated
+      // OUTSIDE `run` (its callback is not async); see zoneRunWithArgs.
+      path.replaceWith(
+        zoneRunWithArgs(restArgs, (a) =>
+          t.callExpression(
+            t.memberExpression(
+              t.memberExpression(t.thisExpression(), t.identifier(eventName)),
+              t.identifier('emit'),
+            ),
+            a,
+          ),
+        ),
+      );
     },
 
     /**

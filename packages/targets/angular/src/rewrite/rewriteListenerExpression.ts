@@ -23,7 +23,7 @@ import { hasKeyedFillIntake } from '../emit/refineSlotTypes.js';
 import { buildSlotsMerge } from './buildSlotsMerge.js';
 import { collectComponentRefTypes } from './componentRefs.js';
 import { sanitizeEventName } from './sanitizeEventName.js';
-import { zoneRunCall } from './zoneWrap.js';
+import { zoneRunWithArgs } from './zoneWrap.js';
 
 // CJS interop normalization.
 type GenerateFn = typeof import('@babel/generator').default;
@@ -455,16 +455,19 @@ export function rewriteListenerExpression(
       // field declaration emitted in emitScript.ts.
       const eventName = sanitizeEventName(first.value);
       const rest = args.slice(1);
-      const replacement = t.callExpression(
-        t.memberExpression(
-          t.memberExpression(t.thisExpression(), t.identifier(eventName)),
-          t.identifier('emit'),
-        ),
-        rest as Array<t.Expression | t.SpreadElement | t.ArgumentPlaceholder>,
-      );
       // quick 261207-aqa (Z-2) — a `<listeners>` `$emit` re-enters the Angular zone, like a
-      // script `$emit` (see rewriteScript.ts).
-      path.replaceWith(zoneRunCall(replacement));
+      // script `$emit` (see rewriteScript.ts); an awaited argument stays outside `run`.
+      path.replaceWith(
+        zoneRunWithArgs(rest as Array<t.Expression | t.SpreadElement | t.ArgumentPlaceholder>, (a) =>
+          t.callExpression(
+            t.memberExpression(
+              t.memberExpression(t.thisExpression(), t.identifier(eventName)),
+              t.identifier('emit'),
+            ),
+            a,
+          ),
+        ),
+      );
     },
 
     /**
