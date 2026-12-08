@@ -8,7 +8,7 @@ Idiomatic **angular** `Popover` — a headless floating primitive for tooltips a
 npm i @rozie-ui/popover-angular @floating-ui/dom
 ```
 
-Peer dependencies: `@angular/core + @angular/common + @floating-ui/dom`. Install them alongside this package.
+Peer dependencies: `@angular/core + @angular/common + @angular/forms + @floating-ui/dom`. Install them alongside this package.
 
 **Required peers** — beyond the framework peer above, this package requires these non-optional peers to actually render:
 

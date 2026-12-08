@@ -267,14 +267,16 @@ function builtJsFiles(dir: string): string[] {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
-describe('no leaf inlines a declared peer', () => {
+describe('no leaf inlines a peer that has a known code marker (floating-ui, virtual-core, popover)', () => {
   const built = leaves.filter((l) => existsSync(join(l.dir, 'dist')));
 
   it('finds built leaves to check', () => {
     expect(built.length).toBeGreaterThan(0);
   });
 
-  it.each(built)('$fam/$target imports its peers instead of bundling them', ({ dir, pkg }) => {
+  // Only peers listed in PEER_MARKERS can be detected once inlined; every other peer is covered by
+  // (h) below only in the other direction (imported but undeclared).
+  it.each(built)('$fam/$target imports its marked peers instead of bundling them', ({ dir, pkg }) => {
     const text = builtJsFiles(join(dir, 'dist')).map((f) => readFileSync(f, 'utf8')).join('\n');
     const violations: string[] = [];
     for (const peer of Object.keys(pkg.peerDependencies || {})) {
@@ -286,6 +288,56 @@ describe('no leaf inlines a declared peer', () => {
       if (found.length) violations.push(`${peer} inlined (markers: ${found.join(', ')})`);
     }
     expect(violations).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (h) Every package a leaf's built JS imports is declared (fix round 1, Batch D). A bare
+//     specifier in dist must be the leaf itself, a node builtin, or a `dependencies` /
+//     `peerDependencies` entry. Otherwise a consumer installs the leaf and the import fails
+//     unless some OTHER package happened to declare it (data-table-angular's `@angular/forms`
+//     peer was the only thing installing it for popover-angular).
+// ---------------------------------------------------------------------------
+
+// `import … from 'x'` / `export … from 'x'`, `import 'x'`, `import('x')`, `require('x')`.
+const IMPORT_SPEC =
+  /(?:\b(?:import|export)\b[^;'"`()]*?\bfrom\s*|\bimport\s*\(\s*|\bimport\s*|\brequire\s*\(\s*)["']([^"'\s]+)["']/g;
+
+/** `@scope/name/sub` → `@scope/name`; `name/sub` → `name`. */
+const packageOf = (spec: string) => {
+  const parts = spec.split('/');
+  return spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+};
+
+function importedPackages(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(IMPORT_SPEC)) {
+    const spec = m[1];
+    if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('node:') || spec.startsWith('data:')) continue;
+    if (spec.startsWith('http:') || spec.startsWith('https:')) continue;
+    if (!/^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(\/.*)?$/i.test(spec)) continue;
+    out.add(packageOf(spec));
+  }
+  return out;
+}
+
+describe('every package a leaf imports is declared', () => {
+  const built = leaves.filter((l) => existsSync(join(l.dir, 'dist')));
+
+  it('the specifier scan sees static, dynamic and side-effect imports', () => {
+    const text = `import{a}from"@angular/forms";import "lit/x.js";const m=import('@scope/p/sub');export*from'./y';`;
+    expect([...importedPackages(text)].sort()).toEqual(['@angular/forms', '@scope/p', 'lit']);
+  });
+
+  it.each(built)('$fam/$target declares what its dist imports', ({ dir, pkg }) => {
+    const text = builtJsFiles(join(dir, 'dist')).map((f) => readFileSync(f, 'utf8')).join('\n');
+    const declared = new Set([
+      pkg.name,
+      ...Object.keys(pkg.dependencies || {}),
+      ...Object.keys(pkg.peerDependencies || {}),
+    ]);
+    const missing = [...importedPackages(text)].filter((p) => !declared.has(p)).sort();
+    expect(missing).toEqual([]);
   });
 });
 

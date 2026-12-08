@@ -43,6 +43,7 @@
   "peerDependencies": {
     "@angular/core": "^19",
     "@angular/common": "^19",
+    "@angular/forms": "^19",
     "flatpickr": "^4.6"
   },
   "peerDependenciesMeta": {
@@ -50,6 +51,9 @@
       "optional": false
     },
     "@angular/common": {
+      "optional": false
+    },
+    "@angular/forms": {
       "optional": false
     },
     "flatpickr": {
