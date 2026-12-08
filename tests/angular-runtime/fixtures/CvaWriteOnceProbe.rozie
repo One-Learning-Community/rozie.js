@@ -37,7 +37,10 @@ $expose({ bump, compound, increment, effectful, callCount }, {
 </listeners>
 
 <template>
-<button class="t" @click="$model.value += 3">{{ $props.value }}</button>
+<div>
+  <button class="t" @click="$model.value += 3">{{ $props.value }}</button>
+  <button class="n" @click="$props.value >= 0 && ($model.value = 9)">nested</button>
+</div>
 </template>
 
 </rozie>

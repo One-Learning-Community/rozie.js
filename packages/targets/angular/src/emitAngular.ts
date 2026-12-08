@@ -120,7 +120,7 @@ import { emitDecorator, registerDecoratorImports } from './emit/emitDecorator.js
 // attribute stamping). See emitKeynav.ts's module doc comment.
 import { resolveKeynavPlans } from './emit/emitKeynav.js';
 import { emitListeners } from './emit/emitListeners.js';
-import { emitScript } from './emit/emitScript.js';
+import { buildCvaTemplateSetMethod, emitScript } from './emit/emitScript.js';
 import { emitStyle } from './emit/emitStyle.js';
 import { emitTemplate } from './emit/emitTemplate.js';
 // Quick task 260819-sg9 (Tier 2) — the field-decl NAME constants
@@ -900,6 +900,20 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
     // method, ONLY when the template uses it (other components unchanged).
     ...(tmplResult.usesRozieClass ? [CLASS_CLASS_METHOD] : []),
   ];
+
+  // quick 261207-aqa review — a model write inside a TEMPLATE handler of an auto-CVA component
+  // calls `__rozieCvaSet(...)` (and an `r-model` binding calls `__rozieCvaOnChange(...)`) FROM THE
+  // TEMPLATE. A template type-check block cannot reach a `private` member (TS2341 under
+  // strictTemplates), so when the emitted template uses either, `__rozieCvaOnChange` becomes
+  // `protected` (as `__rozieCvaDisabled` already is) and the single-call write helper is added.
+  // Gated on the template text so every other CVA component stays byte-identical.
+  if (cvaModelProp !== null) {
+    const usesCvaSet = finalTemplate.includes('__rozieCvaSet(');
+    if (usesCvaSet) allFieldInjections.push(buildCvaTemplateSetMethod(cvaModelProp));
+    if (usesCvaSet || finalTemplate.includes('__rozieCvaOnChange(')) {
+      classBody = classBody.replace('private __rozieCvaOnChange:', 'protected __rozieCvaOnChange:');
+    }
+  }
 
   // Find the constructor block and splice the listener effects + renderer
   // setup INTO it. If no constructor exists yet (no script body, no

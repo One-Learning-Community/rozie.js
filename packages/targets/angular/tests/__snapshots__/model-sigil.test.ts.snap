@@ -10,7 +10,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   standalone: true,
   template: \`
 
-      <button [attr.title]="rozieAttr(__title)" #rozieSpread_0 (click)="value.set(value() + 1); __rozieCvaOnChange(value())" #rozieListenersTarget_1>{{ value() }}</button>
+      <button [attr.title]="rozieAttr(__title)" #rozieSpread_0 (click)="__rozieCvaSet(value() + 1)" #rozieListenersTarget_1>{{ value() }}</button>
 
   \`,
   styles: [\`
@@ -60,7 +60,7 @@ export class ModelSigil {
     return __value + __value;
   };
 
-  private __rozieCvaOnChange: (v: number) => void = () => {};
+  protected __rozieCvaOnChange: (v: number) => void = () => {};
   private __rozieCvaOnTouchedFn: () => void = () => {};
   protected __rozieCvaDisabled = signal(false);
 
@@ -132,6 +132,11 @@ export class ModelSigil {
   rozieDisplay(v: unknown): string { return __rozieDisplay(v); }
 
   rozieAttr(v: unknown): string | null { return __rozieAttr(v); }
+
+  protected __rozieCvaSet(v: number): void {
+    this.value.set(v);
+    this.__rozieCvaOnChange(this.value());
+  }
 }
 
 export default ModelSigil;

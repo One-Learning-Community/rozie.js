@@ -485,6 +485,20 @@ export function rewriteTemplateExpression(
         // A SequenceExpression keeps the replacement a single expression node
         // (template event expressions are not statement-context).
         if (prop.name === cvaModelProp) {
+          // quick 261207-aqa review — in TEMPLATE context (an event binding) the write must be ONE
+          // call: Angular's template parser has no comma operator (not even parenthesised, so a
+          // write nested in `cond && (...)` or a ternary arm failed with NG5002), and a template
+          // type-check block cannot reach a `private` class member (the old direct call to
+          // `__rozieCvaOnChange` was TS2341 under strictTemplates). `__rozieCvaSet(<new value>)` is
+          // a protected class helper (emitAngular adds it when the template uses it) that sets the
+          // model and reports the value read back. The class-field IIFE path (`.debounce` /
+          // `.throttle`, scriptContext / prefixThis) is real TypeScript, so it keeps the sequence.
+          if (!scriptContext && !prefixThis) {
+            path.replaceWith(
+              t.callExpression(t.identifier('__rozieCvaSet'), [setterCall.arguments[0] as t.Expression]),
+            );
+            return;
+          }
           const newValue = buildTemplateCvaNewValue(prop.name);
           preserveSetterTarget(setterCall);
           path.replaceWith(
@@ -741,25 +755,6 @@ export function rewriteTemplateExpression(
 
   const stmt = wrapper.program.body[0]!;
   const rewrittenExpr = !t.isExpressionStatement(stmt) ? cloned : stmt.expression;
-  // quick 261207-aqa — a CVA model write lowers to `(setter, __rozieCvaOnChange(...))`. Angular's
-  // template parser rejects a comma expression (`Unexpected token ','`, so the whole component
-  // failed to compile), but accepts `;`-separated statements in an event binding. In template
-  // context (not a class-field IIFE / class-body getter) emit the pair as statements.
-  if (
-    !scriptContext &&
-    !prefixThis &&
-    cvaModelProp != null &&
-    t.isSequenceExpression(rewrittenExpr) &&
-    rewrittenExpr.expressions.length === 2 &&
-    t.isCallExpression(rewrittenExpr.expressions[1]) &&
-    t.isIdentifier((rewrittenExpr.expressions[1] as t.CallExpression).callee, {
-      name: '__rozieCvaOnChange',
-    })
-  ) {
-    return rewrittenExpr.expressions
-      .map((e) => flattenInlineCode(generate(e, GEN_OPTS).code))
-      .join('; ');
-  }
   const raw = generate(rewrittenExpr, GEN_OPTS).code;
   return flattenInlineCode(raw);
 }

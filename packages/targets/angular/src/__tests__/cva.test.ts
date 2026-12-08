@@ -96,11 +96,14 @@ describe('emitAngular CVA — Task 1: __rozieCvaOnChange at write sites', () => 
     expect(code).toMatch(/\(this\.value\.set\(v\),\s*this\.__rozieCvaOnChange\(this\.value\(\)\)\)/);
   });
 
-  it('injects __rozieCvaOnChange at the template handler write site as `;`-separated statements', () => {
-    // @input="$model.value = 'x'" → value.set('x'); __rozieCvaOnChange(value())
-    // (an Angular template parser rejects the comma form: "Unexpected token ','")
-    expect(code).toContain("value.set('x'); __rozieCvaOnChange(value())");
+  it('a template handler write is ONE `__rozieCvaSet(...)` call (no comma form, no private member)', () => {
+    // @input="$model.value = 'x'" → __rozieCvaSet('x'). Angular's template parser has no comma
+    // operator and a template cannot reach a private member, so the write is a single call to a
+    // protected helper that sets the model and reports the value read back.
+    expect(code).toContain("(input)=\"__rozieCvaSet('x')\"");
     expect(code).not.toMatch(/value\.set\('x'\),\s*__rozieCvaOnChange/);
+    expect(code).toMatch(/protected __rozieCvaSet\(v: string\): void \{\s*this\.value\.set\(v\);\s*this\.__rozieCvaOnChange\(this\.value\(\)\);\s*\}/);
+    expect(code).toContain('protected __rozieCvaOnChange:');
   });
 
   it('a compound write evaluates the rhs once: the callback reads the model back', () => {
@@ -118,7 +121,7 @@ function bump() { $model.value++ }
     expect(compound).toContain('this.value.set(this.value() + 2)');
     expect(compound).toContain('this.__rozieCvaOnChange(this.value())');
     expect(compound).not.toMatch(/__rozieCvaOnChange\(this\.value\(\) [+-]/);
-    expect(compound).toContain('value.set(value() + 3); __rozieCvaOnChange(value())');
+    expect(compound).toContain('__rozieCvaSet(value() + 3)');
   });
 
   it('does NOT wire __rozieCvaOnChange via effect()', () => {

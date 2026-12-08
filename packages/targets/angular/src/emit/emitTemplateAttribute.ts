@@ -460,7 +460,12 @@ function resolveSignalNameForLValue(expr: t.Expression, ir: IRComponent): string
   if (me.object.name === '$data' && dataNames.has(me.property.name)) {
     return me.property.name;
   }
-  if (me.object.name === '$props' && modelProps.has(me.property.name)) {
+  // quick 261207-aqa review — `$model.X` is the producer-side two-way-write sigil: model-only by
+  // contract (the semantic pass rejects `$model.<nonModelProp>`), and every other lowering
+  // normalises it to `$props.X`. Without this, `r-model="$model.value"` on a form input missed the
+  // signal path and fell back to `[(ngModel)]="value()"`, which Angular cannot parse as a two-way
+  // target (NG5002 "Unsupported expression in a two-way binding").
+  if ((me.object.name === '$props' || me.object.name === '$model') && modelProps.has(me.property.name)) {
     return me.property.name;
   }
   return null;

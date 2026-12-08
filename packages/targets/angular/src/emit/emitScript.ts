@@ -417,6 +417,23 @@ function renderDefault(prop: PropDecl): string {
  * internal write site (`this.__rozieCvaOnChange(...)`) and the disabled-read
  * merge are Plan 03 — NOT here.
  */
+/**
+ * quick 261207-aqa review — the protected single-call write a TEMPLATE handler uses for a model
+ * write of an auto-CVA component (`@click="$model.value += 3"` → `__rozieCvaSet(value() + 3)`).
+ * Sets the model and reports the value read back to the form. `protected`, not `private`: a
+ * template type-check block cannot reach a private member (TS2341 under strictTemplates).
+ * emitAngular adds it only when the emitted template calls it.
+ */
+export function buildCvaTemplateSetMethod(prop: PropDecl): string {
+  const tsType = renderPropStaticType(prop, renderType);
+  return [
+    `protected __rozieCvaSet(v: ${tsType}): void {`,
+    `  this.${prop.name}.set(v);`,
+    `  this.__rozieCvaOnChange(this.${prop.name}());`,
+    `}`,
+  ].join('\n');
+}
+
 function buildCvaClassShape(prop: PropDecl): string {
   const tsType = renderPropStaticType(prop, renderType);
   const rendered = renderDefault(prop);

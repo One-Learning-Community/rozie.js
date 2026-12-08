@@ -71,5 +71,11 @@ describe('angular auto-CVA — a model write reports the written value once (qui
     document.dispatchEvent(new Event('keydown'));
     await sleep(20);
     expect(control.value, '<listeners> `$model.value += 5` from 3').toBe(8);
+
+    // a write nested in a larger template expression (`cond && ($model.value = 9)`): the comma
+    // form this used to emit is not Angular template syntax, so the component did not compile
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('button.n')!.click();
+    await sleep(20);
+    expect(control.value, 'template `cond && ($model.value = 9)`').toBe(9);
   });
 });

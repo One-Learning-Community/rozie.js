@@ -211,6 +211,8 @@ export const ANGULAR_CVA_MEMBERS: ReadonlySet<string> = new Set([
   '__rozieCvaOnTouched', // host-bound public method
   // CVA private/protected fields
   '__rozieCvaOnChange', '__rozieCvaOnTouchedFn', '__rozieCvaDisabled',
+  // quick 261207-aqa review — the protected single-call template write helper
+  '__rozieCvaSet',
 ]);
 
 // collision-angular §2c — Angular lifecycle hooks + the special `constructor`
