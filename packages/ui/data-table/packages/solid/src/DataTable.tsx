@@ -1502,7 +1502,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // box has a non-zero height on every target once anything renders, so `clientHeight === 0`
     // missed every truly unbounded table on five targets, while React, whose first window has not
     // rendered two frames after mount, warned on bounded ones. Unbounded = no resolved max-height
-    // AND the box does not scroll. Wait (up to ~30 frames) for a rendered row first, so a bound
+    // AND the box does not scroll AND is not taller than its rows. Wait (up to ~30 frames) for a rendered row first, so a bound
     // that comes from consumer CSS on a parent is judged against real content.
     const checkBoundedHeight = (tries: any) => {
       if (!gridScrollEl || tableDisposed) return;
@@ -1514,7 +1514,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       const cs = typeof getComputedStyle === 'function' ? getComputedStyle(gridScrollEl) : null;
       const bound = cs ? cs.getPropertyValue('max-height') : 'none';
       const scrolls = gridScrollEl.scrollHeight > gridScrollEl.clientHeight + 1;
-      if ((!bound || bound === 'none') && !scrolls) {
+      // A definite height (not max-height) taller than the rows is a bound too: the box is then
+      // taller than its content, which a content-sized box never is.
+      let content = 0;
+      const kids = gridScrollEl.children;
+      for (let i = 0; i < kids.length; i++) content += kids[i].offsetHeight || 0;
+      const roomy = gridScrollEl.clientHeight > content + 1;
+      if ((!bound || bound === 'none') && !scrolls && !roomy) {
         console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
       }
     };
@@ -8177,6 +8183,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // single-cell commit coercion) — a numeric column commits a real Number, an empty cell
       // commits null; every other editor type passes through verbatim. No mixed/garbage types
       // ever reach the model (T-63-03-01). Validation then runs on the COERCED value.
+      // Fix round 1: text that is not a number (`1,5`, `abc`) arriving at a number column is
+      // REJECTED, like a validator failure: the cell keeps its value and the cell does not count
+      // as applied. Before, coercion turned it into null and wiped the cell. An empty string is
+      // still a clear (null).
+      if (numberDraftRejected(colId, t.raw)) continue;
       const value = coerceCellValue(colId, t.raw);
       // T-51-01: validate the pasted value as plain DATA before any write.
       if (runValidator(colId, value, stagedRow) !== true) continue;
@@ -9382,8 +9393,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isNaN(raw) ? null : raw;
     // X-7/C-03: one parser for every text that reaches a number column (the editor's text draft,
-    // a paste, a fill). Text that is not a number commits null on the write-without-an-editor paths;
-    // an editor commit checks numberDraftRejected first and cancels instead.
+    // a paste, a fill). Every caller checks numberDraftRejected first: an editor commit cancels and
+    // a paste or fill skips the cell (writeCellTargets), so the null below is only a fallback.
     const parsed = parseNumberDraft(String(raw));
     return parsed.ok ? parsed.value : null;
   }

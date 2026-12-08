@@ -883,6 +883,42 @@ for (const target of TARGETS) {
     expect(found).toEqual(Object.fromEntries(BOUNDED_VIRTUAL_DEMOS.map((d) => [d, 0])));
   });
 
+  // Fix round 1: a definite `height` (not max-height) taller than the rows is a bound. Every
+  // .rdt-scroll gets an inline 5000px height the moment it is inserted (shadow roots included),
+  // so the unbounded table's 40 rows no longer fill it and it does not scroll.
+  runnerFor(target)(`data-table-virtual [${target}]: X-3 a fixed-height box taller than its rows logs no "bounded height" warning`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const fix = (root: Node) => {
+        const all = (root as ParentNode).querySelectorAll ? (root as ParentNode).querySelectorAll('.rdt-scroll') : [];
+        for (const el of Array.from(all)) (el as HTMLElement).style.height = '5000px';
+      };
+      const watch = (root: Node) => {
+        new MutationObserver(() => fix(root)).observe(root, { childList: true, subtree: true });
+        fix(root);
+      };
+      const attach = Element.prototype.attachShadow;
+      Element.prototype.attachShadow = function (init: ShadowRootInit) {
+        const sr = attach.call(this, init);
+        watch(sr);
+        return sr;
+      };
+      document.addEventListener('DOMContentLoaded', () => watch(document));
+    });
+    const warns = await boundedHeightWarns(page, 'DataTableVirtualWarn', target);
+    const height = await page.evaluate(() => {
+      const deep = (root: Document | ShadowRoot): HTMLElement[] => {
+        const out = Array.from(root.querySelectorAll('.rdt-scroll')) as HTMLElement[];
+        for (const el of Array.from(root.querySelectorAll('*'))) if (el.shadowRoot) out.push(...deep(el.shadowRoot));
+        return out;
+      };
+      return deep(document).map((el) => el.clientHeight);
+    });
+    // The two max-height tables stay at 300px; the third (formerly unbounded) is 5000px tall.
+    expect(height.length).toBe(3);
+    expect(height.filter((h) => h > 4000).length).toBe(1);
+    expect(warns).toEqual([]);
+  });
+
   runnerFor(target)(`data-table-virtual [${target}]: X-3 an unbounded virtual table still warns once`, async ({ page }) => {
     const warns = await boundedHeightWarns(page, 'DataTableVirtualWarn', target);
     expect(warns.length).toBe(1);

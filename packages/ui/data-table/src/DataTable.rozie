@@ -1852,7 +1852,7 @@ $onMount(() => {
   // box has a non-zero height on every target once anything renders, so `clientHeight === 0`
   // missed every truly unbounded table on five targets, while React, whose first window has not
   // rendered two frames after mount, warned on bounded ones. Unbounded = no resolved max-height
-  // AND the box does not scroll. Wait (up to ~30 frames) for a rendered row first, so a bound
+  // AND the box does not scroll AND is not taller than its rows. Wait (up to ~30 frames) for a rendered row first, so a bound
   // that comes from consumer CSS on a parent is judged against real content.
   const checkBoundedHeight = (tries) => {
     if (!gridScrollEl || tableDisposed) return
@@ -1864,7 +1864,13 @@ $onMount(() => {
     const cs = typeof getComputedStyle === 'function' ? getComputedStyle(gridScrollEl) : null
     const bound = cs ? cs.getPropertyValue('max-height') : 'none'
     const scrolls = gridScrollEl.scrollHeight > gridScrollEl.clientHeight + 1
-    if ((!bound || bound === 'none') && !scrolls) {
+    // A definite height (not max-height) taller than the rows is a bound too: the box is then
+    // taller than its content, which a content-sized box never is.
+    let content = 0
+    const kids = gridScrollEl.children
+    for (let i = 0; i < kids.length; i++) content += kids[i].offsetHeight || 0
+    const roomy = gridScrollEl.clientHeight > content + 1
+    if ((!bound || bound === 'none') && !scrolls && !roomy) {
       console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height')
     }
   }

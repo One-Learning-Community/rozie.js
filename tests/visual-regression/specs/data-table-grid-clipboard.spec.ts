@@ -1086,3 +1086,61 @@ for (const target of TARGETS) {
     expect(rows.map((r) => r.cost)).toEqual([20, 21, 22, 23, 24]);
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Fix round 1 (Batch D) — text that is not a number, pasted or filled into a number column,
+// is rejected like a validator failure: the cell keeps its value and the announcement counts
+// it as not written. Before, coercion turned it into null and wiped the cell. An empty field
+// is still a clear (null).
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: pasting non-numeric text into a number column leaves the cell unchanged`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+
+    // '1,5' into qty is rejected; 7 into cost is written.
+    await page.evaluate(() => navigator.clipboard.writeText('1,5\t7'));
+    await focusBodyCellStable(page, 0, 1);
+    await page.keyboard.press('Control+v');
+    await expect
+      .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 10_000 })
+      .toBe('1 of 2 cells pasted');
+    let m = await modelRows(page);
+    expect([m[0]?.qty, m[0]?.cost]).toEqual([10, 7]);
+
+    // A lone 'abc' writes nothing and says so.
+    await page.evaluate(() => navigator.clipboard.writeText('abc'));
+    await focusBodyCellStable(page, 1, 1);
+    await page.keyboard.press('Control+v');
+    await expect
+      .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 10_000 })
+      .toBe('No cells pasted — 1 cells were invalid or read-only');
+    m = await modelRows(page);
+    expect(m[1]?.qty).toBe(11);
+
+    // An empty field still clears: '\t5' clears qty and writes 5 to cost.
+    await page.evaluate(() => navigator.clipboard.writeText('\t5'));
+    await focusBodyCellStable(page, 2, 1);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => (await modelRows(page))[2]?.cost, { timeout: 10_000 }).toBe(5);
+    expect((await modelRows(page))[2]?.qty).toBeNull();
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: filling text across into number columns leaves them unchanged`, async ({ page }) => {
+    await gotoGrid(page, target);
+    const modelBefore = await modelRows(page);
+    const commitsBefore = Number(await readoutText(page, 'commit-count'));
+
+    // Source = the labels of rows 1..2 ('Beta', 'Gamma'); drag the handle RIGHT over qty and cost.
+    await focusBodyCellStable(page, 1, 0);
+    await extendRangeBy(page, 'Down', 1, 2, 0);
+    await fillDragTo(page, 2, 2);
+    await expect
+      .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 10_000 })
+      .toBe('No cells filled — 4 cells were invalid or read-only');
+    const m = await modelRows(page);
+    expect([m[1]?.qty, m[1]?.cost, m[2]?.qty, m[2]?.cost]).toEqual([11, 21, 12, 22]);
+    expect(m).toEqual(modelBefore);
+    expect(Number(await readoutText(page, 'commit-count'))).toBe(commitsBefore);
+  });
+}

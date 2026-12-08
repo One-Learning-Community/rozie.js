@@ -491,8 +491,8 @@ const coerceCellValue = (colId, raw) => {
   if (raw == null) return null
   if (typeof raw === 'number') return Number.isNaN(raw) ? null : raw
   // X-7/C-03: one parser for every text that reaches a number column (the editor's text draft,
-  // a paste, a fill). Text that is not a number commits null on the write-without-an-editor paths;
-  // an editor commit checks numberDraftRejected first and cancels instead.
+  // a paste, a fill). Every caller checks numberDraftRejected first: an editor commit cancels and
+  // a paste or fill skips the cell (writeCellTargets), so the null below is only a fallback.
   const parsed = parseNumberDraft(String(raw))
   return parsed.ok ? parsed.value : null
 }

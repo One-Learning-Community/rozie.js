@@ -22,9 +22,23 @@ const url = (example: string, strict: boolean) =>
 
 /** Wait until the header count is non-zero and holds still, then return it. */
 async function settledHeaderCount(page: Page): Promise<number> {
+  // "Holds still" = the same non-zero count on two polls 250ms apart. Under an 8-worker sweep
+  // React can be sampled while Columns are still registering (3 of 9), which made the baseline
+  // too small and the strict run "fail" by matching the full count.
   const th = page.getByTestId('rozie-mount').locator('th');
-  await expect.poll(async () => th.count(), { timeout: 15_000 }).toBeGreaterThan(0);
-  return th.count();
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const n = await th.count();
+        const still = n > 0 && n === last;
+        last = n;
+        return still;
+      },
+      { timeout: 15_000, intervals: [250] },
+    )
+    .toBe(true);
+  return last;
 }
 
 for (const demo of DEMOS) {
