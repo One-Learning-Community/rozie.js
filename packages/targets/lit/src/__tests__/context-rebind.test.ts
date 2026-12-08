@@ -258,6 +258,36 @@ ${body}
       });
     }
 
+    it('an injected local renamed by the reserved-member deconfliction still gets its alias re-bound', () => {
+      // `render` is a reserved Lit member, so the injected local is emitted as `render$local`
+      // (accessor + callback target). The alias analysis runs on the original program, where the
+      // local is still `render`: the lookup must be keyed through the same rename.
+      const code = compile(`<rozie name="ReservedInjected">
+<script>
+const render = $inject('probe:rebind', null)
+let alias = null
+alias = render
+const readIt = () => alias && alias.id
+</script>
+<template><div>{{ readIt() }}</div></template>
+</rozie>`);
+      expect(code).toContain('private get render$local()');
+      expect(callbackOf(code)).toContain('this.alias = this.render$local;');
+    });
+
+    it('a reserved-named injected local AND a reserved-named alias are both mapped', () => {
+      const code = compile(`<rozie name="ReservedBoth">
+<script>
+const render = $inject('probe:rebind', null)
+let title = null
+title = render
+const readIt = () => title && title.id
+</script>
+<template><div>{{ readIt() }}</div></template>
+</rozie>`);
+      expect(callbackOf(code)).toContain('this.title$local = this.render$local;');
+    });
+
     it('an alias whose name is a reserved class member is re-bound through its deconflicted field', () => {
       const code = compile(`<rozie name="ReservedAlias">
 <script>

@@ -68,6 +68,11 @@ export function analyzeInjectAliases(program: t.File, hasInjects: boolean): Inje
   const aliasOf = new Map<string, string>();
   if (injectNames.size === 0) return { injectNames, aliasOf };
   try {
+    // Babel caches scope information on the node objects. The emitters rename identifiers IN PLACE
+    // on the shared IR program (the reserved-member deconfliction: `render` -> `render$local`)
+    // without updating that cache, so `getBinding('render$local')` came back undefined and a
+    // perfectly qualifying alias was rejected. Rebuild the scope for this walk.
+    traverse.cache.clear();
     traverse(program, {
       Program(path) {
         for (const stmt of path.get('body')) {
