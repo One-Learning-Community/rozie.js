@@ -9557,18 +9557,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   this.focusEditorWhenReady(rowIndex, colIndex, seed == null);
 };
 
-  // Return focus to a body cell AFTER the editor unmounts (commit/cancel). The display↔
-  // editor re-render must commit before the <td> is focusable with its roving tabindex —
-  // on React/Solid/Lit that commit is async, so a synchronous focusActiveCell can run while
-  // the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
-  // the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
-  // on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
-  // focusCellEl(el): focus a body cell. A grid-mode cell carries a roving tabindex and takes
-  // focus itself. A table-mode cell has none (G-10): there focus goes to the cell's first
-  // focusable control, else the cell is made programmatically focusable (tabindex="-1") for that
-  // moment only — the attribute is removed again when focus leaves it.
-  // focusCellItself(el): focus the cell element itself, making a table-mode cell focusable with
-  // tabindex="-1" for that moment only (removed again when focus leaves it).
+  // focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
+  // it is made programmatically focusable (tabindex="-1") for that moment only — the attribute is
+  // removed again when focus leaves it.
   focusCellItself = (el: any) => {
   if (!el || !el.focus) return;
   if (!el.hasAttribute || el.hasAttribute('tabindex') || !el.setAttribute || !el.addEventListener) {
@@ -9584,6 +9575,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   el.focus();
 };
 
+  // focusCellEl(el): focus a body cell. A grid-mode cell carries a roving tabindex and takes focus
+  // itself; a table-mode cell passes focus to its first focusable control, else to itself
+  // (focusCellItself).
   focusCellEl = (el: any) => {
   if (!el || !el.focus) return;
   if (el.hasAttribute && el.hasAttribute('tabindex')) {
@@ -9598,6 +9592,12 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   this.focusCellItself(el);
 };
 
+  // Return focus to a body cell AFTER the editor unmounts (commit/cancel). The display↔
+  // editor re-render must commit before the <td> is focusable with its roving tabindex —
+  // on React/Solid/Lit that commit is async, so a synchronous focusActiveCell can run while
+  // the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
+  // the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
+  // on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
   focusCellWhenReady = (row: any, col: any) => {
   if (!this.gridRoot) return;
   let attempts = 0;
@@ -10570,6 +10570,10 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   const focused = this.focusedInOpenEditor();
   const builtin = !!(focused && focused.hasAttribute && focused.hasAttribute('data-builtin-editor'));
   if (!this.inRowEdit() && this.editorTypeOf(this.editingColumnId()) !== 'custom') return;
+  // commitEditing() keeps the focus return: a press outside whose mousedown was cancelled (the
+  // button that called the verb) left outsidePointerDown set, and the drop-in's blur-commit would
+  // otherwise skip the focus return and leave focus on <body>.
+  if (reason === 'verb') this.outsidePointerDown = false;
   if (focused && !builtin && focused.blur) focused.blur();
   if (reason === 'verb' && this.inRowEdit()) return;
   this.scheduleEditorCheck();
@@ -10833,7 +10837,13 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // after this event, so a commit that comes later (on blur, after an async step) writes one
   // cell, as usual. Reads NO reactive state: it is a mount-time closure (stale on React).
   onEditorDropinKeyDownCapture = (e: any) => {
-  if (!e || this.isComposingKey(e)) return;
+  if (!e) return;
+  // A key pressed inside the grid means the user is working in it again: an earlier press outside
+  // whose mousedown was cancelled (a toolbar button that keeps focus) is no longer a click-away.
+  // Left set, the next drop-in commit (Enter) skipped its focus return and focus fell to <body>.
+  // Capture phase on gridRoot, so this runs before any editor handles the key.
+  this.outsidePointerDown = false;
+  if (this.isComposingKey(e)) return;
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
     this.rangeCommitIntent = true;
     setTimeout(() => {
@@ -11153,9 +11163,14 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     return;
   }
   if (this._editingRow.value < 0) return;
+  // A custom column with no #editor fill renders the built-in text editor as its fallback: that
+  // editor's draft is the host's, so commit it directly. A real drop-in owns its draft: flush it.
   if (this.editorTypeOf(this.editingColumnId()) === 'custom') {
-    this.flushOpenEditor('verb');
-    return;
+    const cell = this.resolveEditFocusCellEl(this._editingRow.value, this._editingCol.value);
+    if (!(cell && cell.querySelector && cell.querySelector('[data-builtin-editor]'))) {
+      this.flushOpenEditor('verb');
+      return;
+    }
   }
   this.commitEdit(undefined);
 };

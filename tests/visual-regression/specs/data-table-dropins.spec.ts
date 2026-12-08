@@ -1055,3 +1055,34 @@ for (const target of TARGETS) {
     expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
   });
 }
+
+// ── Fix round 1 ──────────────────────────────────────────────────────────────────────────
+// A press on a toolbar control that keeps focus (its mousedown is cancelled) left the
+// outside-press flag set, so the next drop-in Enter commit skipped the focus return and focus
+// fell to <body>. And G-13: focus returns to the cell after commitEditing().
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: Enter after a focus-keeping toolbar press returns focus to the cell`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('tb');
+    await mount.getByTestId('toolbar-noop').click();
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await dropinModel(page))[0]?.name, { timeout: 10_000 }).toBe('tb');
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,0');
+    expect(await anyEditorOpen(page)).toBe(false);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: G-13 focus returns to the cell after commitEditing()`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('abc');
+    await mount.getByTestId('call-commit-editing').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.name, { timeout: 10_000 }).toBe('abc');
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,0');
+  });
+}

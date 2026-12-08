@@ -347,18 +347,9 @@ const beginEdit = (rowIndex, colIndex, seed) => {
   focusEditorWhenReady(rowIndex, colIndex, seed == null)
 }
 
-// Return focus to a body cell AFTER the editor unmounts (commit/cancel). The display↔
-// editor re-render must commit before the <td> is focusable with its roving tabindex —
-// on React/Solid/Lit that commit is async, so a synchronous focusActiveCell can run while
-// the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
-// the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
-// on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
-// focusCellEl(el): focus a body cell. A grid-mode cell carries a roving tabindex and takes
-// focus itself. A table-mode cell has none (G-10): there focus goes to the cell's first
-// focusable control, else the cell is made programmatically focusable (tabindex="-1") for that
-// moment only — the attribute is removed again when focus leaves it.
-// focusCellItself(el): focus the cell element itself, making a table-mode cell focusable with
-// tabindex="-1" for that moment only (removed again when focus leaves it).
+// focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
+// it is made programmatically focusable (tabindex="-1") for that moment only — the attribute is
+// removed again when focus leaves it.
 const focusCellItself = (el) => {
   if (!el || !el.focus) return
   if (!el.hasAttribute || el.hasAttribute('tabindex') || !el.setAttribute || !el.addEventListener) { el.focus(); return }
@@ -367,6 +358,9 @@ const focusCellItself = (el) => {
   el.addEventListener('blur', drop)
   el.focus()
 }
+// focusCellEl(el): focus a body cell. A grid-mode cell carries a roving tabindex and takes focus
+// itself; a table-mode cell passes focus to its first focusable control, else to itself
+// (focusCellItself).
 const focusCellEl = (el) => {
   if (!el || !el.focus) return
   if (el.hasAttribute && el.hasAttribute('tabindex')) { el.focus(); return }
@@ -375,6 +369,12 @@ const focusCellEl = (el) => {
   focusCellItself(el)
 }
 
+// Return focus to a body cell AFTER the editor unmounts (commit/cancel). The display↔
+// editor re-render must commit before the <td> is focusable with its roving tabindex —
+// on React/Solid/Lit that commit is async, so a synchronous focusActiveCell can run while
+// the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
+// the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
+// on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
 const focusCellWhenReady = (row, col) => {
   if (!gridRoot) return
   let attempts = 0

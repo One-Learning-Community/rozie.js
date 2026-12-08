@@ -124,6 +124,8 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
     <span class="label">row-activate:</span>
     <span class="readout" data-testid="row-activate-count">{{ $data.rowActivateCount }}</span>
     <button type="button" data-testid="call-commit-editing" @mousedown="keepFocus($event)" @click="callCommitEditing">commitEditing()</button>
+    <!-- A toolbar control that keeps focus where it is and does nothing to the table. -->
+    <button type="button" data-testid="toolbar-noop" @mousedown="keepFocus($event)">noop</button>
   </div>
   <!-- The committed model, JSON-dumped: the EditorNumber (qty) checks read the VALUE and its
        TYPE (a number, not a string) back from here. -->

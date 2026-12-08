@@ -109,6 +109,10 @@ const flushOpenEditor = (reason) => {
   const focused = focusedInOpenEditor()
   const builtin = !!(focused && focused.hasAttribute && focused.hasAttribute('data-builtin-editor'))
   if (!inRowEdit() && editorTypeOf(editingColumnId()) !== 'custom') return
+  // commitEditing() keeps the focus return: a press outside whose mousedown was cancelled (the
+  // button that called the verb) left outsidePointerDown set, and the drop-in's blur-commit would
+  // otherwise skip the focus return and leave focus on <body>.
+  if (reason === 'verb') outsidePointerDown = false
   if (focused && !builtin && focused.blur) focused.blur()
   if (reason === 'verb' && inRowEdit()) return
   scheduleEditorCheck()
@@ -346,7 +350,13 @@ const onEditorKeyDown = (e) => {
 // after this event, so a commit that comes later (on blur, after an async step) writes one
 // cell, as usual. Reads NO reactive state: it is a mount-time closure (stale on React).
 const onEditorDropinKeyDownCapture = (e) => {
-  if (!e || isComposingKey(e)) return
+  if (!e) return
+  // A key pressed inside the grid means the user is working in it again: an earlier press outside
+  // whose mousedown was cancelled (a toolbar button that keeps focus) is no longer a click-away.
+  // Left set, the next drop-in commit (Enter) skipped its focus return and focus fell to <body>.
+  // Capture phase on gridRoot, so this runs before any editor handles the key.
+  outsidePointerDown = false
+  if (isComposingKey(e)) return
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
     rangeCommitIntent = true
     setTimeout(() => { rangeCommitIntent = false }, 0)
@@ -635,7 +645,12 @@ const consumePendingAbsTarget = () => {
 const commitEditing = () => {
   if (inRowEdit()) { flushOpenEditor('verb'); commitRow(); return }
   if ($data.editingRow < 0) return
-  if (editorTypeOf(editingColumnId()) === 'custom') { flushOpenEditor('verb'); return }
+  // A custom column with no #editor fill renders the built-in text editor as its fallback: that
+  // editor's draft is the host's, so commit it directly. A real drop-in owns its draft: flush it.
+  if (editorTypeOf(editingColumnId()) === 'custom') {
+    const cell = resolveEditFocusCellEl($data.editingRow, $data.editingCol)
+    if (!(cell && cell.querySelector && cell.querySelector('[data-builtin-editor]'))) { flushOpenEditor('verb'); return }
+  }
   commitEdit(undefined)
 }
 

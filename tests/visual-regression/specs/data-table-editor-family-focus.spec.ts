@@ -499,3 +499,55 @@ for (const target of TARGETS) {
     },
   );
 }
+
+// ── Task 8 (host ↔ editor channel) on the family tier and the no-fill fallback ──────────────
+//   (e) a family-fill drop-in (#editor-status): click another cell → the typed value commits and
+//       the grid keymap works (C-02 / spec Calls §1 on the family path).
+//   (f) a custom column with NO fill degrades to a built-in text input inside the custom branch:
+//       a click-away commits it (the channel must not take it for a drop-in and cancel it).
+//   (g) commitEditing() on that fallback commits its draft (a flush alone would not: the
+//       fallback's draft is the host's).
+const instCell = (page: Page, inst: string, r: number, c: number) =>
+  page.locator(`[data-dt-instance="${inst}"]`).locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+async function instModel(page: Page, testid: string): Promise<Array<Record<string, unknown>>> {
+  try {
+    return JSON.parse(((await page.getByTestId(testid).textContent()) || '').trim());
+  } catch {
+    return [];
+  }
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-editor-family-focus [${target}] (e): a family-fill drop-in commits on click-away and frees the keymap`, async ({ page }) => {
+    await page.goto(`/?example=DataTableEditorFamily&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    await enterEditAtInstance(page, 'mixed', 0, 1);
+    const ed = instCell(page, 'mixed', 0, 1).locator('input');
+    await ed.fill('famed');
+    await instCell(page, 'mixed', 1, 0).click();
+    await expect.poll(async () => (await instModel(page, 'mixed-model'))[0]?.status, { timeout: 10_000 }).toBe('famed');
+    await expect(instCell(page, 'mixed', 1, 0)).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('ArrowRight');
+    await expect(instCell(page, 'mixed', 1, 1)).toBeFocused({ timeout: 10_000 });
+  });
+
+  runnerFor(target)(`data-table-editor-family-focus [${target}] (f): the no-fill fallback editor commits on click-away`, async ({ page }) => {
+    await page.goto(`/?example=DataTableEditorFamily&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    await enterEditAtInstance(page, 'nofill', 0, 1);
+    await instCell(page, 'nofill', 0, 1).locator('input').fill('kept');
+    await instCell(page, 'nofill', 1, 0).click();
+    await expect.poll(async () => (await instModel(page, 'nofill-model'))[0]?.notes, { timeout: 10_000 }).toBe('kept');
+    await expect(instCell(page, 'nofill', 1, 0)).toBeFocused({ timeout: 10_000 });
+  });
+
+  runnerFor(target)(`data-table-editor-family-focus [${target}] (g): commitEditing() commits the no-fill fallback editor`, async ({ page }) => {
+    await page.goto(`/?example=DataTableEditorFamily&target=${target}`);
+    await expect(page.getByTestId('rozie-mount')).toBeVisible();
+    await enterEditAtInstance(page, 'nofill', 0, 1);
+    await instCell(page, 'nofill', 0, 1).locator('input').fill('verb');
+    await page.getByTestId('nofill-commit-editing').click();
+    await expect.poll(async () => (await instModel(page, 'nofill-model'))[0]?.notes, { timeout: 10_000 }).toBe('verb');
+    await expect.poll(async () => page.locator('[data-dt-instance="nofill"]').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+  });
+}

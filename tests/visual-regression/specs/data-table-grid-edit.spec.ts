@@ -963,3 +963,19 @@ for (const target of TARGETS) {
     expect(await commitCount(page)).toBe(before);
   });
 }
+
+// Fix round 1: G-06 for a SINGLE click inside an open single-cell editor (singleClickEdit on) —
+// the click places the caret; it must not re-open the editor and re-seed the draft.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-edit [${target}]: G-06 with singleClickEdit, a click inside an open cell editor keeps the draft`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await page.getByTestId('toggle-single-click-edit').click();
+    await expect.poll(async () => readoutText(page, 'single-click-edit-state'), { timeout: 10_000 }).toBe('on');
+    await enterEditAt(page, 0, 0);
+    const ed = mount.locator('[data-editing-cell]');
+    await ed.fill('hello world');
+    await ed.click();
+    await settleFrames(page);
+    expect((await openEditor(page))?.value).toBe('hello world');
+  });
+}
