@@ -881,3 +881,163 @@ for (const target of TARGETS) {
     expect(await commits()).toBe(3);
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Task 8 — the host ↔ editor channel for the #editor slot (spec "Calls" §1).
+// Columns of DataTableEditorDropins: name(0, EditorText, rejects "bad") status(1) orderedAt(2)
+// qty(3, EditorNumber) done(4, EditorCheckbox) memo(5, a bare consumer <input> with no blur
+// handling).
+//   C-02 — a click-away from EditorCheckbox closed nothing: the editor stayed open and the grid
+//          keymap was dead.
+//   Calls §1 — a consumer editor that ignores blur is cancelled one frame after a click-away.
+//   G-09 — a rejected blur-commit keeps the editor open AND puts focus back in it.
+//   G-11 — a click inside an open drop-in does not fire row-activate (Lit: retargeted host).
+//   G-13 — commitEditing() commits what was typed into a drop-in, not the stale host draft.
+//   C-17 — a composing Enter in a drop-in does not commit.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+async function settleFramesD(page: Page, n = 2): Promise<void> {
+  await page.evaluate(
+    (count) =>
+      new Promise<void>((r) => {
+        let left = count;
+        const step = () => (--left <= 0 ? r() : requestAnimationFrame(step));
+        requestAnimationFrame(step);
+      }),
+    n,
+  );
+}
+
+async function dropinModel(page: Page): Promise<Array<Record<string, unknown>>> {
+  const raw = ((await page.getByTestId('model-readout').textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+/** The deepest focused element's aria-label and whether it is an editor control. */
+async function deepFocus(page: Page): Promise<{ label: string | null; editing: boolean; tag: string } | null> {
+  return page.evaluate(() => {
+    let a: Element | null = document.activeElement;
+    while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+      a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+    }
+    return a
+      ? { label: a.getAttribute('aria-label'), editing: a.hasAttribute('data-editing-cell'), tag: a.tagName.toLowerCase() }
+      : null;
+  });
+}
+
+const dropinCell = (page: Page, row: number, col: number) =>
+  page.getByTestId('rozie-mount').getByTestId('edit-table').locator(`[data-grid-cell][data-row="${row}"][data-col-index="${col}"]`).first();
+
+async function gotoDropins(page: Page, target: Target) {
+  await page.goto(`/?example=DataTableEditorDropins&target=${target}`);
+  const mount = page.getByTestId('rozie-mount');
+  await expect(mount.getByTestId('edit-table').locator('table')).toBeVisible({ timeout: 15_000 });
+  return mount;
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: C-02 a click-away from EditorCheckbox closes it and frees the keymap`, async ({ page }) => {
+    await gotoDropins(page, target);
+    await openCustomEditor(page, 'input[type="checkbox"].rdt-cell-editor[data-editing-cell]', 0, 4);
+    await dropinCell(page, 1, 0).click();
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    expect((await dropinModel(page))[0]?.done).toBe(false);
+    await expect.poll(async () => activeCellTabindex(page, 1, 0), { timeout: 10_000 }).toBe('0');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => activeCellTabindex(page, 2, 0), { timeout: 10_000 }).toBe('0');
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: a consumer editor that ignores blur is cancelled on click-away`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    const bare = mount.getByTestId('bare-editor');
+    await openCustomEditor(page, '[data-testid="bare-editor"]', 0, 5);
+    await bare.click();
+    await bare.fill('typed');
+    await dropinCell(page, 1, 0).click();
+    await expect.poll(async () => bare.count(), { timeout: 10_000 }).toBe(0);
+    expect((await dropinModel(page))[0]?.memo).toBe('m1');
+    await expect.poll(async () => activeCellTabindex(page, 1, 0), { timeout: 10_000 }).toBe('0');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => activeCellTabindex(page, 2, 0), { timeout: 10_000 }).toBe('0');
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: G-09 a rejected click-away keeps the drop-in open with focus inside it`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await mount.locator(NAME_DROPIN).fill('bad');
+    await dropinCell(page, 1, 1).click();
+    await settleFramesD(page, 3);
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => (await deepFocus(page))?.label, { timeout: 10_000 }).toBe('Name');
+    expect((await dropinModel(page))[0]?.name).toBe('Alpha');
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: G-11 a click inside an open drop-in does not activate the row`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    const before = Number(await mount.getByTestId('row-activate-count').textContent());
+    await mount.locator(NAME_DROPIN).click();
+    await settleFramesD(page);
+    expect(Number(await mount.getByTestId('row-activate-count').textContent())).toBe(before);
+    expect(await anyEditorOpen(page)).toBe(true);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: G-13 commitEditing() commits what was typed into a drop-in`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('abc');
+    await mount.getByTestId('call-commit-editing').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.name, { timeout: 10_000 }).toBe('abc');
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: C-17 a composing Enter in a drop-in does not commit`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await mount.locator(NAME_DROPIN).fill('ime');
+    await mount.locator(NAME_DROPIN).dispatchEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true, isComposing: true });
+    await settleFramesD(page);
+    expect(await anyEditorOpen(page)).toBe(true);
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// C-18a — removing a grouping token from the keyboard unmounted the focused element and focus
+// fell to <body>. It now moves to the token in the removed one's place (else the one before),
+// and to the removed column's palette chip when no token is left.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins groupBar [${target}]: C-18a focus stays in the bar after a token is removed`, async ({ page }) => {
+    await page.goto(`/?example=DataTableGroupBar&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const groupBar = mount.getByTestId('group-bar-table').locator('.rdt-group-bar');
+    await expect(groupBar).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('call-apply-grouping').click();
+    await expect.poll(async () => groupBar.locator('[data-group-token]').count(), { timeout: 10_000 }).toBe(2);
+    const focusShape = async () =>
+      page.evaluate(() => {
+        let a: Element | null = document.activeElement;
+        while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+          a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+        }
+        if (!a) return 'none';
+        if (a.hasAttribute('data-group-token')) return 'token';
+        if (a.classList.contains('rdt-group-token-add')) return 'chip';
+        return a.tagName.toLowerCase();
+      });
+    await groupBar.locator('[data-group-token]').first().focus();
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => groupBar.locator('[data-group-token]').count(), { timeout: 10_000 }).toBe(1);
+    await expect.poll(focusShape, { timeout: 10_000 }).toBe('token');
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => groupBar.locator('[data-group-token]').count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(focusShape, { timeout: 10_000 }).toBe('chip');
+  });
+}

@@ -19,6 +19,24 @@ const focusables = (cellEl: any) => {
   return list.filter((n) => !n.disabled)
 }
 
+// The first focusable element inside `el`, looking through OPEN shadow roots too (G-09: a Lit
+// drop-in editor keeps its control inside its own shadow root, and focusing the host does nothing
+// without delegatesFocus). DOM order; null when there is none.
+const FOCUSABLE = 'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
+const firstFocusableDeep = (el: any): any => {
+  if (!el || !el.querySelectorAll) return null
+  const all = el.querySelectorAll('*')
+  for (let i = 0; i < all.length; i++) {
+    const n = all[i]
+    if (n.matches && n.matches(FOCUSABLE) && !n.disabled) return n
+    if (n.shadowRoot) {
+      const inner = firstFocusableDeep(n.shadowRoot)
+      if (inner) return inner
+    }
+  }
+  return null
+}
+
 // applyUpdater: resolve a table-core updater against the slice's current value. The write
 // funnels promise a FRESH value per write (writeFunnels.rzts), and some paths rely on a write
 // landing even when nothing changed (openEditorAtAbs re-asserting its page with setPage). table-core
@@ -45,4 +63,4 @@ const locateAbsRow = (absRow: any, pageIndex: number, pageSize: number, total: n
   return { page, local: row - page * pageSize }
 }
 
-export { clamp, focusables, applyUpdater, locateAbsRow }
+export { clamp, focusables, firstFocusableDeep, applyUpdater, locateAbsRow }

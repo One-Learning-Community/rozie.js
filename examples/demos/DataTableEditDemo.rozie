@@ -39,6 +39,7 @@
 {
   DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
   Column: '../../packages/ui/data-table/src/Column.rozie',
+  EditorText: '../../packages/ui/data-table/src/EditorText.rozie',
 }
 </components>
 
@@ -78,6 +79,11 @@
   rangeChangeCount: 0,
   // The getSelectedRange() verb readout, surfaced on demand (proves the $expose handle).
   selectedRangeReadout: '',
+  // ── G-10: interactionMode="table" with drop-in editors on two adjacent columns ──────────
+  rowsT: [
+    { id: 1, first: 'a1', second: 'b1' },
+    { id: 2, first: 'a2', second: 'b2' },
+  ],
 }
 </data>
 
@@ -134,6 +140,13 @@ const callGetSelectedRange = (): void => {
   if (!api || !api.getSelectedRange) { $data.selectedRangeReadout = ''; return }
   const r = api.getSelectedRange()
   $data.selectedRangeReadout = fmtCorner(r ? r.anchor : null) + ':' + fmtCorner(r ? r.focus : null)
+}
+
+// G-10: open the table-mode table's first drop-in through the editCell verb (table mode has no
+// keyboard edit entry).
+const callEditFirstT = (): void => {
+  const api = $refs.dtT
+  if (api && api.editCell) api.editCell(0, 0)
 }
 
 // Toggle ALL row selection via the handle (req-7 coexistence check) — proves the
@@ -209,6 +222,29 @@ const callToggleAllRows = (): void => {
           <button type="button" data-testid="step-up" @click="commit(Number(value) + 1)">+</button>
           <button type="button" data-testid="step-cancel" @click="cancel()">esc</button>
         </span>
+      </template>
+    </DataTable>
+  </div>
+
+  <!-- G-10: table mode, a drop-in editor on two ADJACENT columns. Tab in the first must commit
+       the first column's typed value (not write it into the second) and keep focus off <body>. -->
+  <div class="controls">
+    <button type="button" data-testid="t-edit-first" @click="callEditFirstT">editCell(0,0)</button>
+  </div>
+  <pre class="model" data-testid="t-model">{{ JSON.stringify($data.rowsT) }}</pre>
+  <div data-testid="table-mode-table">
+    <DataTable ref="dtT" interactionMode="table" r-model:data="$data.rowsT">
+      <Column field="first"  header="First"  :editable="true" editor="custom" />
+      <Column field="second" header="Second" :editable="true" editor="custom" />
+      <template #editor="{ columnId, value, commit, cancel, autofocus, columnLabel }">
+        <EditorText
+          :columnId="columnId"
+          :value="value"
+          :commit="commit"
+          :cancel="cancel"
+          :autofocus="autofocus"
+          :columnLabel="columnLabel"
+        />
       </template>
     </DataTable>
   </div>

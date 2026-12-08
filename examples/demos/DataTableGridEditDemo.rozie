@@ -199,6 +199,8 @@ const toggleSingleClickEdit = (): void => { $data.singleClickEdit = !$data.singl
       </template>
     </DataTable>
   </div>
+  <!-- G-02: a focusable control outside the grid. -->
+  <button type="button" data-testid="outside">outside</button>
 </div>
 </template>
 

@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { Show, createSignal, mergeProps, splitProps } from 'solid-js';
+import { Show, createSignal, mergeProps, onMount, splitProps } from 'solid-js';
 import { Key } from '@solid-primitives/keyed';
 import { __rozieInjectStyle, rozieAttr, rozieClass, rozieDisplay } from '@rozie/runtime-solid';
 import { createLabelsResolver } from './helpers/labels';
@@ -113,6 +113,10 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
   const [isOver, setIsOver] = createSignal(false);
   const [dragKind, setDragKind] = createSignal('');
   const [dropKey, setDropKey] = createSignal('');
+  onMount(() => {
+    barRoot = barElRef || null;
+  });
+  let barElRef: HTMLElement | null = null;
 
   // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
   // prop and each key on every call, so an in-place change to a reactive object shows up.
@@ -202,8 +206,52 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
     const next = local.grouping.concat([id]);
     local.applyGrouping && local.applyGrouping(next);
   }
+
+  // C-18a: removing a token (Delete/Backspace, its × button) or pressing Clear unmounts the focused
+  // element, and focus fell to <body>. When focus was inside the bar, it moves — after the bar
+  // re-renders — to the token now in the removed one's place, else the one before it, else the
+  // removed column's palette chip (Clear: the first palette chip). barRoot is captured in $onMount.
+  let barRoot: any = null;
+  function focusInBar() {
+    if (!barRoot || !barRoot.getRootNode) return false;
+    const ae = barRoot.getRootNode().activeElement;
+    return !!ae && barRoot.contains(ae);
+  }
+  function refocusAfterRemoval(index: any, key: any) {
+    let tries = 0;
+    const tryFocus = () => {
+      if (!barRoot) return;
+      const root = barRoot.getRootNode ? barRoot.getRootNode() : null;
+      const ae = root ? root.activeElement : null;
+      // Focus is still on a live element (the bar has not re-rendered yet, or the user moved on):
+      // only a focus that fell to <body> (null inside a shadow root) is recovered.
+      if (ae && ae.isConnected && ae.tagName !== 'BODY') return;
+      const tokens = barRoot.querySelectorAll('[data-group-token]');
+      let target: any = null;
+      if (index >= 0 && tokens.length) target = tokens[Math.min(index, tokens.length - 1)];
+      if (!target) {
+        const chips = barRoot.querySelectorAll('.rdt-group-token-add');
+        for (let i = 0; i < chips.length && !target; i++) {
+          if (key == null || chips[i].getAttribute('data-group-chip') === key) target = chips[i];
+        }
+        if (!target && chips.length) target = chips[0];
+      }
+      if (target && target.focus) {
+        target.focus();
+        return;
+      }
+      tries = tries + 1;
+      if (tries < 10) {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 0);
+  }
   function removeKey(key: any) {
+    const hadFocus = focusInBar();
+    const index = local.grouping.indexOf(key);
     local.applyGrouping && local.applyGrouping(local.grouping.filter((k: any) => k !== key));
+    if (hadFocus) refocusAfterRemoval(index, key);
   }
 
   // ── C-04: the keyboard half of the group bar ────────────────────────────────────────────
@@ -249,7 +297,7 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
     local.applyGrouping && local.applyGrouping(next);
   }
   function onTokenKeydown(e: any, gk: any) {
-    if (!e) return;
+    if (!e || e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229) return;
     const key = e.key;
     if (key === 'Delete' || key === 'Backspace') {
       e.preventDefault();
@@ -266,9 +314,10 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
     }
   }
   function clearAll() {
+    const hadFocus = focusInBar();
     local.clearGrouping && local.clearGrouping();
+    if (hadFocus) refocusAfterRemoval(-1, null);
   }
-
   // Resolve a grouping key to its column's friendly label (falls back to the raw
   // key). Used for both the token text and the remove button's aria-label so the
   // bar reads in human terms, not internal column ids. Untyped like the handlers.
@@ -279,9 +328,9 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
 
   return (
     <>
-    <div class={"rdt-group-bar"} data-rozie-s-546c469a="">
+    <div class={"rdt-group-bar"} ref={(el) => { barElRef = el as HTMLElement; }} data-rozie-s-546c469a="">
       
-      <Key each={local.groupableColumns as readonly any[]} by={(col) => col.id}>{(col) => <button type="button" part="group-token" draggable="true" aria-pressed={rozieAttr(local.grouping.indexOf(col().id) !== -1 ? 'true' : 'false')} aria-label={rozieAttr(L().groupBy(col().label))} class={"rdt-group-token rdt-group-token-add"} onDragStart={($event: DragEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onChipDragStart($event, col().id); }} onDragEnd={($event: DragEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onDragEnd(); }} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { toggleKey(col().id); }} data-rozie-s-546c469a="">{rozieDisplay(col().label)}</button>}</Key>
+      <Key each={local.groupableColumns as readonly any[]} by={(col) => col.id}>{(col) => <button type="button" part="group-token" draggable="true" aria-pressed={rozieAttr(local.grouping.indexOf(col().id) !== -1 ? 'true' : 'false')} aria-label={rozieAttr(L().groupBy(col().label))} data-group-chip={rozieAttr(col().id)} class={"rdt-group-token rdt-group-token-add"} onDragStart={($event: DragEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onChipDragStart($event, col().id); }} onDragEnd={($event: DragEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onDragEnd(); }} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { toggleKey(col().id); }} data-rozie-s-546c469a="">{rozieDisplay(col().label)}</button>}</Key>
 
       
       <span data-group-drop-zone="" role="list" aria-label={rozieAttr(L().activeGrouping)} class={"rdt-group-drop-zone" + " " + rozieClass({ 'is-over': isOver() })} onDragOver={($event: DragEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onDragOver($event); }} onDragLeave={($event: DragEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onDragLeave($event); }} onDrop={($event: DragEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onDrop($event); }} data-rozie-s-546c469a="">

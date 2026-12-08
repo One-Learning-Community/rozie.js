@@ -50,11 +50,20 @@ export default function EditorCheckbox(_props: EditorCheckboxProps): JSX.Element
   let inputElRef: HTMLElement | null = null;
 
   // Immediate-commit-on-change: read .checked the global-filter way, coerce to a
-  // real boolean, and commit it directly.
+  // real boolean, and commit it directly. A blur commits too (below).
   function onChange(e: any) {
     local.commit && local.commit(!!(e && e.target ? e.target.checked : false));
   }
+
+  // C-02: commit on blur like the other drop-ins. A checkbox commits on change already, so a blur
+  // usually has nothing new — but without it a click-away from an untouched checkbox left the
+  // editor open and the grid keymap dead. An unchanged value is a no-op commit that just closes.
+  function onBlur(e: any) {
+    local.commit && local.commit(!!(e && e.target ? e.target.checked : local.value));
+  }
   function onKeydown(e: any) {
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Escape') {
       e.preventDefault();
       local.cancel && local.cancel();
@@ -80,7 +89,7 @@ export default function EditorCheckbox(_props: EditorCheckboxProps): JSX.Element
 
   return (
     <>
-    <input type="checkbox" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} ref={(el) => { inputElRef = el as HTMLElement; }} class={"rdt-cell-editor"} checked={!!local.value} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onChange($event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onKeydown($event); }} data-rozie-s-3d792482="" />
+    <input type="checkbox" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} ref={(el) => { inputElRef = el as HTMLElement; }} class={"rdt-cell-editor"} checked={!!local.value} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onChange($event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onKeydown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onBlur($event); }} data-rozie-s-3d792482="" />
     </>
   );
 }

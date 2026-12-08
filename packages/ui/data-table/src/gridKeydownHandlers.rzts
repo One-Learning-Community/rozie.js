@@ -7,6 +7,8 @@ import { resolveFollow, sameIdSequence } from './helpers/activeFollow'
 // SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
 const onGridKeyDown = (e) => {
   if (!isGrid() || !e) return
+  // C-17 / B-09c: a key that is part of an IME composition belongs to the IME.
+  if (isComposingKey(e)) return
   // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
   clearPendingAbsTarget()
@@ -445,6 +447,10 @@ const syncActiveFromEvent = (e) => {
 // its own @pointerdown drag (it stops propagation), so a plain mousedown originating inside it is
 // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
 const onGridMouseDown = (e) => {
+  // C-02 / spec "Calls" §1: a press outside the open editor is a click-away from it — in either
+  // interaction mode (table mode edits through editCell/editRow). flushOpenEditor makes a drop-in
+  // commit (or, one frame later, cancels an editor that did not).
+  if (e && !eventInOpenEditor(e)) flushOpenEditor('click-away')
   if (!isGrid() || !e) return
   // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
@@ -503,6 +509,9 @@ const onGridMouseDown = (e) => {
 // no new edit or expand machinery. isGrid()-gated so 'table' mode never runs it.
 const onGridDblClick = (e) => {
   if (!isGrid() || !e) return
+  // G-06: a double-click INSIDE the open editor selects a word — it must not re-open the editor
+  // (which re-seeded the draft from the stored value, and in a row edit threw the row away).
+  if (eventInOpenEditor(e)) return
   const tgt = e.target
   if (!tgt || !tgt.closest) return
   const cellEl = tgt.closest('[data-grid-cell]')
@@ -571,6 +580,9 @@ const ROW_ACTIVATE_CONTROLS =
 const maybeActivateRowFromClick = (e) => {
   if (!e || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
   if (rangeDragMoved) return
+  // G-11: a click inside the open editor never activates the row. On Lit a drop-in's control is
+  // in its own shadow root, so the target is the drop-in host, which matches no control selector.
+  if (eventInOpenEditor(e)) return
   const tgt = e.target
   if (!tgt || !tgt.closest) return
   const cellEl = tgt.closest('[data-row]')
@@ -611,8 +623,9 @@ const onGridClick = (e) => {
   const row = parseInt(rowAttr, 10)
   const col = parseInt(colAttr, 10)
   if (!Number.isFinite(row) || !Number.isFinite(col)) return
-  // Already editing THIS exact cell → no-op (a click inside an open editor must not re-open it).
-  if ($data.editingRow === row && $data.editingCol === col) return
+  // A click inside the open editor must not re-open it (G-06: in a row edit, a click into another
+  // field of the editing row re-opened a single-cell editor and threw the row draft away).
+  if (eventInOpenEditor(e)) return
   const colId = columnIdAt(row, col)
   if (colId != null && columnEditable(colId)) beginEdit(row, col, null)
 }

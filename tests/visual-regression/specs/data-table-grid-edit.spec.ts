@@ -856,3 +856,110 @@ for (const target of TARGETS) {
     expect(typeof (await modelRows(page))[0]?.active).toBe('boolean');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Task 8 — the editor host channel (spec "Calls" §1) for the BUILT-IN editors.
+//   G-02 — a click from an open editor onto a focusable control OUTSIDE the grid commits and
+//          leaves focus on that control (it was pulled back into the grid a frame later).
+//   G-06 — a double-click (or, with singleClickEdit, a click) INSIDE an open editor keeps the
+//          draft; in a row edit it keeps the other fields' drafts (it re-opened a single-cell
+//          editor and threw the row away).
+//   C-17 — a keydown that is part of an IME composition neither moves, opens, nor commits.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+async function settleFrames(page: Page, n = 2): Promise<void> {
+  await page.evaluate(
+    (count) =>
+      new Promise<void>((r) => {
+        let left = count;
+        const step = () => (--left <= 0 ? r() : requestAnimationFrame(step));
+        requestAnimationFrame(step);
+      }),
+    n,
+  );
+}
+
+/** Dispatch a composing keydown (an IME candidate key) on the deepest focused element. */
+async function composingKey(page: Page, key: string): Promise<void> {
+  await page.evaluate((k) => {
+    let a: Element | null = document.activeElement;
+    while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+      a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+    }
+    a?.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true, isComposing: true }));
+  }, key);
+}
+
+const rowEditorAt = (page: Page, row: number, col: number) =>
+  page.getByTestId('rozie-mount').locator(`[data-grid-cell][data-row="${row}"][data-col-index="${col}"] [data-editing-cell]`);
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-edit [${target}]: G-02 a click onto a focusable control outside the grid commits and keeps focus there`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await enterEditAt(page, 0, 0);
+    await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+    await mount.locator('[data-editing-cell]').fill('G02');
+    const outside = page.getByTestId('outside');
+    await outside.click();
+    await expect.poll(async () => (await modelRows(page))[0]?.name, { timeout: 10_000 }).toBe('G02');
+    await expect(outside).toBeFocused();
+    // Still there about 100ms later — nothing pulls focus back into the grid.
+    await settleFrames(page, 6);
+    await expect(outside).toBeFocused();
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: G-06 a double-click inside an open editor keeps the draft (cell and row edit)`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await enterEditAt(page, 0, 0);
+    const ed = mount.locator('[data-editing-cell]');
+    await ed.fill('hello world');
+    await ed.dblclick();
+    await settleFrames(page);
+    expect((await openEditor(page))?.value).toBe('hello world');
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+
+    // Row edit: a double-click inside one field keeps every other field's draft.
+    await focusBodyCellStable(page, 0, 0);
+    await page.keyboard.press('Shift+F2');
+    await expect(rowEditorAt(page, 0, 1)).toBeVisible({ timeout: 10_000 });
+    await rowEditorAt(page, 0, 1).fill('9');
+    await rowEditorAt(page, 0, 0).fill('hello world');
+    await rowEditorAt(page, 0, 0).dblclick();
+    await settleFrames(page);
+    await expect(rowEditorAt(page, 0, 1)).toHaveValue('9');
+    await expect(rowEditorAt(page, 0, 0)).toHaveValue('hello world');
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: G-06 with singleClickEdit, a click into another field of a row edit keeps the row`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await page.getByTestId('toggle-single-click-edit').click();
+    await expect.poll(async () => readoutText(page, 'single-click-edit-state'), { timeout: 10_000 }).toBe('on');
+    await focusBodyCellStable(page, 0, 0);
+    await page.keyboard.press('Shift+F2');
+    await expect(rowEditorAt(page, 0, 1)).toBeVisible({ timeout: 10_000 });
+    await rowEditorAt(page, 0, 1).fill('9');
+    await rowEditorAt(page, 0, 0).click();
+    await settleFrames(page);
+    await expect(rowEditorAt(page, 0, 1)).toHaveValue('9');
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: C-17 a composing Enter or ArrowDown neither moves, opens nor commits`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await focusBodyCellStable(page, 0, 0);
+    await composingKey(page, 'ArrowDown');
+    await composingKey(page, 'Enter');
+    await settleFrames(page);
+    expect((await activeCellCoords(page))?.row).toBe('0');
+    expect(await openEditor(page)).toBeNull();
+
+    await enterEditAt(page, 0, 0);
+    await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+    await mount.locator('[data-editing-cell]').fill('ime');
+    const before = await commitCount(page);
+    await composingKey(page, 'Enter');
+    await composingKey(page, 'ArrowDown');
+    await settleFrames(page);
+    expect((await openEditor(page))?.value).toBe('ime');
+    expect(await commitCount(page)).toBe(before);
+  });
+}

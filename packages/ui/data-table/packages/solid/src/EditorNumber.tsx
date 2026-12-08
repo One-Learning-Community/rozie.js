@@ -94,6 +94,8 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
     local.cancel && local.cancel();
   }
   function onKeydown(e: any) {
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Enter') {
       e.preventDefault();
       doCommit();

@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, query } from 'lit/decorators.js';
 import { SignalWatcher, signal } from '@lit-labs/preact-signals';
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -112,11 +112,24 @@ export default class GroupBar extends SignalWatcher(LitElement) {
   private _isOver = signal(false);
   private _dragKind = signal('');
   private _dropKey = signal('');
+  @query('[data-rozie-ref="barEl"]') private _refBarEl!: HTMLElement;
 
   private _disconnectCleanups: Array<() => void> = [];
   // Re-parenting guard: set true once the deferred teardown has actually
   // run (a genuine un-mount), so a subsequent reconnect knows to re-arm.
   private _rozieTornDown = false;
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated && this._rozieTornDown) { this._rozieTornDown = false; this.firstUpdated(); }
+  }
+
+  firstUpdated(): void {
+    this._rozieTornDown = false;
+    if (!this.isConnected) { this._rozieTornDown = true; return; }
+
+    this.barRoot = this._refBarEl || null;
+  }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -129,7 +142,7 @@ export default class GroupBar extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`<div class="rdt-group-bar" data-rozie-s-546c469a>${repeat<any>(this.groupableColumns, (col, _idx) => col.id, (col, _idx) => html`<button class="rdt-group-token rdt-group-token-add" type="button" part="group-token" draggable="true" aria-pressed=${rozieAttr(this.grouping.indexOf(col.id) !== -1 ? 'true' : 'false')} aria-label=${rozieAttr(this.L().groupBy(col.label))} @dragstart=${($event: Event & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onChipDragStart($event, col.id); }} @dragend=${($event: Event & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onDragEnd(); }} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.toggleKey(col.id); }} data-rozie-s-546c469a>${rozieDisplay(col.label)}</button>`)}<span class="${Object.entries({ "rdt-group-drop-zone": true, 'is-over': this._isOver.value }).filter(([, v]) => v).map(([k]) => k).join(' ')}" data-group-drop-zone="" role="list" aria-label=${rozieAttr(this.L().activeGrouping)} @dragover=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onDragOver($event); }} @dragleave=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onDragLeave($event); }} @drop=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onDrop($event); }} data-rozie-s-546c469a>${!this.grouping.length ? html`<span class="rdt-group-drop-hint" data-rozie-s-546c469a>${rozieDisplay(this.L().groupDropHint)}</span>` : nothing}${repeat<any>(this.grouping, (gk, _idx) => gk, (gk, _idx) => html`<span class="${Object.entries({ "rdt-group-token": true, 'is-drop-target': this._dragKind.value === 'token' && this._dropKey.value === gk && this._draggingId.value !== gk }).filter(([, v]) => v).map(([k]) => k).join(' ')}" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" aria-label=${rozieAttr(this.L().groupToken(this.labelFor(gk), this.grouping.indexOf(gk) + 1, this.grouping.length))} @dragstart=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onTokenDragStart($event, gk); }} @dragover=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onTokenDragOver($event, gk); }} @dragend=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onDragEnd(); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onTokenKeydown($event, gk); }} data-rozie-s-546c469a>${rozieDisplay(this.labelFor(gk))}<button class="rdt-group-token-remove" type="button" aria-label=${rozieAttr(this.L().removeGrouping(this.labelFor(gk)))} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.removeKey(gk); }} data-rozie-s-546c469a>×</button></span>`)}</span>${this.grouping.length ? html`<button class="rdt-group-clear" type="button" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.clearAll(); }} data-rozie-s-546c469a>${rozieDisplay(this.L().clearGrouping)}</button>` : nothing}</div>`;
+    return html`<div class="rdt-group-bar" data-rozie-ref="barEl" data-rozie-s-546c469a>${repeat<any>(this.groupableColumns, (col, _idx) => col.id, (col, _idx) => html`<button class="rdt-group-token rdt-group-token-add" type="button" part="group-token" draggable="true" aria-pressed=${rozieAttr(this.grouping.indexOf(col.id) !== -1 ? 'true' : 'false')} aria-label=${rozieAttr(this.L().groupBy(col.label))} data-group-chip=${rozieAttr(col.id)} @dragstart=${($event: Event & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onChipDragStart($event, col.id); }} @dragend=${($event: Event & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.onDragEnd(); }} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.toggleKey(col.id); }} data-rozie-s-546c469a>${rozieDisplay(col.label)}</button>`)}<span class="${Object.entries({ "rdt-group-drop-zone": true, 'is-over': this._isOver.value }).filter(([, v]) => v).map(([k]) => k).join(' ')}" data-group-drop-zone="" role="list" aria-label=${rozieAttr(this.L().activeGrouping)} @dragover=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onDragOver($event); }} @dragleave=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onDragLeave($event); }} @drop=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onDrop($event); }} data-rozie-s-546c469a>${!this.grouping.length ? html`<span class="rdt-group-drop-hint" data-rozie-s-546c469a>${rozieDisplay(this.L().groupDropHint)}</span>` : nothing}${repeat<any>(this.grouping, (gk, _idx) => gk, (gk, _idx) => html`<span class="${Object.entries({ "rdt-group-token": true, 'is-drop-target': this._dragKind.value === 'token' && this._dropKey.value === gk && this._draggingId.value !== gk }).filter(([, v]) => v).map(([k]) => k).join(' ')}" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" aria-label=${rozieAttr(this.L().groupToken(this.labelFor(gk), this.grouping.indexOf(gk) + 1, this.grouping.length))} @dragstart=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onTokenDragStart($event, gk); }} @dragover=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onTokenDragOver($event, gk); }} @dragend=${($event: Event & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onDragEnd(); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLSpanElement; target: HTMLSpanElement }) => { this.onTokenKeydown($event, gk); }} data-rozie-s-546c469a>${rozieDisplay(this.labelFor(gk))}<button class="rdt-group-token-remove" type="button" aria-label=${rozieAttr(this.L().removeGrouping(this.labelFor(gk)))} @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.removeKey(gk); }} data-rozie-s-546c469a>×</button></span>`)}</span>${this.grouping.length ? html`<button class="rdt-group-clear" type="button" @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.clearAll(); }} data-rozie-s-546c469a>${rozieDisplay(this.L().clearGrouping)}</button>` : nothing}</div>`;
   }
 
   resolveLabelsProp = createLabelsResolver();
@@ -219,8 +232,54 @@ export default class GroupBar extends SignalWatcher(LitElement) {
   this.applyGrouping && this.applyGrouping(next);
 };
 
+  // C-18a: removing a token (Delete/Backspace, its × button) or pressing Clear unmounts the focused
+  // element, and focus fell to <body>. When focus was inside the bar, it moves — after the bar
+  // re-renders — to the token now in the removed one's place, else the one before it, else the
+  // removed column's palette chip (Clear: the first palette chip). barRoot is captured in $onMount.
+  barRoot: any = null;
+
+  focusInBar = () => {
+  if (!this.barRoot || !this.barRoot.getRootNode) return false;
+  const ae = this.barRoot.getRootNode().activeElement;
+  return !!ae && this.barRoot.contains(ae);
+};
+
+  refocusAfterRemoval = (index: any, key: any) => {
+  let tries = 0;
+  const tryFocus = () => {
+    if (!this.barRoot) return;
+    const root = this.barRoot.getRootNode ? this.barRoot.getRootNode() : null;
+    const ae = root ? root.activeElement : null;
+    // Focus is still on a live element (the bar has not re-rendered yet, or the user moved on):
+    // only a focus that fell to <body> (null inside a shadow root) is recovered.
+    if (ae && ae.isConnected && ae.tagName !== 'BODY') return;
+    const tokens = this.barRoot.querySelectorAll('[data-group-token]');
+    let target: any = null;
+    if (index >= 0 && tokens.length) target = tokens[Math.min(index, tokens.length - 1)];
+    if (!target) {
+      const chips = this.barRoot.querySelectorAll('.rdt-group-token-add');
+      for (let i = 0; i < chips.length && !target; i++) {
+        if (key == null || chips[i].getAttribute('data-group-chip') === key) target = chips[i];
+      }
+      if (!target && chips.length) target = chips[0];
+    }
+    if (target && target.focus) {
+      target.focus();
+      return;
+    }
+    tries = tries + 1;
+    if (tries < 10) {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 0);
+};
+
   removeKey = (key: any) => {
+  const hadFocus = this.focusInBar();
+  const index = this.grouping.indexOf(key);
   this.applyGrouping && this.applyGrouping(this.grouping.filter((k: any) => k !== key));
+  if (hadFocus) this.refocusAfterRemoval(index, key);
 };
 
   // ── C-04: the keyboard half of the group bar ────────────────────────────────────────────
@@ -267,7 +326,7 @@ export default class GroupBar extends SignalWatcher(LitElement) {
 };
 
   onTokenKeydown = (e: any, gk: any) => {
-  if (!e) return;
+  if (!e || e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229) return;
   const key = e.key;
   if (key === 'Delete' || key === 'Backspace') {
     e.preventDefault();
@@ -285,7 +344,9 @@ export default class GroupBar extends SignalWatcher(LitElement) {
 };
 
   clearAll = () => {
+  const hadFocus = this.focusInBar();
   this.clearGrouping && this.clearGrouping();
+  if (hadFocus) this.refocusAfterRemoval(-1, null);
 };
 
   // Resolve a grouping key to its column's friendly label (falls back to the raw

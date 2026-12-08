@@ -107,6 +107,8 @@ Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column
 | `EditorCheckbox` | `<input type="checkbox">` | — |
 | `EditorDate` | `<input type="date">` | — |
 
+**Clicking away from a custom editor.** When the user clicks outside an open `#editor` editor, or your code calls `commitEditing()`, the table blurs the focused control inside the editor so that its own blur handler can commit. If the same editor is still open a frame later, the table cancels it, so an editor that ignores blur never leaves the grid stuck. If your `commit` call is rejected by the column's `validate`, the editor stays open and focus goes back into it. Keys that belong to an IME composition (`isComposing`) never commit, move or open an editor.
+
 ## Per-framework code
 
 The per-target wiring is the [editable cells snippet](/components/data-table-usage#editable-cells-inline-edit-validation) and the [drop-in editor components snippet](/components/data-table-usage#drop-in-editor-components-editor) on the usage page.

@@ -3,7 +3,8 @@
 
   A ready-made checkbox cell-editor matching the headless built-in checkbox editor
   (class="rdt-cell-editor" + bare data-editing-cell). Immediate-commit-on-change:
-  no draft — @change commits the boolean checked state; Escape cancels.
+  no draft — @change commits the boolean checked state, a blur commits it too
+  (so a click-away closes the editor); Escape cancels.
 
   The `checked` binding is `!!$props.value` so any truthy/falsy incoming value maps
   to a real boolean (never author a bare `<input
@@ -93,12 +94,21 @@
 
 <script lang="ts">
 // Immediate-commit-on-change: read .checked the global-filter way, coerce to a
-// real boolean, and commit it directly.
+// real boolean, and commit it directly. A blur commits too (below).
 const onChange = (e) => {
   $props.commit && $props.commit(!!(e && e.target ? e.target.checked : false))
 }
 
+// C-02: commit on blur like the other drop-ins. A checkbox commits on change already, so a blur
+// usually has nothing new — but without it a click-away from an untouched checkbox left the
+// editor open and the grid keymap dead. An unchanged value is a no-op commit that just closes.
+const onBlur = (e) => {
+  $props.commit && $props.commit(!!(e && e.target ? e.target.checked : $props.value))
+}
+
 const onKeydown = (e) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || (e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229)) return
   if (e && e.key === 'Escape') {
     e.preventDefault()
     $props.cancel && $props.cancel()
@@ -139,6 +149,7 @@ $watch(() => $props.autofocus, (v) => {
   :checked="!!$props.value"
   @change="onChange($event)"
   @keydown="onKeydown($event)"
+  @blur="onBlur($event)"
 />
 </template>
 

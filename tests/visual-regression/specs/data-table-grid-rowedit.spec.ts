@@ -517,3 +517,32 @@ for (const target of TARGETS) {
     await expect.poll(async () => focusedInputColumnLabel(page), { timeout: 10_000 }).toBe('note');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// C-12 — a window / tab switch blurs the focused row editor with a null relatedTarget, which the
+// row branch of onEditorBlur took for a click-away and committed (closing the row edit). A null
+// relatedTarget is a click-away only after a pointer press outside the grid.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-rowedit [${target}]: C-12 a window blur keeps the row edit open`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await mount.getByTestId('edit-row').click();
+    await expect.poll(async () => editorCount(page), { timeout: 10_000 }).toBe(4);
+    await fillRowEditor(page, 0, 0, 'Win');
+    const before = await modelRows(page);
+    // What the browser does on a window switch: the focused control blurs (relatedTarget null).
+    await page.evaluate(() => {
+      let a: Element | null = document.activeElement;
+      while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+        a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+      }
+      if (!a) return;
+      a.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }));
+      a.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }));
+      window.dispatchEvent(new Event('blur'));
+    });
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    expect(await editorCount(page)).toBe(4);
+    expect((await modelRows(page))[0]?.name).toBe(before[0]?.name);
+  });
+}

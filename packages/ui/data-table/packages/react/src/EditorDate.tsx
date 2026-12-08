@@ -109,6 +109,8 @@ export default function EditorDate(_props: EditorDateProps): JSX.Element {
     setTouched(true);
   }, []);
   const onKeydown = useCallback((e: any) => {
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Enter') {
       e.preventDefault();
       doCommit();

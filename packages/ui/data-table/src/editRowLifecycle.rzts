@@ -93,6 +93,10 @@ const beginRowEdit = (row) => {
   if (editable.length === 0) return
   // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
   committedThisSession = false
+  editSession = editSession + 1
+  // A pointerdown outside the grid BEFORE this row edit opened (the toolbar button that called
+  // editRow) is not a click-away from it — see the same reset in beginEdit (C-12).
+  outsidePointerDown = false
   // Clear any single-cell editor first (mutual exclusivity).
   $data.editingRow = -1
   $data.editingCol = -1

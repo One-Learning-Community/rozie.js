@@ -1,6 +1,6 @@
 <template>
 
-<input ref="inputElRef" class="rdt-cell-editor" type="checkbox" data-editing-cell="" :aria-label="(a11yLabel()) ?? undefined" :checked="!!props.value" @change="onChange($event)" @keydown="onKeydown($event)" />
+<input ref="inputElRef" class="rdt-cell-editor" type="checkbox" data-editing-cell="" :aria-label="(a11yLabel()) ?? undefined" :checked="!!props.value" @change="onChange($event)" @keydown="onKeydown($event)" @blur="onBlur($event)" />
 
 </template>
 
@@ -50,11 +50,19 @@ const props = withDefaults(
 const inputElRef = ref<HTMLInputElement>();
 
 // Immediate-commit-on-change: read .checked the global-filter way, coerce to a
-// real boolean, and commit it directly.
+// real boolean, and commit it directly. A blur commits too (below).
 const onChange = (e: any) => {
   props.commit && props.commit(!!(e && e.target ? e.target.checked : false));
 };
+// C-02: commit on blur like the other drop-ins. A checkbox commits on change already, so a blur
+// usually has nothing new — but without it a click-away from an untouched checkbox left the
+// editor open and the grid keymap dead. An unchanged value is a no-op commit that just closes.
+const onBlur = (e: any) => {
+  props.commit && props.commit(!!(e && e.target ? e.target.checked : props.value));
+};
 const onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Escape') {
     e.preventDefault();
     props.cancel && props.cancel();

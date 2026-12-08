@@ -1689,7 +1689,9 @@ $onMount(() => {
     // stale state) and re-seat focus on that cell via the DOM-only poll (focusCellWhenReady reads
     // gridRoot only → React-safe). Consumed ONCE (cleared) so a multi-render re-feed focuses once;
     // a no-relocation commit resolves the same index → byte-behaviorally identical to before.
-    if (pendingEditFollow && isGrid()) {
+    // G-10: in table mode too — focusCellWhenReady focuses a table-mode cell's control (or the
+    // cell itself for that moment), so a commit no longer drops focus to <body>.
+    if (pendingEditFollow) {
       const follow = pendingEditFollow
       pendingEditFollow = null
       const followIdx = indexOfRowIn(nextRows, follow.rowOriginal, follow.rowId)
@@ -2520,7 +2522,7 @@ let rangeDragUp = null
 let rangeDragMoved = false
 import { teardownRangeDrag, beginRangeDrag } from './dragSelect.rzts'
 
-import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
+import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, numberDraftRejected, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
 
 import { editableColumnsForRow, focusRowEditorAt, beginRowEdit, commitRow, cancelRow, replaceRowValues, nextEditableCell, prevEditableCell } from './editRowLifecycle.rzts'
 
@@ -2585,6 +2587,18 @@ let dropinTabFlush: { called: boolean; committed: boolean } | null = null
 // setTimeout(0), so an editor that does not commit during the keypress falls back to one cell.
 let rangeCommitIntent = false
 
+// ── Host ↔ editor channel (C-02, G-09, G-10, G-13; spec "Calls" §1) ───────────────────────
+// editSession: bumped whenever an editor opens or closes (beginEdit / beginRowEdit / endEdit /
+// endRowEdit), so a check scheduled while one editor was open can tell, a frame later, whether
+// that SAME editor is still open. editRejectedSession: the session whose commit a validator last
+// rejected and is still showing that error (setInvalid keeps it in step). editorCheckSession: the
+// session that already has a check queued (one per session).
+// Top-level `let`s — read and written synchronously, so they are fresh on React too, where an
+// rAF callback's `$data` reads are those of the render that scheduled it.
+let editSession = 0
+let editRejectedSession = -1
+let editorCheckSession = -1
+
 // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
 // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
 // (editingRowIndex != null) each editable cell owns its OWN draft keyed by columnId in
@@ -2592,7 +2606,7 @@ let rangeCommitIntent = false
 // helpers let the ONE editor template branch serve BOTH modes (no per-mode template fork):
 // the template binds editorValueFor(colId)/editorCheckedFor(colId) and writes via
 // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
-import { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget } from './editorBindings.rzts'
+import { isComposingKey, eventInOpenEditor, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget } from './editorBindings.rzts'
 
 import { focusCell, landFocusAtAbs, getActiveCell, clearActiveCell } from './gridActiveCellVerbs.rzts'
 
@@ -3342,7 +3356,7 @@ $expose({
                "Deviations from Plan": a single r-if="editorTypeOf===custom" wrapping the whole
                branch with NO sibling ladder was proven, via a compiled-React probe, to render
                genuinely-typed number/select/checkbox/text columns BLANK). -->
-          <span style="display:contents" r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)">
+          <span style="display:contents" r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
             <slot
               :name="`editor-${cell.column.id}`"
               :columnId="cell.column.id"
@@ -3916,7 +3930,7 @@ $expose({
           <!-- D-01/D-04 (88-07): editor='custom' gate, shared by BOTH the family and generic
                tiers. See the windowed site's identical comment (above, ~L2308) for the
                empirical justification of the additional text-input occurrence below. -->
-          <span style="display:contents" r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)">
+          <span style="display:contents" r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
             <slot
               :name="`editor-${cell.column.id}`"
               :columnId="cell.column.id"

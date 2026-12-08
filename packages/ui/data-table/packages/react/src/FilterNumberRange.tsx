@@ -114,6 +114,8 @@ export default function FilterNumberRange(_props: FilterNumberRangeProps): JSX.E
   // uses, NOT per keystroke. Both read the drafts in a tick where nothing has just
   // written them, so every target reads the settled value.
   const onKeydown = useCallback((e: any) => {
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Enter') applyRange(minDraftValue(), maxDraftValue());
   }, [applyRange, maxDraftValue, minDraftValue]);
   const onBlur = useCallback(() => {

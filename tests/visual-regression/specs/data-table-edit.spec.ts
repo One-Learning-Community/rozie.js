@@ -1429,3 +1429,36 @@ for (const target of TARGETS) {
     expect(await commitReadout(page)).toBe('due=2024-04-09');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// G-10 — interactionMode="table": Tab in a drop-in editor wrote the typed text into the NEXT
+// column (vue/svelte/angular/lit) or lost it (react/solid), and focus fell to <body>. A
+// table-mode cell has no tabindex, so the Tab flush's `cell.focus()` did nothing. Fixture: the
+// second table of DataTableEditDemo (`table-mode-table`), drop-ins on two adjacent columns.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: G-10 table mode: Tab in a drop-in commits its own column and keeps focus`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableEdit&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const tableT = mount.getByTestId('table-mode-table');
+    await expect(tableT.locator('table')).toBeVisible({ timeout: 15_000 });
+    const tModel = async () => {
+      try {
+        return JSON.parse(((await mount.getByTestId('t-model').textContent()) || '').trim());
+      } catch {
+        return [];
+      }
+    };
+    await mount.getByTestId('t-edit-first').click();
+    const first = tableT.locator('input[aria-label="First"]');
+    await expect(first).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('x');
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await tModel())[0]?.first, { timeout: 10_000 }).toBe('x');
+    expect((await tModel())[0]?.second).toBe('b1');
+    await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).not.toBe('body');
+  });
+}

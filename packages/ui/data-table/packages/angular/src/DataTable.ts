@@ -8,7 +8,7 @@ import { createLabelsResolver } from './helpers/labels';
 import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs, isProductionEnv } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
-import { applyUpdater, clamp, focusables, locateAbsRow } from './helpers/indexMath';
+import { applyUpdater, clamp, focusables, locateAbsRow, firstFocusableDeep } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
 import { callRowClass } from './helpers/rowClass';
 import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpers/selectAll';
@@ -632,7 +632,7 @@ interface EditorCtx {
     } @else if (editorTypeOf(cell.column.id) === 'date') {
     <input class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorDateValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
     } @else if (editorTypeOf(cell.column.id) === 'custom') {
-    <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)">
+    <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)" (focusout)="onEditorDropinFocusOut($event)">
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
@@ -844,7 +844,7 @@ interface EditorCtx {
     } @else if (editorTypeOf(cell.column.id) === 'date') {
     <input class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorDateValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
     } @else if (editorTypeOf(cell.column.id) === 'custom') {
-    <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)">
+    <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)" (focusout)="onEditorDropinFocusOut($event)">
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
@@ -2109,7 +2109,9 @@ export class DataTable {
         // stale state) and re-seat focus on that cell via the DOM-only poll (focusCellWhenReady reads
         // gridRoot only → React-safe). Consumed ONCE (cleared) so a multi-render re-feed focuses once;
         // a no-relocation commit resolves the same index → byte-behaviorally identical to before.
-        if (this.pendingEditFollow && this.isGrid()) {
+        // G-10: in table mode too — focusCellWhenReady focuses a table-mode cell's control (or the
+        // cell itself for that moment), so a commit no longer drops focus to <body>.
+        if (this.pendingEditFollow) {
           const follow = this.pendingEditFollow;
           this.pendingEditFollow = null;
           const followIdx = indexOfRowIn(nextRows, follow.rowOriginal, follow.rowId);
@@ -6747,6 +6749,8 @@ export class DataTable {
     const __undoable = this.undoable();
     const __rows = this.rows();
     if (!this.isGrid() || !e) return;
+    // C-17 / B-09c: a key that is part of an IME composition belongs to the IME.
+    if (this.isComposingKey(e)) return;
     // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
     // re-seats do NOT — they never reach here).
     this.clearPendingAbsTarget();
@@ -7278,6 +7282,10 @@ export class DataTable {
   // its own @pointerdown drag (it stops propagation), so a plain mousedown originating inside it is
   // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
   onGridMouseDown = (e: any) => {
+    // C-02 / spec "Calls" §1: a press outside the open editor is a click-away from it — in either
+    // interaction mode (table mode edits through editCell/editRow). flushOpenEditor makes a drop-in
+    // commit (or, one frame later, cancels an editor that did not).
+    if (e && !this.eventInOpenEditor(e)) this.flushOpenEditor('click-away');
     if (!this.isGrid() || !e) return;
     // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
     // re-seats do NOT — they never reach here).
@@ -7337,6 +7345,9 @@ export class DataTable {
   // no new edit or expand machinery. isGrid()-gated so 'table' mode never runs it.
   onGridDblClick = (e: any) => {
     if (!this.isGrid() || !e) return;
+    // G-06: a double-click INSIDE the open editor selects a word — it must not re-open the editor
+    // (which re-seeded the draft from the stored value, and in a row edit threw the row away).
+    if (this.eventInOpenEditor(e)) return;
     const tgt = e.target;
     if (!tgt || !tgt.closest) return;
     const cellEl = tgt.closest('[data-grid-cell]');
@@ -7405,6 +7416,9 @@ export class DataTable {
   maybeActivateRowFromClick = (e: any) => {
     if (!e || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.rangeDragMoved) return;
+    // G-11: a click inside the open editor never activates the row. On Lit a drop-in's control is
+    // in its own shadow root, so the target is the drop-in host, which matches no control selector.
+    if (this.eventInOpenEditor(e)) return;
     const tgt = e.target;
     if (!tgt || !tgt.closest) return;
     const cellEl = tgt.closest('[data-row]');
@@ -7447,8 +7461,9 @@ export class DataTable {
     const row = parseInt(rowAttr, 10);
     const col = parseInt(colAttr, 10);
     if (!Number.isFinite(row) || !Number.isFinite(col)) return;
-    // Already editing THIS exact cell → no-op (a click inside an open editor must not re-open it).
-    if (this.editingRow() === row && this.editingCol() === col) return;
+    // A click inside the open editor must not re-open it (G-06: in a row edit, a click into another
+    // field of the editing row re-opened a single-cell editor and threw the row draft away).
+    if (this.eventInOpenEditor(e)) return;
     const colId = this.columnIdAt(row, col);
     if (colId != null && this.columnEditable(colId)) this.beginEdit(row, col, null);
   };
@@ -9043,7 +9058,10 @@ export class DataTable {
   };
   // setInvalid: record the current validation error (drives the aria-live region +
   // :aria-invalid wired in Task 3). Empty string clears it.
+  // editRejectedSession mirrors "this editor is showing a validation error" synchronously, for the
+  // host's click-away check (G-09: a rejected editor is refocused, not cancelled).
   setInvalid = (msg: any) => {
+    this.editRejectedSession = msg ? this.editSession : -1;
     this.invalidMsg.set(msg != null ? msg : '');
   };
   // Map a visible-model body-row index ($data.rows index) to its underlying currentData()
@@ -9252,6 +9270,7 @@ export class DataTable {
     // A new edit session starts — reset the sync idempotency latch so THIS session's eventual
     // commit is not silently no-op'd by a PRIOR session's already-set latch.
     this.committedThisSession = false;
+    this.editSession = this.editSession + 1;
     // A pointerdown OUTSIDE the grid that happened BEFORE this editor opened (a toolbar button
     // that calls the editCell verb) is not a click-away from it. Left set, onEditorBlur would
     // consume it on the first null-relatedTarget blur of this editor — e.g. the blur Solid/Lit
@@ -9285,11 +9304,47 @@ export class DataTable {
   // the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
   // the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
   // on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
+  // focusCellEl(el): focus a body cell. A grid-mode cell carries a roving tabindex and takes
+  // focus itself. A table-mode cell has none (G-10): there focus goes to the cell's first
+  // focusable control, else the cell is made programmatically focusable (tabindex="-1") for that
+  // moment only — the attribute is removed again when focus leaves it.
+  // focusCellItself(el): focus the cell element itself, making a table-mode cell focusable with
+  // tabindex="-1" for that moment only (removed again when focus leaves it).
+  focusCellItself = (el: any) => {
+    if (!el || !el.focus) return;
+    if (!el.hasAttribute || el.hasAttribute('tabindex') || !el.setAttribute || !el.addEventListener) {
+      el.focus();
+      return;
+    }
+    el.setAttribute('tabindex', '-1');
+    const drop = () => {
+      el.removeEventListener('blur', drop);
+      el.removeAttribute('tabindex');
+    };
+    el.addEventListener('blur', drop);
+    el.focus();
+  };
+  focusCellEl = (el: any) => {
+    if (!el || !el.focus) return;
+    if (el.hasAttribute && el.hasAttribute('tabindex')) {
+      el.focus();
+      return;
+    }
+    const inner = focusables(el)[0];
+    if (inner && inner.focus) {
+      inner.focus();
+      return;
+    }
+    this.focusCellItself(el);
+  };
   focusCellWhenReady = (row: any, col: any) => {
     if (!this.gridRoot) return;
     let attempts = 0;
     const tryFocus = () => {
-      const el = this.resolveCellEl(String(row), col);
+      let el = this.resolveCellEl(String(row), col);
+      // A table-mode cell (no tabindex) still holding the closing editor is mid-swap: its first
+      // focusable is that editor, about to unmount. Wait for the display branch.
+      if (el && el.hasAttribute && !el.hasAttribute('tabindex') && el.querySelector && el.querySelector('[data-editing-cell]')) el = null;
       if (el) {
         // B-05 / F-07: do NOT stomp focus a later interaction has already placed on a DIFFERENT
         // grid cell. This poll runs up to 30 frames after commit/cancel, so without this guard a
@@ -9306,7 +9361,7 @@ export class DataTable {
           const aeCell = ae.closest('[data-grid-cell]');
           if (aeCell && aeCell !== el) return;
         }
-        el.focus();
+        this.focusCellEl(el);
         return;
       }
       attempts = attempts + 1;
@@ -9319,6 +9374,7 @@ export class DataTable {
   // draft + invalid state and returns to navigation mode. Does NOT move focus (callers
   // decide where focus lands — commit/cancel return it to the owning cell).
   endEdit = () => {
+    this.editSession = this.editSession + 1;
     this.editingRow.set(-1);
     this.editingCol.set(-1);
     this.draftValue.set(null);
@@ -9331,6 +9387,7 @@ export class DataTable {
   // index + the per-cell drafts + invalid state and returns to navigation mode. Does NOT
   // move focus (callers return it to the active cell). Mirrors endEdit for the row mode.
   endRowEdit = () => {
+    this.editSession = this.editSession + 1;
     this.editingRowIndex.set(null);
     this.rowDraft.set({});
     this.rowDraftSync = {};
@@ -9637,7 +9694,9 @@ export class DataTable {
   };
   // cancelEdit: discard the draft (D-05 — revert to the pre-edit value, no model write) and
   // return focus to the owning cell.
-  cancelEdit = () => {
+  // skipFocusReturn: the host's click-away check (scheduleEditorCheck) cancels an editor the user
+  // already clicked away from — focus belongs to the click destination, not the cancelled cell.
+  cancelEdit = (skipFocusReturn: any = false) => {
     const __editingRow = this.editingRow();
     if (__editingRow < 0) return;
     // CR-01: capture from the EDITING pair (authoritative), NOT the active-cell indices — a
@@ -9649,7 +9708,7 @@ export class DataTable {
     this.editTransition = true;
     this.endEdit();
     this.editTransition = false;
-    this.focusCellWhenReady(focusRow, focusCol);
+    if (skipFocusReturn !== true) this.focusCellWhenReady(focusRow, focusCol);
   };
   // The editable [columnId, field] pairs for a body row at the given visible-model index,
   // in visible-cell order. field is the column's accessorKey (the row-object key to write).
@@ -9743,6 +9802,10 @@ export class DataTable {
     if (editable.length === 0) return;
     // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
     this.committedThisSession = false;
+    this.editSession = this.editSession + 1;
+    // A pointerdown outside the grid BEFORE this row edit opened (the toolbar button that called
+    // editRow) is not a click-away from it — see the same reset in beginEdit (C-12).
+    this.outsidePointerDown = false;
     // Clear any single-cell editor first (mutual exclusivity).
     this.editingRow.set(-1);
     this.editingCol.set(-1);
@@ -10015,6 +10078,17 @@ export class DataTable {
   // same keypress — goes to the whole range. Cleared by the bubble-phase handler and by a
   // setTimeout(0), so an editor that does not commit during the keypress falls back to one cell.
   rangeCommitIntent = false;
+  // ── Host ↔ editor channel (C-02, G-09, G-10, G-13; spec "Calls" §1) ───────────────────────
+  // editSession: bumped whenever an editor opens or closes (beginEdit / beginRowEdit / endEdit /
+  // endRowEdit), so a check scheduled while one editor was open can tell, a frame later, whether
+  // that SAME editor is still open. editRejectedSession: the session whose commit a validator last
+  // rejected and is still showing that error (setInvalid keeps it in step). editorCheckSession: the
+  // session that already has a check queued (one per session).
+  // Top-level `let`s — read and written synchronously, so they are fresh on React too, where an
+  // rAF callback's `$data` reads are those of the render that scheduled it.
+  editSession = 0;
+  editRejectedSession = -1;
+  editorCheckSession = -1;
   // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
   // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
   // (editingRowIndex != null) each editable cell owns its OWN draft keyed by columnId in
@@ -10023,6 +10097,125 @@ export class DataTable {
   // the template binds editorValueFor(colId)/editorCheckedFor(colId) and writes via
   // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
   inRowEdit = () => this.editingRowIndex() != null;
+  // ── Host ↔ editor channel (C-02, G-02, G-06, G-09, G-10, G-11, G-13; spec "Calls" §1) ─────────
+  // A private channel between the host and the editors in the #editor slot. The shipped drop-ins
+  // commit on blur, so the host's lever is focus: on a click-away and on commitEditing() it blurs
+  // the focused element inside the open editor cell. One frame later, if that same editor is still
+  // open, nothing committed it — a consumer-written #editor that does not commit on blur — and the
+  // host cancels it (the typed text is discarded, the keymap works again). A full-row edit commits
+  // the row instead, as a click-away from a built-in row editor does. An editor showing a
+  // validation error (G-09) is not cancelled: focus goes back into it.
+  // IME guard (C-17 / B-09c): a keydown that is part of a composition (the Enter that confirms a
+  // candidate, an arrow that moves through candidates) belongs to the IME, not to the grid.
+  // React hands handlers its synthetic event, which has no isComposing: read the native one.
+  isComposingKey = (e: any) => !!e && (e.isComposing === true || !!e.nativeEvent && e.nativeEvent.isComposing === true || e.keyCode === 229);
+  // The grid cell `el` sits in, when that cell belongs to THIS table and is part of the open editor
+  // (the single editing cell, or an editable cell of the row in full-row edit). Null otherwise.
+  openEditorCellOf = (el: any) => {
+    if (!this.gridRoot || !el || !el.closest) return null;
+    const cell = el.closest('[data-grid-cell]');
+    if (!cell || !this.gridRoot.contains(cell) || cell.closest('.rozie-data-table') !== this.gridRoot) return null;
+    const rowAttr = cell.getAttribute('data-row');
+    const colAttr = cell.getAttribute('data-col-index');
+    if (rowAttr == null || colAttr == null || rowAttr === '__header') return null;
+    const row = parseInt(rowAttr, 10);
+    const col = parseInt(colAttr, 10);
+    if (!Number.isFinite(row) || !Number.isFinite(col)) return null;
+    return this.isEditing(row, col) ? cell : null;
+  };
+  // Did this pointer event land inside the open editor? Walks the composed path, so on Lit a click
+  // inside a drop-in's own shadow root still resolves to the cell that holds it (G-06, G-11).
+  eventInOpenEditor = (e: any) => {
+    if (!e || !this.gridRoot) return false;
+    if (this.editingRow() < 0 && this.editingRowIndex() == null) return false;
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : null;
+    if (path && path.length) {
+      for (let i = 0; i < path.length; i++) {
+        const n = path[i];
+        if (n === this.gridRoot) return false;
+        if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) {
+          if (n.closest && n.closest('.rozie-data-table') !== this.gridRoot) continue;
+          return !!this.openEditorCellOf(n);
+        }
+      }
+      return false;
+    }
+    return !!this.openEditorCellOf(e.target);
+  };
+  // The focused element inside the open editor (through open shadow roots), or null.
+  focusedInOpenEditor = () => {
+    const root = this.gridRoot && this.gridRoot.getRootNode ? this.gridRoot.getRootNode() : null;
+    const ae = root && root.activeElement ? root.activeElement : null;
+    if (!ae || !this.openEditorCellOf(ae)) return null;
+    let deep = ae;
+    while (deep && deep.shadowRoot && deep.shadowRoot.activeElement) deep = deep.shadowRoot.activeElement;
+    return deep;
+  };
+  // Full-row edit: is focus on any cell of the editing row (a non-editable cell included)?
+  focusInEditingRow = () => {
+    if (!this.inRowEdit() || !this.gridRoot) return false;
+    const root = this.gridRoot.getRootNode ? this.gridRoot.getRootNode() : null;
+    const ae = root && root.activeElement ? root.activeElement : null;
+    const cell = ae && ae.closest ? ae.closest('[data-grid-cell]') : null;
+    return !!cell && this.gridRoot.contains(cell) && cell.getAttribute('data-row') === String(this.editingRowIndex());
+  };
+  // G-09: give a rejected editor its focus back — the first focusable inside the editor cell,
+  // through a drop-in's own shadow root.
+  refocusOpenEditor = () => {
+    const cell = this.resolveEditFocusCellEl(this.editingRow(), this.editingCol());
+    const el = firstFocusableDeep(cell);
+    if (el && el.focus) el.focus();
+  };
+  // One frame after a click-away / flush: still the same editor session → nothing committed it.
+  scheduleEditorCheck = () => {
+    const session = this.editSession;
+    if (this.editorCheckSession === session) return;
+    this.editorCheckSession = session;
+    const check = () => {
+      if (this.editorCheckSession === session) this.editorCheckSession = -1;
+      if (this.editSession !== session) return;
+      // Focus came back into the editor (or, in a row edit, stayed in the editing row): not a
+      // click-away after all.
+      if (this.focusedInOpenEditor() || this.focusInEditingRow()) return;
+      if (this.inRowEdit()) {
+        this.commitRow();
+        return;
+      }
+      if (this.editRejectedSession === session) {
+        this.refocusOpenEditor();
+        return;
+      }
+      this.cancelEdit(true);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);else setTimeout(check, 16);
+  };
+  // flushOpenEditor(reason): blur the focused element inside the open editor so a drop-in commits
+  // (its blur-commit is the drop-in contract), then check one frame later. Only for the #editor slot
+  // path: a built-in editor commits through its own blur handler (onEditorBlur) when focus moves,
+  // and blurring it here would hand that handler a null relatedTarget it treats as "not a
+  // click-away". reason: 'click-away' (a pointer press outside the open editor) or 'verb'
+  // (commitEditing()).
+  flushOpenEditor = (reason: any) => {
+    if (this.editingRow() < 0 && this.editingRowIndex() == null) return;
+    const focused = this.focusedInOpenEditor();
+    const builtin = !!(focused && focused.hasAttribute && focused.hasAttribute('data-builtin-editor'));
+    if (!this.inRowEdit() && this.editorTypeOf(this.editingColumnId()) !== 'custom') return;
+    if (focused && !builtin && focused.blur) focused.blur();
+    if (reason === 'verb' && this.inRowEdit()) return;
+    this.scheduleEditorCheck();
+  };
+  // @focusout on the #editor slot wrapper (template-bound, so fresh on React): focus left the
+  // drop-in. A move within the editor cell, an unmount / recycle blur and a window blur (null
+  // relatedTarget with no pointer press outside the grid) are not a click-away.
+  onEditorDropinFocusOut = (e: any) => {
+    if (!e || this.editTransition || this.dropinTabFlush) return;
+    if (this.editingRow() < 0 && this.editingRowIndex() == null) return;
+    const next = e.relatedTarget;
+    if (next == null) {
+      if (!this.outsidePointerDown) return;
+    } else if (this.openEditorCellOf(next)) return;
+    this.scheduleEditorCheck();
+  };
   editorValueFor = (colId: any) => this.inRowEdit() ? this.rowDraft() ? this.rowDraft()[colId] : null : this.draftValue();
   // Built-in 'date' editor: the native <input type="date"> only renders ISO YYYY-MM-DD, so coerce the
   // draft (a Date, ISO datetime, epoch number...) the same way the EditorDate drop-in does.
@@ -10056,7 +10249,9 @@ export class DataTable {
       if (this.commitEdit(value, true)) this.dropinTabFlush.committed = true;
       return;
     }
-    this.commitEdit(value);
+    // G-02: a drop-in committing because the user pressed outside the grid (its blur-commit) leaves
+    // focus where the user put it.
+    this.commitEdit(value, this.outsidePointerDown);
   };
   editorCancelFor = () => () => {
     if (this.inRowEdit()) {
@@ -10126,7 +10321,7 @@ export class DataTable {
   // to the cell); Tab → commit + advance to the next editable cell; Escape → cancel +
   // revert. preventDefault on handled keys so the grid keymap / native Tab don't double-act.
   onEditorKeyDown = (e: any) => {
-    if (!e) return;
+    if (!e || this.isComposingKey(e)) return;
     const key = e.key;
     // Full-row mode (req-6): Enter from ANY cell editor commits the WHOLE row at once (ONE
     // model write + ONE row-edit-commit); Escape reverts the whole row. Tab moves between the
@@ -10249,7 +10444,7 @@ export class DataTable {
   // after this event, so a commit that comes later (on blur, after an async step) writes one
   // cell, as usual. Reads NO reactive state: it is a mount-time closure (stale on React).
   onEditorDropinKeyDownCapture = (e: any) => {
-    if (!e) return;
+    if (!e || this.isComposingKey(e)) return;
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       this.rangeCommitIntent = true;
       setTimeout(() => {
@@ -10258,7 +10453,7 @@ export class DataTable {
     }
   };
   onEditorDropinKeyDown = (e: any) => {
-    if (!e) return;
+    if (!e || this.isComposingKey(e)) return;
     this.rangeCommitIntent = false;
     const key = e.key;
     if (this.inRowEdit()) {
@@ -10293,15 +10488,20 @@ export class DataTable {
       committed: false
     };
     this.dropinTabFlush = flush;
-    if (ownCell && ownCell.focus) ownCell.focus();else if (el && el.blur) el.blur();
+    // G-10: a table-mode cell has no tabindex, so focusing it did nothing — no blur, no flush, and
+    // the drop-in's later unmount-blur committed the typed text into the NEXT column.
+    // focusCellItself makes the cell focusable for that moment.
+    if (ownCell) this.focusCellItself(ownCell);else if (el && el.blur) el.blur();
     this.dropinTabFlush = null;
     if (!flush.called) {
       this.onEditorKeyDown(e);
       return;
     }
-    // A validation failure keeps the editor open: give the drop-in its focus back.
+    // A validation failure keeps the editor open: give the drop-in its focus back (G-09: through
+    // a Lit drop-in's own shadow root — focusing the host does nothing).
     if (!flush.committed) {
-      if (el && el.focus) el.focus();
+      const back = firstFocusableDeep(ownCell) || el;
+      if (back && back.focus) back.focus();
       return;
     }
     if (target) {
@@ -10346,6 +10546,13 @@ export class DataTable {
       // unit. commitRow clears editingRowIndex, releasing onGridKeyDown's early-return so nav
       // resumes; a no-op row (nothing changed) takes commitRow's clean #5 no-write/no-emit path.
       if (rowNextRow != null && rowNextRow === String(this.editingRowIndex())) return;
+      // C-12: a null relatedTarget is a click-away only after a pointer press outside the grid —
+      // a window or tab switch blurs the editor with a null relatedTarget too, and the row edit
+      // must survive it (the single-cell branch below has the same rule).
+      if (rowNext == null) {
+        if (!this.outsidePointerDown) return;
+        this.outsidePointerDown = false;
+      }
       this.commitRow();
       return;
     }
@@ -10399,8 +10606,9 @@ export class DataTable {
     }
     // Focus moving OUTSIDE the grid (a click into another widget) → commit (D-01 reject keeps
     // the editor open on an invalid value).
+    // G-02: skipFocusReturn — the user put focus on a control outside the grid; do not pull it back.
     if (!(this.gridRoot && this.gridRoot.contains && this.gridRoot.contains(next))) {
-      this.commitEdit(undefined);
+      this.commitEdit(undefined, true);
       return;
     }
     // Focus stays INSIDE the grid. B1: distinguish a controlled keyboard transition (the
@@ -10534,12 +10742,22 @@ export class DataTable {
   // edit (editRow()/Shift+F2) drives editingRowIndex and leaves editingRow at -1, so the
   // single-cell commitEdit guard (editingRow >= 0) is false during a row edit — route to
   // commitRow() first so a programmatic commit of a row editor is not a silent no-op.
+  // G-13: a drop-in owns its draft — the host's draft still holds the value the editor opened with
+  // — so the drop-in is flushed first (blurred: it commits what was typed). A consumer #editor that
+  // does not commit on blur is cancelled one frame later. A full-row edit flushes its focused
+  // drop-in (which stages its value) and then commits the row.
   commitEditing: () => void = () => {
     if (this.inRowEdit()) {
+      this.flushOpenEditor('verb');
       this.commitRow();
       return;
     }
-    if (this.editingRow() >= 0) this.commitEdit(undefined);
+    if (this.editingRow() < 0) return;
+    if (this.editorTypeOf(this.editingColumnId()) === 'custom') {
+      this.flushOpenEditor('verb');
+      return;
+    }
+    this.commitEdit(undefined);
   };
   // cancelEditing() — programmatic cancel of the open editor ($expose, surface freeze §10): the
   // Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
