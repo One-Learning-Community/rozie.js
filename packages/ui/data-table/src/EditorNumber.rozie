@@ -4,7 +4,7 @@
   A ready-made numeric cell-editor matching the headless built-in number editor
   (class="rdt-cell-editor" + bare data-editing-cell). Same draft/keymap as
   EditorText, but commits a parsed number — numeric parsing at COMMIT time only;
-  the input (type="text" inputmode="decimal") stays bound to the draft STRING.
+  the input (type="text", no inputmode) stays bound to the draft STRING.
 
   PRESENTATIONAL ONLY: NO $emit / NO $expose / NO $inject / NO engine. See
   EditorText.rozie for the slot-wiring + styling rationale. NO <style> block.
@@ -118,9 +118,10 @@ const onInput = (e) => {
   $data.touched = true
 }
 
-// Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input with
-// inputmode="decimal": a number input reads back '' for the partial input on the way to a
-// number ('-', '.', '1e'), so '-5' committed 5 and '-' + Enter cleared the cell. An empty draft
+// Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input: a number input
+// reads back '' for the partial input on the way to a number ('-', '.', '1e'), so '-5' committed 5
+// and '-' + Enter cleared the cell. It carries no inputmode: the iOS decimal keypad has no minus
+// key and no "e", so negatives and exponents could not be typed there. An empty draft
 // commits null; a complete number commits it; anything else is not a number and cancels the edit.
 const doCommit = () => {
   if (!$props.commit) return
@@ -180,7 +181,6 @@ $watch(() => $props.autofocus, (v) => {
   ref="inputEl"
   class="rdt-cell-editor"
   type="text"
-  inputmode="decimal"
   data-editing-cell
   :aria-label="a11yLabel()"
   :value="draftValue()"

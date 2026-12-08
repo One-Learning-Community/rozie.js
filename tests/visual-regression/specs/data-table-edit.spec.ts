@@ -263,7 +263,7 @@ async function selectedOptionIndex(page: Page): Promise<number | null> {
 
 async function openEditor(
   page: Page,
-): Promise<{ tag: string; type: string | null; value: string; checked: boolean; col: string | null } | null> {
+): Promise<{ tag: string; type: string | null; inputmode: string | null; value: string; checked: boolean; col: string | null } | null> {
   return page.evaluate(() => {
     const find = (root: Document | ShadowRoot): Element | null => {
       const direct = root.querySelector('[data-editing-cell]');
@@ -282,9 +282,8 @@ async function openEditor(
     const cell = el.closest('[data-grid-cell]');
     return {
       tag: el.tagName.toLowerCase(),
-      // X-7: the built-in number editor is a text input with inputmode="decimal" (a number
-      // input dropped the partial '-' / '.' / '1e'), so it is reported as 'number' by inputmode.
-      type: el.getAttribute('inputmode') === 'decimal' ? 'number' : el.getAttribute('type'),
+      type: el.getAttribute('type'),
+      inputmode: el.getAttribute('inputmode'),
       value: el.value != null ? String(el.value) : '',
       checked: !!el.checked,
       col: cell ? cell.getAttribute('data-col-index') : null,
@@ -870,7 +869,13 @@ for (const target of TARGETS) {
     // Commit fired once and the editor advanced to col 1 (qty, number).
     await expect.poll(async () => commitCount(page), { timeout: 10_000 }).toBe(beforeTab + 1);
     await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
-    expect((await openEditor(page))?.type).toBe('number');
+    // X-7: the built-in number editor is a text input (a number input dropped the partial '-' /
+    // '.' / '1e') with no inputmode (the iOS decimal keypad has no minus key and no "e").
+    {
+      const ed = await openEditor(page);
+      expect(ed?.type).toBe('text');
+      expect(ed?.inputmode).toBeNull();
+    }
     await mount.locator('[data-editing-cell]').press('Escape');
     await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
   });
@@ -886,7 +891,7 @@ for (const target of TARGETS) {
 
     // The qty column (col 1) carries the validator `value >= 0 || 'must be >= 0'`.
     await enterEditAt(page, 0, 1);
-    await expect.poll(async () => (await openEditor(page))?.type, { timeout: 10_000 }).toBe('number');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
 
     // Enter an INVALID value (negative) and commit → D-01: the editor STAYS OPEN, the model
     // is NOT written, zero cell-edit-commit, aria-invalid="true" on the <td>, aria-live announces.
@@ -894,7 +899,7 @@ for (const target of TARGETS) {
     await editor.fill('-5');
     await editor.press('Enter');
     // The editor is still open (D-01 keep-open).
-    await expect.poll(async () => (await openEditor(page))?.type, { timeout: 10_000 }).toBe('number');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
     // No commit fired → no model write (the qty cell display is replaced by the open editor,
     // so the unchanged-model proof is the zero commit count + unchanged commit readout).
     expect(await commitCount(page)).toBe(0);
@@ -919,7 +924,7 @@ for (const target of TARGETS) {
 
     // Escape reverts: open again, enter invalid, Escape → editor closes, value reverts, no commit.
     await enterEditAt(page, 0, 1);
-    await expect.poll(async () => (await openEditor(page))?.type, { timeout: 10_000 }).toBe('number');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
     const editor2 = mount.locator('[data-editing-cell]');
     await editor2.fill('-3');
     await editor2.press('Escape');

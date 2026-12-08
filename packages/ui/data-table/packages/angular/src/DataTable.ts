@@ -621,7 +621,7 @@ interface EditorCtx {
     } @else if (isEditing(wr.vi.index, colIndexOf(wr.row, cell))) {
     <span style="display:contents">
               @if (editorTypeOf(cell.column.id) === 'number') {
-    <input class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
+    <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
     } @else if (editorTypeOf(cell.column.id) === 'select') {
     <select class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="selectEditorValueFor(cell.column.id)" (change)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)">
                 @for (opt of editorOptionsOf(cell.column.id); track opt.value) {
@@ -833,7 +833,7 @@ interface EditorCtx {
     } @else if (isEditing(rowIndexOf(row), colIndexOf(row, cell))) {
     <span style="display:contents">
               @if (editorTypeOf(cell.column.id) === 'number') {
-    <input class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
+    <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
     } @else if (editorTypeOf(cell.column.id) === 'select') {
     <select class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="selectEditorValueFor(cell.column.id)" (change)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)">
                 @for (opt of editorOptionsOf(cell.column.id); track opt.value) {

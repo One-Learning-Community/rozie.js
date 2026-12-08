@@ -1,6 +1,6 @@
 <template>
 
-<input ref="inputElRef" class="rdt-cell-editor" type="text" inputmode="decimal" data-editing-cell="" :aria-label="(a11yLabel()) ?? undefined" :value="draftValue()" @input="onInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
+<input ref="inputElRef" class="rdt-cell-editor" type="text" data-editing-cell="" :aria-label="(a11yLabel()) ?? undefined" :value="draftValue()" @input="onInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
 
 </template>
 
@@ -68,9 +68,10 @@ const onInput = (e: any) => {
   draft.value = e && e.target ? e.target.value : '';
   touched.value = true;
 };
-// Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input with
-// inputmode="decimal": a number input reads back '' for the partial input on the way to a
-// number ('-', '.', '1e'), so '-5' committed 5 and '-' + Enter cleared the cell. An empty draft
+// Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input: a number input
+// reads back '' for the partial input on the way to a number ('-', '.', '1e'), so '-5' committed 5
+// and '-' + Enter cleared the cell. It carries no inputmode: the iOS decimal keypad has no minus
+// key and no "e", so negatives and exponents could not be typed there. An empty draft
 // commits null; a complete number commits it; anything else is not a number and cancels the edit.
 const doCommit = () => {
   if (!props.commit) return;

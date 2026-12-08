@@ -831,7 +831,8 @@ for (const target of TARGETS) {
 // EditorNumber was an `<input type="number">`: it reads back '' for the partial input on the way
 // to a number ('-', '1e'), so on Lit/Angular/Solid (which write the bound value back) `-5`
 // committed 5 and `1e3` committed 3, and on every target `-` + Enter committed null. It is now a
-// text input (inputmode="decimal") whose draft is parsed at commit time.
+// text input whose draft is parsed at commit time. It has no inputmode: the iOS decimal keypad has
+// no minus key and no "e".
 //
 // The drop-in is opened with F2, not by typing: type-to-edit seeds only the built-in text and
 // number editors (B24 — a custom editor opens with the existing value).
@@ -866,6 +867,12 @@ for (const target of TARGETS) {
     const mount = page.getByTestId('rozie-mount');
     await expect(mount.getByTestId('edit-table').locator('table')).toBeVisible({ timeout: 15_000 });
     const commits = async () => Number(await mount.getByTestId('commit-count').textContent());
+
+    await openCustomEditor(page, QTY_DROPIN, 0, 3);
+    await expect(mount.locator(QTY_DROPIN)).toHaveAttribute('type', 'text');
+    expect(await mount.locator(QTY_DROPIN).getAttribute('inputmode')).toBeNull();
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
 
     await typeIntoQtyDropin(page, 0, '-5');
     await expect.poll(() => dropinQty(page, 0), { timeout: 10_000 }).toBe(-5);

@@ -104,7 +104,7 @@ Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column
 | Component | Renders | Extra props |
 | --- | --- | --- |
 | `EditorText` | `<input type="text">` | — |
-| `EditorNumber` | `<input type="text" inputmode="decimal">` | — |
+| `EditorNumber` | `<input type="text">` | — |
 | `EditorSelect` | `<select>` | `options: [{ value, label }]` |
 | `EditorCheckbox` | `<input type="checkbox">` | — |
 | `EditorDate` | `<input type="date">` | — |

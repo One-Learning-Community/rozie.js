@@ -3313,7 +3313,6 @@ $expose({
             r-if="editorTypeOf(cell.column.id) === 'number'"
             class="rdt-cell-editor"
             type="text"
-            inputmode="decimal"
             data-editing-cell
             data-builtin-editor
             :aria-invalid="$data.invalidMsg ? 'true' : null"
@@ -3894,7 +3893,6 @@ $expose({
             r-if="editorTypeOf(cell.column.id) === 'number'"
             class="rdt-cell-editor"
             type="text"
-            inputmode="decimal"
             data-editing-cell
             data-builtin-editor
             :aria-invalid="$data.invalidMsg ? 'true' : null"

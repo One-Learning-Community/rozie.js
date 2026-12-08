@@ -84,9 +84,10 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
     setDraft(e && e.target ? e.target.value : '');
     setTouched(true);
   }, []);
-  // Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input with
-  // inputmode="decimal": a number input reads back '' for the partial input on the way to a
-  // number ('-', '.', '1e'), so '-5' committed 5 and '-' + Enter cleared the cell. An empty draft
+  // Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input: a number input
+  // reads back '' for the partial input on the way to a number ('-', '.', '1e'), so '-5' committed 5
+  // and '-' + Enter cleared the cell. It carries no inputmode: the iOS decimal keypad has no minus
+  // key and no "e", so negatives and exponents could not be typed there. An empty draft
   // commits null; a complete number commits it; anything else is not a number and cancels the edit.
   function doCommit() {
     if (!props.commit) return;
@@ -147,7 +148,7 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
 
   return (
     <>
-    <input ref={inputEl} className={"rdt-cell-editor"} type="text" inputMode="decimal" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} value={draftValue()} onInput={($event) => { onInput($event); }} onKeyDown={($event) => { onKeydown($event); }} onBlur={($event) => { onBlur(); }} data-rozie-s-b2792b32="" />
+    <input ref={inputEl} className={"rdt-cell-editor"} type="text" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} value={draftValue()} onInput={($event) => { onInput($event); }} onKeyDown={($event) => { onKeydown($event); }} onBlur={($event) => { onBlur(); }} data-rozie-s-b2792b32="" />
     </>
   );
 }
