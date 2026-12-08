@@ -1098,6 +1098,9 @@ export const EXAMPLES = [
   // already cover it, importing the data-table source pkg already registered for Angular
   // cross-tree AOT in phase 48).
   'DataTableGridClipboard',
+  // 0.10.x Fix round 2 — the deferred Cut with `getRowId` (examples/demos/DataTableGridCutIdsDemo.rozie):
+  // the id-matching branch of the cut clear. Behavioral-only, like DataTableGridClipboard.
+  'DataTableGridCutIds',
   // Quick 260709-8ct (grid-wide Undo/Redo) — the RED-first behavioral fixture (loader →
   // examples/demos/DataTableGridUndoDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). TWO grid-mode DataTable
@@ -1945,6 +1948,7 @@ export const LIT_TAGS: Record<Example, string> = {
   // Phase 63 grid-mode clipboard/fill — '-demo' appended on Lit →
   // 'rozie-data-table-grid-clipboard-demo' = kebab of DataTableGridClipboardDemo.
   DataTableGridClipboard: 'rozie-data-table-grid-clipboard',
+  DataTableGridCutIds: 'rozie-data-table-grid-cut-ids',
   // Quick 260709-8ct grid-wide undo/redo — '-demo' appended on Lit →
   // 'rozie-data-table-grid-undo-demo' = kebab of DataTableGridUndoDemo.
   DataTableGridUndo: 'rozie-data-table-grid-undo',

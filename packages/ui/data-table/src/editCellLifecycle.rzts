@@ -136,9 +136,8 @@ const recordRowDepth = () => {
   return ids.filter((id) => known.has(id)).length
 }
 const sourceIndexOfRow = (visibleRowIndex) => sourceIndexIn(($data.rows || [])[visibleRowIndex], currentData() || [])
-// sourceIndexIn(row, data): the same lookup for a row object against a given data array — the
-// write funnel's deferred Cut clear resolves rows and data read when it RUNS (liveRows/liveData),
-// not the ones this render closed over.
+// sourceIndexIn(row, data): the same lookup for a row object against a given data array (the
+// write funnel resolves each row once against the data array it builds its write over).
 const sourceIndexIn = (row, data) => {
   if (!row) return -1
   const idx = data.indexOf(row.original)

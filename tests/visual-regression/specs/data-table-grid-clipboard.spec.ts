@@ -716,7 +716,17 @@ async function stubClipboard(page: Page, mode: StubMode, initial = ''): Promise<
       w.__clipWrites = (w.__clipWrites as number) + 1;
       if (m === 'reject') return Promise.reject(new Error('clipboard write denied'));
       if (m === 'deferred') {
-        return new Promise<void>((res) => { w.__clipResolve = () => { w.__clipText = t; res(); }; });
+        // Every pending write is kept; __clipResolve settles all of them, in order, in one tick.
+        return new Promise<void>((res) => {
+          const pending = (w.__clipPending as Array<() => void> | undefined) ?? [];
+          pending.push(() => { w.__clipText = t; res(); });
+          w.__clipPending = pending;
+          w.__clipResolve = () => {
+            const all = (w.__clipPending as Array<() => void>) ?? [];
+            w.__clipPending = [];
+            for (const f of all) f();
+          };
+        });
       }
       w.__clipText = t;
       return Promise.resolve();
@@ -896,5 +906,75 @@ for (const target of TARGETS) {
     await page.keyboard.press('Control+v');
     await expect.poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
       .toBe('No cells pasted — 2 cells were invalid or read-only');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Fix round 2 — the deferred Cut follows the table's own writes, overlapping cuts build on each
+// other, and with `getRowId` the records are found by id.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-2 an edit to another column of a cut row in the gap still clears the cut cell`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await cutBetaGammaQtyDeferred(page);
+    // Edit Beta's label (a cut row, a column that was not cut).
+    await focusBodyCellStable(page, 1, 0);
+    await page.keyboard.type('Z');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await modelRows(page))[1]?.label, { timeout: 10_000 }).toBe('Z');
+    await settleClipboard(page);
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
+      .toBe(JSON.stringify([10, null, null, 13, 14]));
+    expect((await modelRows(page))[1]?.label).toBe('Z');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-2 two cuts settling in the same tick keep both clears`, async ({ page }) => {
+    await gotoGrid(page, target);
+    // Cut A: Beta + Gamma qty. Cut B: Gamma + Delta qty. Both pending, then both settle at once.
+    await cutBetaGammaQtyDeferred(page);
+    // A real click starts a new selection (a programmatic focus would keep A's range anchor).
+    await page.getByTestId('grid-table').locator('[data-grid-cell][data-row="2"][data-col-index="1"]').click();
+    await expect.poll(async () => (await activeCellCoords(page))?.row, { timeout: 5_000 }).toBe('2');
+    await extendRangeBy(page, 'Down', 1, 3, 1);
+    await page.keyboard.press('Control+x');
+    await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(2);
+    await settleClipboard(page);
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
+      .toBe(JSON.stringify([10, null, null, null, 14]));
+    // The last write was B's, rows 2..3.
+    expect(await clipStored(page)).toBe('12\n13');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-2 with getRowId a sort and a refresh in the gap still clear the cut records`, async ({ page }) => {
+    await page.goto(`/?example=DataTableGridCutIds&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    await expect(mount.getByTestId('grid-table').locator('table[role="grid"]')).toBeVisible({ timeout: 15_000 });
+    await cutBetaGammaQtyDeferred(page);
+    await mount.getByTestId('sort-qty-desc').click();
+    await expect.poll(async () => (await mount.getByTestId('grid-table').locator('tbody tr').first().textContent()) ?? '', { timeout: 10_000 })
+      .toContain('Echo');
+    await mount.getByTestId('refresh-records').click();
+    await settleClipboard(page);
+    await expect.poll(async () => readoutText(page, 'commit-count'), { timeout: 10_000 }).toBe('2');
+    const rows = await modelRows(page);
+    expect(rows.map((r) => r.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(rows.map((r) => r.qty)).toEqual([10, null, null, 13, 14]);
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-2 a cut that settles after the table unmounts writes nothing`, async ({ page }) => {
+    await page.goto(`/?example=DataTableGridCutIds&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    await expect(mount.getByTestId('grid-table').locator('table[role="grid"]')).toBeVisible({ timeout: 15_000 });
+    await cutBetaGammaQtyDeferred(page);
+    await mount.getByTestId('hide-table').click();
+    await expect(mount.getByTestId('grid-table')).toHaveCount(0);
+    await settleClipboard(page);
+    // A later render of the demo (still mounted) to sync on, then the model must be unchanged.
+    await mount.getByTestId('sort-qty-desc').click();
+    await mount.getByTestId('refresh-records').click();
+    await expect(mount.getByTestId('commit-count')).toHaveText('0');
+    expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, 11, 12, 13, 14]);
   });
 }

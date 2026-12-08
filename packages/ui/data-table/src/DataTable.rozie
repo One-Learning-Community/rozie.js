@@ -1445,6 +1445,8 @@ $onMount(() => {
   accessorChanged(cols0)
   rulesChanged(null)
   liveData = currentData() || []
+  liveDataSeen = liveData
+  tableDisposed = false
   table = constructTable({
     // The feature set (helpers/tableFeatures.ts): every feature DataTable uses, the row models
     // — the held filtered/sorted wrappers among them, ALWAYS (see holdCtrl's declaration) — and
@@ -1585,7 +1587,6 @@ $onMount(() => {
     // headerGroupsForRender(): getHeaderGroups(), split per pin region when a multi-level
     // header has pinned columns (S-13 — see its comment in columnChrome.rzts).
     const nextGroups = headerGroupsForRender()
-    liveRows = nextRows
     $data.rows = nextRows
     $data.headerGroups = nextGroups
     $data.rowModelVer = $data.rowModelVer + 1
@@ -1889,6 +1890,8 @@ $onMount(() => {
 // Tear down the virtualizer's scroll-element ResizeObserver on unmount (the embla destroy
 // precedent). No-op when virtual was off (cleanup stays null).
 $onUnmount(() => {
+  tableDisposed = true
+  pendingCuts = null
   // B-02: drop the document click-away listener (it is attached for the instance's lifetime,
   // not per edit session — attaching it per session would freeze a stale closure on React).
   if (docPointerDown && typeof document !== 'undefined') {
@@ -2116,7 +2119,11 @@ const reFeed = () => {
   // An external swap is a reset, not one of our writes: drop a write flag the echo never
   // consumed (one-way `data`, no r-model), so the swap keeps the D-05 clamp fallback.
   if (pendingWrite && isExternalSwap()) pendingWrite = false
-  liveData = currentData() || []
+  const liveNow = currentData() || []
+  if (liveNow !== liveDataSeen) {
+    liveDataSeen = liveNow
+    liveData = liveNow
+  }
   table.setOptions((prev) => ({
     ...prev,
     data: fieldChanged ? feedData().slice() : feedData(),
@@ -2218,13 +2225,22 @@ const maybeClearHistoryOnExternalSwap = () => {
 
 let lastData = null
 let lastDataLen = -1
-// liveRows / liveData: the body rows of the last row-model refresh and the data array the table
-// was last fed. Plain lets, so every closure reads the newest pair — including a closure from an
-// older React render. The deferred Cut clear (clipboardFill.rzts cutRange) resolves its rows and
-// builds its write from these: a sort, filter, page change, edit or data refresh between Ctrl+X and
-// the clipboard write settling must not make it clear the wrong records or write over newer data.
-let liveRows = null
+// liveData: the newest data array — the one the table was last fed (mount, reFeed) or last wrote
+// itself (writeData). A plain let, so every closure reads the newest value, including a closure
+// from an older React render. The deferred Cut clear (clipboardFill.rzts clearCutCells) finds its
+// records in it and builds its write over it: a sort, filter, page change, edit or data refresh
+// between Ctrl+X and the clipboard write settling must not make it clear the wrong records or
+// write over newer data.
 let liveData = null
+// liveDataSeen: the currentData() reference reFeed last took liveData from. reFeed only advances
+// liveData when that reference changes: on a fine-grained target a re-feed can run mid-round-trip
+// on our own write with `$props.data` still the OLD array, and taking it then would roll liveData
+// back behind the write that writeData just recorded.
+let liveDataSeen = null
+// Cuts whose clipboard write has not settled (clipboardFill.rzts cutRange / carryPendingCuts).
+let pendingCuts = null
+// True once the table has unmounted: a late clipboard settle writes nothing.
+let tableDisposed = false
 $onUpdate(() => {
   maybeClearHistoryOnExternalSwap()
   // visible-range-change backstop (quick 260925-dtl part 2): a re-render from new data can move
@@ -2511,7 +2527,7 @@ let rangeActive = false
 
 import { inRange, getSelectedRange, isFillHandleCell, emitRangeChange, extendRange, setRangeFocus, selectAllBody, selectActiveColumn, rangeFocusRow, rangeFocusCol, clearRange, clampRange } from './rangeSelection.rzts'
 
-import { rangeSize, fillActiveColumn, announce, clipboardActiveAllowed, clipboardWriteAvailable, clipboardReadAvailable, fieldOfColId, normalizedRange, escapeTsvField, rangeToTsv, parseTsv, copyRange, applyGridToRange, rowOriginalAt, rowIdAt, tileGridToBox, pasteRange, cutRange, clearActiveRange, tileIndex, fillRange } from './clipboardFill.rzts'
+import { rangeSize, fillActiveColumn, announce, clipboardActiveAllowed, clipboardWriteAvailable, clipboardReadAvailable, fieldOfColId, normalizedRange, escapeTsvField, rangeToTsv, parseTsv, copyRange, applyGridToRange, rowOriginalAt, rowIdAt, tileGridToBox, pasteRange, cutRange, carryPendingCuts, clearActiveRange, tileIndex, fillRange } from './clipboardFill.rzts'
 
 // onFillHandlePointerDown: begin a fill-handle drag (req-8 / D-04). The handle sits on the
 // range's bottom-right cell; a pointer drag extends the range (reusing setRangeFocus off the
