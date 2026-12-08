@@ -188,11 +188,7 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`
-<div class="rozie-cropper" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-cddf3b42>
-  <img class="rozie-cropper-img" src=${this.src} alt="" data-rozie-ref="imageEl" data-rozie-s-cddf3b42 />
-</div>
-`;
+    return html`<div class="rozie-cropper" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-cddf3b42><img class="rozie-cropper-img" src=${this.src} alt="" data-rozie-ref="imageEl" data-rozie-s-cddf3b42 /></div>`;
   }
 
   instance: any = null;

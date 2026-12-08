@@ -19,12 +19,10 @@ interface DefaultCtx {
       @if ((defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])) {
     <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot']); context: { $implicit: { checked: isChecked(), toggle: toggle }, checked: isChecked(), toggle: toggle }" />
     } @else {
-
         <span class="rozie-switch-track">
           <span class="rozie-switch-thumb"></span>
         </span>
-      
-    }
+      }
     </button>
 
   `,

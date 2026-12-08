@@ -111,9 +111,7 @@ export default class Captcha extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="rozie-captcha" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="widgetEl" data-rozie-s-9c7749d4></div>
-`;
+    return html`<div class="rozie-captcha" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="widgetEl" data-rozie-s-9c7749d4></div>`;
   }
 
   api: any = null;

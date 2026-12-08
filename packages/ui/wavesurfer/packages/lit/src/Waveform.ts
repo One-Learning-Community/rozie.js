@@ -289,9 +289,7 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`
-<div class="rozie-waveform" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="container" data-rozie-s-0b6fbb3a></div>
-`;
+    return html`<div class="rozie-waveform" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="container" data-rozie-s-0b6fbb3a></div>`;
   }
 
   ws: any = null;

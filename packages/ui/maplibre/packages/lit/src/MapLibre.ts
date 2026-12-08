@@ -932,17 +932,7 @@ private __rozieCtxProvider_maplibre_layers = new ContextProvider(this, { context
   }
 
   render() {
-    return html`
-<div class="rozie-maplibre" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="containerEl" data-rozie-s-f1ee1082></div>
-
-<slot></slot>
-
-<slot name="marker"></slot>
-
-<slot name="popup"></slot>
-
-<slot name="control"></slot>
-`;
+    return html`<div class="rozie-maplibre" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="containerEl" data-rozie-s-f1ee1082></div><slot></slot><slot name="marker"></slot><slot name="popup"></slot><slot name="control"></slot>`;
   }
 
   instance: any = null;

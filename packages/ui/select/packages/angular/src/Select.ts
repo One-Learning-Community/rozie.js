@@ -107,11 +107,9 @@ interface GroupHeadingCtx {
               @if ((chipTpl ?? __rozieFillMap()['chip'] ?? templates()?.['chip'])) {
     <ng-container *ngTemplateOutlet="(chipTpl ?? __rozieFillMap()['chip'] ?? templates()?.['chip']); context: _chip_ctx_2(row, idx)" />
     } @else {
-
                 <span class="rozie-select-chip__label">{{ rozieDisplay(row.label) }}</span>
                 <button type="button" class="rozie-select-chip__remove" tabindex="-1" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(chipRemoveLabel(row))" (mousedown)="$event.preventDefault(); noop()" (click)="onChipRemove(row)">×</button>
-              
-    }
+              }
             </span>
     }
     }<div #triggerEl class="rozie-select-trigger" role="combobox" aria-haspopup="listbox" [attr.tabindex]="rozieAttr(triggerTabindex())" [attr.aria-hidden]="rozieAttr(nativeActive() ? true : null)" [attr.aria-expanded]="!!popupVisible()" [attr.aria-controls]="rozieAttr(idRoot() + '-list')" [attr.aria-activedescendant]="rozieAttr(popupVisible() && activeIndex() < visibleOptions().length ? activeDescendant() : null)" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" (keydown)="onTriggerKeyDown($event)">
@@ -119,13 +117,11 @@ interface GroupHeadingCtx {
     @if ((selectedTpl ?? __rozieFillMap()['selected'] ?? templates()?.['selected'])) {
     <ng-container *ngTemplateOutlet="(selectedTpl ?? __rozieFillMap()['selected'] ?? templates()?.['selected']); context: { $implicit: { selected: selectedLabel(), value: value() }, selected: selectedLabel(), value: value() }" />
     } @else {
-
                 @if (selectedLabel()) {
     <span class="rozie-select-selected">{{ rozieDisplay(selectedLabel()) }}</span>
     } @else {
     <span class="rozie-select-placeholder">{{ placeholder() }}</span>
-    }
-    }
+    }}
     }@if (multiple() && selectedValues().length === 0) {
     <span class="rozie-select-placeholder">{{ placeholder() }}</span>
     }</div>
@@ -157,10 +153,8 @@ interface GroupHeadingCtx {
               @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }, option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }" />
     } @else {
-
                 {{ rozieDisplay(labelOf(row.opt)) }}
-              
-    }
+              }
             </div>
     }
 
@@ -168,9 +162,7 @@ interface GroupHeadingCtx {
     <div class="rozie-select-empty" role="presentation">
               @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: query() }, query: query() }" />
-    } @else {
-    No options
-    }
+    } @else {No options}
             </div>
     }</div>
     }@if (popupVisible() && !virtual() && isGrouped()) {
@@ -181,19 +173,15 @@ interface GroupHeadingCtx {
     <div class="rozie-select-group-heading" role="presentation">
                 @if ((groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading'])) {
     <ng-container *ngTemplateOutlet="(groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading']); context: { $implicit: { group: blk.group }, group: blk.group }" />
-    } @else {
-    {{ rozieDisplay(blk.group.label) }}
-    }
+    } @else {{{ rozieDisplay(blk.group.label) }}}
               </div>
     }@for (row of blk.items; track optionId(row.index)) {
     <div [attr.id]="rozieAttr(optionId(row.index))" class="rozie-select-option" [ngClass]="{ 'is-active': activeIndex() === row.index, 'is-selected': row.selected, 'is-disabled': disabledOf(row.opt) }" role="option" [attr.aria-selected]="!!row.selected" [attr.aria-disabled]="!!disabledOf(row.opt)" (click)="select(row.opt)" (mousemove)="onOptionPointerMove(row.index)">
                 @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }, option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }" />
     } @else {
-
                   {{ rozieDisplay(labelOf(row.opt)) }}
-                
-    }
+                }
               </div>
     }
             </div>
@@ -202,9 +190,7 @@ interface GroupHeadingCtx {
     <div class="rozie-select-empty" role="presentation">
               @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: query() }, query: query() }" />
-    } @else {
-    No options
-    }
+    } @else {No options}
             </div>
     }</div>
     }@if (virtual()) {
@@ -216,10 +202,8 @@ interface GroupHeadingCtx {
               @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: rowOption(wr), index: wr.vi.index, active: activeIndex() === wr.vi.index, selected: isSelected(rowOption(wr)), disabled: disabledOf(rowOption(wr)) }, option: rowOption(wr), index: wr.vi.index, active: activeIndex() === wr.vi.index, selected: isSelected(rowOption(wr)), disabled: disabledOf(rowOption(wr)) }" />
     } @else {
-
                 {{ rozieDisplay(labelOf(rowOption(wr))) }}
-              
-    }
+              }
             </div>
     }
 
@@ -229,9 +213,7 @@ interface GroupHeadingCtx {
     <div class="rozie-select-empty" role="presentation">
               @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: query() }, query: query() }" />
-    } @else {
-    No options
-    }
+    } @else {No options}
             </div>
     }</div>
     }</ng-template></rozie-popover>

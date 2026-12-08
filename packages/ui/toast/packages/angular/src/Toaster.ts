@@ -66,15 +66,13 @@ interface ToastCtx {
         @if ((toastTpl ?? __rozieFillMap()['toast'] ?? templates()?.['toast'])) {
     <ng-container *ngTemplateOutlet="(toastTpl ?? __rozieFillMap()['toast'] ?? templates()?.['toast']); context: { $implicit: { toast: t, dismiss: dismiss }, toast: t, dismiss: dismiss }" />
     } @else {
-
           @if (t.type === 'loading') {
     <span class="rozie-toast-spinner" aria-hidden="true"></span>
     }<span class="rozie-toast-message">{{ rozieDisplay(t.message) }}</span>
           @if (t.action) {
     <button type="button" class="rozie-toast-action" (click)="runAction(t)">{{ rozieDisplay(t.action.label) }}</button>
     }<button type="button" class="rozie-toast-close" aria-label="Dismiss" (click)="dismissBegin(t.id, 'close')">×</button>
-        
-    }
+        }
       </div>
     }
     </div>

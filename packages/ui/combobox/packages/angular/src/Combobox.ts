@@ -131,11 +131,9 @@ interface GroupMoreCtx {
               @if ((chipTpl ?? __rozieFillMap()['chip'] ?? templates()?.['chip'])) {
     <ng-container *ngTemplateOutlet="(chipTpl ?? __rozieFillMap()['chip'] ?? templates()?.['chip']); context: _chip_ctx_2(row, idx)" />
     } @else {
-
                 <span class="rozie-combobox-chip__label">{{ rozieDisplay(row.label) }}</span>
                 <button type="button" class="rozie-combobox-chip__remove" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(chipRemoveLabel(row))" (mousedown)="$event.preventDefault(); onChipRemovePointerDown()" (click)="$event.stopPropagation(); onChipRemoveActivate(row.value)">×</button>
-              
-    }
+              }
             </li>
     }
           </ul>
@@ -149,9 +147,7 @@ interface GroupMoreCtx {
     <li class="rozie-combobox-option" [ngClass]="{ 'rozie-combobox-option--active': opt._i === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(opt), 'rozie-combobox-option--disabled': opt.disabled }" [attr.id]="rozieAttr(optId(opt._i))" role="option" [attr.aria-selected]="!!isRowSelected(opt)" [attr.aria-disabled]="!!opt.disabled" (mousedown)="$event.preventDefault(); selectOption(opt)" (mouseenter)="activeIndex.set(opt._i)">
             @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: opt.option, index: opt._i, active: opt._i === activeIndex(), selected: isRowSelected(opt), disabled: opt.disabled }, option: opt.option, index: opt._i, active: opt._i === activeIndex(), selected: isRowSelected(opt), disabled: opt.disabled }" />
-    } @else {
-    {{ rozieDisplay(opt.label) }}
-    }
+    } @else {{{ rozieDisplay(opt.label) }}}
           </li>
     }
 
@@ -159,17 +155,13 @@ interface GroupMoreCtx {
     <li class="rozie-combobox-empty" role="presentation">
             @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: inputText() }, query: inputText() }" />
-    } @else {
-    No results
-    }
+    } @else {No results}
           </li>
     }@if (isCreatableQuery()) {
     <li class="rozie-combobox-option rozie-combobox-create" [ngClass]="{ 'rozie-combobox-option--active': filteredOptions().length === activeIndex() }" [attr.id]="rozieAttr(optId(filteredOptions().length))" role="option" (mousedown)="$event.preventDefault(); selectOption(createRowAt(filteredOptions().length))" (mouseenter)="activeIndex.set(filteredOptions().length)">
             @if ((createTpl ?? __rozieFillMap()['create'] ?? templates()?.['create'])) {
     <ng-container *ngTemplateOutlet="(createTpl ?? __rozieFillMap()['create'] ?? templates()?.['create']); context: { $implicit: { query: inputText() }, query: inputText() }" />
-    } @else {
-    Create "{{ inputText() }}"
-    }
+    } @else {Create "{{ inputText() }}"}
           </li>
     }</ul>
     }@if (popupVisible() && !virtual() && isGrouped() && !isCapped()) {
@@ -180,17 +172,13 @@ interface GroupMoreCtx {
     <div class="rozie-combobox-group-heading" role="presentation">
               @if ((groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading'])) {
     <ng-container *ngTemplateOutlet="(groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading']); context: { $implicit: { group: blk.group }, group: blk.group }" />
-    } @else {
-    {{ rozieDisplay(blk.group.label) }}
-    }
+    } @else {{{ rozieDisplay(blk.group.label) }}}
             </div>
     }@for (opt of blk.items; track opt.value) {
     <div class="rozie-combobox-option" [ngClass]="{ 'rozie-combobox-option--active': opt._i === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(opt), 'rozie-combobox-option--disabled': opt.disabled }" [attr.id]="rozieAttr(optId(opt._i))" role="option" [attr.aria-selected]="!!isRowSelected(opt)" [attr.aria-disabled]="!!opt.disabled" (mousedown)="$event.preventDefault(); selectOption(opt)" (mouseenter)="activeIndex.set(opt._i)">
               @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: opt.option, index: opt._i, active: opt._i === activeIndex(), selected: isRowSelected(opt), disabled: opt.disabled }, option: opt.option, index: opt._i, active: opt._i === activeIndex(), selected: isRowSelected(opt), disabled: opt.disabled }" />
-    } @else {
-    {{ rozieDisplay(opt.label) }}
-    }
+    } @else {{{ rozieDisplay(opt.label) }}}
             </div>
     }
           </li>
@@ -200,17 +188,13 @@ interface GroupMoreCtx {
     <li class="rozie-combobox-empty" role="presentation">
             @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: inputText() }, query: inputText() }" />
-    } @else {
-    No results
-    }
+    } @else {No results}
           </li>
     }@if (isCreatableQuery()) {
     <li class="rozie-combobox-option rozie-combobox-create" [ngClass]="{ 'rozie-combobox-option--active': filteredOptions().length === activeIndex() }" [attr.id]="rozieAttr(optId(filteredOptions().length))" role="option" (mousedown)="$event.preventDefault(); selectOption(createRowAt(filteredOptions().length))" (mouseenter)="activeIndex.set(filteredOptions().length)">
             @if ((createTpl ?? __rozieFillMap()['create'] ?? templates()?.['create'])) {
     <ng-container *ngTemplateOutlet="(createTpl ?? __rozieFillMap()['create'] ?? templates()?.['create']); context: { $implicit: { query: inputText() }, query: inputText() }" />
-    } @else {
-    Create "{{ inputText() }}"
-    }
+    } @else {Create "{{ inputText() }}"}
           </li>
     }</ul>
     }@if (popupVisible() && !virtual() && isCapped()) {
@@ -221,17 +205,13 @@ interface GroupMoreCtx {
     <div class="rozie-combobox-group-heading" role="presentation">
               @if ((groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading'])) {
     <ng-container *ngTemplateOutlet="(groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading']); context: { $implicit: { group: blk.group }, group: blk.group }" />
-    } @else {
-    {{ rozieDisplay(blk.group.label) }}
-    }
+    } @else {{{ rozieDisplay(blk.group.label) }}}
             </div>
     }@for (opt of blk.items; track opt.value) {
     <div class="rozie-combobox-option" [ngClass]="{ 'rozie-combobox-option--active': opt._i === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(opt), 'rozie-combobox-option--disabled': opt.disabled }" [attr.id]="rozieAttr(optId(opt._i))" role="option" [attr.aria-selected]="!!isRowSelected(opt)" [attr.aria-disabled]="!!opt.disabled" (mousedown)="$event.preventDefault(); selectOption(opt)" (mouseenter)="activeIndex.set(opt._i)">
               @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: opt.option, index: opt._i, active: opt._i === activeIndex(), selected: isRowSelected(opt), disabled: opt.disabled }, option: opt.option, index: opt._i, active: opt._i === activeIndex(), selected: isRowSelected(opt), disabled: opt.disabled }" />
-    } @else {
-    {{ rozieDisplay(opt.label) }}
-    }
+    } @else {{{ rozieDisplay(opt.label) }}}
             </div>
     }
 
@@ -239,9 +219,7 @@ interface GroupMoreCtx {
     <div class="rozie-combobox-option rozie-combobox-more" [ngClass]="{ 'rozie-combobox-option--active': blk.more._i === activeIndex() }" [attr.id]="rozieAttr(optId(blk.more._i))" role="option" (mousedown)="$event.preventDefault(); selectOption(blk.more)" (mouseenter)="activeIndex.set(blk.more._i)">
               @if ((groupMoreTpl ?? __rozieFillMap()['groupMore'] ?? templates()?.['groupMore'])) {
     <ng-container *ngTemplateOutlet="(groupMoreTpl ?? __rozieFillMap()['groupMore'] ?? templates()?.['groupMore']); context: { $implicit: { group: blk.group, hidden: blk.more.hidden, expand: blk.more.expand }, group: blk.group, hidden: blk.more.hidden, expand: blk.more.expand }" />
-    } @else {
-    +{{ rozieDisplay(blk.more.hidden) }} more
-    }
+    } @else {+{{ rozieDisplay(blk.more.hidden) }} more}
             </div>
     }</li>
     }
@@ -250,17 +228,13 @@ interface GroupMoreCtx {
     <li class="rozie-combobox-empty" role="presentation">
             @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: inputText() }, query: inputText() }" />
-    } @else {
-    No results
-    }
+    } @else {No results}
           </li>
     }@if (isCreatableQuery()) {
     <li class="rozie-combobox-option rozie-combobox-create" [ngClass]="{ 'rozie-combobox-option--active': cappedRowCount() === activeIndex() }" [attr.id]="rozieAttr(optId(cappedRowCount()))" role="option" (mousedown)="$event.preventDefault(); selectOption(createRowAt(cappedRowCount()))" (mouseenter)="activeIndex.set(cappedRowCount())">
             @if ((createTpl ?? __rozieFillMap()['create'] ?? templates()?.['create'])) {
     <ng-container *ngTemplateOutlet="(createTpl ?? __rozieFillMap()['create'] ?? templates()?.['create']); context: { $implicit: { query: inputText() }, query: inputText() }" />
-    } @else {
-    Create "{{ inputText() }}"
-    }
+    } @else {Create "{{ inputText() }}"}
           </li>
     }</ul>
     }@if (virtual()) {
@@ -271,9 +245,7 @@ interface GroupMoreCtx {
     <li class="rozie-combobox-option" [ngClass]="{ 'rozie-combobox-option--active': wr.vi.index === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(wr.row), 'rozie-combobox-option--disabled': wr.row.disabled }" [attr.id]="rozieAttr(optId(wr.vi.index))" [attr.data-index]="rozieAttr(wr.vi.index)" role="option" [attr.aria-selected]="!!isRowSelected(wr.row)" [attr.aria-disabled]="!!wr.row.disabled" (mousedown)="$event.preventDefault(); selectOption(wr.row)" (mouseenter)="activeIndex.set(wr.vi.index)">
             @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: wr.row.option, index: wr.vi.index, active: wr.vi.index === activeIndex(), selected: isRowSelected(wr.row), disabled: wr.row.disabled }, option: wr.row.option, index: wr.vi.index, active: wr.vi.index === activeIndex(), selected: isRowSelected(wr.row), disabled: wr.row.disabled }" />
-    } @else {
-    {{ rozieDisplay(wr.row.label) }}
-    }
+    } @else {{{ rozieDisplay(wr.row.label) }}}
           </li>
     }
 
@@ -283,17 +255,13 @@ interface GroupMoreCtx {
     <li class="rozie-combobox-empty" role="presentation">
             @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: inputText() }, query: inputText() }" />
-    } @else {
-    No results
-    }
+    } @else {No results}
           </li>
     }@if (isCreatableQuery()) {
     <li class="rozie-combobox-option rozie-combobox-create" [ngClass]="{ 'rozie-combobox-option--active': windowSource().length === activeIndex() }" [attr.id]="rozieAttr(optId(windowSource().length))" role="option" (mousedown)="$event.preventDefault(); selectOption(createRowAt(windowSource().length))" (mouseenter)="activeIndex.set(windowSource().length)">
             @if ((createTpl ?? __rozieFillMap()['create'] ?? templates()?.['create'])) {
     <ng-container *ngTemplateOutlet="(createTpl ?? __rozieFillMap()['create'] ?? templates()?.['create']); context: { $implicit: { query: inputText() }, query: inputText() }" />
-    } @else {
-    Create "{{ inputText() }}"
-    }
+    } @else {Create "{{ inputText() }}"}
           </li>
     }</ul>
     }</ng-template></rozie-popover>

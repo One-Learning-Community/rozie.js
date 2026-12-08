@@ -8,8 +8,7 @@
   <span :class="['rdt-group-drop-zone', { 'is-over': isOver }]" data-group-drop-zone="" role="list" :aria-label="(L().activeGrouping) ?? undefined" @dragover="onDragOver($event)" @dragleave="onDragLeave($event)" @drop="onDrop($event)">
     
     <span v-if="!props.grouping.length" class="rdt-group-drop-hint">{{ L().groupDropHint }}</span><span v-for="gk in props.grouping" :key="gk" :class="['rdt-group-token', { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" :aria-label="(L().groupToken(labelFor(gk), props.grouping.indexOf(gk) + 1, props.grouping.length)) ?? undefined" @dragstart="onTokenDragStart($event, gk)" @dragover="onTokenDragOver($event, gk)" @dragend="onDragEnd()" @keydown="onTokenKeydown($event, gk)">
-      {{ labelFor(gk) }}
-      <button type="button" class="rdt-group-token-remove" :aria-label="(L().removeGrouping(labelFor(gk))) ?? undefined" @click="removeKey(gk)">×</button>
+      {{ labelFor(gk) }} <button type="button" class="rdt-group-token-remove" :aria-label="(L().removeGrouping(labelFor(gk))) ?? undefined" @click="removeKey(gk)">×</button>
     </span>
   </span>
 

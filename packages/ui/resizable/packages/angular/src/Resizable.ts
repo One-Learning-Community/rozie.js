@@ -33,10 +33,8 @@ interface EndCtx {}
         @if ((handleTpl ?? __rozieFillMap()['handle'] ?? templates()?.['handle'])) {
     <ng-container *ngTemplateOutlet="(handleTpl ?? __rozieFillMap()['handle'] ?? templates()?.['handle'])" />
     } @else {
-
           <span class="rozie-resizable-grip" aria-hidden="true"></span>
-        
-    }
+        }
       </div>
 
       

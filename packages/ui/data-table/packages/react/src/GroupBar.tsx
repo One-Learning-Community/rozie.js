@@ -267,8 +267,7 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
       <span className={clsx("rdt-group-drop-zone", { "is-over": isOver })} data-group-drop-zone="" role="list" aria-label={rozieAttr(L().activeGrouping)} onDragOver={($event) => { onDragOver($event); }} onDragLeave={($event) => { onDragLeave($event); }} onDrop={($event) => { onDrop($event); }} data-rozie-s-546c469a="">
         
         {!!(!props.grouping.length) && <span className={"rdt-group-drop-hint"} data-rozie-s-546c469a="">{rozieDisplay(L().groupDropHint)}</span>}{props.grouping.map((gk) => <span key={gk} className={clsx("rdt-group-token", { "is-drop-target": dragKind === 'token' && dropKey === gk && draggingId !== gk })} part="group-token" data-group-token="" draggable="true" role="listitem" tabIndex={0} aria-label={rozieAttr(L().groupToken(labelFor(gk), props.grouping.indexOf(gk) + 1, props.grouping.length))} onDragStart={($event) => { onTokenDragStart($event, gk); }} onDragOver={($event) => { onTokenDragOver($event, gk); }} onDragEnd={($event) => { onDragEnd(); }} onKeyDown={($event) => { onTokenKeydown($event, gk); }} data-rozie-s-546c469a="">
-          {rozieDisplay(labelFor(gk))}
-          <button type="button" className={"rdt-group-token-remove"} aria-label={rozieAttr(L().removeGrouping(labelFor(gk)))} onClick={($event) => { removeKey(gk); }} data-rozie-s-546c469a="">×</button>
+          {rozieDisplay(labelFor(gk))} <button type="button" className={"rdt-group-token-remove"} aria-label={rozieAttr(L().removeGrouping(labelFor(gk)))} onClick={($event) => { removeKey(gk); }} data-rozie-s-546c469a="">×</button>
         </span>)}
       </span>
 

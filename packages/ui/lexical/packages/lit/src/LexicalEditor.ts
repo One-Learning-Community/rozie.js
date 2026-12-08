@@ -188,14 +188,7 @@ private __rozieCtxProvider_rozie_lexical_editor = new ContextProvider(this, { co
   }
 
   render() {
-    return html`
-<div class="rozie-lexical" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-f679124a>
-  
-  <div class="rozie-lexical-content" contenteditable=${true} aria-label=${rozieAttr(this.ariaLabel)} data-rozie-ref="rootEl" data-rozie-s-f679124a></div>
-  
-  <slot></slot>
-</div>
-`;
+    return html`<div class="rozie-lexical" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-f679124a><div class="rozie-lexical-content" contenteditable=${true} aria-label=${rozieAttr(this.ariaLabel)} data-rozie-ref="rootEl" data-rozie-s-f679124a></div><slot></slot></div>`;
   }
 
   editor: any = null;

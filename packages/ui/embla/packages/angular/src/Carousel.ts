@@ -41,9 +41,7 @@ interface ThumbCtx {
     <div class="rozie-embla__slide">
               @if ((slideTpl ?? __rozieFillMap()['slide'] ?? templates()?.['slide'])) {
     <ng-container *ngTemplateOutlet="(slideTpl ?? __rozieFillMap()['slide'] ?? templates()?.['slide']); context: { $implicit: { slide: slide, index: i }, slide: slide, index: i }" />
-    } @else {
-    {{ rozieDisplay(slide) }}
-    }
+    } @else {{{ rozieDisplay(slide) }}}
             </div>
     }
             
@@ -69,9 +67,7 @@ interface ThumbCtx {
     <div class="rozie-embla__thumb" [ngClass]="{ 'is-selected': i === selected() }" (click)="selectThumb(i)">
               @if ((thumbTpl ?? __rozieFillMap()['thumb'] ?? templates()?.['thumb'])) {
     <ng-container *ngTemplateOutlet="(thumbTpl ?? __rozieFillMap()['thumb'] ?? templates()?.['thumb']); context: { $implicit: { slide: item, index: i }, slide: item, index: i }" />
-    } @else {
-    {{ rozieDisplay(item) }}
-    }
+    } @else {{{ rozieDisplay(item) }}}
             </div>
     }
           </div>

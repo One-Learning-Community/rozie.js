@@ -116,10 +116,8 @@ interface ReactivePortalHandle {
         @if ((countTpl ?? __rozieFillMap()['count'] ?? templates()?.['count'])) {
     <ng-container *ngTemplateOutlet="(countTpl ?? __rozieFillMap()['count'] ?? templates()?.['count']); context: { $implicit: { characters: count().characters, words: count().words, maxLength: maxLength(), over: maxLength() != null && count().characters > maxLength() }, characters: count().characters, words: count().words, maxLength: maxLength(), over: maxLength() != null && count().characters > maxLength() }" />
     } @else {
-
           <span class="rozie-tiptap-count-value" [ngClass]="{ over: maxLength() != null && count().characters > maxLength() }">{{ rozieDisplay(count().characters) }} / {{ maxLength() }}</span>
-        
-    }
+        }
       </div>
     }</div>
 

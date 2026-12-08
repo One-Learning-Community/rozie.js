@@ -405,21 +405,7 @@ private portals = {
   }
 
   render() {
-    return html`
-<div class="rozie-codemirror" style=${styleMap({ height: this.height + 'px' })} data-rozie-s-34cfda5a>
-  <div class="cm-mount" data-rozie-ref="hostEl" data-rozie-s-34cfda5a></div>
-</div>
-
-<slot name="panel"></slot>
-
-<slot name="topPanel"></slot>
-
-<slot name="tooltip"></slot>
-
-<slot name="gutter"></slot>
-
-<slot name="decoration"></slot>
-`;
+    return html`<div class="rozie-codemirror" style=${styleMap({ height: this.height + 'px' })} data-rozie-s-34cfda5a><div class="cm-mount" data-rozie-ref="hostEl" data-rozie-s-34cfda5a></div></div><slot name="panel"></slot><slot name="topPanel"></slot><slot name="tooltip"></slot><slot name="gutter"></slot><slot name="decoration"></slot>`;
   }
 
   view: any = null;

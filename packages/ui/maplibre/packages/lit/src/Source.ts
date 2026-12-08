@@ -147,9 +147,7 @@ private get sources() { return this.__rozieCtxConsumer_maplibre_sources.value; }
   }
 
   render() {
-    return html`
-<slot></slot>
-`;
+    return html`<slot></slot>`;
   }
 
   // $inject is typed `unknown` (Phase 36 D-4: no rich type synthesis yet), which the

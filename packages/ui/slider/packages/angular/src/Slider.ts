@@ -36,10 +36,8 @@ interface BubbleCtx {
           @if ((markTpl ?? __rozieFillMap()['mark'] ?? templates()?.['mark'])) {
     <ng-container *ngTemplateOutlet="(markTpl ?? __rozieFillMap()['mark'] ?? templates()?.['mark']); context: { $implicit: { value: mark.value, label: mark.label, position: pct(mark.value) }, value: mark.value, label: mark.label, position: pct(mark.value) }" />
     } @else {
-
             <span class="rozie-slider-mark-label">{{ rozieDisplay(mark.label) }}</span>
-          
-    }
+          }
         </div>
     }
       </div>
@@ -49,10 +47,8 @@ interface BubbleCtx {
           @if ((bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble'])) {
     <ng-container *ngTemplateOutlet="(bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble']); context: { $implicit: { value: singleValue() }, value: singleValue() }" />
     } @else {
-
             <span class="rozie-slider-bubble-text">{{ rozieDisplay(display(singleValue())) }}</span>
-          
-    }
+          }
         </div>
       </div>
     }@if (showValue() && range()) {
@@ -61,19 +57,15 @@ interface BubbleCtx {
           @if ((bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble'])) {
     <ng-container *ngTemplateOutlet="(bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble']); context: { $implicit: { value: rangePair()[0] }, value: rangePair()[0] }" />
     } @else {
-
             <span class="rozie-slider-bubble-text">{{ rozieDisplay(display(rangePair()[0])) }}</span>
-          
-    }
+          }
         </div>
         <div class="rozie-slider-bubble" [style]="{ left: 'var(--rozie-slider-fill-end)' }">
           @if ((bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble'])) {
     <ng-container *ngTemplateOutlet="(bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble']); context: { $implicit: { value: rangePair()[1] }, value: rangePair()[1] }" />
     } @else {
-
             <span class="rozie-slider-bubble-text">{{ rozieDisplay(display(rangePair()[1])) }}</span>
-          
-    }
+          }
         </div>
       </div>
     }@if (!range()) {

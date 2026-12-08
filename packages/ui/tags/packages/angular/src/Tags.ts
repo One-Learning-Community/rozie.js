@@ -23,12 +23,10 @@ interface TagCtx {
           @if ((tagTpl ?? __rozieFillMap()['tag'] ?? templates()?.['tag'])) {
     <ng-container *ngTemplateOutlet="(tagTpl ?? __rozieFillMap()['tag'] ?? templates()?.['tag']); context: _tag_ctx_2(t)" />
     } @else {
-
             <span class="rozie-tags-chip__label">{{ rozieDisplay(t) }}</span>
             @if (!readonly()) {
     <button type="button" class="rozie-tags-chip__remove" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(removeLabel(t))" (click)="removeAt(tokens().indexOf(t))">×</button>
-    }
-    }
+    }}
         </li>
     }
       </ul>
