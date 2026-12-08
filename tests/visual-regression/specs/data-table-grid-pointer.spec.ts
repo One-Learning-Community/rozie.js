@@ -626,12 +626,14 @@ for (const target of TARGETS) {
     expect(await clipText(page, 'commit-count')).toBe('0');
   });
 
-  runnerFor(target)(`data-table-grid-pointer [${target}]: B-05 a pointercancel mid-fill writes nothing`, async ({ page }) => {
+  runnerFor(target)(`data-table-grid-pointer [${target}]: B-05 a pointercancel mid-fill writes nothing and puts the range back on the source`, async ({ page }) => {
     await gotoClipGrid(page, target);
     await twoRowRange(page, 0, 1);
     await fillHandleGesture(page, 3, 1, 0, true);
     await page.getByTestId('get-range').click();
-    await expect.poll(async () => clipText(page, 'selrange-readout'), { timeout: 10_000 }).not.toBe('');
+    // Fix round 1: the drag painted rows 0..3; the cancel returns the range to the source rows.
+    await expect.poll(async () => clipText(page, 'selrange-readout'), { timeout: 10_000 }).toBe('0,1-1,1');
+    await expect.poll(async () => rangeCells(page), { timeout: 10_000 }).toBe('0,1 1,1');
     expect((await clipModel(page)).map((r) => r.qty)).toEqual([10, 11, 12, 13, 14]);
     expect(await clipText(page, 'commit-count')).toBe('0');
   });

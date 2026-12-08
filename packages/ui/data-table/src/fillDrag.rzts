@@ -134,6 +134,10 @@ const onFillHandlePointerDown = (e) => {
   // up/left drag copies from the real origin (not the post-drag corner that would flip to a
   // target cell). Captured per-gesture in the closure (no module-let needed).
   const sourceBox = normalizedRange()
+  // Fix round 1: the pre-drag corners, so a cancelled drag can put the selection back. Read here,
+  // in the pointerdown, before any move rewrote them.
+  const preAnchor = $data.rangeAnchor
+  const preFocus = $data.rangeFocus
   // B7: track the LAST cell the drag reached so fillRange computes the extended rectangle from
   // the gesture's fresh endpoint (React's `up` closure can't re-read the grown $data range).
   let lastCell = sourceBox ? { r: sourceBox.r1, c: sourceBox.c1 } : null
@@ -210,7 +214,17 @@ const onFillHandlePointerDown = (e) => {
     // teardownFillDrag clears fillDragging + removes the listeners + cancels any in-flight
     // edge-auto-scroll rAF (CR-04 / T-87-06-02 shared path).
     teardownFillDrag()
-    if (ev && ev.type === 'pointercancel') return
+    if (ev && ev.type === 'pointercancel') {
+      // Fix round 1: the drag painted the range over the cells it reached; nothing was filled, so
+      // put the range back on the source. Left painted, a Delete or Ctrl+X right after acted on
+      // cells nobody chose.
+      const moved = lastCell && sourceBox && (lastCell.r !== sourceBox.r1 || lastCell.c !== sourceBox.c1)
+      if (moved) {
+        if (preAnchor && preFocus) setRangeFocus(preFocus.rowIndex, preFocus.colIndex, preAnchor.rowIndex, preAnchor.colIndex)
+        else setRangeFocus(sourceBox.r1, sourceBox.c1, sourceBox.r0, sourceBox.c0)
+      }
+      return
+    }
     // A plain click on the fill handle (pointerdown+up with NO intervening drag) leaves lastCell
     // at the source box's own origin corner (r1,c1), so fillRange(sourceBox, corner) would
     // recommit the source range onto ITSELF — a no-op write that pollutes undo history and fires
