@@ -31,6 +31,29 @@ export const normalizePinSide = (side: unknown, warn?: (msg: string) => void): P
   return false
 }
 
+// The pins a column-def list declares (`pinned: 'start' | 'end'`, legacy sides reported through
+// `warn`), as `{ start, end }` id lists in declaration order. Read by seedColumnPinning
+// (stateAssembly.rzts) to seed the initial column pinning. S-12: a group def (one carrying
+// `columns`) is walked, not read: pinning is per leaf column, so a leaf's `pinned` inside a
+// group entry counts and a `pinned` on the group entry itself does not.
+export const collectDeclaredPins = (defs: unknown, warn?: (msg: string) => void): ColumnPinningState => {
+  const start: string[] = []
+  const end: string[] = []
+  const walk = (list: unknown): void => {
+    if (!Array.isArray(list)) return
+    for (let i = 0; i < list.length; i++) {
+      const def = list[i]
+      if (!def) continue
+      if (Array.isArray(def.columns)) { walk(def.columns); continue }
+      const side = normalizePinSide(def.pinned, warn)
+      if (side === 'start') start.push(def.id)
+      else if (side === 'end') end.push(def.id)
+    }
+  }
+  walk(defs)
+  return { start, end }
+}
+
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v : [])
 const union = (a: string[], b: string[]): string[] => {
   if (!b.length) return a

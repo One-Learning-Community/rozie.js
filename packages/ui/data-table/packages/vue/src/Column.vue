@@ -1,7 +1,7 @@
 <template>
 
 
-<div class="rozie-data-table-column" style="display:none"></div>
+<div ref="anchorRef" class="rozie-data-table-column" style="display:none"></div>
 
 </template>
 
@@ -12,7 +12,7 @@ import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign
 </script>
 
 <script setup lang="ts">
-import { inject, onBeforeUnmount, onMounted, onUpdated, watch } from 'vue';
+import { inject, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue';
 
 defineOptions({ inheritAttrs: false });
 
@@ -108,6 +108,8 @@ const props = withDefaults(
   { id: '', field: '', header: '', sortable: false, filterable: false, pinned: '', width: '', align: '', minWidth: null, maxWidth: null, disableResize: false, disableHiding: false, disablePinning: false, disableGrouping: false, aggregationFn: null, filterFn: null, sortingFn: null, editable: false, editor: 'text', editorOptions: () => [], validate: null }
 );
 
+const anchorRef = ref<HTMLElement>();
+
 const registry = inject('data-table:columns');
 
 // $inject is typed `unknown` (Phase 36 D-4: no rich type synthesis yet), which the
@@ -127,6 +129,12 @@ let registered = false;
 // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
 // colId() has already moved on by then.
 let lastId: any = null;
+// X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+// every registration. The parent orders <Column> children by where these sit in the document,
+// not by when they registered: registration order is mount order, which is not template order
+// for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+// an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
+let anchorEl: any = null;
 // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
 // consumer render; registering it directly would defeat the registerColumn equivalence guard
 // (a function compares by source, but table-core would hold a stale closure). The spec holds
@@ -190,13 +198,14 @@ const buildSpec = () => {
 
 let _cleanup_0: (() => void) | undefined;
 onMounted(() => {
+  anchorEl = anchorRef.value;
   // register this column's spec. On Lit the injected registry may still be undefined
   // here (REQ-30 async context); the $onUpdate below performs the registration once
   // the value arrives.
   if (reg && !registered) {
     registered = true;
     lastId = colId();
-    reg.registerColumn(lastId, buildSpec());
+    reg.registerColumn(lastId, buildSpec(), anchorEl);
   }
   _cleanup_0 = () => {
     if (reg && lastId != null) reg.unregisterColumn(lastId);
@@ -216,7 +225,7 @@ onUpdated(() => {
   reg = live;
   registered = true;
   lastId = colId();
-  reg.registerColumn(lastId, buildSpec());
+  reg.registerColumn(lastId, buildSpec(), anchorEl);
 });
 
 watch(() => [props.id, props.field, props.header, props.sortable, props.filterable, props.pinned, props.width, props.align, props.minWidth, props.maxWidth, props.disableResize, props.disableHiding, props.disablePinning, props.disableGrouping, props.aggregationFn, props.filterFn, props.sortingFn, props.editable, props.editor, props.editorOptions, props.validate], () => {
@@ -227,7 +236,7 @@ watch(() => [props.id, props.field, props.header, props.sortable, props.filterab
     // A changed id leaves the old registration behind: drop it before registering the new one.
     if (lastId != null && lastId !== nextId) reg.unregisterColumn(lastId);
     lastId = nextId;
-    reg.registerColumn(nextId, buildSpec());
+    reg.registerColumn(nextId, buildSpec(), anchorEl);
   }
 }, { flush: 'post' });
 </script>

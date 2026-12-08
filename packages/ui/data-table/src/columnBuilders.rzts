@@ -1,7 +1,7 @@
 // D-22 (Phase 87 plan 87-01): isSafeKey/wrapAggregationFn moved to the colocated plain-TS
 // module below — pure, sigil-free, no cross-partial host-symbol calls. Re-exported unchanged
 // from this partial's trailing export list (DataTable.rozie imports them from HERE).
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, KNOWN_COLUMN_KEYS, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout } from './helpers/columnDefUtils'
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, KNOWN_COLUMN_KEYS, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition } from './helpers/columnDefUtils'
 import { columnRuleKeys } from './helpers/columnRuleUtils'
 // Build the table-core ColumnDef for ONE config-array entry. A LEAF entry
 // ({ id?, field, header?, … }) maps to an accessor ColumnDef; a GROUP entry
@@ -174,6 +174,15 @@ let columnDefsCacheColRegRef: any = undefined
 // `useRef` on React (verified in the emitted leaf), so this is instance-scoped like
 // columnDefsCache above.
 let columnDefsIndexCache: any = null
+// X-1: each registered <Column>'s own element (see Column.rozie's `anchorEl`), by column id.
+// Written by the registry (DataTable.rozie's registerColumn / unregisterColumn) before it
+// replaces $data.colReg, so the columnDefs() recompute that replacement triggers sees it. Not
+// state: nothing renders from it directly.
+const colAnchors = Object.create(null)
+const noteColumnAnchor = (id, anchor) => {
+  if (anchor) colAnchors[id] = anchor
+  else delete colAnchors[id]
+}
 const columnDefs = () => {
   const cfg = $props.columns || []
   const reg = $data.colReg || {}
@@ -189,7 +198,11 @@ const columnDefs = () => {
     if (!(id in byId)) order.push(id)
     byId[id] = def
   }
-  for (const id in reg) {
+  // X-1: <Column> children in DOCUMENT order, not registration order. A column mounts (and so
+  // registers) late when its r-if turns on after the others, and on Angular any column inside an
+  // @if block registers before the unconditional columns ahead of it. The DOM is the one record
+  // of template order that every target shares. `:columns` config entries still come first.
+  for (const id of orderByDocumentPosition(Object.keys(reg), colAnchors)) {
     if (!isSafeKey(id)) continue
     const spec = reg[id]
     if (!spec) continue
@@ -306,4 +319,4 @@ const tableColumns = () => {
   return withExpander
 }
 
-export { KNOWN_COLUMN_KEYS, isSafeKey, wrapAggregationFn, columnDefs, defIndex, SELECT_COL_ID, EXPANDER_COL_ID, selectionEnabled, tableColumns }
+export { KNOWN_COLUMN_KEYS, isSafeKey, wrapAggregationFn, columnDefs, noteColumnAnchor, defIndex, SELECT_COL_ID, EXPANDER_COL_ID, selectionEnabled, tableColumns }

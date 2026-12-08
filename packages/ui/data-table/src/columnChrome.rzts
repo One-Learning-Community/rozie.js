@@ -248,13 +248,87 @@ const pinStyle = (colId, zIndex = 1) => {
   }
   return ''
 }
+// ── S-13: pinning for a HEADER (a group header covers several leaf columns) ──────────────
+// table-core answers pinning per column, and a group column reports itself pinned when ANY of
+// its leaves is (getIsPinned) with an offset it cannot compute (a group column has no slot in
+// the leaf offsets). So a group <th> over one pinned leaf went sticky at inline-start 0, as
+// wide as the whole group, over the select rail and the scrolling columns. A header is pinned
+// only when every leaf column under it is pinned to the same side; its offset is that of its
+// first leaf (start) or its last leaf (end). headerGroupsForRender() below makes sure a header
+// never straddles a pin boundary, so for every rendered header the answer is all-or-nothing.
+// For a leaf header this is exactly pinStyle(column.id).
+const headerLeafColumns = (header) => {
+  const out = []
+  const walk = (h) => {
+    if (!h) return
+    const subs = h.subHeaders || []
+    if (!subs.length) {
+      if (h.column) out.push(h.column)
+      return
+    }
+    for (const sub of subs) walk(sub)
+  }
+  walk(header)
+  return out
+}
+const headerPinSide = (header) => {
+  if (tick() < 0 || !table) return ''
+  const cols = headerLeafColumns(header)
+  if (!cols.length) return ''
+  let side = ''
+  for (let i = 0; i < cols.length; i++) {
+    const s = cols[i].getIsPinned ? cols[i].getIsPinned() : false
+    if (s !== 'start' && s !== 'end') return ''
+    if (i === 0) side = s
+    else if (s !== side) return ''
+  }
+  return side
+}
+const headerPinStyle = (header, zIndex = 1) => {
+  const side = headerPinSide(header)
+  if (!side) return ''
+  const cols = headerLeafColumns(header)
+  if (side === 'start') {
+    const first = cols[0]
+    const start = first.getStart ? first.getStart('start') : 0
+    return 'position:sticky;inset-inline-start:' + start + 'px;z-index:' + zIndex + ';'
+  }
+  const last = cols[cols.length - 1]
+  const end = last.getAfter ? last.getAfter('end') : 0
+  return 'position:sticky;inset-inline-end:' + end + 'px;z-index:' + zIndex + ';'
+}
+// The header rows to render. table-core's getHeaderGroups() builds ONE header per run of
+// adjacent leaves that share a parent, so a group whose leaves sit on both sides of a pin
+// boundary (a pinned leaf next to an unpinned one) comes back as a single colspan header that
+// cannot be both sticky and scrolling. For a multi-level header with any pinned column, build
+// the rows per pin region (start, center, end — the same regions and order getHeaderGroups()
+// uses for the leaf row) and join them, so such a group gets one header per region, each sized
+// by its own leaves. The row ids stay getHeaderGroups()'s. A single-row header, or one with
+// nothing pinned, is getHeaderGroups() unchanged.
+const headerGroupsForRender = () => {
+  if (!table) return []
+  const all = table.getHeaderGroups()
+  if (all.length < 2 || !table.getIsSomeColumnsPinned || !table.getIsSomeColumnsPinned()) return all.slice()
+  const startGroups = table.getStartHeaderGroups()
+  const centerGroups = table.getCenterHeaderGroups()
+  const endGroups = table.getEndHeaderGroups()
+  const out = []
+  for (let i = 0; i < all.length; i++) {
+    const s = startGroups[i] ? startGroups[i].headers : []
+    const c = centerGroups[i] ? centerGroups[i].headers : []
+    const e = endGroups[i] ? endGroups[i].headers : []
+    out.push({ id: all[i].id, depth: all[i].depth, headers: [...s, ...c, ...e] })
+  }
+  return out
+}
+
 // Combined inline style for a <th> (width + pin). Plain string concat — uniform on all 6, no
 // bound-object trap. zIndex=2 (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
 // floating content — always stacks above the pinned filter-row cell for the same column
 // (zIndex=1, its own default). Takes the HEADER object (not a bare colId) so headerWidth() can
-// read header.getSize() — the group-aware size (see headerWidth's own comment). pinStyle still
-// keys off the plain column id (pinning is a leaf-column-only concern; a grouped header never
-// pins as a unit in this codebase's model).
+// read header.getSize() — the group-aware size (see headerWidth's own comment). The sticky part
+// comes from headerPinStyle (S-13), which reads the leaves under the header, not the header's
+// column: a group column reports itself pinned when any one leaf is.
 // A-03: `widthPx` is the in-window leaf-width sum windowedHeadersFor() computed alongside the
 // clamped colspan. When it is present it WINS over headerWidth(), which reports
 // Header.getSize() — every descendant leaf, in-window or not — and so over-declares a straddling
@@ -267,9 +341,9 @@ const thStyle = (header, widthPx = null) => {
   let s = ''
   const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : headerWidth(header)
   if (w) s += 'width:' + w + ';'
-  s += pinStyle(header && header.column ? header.column.id : null, 2)
+  s += headerPinStyle(header, 2)
   s += alignStyle(header && header.column ? header.column.id : null)
   return s
 }
 
-export { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, alignStyle, thStyle }
+export { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, alignStyle, thStyle, headerPinSide, headerGroupsForRender }

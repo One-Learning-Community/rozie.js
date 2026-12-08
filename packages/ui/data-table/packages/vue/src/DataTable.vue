@@ -30,8 +30,9 @@
   <thead class="rdt-thead" role="rowgroup">
     <tr v-for="(hg, hgLevel) in headerGroups" :key="hg.id" class="rdt-tr" role="row" :aria-rowindex="hgLevel + 1">
       
-      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th><th v-for="wh in windowedHeadersFor(hg, hgLevel)" :key="wh.header.id" :class="['rdt-th', { 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': columnPinSide(wh.header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }]" role="columnheader" :data-col="wh.header.column.id" data-grid-cell="" data-row="__header" :data-header-level="hgLevel" :colspan="(wh.span > 1 ? wh.span : undefined) ?? undefined" :data-col-index="headerColIndexOf(hg, wh.header)" :aria-colindex="headerLeafStart(hg, wh.header) + 1" :tabindex="(cellTabindex('__header', headerColIndexOf(hg, wh.header), hgLevel)) ?? undefined" :aria-sort="ariaSortFor(wh.header.column.id)" :style="thStyle(wh.header, wh.width)">
-        <span v-if="isSelectColumn(wh.header.column.id)" style="display:contents">
+      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th><th v-for="wh in windowedHeadersFor(hg, hgLevel)" :key="wh.header.id" :class="['rdt-th', { 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': headerPinSide(wh.header) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }]" role="columnheader" :data-col="wh.header.column.id" data-grid-cell="" data-row="__header" :data-header-level="hgLevel" :colspan="(wh.span > 1 ? wh.span : undefined) ?? undefined" :data-col-index="headerColIndexOf(hg, wh.header)" :aria-colindex="headerLeafStart(hg, wh.header) + 1" :tabindex="(cellTabindex('__header', headerColIndexOf(hg, wh.header), hgLevel)) ?? undefined" :aria-sort="wh.header.isPlaceholder ? undefined : ariaSortFor(wh.header.column.id)" :style="thStyle(wh.header, wh.width)">
+        
+        <span v-if="wh.header.isPlaceholder" style="display:contents"></span><span v-else-if="isSelectColumn(wh.header.column.id)" style="display:contents">
           <slot name="selectAll" :checked="isAllRowsSelected()" :indeterminate="isSomeRowsSelected()" :toggle="onToggleAllRows">
             <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" :aria-label="(labelsFor().selectAllRows) ?? undefined" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" /></slot>
         </span><span v-else-if="isExpanderColumn(wh.header.column.id)" style="display:contents"></span><span v-else style="display:contents">
@@ -134,10 +135,11 @@
 </div><table v-else :class="['rozie-data-table', { 'rdt-sticky': props.stickyHeader, 'rdt-column-lines': props.columnLines }]" :role="tableRole()" :aria-rowcount="(gridAriaRowCount()) ?? undefined" :aria-colcount="(gridAriaColCount()) ?? undefined" :aria-busy="(props.loading ? 'true' : undefined) ?? undefined" @keydown="onGridKeyDown($event)" @focusin="syncActiveFromEvent($event)" @focusout="onGridFocusOut($event)" @mousedown="onGridMouseDown($event)" @dblclick="onGridDblClick($event)" @click="onGridClick($event)">
   <thead class="rdt-thead" role="rowgroup">
     <tr v-for="(hg, hgLevel) in headerGroups" :key="hg.id" class="rdt-tr" role="row" :aria-rowindex="hgLevel + 1">
-      <th v-for="header in hg.headers" :key="header.id" :class="['rdt-th', { 'rdt-select-th': isSelectColumn(header.column.id), 'rdt-expander-th': isExpanderColumn(header.column.id), 'rdt-pinned': columnPinSide(header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, header), hgLevel) }]" role="columnheader" :data-col="header.column.id" data-grid-cell="" data-row="__header" :data-header-level="hgLevel" :colspan="(header.colSpan > 1 ? header.colSpan : undefined) ?? undefined" :data-col-index="headerColIndexOf(hg, header)" :aria-colindex="headerLeafStart(hg, header) + 1" :tabindex="(cellTabindex('__header', headerColIndexOf(hg, header), hgLevel)) ?? undefined" :aria-sort="ariaSortFor(header.column.id)" :style="thStyle(header)">
+      <th v-for="header in hg.headers" :key="header.id" :class="['rdt-th', { 'rdt-select-th': isSelectColumn(header.column.id), 'rdt-expander-th': isExpanderColumn(header.column.id), 'rdt-pinned': headerPinSide(header) !== '', 'rdt-th-resizing': columnIsResizing(header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, header), hgLevel) }]" role="columnheader" :data-col="header.column.id" data-grid-cell="" data-row="__header" :data-header-level="hgLevel" :colspan="(header.colSpan > 1 ? header.colSpan : undefined) ?? undefined" :data-col-index="headerColIndexOf(hg, header)" :aria-colindex="headerLeafStart(hg, header) + 1" :tabindex="(cellTabindex('__header', headerColIndexOf(hg, header), hgLevel)) ?? undefined" :aria-sort="header.isPlaceholder ? undefined : ariaSortFor(header.column.id)" :style="thStyle(header)">
         
         
-        <span v-if="isSelectColumn(header.column.id)" style="display:contents">
+        
+        <span v-if="header.isPlaceholder" style="display:contents"></span><span v-else-if="isSelectColumn(header.column.id)" style="display:contents">
           <slot name="selectAll" :checked="isAllRowsSelected()" :indeterminate="isSomeRowsSelected()" :toggle="onToggleAllRows">
             
             <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" :aria-label="(labelsFor().selectAllRows) ?? undefined" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" /></slot>
@@ -468,8 +470,8 @@ import Popover from '@rozie-ui/popover-vue';
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, onUpdated, provide, ref, watch } from 'vue';
 
 import { createLabelsResolver } from './helpers/labels';
-import { makePinLegacyWarner, normalizePinningState, normalizePinSide } from './helpers/pinSide';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
@@ -1248,14 +1250,10 @@ const seedColumnPinning = (): void => {
   }
   const defs = columnDefs();
   if (!defs.length) return;
-  const start: string[] = [];
-  const end: string[] = [];
-  for (let i = 0; i < defs.length; i++) {
-    const def = defs[i];
-    if (!def) continue;
-    const side = normalizePinSide(def.pinned, pinLegacyWarn);
-    if (side === 'start') start.push(def.id);else if (side === 'end') end.push(def.id);
-  }
+  // Walks group defs too (S-12): a leaf's `pinned` inside a group entry is a declared pin.
+  const declared = collectDeclaredPins(defs, pinLegacyWarn);
+  const start: string[] = declared.start;
+  const end: string[] = declared.end;
   // Invariant 1: no declared pins in the column set we can currently SEE is not evidence there
   // are none — on Lit the set is still filling in. Leave the latch down and try again on the
   // next re-feed; the only exits are "seeded" (below) and "consumer already pinned" (above).
@@ -1500,6 +1498,14 @@ let columnDefsCacheColRegRef: any = undefined;
 // `useRef` on React (verified in the emitted leaf), so this is instance-scoped like
 // columnDefsCache above.
 let columnDefsIndexCache: any = null;
+// X-1: each registered <Column>'s own element (see Column.rozie's `anchorEl`), by column id.
+// Written by the registry (DataTable.rozie's registerColumn / unregisterColumn) before it
+// replaces $data.colReg, so the columnDefs() recompute that replacement triggers sees it. Not
+// state: nothing renders from it directly.
+const colAnchors = Object.create(null);
+const noteColumnAnchor = (id: any, anchor: any) => {
+  if (anchor) colAnchors[id] = anchor;else delete colAnchors[id];
+};
 const columnDefs = () => {
   const cfg = props.columns || [];
   const reg = colReg.value || {};
@@ -1515,7 +1521,11 @@ const columnDefs = () => {
     if (!(id in byId)) order.push(id);
     byId[id] = def;
   }
-  for (const id in reg) {
+  // X-1: <Column> children in DOCUMENT order, not registration order. A column mounts (and so
+  // registers) late when its r-if turns on after the others, and on Angular any column inside an
+  // @if block registers before the unconditional columns ahead of it. The DOM is the one record
+  // of template order that every target shares. `:columns` config entries still come first.
+  for (const id of orderByDocumentPosition(Object.keys(reg), colAnchors) as any) {
     if (!isSafeKey(id)) continue;
     const spec = reg[id];
     if (!spec) continue;
@@ -3781,13 +3791,89 @@ const pinStyle = (colId: any, zIndex = 1) => {
   }
   return '';
 };
+// ── S-13: pinning for a HEADER (a group header covers several leaf columns) ──────────────
+// table-core answers pinning per column, and a group column reports itself pinned when ANY of
+// its leaves is (getIsPinned) with an offset it cannot compute (a group column has no slot in
+// the leaf offsets). So a group <th> over one pinned leaf went sticky at inline-start 0, as
+// wide as the whole group, over the select rail and the scrolling columns. A header is pinned
+// only when every leaf column under it is pinned to the same side; its offset is that of its
+// first leaf (start) or its last leaf (end). headerGroupsForRender() below makes sure a header
+// never straddles a pin boundary, so for every rendered header the answer is all-or-nothing.
+// For a leaf header this is exactly pinStyle(column.id).
+const headerLeafColumns = (header: any) => {
+  const out = [];
+  const walk = (h: any) => {
+    if (!h) return;
+    const subs = h.subHeaders || [];
+    if (!subs.length) {
+      if (h.column) out.push(h.column);
+      return;
+    }
+    for (const sub of subs as any) walk(sub);
+  };
+  walk(header);
+  return out;
+};
+const headerPinSide = (header: any) => {
+  if (tick() < 0 || !table) return '';
+  const cols = headerLeafColumns(header);
+  if (!cols.length) return '';
+  let side = '';
+  for (let i = 0; i < cols.length; i++) {
+    const s = cols[i].getIsPinned ? cols[i].getIsPinned() : false;
+    if (s !== 'start' && s !== 'end') return '';
+    if (i === 0) side = s;else if (s !== side) return '';
+  }
+  return side;
+};
+const headerPinStyle = (header: any, zIndex = 1) => {
+  const side = headerPinSide(header);
+  if (!side) return '';
+  const cols = headerLeafColumns(header);
+  if (side === 'start') {
+    const first = cols[0];
+    const start = first.getStart ? first.getStart('start') : 0;
+    return 'position:sticky;inset-inline-start:' + start + 'px;z-index:' + zIndex + ';';
+  }
+  const last = cols[cols.length - 1];
+  const end = last.getAfter ? last.getAfter('end') : 0;
+  return 'position:sticky;inset-inline-end:' + end + 'px;z-index:' + zIndex + ';';
+};
+// The header rows to render. table-core's getHeaderGroups() builds ONE header per run of
+// adjacent leaves that share a parent, so a group whose leaves sit on both sides of a pin
+// boundary (a pinned leaf next to an unpinned one) comes back as a single colspan header that
+// cannot be both sticky and scrolling. For a multi-level header with any pinned column, build
+// the rows per pin region (start, center, end — the same regions and order getHeaderGroups()
+// uses for the leaf row) and join them, so such a group gets one header per region, each sized
+// by its own leaves. The row ids stay getHeaderGroups()'s. A single-row header, or one with
+// nothing pinned, is getHeaderGroups() unchanged.
+const headerGroupsForRender = () => {
+  if (!table) return [];
+  const all = table.getHeaderGroups();
+  if (all.length < 2 || !table.getIsSomeColumnsPinned || !table.getIsSomeColumnsPinned()) return all.slice();
+  const startGroups = table.getStartHeaderGroups();
+  const centerGroups = table.getCenterHeaderGroups();
+  const endGroups = table.getEndHeaderGroups();
+  const out = [];
+  for (let i = 0; i < all.length; i++) {
+    const s = startGroups[i] ? startGroups[i].headers : [];
+    const c = centerGroups[i] ? centerGroups[i].headers : [];
+    const e = endGroups[i] ? endGroups[i].headers : [];
+    out.push({
+      id: all[i].id,
+      depth: all[i].depth,
+      headers: [...s, ...c, ...e]
+    });
+  }
+  return out;
+};
 // Combined inline style for a <th> (width + pin). Plain string concat — uniform on all 6, no
 // bound-object trap. zIndex=2 (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
 // floating content — always stacks above the pinned filter-row cell for the same column
 // (zIndex=1, its own default). Takes the HEADER object (not a bare colId) so headerWidth() can
-// read header.getSize() — the group-aware size (see headerWidth's own comment). pinStyle still
-// keys off the plain column id (pinning is a leaf-column-only concern; a grouped header never
-// pins as a unit in this codebase's model).
+// read header.getSize() — the group-aware size (see headerWidth's own comment). The sticky part
+// comes from headerPinStyle (S-13), which reads the leaves under the header, not the header's
+// column: a group column reports itself pinned when any one leaf is.
 // A-03: `widthPx` is the in-window leaf-width sum windowedHeadersFor() computed alongside the
 // clamped colspan. When it is present it WINS over headerWidth(), which reports
 // Header.getSize() — every descendant leaf, in-window or not — and so over-declares a straddling
@@ -3800,7 +3886,7 @@ const thStyle = (header: any, widthPx = null) => {
   let s = '';
   const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : headerWidth(header);
   if (w) s += 'width:' + w + ';';
-  s += pinStyle(header && header.column ? header.column.id : null, 2);
+  s += headerPinStyle(header, 2);
   s += alignStyle(header && header.column ? header.column.id : null);
   return s;
 };
@@ -8911,10 +8997,13 @@ const getFacetedMinMaxValues = (columnId: any) => {
 };
 
 provide('data-table:columns', {
-  registerColumn: (id: any, spec: any) => {
+  registerColumn: (id: any, spec: any, anchor: any) => {
     if (id == null) return;
     const key = String(id);
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+    // X-1: where this <Column> sits in the document; columnDefs() orders the registered columns
+    // by it. Recorded BEFORE the equivalence skip: a column can move without its spec changing.
+    noteColumnAnchor(key, anchor);
     // C-09: skip the state write when the incoming spec is EQUIVALENT to the stored one.
     // `<Column>`'s re-register watch keys on reference-typed props whose documented wiring is
     // an inline literal — a fresh identity every consumer render — so without this guard every
@@ -8932,6 +9021,9 @@ provide('data-table:columns', {
   },
   unregisterColumn: (id: any) => {
     if (id == null) return;
+    // Before the copy: the React emitter lowers exactly `copy; delete; assign` to a functional
+    // setState updater (two <Column>s leaving in one commit must not clobber each other).
+    noteColumnAnchor(String(id), null);
     const r = {
       ...colReg.value
     };
@@ -9088,7 +9180,9 @@ onMounted(() => {
     // windowSource(): the FULL pre-pagination model when virtual (windowing replaces client
     // pagination, req-9), else the normal paginated row model (non-virtual path byte-unchanged).
     const nextRows = windowSource().slice();
-    const nextGroups = table.getHeaderGroups().slice();
+    // headerGroupsForRender(): getHeaderGroups(), split per pin region when a multi-level
+    // header has pinned columns (S-13 — see its comment in columnChrome.rzts).
+    const nextGroups = headerGroupsForRender();
     rows.value = nextRows;
     headerGroups.value = nextGroups;
     rowModelVer.value = rowModelVer.value + 1;

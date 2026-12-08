@@ -1278,7 +1278,7 @@ import { labelsFor } from './labels.rzts'
 
 import { pinLegacyWarn, normalizePinSide, groupingActiveDefault, seedColumnPinning, currentState, currentData } from './stateAssembly.rzts'
 
-import { isSafeKey, wrapAggregationFn, columnDefs, defIndex, SELECT_COL_ID, EXPANDER_COL_ID, selectionEnabled, tableColumns } from './columnBuilders.rzts'
+import { isSafeKey, wrapAggregationFn, columnDefs, noteColumnAnchor, defIndex, SELECT_COL_ID, EXPANDER_COL_ID, selectionEnabled, tableColumns } from './columnBuilders.rzts'
 
 import { writeSorting, applyUpdater, writeExpanded, writeGrouping, writeGlobalFilter, writeColumnFilters, writePagination, writeRowSelection, writeColumnVisibility, writeColumnSizing, writeColumnOrder, writeColumnPinning, writeData, columnFilterValue, setColumnFilter } from './writeFunnels.rzts'
 
@@ -1545,7 +1545,9 @@ $onMount(() => {
     // windowSource(): the FULL pre-pagination model when virtual (windowing replaces client
     // pagination, req-9), else the normal paginated row model (non-virtual path byte-unchanged).
     const nextRows = windowSource().slice()
-    const nextGroups = table.getHeaderGroups().slice()
+    // headerGroupsForRender(): getHeaderGroups(), split per pin region when a multi-level
+    // header has pinned columns (S-13 — see its comment in columnChrome.rzts).
+    const nextGroups = headerGroupsForRender()
     $data.rows = nextRows
     $data.headerGroups = nextGroups
     $data.rowModelVer = $data.rowModelVer + 1
@@ -2149,7 +2151,7 @@ const onHeaderSort = (colId, evt) => {
 // aria-sort never flips, the pin position never sticks. Touching rowModelVer puts each
 // helper in the reactive scope. The chrome helpers prefix `tick()` in their guard.
 const tick = () => $data.rowModelVer
-import { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, alignStyle, thStyle } from './columnChrome.rzts'
+import { ariaSortFor, sortIndicator, defFor, visibleCellsFor, editMetaOf, columnEditable, editorTypeOf, editorOptionsOf, columnIsFilterable, headerLabel, headerWidth, onResizeStart, findHeader, columnIsResizing, columnIsVisible, onToggleVisibility, allLeafColumns, columnCanResize, columnCanHide, columnCanPin, hideableLeafColumns, columnHasMenu, columnPinSide, onPinColumn, pinStyle, alignStyle, thStyle, headerPinSide, headerGroupsForRender } from './columnChrome.rzts'
 
 import { rowClassFor, onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn } from './filterPaginationRowChrome.rzts'
 // `indeterminate` is a DOM PROPERTY, not an HTML attribute — a `:indeterminate="…"`
@@ -2180,10 +2182,13 @@ import { columnSpecsEquivalent, ruleSignature, ruleParts, ruleSwapIsViewChange }
 
 // The registry API handed to <Column> children (whole-object-replace — T-48-PP guard).
 $provide('data-table:columns', {
-  registerColumn: (id, spec) => {
+  registerColumn: (id, spec, anchor) => {
     if (id == null) return
     const key = String(id)
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') return
+    // X-1: where this <Column> sits in the document; columnDefs() orders the registered columns
+    // by it. Recorded BEFORE the equivalence skip: a column can move without its spec changing.
+    noteColumnAnchor(key, anchor)
     // C-09: skip the state write when the incoming spec is EQUIVALENT to the stored one.
     // `<Column>`'s re-register watch keys on reference-typed props whose documented wiring is
     // an inline literal — a fresh identity every consumer render — so without this guard every
@@ -2198,6 +2203,9 @@ $provide('data-table:columns', {
   },
   unregisterColumn: (id) => {
     if (id == null) return
+    // Before the copy: the React emitter lowers exactly `copy; delete; assign` to a functional
+    // setState updater (two <Column>s leaving in one commit must not clobber each other).
+    noteColumnAnchor(String(id), null)
     const r = { ...$data.colReg }
     delete r[String(id)]
     $data.colReg = r
@@ -2771,11 +2779,16 @@ $expose({
         :data-col-index="headerColIndexOf(hg, wh.header)"
         :aria-colindex="headerLeafStart(hg, wh.header) + 1"
         :tabindex="cellTabindex('__header', headerColIndexOf(hg, wh.header), hgLevel)"
-        :class="{ 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': columnPinSide(wh.header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }"
-        :aria-sort="ariaSortFor(wh.header.column.id)"
+        :class="{ 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': headerPinSide(wh.header) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }"
+        :aria-sort="wh.header.isPlaceholder ? null : ariaSortFor(wh.header.column.id)"
         :style="thStyle(wh.header, wh.width)"
       >
-        <span style="display:contents" r-if="isSelectColumn(wh.header.column.id)">
+        <!-- S-3: a PLACEHOLDER header (the cell above an ungrouped column, or above the select /
+             expander rail, in a multi-level header) is an empty cell. It keeps its colspan and
+             sticky style, but renders no label, sort, menu, resize handle or select-all: those
+             belong to the column's real header in the row below. -->
+        <span style="display:contents" r-if="wh.header.isPlaceholder"></span>
+        <span style="display:contents" r-else-if="isSelectColumn(wh.header.column.id)">
           <slot
             name="selectAll"
             :checked="isAllRowsSelected()"
@@ -3396,8 +3409,8 @@ $expose({
         :data-col-index="headerColIndexOf(hg, header)"
         :aria-colindex="headerLeafStart(hg, header) + 1"
         :tabindex="cellTabindex('__header', headerColIndexOf(hg, header), hgLevel)"
-        :class="{ 'rdt-select-th': isSelectColumn(header.column.id), 'rdt-expander-th': isExpanderColumn(header.column.id), 'rdt-pinned': columnPinSide(header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, header), hgLevel) }"
-        :aria-sort="ariaSortFor(header.column.id)"
+        :class="{ 'rdt-select-th': isSelectColumn(header.column.id), 'rdt-expander-th': isExpanderColumn(header.column.id), 'rdt-pinned': headerPinSide(header) !== '', 'rdt-th-resizing': columnIsResizing(header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, header), hgLevel) }"
+        :aria-sort="header.isPlaceholder ? null : ariaSortFor(header.column.id)"
         :style="thStyle(header)"
       >
         <!-- auto-injected select-all header (D-04) — slot-overridable via #selectAll;
@@ -3411,7 +3424,12 @@ $expose({
              children land in the .content DocumentFragment → never displayed → empty
              headers). A real element with r-if/r-else lowers cleanly on all six;
              display:contents keeps it layout-transparent. -->
-        <span style="display:contents" r-if="isSelectColumn(header.column.id)">
+        <!-- S-3: a PLACEHOLDER header (the cell above an ungrouped column, or above the select /
+             expander rail, in a multi-level header) is an empty cell. It keeps its colspan and
+             sticky style, but renders no label, sort, menu, resize handle or select-all: those
+             belong to the column's real header in the row below. -->
+        <span style="display:contents" r-if="header.isPlaceholder"></span>
+        <span style="display:contents" r-else-if="isSelectColumn(header.column.id)">
           <slot
             name="selectAll"
             :checked="isAllRowsSelected()"

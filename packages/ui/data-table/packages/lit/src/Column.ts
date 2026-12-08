@@ -1,5 +1,5 @@
 import { LitElement, css, html } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, query } from 'lit/decorators.js';
 import { SignalWatcher } from '@lit-labs/preact-signals';
 import { rozieNumberOrStringAttr } from '@rozie/runtime-lit';
 import { ContextConsumer, createContext } from '@lit/context';
@@ -102,6 +102,7 @@ export default class Column extends SignalWatcher(LitElement) {
    * Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.
    */
   @property({ type: Function }) validate: DataTableValidate | null = null;
+  @query('[data-rozie-ref="anchor"]') private _refAnchor!: HTMLElement;
 private __rozieFirstUpdateDone = false;
 private __rozieCtxConsumer_data_table_columns = new ContextConsumer(this, { context: __rozieCtx_data_table_columns, subscribe: true });
 private get registry() { return this.__rozieCtxConsumer_data_table_columns.value; }
@@ -132,13 +133,14 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
       this.lastId = null;
     }));
 
+    this.anchorEl = this._refAnchor;
     // register this column's spec. On Lit the injected registry may still be undefined
     // here (REQ-30 async context); the $onUpdate below performs the registration once
     // the value arrives.
     if (this.reg && !this.registered) {
       this.registered = true;
       this.lastId = this.colId();
-      this.reg.registerColumn(this.lastId, this.buildSpec());
+      this.reg.registerColumn(this.lastId, this.buildSpec(), this.anchorEl);
     }
   }
 
@@ -151,7 +153,7 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
         // A changed id leaves the old registration behind: drop it before registering the new one.
         if (this.lastId != null && this.lastId !== nextId) this.reg.unregisterColumn(this.lastId);
         this.lastId = nextId;
-        this.reg.registerColumn(nextId, this.buildSpec());
+        this.reg.registerColumn(nextId, this.buildSpec(), this.anchorEl);
       }
     })(); }
     this.__rozieFirstUpdateDone = true;
@@ -163,7 +165,7 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
       this.reg = live;
       this.registered = true;
       this.lastId = this.colId();
-      this.reg.registerColumn(this.lastId, this.buildSpec());
+      this.reg.registerColumn(this.lastId, this.buildSpec(), this.anchorEl);
     })();
   }
 
@@ -178,10 +180,7 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
   }
 
   render() {
-    return html`
-
-<div class="rozie-data-table-column" style="display:none" data-rozie-s-289f2d72></div>
-`;
+    return html`<div class="rozie-data-table-column" style="display:none" data-rozie-ref="anchor" data-rozie-s-289f2d72></div>`;
   }
 
   // $inject is typed `unknown` (Phase 36 D-4: no rich type synthesis yet), which the
@@ -202,6 +201,13 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
   // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
   // colId() has already moved on by then.
   lastId: any = null;
+
+  // X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+  // every registration. The parent orders <Column> children by where these sit in the document,
+  // not by when they registered: registration order is mount order, which is not template order
+  // for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+  // an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
+  anchorEl: any = null;
 
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard

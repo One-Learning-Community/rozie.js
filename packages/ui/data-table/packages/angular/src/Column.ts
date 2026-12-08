@@ -1,4 +1,4 @@
-import { Component, DestroyRef, NgZone, ViewEncapsulation, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, ViewEncapsulation, effect, inject, input, untracked, viewChild } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
 // The public column types, shared with DataTable (which re-exports them). Imported, not
@@ -11,7 +11,7 @@ import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign
   template: `
 
 
-    <div class="rozie-data-table-column" style="display:none"></div>
+    <div #anchor class="rozie-data-table-column" style="display:none"></div>
 
   `,
   styles: [`
@@ -106,6 +106,7 @@ export class Column {
    * Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.
    */
   validate: import('@angular/core').InputSignal<DataTableValidate | null> = input<DataTableValidate | null>(null);
+  anchor = viewChild<ElementRef<HTMLDivElement>>('anchor');
   registry = inject(rozieToken('data-table:columns'));
   private __rozieDestroyRef = inject(DestroyRef);
   private __rozieWatchInitial_0 = true;
@@ -120,20 +121,24 @@ export class Column {
         // A changed id leaves the old registration behind: drop it before registering the new one.
         if (this.lastId != null && this.lastId !== nextId) this.reg.unregisterColumn(this.lastId);
         this.lastId = nextId;
-        this.reg.registerColumn(nextId, this.buildSpec());
+        this.reg.registerColumn(nextId, this.buildSpec(), this.anchorEl);
       }
     })()); }); });
   }
 
   ngAfterViewInit() {
     this.__rozieNgZone.runOutsideAngular(() => {
+      this.anchorEl = this.anchor()?.nativeElement;
+      // register this column's spec. On Lit the injected registry may still be undefined
+      // here (REQ-30 async context); the $onUpdate below performs the registration once
+      // the value arrives.
       // register this column's spec. On Lit the injected registry may still be undefined
       // here (REQ-30 async context); the $onUpdate below performs the registration once
       // the value arrives.
       if (this.reg && !this.registered) {
         this.registered = true;
         this.lastId = this.colId();
-        this.reg.registerColumn(this.lastId, this.buildSpec());
+        this.reg.registerColumn(this.lastId, this.buildSpec(), this.anchorEl);
       }
       this.__rozieDestroyRef.onDestroy(() => {
         if (this.reg && this.lastId != null) this.reg.unregisterColumn(this.lastId);
@@ -155,7 +160,7 @@ export class Column {
       this.reg = live;
       this.registered = true;
       this.lastId = this.colId();
-      this.reg.registerColumn(this.lastId, this.buildSpec());
+      this.reg.registerColumn(this.lastId, this.buildSpec(), this.anchorEl);
     })();
   }
 
@@ -175,6 +180,12 @@ export class Column {
   // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
   // colId() has already moved on by then.
   lastId: any = null;
+  // X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+  // every registration. The parent orders <Column> children by where these sit in the document,
+  // not by when they registered: registration order is mount order, which is not template order
+  // for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+  // an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
+  anchorEl: any = null;
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
   // (a function compares by source, but table-core would hold a stale closure). The spec holds

@@ -15,6 +15,12 @@
   getHeaderGroups() therefore yields TWO header-row levels: the parent row
   [Identity(colSpan 2), Metrics(colSpan 2)] and the leaf row [Name, City, Qty, Cost].
 
+  A SECOND table (data-testid="mixed-table", data-table 0.10 patch S-3 / S-12 / S-13) mixes an
+  UNGROUPED column (Name) with a group, turns multi-row selection on, and pins a leaf INSIDE a
+  group (Geo → City, `pinned: 'start'`). Its header therefore has placeholder headers (above
+  Name and above the select rail) and a group that straddles the pin boundary (City pinned,
+  Qty not). The first table is unchanged, so the B12 navigation spec keeps its geometry.
+
   No loop var / slot named row/cell/header (the Svelte mount-throw discipline). The
   grouped columns are declared via the `:columns` config-array grouped-header form
   (an entry carrying a `columns` array → a table-core group column).
@@ -55,6 +61,24 @@
       ],
     },
   ],
+  // The mixed table's columns: an ungrouped leaf beside two groups, one group holding a
+  // start-pinned leaf next to an unpinned one. Fixed widths keep the geometry checks exact.
+  mixedCols: [
+    { field: 'name', header: 'Name', sortable: true, width: 120 },
+    {
+      id: 'geo',
+      header: 'Geo',
+      columns: [
+        { field: 'city', header: 'City', pinned: 'start', width: 110 },
+        { field: 'qty', header: 'Qty', width: 90 },
+      ],
+    },
+    {
+      id: 'money',
+      header: 'Money',
+      columns: [{ field: 'cost', header: 'Cost', width: 90 }],
+    },
+  ],
   // Last active-cell-change "r,c" readout.
   activeReadout: '',
 }
@@ -87,6 +111,14 @@ const onActiveCellChange = (payload: { rowIndex: number; colIndex: number }): vo
         <span data-testid="cell-display">{{ value }}</span>
       </template>
     </DataTable>
+  </div>
+
+  <div data-testid="mixed-table">
+    <DataTable
+      :data="$data.rows"
+      :columns="$data.mixedCols"
+      selectionMode="multiple"
+    />
   </div>
 </div>
 </template>

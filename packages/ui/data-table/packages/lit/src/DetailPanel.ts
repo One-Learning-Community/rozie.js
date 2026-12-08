@@ -31,15 +31,7 @@ export default class DetailPanel extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<dl class="rdt-detail-panel" data-rozie-s-8f65bdaa>
-  
-  ${repeat<any>(this.entries(), (pair, _idx) => pair.key, (pair, _idx) => html`<div class="rdt-detail-entry" data-rozie-s-8f65bdaa>
-    <dt class="rdt-detail-key" data-rozie-s-8f65bdaa>${rozieDisplay(pair.key)}</dt>
-    <dd class="rdt-detail-value" data-rozie-s-8f65bdaa>${rozieDisplay(pair.value)}</dd>
-  </div>`)}
-</dl>
-`;
+    return html`<dl class="rdt-detail-panel" data-rozie-s-8f65bdaa>${repeat<any>(this.entries(), (pair, _idx) => pair.key, (pair, _idx) => html`<div class="rdt-detail-entry" data-rozie-s-8f65bdaa><dt class="rdt-detail-key" data-rozie-s-8f65bdaa>${rozieDisplay(pair.key)}</dt><dd class="rdt-detail-value" data-rozie-s-8f65bdaa>${rozieDisplay(pair.value)}</dd></div>`)}</dl>`;
   }
 
   // Plain setup-once helper (NOT $computed — a $computed can't be aliased; the

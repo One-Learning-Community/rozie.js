@@ -1,4 +1,4 @@
-import { makePinLegacyWarner, normalizePinningState, normalizePinSide } from './helpers/pinSide'
+import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide'
 
 // Pre-1.0 physical pin input (`pinned="left"`, `pinColumn(id, 'right')`, a bound
 // `{ left, right }` columnPinning) is mapped to the logical start/end and reported through this
@@ -104,15 +104,10 @@ const seedColumnPinning = (): void => {
   if (pinnedAlready) { pinSeedApplied = true; return }
   const defs = columnDefs()
   if (!defs.length) return
-  const start: string[] = []
-  const end: string[] = []
-  for (let i = 0; i < defs.length; i++) {
-    const def = defs[i]
-    if (!def) continue
-    const side = normalizePinSide(def.pinned, pinLegacyWarn)
-    if (side === 'start') start.push(def.id)
-    else if (side === 'end') end.push(def.id)
-  }
+  // Walks group defs too (S-12): a leaf's `pinned` inside a group entry is a declared pin.
+  const declared = collectDeclaredPins(defs, pinLegacyWarn)
+  const start: string[] = declared.start
+  const end: string[] = declared.end
   // Invariant 1: no declared pins in the column set we can currently SEE is not evidence there
   // are none — on Lit the set is still filling in. Leave the latch down and try again on the
   // next re-feed; the only exits are "seeded" (below) and "consumer already pinned" (above).

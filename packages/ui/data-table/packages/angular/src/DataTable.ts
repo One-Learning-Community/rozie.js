@@ -5,8 +5,8 @@ import { RozieSlot, rozieAttr as __rozieAttr, rozieClass as __rozieClass, rozieD
 import { Popover } from '@rozie-ui/popover-angular';
 
 import { createLabelsResolver } from './helpers/labels';
-import { makePinLegacyWarner, normalizePinningState, normalizePinSide } from './helpers/pinSide';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
@@ -414,7 +414,6 @@ interface EditorCtx {
     <ng-container *ngTemplateOutlet="(toolbarTpl ?? __rozieFillMap()['toolbar'] ?? templates()?.['toolbar']); context: { $implicit: { globalFilter: globalFilterValue(), setGlobalFilter: applyGlobalFilter, columns: allLeafColumns(), toggleColumn: onToggleVisibility }, globalFilter: globalFilterValue(), setGlobalFilter: applyGlobalFilter, columns: allLeafColumns(), toggleColumn: onToggleVisibility }" />
     } @else {
 
-
     <div class="rdt-toolbar">
       <input class="rdt-global-filter" type="text" role="searchbox" [attr.aria-label]="rozieAttr(labelsFor().search)" [value]="globalFilterValue()" (input)="onGlobalFilterInput($event)" />
       
@@ -431,27 +430,22 @@ interface EditorCtx {
         </div>
       </details>
     }</div>
-
     }
     }@if (groupable()) {
     <div class="rdt-group-bar-host">
       @if ((groupBarTpl ?? __rozieFillMap()['groupBar'] ?? templates()?.['groupBar'])) {
     <ng-container *ngTemplateOutlet="(groupBarTpl ?? __rozieFillMap()['groupBar'] ?? templates()?.['groupBar']); context: { $implicit: { grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping: applyGrouping, clearGrouping: clearGrouping, labels: labelsFor() }, grouping: groupingKeys(), groupableColumns: groupableColumns(), applyGrouping: applyGrouping, clearGrouping: clearGrouping, labels: labelsFor() }" />
     } @else {
-
         @for (gk of groupingKeys(); track gk) {
     <span class="rdt-group-token" data-group-token="">{{ rozieDisplay(gk) }}</span>
     }
-      
-    }
+      }
     </div>
     }@if (loading()) {
     <div class="rdt-loading" role="status">
       @if ((loadingIndicatorTpl ?? __rozieFillMap()['loadingIndicator'] ?? templates()?.['loadingIndicator'])) {
     <ng-container *ngTemplateOutlet="(loadingIndicatorTpl ?? __rozieFillMap()['loadingIndicator'] ?? templates()?.['loadingIndicator'])" />
-    } @else {
-    {{ rozieDisplay(labelsFor().loading) }}
-    }
+    } @else {{{ rozieDisplay(labelsFor().loading) }}}
     </div>
     }@if (isWindowed()) {
     <div class="rdt-scroll" style="overflow:auto">
@@ -463,17 +457,18 @@ interface EditorCtx {
           @if (colsWindowed()) {
     <th class="rdt-col-spacer" aria-hidden="true" [attr.style]="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th>
     }@for (wh of windowedHeadersFor(hg, hgLevel); track wh.header.id) {
-    <th class="rdt-th" [ngClass]="{ 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': columnPinSide(wh.header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }" role="columnheader" [attr.data-col]="rozieAttr(wh.header.column.id)" data-grid-cell="" data-row="__header" [attr.data-header-level]="rozieAttr(hgLevel)" [attr.colspan]="rozieAttr(wh.span > 1 ? wh.span : null)" [attr.data-col-index]="rozieAttr(headerColIndexOf(hg, wh.header))" [attr.aria-colindex]="rozieAttr(headerLeafStart(hg, wh.header) + 1)" [attr.tabindex]="rozieAttr(cellTabindex('__header', headerColIndexOf(hg, wh.header), hgLevel))" [attr.aria-sort]="rozieAttr(ariaSortFor(wh.header.column.id))" [style]="thStyle(wh.header, wh.width)">
-            @if (isSelectColumn(wh.header.column.id)) {
+    <th class="rdt-th" [ngClass]="{ 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': headerPinSide(wh.header) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }" role="columnheader" [attr.data-col]="rozieAttr(wh.header.column.id)" data-grid-cell="" data-row="__header" [attr.data-header-level]="rozieAttr(hgLevel)" [attr.colspan]="rozieAttr(wh.span > 1 ? wh.span : null)" [attr.data-col-index]="rozieAttr(headerColIndexOf(hg, wh.header))" [attr.aria-colindex]="rozieAttr(headerLeafStart(hg, wh.header) + 1)" [attr.tabindex]="rozieAttr(cellTabindex('__header', headerColIndexOf(hg, wh.header), hgLevel))" [attr.aria-sort]="rozieAttr(wh.header.isPlaceholder ? null : ariaSortFor(wh.header.column.id))" [style]="thStyle(wh.header, wh.width)">
+            
+            @if (wh.header.isPlaceholder) {
+    <span style="display:contents"></span>
+    } @else if (isSelectColumn(wh.header.column.id)) {
     <span style="display:contents">
               @if ((selectAllTpl ?? __rozieFillMap()['selectAll'] ?? templates()?.['selectAll'])) {
     <ng-container *ngTemplateOutlet="(selectAllTpl ?? __rozieFillMap()['selectAll'] ?? templates()?.['selectAll']); context: { $implicit: { checked: isAllRowsSelected(), indeterminate: isSomeRowsSelected(), toggle: onToggleAllRows }, checked: isAllRowsSelected(), indeterminate: isSomeRowsSelected(), toggle: onToggleAllRows }" />
     } @else {
-
                 @if (selectionMode() === 'multiple') {
     <input class="rdt-select-all" type="checkbox" [attr.aria-label]="rozieAttr(labelsFor().selectAllRows)" [checked]="isAllRowsSelected()" (change)="onToggleAllRows($event)" />
-    }
-    }
+    }}
             </span>
     } @else if (isExpanderColumn(wh.header.column.id)) {
     <span style="display:contents"></span>
@@ -485,14 +480,10 @@ interface EditorCtx {
                   @if ((__rozieFillMap()[\`colHeader-\${wh.header.column.id}\`] ?? templates()?.[\`colHeader-\${wh.header.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`colHeader-\${wh.header.column.id}\`] ?? templates()?.[\`colHeader-\${wh.header.column.id}\`]); context: { $implicit: { columnId: wh.header.column.id, column: wh.header.column, label: headerLabel(wh.header.column.id) }, columnId: wh.header.column.id, column: wh.header.column, label: headerLabel(wh.header.column.id) }" />
     } @else {
-
                     @if ((colHeaderTpl ?? __rozieFillMap()['colHeader'] ?? templates()?.['colHeader'])) {
     <ng-container *ngTemplateOutlet="(colHeaderTpl ?? __rozieFillMap()['colHeader'] ?? templates()?.['colHeader']); context: { $implicit: { columnId: wh.header.column.id, column: wh.header.column, label: headerLabel(wh.header.column.id) }, columnId: wh.header.column.id, column: wh.header.column, label: headerLabel(wh.header.column.id) }" />
-    } @else {
-    {{ rozieDisplay(headerLabel(wh.header.column.id)) }}
-    }
-                  
-    }
+    } @else {{{ rozieDisplay(headerLabel(wh.header.column.id)) }}}
+                  }
                 </span>
                 <span class="rdt-sort-ind" aria-hidden="true">{{ rozieDisplay(sortIndicator(wh.header.column.id)) }}</span>
               </button>
@@ -502,14 +493,10 @@ interface EditorCtx {
                   @if ((__rozieFillMap()[\`colHeader-\${wh.header.column.id}\`] ?? templates()?.[\`colHeader-\${wh.header.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`colHeader-\${wh.header.column.id}\`] ?? templates()?.[\`colHeader-\${wh.header.column.id}\`]); context: { $implicit: { columnId: wh.header.column.id, column: wh.header.column, label: headerLabel(wh.header.column.id) }, columnId: wh.header.column.id, column: wh.header.column, label: headerLabel(wh.header.column.id) }" />
     } @else {
-
                     @if ((colHeaderTpl ?? __rozieFillMap()['colHeader'] ?? templates()?.['colHeader'])) {
     <ng-container *ngTemplateOutlet="(colHeaderTpl ?? __rozieFillMap()['colHeader'] ?? templates()?.['colHeader']); context: { $implicit: { columnId: wh.header.column.id, column: wh.header.column, label: headerLabel(wh.header.column.id) }, columnId: wh.header.column.id, column: wh.header.column, label: headerLabel(wh.header.column.id) }" />
-    } @else {
-    {{ rozieDisplay(headerLabel(wh.header.column.id)) }}
-    }
-                  
-    }
+    } @else {{{ rozieDisplay(headerLabel(wh.header.column.id)) }}}
+                  }
                 </span>
               </span>
     }@if (columnHasMenu(wh.header.column.id)) {
@@ -555,16 +542,12 @@ interface EditorCtx {
                 @if ((__rozieFillMap()[\`filter-\${wh.header.column.id}\`] ?? templates()?.[\`filter-\${wh.header.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`filter-\${wh.header.column.id}\`] ?? templates()?.[\`filter-\${wh.header.column.id}\`]); context: { $implicit: { columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter, labels: labelsFor() }, columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter, labels: labelsFor() }" />
     } @else {
-
                   @if ((filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter'])) {
     <ng-container *ngTemplateOutlet="(filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter']); context: { $implicit: { columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter, labels: labelsFor() }, columnId: wh.header.column.id, value: columnFilterValue(wh.header.column.id), uniqueValues: getFacetedUniqueValues(wh.header.column.id), minMax: getFacetedMinMaxValues(wh.header.column.id), columnLabel: headerLabel(wh.header.column.id), setFilter: setColumnFilter, labels: labelsFor() }" />
     } @else {
-
                     <input class="rdt-col-filter" type="text" [attr.aria-label]="rozieAttr(labelsFor().filterColumn(headerLabel(wh.header.column.id)))" [value]="columnFilterValue(wh.header.column.id)" (input)="onColumnFilterInput(wh.header.column.id, $event)" (click)="stopEvent($event)" />
-                  
-    }
-                
-    }
+                  }
+                }
               </span>
     }</span>
     }</th>
@@ -602,10 +585,8 @@ interface EditorCtx {
               @if ((placeholderTpl ?? __rozieFillMap()['placeholder'] ?? templates()?.['placeholder'])) {
     <ng-container *ngTemplateOutlet="(placeholderTpl ?? __rozieFillMap()['placeholder'] ?? templates()?.['placeholder']); context: { $implicit: { index: wr.vi.index, columnId: cell.column.id }, index: wr.vi.index, columnId: cell.column.id }" />
     } @else {
-
                 <span class="rdt-skeleton" aria-hidden="true">&#8203;</span>
-              
-    }
+              }
             </span>
     } @else if (isExpanderColumn(cell.column.id)) {
     <span style="display:contents">
@@ -617,10 +598,8 @@ interface EditorCtx {
               @if ((selectCellTpl ?? __rozieFillMap()['selectCell'] ?? templates()?.['selectCell'])) {
     <ng-container *ngTemplateOutlet="(selectCellTpl ?? __rozieFillMap()['selectCell'] ?? templates()?.['selectCell']); context: _selectCell_ctx(wr, cell)" />
     } @else {
-
                 <input class="rdt-select-row" type="checkbox" [attr.aria-label]="rozieAttr(labelsFor().selectRow)" [checked]="rowIsSelected(wr.row)" (change)="onToggleRow(wr.row, $event)" />
-              
-    }
+              }
             </span>
     } @else if (cellIsGrouped(cell)) {
     <span style="display:contents">
@@ -629,14 +608,10 @@ interface EditorCtx {
                 @if ((__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }" />
     } @else {
-
                   @if ((cellTpl ?? __rozieFillMap()['cell'] ?? templates()?.['cell'])) {
     <ng-container *ngTemplateOutlet="(cellTpl ?? __rozieFillMap()['cell'] ?? templates()?.['cell']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }" />
-    } @else {
-    {{ rozieDisplay(cell.getValue()) }}
-    }
-                
-    }
+    } @else {{{ rozieDisplay(cell.getValue()) }}}
+                }
               </span>
               <span class="rdt-group-count">{{ rozieDisplay('(' + groupSubRowCount(wr.row) + ')') }}</span>
             </span>
@@ -659,16 +634,12 @@ interface EditorCtx {
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
-
                   @if ((editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor'])) {
     <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
-
                     <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
-                  
-    }
-                
-    }
+                  }
+                }
               </span>
     } @else {
     <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
@@ -680,14 +651,10 @@ interface EditorCtx {
               @if ((__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }" />
     } @else {
-
                 @if ((cellTpl ?? __rozieFillMap()['cell'] ?? templates()?.['cell'])) {
     <ng-container *ngTemplateOutlet="(cellTpl ?? __rozieFillMap()['cell'] ?? templates()?.['cell']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }" />
-    } @else {
-    {{ rozieDisplay(cell.getValue()) }}
-    }
-              
-    }
+    } @else {{{ rozieDisplay(cell.getValue()) }}}
+              }
             </span>
     }@if (isFillHandleCell(wr.vi.index, colIndexOf(wr.row, cell))) {
     <span class="rdt-fill-handle" data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" (pointerdown)="onFillHandlePointerDown($event)"></span>
@@ -712,9 +679,7 @@ interface EditorCtx {
           <td class="rdt-empty-cell" [attr.role]="rozieAttr(cellRole())" [attr.colspan]="rozieAttr(windowedColSpan())">
             @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])" />
-    } @else {
-    {{ rozieDisplay(labelsFor().empty) }}
-    }
+    } @else {{{ rozieDisplay(labelsFor().empty) }}}
           </td>
         </tr>
     }<tr class="rdt-spacer" aria-hidden="true">
@@ -729,20 +694,21 @@ interface EditorCtx {
         @for (hg of headerGroups(); track hg.id; let hgLevel = $index) {
     <tr class="rdt-tr" role="row" [attr.aria-rowindex]="rozieAttr(hgLevel + 1)">
           @for (header of hg.headers; track header.id) {
-    <th class="rdt-th" [ngClass]="{ 'rdt-select-th': isSelectColumn(header.column.id), 'rdt-expander-th': isExpanderColumn(header.column.id), 'rdt-pinned': columnPinSide(header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, header), hgLevel) }" role="columnheader" [attr.data-col]="rozieAttr(header.column.id)" data-grid-cell="" data-row="__header" [attr.data-header-level]="rozieAttr(hgLevel)" [attr.colspan]="rozieAttr(header.colSpan > 1 ? header.colSpan : null)" [attr.data-col-index]="rozieAttr(headerColIndexOf(hg, header))" [attr.aria-colindex]="rozieAttr(headerLeafStart(hg, header) + 1)" [attr.tabindex]="rozieAttr(cellTabindex('__header', headerColIndexOf(hg, header), hgLevel))" [attr.aria-sort]="rozieAttr(ariaSortFor(header.column.id))" [style]="thStyle(header)">
+    <th class="rdt-th" [ngClass]="{ 'rdt-select-th': isSelectColumn(header.column.id), 'rdt-expander-th': isExpanderColumn(header.column.id), 'rdt-pinned': headerPinSide(header) !== '', 'rdt-th-resizing': columnIsResizing(header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, header), hgLevel) }" role="columnheader" [attr.data-col]="rozieAttr(header.column.id)" data-grid-cell="" data-row="__header" [attr.data-header-level]="rozieAttr(hgLevel)" [attr.colspan]="rozieAttr(header.colSpan > 1 ? header.colSpan : null)" [attr.data-col-index]="rozieAttr(headerColIndexOf(hg, header))" [attr.aria-colindex]="rozieAttr(headerLeafStart(hg, header) + 1)" [attr.tabindex]="rozieAttr(cellTabindex('__header', headerColIndexOf(hg, header), hgLevel))" [attr.aria-sort]="rozieAttr(header.isPlaceholder ? null : ariaSortFor(header.column.id))" [style]="thStyle(header)">
             
             
-            @if (isSelectColumn(header.column.id)) {
+            
+            @if (header.isPlaceholder) {
+    <span style="display:contents"></span>
+    } @else if (isSelectColumn(header.column.id)) {
     <span style="display:contents">
               @if ((selectAllTpl ?? __rozieFillMap()['selectAll'] ?? templates()?.['selectAll'])) {
     <ng-container *ngTemplateOutlet="(selectAllTpl ?? __rozieFillMap()['selectAll'] ?? templates()?.['selectAll']); context: { $implicit: { checked: isAllRowsSelected(), indeterminate: isSomeRowsSelected(), toggle: onToggleAllRows }, checked: isAllRowsSelected(), indeterminate: isSomeRowsSelected(), toggle: onToggleAllRows }" />
     } @else {
-
                 
                 @if (selectionMode() === 'multiple') {
     <input class="rdt-select-all" type="checkbox" [attr.aria-label]="rozieAttr(labelsFor().selectAllRows)" [checked]="isAllRowsSelected()" (change)="onToggleAllRows($event)" />
-    }
-    }
+    }}
             </span>
     } @else if (isExpanderColumn(header.column.id)) {
     <span style="display:contents"></span>
@@ -756,14 +722,10 @@ interface EditorCtx {
                   @if ((__rozieFillMap()[\`colHeader-\${header.column.id}\`] ?? templates()?.[\`colHeader-\${header.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`colHeader-\${header.column.id}\`] ?? templates()?.[\`colHeader-\${header.column.id}\`]); context: { $implicit: { columnId: header.column.id, column: header.column, label: headerLabel(header.column.id) }, columnId: header.column.id, column: header.column, label: headerLabel(header.column.id) }" />
     } @else {
-
                     @if ((colHeaderTpl ?? __rozieFillMap()['colHeader'] ?? templates()?.['colHeader'])) {
     <ng-container *ngTemplateOutlet="(colHeaderTpl ?? __rozieFillMap()['colHeader'] ?? templates()?.['colHeader']); context: { $implicit: { columnId: header.column.id, column: header.column, label: headerLabel(header.column.id) }, columnId: header.column.id, column: header.column, label: headerLabel(header.column.id) }" />
-    } @else {
-    {{ rozieDisplay(headerLabel(header.column.id)) }}
-    }
-                  
-    }
+    } @else {{{ rozieDisplay(headerLabel(header.column.id)) }}}
+                  }
                 </span>
                 <span class="rdt-sort-ind" aria-hidden="true">{{ rozieDisplay(sortIndicator(header.column.id)) }}</span>
               </button>
@@ -773,14 +735,10 @@ interface EditorCtx {
                   @if ((__rozieFillMap()[\`colHeader-\${header.column.id}\`] ?? templates()?.[\`colHeader-\${header.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`colHeader-\${header.column.id}\`] ?? templates()?.[\`colHeader-\${header.column.id}\`]); context: { $implicit: { columnId: header.column.id, column: header.column, label: headerLabel(header.column.id) }, columnId: header.column.id, column: header.column, label: headerLabel(header.column.id) }" />
     } @else {
-
                     @if ((colHeaderTpl ?? __rozieFillMap()['colHeader'] ?? templates()?.['colHeader'])) {
     <ng-container *ngTemplateOutlet="(colHeaderTpl ?? __rozieFillMap()['colHeader'] ?? templates()?.['colHeader']); context: { $implicit: { columnId: header.column.id, column: header.column, label: headerLabel(header.column.id) }, columnId: header.column.id, column: header.column, label: headerLabel(header.column.id) }" />
-    } @else {
-    {{ rozieDisplay(headerLabel(header.column.id)) }}
-    }
-                  
-    }
+    } @else {{{ rozieDisplay(headerLabel(header.column.id)) }}}
+                  }
                 </span>
               </span>
     }@if (columnHasMenu(header.column.id)) {
@@ -821,16 +779,12 @@ interface EditorCtx {
                 @if ((__rozieFillMap()[\`filter-\${header.column.id}\`] ?? templates()?.[\`filter-\${header.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`filter-\${header.column.id}\`] ?? templates()?.[\`filter-\${header.column.id}\`]); context: { $implicit: { columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter, labels: labelsFor() }, columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter, labels: labelsFor() }" />
     } @else {
-
                   @if ((filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter'])) {
     <ng-container *ngTemplateOutlet="(filterTpl ?? __rozieFillMap()['filter'] ?? templates()?.['filter']); context: { $implicit: { columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter, labels: labelsFor() }, columnId: header.column.id, value: columnFilterValue(header.column.id), uniqueValues: getFacetedUniqueValues(header.column.id), minMax: getFacetedMinMaxValues(header.column.id), columnLabel: headerLabel(header.column.id), setFilter: setColumnFilter, labels: labelsFor() }" />
     } @else {
-
                     <input class="rdt-col-filter" type="text" [attr.aria-label]="rozieAttr(labelsFor().filterColumn(headerLabel(header.column.id)))" [value]="columnFilterValue(header.column.id)" (input)="onColumnFilterInput(header.column.id, $event)" (click)="stopEvent($event)" />
-                  
-    }
-                
-    }
+                  }
+                }
               </span>
     }</span>
     }</th>
@@ -856,10 +810,8 @@ interface EditorCtx {
               @if ((selectCellTpl ?? __rozieFillMap()['selectCell'] ?? templates()?.['selectCell'])) {
     <ng-container *ngTemplateOutlet="(selectCellTpl ?? __rozieFillMap()['selectCell'] ?? templates()?.['selectCell']); context: _selectCell_ctx_1(row, cell)" />
     } @else {
-
                 <input class="rdt-select-row" type="checkbox" [attr.aria-label]="rozieAttr(labelsFor().selectRow)" [checked]="rowIsSelected(row)" (change)="onToggleRow(row, $event)" />
-              
-    }
+              }
             </span>
     } @else if (cellIsGrouped(cell)) {
     <span style="display:contents">
@@ -868,14 +820,10 @@ interface EditorCtx {
                 @if ((__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }" />
     } @else {
-
                   @if ((cellTpl ?? __rozieFillMap()['cell'] ?? templates()?.['cell'])) {
     <ng-container *ngTemplateOutlet="(cellTpl ?? __rozieFillMap()['cell'] ?? templates()?.['cell']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }" />
-    } @else {
-    {{ rozieDisplay(cell.getValue()) }}
-    }
-                
-    }
+    } @else {{{ rozieDisplay(cell.getValue()) }}}
+                }
               </span>
               <span class="rdt-group-count">{{ rozieDisplay('(' + groupSubRowCount(row) + ')') }}</span>
             </span>
@@ -898,16 +846,12 @@ interface EditorCtx {
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
-
                   @if ((editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor'])) {
     <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
-
                     <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
-                  
-    }
-                
-    }
+                  }
+                }
               </span>
     } @else {
     <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
@@ -919,14 +863,10 @@ interface EditorCtx {
               @if ((__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`])) {
     <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`cell-\${cell.column.id}\`] ?? templates()?.[\`cell-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }" />
     } @else {
-
                 @if ((cellTpl ?? __rozieFillMap()['cell'] ?? templates()?.['cell'])) {
     <ng-container *ngTemplateOutlet="(cellTpl ?? __rozieFillMap()['cell'] ?? templates()?.['cell']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }" />
-    } @else {
-    {{ rozieDisplay(cell.getValue()) }}
-    }
-              
-    }
+    } @else {{{ rozieDisplay(cell.getValue()) }}}
+              }
             </span>
     }@if (isFillHandleCell(rowIndexOf(row), colIndexOf(row, cell))) {
     <span class="rdt-fill-handle" data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" (pointerdown)="onFillHandlePointerDown($event)"></span>
@@ -948,9 +888,7 @@ interface EditorCtx {
           <td class="rdt-empty-cell" [attr.role]="rozieAttr(cellRole())" [attr.colspan]="rozieAttr(visibleColCount())">
             @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])" />
-    } @else {
-    {{ rozieDisplay(labelsFor().empty) }}
-    }
+    } @else {{{ rozieDisplay(labelsFor().empty) }}}
           </td>
         </tr>
     }</tbody>
@@ -959,7 +897,6 @@ interface EditorCtx {
     @if ((pagerTpl ?? __rozieFillMap()['pager'] ?? templates()?.['pager'])) {
     <ng-container *ngTemplateOutlet="(pagerTpl ?? __rozieFillMap()['pager'] ?? templates()?.['pager']); context: { $implicit: { pageIndex: pageIndex(), pageCount: displayPageCount(), pageSize: pageSize(), pageSizeOptions: pageSizeOptionsList(), canPrev: canPrevPage(), canNext: canNextPage(), prev: onPrevPage, next: onNextPage, setPage: setPage, setPageSize: applyPageSize }, pageIndex: pageIndex(), pageCount: displayPageCount(), pageSize: pageSize(), pageSizeOptions: pageSizeOptionsList(), canPrev: canPrevPage(), canNext: canNextPage(), prev: onPrevPage, next: onNextPage, setPage: setPage, setPageSize: applyPageSize }" />
     } @else {
-
     <div class="rdt-pagination" role="group" [attr.aria-label]="rozieAttr(labelsFor().pagination)">
       <button type="button" class="rdt-page-btn rdt-page-prev" [disabled]="!canPrevPage()" (click)="onPrevPage()">{{ rozieDisplay(labelsFor().prev) }}</button>
       <span class="rdt-page-status" aria-live="polite">
@@ -973,7 +910,6 @@ interface EditorCtx {
     }
       </select>
     </div>
-
     }
     }</div>
 
@@ -1445,10 +1381,13 @@ interface EditorCtx {
     {
       provide: rozieToken('data-table:columns'),
       useFactory: () => { const __rozieCtxHost = inject(forwardRef(() => DataTable)); return ({
-  registerColumn: (id: any, spec: any) => {
+  registerColumn: (id: any, spec: any, anchor: any) => {
     if (id == null) return;
     const key = String(id);
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+    // X-1: where this <Column> sits in the document; columnDefs() orders the registered columns
+    // by it. Recorded BEFORE the equivalence skip: a column can move without its spec changing.
+    __rozieCtxHost.noteColumnAnchor(key, anchor);
     // C-09: skip the state write when the incoming spec is EQUIVALENT to the stored one.
     // `<Column>`'s re-register watch keys on reference-typed props whose documented wiring is
     // an inline literal — a fresh identity every consumer render — so without this guard every
@@ -1466,6 +1405,9 @@ interface EditorCtx {
   },
   unregisterColumn: (id: any) => {
     if (id == null) return;
+    // Before the copy: the React emitter lowers exactly `copy; delete; assign` to a functional
+    // setState updater (two <Column>s leaving in one commit must not clobber each other).
+    __rozieCtxHost.noteColumnAnchor(String(id), null);
     const r = {
       ...__rozieCtxHost.colReg()
     };
@@ -2037,7 +1979,9 @@ export class DataTable {
         // windowSource(): the FULL pre-pagination model when virtual (windowing replaces client
         // pagination, req-9), else the normal paginated row model (non-virtual path byte-unchanged).
         const nextRows = this.windowSource().slice();
-        const nextGroups = this.table.getHeaderGroups().slice();
+        // headerGroupsForRender(): getHeaderGroups(), split per pin region when a multi-level
+        // header has pinned columns (S-13 — see its comment in columnChrome.rzts).
+        const nextGroups = this.headerGroupsForRender();
         this.rows.set(nextRows);
         this.headerGroups.set(nextGroups);
         this.rowModelVer.set(this.rowModelVer() + 1);
@@ -2786,14 +2730,10 @@ export class DataTable {
     }
     const defs = this.columnDefs();
     if (!defs.length) return;
-    const start: string[] = [];
-    const end: string[] = [];
-    for (let i = 0; i < defs.length; i++) {
-      const def = defs[i];
-      if (!def) continue;
-      const side = normalizePinSide(def.pinned, this.pinLegacyWarn);
-      if (side === 'start') start.push(def.id);else if (side === 'end') end.push(def.id);
-    }
+    // Walks group defs too (S-12): a leaf's `pinned` inside a group entry is a declared pin.
+    const declared = collectDeclaredPins(defs, this.pinLegacyWarn);
+    const start: string[] = declared.start;
+    const end: string[] = declared.end;
     // Invariant 1: no declared pins in the column set we can currently SEE is not evidence there
     // are none — on Lit the set is still filling in. Leave the latch down and try again on the
     // next re-feed; the only exits are "seeded" (below) and "consumer already pinned" (above).
@@ -3038,6 +2978,14 @@ export class DataTable {
   // `useRef` on React (verified in the emitted leaf), so this is instance-scoped like
   // columnDefsCache above.
   columnDefsIndexCache: any = null;
+  // X-1: each registered <Column>'s own element (see Column.rozie's `anchorEl`), by column id.
+  // Written by the registry (DataTable.rozie's registerColumn / unregisterColumn) before it
+  // replaces $data.colReg, so the columnDefs() recompute that replacement triggers sees it. Not
+  // state: nothing renders from it directly.
+  colAnchors = Object.create(null);
+  noteColumnAnchor = (id: any, anchor: any) => {
+    if (anchor) this.colAnchors[id] = anchor;else delete this.colAnchors[id];
+  };
   columnDefs = () => {
     const __columns = this.columns();
     const __colReg = this.colReg();
@@ -3055,7 +3003,11 @@ export class DataTable {
       if (!(id in byId)) order.push(id);
       byId[id] = def;
     }
-    for (const id in reg) {
+    // X-1: <Column> children in DOCUMENT order, not registration order. A column mounts (and so
+    // registers) late when its r-if turns on after the others, and on Angular any column inside an
+    // @if block registers before the unconditional columns ahead of it. The DOM is the one record
+    // of template order that every target shares. `:columns` config entries still come first.
+    for (const id of orderByDocumentPosition(Object.keys(reg), this.colAnchors) as any) {
       if (!isSafeKey(id)) continue;
       const spec = reg[id];
       if (!spec) continue;
@@ -5327,13 +5279,89 @@ export class DataTable {
     }
     return '';
   };
+  // ── S-13: pinning for a HEADER (a group header covers several leaf columns) ──────────────
+  // table-core answers pinning per column, and a group column reports itself pinned when ANY of
+  // its leaves is (getIsPinned) with an offset it cannot compute (a group column has no slot in
+  // the leaf offsets). So a group <th> over one pinned leaf went sticky at inline-start 0, as
+  // wide as the whole group, over the select rail and the scrolling columns. A header is pinned
+  // only when every leaf column under it is pinned to the same side; its offset is that of its
+  // first leaf (start) or its last leaf (end). headerGroupsForRender() below makes sure a header
+  // never straddles a pin boundary, so for every rendered header the answer is all-or-nothing.
+  // For a leaf header this is exactly pinStyle(column.id).
+  headerLeafColumns = (header: any) => {
+    const out = [];
+    const walk = (h: any) => {
+      if (!h) return;
+      const subs = h.subHeaders || [];
+      if (!subs.length) {
+        if (h.column) out.push(h.column);
+        return;
+      }
+      for (const sub of subs as any) walk(sub);
+    };
+    walk(header);
+    return out;
+  };
+  headerPinSide = (header: any) => {
+    if (this.tick() < 0 || !this.table) return '';
+    const cols = this.headerLeafColumns(header);
+    if (!cols.length) return '';
+    let side = '';
+    for (let i = 0; i < cols.length; i++) {
+      const s = cols[i].getIsPinned ? cols[i].getIsPinned() : false;
+      if (s !== 'start' && s !== 'end') return '';
+      if (i === 0) side = s;else if (s !== side) return '';
+    }
+    return side;
+  };
+  headerPinStyle = (header: any, zIndex: any = 1) => {
+    const side = this.headerPinSide(header);
+    if (!side) return '';
+    const cols = this.headerLeafColumns(header);
+    if (side === 'start') {
+      const first = cols[0];
+      const start = first.getStart ? first.getStart('start') : 0;
+      return 'position:sticky;inset-inline-start:' + start + 'px;z-index:' + zIndex + ';';
+    }
+    const last = cols[cols.length - 1];
+    const end = last.getAfter ? last.getAfter('end') : 0;
+    return 'position:sticky;inset-inline-end:' + end + 'px;z-index:' + zIndex + ';';
+  };
+  // The header rows to render. table-core's getHeaderGroups() builds ONE header per run of
+  // adjacent leaves that share a parent, so a group whose leaves sit on both sides of a pin
+  // boundary (a pinned leaf next to an unpinned one) comes back as a single colspan header that
+  // cannot be both sticky and scrolling. For a multi-level header with any pinned column, build
+  // the rows per pin region (start, center, end — the same regions and order getHeaderGroups()
+  // uses for the leaf row) and join them, so such a group gets one header per region, each sized
+  // by its own leaves. The row ids stay getHeaderGroups()'s. A single-row header, or one with
+  // nothing pinned, is getHeaderGroups() unchanged.
+  headerGroupsForRender = () => {
+    if (!this.table) return [];
+    const all = this.table.getHeaderGroups();
+    if (all.length < 2 || !this.table.getIsSomeColumnsPinned || !this.table.getIsSomeColumnsPinned()) return all.slice();
+    const startGroups = this.table.getStartHeaderGroups();
+    const centerGroups = this.table.getCenterHeaderGroups();
+    const endGroups = this.table.getEndHeaderGroups();
+    const out = [];
+    for (let i = 0; i < all.length; i++) {
+      const s = startGroups[i] ? startGroups[i].headers : [];
+      const c = centerGroups[i] ? centerGroups[i].headers : [];
+      const e = endGroups[i] ? endGroups[i].headers : [];
+      out.push({
+        id: all[i].id,
+        depth: all[i].depth,
+        headers: [...s, ...c, ...e]
+      });
+    }
+    return out;
+  };
   // Combined inline style for a <th> (width + pin). Plain string concat — uniform on all 6, no
   // bound-object trap. zIndex=2 (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
   // floating content — always stacks above the pinned filter-row cell for the same column
   // (zIndex=1, its own default). Takes the HEADER object (not a bare colId) so headerWidth() can
-  // read header.getSize() — the group-aware size (see headerWidth's own comment). pinStyle still
-  // keys off the plain column id (pinning is a leaf-column-only concern; a grouped header never
-  // pins as a unit in this codebase's model).
+  // read header.getSize() — the group-aware size (see headerWidth's own comment). The sticky part
+  // comes from headerPinStyle (S-13), which reads the leaves under the header, not the header's
+  // column: a group column reports itself pinned when any one leaf is.
   // A-03: `widthPx` is the in-window leaf-width sum windowedHeadersFor() computed alongside the
   // clamped colspan. When it is present it WINS over headerWidth(), which reports
   // Header.getSize() — every descendant leaf, in-window or not — and so over-declares a straddling
@@ -5346,7 +5374,7 @@ export class DataTable {
     let s = '';
     const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : this.headerWidth(header);
     if (w) s += 'width:' + w + ';';
-    s += this.pinStyle(header && header.column ? header.column.id : null, 2);
+    s += this.headerPinStyle(header, 2);
     s += this.alignStyle(header && header.column ? header.column.id : null);
     return s;
   };

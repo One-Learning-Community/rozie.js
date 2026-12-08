@@ -4,8 +4,8 @@ import { Key } from '@solid-primitives/keyed';
 import { __rozieInjectStyle, createControllableSignal, parseInlineStyle, rozieAttr, rozieClass, rozieContext, rozieDisplay, rozieSelectValue } from '@rozie/runtime-solid';
 import Popover from '@rozie-ui/popover-solid';
 import { createLabelsResolver } from './helpers/labels';
-import { makePinLegacyWarner, normalizePinningState, normalizePinSide } from './helpers/pinSide';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
 import { applyUpdater, clamp, focusables } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
@@ -1244,7 +1244,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // windowSource(): the FULL pre-pagination model when virtual (windowing replaces client
       // pagination, req-9), else the normal paginated row model (non-virtual path byte-unchanged).
       const nextRows = windowSource().slice();
-      const nextGroups = table.getHeaderGroups().slice();
+      // headerGroupsForRender(): getHeaderGroups(), split per pin region when a multi-level
+      // header has pinned columns (S-13 — see its comment in columnChrome.rzts).
+      const nextGroups = headerGroupsForRender();
       setRows(nextRows);
       setHeaderGroups(nextGroups);
       setRowModelVer(rowModelVer() + 1);
@@ -1980,14 +1982,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     }
     const defs = columnDefs();
     if (!defs.length) return;
-    const start: string[] = [];
-    const end: string[] = [];
-    for (let i = 0; i < defs.length; i++) {
-      const def = defs[i];
-      if (!def) continue;
-      const side = normalizePinSide(def.pinned, pinLegacyWarn);
-      if (side === 'start') start.push(def.id);else if (side === 'end') end.push(def.id);
-    }
+    // Walks group defs too (S-12): a leaf's `pinned` inside a group entry is a declared pin.
+    const declared = collectDeclaredPins(defs, pinLegacyWarn);
+    const start: string[] = declared.start;
+    const end: string[] = declared.end;
     // Invariant 1: no declared pins in the column set we can currently SEE is not evidence there
     // are none — on Lit the set is still filling in. Leave the latch down and try again on the
     // next re-feed; the only exits are "seeded" (below) and "consumer already pinned" (above).
@@ -2240,6 +2238,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // `useRef` on React (verified in the emitted leaf), so this is instance-scoped like
   // columnDefsCache above.
   let columnDefsIndexCache: any = null;
+  // X-1: each registered <Column>'s own element (see Column.rozie's `anchorEl`), by column id.
+  // Written by the registry (DataTable.rozie's registerColumn / unregisterColumn) before it
+  // replaces $data.colReg, so the columnDefs() recompute that replacement triggers sees it. Not
+  // state: nothing renders from it directly.
+  const colAnchors = Object.create(null);
+  function noteColumnAnchor(id: any, anchor: any) {
+    if (anchor) colAnchors[id] = anchor;else delete colAnchors[id];
+  }
   function columnDefs() {
     const cfg = local.columns || [];
     const reg = colReg() || {};
@@ -2255,7 +2261,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       if (!(id in byId)) order.push(id);
       byId[id] = def;
     }
-    for (const id in reg) {
+    // X-1: <Column> children in DOCUMENT order, not registration order. A column mounts (and so
+    // registers) late when its r-if turns on after the others, and on Angular any column inside an
+    // @if block registers before the unconditional columns ahead of it. The DOM is the one record
+    // of template order that every target shares. `:columns` config entries still come first.
+    for (const id of orderByDocumentPosition(Object.keys(reg), colAnchors) as any) {
       if (!isSafeKey(id)) continue;
       const spec = reg[id];
       if (!spec) continue;
@@ -4631,13 +4641,90 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     }
     return '';
   }
+  // ── S-13: pinning for a HEADER (a group header covers several leaf columns) ──────────────
+  // table-core answers pinning per column, and a group column reports itself pinned when ANY of
+  // its leaves is (getIsPinned) with an offset it cannot compute (a group column has no slot in
+  // the leaf offsets). So a group <th> over one pinned leaf went sticky at inline-start 0, as
+  // wide as the whole group, over the select rail and the scrolling columns. A header is pinned
+  // only when every leaf column under it is pinned to the same side; its offset is that of its
+  // first leaf (start) or its last leaf (end). headerGroupsForRender() below makes sure a header
+  // never straddles a pin boundary, so for every rendered header the answer is all-or-nothing.
+  // For a leaf header this is exactly pinStyle(column.id).
+  function headerLeafColumns(header: any) {
+    const out = [];
+    const walk = (h: any) => {
+      if (!h) return;
+      const subs = h.subHeaders || [];
+      if (!subs.length) {
+        if (h.column) out.push(h.column);
+        return;
+      }
+      for (const sub of subs as any) walk(sub);
+    };
+    walk(header);
+    return out;
+  }
+  function headerPinSide(header: any) {
+    if (tick() < 0 || !table) return '';
+    const cols = headerLeafColumns(header);
+    if (!cols.length) return '';
+    let side = '';
+    for (let i = 0; i < cols.length; i++) {
+      const s = cols[i].getIsPinned ? cols[i].getIsPinned() : false;
+      if (s !== 'start' && s !== 'end') return '';
+      if (i === 0) side = s;else if (s !== side) return '';
+    }
+    return side;
+  }
+  function headerPinStyle(header: any, zIndex = 1) {
+    const side = headerPinSide(header);
+    if (!side) return '';
+    const cols = headerLeafColumns(header);
+    if (side === 'start') {
+      const first = cols[0];
+      const start = first.getStart ? first.getStart('start') : 0;
+      return 'position:sticky;inset-inline-start:' + start + 'px;z-index:' + zIndex + ';';
+    }
+    const last = cols[cols.length - 1];
+    const end = last.getAfter ? last.getAfter('end') : 0;
+    return 'position:sticky;inset-inline-end:' + end + 'px;z-index:' + zIndex + ';';
+  }
+  // The header rows to render. table-core's getHeaderGroups() builds ONE header per run of
+  // adjacent leaves that share a parent, so a group whose leaves sit on both sides of a pin
+  // boundary (a pinned leaf next to an unpinned one) comes back as a single colspan header that
+  // cannot be both sticky and scrolling. For a multi-level header with any pinned column, build
+  // the rows per pin region (start, center, end — the same regions and order getHeaderGroups()
+  // uses for the leaf row) and join them, so such a group gets one header per region, each sized
+  // by its own leaves. The row ids stay getHeaderGroups()'s. A single-row header, or one with
+  // nothing pinned, is getHeaderGroups() unchanged.
+  function headerGroupsForRender() {
+    if (!table) return [];
+    const all = table.getHeaderGroups();
+    if (all.length < 2 || !table.getIsSomeColumnsPinned || !table.getIsSomeColumnsPinned()) return all.slice();
+    const startGroups = table.getStartHeaderGroups();
+    const centerGroups = table.getCenterHeaderGroups();
+    const endGroups = table.getEndHeaderGroups();
+    const out = [];
+    for (let i = 0; i < all.length; i++) {
+      const s = startGroups[i] ? startGroups[i].headers : [];
+      const c = centerGroups[i] ? centerGroups[i].headers : [];
+      const e = endGroups[i] ? endGroups[i].headers : [];
+      out.push({
+        id: all[i].id,
+        depth: all[i].depth,
+        headers: [...s, ...c, ...e]
+      });
+    }
+    return out;
+  }
+
   // Combined inline style for a <th> (width + pin). Plain string concat — uniform on all 6, no
   // bound-object trap. zIndex=2 (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
   // floating content — always stacks above the pinned filter-row cell for the same column
   // (zIndex=1, its own default). Takes the HEADER object (not a bare colId) so headerWidth() can
-  // read header.getSize() — the group-aware size (see headerWidth's own comment). pinStyle still
-  // keys off the plain column id (pinning is a leaf-column-only concern; a grouped header never
-  // pins as a unit in this codebase's model).
+  // read header.getSize() — the group-aware size (see headerWidth's own comment). The sticky part
+  // comes from headerPinStyle (S-13), which reads the leaves under the header, not the header's
+  // column: a group column reports itself pinned when any one leaf is.
   // A-03: `widthPx` is the in-window leaf-width sum windowedHeadersFor() computed alongside the
   // clamped colspan. When it is present it WINS over headerWidth(), which reports
   // Header.getSize() — every descendant leaf, in-window or not — and so over-declares a straddling
@@ -4650,7 +4737,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     let s = '';
     const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : headerWidth(header);
     if (w) s += 'width:' + w + ';';
-    s += pinStyle(header && header.column ? header.column.id : null, 2);
+    s += headerPinStyle(header, 2);
     s += alignStyle(header && header.column ? header.column.id : null);
     return s;
   }
@@ -10009,10 +10096,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   return (
     <__ctx_data_table_columns.Provider value={{
-  registerColumn: (id: any, spec: any) => {
+  registerColumn: (id: any, spec: any, anchor: any) => {
     if (id == null) return;
     const key = String(id);
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+    // X-1: where this <Column> sits in the document; columnDefs() orders the registered columns
+    // by it. Recorded BEFORE the equivalence skip: a column can move without its spec changing.
+    noteColumnAnchor(key, anchor);
     // C-09: skip the state write when the incoming spec is EQUIVALENT to the stored one.
     // `<Column>`'s re-register watch keys on reference-typed props whose documented wiring is
     // an inline literal — a fresh identity every consumer render — so without this guard every
@@ -10030,6 +10120,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   },
   unregisterColumn: (id: any) => {
     if (id == null) return;
+    // Before the copy: the React emitter lowers exactly `copy; delete; assign` to a functional
+    // setState updater (two <Column>s leaving in one commit must not clobber each other).
+    noteColumnAnchor(String(id), null);
     const r = {
       ...colReg()
     };
@@ -10061,10 +10154,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     </div></Show>}{<Show when={isWindowed()} fallback={<table aria-rowcount={rozieAttr(gridAriaRowCount())} aria-colcount={rozieAttr(gridAriaColCount())} aria-busy={(local.loading ? 'true' : null) ?? undefined} class={"rozie-data-table" + " " + rozieClass({ 'rdt-sticky': local.stickyHeader, 'rdt-column-lines': local.columnLines })} role={rozieAttr(tableRole())} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridKeyDown($event); }} onFocusIn={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { syncActiveFromEvent($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridFocusOut($event); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridMouseDown($event); }} onDblClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridDblClick($event); }} onClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
       <thead class={"rdt-thead"} role="rowgroup" data-rozie-s-d5dcab4c="">
         <Key each={headerGroups() as readonly any[]} by={(hg) => hg.id}>{(hg, hgLevel) => <tr class={"rdt-tr"} role="row" aria-rowindex={rozieAttr(hgLevel() + 1)} data-rozie-s-d5dcab4c="">
-          <Key each={hg().headers as readonly any[]} by={(header) => header.id}>{(header) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(header().column.id), 'rdt-expander-th': isExpanderColumn(header().column.id), 'rdt-pinned': columnPinSide(header().column.id) !== '', 'rdt-th-resizing': columnIsResizing(header().column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), header()), hgLevel()) })} role="columnheader" data-col={rozieAttr(header().column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(header().colSpan > 1 ? header().colSpan : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), header()))} aria-colindex={rozieAttr(headerLeafStart(hg(), header()) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), header()), hgLevel()))} aria-sort={rozieAttr(ariaSortFor(header().column.id))} style={parseInlineStyle(thStyle(header()))} data-rozie-s-d5dcab4c="">
+          <Key each={hg().headers as readonly any[]} by={(header) => header.id}>{(header) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(header().column.id), 'rdt-expander-th': isExpanderColumn(header().column.id), 'rdt-pinned': headerPinSide(header()) !== '', 'rdt-th-resizing': columnIsResizing(header().column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), header()), hgLevel()) })} role="columnheader" data-col={rozieAttr(header().column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(header().colSpan > 1 ? header().colSpan : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), header()))} aria-colindex={rozieAttr(headerLeafStart(hg(), header()) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), header()), hgLevel()))} aria-sort={rozieAttr(header().isPlaceholder ? null : ariaSortFor(header().column.id))} style={parseInlineStyle(thStyle(header()))} data-rozie-s-d5dcab4c="">
             
             
-            {<Show when={isSelectColumn(header().column.id)} fallback={<Show when={isExpanderColumn(header().column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+            
+            {<Show when={header().isPlaceholder} fallback={<Show when={isSelectColumn(header().column.id)} fallback={<Show when={isExpanderColumn(header().column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               
               {<Show when={header().column.getCanSort && header().column.getCanSort()} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
                 <span class={"rdt-header-label"} data-rozie-s-d5dcab4c="">
@@ -10081,7 +10175,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
                 </>)}><div class={"rdt-col-menu"} role="menu" data-rozie-s-d5dcab4c="">
                   {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}{<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}{<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(header().column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}{<Show when={columnCanPin(header().column.id) && columnCanHide(header().column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}{<Show when={columnCanHide(header().column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(header().column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}</div></Popover></Show>}{<Show when={columnCanResize(header().column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(header().column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectAllSlot ?? _props.slots?.['selectAll'])?.({ get checked() { return isAllRowsSelected(); }, get indeterminate() { return isSomeRowsSelected(); }, get toggle() { return onToggleAllRows; } }) ?? <Show when={local.selectionMode === 'multiple'}><input type="checkbox" aria-label={rozieAttr(labelsFor().selectAllRows)} class={"rdt-select-all"} checked={isAllRowsSelected()} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleAllRows($event); }} data-rozie-s-d5dcab4c="" /></Show>}
-            </span></Show>}</th>}</Key>
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}</th>}</Key>
         </tr>}</Key>
         
         {<Show when={hasAnyFilterableColumn()}><tr class={"rdt-filter-row"} data-rozie-s-d5dcab4c="">
@@ -10133,8 +10227,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       <thead class={"rdt-thead"} role="rowgroup" data-rozie-s-d5dcab4c="">
         <Key each={headerGroups() as readonly any[]} by={(hg) => hg.id}>{(hg, hgLevel) => <tr class={"rdt-tr"} role="row" aria-rowindex={rozieAttr(hgLevel() + 1)} data-rozie-s-d5dcab4c="">
           
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}<Key each={windowedHeadersFor(hg(), hgLevel()) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(wh().header.column.id), 'rdt-expander-th': isExpanderColumn(wh().header.column.id), 'rdt-pinned': columnPinSide(wh().header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(wh().header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), wh().header), hgLevel()) })} role="columnheader" data-col={rozieAttr(wh().header.column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(wh().span > 1 ? wh().span : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), wh().header))} aria-colindex={rozieAttr(headerLeafStart(hg(), wh().header) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), wh().header), hgLevel()))} aria-sort={rozieAttr(ariaSortFor(wh().header.column.id))} style={parseInlineStyle(thStyle(wh().header, wh().width))} data-rozie-s-d5dcab4c="">
-            {<Show when={isSelectColumn(wh().header.column.id)} fallback={<Show when={isExpanderColumn(wh().header.column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}<Key each={windowedHeadersFor(hg(), hgLevel()) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(wh().header.column.id), 'rdt-expander-th': isExpanderColumn(wh().header.column.id), 'rdt-pinned': headerPinSide(wh().header) !== '', 'rdt-th-resizing': columnIsResizing(wh().header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), wh().header), hgLevel()) })} role="columnheader" data-col={rozieAttr(wh().header.column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(wh().span > 1 ? wh().span : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), wh().header))} aria-colindex={rozieAttr(headerLeafStart(hg(), wh().header) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), wh().header), hgLevel()))} aria-sort={rozieAttr(wh().header.isPlaceholder ? null : ariaSortFor(wh().header.column.id))} style={parseInlineStyle(thStyle(wh().header, wh().width))} data-rozie-s-d5dcab4c="">
+            
+            {<Show when={wh().header.isPlaceholder} fallback={<Show when={isSelectColumn(wh().header.column.id)} fallback={<Show when={isExpanderColumn(wh().header.column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {<Show when={wh().header.column.getCanSort && wh().header.column.getCanSort()} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
                 <span class={"rdt-header-label"} data-rozie-s-d5dcab4c="">
                   {_props.slots?.[`colHeader-${wh().header.column.id}`]?.({ get columnId() { return wh().header.column.id; }, get column() { return wh().header.column; }, get label() { return headerLabel(wh().header.column.id); } }) ?? (_props.colHeaderSlot ?? _props.slots?.['colHeader'])?.({ get columnId() { return wh().header.column.id; }, get column() { return wh().header.column; }, get label() { return headerLabel(wh().header.column.id); } }) ?? rozieDisplay(headerLabel(wh().header.column.id))}
@@ -10149,7 +10244,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
                 </>)}><div class={"rdt-col-menu"} role="menu" data-rozie-s-d5dcab4c="">
                   {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(wh().header.column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id) && columnCanHide(wh().header.column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}{<Show when={columnCanHide(wh().header.column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}</div></Popover></Show>}{<Show when={columnCanResize(wh().header.column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(wh().header.column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectAllSlot ?? _props.slots?.['selectAll'])?.({ get checked() { return isAllRowsSelected(); }, get indeterminate() { return isSomeRowsSelected(); }, get toggle() { return onToggleAllRows; } }) ?? <Show when={local.selectionMode === 'multiple'}><input type="checkbox" aria-label={rozieAttr(labelsFor().selectAllRows)} class={"rdt-select-all"} checked={isAllRowsSelected()} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleAllRows($event); }} data-rozie-s-d5dcab4c="" /></Show>}
-            </span></Show>}</th>}</Key>
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}</th>}</Key>
           
           {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}</tr>}</Key>
         

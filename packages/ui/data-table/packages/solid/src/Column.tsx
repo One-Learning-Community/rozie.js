@@ -108,18 +108,19 @@ export default function Column(_props: ColumnProps): JSX.Element {
       // A changed id leaves the old registration behind: drop it before registering the new one.
       if (lastId != null && lastId !== nextId) reg.unregisterColumn(lastId);
       lastId = nextId;
-      reg.registerColumn(nextId, buildSpec());
+      reg.registerColumn(nextId, buildSpec(), anchorEl);
     }
   })()), { defer: true }));
   onMount(() => {
     const _cleanup = (() => {
+    anchorEl = anchorRef;
     // register this column's spec. On Lit the injected registry may still be undefined
     // here (REQ-30 async context); the $onUpdate below performs the registration once
     // the value arrives.
     if (reg && !registered) {
       registered = true;
       lastId = colId();
-      reg.registerColumn(lastId, buildSpec());
+      reg.registerColumn(lastId, buildSpec(), anchorEl);
     }
   })() as unknown;
     if (_cleanup) onCleanup(_cleanup as () => void);
@@ -140,8 +141,9 @@ export default function Column(_props: ColumnProps): JSX.Element {
     reg = live;
     registered = true;
     lastId = colId();
-    reg.registerColumn(lastId, buildSpec());
+    reg.registerColumn(lastId, buildSpec(), anchorEl);
   });
+  let anchorRef: HTMLElement | null = null;
 
   // $inject is typed `unknown` (Phase 36 D-4: no rich type synthesis yet), which the
   // STRICT BUNDLED-LEAF tsc rejects on `.registerColumn(...)` (TS2339). The .rozie-native
@@ -162,6 +164,13 @@ export default function Column(_props: ColumnProps): JSX.Element {
   // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
   // colId() has already moved on by then.
   let lastId: any = null;
+
+  // X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+  // every registration. The parent orders <Column> children by where these sit in the document,
+  // not by when they registered: registration order is mount order, which is not template order
+  // for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+  // an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
+  let anchorEl: any = null;
 
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
@@ -232,7 +241,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
   return (
     <>
 
-    <div class={"rozie-data-table-column"} style={{ display: "none" }} data-rozie-s-289f2d72="" />
+    <div ref={(el) => { anchorRef = el as HTMLElement; }} class={"rozie-data-table-column"} style={{ display: "none" }} data-rozie-s-289f2d72="" />
     </>
   );
 }

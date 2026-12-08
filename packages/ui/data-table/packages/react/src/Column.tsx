@@ -121,11 +121,13 @@ export default function Column(_props: ColumnProps): JSX.Element {
     editorOptions: _props.editorOptions ?? __defaultEditorOptions,
     validate: _props.validate ?? null,
   };
+  const anchorEl = useRef<any>(null);
   const reg = useRef<any>(null);
   const registered = useRef(false);
   const lastId = useRef<any>(null);
   const latestFilterFn = useRef<any>(null);
   const latestSortingFn = useRef<any>(null);
+  const anchor = useRef<HTMLDivElement | null>(null);
   const _watch0Seen = useRef<unknown[] | null>(null);
 
   reg.current = registry;
@@ -137,6 +139,12 @@ export default function Column(_props: ColumnProps): JSX.Element {
   // change of `id`/`field` re-registers under the new id; the previous id must be unregistered
   // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
   // colId() has already moved on by then.
+
+  // X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+  // every registration. The parent orders <Column> children by where these sit in the document,
+  // not by when they registered: registration order is mount order, which is not template order
+  // for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+  // an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
 
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
@@ -205,13 +213,14 @@ export default function Column(_props: ColumnProps): JSX.Element {
   const _colIdRef = useRef(colId);
   _colIdRef.current = colId;
   useEffect(() => {
+    anchorEl.current = anchor.current;
     // register this column's spec. On Lit the injected registry may still be undefined
     // here (REQ-30 async context); the $onUpdate below performs the registration once
     // the value arrives.
     if (reg.current && !registered.current) {
       registered.current = true;
       lastId.current = _colIdRef.current();
-      reg.current.registerColumn(lastId.current, _buildSpecRef.current());
+      reg.current.registerColumn(lastId.current, _buildSpecRef.current(), anchorEl.current);
     }
     return () => {
       if (reg.current && lastId.current != null) reg.current.unregisterColumn(lastId.current);
@@ -230,8 +239,8 @@ export default function Column(_props: ColumnProps): JSX.Element {
     reg.current = live;
     registered.current = true;
     lastId.current = colId();
-    reg.current.registerColumn(lastId.current, buildSpec());
-  }, [buildSpec, colId, lastId, reg, registered, registry]);
+    reg.current.registerColumn(lastId.current, buildSpec(), anchorEl.current);
+  }, [anchorEl, buildSpec, colId, lastId, reg, registered, registry]);
   useEffect(() => {
     const _watch0Cur = [props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width];
     const _watch0Prev = _watch0Seen.current;
@@ -244,14 +253,14 @@ export default function Column(_props: ColumnProps): JSX.Element {
       // A changed id leaves the old registration behind: drop it before registering the new one.
       if (lastId.current != null && lastId.current !== nextId) reg.current.unregisterColumn(lastId.current);
       lastId.current = nextId;
-      reg.current.registerColumn(nextId, buildSpec());
+      reg.current.registerColumn(nextId, buildSpec(), anchorEl.current);
     }
   }, [props.aggregationFn, props.align, props.disableGrouping, props.disableHiding, props.disablePinning, props.disableResize, props.editable, props.editor, props.editorOptions, props.field, props.filterFn, props.filterable, props.header, props.id, props.maxWidth, props.minWidth, props.pinned, props.sortable, props.sortingFn, props.validate, props.width]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
 
-    <div className={"rozie-data-table-column"} style={{ display: "none" }} data-rozie-s-289f2d72="" />
+    <div ref={anchor} className={"rozie-data-table-column"} style={{ display: "none" }} data-rozie-s-289f2d72="" />
     </>
   );
 }

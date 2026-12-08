@@ -300,6 +300,13 @@ let registered = false
 // colId() has already moved on by then.
 let lastId = null
 
+// X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+// every registration. The parent orders <Column> children by where these sit in the document,
+// not by when they registered: registration order is mount order, which is not template order
+// for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+// an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
+let anchorEl = null
+
 // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
 // consumer render; registering it directly would defeat the registerColumn equivalence guard
 // (a function compares by source, but table-core would hold a stale closure). The spec holds
@@ -372,13 +379,14 @@ const buildSpec = () => {
 }
 
 $onMount(() => {
+  anchorEl = $refs.anchor
   // register this column's spec. On Lit the injected registry may still be undefined
   // here (REQ-30 async context); the $onUpdate below performs the registration once
   // the value arrives.
   if (reg && !registered) {
     registered = true
     lastId = colId()
-    reg.registerColumn(lastId, buildSpec())
+    reg.registerColumn(lastId, buildSpec(), anchorEl)
   }
 
   return () => {
@@ -406,7 +414,7 @@ $onUpdate(() => {
   reg = live
   registered = true
   lastId = colId()
-  reg.registerColumn(lastId, buildSpec())
+  reg.registerColumn(lastId, buildSpec(), anchorEl)
 })
 
 // React to a metadata/id change (lazy $watch — post-mount). Re-registers under the
@@ -422,7 +430,7 @@ $watch(
       // A changed id leaves the old registration behind: drop it before registering the new one.
       if (lastId != null && lastId !== nextId) reg.unregisterColumn(lastId)
       lastId = nextId
-      reg.registerColumn(nextId, buildSpec())
+      reg.registerColumn(nextId, buildSpec(), anchorEl)
     }
   },
 )
@@ -435,7 +443,7 @@ $watch(
   container so the child mounts (its $onMount registers the column spec) without adding
   any visible chrome.
 -->
-<div class="rozie-data-table-column" style="display:none"></div>
+<div ref="anchor" class="rozie-data-table-column" style="display:none"></div>
 </template>
 
 </rozie>
