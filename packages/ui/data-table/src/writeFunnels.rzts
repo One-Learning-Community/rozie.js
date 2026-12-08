@@ -212,7 +212,7 @@ const writeColumnPinning = (next) => {
 // `base` (optional): the data array `next` was built from. The write funnel passes it so the undo
 // snapshot and the held-view note describe the data actually replaced — for the deferred Cut clear
 // that is `liveData`, which on React is newer than this render's currentData().
-const writeData = (next, base) => {
+const writeData = (next, base = null) => {
   if (programmatic) return
   const prevData = base || currentData()
   if ($props.undoable && !restoringHistory) {

@@ -2759,7 +2759,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // `base` (optional): the data array `next` was built from. The write funnel passes it so the undo
   // snapshot and the held-view note describe the data actually replaced — for the deferred Cut clear
   // that is `liveData`, which on React is newer than this render's currentData().
-  function writeData(next: any, base: any) {
+  function writeData(next: any, base = null) {
     if (programmatic) return;
     const prevData = base || currentData();
     if (local.undoable && !restoringHistory) {
@@ -5181,7 +5181,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // bodyCellStyle: the body <td> inline style (both body paths) — pin offsets plus alignment.
   // S-8 (0.10.x patch): tree depth is NOT indented here. It used to pad the expander cell by
   // 0.5 + depth × 1.25rem, on top of the first data cell's [data-depth] ::before indent in the
-  // <style>, so depth was indented twice and the fixed-width (40px) expander rail overflowed.
+  // component stylesheet, so depth was indented twice and the 40px expander rail overflowed.
   // The single indent lives on the content cell (see the E-06 rule in DataTable.rozie).
   function bodyCellStyle(row: any, colId: any) {
     return pinStyle(colId) + alignStyle(colId);
