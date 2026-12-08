@@ -1,6 +1,10 @@
 <!--
   DataTableGridCutIdsDemo.rozie — 0.10.x patch, Batch C fix round 2.
 
+  "parent ignores writes" swaps in the same table with one-way `:data` (no r-model): a controlled
+  parent that rejects every write. The cut must build on the parent's data, not on the rejected
+  write; `last-commit` shows the cut's oldValue.
+
   Also: "unmount table" removes the table while a cut is pending; the late clipboard settle must
   write nothing.
 
@@ -33,13 +37,20 @@
   rangeReadout: '',
   // Fix round 2: unmount the table while a cut is pending.
   showTable: true,
+  // Fix round 3: a parent that never echoes the table's writes (one-way `:data`, no r-model).
+  oneWay: false,
+  lastCommit: '',
 }
 </data>
 
 <script lang="ts">
 const rowIdOf = (r: any): string => String(r.id)
-const onCellEditCommit = (): void => {
+const onCellEditCommit = (payload: any): void => {
   $data.commitCount = $data.commitCount + 1
+  $data.lastCommit = payload ? payload.columnId + ':' + String(payload.oldValue) + '->' + String(payload.newValue) : ''
+}
+const useOneWay = (): void => {
+  $data.oneWay = true
 }
 // @range-change -> "r,c" of the focus corner (the spec's range helper waits on it).
 const onRangeChange = (payload: any): void => {
@@ -64,21 +75,35 @@ const refreshRecords = (): void => {
     <button type="button" data-testid="sort-qty-desc" @click="sortByQtyDesc">sort qty ↓</button>
     <button type="button" data-testid="refresh-records" @click="refreshRecords">refresh records</button>
     <button type="button" data-testid="hide-table" @click="hideTable">unmount table</button>
+    <button type="button" data-testid="one-way" @click="useOneWay">parent ignores writes</button>
+    <span data-testid="last-commit">{{ $data.lastCommit }}</span>
     <span data-testid="commit-count">{{ $data.commitCount }}</span>
     <span data-testid="range-readout">{{ $data.rangeReadout }}</span>
   </div>
   <pre class="model" data-testid="model-readout">{{ JSON.stringify($data.rows) }}</pre>
   <div r-if="$data.showTable" data-testid="grid-table">
     <DataTable
+      r-if="!$data.oneWay"
       interactionMode="grid"
       :getRowId="rowIdOf"
       r-model:data="$data.rows"
       r-model:sorting="$data.sorting"
-      @cell-edit-commit="onCellEditCommit()"
+      @cell-edit-commit="onCellEditCommit($event)"
       @range-change="onRangeChange($event)"
     >
       <Column field="label" header="Label" sortable :editable="true" editor="text" />
       <Column field="qty"   header="Qty"   sortable :editable="true" editor="number" />
+    </DataTable>
+    <DataTable
+      r-else
+      interactionMode="grid"
+      :getRowId="rowIdOf"
+      :data="$data.rows"
+      @cell-edit-commit="onCellEditCommit($event)"
+      @range-change="onRangeChange($event)"
+    >
+      <Column field="label" header="Label" :editable="true" editor="text" />
+      <Column field="qty"   header="Qty"   :editable="true" editor="number" />
     </DataTable>
   </div>
 </div>

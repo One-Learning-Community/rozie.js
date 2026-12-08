@@ -370,6 +370,10 @@ const cutRange = () => {
   if (!isGrid()) return
   if (!clipboardActiveAllowed()) return
   if (!clipboardWriteAvailable()) return
+  // Fix round 3: one cut at a time. While a cut's clipboard write is unsettled, another cut does
+  // nothing at all (no copy, no clear). Two pending clears would each build on the data the parent
+  // last fed, and the second would write back the first one's cells.
+  if (pendingCuts && pendingCuts.length) return
   // Snapshot the source rectangle synchronously (same ROZ138 concern as pasteRange), as RECORDS
   // and COLUMN IDS, not visible indices (fix round 1): the clear runs when the clipboard write
   // settles, and by then a sort, filter, page change or data refresh can have put other records at
@@ -425,8 +429,8 @@ const cutRange = () => {
 }
 
 // clearCutCells(cut): the deferred half of a Cut. Finds each cut record in the CURRENT data
-// (`liveData`, a plain let the table keeps up to date — and advances on its own writes — so this
-// is right on all six targets, including React, where this function is the keypress render's
+// (`liveData`, a plain let holding what the parent last fed the table, so this is right on all six
+// targets, including React, where this function is the keypress render's
 // closure) and clears its cut columns through writeCellTargets, the funnel paste and fill use.
 // With `getRowId` a record matches on its id. Without it the ids are source positions, which a
 // data refresh reassigns, so it matches on the record object; the table's own writes in the gap

@@ -3323,9 +3323,6 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       writable: true
     });
   } catch (_e: any) {/* a frozen/sealed array can't be stamped — our fresh arrays never are */}
-  // Fix round 2: the next write in the same tick (two Cuts settling together, before the re-feed
-  // of this one runs on an async-flushing target) builds on this array, not on the one before it.
-  this.liveData = fresh;
   this.programmatic++;
   this._dataDefault.value = fresh; // fresh raw array only (never in-place, never a proxy)
   this._dataControllable.write(fresh); // two-way emit if bound (no-op-diff if not)
@@ -5158,18 +5155,17 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
 
   lastDataLen = -1;
 
-  // liveData: the newest data array — the one the table was last fed (mount, reFeed) or last wrote
-  // itself (writeData). A plain let, so every closure reads the newest value, including a closure
+  // liveData: the data array the parent last fed the table (mount, reFeed) — never the table's own
+  // write until the parent hands it back, so a write a controlled parent rejected is never built on
+  // or re-emitted. A plain let, so every closure reads the newest value, including a closure
   // from an older React render. The deferred Cut clear (clipboardFill.rzts clearCutCells) finds its
   // records in it and builds its write over it: a sort, filter, page change, edit or data refresh
   // between Ctrl+X and the clipboard write settling must not make it clear the wrong records or
   // write over newer data.
   liveData: any = null;
 
-  // liveDataSeen: the currentData() reference reFeed last took liveData from. reFeed only advances
-  // liveData when that reference changes: on a fine-grained target a re-feed can run mid-round-trip
-  // on our own write with `$props.data` still the OLD array, and taking it then would roll liveData
-  // back behind the write that writeData just recorded.
+  // liveDataSeen: the currentData() reference reFeed last took liveData from; a re-feed that runs
+  // without a data change (a sort, a column change) leaves liveData as it is.
   liveDataSeen: any = null;
 
   // Cuts whose clipboard write has not settled (clipboardFill.rzts cutRange / carryPendingCuts).
@@ -8888,6 +8884,10 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   if (!this.isGrid()) return;
   if (!this.clipboardActiveAllowed()) return;
   if (!this.clipboardWriteAvailable()) return;
+  // Fix round 3: one cut at a time. While a cut's clipboard write is unsettled, another cut does
+  // nothing at all (no copy, no clear). Two pending clears would each build on the data the parent
+  // last fed, and the second would write back the first one's cells.
+  if (this.pendingCuts && this.pendingCuts.length) return;
   // Snapshot the source rectangle synchronously (same ROZ138 concern as pasteRange), as RECORDS
   // and COLUMN IDS, not visible indices (fix round 1): the clear runs when the clipboard write
   // settles, and by then a sort, filter, page change or data refresh can have put other records at
@@ -8953,8 +8953,8 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
 };
 
   // clearCutCells(cut): the deferred half of a Cut. Finds each cut record in the CURRENT data
-  // (`liveData`, a plain let the table keeps up to date — and advances on its own writes — so this
-  // is right on all six targets, including React, where this function is the keypress render's
+  // (`liveData`, a plain let holding what the parent last fed the table, so this is right on all six
+  // targets, including React, where this function is the keypress render's
   // closure) and clears its cut columns through writeCellTargets, the funnel paste and fill use.
   // With `getRowId` a record matches on its id. Without it the ids are source positions, which a
   // data refresh reassigns, so it matches on the record object; the table's own writes in the gap

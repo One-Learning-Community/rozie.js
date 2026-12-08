@@ -2225,17 +2225,16 @@ const maybeClearHistoryOnExternalSwap = () => {
 
 let lastData = null
 let lastDataLen = -1
-// liveData: the newest data array — the one the table was last fed (mount, reFeed) or last wrote
-// itself (writeData). A plain let, so every closure reads the newest value, including a closure
+// liveData: the data array the parent last fed the table (mount, reFeed) — never the table's own
+// write until the parent hands it back, so a write a controlled parent rejected is never built on
+// or re-emitted. A plain let, so every closure reads the newest value, including a closure
 // from an older React render. The deferred Cut clear (clipboardFill.rzts clearCutCells) finds its
 // records in it and builds its write over it: a sort, filter, page change, edit or data refresh
 // between Ctrl+X and the clipboard write settling must not make it clear the wrong records or
 // write over newer data.
 let liveData = null
-// liveDataSeen: the currentData() reference reFeed last took liveData from. reFeed only advances
-// liveData when that reference changes: on a fine-grained target a re-feed can run mid-round-trip
-// on our own write with `$props.data` still the OLD array, and taking it then would roll liveData
-// back behind the write that writeData just recorded.
+// liveDataSeen: the currentData() reference reFeed last took liveData from; a re-feed that runs
+// without a data change (a sort, a column change) leaves liveData as it is.
 let liveDataSeen = null
 // Cuts whose clipboard write has not settled (clipboardFill.rzts cutRange / carryPendingCuts).
 let pendingCuts = null

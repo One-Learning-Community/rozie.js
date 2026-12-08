@@ -235,9 +235,6 @@ const writeData = (next, base) => {
   try {
     Object.defineProperty(fresh, DATA_WRITE_TOKEN_KEY, { value: true, enumerable: false, configurable: true, writable: true })
   } catch (_e) { /* a frozen/sealed array can't be stamped — our fresh arrays never are */ }
-  // Fix round 2: the next write in the same tick (two Cuts settling together, before the re-feed
-  // of this one runs on an async-flushing target) builds on this array, not on the one before it.
-  liveData = fresh
   programmatic++
   $data.dataDefault = fresh   // fresh raw array only (never in-place, never a proxy)
   $model.data = fresh          // two-way emit if bound (no-op-diff if not)

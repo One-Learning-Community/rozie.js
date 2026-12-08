@@ -928,21 +928,60 @@ for (const target of TARGETS) {
     expect((await modelRows(page))[1]?.label).toBe('Z');
   });
 
-  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-2 two cuts settling in the same tick keep both clears`, async ({ page }) => {
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-3 a second cut while one is pending does nothing`, async ({ page }) => {
     await gotoGrid(page, target);
-    // Cut A: Beta + Gamma qty. Cut B: Gamma + Delta qty. Both pending, then both settle at once.
+    // Cut A: Beta + Gamma qty, pending.
     await cutBetaGammaQtyDeferred(page);
-    // A real click starts a new selection (a programmatic focus would keep A's range anchor).
-    await page.getByTestId('grid-table').locator('[data-grid-cell][data-row="2"][data-col-index="1"]').click();
-    await expect.poll(async () => (await activeCellCoords(page))?.row, { timeout: 5_000 }).toBe('2');
-    await extendRangeBy(page, 'Down', 1, 3, 1);
+    // A second cut, on Delta, while A is pending: ignored — no clipboard write, no clear.
+    await page.getByTestId('grid-table').locator('[data-grid-cell][data-row="3"][data-col-index="1"]').click();
+    await expect.poll(async () => (await activeCellCoords(page))?.row, { timeout: 5_000 }).toBe('3');
+    await page.keyboard.press('Control+x');
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(async () => (await activeCellCoords(page))?.col, { timeout: 5_000 }).toBe('0');
+    expect(await clipWrites(page)).toBe(1);
+    await settleClipboard(page);
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
+      .toBe(JSON.stringify([10, null, null, 13, 14]));
+    expect(await clipStored(page)).toBe('11\n12');
+    // After A settled, a new cut works normally.
+    await page.getByTestId('grid-table').locator('[data-grid-cell][data-row="3"][data-col-index="1"]').click();
+    await expect.poll(async () => (await activeCellCoords(page))?.col, { timeout: 5_000 }).toBe('1');
     await page.keyboard.press('Control+x');
     await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(2);
     await settleClipboard(page);
     await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
       .toBe(JSON.stringify([10, null, null, null, 14]));
-    // The last write was B's, rows 2..3.
-    expect(await clipStored(page)).toBe('12\n13');
+    expect(await clipStored(page)).toBe('13');
+  });
+
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-3 a cut after a write the parent rejected builds on the parent's data`, async ({ page }) => {
+    await page.goto(`/?example=DataTableGridCutIds&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    await mount.getByTestId('one-way').click();
+    await expect(mount.getByTestId('grid-table').locator('table[role="grid"]')).toBeVisible({ timeout: 15_000 });
+    // Edit Beta's qty to 99. The parent does not take it (its rows keep 11).
+    await focusBodyCellStable(page, 1, 1);
+    await page.keyboard.type('99');
+    await page.keyboard.press('Enter');
+    await expect(mount.getByTestId('last-commit')).toHaveText('qty:11->99');
+    expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, 11, 12, 13, 14]);
+    // The cut is built on the data the table holds and shows, never on a write that was not taken.
+    // A one-way `data` keeps showing the parent's 11 on five targets. Svelte 5 lets a component
+    // assign an unbound prop locally, so there the table's own write stands and it shows 99:
+    // that is the table's data on Svelte, and the cut must agree with it.
+    const qtyCell = page.getByTestId('grid-table').locator('[data-grid-cell][data-row="1"][data-col-index="1"]');
+    const shown = ((await qtyCell.textContent()) ?? '').trim();
+    expect(['11', '99']).toContain(shown);
+    await stubClipboard(page, 'deferred');
+    await focusBodyCellStable(page, 1, 1);
+    await page.keyboard.press('Control+x');
+    await expect.poll(async () => clipWrites(page), { timeout: 5_000 }).toBe(1);
+    expect(await clipStored(page)).not.toBe(shown); // not settled yet
+    await settleClipboard(page);
+    expect(await clipStored(page)).toBe(shown);
+    await expect(mount.getByTestId('last-commit')).toHaveText(`qty:${shown}->null`);
+    expect(await readoutText(page, 'commit-count')).toBe('2');
   });
 
   runnerFor(target)(`data-table-grid-clipboard [${target}]: fix-2 with getRowId a sort and a refresh in the gap still clear the cut records`, async ({ page }) => {
