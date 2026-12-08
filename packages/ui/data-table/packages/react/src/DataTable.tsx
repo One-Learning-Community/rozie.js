@@ -8,7 +8,7 @@ import { createLabelsResolver } from './helpers/labels';
 import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
-import { applyUpdater, clamp, focusables } from './helpers/indexMath';
+import { applyUpdater, clamp, focusables, locateAbsRow } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
 import { callRowClass } from './helpers/rowClass';
 import { allRowsSelectedIn, someRowsSelectedIn } from './helpers/selectAll';
@@ -28,7 +28,7 @@ import { toIsoDateString } from './helpers/dateValue';
 // filters), and occurrence counts are deliberately NOT exposed (Array.from(map.keys()) — D-03).
 import { constructTable, createFilteredRowModel, createSortedRowModel } from '@tanstack/table-core';
 import { buildTableFeatures } from './helpers/tableFeatures';
-import { installPageResetGuard } from './helpers/pageResetGuard';
+import { installPageResetGuard, samePagination } from './helpers/pageResetGuard';
 // Vertical row windowing (phase 53). A3: this static import line is emitted UNCONDITIONALLY
 // (virtual-core is a peer dep the consumer installs); byte-identical-off (req-1) is satisfied
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
@@ -562,6 +562,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   };
   const lastColumnSig = useRef('');
   const table = useRef<any>(null);
+  const lastEmittedPagination = useRef<any>(null);
   const lastHoldSorting = useRef<unknown>(null);
   const lastHoldColumnFilters = useRef<unknown>(null);
   const lastHoldGlobalFilter = useRef<unknown>(null);
@@ -574,6 +575,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const pendingWrite = useRef(false);
   const prevRowIds = useRef<string[] | null>(null);
   const pendingEditFollow = useRef<any>(null);
+  const lastPageStart = useRef<any>(null);
   const lastViewState = useRef(CLEAN_VIEW_STATE);
   const gridRoot = useRef<any>(null);
   const docPointerDown = useRef<any>(null);
@@ -630,8 +632,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const lastRangeStart = useRef(-1);
   const lastRangeEnd = useRef(-1);
   const focusIntentEpoch = useRef(0);
-  const pendingEditOpen = useRef<any>(null);
   const pointerCellPending = useRef<any>(null);
+  const pendingAbsTarget = useRef<any>(null);
+  const pendingAbsFed = useRef<any>(null);
   const restoringHistory = useRef<boolean>(false);
   const groupRowDescriptorCache = useRef<any>(null);
   const groupRowDescriptorCacheVer = useRef<any>(undefined);
@@ -942,6 +945,12 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // $data.dataDefault write re-feeds the OLD `$props.data` first, and the parent's echo arrives
   // a pass later; consuming the flag on that first, unchanged pass would turn the write's
   // vanished row into a clamp instead of a park.
+  // G-08: the absolute index of the first row on the page the last refreshRowModel saw
+  // (pageIndex * pageSize), so a page turn is noticed once (announcePageTurn,
+  // gridKeydownHandlers.rzts). null until the first refresh.
+  // D-03: the last pagination payload `page-change` carried (seeded with the mount-time state in
+  // constructTable). writePagination re-writes an unchanged page as a re-render tick (the page-reset
+  // guard) and must not report it again — see writePagination.
   // The last emitted view-state-change payload (refreshRowModel edge-triggers the emit).
   // reFeed bookkeeping: the sort/filter references fed last time (a change releases the hold)
   // and the one-shot fallback warning latch.
@@ -1682,12 +1691,24 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
 
   // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────
   // table-core hands { pageIndex, pageSize }; write a FRESH object + fire `page-change`.
+  // D-03: the write always lands (the page-reset guard's re-write of the current page is a
+  // re-render tick several paths rely on), but `page-change` fires only for a real change: not
+  // when the payload equals both the last one emitted AND the page the table currently holds.
+  // Checking the held page too keeps a write that undoes a consumer's own pagination change
+  // (consumer moved to page 1, setPage back to the last-emitted page) reported.
   const writePagination = useCallback((next: any) => {
     if (programmatic.current) return;
     programmatic.current++;
     setPaginationDefault(next);
     setPagination(next);
-    _onPageChangeRef.current && _onPageChangeRef.current(next);
+    const held = table.current ? table.current.atoms.pagination.get() : null;
+    if (!(samePagination(next, lastEmittedPagination.current) && (!held || samePagination(next, held)))) {
+      lastEmittedPagination.current = {
+        pageIndex: next.pageIndex,
+        pageSize: next.pageSize
+      };
+      _onPageChangeRef.current && _onPageChangeRef.current(next);
+    }
     programmatic.current--;
   }, [setPagination]);
   // ── rowSelection slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ─────
@@ -3331,15 +3352,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Funnel a pagination write the table makes on its own (reFeed's page reset). writePagination is echo-guarded by `programmatic`: a re-feed that runs
   // synchronously INSIDE another slice's funnel (a header filter input on the fine-grained
   // targets) would have it silently dropped, so defer it to a microtask then.
-  function writePaginationSoon(next: any) {
+  const writePaginationSoon = useCallback((next: any) => {
     if (!programmatic.current) {
       writePagination(next);
       return;
     }
     const run = () => writePagination(next);
     if (typeof queueMicrotask !== 'undefined') queueMicrotask(run);else Promise.resolve().then(run);
-  }
-
+  }, [writePagination]);
   // Push fresh options into table-core + re-pull the row model. Extracted so BOTH the
   // re-feed $watch (above) and the Lit data-change $onUpdate (below) call it.
   const reFeed = useCallback(() => {
@@ -3959,12 +3979,16 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   function canNextPage() {
     return !!(tick() >= 0 && table.current && table.current.getCanNextPage());
   }
+  // A page change by the user (or the #pager slot) drops a parked cross-page focus/edit target
+  // (G-01, spec Calls §4).
   const onPrevPage = useCallback(() => {
+    clearPendingAbsTarget();
     if (table.current) table.current.previousPage();
-  }, []);
+  }, [clearPendingAbsTarget]);
   const onNextPage = useCallback(() => {
+    clearPendingAbsTarget();
     if (table.current) table.current.nextPage();
-  }, []);
+  }, [clearPendingAbsTarget]);
   // Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
   // 10/25/50/100) with the live page size inserted when missing, sorted ascending.
   // Unusable entries are dropped with a dev-only warning (latched per entry, per instance).
@@ -3977,6 +4001,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
   function applyPageSize(size: any) {
     if (!table.current) return;
+    clearPendingAbsTarget();
     const n = parseInt(String(size), 10);
     table.current.setPageSize(Number.isFinite(n) && n > 0 ? n : 10);
   }
@@ -4508,14 +4533,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     return absRow - paginationRowOffset();
   }
   // The page that HOLDS an absolute row, and the row's page-relative index on it (non-windowed
-  // paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs).
+  // paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs). Bounded by
+  // absRowCount(), so under `manual` a row on a later server page maps to that page (G-01).
   function pageOfAbsRow(absRow: any) {
-    const size = pageSize();
-    const page = size > 0 ? Math.floor(absRow / size) : 0;
-    return {
-      page,
-      local: absRow - page * size
-    };
+    return locateAbsRow(absRow, pageIndex(), pageSize(), absRowCount());
   }
   // A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
   // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
@@ -4554,6 +4575,39 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (!table.current || rowsWindowed()) return bodyRowCount();
     const pm = table.current.getPrePaginatedRowModel();
     return pm && pm.rows ? pm.rows.length : bodyRowCount();
+  }
+
+  // G-01: the size of the ABSOLUTE row space the public verbs address. Under `manual` table-core
+  // holds only the fed page, so the pre-pagination model is one page long while pageIndex is the
+  // server page; the bound is the consumer's `rowCount` when set, else what is known so far (the
+  // pages before this one plus the fed rows). Client pagination and virtual mode: the
+  // pre-pagination model.
+  function manualRowCount() {
+    if (props.manual !== true || rowsWindowed()) return null;
+    const rc = Number(props.rowCount);
+    return props.rowCount != null && Number.isFinite(rc) && rc >= 0 ? Math.trunc(rc) : null;
+  }
+  function absRowCount() {
+    if (props.manual !== true || rowsWindowed()) return prePaginationRowCount();
+    const rc = manualRowCount();
+    if (rc != null) return rc;
+    return paginationRowOffset() + prePaginationRowCount();
+  }
+  // Coerce + clamp a consumer-supplied ABSOLUTE row index (focusCell / editCell / editRow). Under
+  // `manual` without `rowCount` the other server pages are unknown, so the index is clamped into
+  // the FED page and never changes the page (spec Calls §4).
+  function clampAbsRow(rowIndex: any) {
+    const n = Math.trunc(Number(rowIndex)) || 0;
+    const lo = props.manual === true && !rowsWindowed() && manualRowCount() == null ? paginationRowOffset() : 0;
+    const hi = absRowCount() - 1;
+    return clamp(n, lo, hi < lo ? lo : hi);
+  }
+  // G-01: drop a parked cross-page focusCell / editCell / editRow (pendingAbsTarget). Called by
+  // every user or consumer intent: a key or click in the grid, a pager page change, another
+  // focus / edit verb, cancelEditing, clearActiveCell.
+  function clearPendingAbsTarget() {
+    pendingAbsTarget.current = null;
+    pendingAbsFed.current = null;
   }
 
   // Roving tabindex (RESEARCH Code Examples). Reads ONLY reactive $data (ROZ123-safe,
@@ -5120,9 +5174,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
   const onGridKeyDown = useCallback((e: any) => {
     if (!isGrid() || !e) return;
-    // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+    // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
     // re-seats do NOT — they never reach here).
-    pendingEditOpen.current = null;
+    clearPendingAbsTarget();
     pointerCellPending.current = null;
     const key = e.key;
     // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
@@ -5511,7 +5565,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // syncActiveFromEvent never fires for it — no pre-emit needed. Do not "harmonize" the two.
       emitActiveCellChange(nextIsHeader, nextIsHeader ? null : toAbsRow(nextRow), nextCol, nextLevel);
     }
-  }, [activateRowAt, activeCellColumnId, activeCellHasControls, activeColIndex, activeHeaderLevel, activeInControl, activeIsHeader, activeRow, beginEdit, beginRowEdit, bodyRowCount, clearActiveRange, clearRange, clipboardActiveAllowed, clipboardReadAvailable, clipboardWriteAvailable, copyRange, currentCellEl, cutRange, cycleWithinCell, editingRow, editingRowIndex, editorTypeOf, emitActiveCellChange, enterControl, extendRange, focusActiveCell, gotoColEdge, gotoEnd, gotoRowEdge, gotoStart, isActiveCellEditable, isGrid, moveCol, moveRow, onToggleExpand, pasteRange, props.selectionMode, props.undoable, rangeAnchor, rangeFocusCol, rangeFocusRow, recoverGridFocus, redo, rowIsGrouped, rowIsSelected, rows, selectActiveColumn, selectAllBody, toAbsRow, toggleActiveBooleanCell, undo, visibleColCount]);
+  }, [activateRowAt, activeCellColumnId, activeCellHasControls, activeColIndex, activeHeaderLevel, activeInControl, activeIsHeader, activeRow, beginEdit, beginRowEdit, bodyRowCount, clearActiveRange, clearPendingAbsTarget, clearRange, clipboardActiveAllowed, clipboardReadAvailable, clipboardWriteAvailable, copyRange, currentCellEl, cutRange, cycleWithinCell, editingRow, editingRowIndex, editorTypeOf, emitActiveCellChange, enterControl, extendRange, focusActiveCell, gotoColEdge, gotoEnd, gotoRowEdge, gotoStart, isActiveCellEditable, isGrid, moveCol, moveRow, onToggleExpand, pasteRange, props.selectionMode, props.undoable, rangeAnchor, rangeFocusCol, rangeFocusRow, recoverGridFocus, redo, rowIsGrouped, rowIsSelected, rows, selectActiveColumn, selectAllBody, toAbsRow, toggleActiveBooleanCell, undo, visibleColCount]);
   // WR-03: integrate mouse-click + programmatic focus with the roving model. A click on a
   // tabindex="-1" cell (or focus arriving any way other than the keyboard nav path) moves
   // DOM focus there but does NOT run onGridKeyDown — so activeRow/activeColIndex would stay
@@ -5650,9 +5704,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
   const onGridMouseDown = useCallback((e: any) => {
     if (!isGrid() || !e) return;
-    // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+    // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
     // re-seats do NOT — they never reach here).
-    pendingEditOpen.current = null;
+    clearPendingAbsTarget();
     const tgt = e.target;
     if (!tgt || !tgt.closest) return;
     // 1.0 §2: mark the cell this press landed on so its follow-up focusin reports as a click.
@@ -5697,7 +5751,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // action that runs after this handler). A mousedown with no move collapses to a single active
     // cell (no range).
     beginRangeDrag(row, col);
-  }, [beginRangeDrag, isEditing, isGrid, setRangeFocus$local]);
+  }, [beginRangeDrag, clearPendingAbsTarget, isEditing, isGrid, setRangeFocus$local]);
   // onGridDblClick: the double-click-into-edit seam (grid pointer §3+§5, 260708-ni6). Wired as
   // ONE @dblclick on the <table> root (mirroring the already-delegated @mousedown/@focusin). A
   // double-click on a BODY cell either toggles a group (group-header cell) or opens the editor
@@ -5960,6 +6014,24 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     clampActiveCell(rowCount, colCount, follow, editFollowPending || editorOwnsFocus, focusEmptyPark);
     if (viewChangeOrWrite && !sameIdSequence(prevIds, nextIds)) clearRange();
   }, [activeIsHeader, activeRow, clampActiveCell, clearRange, followOpenEditors, isGrid]);
+  // G-08: a plain page turn (no view change, no table write). The active cell and the range are held
+  // PAGE-RELATIVE, so after the turn they address other absolute rows; report that rather than
+  // change silently. The range is dropped (its rows are no longer on screen) with one range-change;
+  // the active cell keeps its page-relative place (clamped to the new page, as clampActiveCell did)
+  // and its new absolute position is reported once — unless it is the cell last reported (focusCell
+  // already moved and reported it before turning the page). Only once the grid was engaged (before
+  // that the active cell is the entry cell, not a position anyone was told about); not in virtual
+  // mode (no pages) and not for a header cell (no row). Called from refreshRowModel.
+  const announcePageTurn = useCallback((rowCount: any) => {
+    if (!isGrid() || rowsWindowed()) return;
+    clearRange();
+    if (!activeCellEngaged.current || activeIsHeader || rowCount <= 0) return;
+    const row = clamp(activeRow, 0, rowCount - 1);
+    const col = activeColIndex;
+    const absRow = toAbsRow(row);
+    if (activeCellKey(false, absRow, col) === reportedActiveCell.current) return;
+    emitActiveCellChange(false, absRow, col);
+  }, [activeCellKey, activeColIndex, activeIsHeader, activeRow, clearRange, emitActiveCellChange, isGrid, rowsWindowed, toAbsRow]);
   // D-05 (now the FALLBACK of the Part 3 follow — see followActiveCell above): clamp the active
   // cell to bounds on an underlying-data change whose record could not be followed for a
   // navigation / reset reason (paging, page size, expand/collapse, an external data swap), and
@@ -8342,12 +8414,16 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // committed row's NEW display index (React-stale-safe) and re-seat focus there. Shape:
   // { rowOriginal, rowId, col } or null. A top-level `let` (React hoists to useRef → persists).
 
-  // 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
-  // page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
-  // consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Cleared
-  // ONLY by a user/consumer intent (a newer editCell/editRow, focusCell, clearActiveCell, a grid
-  // keydown or mousedown) — never by an internal focus re-seat during the page switch. Shape:
-  // { page, row, col, wholeRow } or null. A top-level `let` (React hoists to useRef).
+  // 1.0 surface freeze §1 + G-01: a focusCell / editCell / editRow request for a row on ANOTHER
+  // page, parked while the page switch lands. Set by openEditorAtAbs (editorBindings.rzts) and, under
+  // `manual`, by focusCell; consumed ONCE by consumePendingAbsTarget from the rowModelVer watch
+  // (fresh page slice on every target). Under `manual` it lands only on the next fed-`data`
+  // identity change while pageIndex is the target page (the server's rows have arrived); fed data
+  // for another page drops it. Cleared ONLY by a user/consumer intent (clearPendingAbsTarget: a
+  // newer focus/edit verb, clearActiveCell, cancelEditing, a grid keydown or mousedown, a pager page
+  // change) — never by an internal focus re-seat during the page switch. Shape:
+  // { absRow, col, action: 'focus' | 'editCell' | 'editRow' } or null. pendingAbsFed is the fed
+  // `data` reference when it was parked. Top-level `let`s (React hoists to useRef).
 
   // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):
   // commitEdit's `$data.editingRow < 0` re-entry guard is ASYNC-STALE on React — a deferred
@@ -8823,8 +8899,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // (openEditorAtAbs), then opens the editor (no-op on a non-editable cell). Collision-clean
   // (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
   function editCell(rowIndex: any, colIndex: any) {
-    const absLast = prePaginationRowCount() - 1;
-    const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
+    // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+    const absRow = clampAbsRow(rowIndex);
     const maxCol = visibleColCount() - 1;
     const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
     // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
@@ -8835,18 +8911,20 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
   // that holds the ABSOLUTE row (pageOfAbsRow, shared with focusCell) and open the editor on its
   // page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
-  // When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
+  // When the row is on ANOTHER page, switch pages and park the request in pendingAbsTarget: the
   // switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
-  // async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
-  // consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
-  // every target.
+  // async setState, a server fetch under `manual`), and beginEdit/beginRowEdit index $data.rows —
+  // so the request is opened by consumePendingAbsTarget() from the rowModelVer watch, which runs
+  // with the FRESH page slice on every target.
   // Last call wins: a newer call supersedes a parked one. If one was parked, its page switch may
   // still be in flight (pageIndex() can still read the OLD page), so even a "same page" target
   // re-asserts its page via setPage and parks — otherwise the in-flight switch would land after
-  // the editor opened and the page-relative editor would sit on the wrong page.
+  // the editor opened and the page-relative editor would sit on the wrong page. Not under `manual`:
+  // there a parked target waits for the server's rows, and re-asserting the current page fetches
+  // nothing, so the same-page target opens at once.
   function openEditorAtAbs(absRow: any, col: any, wholeRow: any) {
-    const superseded = pendingEditOpen.current != null;
-    pendingEditOpen.current = null;
+    const superseded = pendingAbsTarget.current != null && props.manual !== true;
+    clearPendingAbsTarget();
     // A consumer edit intent supersedes any pending focusCell page-switch focus poll.
     focusIntentEpoch.current = focusIntentEpoch.current + 1;
     if (rowsWindowed()) {
@@ -8858,12 +8936,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       openEditorAtLocal(loc.local, col, wholeRow);
       return;
     }
-    pendingEditOpen.current = {
-      page: loc.page,
-      row: loc.local,
+    // Parked BEFORE setPage: on the synchronous-effect targets the page switch (and, under
+    // `manual`, the consumer's synchronous feed) can re-pull inside the setPage call.
+    pendingAbsTarget.current = {
+      absRow,
       col,
-      wholeRow
+      action: wholeRow ? 'editRow' : 'editCell'
     };
+    pendingAbsFed.current = table.current ? table.current.options.data : null;
     setPage(loc.page);
   }
 
@@ -8885,16 +8965,26 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     beginEdit(localRow, col, null);
   }
 
-  // consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
-  // page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
-  // (keeps the request) while an intermediate re-pull still shows another page. A user/consumer
-  // intent clears pendingEditOpen directly (see its declaration), so nothing to check here.
-  function consumePendingEditOpen() {
-    const p = pendingEditOpen.current;
+  // consumePendingAbsTarget() — run from the rowModelVer watch (DataTable.rozie): once the target
+  // page's rows have been pulled, land the parked focusCell / editCell / editRow request exactly
+  // once. Client pagination: waits (keeps the request) while an intermediate re-pull still shows
+  // another page. `manual` (G-01, spec Calls §4): the rows come from the server, so it lands only
+  // once the fed `data` reference has changed since it was parked while pageIndex is the target
+  // page; fed data while pageIndex is elsewhere means the page settled elsewhere — dropped. A
+  // user/consumer intent clears it directly (clearPendingAbsTarget), so nothing to check here.
+  function consumePendingAbsTarget() {
+    const p = pendingAbsTarget.current;
     if (!p) return;
-    if (pageIndex() !== p.page) return;
-    pendingEditOpen.current = null;
-    openEditorAtLocal(p.row, p.col, p.wholeRow);
+    const manual = props.manual === true;
+    const fedChanged = !manual || !!table.current && table.current.options.data !== pendingAbsFed.current;
+    const loc = pageOfAbsRow(p.absRow);
+    if (pageIndex() !== loc.page) {
+      if (manual && fedChanged) clearPendingAbsTarget();
+      return;
+    }
+    if (!fedChanged) return;
+    clearPendingAbsTarget();
+    if (p.action === 'focus') landFocusAtAbs(p.absRow, loc.local, p.col);else openEditorAtLocal(loc.local, p.col, p.action === 'editRow');
   }
 
   // commitEditing() — programmatic commit of the open editor ($expose, req-3). No-op when
@@ -8914,10 +9004,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
   // so the draft is discarded, nothing is written, no commit event fires, and focus returns to the
   // cell as after Escape. It also drops an editCell/editRow request parked for a page switch
-  // (pendingEditOpen), so a cancel issued while the page changes does not open the editor
+  // (pendingAbsTarget), so a cancel issued while the page changes does not open the editor
   // afterwards. No-op when nothing is open (cancelEdit / cancelRow guard themselves).
   function cancelEditing() {
-    pendingEditOpen.current = null;
+    clearPendingAbsTarget();
     if (inRowEdit()) {
       cancelRow();
       return;
@@ -8932,9 +9022,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Collision-clean (RESEARCH name-check): `editRow` is not in the 15 existing verbs, not a prop,
   // not a *-change/commit event, not a Lit ROZ137-reserved host member.
   function editRow(rowIndex: any) {
-    const absLast = prePaginationRowCount() - 1;
-    const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
-    openEditorAtAbs(absRow, 0, true);
+    // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+    openEditorAtAbs(clampAbsRow(rowIndex), 0, true);
   }
   // ── Grid active-cell $expose verbs (phase 49 plan 03, D-01) — exactly THREE, joining the
   // existing 12 (→ 15). Collision-safe names (Pitfall 1): focusCell NOT `focus` (would shadow
@@ -8999,15 +9088,15 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // branches route through focusActiveCell, which bumps again — harmless). A subsequent focusCell
     // or user nav bumps again → a pending focusAbsCellWhenReady from THIS call aborts.
     focusIntentEpoch.current = focusIntentEpoch.current + 1;
-    // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
-    // re-seats do NOT — they never reach here).
-    pendingEditOpen.current = null;
+    // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow
+    // (internal focus re-seats do NOT — they never reach here).
+    clearPendingAbsTarget();
     pointerCellPending.current = null;
     const maxCol = visibleColCount() - 1;
     const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
-    // C1: clamp the ABSOLUTE row index to the full filtered+sorted (pre-pagination) bounds.
-    const absLast = prePaginationRowCount() - 1;
-    const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
+    // C1 + G-01: clamp the ABSOLUTE row index to absRowCount() — the full filtered+sorted
+    // (pre-pagination) model, or under `manual` the server total (`rowCount`; without it, the fed page).
+    const absRow = clampAbsRow(rowIndex);
     // B14: snapshot the PRE-write ABSOLUTE position so the active-cell-change emit fires ONLY on a
     // real move (mirrors the keyboard path's WR-06 suppression). A no-op focusCell to the already-
     // active cell must NOT emit; a header→body landing (prevIsHeader) is a real move.
@@ -9044,12 +9133,29 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       const targetPage = loc.page;
       const localRow = loc.local;
       const switched = targetPage !== pageIndex();
-      if (switched) setPage(targetPage);
+      if (switched && props.manual === true) {
+        // G-01 (spec Calls §4): the target's rows live on the server. Park it, turn the page (the
+        // consumer fetches on page-change) and land when the fed rows arrive — consumePendingAbsTarget
+        // moves the active cell, reports it and focuses it then. Parked BEFORE setPage: on the
+        // synchronous-effect targets the consumer's feed can re-pull inside the setPage call.
+        pendingAbsTarget.current = {
+          absRow,
+          col: c,
+          action: 'focus'
+        };
+        pendingAbsFed.current = table.current ? table.current.options.data : null;
+        setPage(targetPage);
+        return;
+      }
       setActiveIsHeader(false);
       setActiveInControl(false);
       setActiveRow(localRow);
       setActiveColIndex(c);
       if (moved) emitActiveCellChange(false, absRow, c);
+      // Turn the page AFTER the active cell moved: on the synchronous-effect targets the page turn
+      // re-pulls inside setPage, and its G-08 page-turn report (announcePageTurn) must see the new
+      // position (already reported → silent), not the old row carried onto the new page.
+      if (switched) setPage(targetPage);
       if (switched) {
         // The switched-in page renders ASYNC — poll until the (localRow, c) cell carries the
         // TARGET page's body aria-rowindex (headerRowCount + absRow + 1, #13) before focusing, so
@@ -9062,6 +9168,19 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         focusActiveCell(localRow, c, false);
       }
     }
+  }
+
+  // landFocusAtAbs(absRow, localRow, col) — land a parked cross-page focusCell (`manual`, G-01) once
+  // the target page's rows have been fed: move the active cell, report it (unless that cell was the
+  // last one reported) and focus it when the page has rendered (the aria-rowindex-checked poll).
+  function landFocusAtAbs(absRow: any, localRow: any, col: any) {
+    focusIntentEpoch.current = focusIntentEpoch.current + 1;
+    setActiveIsHeader(false);
+    setActiveInControl(false);
+    setActiveRow(localRow);
+    setActiveColIndex(col);
+    if (activeCellKey(false, absRow, col) !== reportedActiveCell.current) emitActiveCellChange(false, absRow, col);
+    focusAbsCellWhenReady(absRow, localRow, col);
   }
 
   // getActiveCell() — return the current active-cell position. Integers only — no row data,
@@ -9091,9 +9210,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // table-mode instance has no roving active cell, so the verb is a no-op there.
   function clearActiveCell() {
     if (!isGrid()) return;
-    // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
-    // re-seats do NOT — they never reach here).
-    pendingEditOpen.current = null;
+    // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow
+    // (internal focus re-seats do NOT — they never reach here).
+    clearPendingAbsTarget();
     // 1.0 §2: nothing is active any more — the next click / Tab-in reports its cell afresh.
     reportedActiveCell.current = null;
     setActiveIsHeader(false);
@@ -9190,6 +9309,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     return col.getFacetedMinMaxValues() || null; // [number, number] | null
   }
 
+  const _announcePageTurnRef = useRef(announcePageTurn);
+  _announcePageTurnRef.current = announcePageTurn;
   const _colsWindowedRef = useRef(colsWindowed);
   _colsWindowedRef.current = colsWindowed;
   const _columnSetSignatureRef = useRef(columnSetSignature);
@@ -9266,6 +9387,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   _windowSourceRef.current = windowSource;
   const _writePaginationRef = useRef(writePagination);
   _writePaginationRef.current = writePagination;
+  const _writePaginationSoonRef = useRef(writePaginationSoon);
+  _writePaginationSoonRef.current = writePaginationSoon;
   useEffect(() => {
     const _onColumnFiltersChangeCbStable: typeof _onColumnFiltersChangeCbRef.current = (...args) => _onColumnFiltersChangeCbRef.current(...args);
     const _onColumnOrderChangeCbStable: typeof _onColumnOrderChangeCbRef.current = (...args) => _onColumnOrderChangeCbRef.current(...args);
@@ -9406,6 +9529,12 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     installPageResetGuard(table.current, (pg: any) => {
       if (table.current) _writePaginationRef.current(pg);
     });
+    // D-03: page-change reports a change, so its baseline is the page the table was built on.
+    const pg0 = table.current.atoms.pagination.get();
+    lastEmittedPagination.current = {
+      pageIndex: pg0.pageIndex,
+      pageSize: pg0.pageSize
+    };
     // Held view: seed the sort/filter references the table was built with, so the first reFeed
     // (often the first write's own data re-feed) does not misread them as a view change and
     // release a just-captured hold.
@@ -9476,6 +9605,15 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       if (dataChanged) pendingWrite.current = false;
       _followActiveCellRef.current(swapWithoutIds ? null : prevRowIds.current, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow.current != null);
       prevRowIds.current = nextIds;
+      // G-08: a page turn moves the active cell and the range to other absolute rows (both are held
+      // page-relative). Report it: clear the range and emit the active cell's new position. Keyed on
+      // the page's first absolute row, so a rows-per-page change on page 1 (same rows, clamped —
+      // B8) is not a turn. Only a plain turn — a view change or a table write already re-seats both
+      // through the follow above.
+      const pgKeyState = table.current.atoms.pagination.get();
+      const pageStart = pgKeyState.pageIndex * pgKeyState.pageSize;
+      if (lastPageStart.current != null && pageStart !== lastPageStart.current && !viewChangeOrWrite) _announcePageTurnRef.current(nextRowCount);
+      lastPageStart.current = pageStart;
       // #4: clamp a pageIndex that now points PAST the last page. When the consumer holds
       // pagination.pageIndex (controlled) and shrinks the data (filter / replace) so there are
       // fewer pages, the body renders blank ("Page 6 of 3" with Next disabled). Read table-core's
@@ -9494,10 +9632,18 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       //     page reset is explicit (reFeed), and a table write, refreshView() or an external swap never turns the page. This
       //     clamp therefore only fires on a genuine overflow — if the index is already valid we stay silent (uncontrolled self-heals too,
       //     writing paginationDefault).
+      //   • D-02: through writePaginationSoon, not writePagination. On the synchronous-effect targets
+      //     (Solid, Angular) a setPage(999) re-feeds INSIDE writePagination's own `programmatic`
+      //     window, where a direct write is swallowed — the table stayed on "Page 1000 of N".
+      //   • `manual` with neither `rowCount` nor `pageCount`: the total is unknown. table-core 9
+      //     still derives a count from the fed page (⌈fed rows / pageSize⌉ = 1), which would pull a
+      //     server page 3 back to page 1 the moment the count is unset — never clamp there (G-01).
       const pgState = table.current.atoms.pagination.get();
-      const pc = table.current.getPageCount();
+      const o = table.current.options;
+      const totalUnknown = o.manualPagination && o.rowCount == null && o.pageCount == null;
+      const pc = totalUnknown ? -1 : table.current.getPageCount();
       if (pc > 0 && pgState.pageIndex > pc - 1) {
-        _writePaginationRef.current({
+        _writePaginationSoonRef.current({
           pageIndex: pc - 1,
           pageSize: pgState.pageSize
         });
@@ -9752,7 +9898,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     const _watch1Prev = _watch1Seen.current;
     _watch1Seen.current = _watch1Cur;
     if (_watch1Prev === null || _watch1Cur.every((_v, _i) => Object.is(_v, _watch1Prev[_i]))) return;
-    consumePendingEditOpen();
+    consumePendingAbsTarget();
   }, [rowModelVer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const _watch2Cur = [colReg, columnFilters, columnOrder, columnPinning, columnSizing, columnVisibility, data, dataDefault, expanded, globalFilter, grouping, pagination, props.columns, props.expandable, props.groupable, props.holdView, props.pageCount, props.rowCount, props.selectionMode, rowSelection, sorting];

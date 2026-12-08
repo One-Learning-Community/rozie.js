@@ -952,7 +952,7 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
 // filters), and occurrence counts are deliberately NOT exposed (Array.from(map.keys()) — D-03).
 import { constructTable, createFilteredRowModel, createSortedRowModel } from '@tanstack/table-core'
 import { buildTableFeatures } from './helpers/tableFeatures'
-import { installPageResetGuard } from './helpers/pageResetGuard'
+import { installPageResetGuard, samePagination } from './helpers/pageResetGuard'
 // Vertical row windowing (phase 53). A3: this static import line is emitted UNCONDITIONALLY
 // (virtual-core is a peer dep the consumer installs); byte-identical-off (req-1) is satisfied
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
@@ -1118,6 +1118,14 @@ let pendingWrite = false
 // vanished row into a clamp instead of a park.
 let prevRowIds: string[] | null = null
 let lastFedData: unknown = null
+// G-08: the absolute index of the first row on the page the last refreshRowModel saw
+// (pageIndex * pageSize), so a page turn is noticed once (announcePageTurn,
+// gridKeydownHandlers.rzts). null until the first refresh.
+let lastPageStart = null
+// D-03: the last pagination payload `page-change` carried (seeded with the mount-time state in
+// constructTable). writePagination re-writes an unchanged page as a re-render tick (the page-reset
+// guard) and must not report it again — see writePagination.
+let lastEmittedPagination = null
 // The last emitted view-state-change payload (refreshRowModel edge-triggers the emit).
 let lastViewState = CLEAN_VIEW_STATE
 // reFeed bookkeeping: the sort/filter references fed last time (a change releases the hold)
@@ -1523,6 +1531,9 @@ $onMount(() => {
   installPageResetGuard(table, (pg) => {
     if (table) writePagination(pg)
   })
+  // D-03: page-change reports a change, so its baseline is the page the table was built on.
+  const pg0 = table.atoms.pagination.get()
+  lastEmittedPagination = { pageIndex: pg0.pageIndex, pageSize: pg0.pageSize }
   // Held view: seed the sort/filter references the table was built with, so the first reFeed
   // (often the first write's own data re-feed) does not misread them as a view change and
   // release a just-captured hold.
@@ -1596,6 +1607,15 @@ $onMount(() => {
     if (dataChanged) pendingWrite = false
     followActiveCell(swapWithoutIds ? null : prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow != null)
     prevRowIds = nextIds
+    // G-08: a page turn moves the active cell and the range to other absolute rows (both are held
+    // page-relative). Report it: clear the range and emit the active cell's new position. Keyed on
+    // the page's first absolute row, so a rows-per-page change on page 1 (same rows, clamped —
+    // B8) is not a turn. Only a plain turn — a view change or a table write already re-seats both
+    // through the follow above.
+    const pgKeyState = table.atoms.pagination.get()
+    const pageStart = pgKeyState.pageIndex * pgKeyState.pageSize
+    if (lastPageStart != null && pageStart !== lastPageStart && !viewChangeOrWrite) announcePageTurn(nextRowCount)
+    lastPageStart = pageStart
     // #4: clamp a pageIndex that now points PAST the last page. When the consumer holds
     // pagination.pageIndex (controlled) and shrinks the data (filter / replace) so there are
     // fewer pages, the body renders blank ("Page 6 of 3" with Next disabled). Read table-core's
@@ -1614,10 +1634,18 @@ $onMount(() => {
     //     page reset is explicit (reFeed), and a table write, refreshView() or an external swap never turns the page. This
     //     clamp therefore only fires on a genuine overflow — if the index is already valid we stay silent (uncontrolled self-heals too,
     //     writing paginationDefault).
+    //   • D-02: through writePaginationSoon, not writePagination. On the synchronous-effect targets
+    //     (Solid, Angular) a setPage(999) re-feeds INSIDE writePagination's own `programmatic`
+    //     window, where a direct write is swallowed — the table stayed on "Page 1000 of N".
+    //   • `manual` with neither `rowCount` nor `pageCount`: the total is unknown. table-core 9
+    //     still derives a count from the fed page (⌈fed rows / pageSize⌉ = 1), which would pull a
+    //     server page 3 back to page 1 the moment the count is unset — never clamp there (G-01).
     const pgState = table.atoms.pagination.get()
-    const pc = table.getPageCount()
+    const o = table.options
+    const totalUnknown = o.manualPagination && o.rowCount == null && o.pageCount == null
+    const pc = totalUnknown ? -1 : table.getPageCount()
     if (pc > 0 && pgState.pageIndex > pc - 1) {
-      writePagination({ pageIndex: pc - 1, pageSize: pgState.pageSize })
+      writePaginationSoon({ pageIndex: pc - 1, pageSize: pgState.pageSize })
     }
     // B23: a just-committed single-cell edit may have RELOCATED its row under an active sort/
     // filter. `nextRows` is the FRESH visible model (its index space == the rendered data-row
@@ -1841,9 +1869,9 @@ $onUnmount(() => {
 // dedups an unchanged window.
 $watch(() => $data.windowVer, () => emitVisibleRangeIfChanged())
 
-// 1.0 surface freeze §1: a cross-page editCell/editRow opens its editor once the switched-in
-// page's rows have been pulled (every refreshRowModel bumps rowModelVer).
-$watch(() => $data.rowModelVer, () => consumePendingEditOpen())
+// 1.0 surface freeze §1 + G-01: a cross-page focusCell/editCell/editRow lands once the
+// switched-in page's rows have been pulled (every refreshRowModel bumps rowModelVer).
+$watch(() => $data.rowModelVer, () => consumePendingAbsTarget())
 
 // Reactive re-feed: when the bound sorting slice OR data length OR the column registry
 // changes, push fresh options into table-core and re-pull the row model. Watch the
@@ -2214,9 +2242,9 @@ $provide('data-table:columns', {
 
 import { sortColumn, clearSorting, getColumnDefs, toggleAllRows, clearSelection, getSelectedRows, setPage, setPageSize, toggleColumnVisibility, applyColumnOrder, resetColumnSizing, pinColumn, getRowIndexRelativeToPage, cut, refreshView, getViewState } from './exposeStateVerbs.rzts'
 
-import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, absRowIndexOf, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, emptyRowShown, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
+import { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, absRowIndexOf, toPageRow, pageOfAbsRow, activeCellKey, emitActiveCellChange, prePaginationRowCount, absRowCount, clampAbsRow, clearPendingAbsTarget, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, emptyRowShown, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell } from './gridFocusNav.rzts'
 
-import { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, rowIdInModel, modelIndexOfRowId } from './gridKeydownHandlers.rzts'
+import { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, announcePageTurn, rowIdInModel, modelIndexOfRowId } from './gridKeydownHandlers.rzts'
 
 // ══ Phase 87 87-04/87-05 — column-axis template windowing (D-06/D-11; declared HERE (after
 // the columnChrome/gridFocusNav imports above) so a forward cross-partial reference to
@@ -2438,13 +2466,18 @@ let editTransition = false
 // { rowOriginal, rowId, col } or null. A top-level `let` (React hoists to useRef → persists).
 let pendingEditFollow = null
 
-// 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
-// page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
-// consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Cleared
-// ONLY by a user/consumer intent (a newer editCell/editRow, focusCell, clearActiveCell, a grid
-// keydown or mousedown) — never by an internal focus re-seat during the page switch. Shape:
-// { page, row, col, wholeRow } or null. A top-level `let` (React hoists to useRef).
-let pendingEditOpen = null
+// 1.0 surface freeze §1 + G-01: a focusCell / editCell / editRow request for a row on ANOTHER
+// page, parked while the page switch lands. Set by openEditorAtAbs (editorBindings.rzts) and, under
+// `manual`, by focusCell; consumed ONCE by consumePendingAbsTarget from the rowModelVer watch
+// (fresh page slice on every target). Under `manual` it lands only on the next fed-`data`
+// identity change while pageIndex is the target page (the server's rows have arrived); fed data
+// for another page drops it. Cleared ONLY by a user/consumer intent (clearPendingAbsTarget: a
+// newer focus/edit verb, clearActiveCell, cancelEditing, a grid keydown or mousedown, a pager page
+// change) — never by an internal focus re-seat during the page switch. Shape:
+// { absRow, col, action: 'focus' | 'editCell' | 'editRow' } or null. pendingAbsFed is the fed
+// `data` reference when it was parked. Top-level `let`s (React hoists to useRef).
+let pendingAbsTarget = null
+let pendingAbsFed = null
 
 // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):
 // commitEdit's `$data.editingRow < 0` re-entry guard is ASYNC-STALE on React — a deferred
@@ -2488,9 +2521,9 @@ let rangeCommitIntent = false
 // helpers let the ONE editor template branch serve BOTH modes (no per-mode template fork):
 // the template binds editorValueFor(colId)/editorCheckedFor(colId) and writes via
 // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
-import { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingEditOpen } from './editorBindings.rzts'
+import { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget } from './editorBindings.rzts'
 
-import { focusCell, getActiveCell, clearActiveCell } from './gridActiveCellVerbs.rzts'
+import { focusCell, landFocusAtAbs, getActiveCell, clearActiveCell } from './gridActiveCellVerbs.rzts'
 
 import { toggleRowExpanded, expandAll, collapseAll, getExpandedRows } from './expand.rzts'
 import { applyGrouping, clearGrouping } from './group.rzts'

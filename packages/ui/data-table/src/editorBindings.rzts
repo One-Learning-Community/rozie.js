@@ -389,8 +389,8 @@ const onEditorBlur = (e) => {
 // (openEditorAtAbs), then opens the editor (no-op on a non-editable cell). Collision-clean
 // (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
 const editCell = (rowIndex, colIndex) => {
-  const absLast = prePaginationRowCount() - 1
-  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, (absLast < 0 ? 0 : absLast))
+  // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+  const absRow = clampAbsRow(rowIndex)
   const maxCol = visibleColCount() - 1
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, (maxCol < 0 ? 0 : maxCol))
   // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
@@ -401,24 +401,29 @@ const editCell = (rowIndex, colIndex) => {
 // openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
 // that holds the ABSOLUTE row (pageOfAbsRow, shared with focusCell) and open the editor on its
 // page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
-// When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
+// When the row is on ANOTHER page, switch pages and park the request in pendingAbsTarget: the
 // switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
-// async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
-// consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
-// every target.
+// async setState, a server fetch under `manual`), and beginEdit/beginRowEdit index $data.rows —
+// so the request is opened by consumePendingAbsTarget() from the rowModelVer watch, which runs
+// with the FRESH page slice on every target.
 // Last call wins: a newer call supersedes a parked one. If one was parked, its page switch may
 // still be in flight (pageIndex() can still read the OLD page), so even a "same page" target
 // re-asserts its page via setPage and parks — otherwise the in-flight switch would land after
-// the editor opened and the page-relative editor would sit on the wrong page.
+// the editor opened and the page-relative editor would sit on the wrong page. Not under `manual`:
+// there a parked target waits for the server's rows, and re-asserting the current page fetches
+// nothing, so the same-page target opens at once.
 const openEditorAtAbs = (absRow, col, wholeRow) => {
-  const superseded = pendingEditOpen != null
-  pendingEditOpen = null
+  const superseded = pendingAbsTarget != null && $props.manual !== true
+  clearPendingAbsTarget()
   // A consumer edit intent supersedes any pending focusCell page-switch focus poll.
   focusIntentEpoch = focusIntentEpoch + 1
   if (rowsWindowed()) { openEditorAtLocal(absRow, col, wholeRow); return }
   const loc = pageOfAbsRow(absRow)
   if (!superseded && loc.page === pageIndex()) { openEditorAtLocal(loc.local, col, wholeRow); return }
-  pendingEditOpen = { page: loc.page, row: loc.local, col, wholeRow }
+  // Parked BEFORE setPage: on the synchronous-effect targets the page switch (and, under
+  // `manual`, the consumer's synchronous feed) can re-pull inside the setPage call.
+  pendingAbsTarget = { absRow, col, action: wholeRow ? 'editRow' : 'editCell' }
+  pendingAbsFed = table ? table.options.data : null
   setPage(loc.page)
 }
 
@@ -440,16 +445,27 @@ const openEditorAtLocal = (localRow, col, wholeRow) => {
   beginEdit(localRow, col, null)
 }
 
-// consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
-// page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
-// (keeps the request) while an intermediate re-pull still shows another page. A user/consumer
-// intent clears pendingEditOpen directly (see its declaration), so nothing to check here.
-const consumePendingEditOpen = () => {
-  const p = pendingEditOpen
+// consumePendingAbsTarget() — run from the rowModelVer watch (DataTable.rozie): once the target
+// page's rows have been pulled, land the parked focusCell / editCell / editRow request exactly
+// once. Client pagination: waits (keeps the request) while an intermediate re-pull still shows
+// another page. `manual` (G-01, spec Calls §4): the rows come from the server, so it lands only
+// once the fed `data` reference has changed since it was parked while pageIndex is the target
+// page; fed data while pageIndex is elsewhere means the page settled elsewhere — dropped. A
+// user/consumer intent clears it directly (clearPendingAbsTarget), so nothing to check here.
+const consumePendingAbsTarget = () => {
+  const p = pendingAbsTarget
   if (!p) return
-  if (pageIndex() !== p.page) return
-  pendingEditOpen = null
-  openEditorAtLocal(p.row, p.col, p.wholeRow)
+  const manual = $props.manual === true
+  const fedChanged = !manual || (!!table && table.options.data !== pendingAbsFed)
+  const loc = pageOfAbsRow(p.absRow)
+  if (pageIndex() !== loc.page) {
+    if (manual && fedChanged) clearPendingAbsTarget()
+    return
+  }
+  if (!fedChanged) return
+  clearPendingAbsTarget()
+  if (p.action === 'focus') landFocusAtAbs(p.absRow, loc.local, p.col)
+  else openEditorAtLocal(loc.local, p.col, p.action === 'editRow')
 }
 
 // commitEditing() — programmatic commit of the open editor ($expose, req-3). No-op when
@@ -466,10 +482,10 @@ const commitEditing = () => {
 // Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
 // so the draft is discarded, nothing is written, no commit event fires, and focus returns to the
 // cell as after Escape. It also drops an editCell/editRow request parked for a page switch
-// (pendingEditOpen), so a cancel issued while the page changes does not open the editor
+// (pendingAbsTarget), so a cancel issued while the page changes does not open the editor
 // afterwards. No-op when nothing is open (cancelEdit / cancelRow guard themselves).
 const cancelEditing = () => {
-  pendingEditOpen = null
+  clearPendingAbsTarget()
   if (inRowEdit()) { cancelRow(); return }
   cancelEdit()
 }
@@ -481,9 +497,8 @@ const cancelEditing = () => {
 // Collision-clean (RESEARCH name-check): `editRow` is not in the 15 existing verbs, not a prop,
 // not a *-change/commit event, not a Lit ROZ137-reserved host member.
 const editRow = (rowIndex) => {
-  const absLast = prePaginationRowCount() - 1
-  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, (absLast < 0 ? 0 : absLast))
-  openEditorAtAbs(absRow, 0, true)
+  // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+  openEditorAtAbs(clampAbsRow(rowIndex), 0, true)
 }
 
-export { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingEditOpen }
+export { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget }

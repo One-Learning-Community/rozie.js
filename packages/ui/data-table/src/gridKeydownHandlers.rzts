@@ -7,9 +7,9 @@ import { resolveFollow, sameIdSequence } from './helpers/activeFollow'
 // SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
 const onGridKeyDown = (e) => {
   if (!isGrid() || !e) return
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
-  pendingEditOpen = null
+  clearPendingAbsTarget()
   pointerCellPending = null
   const key = e.key
   // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
@@ -446,9 +446,9 @@ const syncActiveFromEvent = (e) => {
 // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
 const onGridMouseDown = (e) => {
   if (!isGrid() || !e) return
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
-  pendingEditOpen = null
+  clearPendingAbsTarget()
   const tgt = e.target
   if (!tgt || !tgt.closest) return
   // 1.0 §2: mark the cell this press landed on so its follow-up focusin reports as a click.
@@ -753,6 +753,25 @@ const followActiveCell = (prevIds, nextIds, viewChangeOrWrite, rowCount, colCoun
   if (viewChangeOrWrite && !sameIdSequence(prevIds, nextIds)) clearRange()
 }
 
+// G-08: a plain page turn (no view change, no table write). The active cell and the range are held
+// PAGE-RELATIVE, so after the turn they address other absolute rows; report that rather than
+// change silently. The range is dropped (its rows are no longer on screen) with one range-change;
+// the active cell keeps its page-relative place (clamped to the new page, as clampActiveCell did)
+// and its new absolute position is reported once — unless it is the cell last reported (focusCell
+// already moved and reported it before turning the page). Only once the grid was engaged (before
+// that the active cell is the entry cell, not a position anyone was told about); not in virtual
+// mode (no pages) and not for a header cell (no row). Called from refreshRowModel.
+const announcePageTurn = (rowCount) => {
+  if (!isGrid() || rowsWindowed()) return
+  clearRange()
+  if (!activeCellEngaged || $data.activeIsHeader || rowCount <= 0) return
+  const row = clamp($data.activeRow, 0, rowCount - 1)
+  const col = $data.activeColIndex
+  const absRow = toAbsRow(row)
+  if (activeCellKey(false, absRow, col) === reportedActiveCell) return
+  emitActiveCellChange(false, absRow, col)
+}
+
 // D-05 (now the FALLBACK of the Part 3 follow — see followActiveCell above): clamp the active
 // cell to bounds on an underlying-data change whose record could not be followed for a
 // navigation / reset reason (paging, page size, expand/collapse, an external data swap), and
@@ -894,4 +913,4 @@ const clampActiveCell = (rowCount, colCount, follow: any = null, editFollowPendi
   }
 }
 
-export { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, rowIdInModel, modelIndexOfRowId }
+export { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, announcePageTurn, rowIdInModel, modelIndexOfRowId }

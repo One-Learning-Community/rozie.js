@@ -57,8 +57,10 @@ const displayPageCount = () => {
 }
 const canPrevPage = () => !!(tick() >= 0 && table && table.getCanPreviousPage())
 const canNextPage = () => !!(tick() >= 0 && table && table.getCanNextPage())
-const onPrevPage = () => { if (table) table.previousPage() }
-const onNextPage = () => { if (table) table.nextPage() }
+// A page change by the user (or the #pager slot) drops a parked cross-page focus/edit target
+// (G-01, spec Calls §4).
+const onPrevPage = () => { clearPendingAbsTarget(); if (table) table.previousPage() }
+const onNextPage = () => { clearPendingAbsTarget(); if (table) table.nextPage() }
 // Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
 // 10/25/50/100) with the live page size inserted when missing, sorted ascending.
 // Unusable entries are dropped with a dev-only warning (latched per entry, per instance).
@@ -71,6 +73,7 @@ const pageSizeOptionsList = () => {
 // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
 const applyPageSize = (size) => {
   if (!table) return
+  clearPendingAbsTarget()
   const n = parseInt(String(size), 10)
   table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10)
 }

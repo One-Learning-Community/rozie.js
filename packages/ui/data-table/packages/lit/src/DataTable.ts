@@ -9,7 +9,7 @@ import { createLabelsResolver } from './helpers/labels';
 import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide';
 import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
-import { applyUpdater, clamp, focusables } from './helpers/indexMath';
+import { applyUpdater, clamp, focusables, locateAbsRow } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
 import { callRowClass } from './helpers/rowClass';
 import { allRowsSelectedIn, someRowsSelectedIn } from './helpers/selectAll';
@@ -29,7 +29,7 @@ import { toIsoDateString } from './helpers/dateValue';
 // filters), and occurrence counts are deliberately NOT exposed (Array.from(map.keys()) — D-03).
 import { constructTable, createFilteredRowModel, createSortedRowModel } from '@tanstack/table-core';
 import { buildTableFeatures } from './helpers/tableFeatures';
-import { installPageResetGuard } from './helpers/pageResetGuard';
+import { installPageResetGuard, samePagination } from './helpers/pageResetGuard';
 // Vertical row windowing (phase 53). A3: this static import line is emitted UNCONDITIONALLY
 // (virtual-core is a peer dep the consumer installs); byte-identical-off (req-1) is satisfied
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
@@ -1474,7 +1474,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     this._armListeners();
 
     this._disconnectCleanups.push(effect(() => { const __watchVal = (() => this._windowVer.value)(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => this.emitVisibleRangeIfChanged())(); }); }));
-    this._disconnectCleanups.push(effect(() => { const __watchVal = (() => this._rowModelVer.value)(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => this.consumePendingEditOpen())(); }); }));
+    this._disconnectCleanups.push(effect(() => { const __watchVal = (() => this._rowModelVer.value)(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } (() => this.consumePendingAbsTarget())(); }); }));
     this._disconnectCleanups.push(effect(() => { const __watchVal = (() => [this.sorting, this.globalFilter, this.columnFilters, this.pagination, // Server-side page-count sources (#2): re-feed when the consumer's rowCount/pageCount
     // changes at runtime (e.g. a server response updates the total) so getPageCount() and the
     // Next button availability track the new total.
@@ -1666,6 +1666,12 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     installPageResetGuard(this.table, (pg: any) => {
       if (this.table) this.writePagination(pg);
     });
+    // D-03: page-change reports a change, so its baseline is the page the table was built on.
+    const pg0 = this.table.atoms.pagination.get();
+    this.lastEmittedPagination = {
+      pageIndex: pg0.pageIndex,
+      pageSize: pg0.pageSize
+    };
     // Held view: seed the sort/filter references the table was built with, so the first reFeed
     // (often the first write's own data re-feed) does not misread them as a view change and
     // release a just-captured hold.
@@ -1736,6 +1742,15 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       if (dataChanged) this.pendingWrite = false;
       this.followActiveCell(swapWithoutIds ? null : this.prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, this.pendingEditFollow != null);
       this.prevRowIds = nextIds;
+      // G-08: a page turn moves the active cell and the range to other absolute rows (both are held
+      // page-relative). Report it: clear the range and emit the active cell's new position. Keyed on
+      // the page's first absolute row, so a rows-per-page change on page 1 (same rows, clamped —
+      // B8) is not a turn. Only a plain turn — a view change or a table write already re-seats both
+      // through the follow above.
+      const pgKeyState = this.table.atoms.pagination.get();
+      const pageStart = pgKeyState.pageIndex * pgKeyState.pageSize;
+      if (this.lastPageStart != null && pageStart !== this.lastPageStart && !viewChangeOrWrite) this.announcePageTurn(nextRowCount);
+      this.lastPageStart = pageStart;
       // #4: clamp a pageIndex that now points PAST the last page. When the consumer holds
       // pagination.pageIndex (controlled) and shrinks the data (filter / replace) so there are
       // fewer pages, the body renders blank ("Page 6 of 3" with Next disabled). Read table-core's
@@ -1754,10 +1769,18 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       //     page reset is explicit (reFeed), and a table write, refreshView() or an external swap never turns the page. This
       //     clamp therefore only fires on a genuine overflow — if the index is already valid we stay silent (uncontrolled self-heals too,
       //     writing paginationDefault).
+      //   • D-02: through writePaginationSoon, not writePagination. On the synchronous-effect targets
+      //     (Solid, Angular) a setPage(999) re-feeds INSIDE writePagination's own `programmatic`
+      //     window, where a direct write is swallowed — the table stayed on "Page 1000 of N".
+      //   • `manual` with neither `rowCount` nor `pageCount`: the total is unknown. table-core 9
+      //     still derives a count from the fed page (⌈fed rows / pageSize⌉ = 1), which would pull a
+      //     server page 3 back to page 1 the moment the count is unset — never clamp there (G-01).
       const pgState = this.table.atoms.pagination.get();
-      const pc = this.table.getPageCount();
+      const o = this.table.options;
+      const totalUnknown = o.manualPagination && o.rowCount == null && o.pageCount == null;
+      const pc = totalUnknown ? -1 : this.table.getPageCount();
       if (pc > 0 && pgState.pageIndex > pc - 1) {
-        this.writePagination({
+        this.writePaginationSoon({
           pageIndex: pc - 1,
           pageSize: pgState.pageSize
         });
@@ -2234,6 +2257,16 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   prevRowIds: string[] | null = null;
 
   lastFedData: unknown = null;
+
+  // G-08: the absolute index of the first row on the page the last refreshRowModel saw
+  // (pageIndex * pageSize), so a page turn is noticed once (announcePageTurn,
+  // gridKeydownHandlers.rzts). null until the first refresh.
+  lastPageStart: any = null;
+
+  // D-03: the last pagination payload `page-change` carried (seeded with the mount-time state in
+  // constructTable). writePagination re-writes an unchanged page as a re-render tick (the page-reset
+  // guard) and must not report it again — see writePagination.
+  lastEmittedPagination: any = null;
 
   // The last emitted view-state-change payload (refreshRowModel edge-triggers the emit).
   lastViewState = CLEAN_VIEW_STATE;
@@ -3036,16 +3069,28 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
 
   // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────
   // table-core hands { pageIndex, pageSize }; write a FRESH object + fire `page-change`.
+  // D-03: the write always lands (the page-reset guard's re-write of the current page is a
+  // re-render tick several paths rely on), but `page-change` fires only for a real change: not
+  // when the payload equals both the last one emitted AND the page the table currently holds.
+  // Checking the held page too keeps a write that undoes a consumer's own pagination change
+  // (consumer moved to page 1, setPage back to the last-emitted page) reported.
   writePagination = (next: any) => {
   if (this.programmatic) return;
   this.programmatic++;
   this._paginationDefault.value = next;
   this._paginationControllable.write(next);
-  this.dispatchEvent(new CustomEvent<PaginationState>("page-change", {
-    detail: next,
-    bubbles: false,
-    composed: false
-  }));
+  const held = this.table ? this.table.atoms.pagination.get() : null;
+  if (!(samePagination(next, this.lastEmittedPagination) && (!held || samePagination(next, held)))) {
+    this.lastEmittedPagination = {
+      pageIndex: next.pageIndex,
+      pageSize: next.pageSize
+    };
+    this.dispatchEvent(new CustomEvent<PaginationState>("page-change", {
+      detail: next,
+      bubbles: false,
+      composed: false
+    }));
+  }
   this.programmatic--;
 };
 
@@ -5431,11 +5476,15 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
 
   canNextPage = () => !!(this.tick() >= 0 && this.table && this.table.getCanNextPage());
 
+  // A page change by the user (or the #pager slot) drops a parked cross-page focus/edit target
+  // (G-01, spec Calls §4).
   onPrevPage = () => {
+  this.clearPendingAbsTarget();
   if (this.table) this.table.previousPage();
 };
 
   onNextPage = () => {
+  this.clearPendingAbsTarget();
   if (this.table) this.table.nextPage();
 };
 
@@ -5453,6 +5502,7 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
   applyPageSize = (size: any) => {
   if (!this.table) return;
+  this.clearPendingAbsTarget();
   const n = parseInt(String(size), 10);
   this.table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10);
 };
@@ -5982,15 +6032,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   toPageRow = (absRow: any) => absRow - this.paginationRowOffset();
 
   // The page that HOLDS an absolute row, and the row's page-relative index on it (non-windowed
-  // paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs).
-  pageOfAbsRow = (absRow: any) => {
-  const size = this.pageSize();
-  const page = size > 0 ? Math.floor(absRow / size) : 0;
-  return {
-    page,
-    local: absRow - page * size
-  };
-};
+  // paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs). Bounded by
+  // absRowCount(), so under `manual` a row on a later server page maps to that page (G-01).
+  pageOfAbsRow = (absRow: any) => locateAbsRow(absRow, this.pageIndex(), this.pageSize(), this.absRowCount());
 
   // A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
   // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
@@ -6031,6 +6075,42 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   if (!this.table || this.rowsWindowed()) return this.bodyRowCount();
   const pm = this.table.getPrePaginatedRowModel();
   return pm && pm.rows ? pm.rows.length : this.bodyRowCount();
+};
+
+  // G-01: the size of the ABSOLUTE row space the public verbs address. Under `manual` table-core
+  // holds only the fed page, so the pre-pagination model is one page long while pageIndex is the
+  // server page; the bound is the consumer's `rowCount` when set, else what is known so far (the
+  // pages before this one plus the fed rows). Client pagination and virtual mode: the
+  // pre-pagination model.
+  manualRowCount = () => {
+  if (this.manual !== true || this.rowsWindowed()) return null;
+  const rc = Number(this.rowCount);
+  return this.rowCount != null && Number.isFinite(rc) && rc >= 0 ? Math.trunc(rc) : null;
+};
+
+  absRowCount = () => {
+  if (this.manual !== true || this.rowsWindowed()) return this.prePaginationRowCount();
+  const rc = this.manualRowCount();
+  if (rc != null) return rc;
+  return this.paginationRowOffset() + this.prePaginationRowCount();
+};
+
+  // Coerce + clamp a consumer-supplied ABSOLUTE row index (focusCell / editCell / editRow). Under
+  // `manual` without `rowCount` the other server pages are unknown, so the index is clamped into
+  // the FED page and never changes the page (spec Calls §4).
+  clampAbsRow = (rowIndex: any) => {
+  const n = Math.trunc(Number(rowIndex)) || 0;
+  const lo = this.manual === true && !this.rowsWindowed() && this.manualRowCount() == null ? this.paginationRowOffset() : 0;
+  const hi = this.absRowCount() - 1;
+  return clamp(n, lo, hi < lo ? lo : hi);
+};
+
+  // G-01: drop a parked cross-page focusCell / editCell / editRow (pendingAbsTarget). Called by
+  // every user or consumer intent: a key or click in the grid, a pager page change, another
+  // focus / edit verb, cancelEditing, clearActiveCell.
+  clearPendingAbsTarget = () => {
+  this.pendingAbsTarget = null;
+  this.pendingAbsFed = null;
 };
 
   // Roving tabindex (RESEARCH Code Examples). Reads ONLY reactive $data (ROZ123-safe,
@@ -6591,9 +6671,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
   onGridKeyDown = (e: any) => {
   if (!this.isGrid() || !e) return;
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
-  this.pendingEditOpen = null;
+  this.clearPendingAbsTarget();
   this.pointerCellPending = null;
   const key = e.key;
   // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
@@ -7123,9 +7203,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
   onGridMouseDown = (e: any) => {
   if (!this.isGrid() || !e) return;
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
-  this.pendingEditOpen = null;
+  this.clearPendingAbsTarget();
   const tgt = e.target;
   if (!tgt || !tgt.closest) return;
   // 1.0 §2: mark the cell this press landed on so its follow-up focusin reports as a click.
@@ -7442,6 +7522,25 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   const focusEmptyPark = rowCount <= 0 && viewChangeOrWrite;
   this.clampActiveCell(rowCount, colCount, follow, editFollowPending || editorOwnsFocus, focusEmptyPark);
   if (viewChangeOrWrite && !sameIdSequence(prevIds, nextIds)) this.clearRange();
+};
+
+  // G-08: a plain page turn (no view change, no table write). The active cell and the range are held
+  // PAGE-RELATIVE, so after the turn they address other absolute rows; report that rather than
+  // change silently. The range is dropped (its rows are no longer on screen) with one range-change;
+  // the active cell keeps its page-relative place (clamped to the new page, as clampActiveCell did)
+  // and its new absolute position is reported once — unless it is the cell last reported (focusCell
+  // already moved and reported it before turning the page). Only once the grid was engaged (before
+  // that the active cell is the entry cell, not a position anyone was told about); not in virtual
+  // mode (no pages) and not for a header cell (no row). Called from refreshRowModel.
+  announcePageTurn = (rowCount: any) => {
+  if (!this.isGrid() || this.rowsWindowed()) return;
+  this.clearRange();
+  if (!this.activeCellEngaged || this._activeIsHeader.value || rowCount <= 0) return;
+  const row = clamp(this._activeRow.value, 0, rowCount - 1);
+  const col = this._activeColIndex.value;
+  const absRow = this.toAbsRow(row);
+  if (this.activeCellKey(false, absRow, col) === this.reportedActiveCell) return;
+  this.emitActiveCellChange(false, absRow, col);
 };
 
   // D-05 (now the FALLBACK of the Part 3 follow — see followActiveCell above): clamp the active
@@ -9892,13 +9991,19 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // { rowOriginal, rowId, col } or null. A top-level `let` (React hoists to useRef → persists).
   pendingEditFollow: any = null;
 
-  // 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
-  // page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
-  // consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Cleared
-  // ONLY by a user/consumer intent (a newer editCell/editRow, focusCell, clearActiveCell, a grid
-  // keydown or mousedown) — never by an internal focus re-seat during the page switch. Shape:
-  // { page, row, col, wholeRow } or null. A top-level `let` (React hoists to useRef).
-  pendingEditOpen: any = null;
+  // 1.0 surface freeze §1 + G-01: a focusCell / editCell / editRow request for a row on ANOTHER
+  // page, parked while the page switch lands. Set by openEditorAtAbs (editorBindings.rzts) and, under
+  // `manual`, by focusCell; consumed ONCE by consumePendingAbsTarget from the rowModelVer watch
+  // (fresh page slice on every target). Under `manual` it lands only on the next fed-`data`
+  // identity change while pageIndex is the target page (the server's rows have arrived); fed data
+  // for another page drops it. Cleared ONLY by a user/consumer intent (clearPendingAbsTarget: a
+  // newer focus/edit verb, clearActiveCell, cancelEditing, a grid keydown or mousedown, a pager page
+  // change) — never by an internal focus re-seat during the page switch. Shape:
+  // { absRow, col, action: 'focus' | 'editCell' | 'editRow' } or null. pendingAbsFed is the fed
+  // `data` reference when it was parked. Top-level `let`s (React hoists to useRef).
+  pendingAbsTarget: any = null;
+
+  pendingAbsFed: any = null;
 
   // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):
   // commitEdit's `$data.editingRow < 0` re-entry guard is ASYNC-STALE on React — a deferred
@@ -10380,8 +10485,8 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // (openEditorAtAbs), then opens the editor (no-op on a non-editable cell). Collision-clean
   // (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
   editCell: (rowIndex: number, colIndex: number) => void = (rowIndex: any, colIndex: any) => {
-  const absLast = this.prePaginationRowCount() - 1;
-  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
+  // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+  const absRow = this.clampAbsRow(rowIndex);
   const maxCol = this.visibleColCount() - 1;
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
   // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
@@ -10392,18 +10497,20 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
   // that holds the ABSOLUTE row (pageOfAbsRow, shared with focusCell) and open the editor on its
   // page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
-  // When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
+  // When the row is on ANOTHER page, switch pages and park the request in pendingAbsTarget: the
   // switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
-  // async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
-  // consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
-  // every target.
+  // async setState, a server fetch under `manual`), and beginEdit/beginRowEdit index $data.rows —
+  // so the request is opened by consumePendingAbsTarget() from the rowModelVer watch, which runs
+  // with the FRESH page slice on every target.
   // Last call wins: a newer call supersedes a parked one. If one was parked, its page switch may
   // still be in flight (pageIndex() can still read the OLD page), so even a "same page" target
   // re-asserts its page via setPage and parks — otherwise the in-flight switch would land after
-  // the editor opened and the page-relative editor would sit on the wrong page.
+  // the editor opened and the page-relative editor would sit on the wrong page. Not under `manual`:
+  // there a parked target waits for the server's rows, and re-asserting the current page fetches
+  // nothing, so the same-page target opens at once.
   openEditorAtAbs = (absRow: any, col: any, wholeRow: any) => {
-  const superseded = this.pendingEditOpen != null;
-  this.pendingEditOpen = null;
+  const superseded = this.pendingAbsTarget != null && this.manual !== true;
+  this.clearPendingAbsTarget();
   // A consumer edit intent supersedes any pending focusCell page-switch focus poll.
   this.focusIntentEpoch = this.focusIntentEpoch + 1;
   if (this.rowsWindowed()) {
@@ -10415,12 +10522,14 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     this.openEditorAtLocal(loc.local, col, wholeRow);
     return;
   }
-  this.pendingEditOpen = {
-    page: loc.page,
-    row: loc.local,
+  // Parked BEFORE setPage: on the synchronous-effect targets the page switch (and, under
+  // `manual`, the consumer's synchronous feed) can re-pull inside the setPage call.
+  this.pendingAbsTarget = {
+    absRow,
     col,
-    wholeRow
+    action: wholeRow ? 'editRow' : 'editCell'
   };
+  this.pendingAbsFed = this.table ? this.table.options.data : null;
   this.setPage(loc.page);
 };
 
@@ -10442,16 +10551,26 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   this.beginEdit(localRow, col, null);
 };
 
-  // consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
-  // page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
-  // (keeps the request) while an intermediate re-pull still shows another page. A user/consumer
-  // intent clears pendingEditOpen directly (see its declaration), so nothing to check here.
-  consumePendingEditOpen = () => {
-  const p = this.pendingEditOpen;
+  // consumePendingAbsTarget() — run from the rowModelVer watch (DataTable.rozie): once the target
+  // page's rows have been pulled, land the parked focusCell / editCell / editRow request exactly
+  // once. Client pagination: waits (keeps the request) while an intermediate re-pull still shows
+  // another page. `manual` (G-01, spec Calls §4): the rows come from the server, so it lands only
+  // once the fed `data` reference has changed since it was parked while pageIndex is the target
+  // page; fed data while pageIndex is elsewhere means the page settled elsewhere — dropped. A
+  // user/consumer intent clears it directly (clearPendingAbsTarget), so nothing to check here.
+  consumePendingAbsTarget = () => {
+  const p = this.pendingAbsTarget;
   if (!p) return;
-  if (this.pageIndex() !== p.page) return;
-  this.pendingEditOpen = null;
-  this.openEditorAtLocal(p.row, p.col, p.wholeRow);
+  const manual = this.manual === true;
+  const fedChanged = !manual || !!this.table && this.table.options.data !== this.pendingAbsFed;
+  const loc = this.pageOfAbsRow(p.absRow);
+  if (this.pageIndex() !== loc.page) {
+    if (manual && fedChanged) this.clearPendingAbsTarget();
+    return;
+  }
+  if (!fedChanged) return;
+  this.clearPendingAbsTarget();
+  if (p.action === 'focus') this.landFocusAtAbs(p.absRow, loc.local, p.col);else this.openEditorAtLocal(loc.local, p.col, p.action === 'editRow');
 };
 
   // commitEditing() — programmatic commit of the open editor ($expose, req-3). No-op when
@@ -10471,10 +10590,10 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
   // so the draft is discarded, nothing is written, no commit event fires, and focus returns to the
   // cell as after Escape. It also drops an editCell/editRow request parked for a page switch
-  // (pendingEditOpen), so a cancel issued while the page changes does not open the editor
+  // (pendingAbsTarget), so a cancel issued while the page changes does not open the editor
   // afterwards. No-op when nothing is open (cancelEdit / cancelRow guard themselves).
   cancelEditing: () => void = () => {
-  this.pendingEditOpen = null;
+  this.clearPendingAbsTarget();
   if (this.inRowEdit()) {
     this.cancelRow();
     return;
@@ -10489,9 +10608,8 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // Collision-clean (RESEARCH name-check): `editRow` is not in the 15 existing verbs, not a prop,
   // not a *-change/commit event, not a Lit ROZ137-reserved host member.
   editRow: (rowIndex: number) => void = (rowIndex: any) => {
-  const absLast = this.prePaginationRowCount() - 1;
-  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
-  this.openEditorAtAbs(absRow, 0, true);
+  // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+  this.openEditorAtAbs(this.clampAbsRow(rowIndex), 0, true);
 };
 
   // ── Grid active-cell $expose verbs (phase 49 plan 03, D-01) — exactly THREE, joining the
@@ -10556,15 +10674,15 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // branches route through focusActiveCell, which bumps again — harmless). A subsequent focusCell
   // or user nav bumps again → a pending focusAbsCellWhenReady from THIS call aborts.
   this.focusIntentEpoch = this.focusIntentEpoch + 1;
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
-  // re-seats do NOT — they never reach here).
-  this.pendingEditOpen = null;
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow
+  // (internal focus re-seats do NOT — they never reach here).
+  this.clearPendingAbsTarget();
   this.pointerCellPending = null;
   const maxCol = this.visibleColCount() - 1;
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
-  // C1: clamp the ABSOLUTE row index to the full filtered+sorted (pre-pagination) bounds.
-  const absLast = this.prePaginationRowCount() - 1;
-  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
+  // C1 + G-01: clamp the ABSOLUTE row index to absRowCount() — the full filtered+sorted
+  // (pre-pagination) model, or under `manual` the server total (`rowCount`; without it, the fed page).
+  const absRow = this.clampAbsRow(rowIndex);
   // B14: snapshot the PRE-write ABSOLUTE position so the active-cell-change emit fires ONLY on a
   // real move (mirrors the keyboard path's WR-06 suppression). A no-op focusCell to the already-
   // active cell must NOT emit; a header→body landing (prevIsHeader) is a real move.
@@ -10601,12 +10719,29 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     const targetPage = loc.page;
     const localRow = loc.local;
     const switched = targetPage !== this.pageIndex();
-    if (switched) this.setPage(targetPage);
+    if (switched && this.manual === true) {
+      // G-01 (spec Calls §4): the target's rows live on the server. Park it, turn the page (the
+      // consumer fetches on page-change) and land when the fed rows arrive — consumePendingAbsTarget
+      // moves the active cell, reports it and focuses it then. Parked BEFORE setPage: on the
+      // synchronous-effect targets the consumer's feed can re-pull inside the setPage call.
+      this.pendingAbsTarget = {
+        absRow,
+        col: c,
+        action: 'focus'
+      };
+      this.pendingAbsFed = this.table ? this.table.options.data : null;
+      this.setPage(targetPage);
+      return;
+    }
     this._activeIsHeader.value = false;
     this._activeInControl.value = false;
     this._activeRow.value = localRow;
     this._activeColIndex.value = c;
     if (moved) this.emitActiveCellChange(false, absRow, c);
+    // Turn the page AFTER the active cell moved: on the synchronous-effect targets the page turn
+    // re-pulls inside setPage, and its G-08 page-turn report (announcePageTurn) must see the new
+    // position (already reported → silent), not the old row carried onto the new page.
+    if (switched) this.setPage(targetPage);
     if (switched) {
       // The switched-in page renders ASYNC — poll until the (localRow, c) cell carries the
       // TARGET page's body aria-rowindex (headerRowCount + absRow + 1, #13) before focusing, so
@@ -10619,6 +10754,19 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
       this.focusActiveCell(localRow, c, false);
     }
   }
+};
+
+  // landFocusAtAbs(absRow, localRow, col) — land a parked cross-page focusCell (`manual`, G-01) once
+  // the target page's rows have been fed: move the active cell, report it (unless that cell was the
+  // last one reported) and focus it when the page has rendered (the aria-rowindex-checked poll).
+  landFocusAtAbs = (absRow: any, localRow: any, col: any) => {
+  this.focusIntentEpoch = this.focusIntentEpoch + 1;
+  this._activeIsHeader.value = false;
+  this._activeInControl.value = false;
+  this._activeRow.value = localRow;
+  this._activeColIndex.value = col;
+  if (this.activeCellKey(false, absRow, col) !== this.reportedActiveCell) this.emitActiveCellChange(false, absRow, col);
+  this.focusAbsCellWhenReady(absRow, localRow, col);
 };
 
   // getActiveCell() — return the current active-cell position. Integers only — no row data,
@@ -10646,9 +10794,9 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
   // table-mode instance has no roving active cell, so the verb is a no-op there.
   clearActiveCell: () => void = () => {
   if (!this.isGrid()) return;
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
-  // re-seats do NOT — they never reach here).
-  this.pendingEditOpen = null;
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow
+  // (internal focus re-seats do NOT — they never reach here).
+  this.clearPendingAbsTarget();
   // 1.0 §2: nothing is active any more — the next click / Tab-in reports its cell afresh.
   this.reportedActiveCell = null;
   this._activeIsHeader.value = false;

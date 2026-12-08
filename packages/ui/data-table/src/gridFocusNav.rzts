@@ -8,7 +8,7 @@
 // below — pure, sigil-free, no cross-partial host-symbol calls. Re-exported unchanged
 // from this partial's trailing export list. (This partial is edited again in
 // 87-06-PLAN.md — keep this diff to the two moved declarations plus this import line.)
-import { clamp, focusables } from './helpers/indexMath'
+import { clamp, focusables, locateAbsRow } from './helpers/indexMath'
 
 // interactionMode gate. 'grid' lights up roving nav; 'table' (default) is byte-behaviorally
 // identical to phase 48 (roles fall back to the literals, tabindex drops).
@@ -67,12 +67,9 @@ const paginationRowOffset = () => (rowsWindowed() ? 0 : pageIndex() * pageSize()
 const toAbsRow = (pageRow) => pageRow + paginationRowOffset()
 const toPageRow = (absRow) => absRow - paginationRowOffset()
 // The page that HOLDS an absolute row, and the row's page-relative index on it (non-windowed
-// paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs).
-const pageOfAbsRow = (absRow) => {
-  const size = pageSize()
-  const page = size > 0 ? Math.floor(absRow / size) : 0
-  return { page, local: absRow - page * size }
-}
+// paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs). Bounded by
+// absRowCount(), so under `manual` a row on a later server page maps to that page (G-01).
+const pageOfAbsRow = (absRow) => locateAbsRow(absRow, pageIndex(), pageSize(), absRowCount())
 // A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
 // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
 // directly (already absolute). Reactive via rowIndexOf's tick().
@@ -102,6 +99,39 @@ const prePaginationRowCount = () => {
   if (!table || rowsWindowed()) return bodyRowCount()
   const pm = table.getPrePaginatedRowModel()
   return pm && pm.rows ? pm.rows.length : bodyRowCount()
+}
+
+// G-01: the size of the ABSOLUTE row space the public verbs address. Under `manual` table-core
+// holds only the fed page, so the pre-pagination model is one page long while pageIndex is the
+// server page; the bound is the consumer's `rowCount` when set, else what is known so far (the
+// pages before this one plus the fed rows). Client pagination and virtual mode: the
+// pre-pagination model.
+const manualRowCount = () => {
+  if ($props.manual !== true || rowsWindowed()) return null
+  const rc = Number($props.rowCount)
+  return $props.rowCount != null && Number.isFinite(rc) && rc >= 0 ? Math.trunc(rc) : null
+}
+const absRowCount = () => {
+  if ($props.manual !== true || rowsWindowed()) return prePaginationRowCount()
+  const rc = manualRowCount()
+  if (rc != null) return rc
+  return paginationRowOffset() + prePaginationRowCount()
+}
+// Coerce + clamp a consumer-supplied ABSOLUTE row index (focusCell / editCell / editRow). Under
+// `manual` without `rowCount` the other server pages are unknown, so the index is clamped into
+// the FED page and never changes the page (spec Calls §4).
+const clampAbsRow = (rowIndex) => {
+  const n = Math.trunc(Number(rowIndex)) || 0
+  const lo = ($props.manual === true && !rowsWindowed() && manualRowCount() == null) ? paginationRowOffset() : 0
+  const hi = absRowCount() - 1
+  return clamp(n, lo, (hi < lo ? lo : hi))
+}
+// G-01: drop a parked cross-page focusCell / editCell / editRow (pendingAbsTarget). Called by
+// every user or consumer intent: a key or click in the grid, a pager page change, another
+// focus / edit verb, cancelEditing, clearActiveCell.
+const clearPendingAbsTarget = () => {
+  pendingAbsTarget = null
+  pendingAbsFed = null
 }
 
 // Roving tabindex (RESEARCH Code Examples). Reads ONLY reactive $data (ROZ123-safe,
@@ -601,4 +631,4 @@ const cycleWithinCell = (cellEl, forward) => {
   list[i].focus()
 }
 
-export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, absRowIndexOf, activeCellKey, emitActiveCellChange, prePaginationRowCount, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, emptyRowShown, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }
+export { isGrid, tableRole, cellRole, rowIndexOf, colIndexOf, headerColIndexOf, headerLeafStart, paginationRowOffset, toAbsRow, toPageRow, pageOfAbsRow, absRowIndexOf, activeCellKey, emitActiveCellChange, prePaginationRowCount, absRowCount, clampAbsRow, clearPendingAbsTarget, cellTabindex, isActiveCell, resolveCellEl, focusActiveCell, totalRowCount, headerRowCount, gridAriaRowCount, emptyRowShown, ariaPageOffset, bodyAriaRowIndex, visibleColCount, gridAriaColCount, bodyRowCount, clamp, headerLeafLevel, headerAt, parentHeaderColIndex, firstChildHeaderColIndex, moveCol, moveRow, gotoColEdge, gotoRowEdge, gotoStart, gotoEnd, currentCellEl, focusables, activeCellHasControls, enterControl, cycleWithinCell }

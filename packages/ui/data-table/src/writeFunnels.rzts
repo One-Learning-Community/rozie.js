@@ -91,12 +91,21 @@ const writeColumnFilters = (next) => {
 
 // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────
 // table-core hands { pageIndex, pageSize }; write a FRESH object + fire `page-change`.
+// D-03: the write always lands (the page-reset guard's re-write of the current page is a
+// re-render tick several paths rely on), but `page-change` fires only for a real change: not
+// when the payload equals both the last one emitted AND the page the table currently holds.
+// Checking the held page too keeps a write that undoes a consumer's own pagination change
+// (consumer moved to page 1, setPage back to the last-emitted page) reported.
 const writePagination = (next) => {
   if (programmatic) return
   programmatic++
   $data.paginationDefault = next
   $model.pagination = next
-  $emit('page-change', next)
+  const held = table ? table.atoms.pagination.get() : null
+  if (!(samePagination(next, lastEmittedPagination) && (!held || samePagination(next, held)))) {
+    lastEmittedPagination = { pageIndex: next.pageIndex, pageSize: next.pageSize }
+    $emit('page-change', next)
+  }
   programmatic--
 }
 

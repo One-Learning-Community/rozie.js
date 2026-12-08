@@ -31,4 +31,18 @@ const applyUpdater = (updater: any, current: any) => {
   return Array.isArray(next) ? next.slice() : { ...next }
 }
 
-export { clamp, focusables, applyUpdater }
+// locateAbsRow: the page that holds an ABSOLUTE display-order row, and the row's index on that
+// page (G-01). `total` is the number of rows the table knows about — under `manual` that is the
+// consumer's `rowCount`, not the fed page — so the row is clamped into [0, total - 1] first. A
+// non-numeric row reads as 0, a fractional one is truncated. With no rows there is nothing to
+// address: { page: 0, local: 0 }. A non-positive page size means the body is not paged, so the
+// row stays on `pageIndex`.
+const locateAbsRow = (absRow: any, pageIndex: number, pageSize: number, total: number) => {
+  if (!(total > 0)) return { page: 0, local: 0 }
+  const row = clamp(Math.trunc(Number(absRow)) || 0, 0, total - 1)
+  if (!(pageSize > 0)) return { page: pageIndex, local: row }
+  const page = Math.floor(row / pageSize)
+  return { page, local: row - page * pageSize }
+}
+
+export { clamp, focusables, applyUpdater, locateAbsRow }

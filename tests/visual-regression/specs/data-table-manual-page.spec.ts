@@ -256,3 +256,231 @@ for (const target of TARGETS) {
     expect(Math.max(...indices)).toBeLessThanOrEqual(count);
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// data-table 0.10.x patch, Task 4 — pagination and the absolute row index.
+//
+// #manual-grid: `manual` + grid mode over a 95-row "server" (10 pages, page size 10). The demo
+// feeds the requested page from its page-change handler, or holds it until "deliver" when the
+// deferred-feed toggle is on. `rowCount` (95) can be unset with a toggle.
+//   G-01 — focusCell / editCell / editRow accept the absolute index getActiveCell /
+//          active-cell-change report. Pre-fix they clamped it to the fed page (10 rows), so
+//          editRow(25) on server page 3 went to page 1 and focusCell(47) went to page 1.
+// #client-grid: client pagination, controlled `pagination`, sortable Qty.
+//   D-02 — setPage(999) clamps to the last page (pre-fix: "Page 1000 of 10" on solid + angular).
+//   G-08 — a page turn clears the range and reports the moved active cell, once each.
+//   D-03 — page-change fires only when the payload changes (pre-fix: a sort on page 1 fired
+//          page-change { pageIndex: 0 } from the page-reset guard's re-render write).
+// ═══════════════════════════════════════════════════════════════════════════════════════
+
+/** data-row / data-col-index of the grid cell that holds DOM focus (shadow-piercing). */
+async function focusedCell(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    let a: Element | null = document.activeElement;
+    while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+      a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+    }
+    const cell = a ? a.closest('[data-grid-cell]') : null;
+    return cell ? `${cell.getAttribute('data-row')},${cell.getAttribute('data-col-index')}` : '';
+  });
+}
+
+/** Two animation frames: lets any rAF-deferred focus landing run before a negative check. */
+async function settleFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+  );
+}
+
+const readout = async (page: Page, id: string): Promise<string> =>
+  ((await page.getByTestId(id).textContent()) || '').trim();
+
+async function gotoGridDemo(page: Page, target: Target): Promise<void> {
+  await gotoDemo(page, target);
+  await expect
+    .poll(async () => await bodyRowCount(page, 'manual-grid'), { timeout: 15_000 })
+    .toBe(10);
+  await expect
+    .poll(async () => await bodyRowCount(page, 'client-grid'), { timeout: 15_000 })
+    .toBe(10);
+}
+
+/** First body cell text of one mount. */
+async function firstCellText(page: Page, testid: string): Promise<string> {
+  const cell = page.getByTestId(testid).locator('tbody tr.rdt-tr [data-grid-cell]').first();
+  return ((await cell.textContent()) || '').trim();
+}
+
+const status = async (page: Page, testid: string): Promise<string> =>
+  (await pagerState(page, testid)).status;
+
+/** #manual-grid to server page 3 (pageIndex 2) with its rows fed. */
+async function toServerPage3(page: Page): Promise<void> {
+  await clickNext(page, 'manual-grid');
+  await expect.poll(() => status(page, 'manual-grid'), { timeout: 15_000 }).toBe('Page 2 of 10');
+  await clickNext(page, 'manual-grid');
+  await expect.poll(() => status(page, 'manual-grid'), { timeout: 15_000 }).toBe('Page 3 of 10');
+  await expect.poll(() => firstCellText(page, 'manual-grid'), { timeout: 15_000 }).toBe('Item 21');
+}
+
+const gridCell = (page: Page, testid: string, row: number, col: number) =>
+  page
+    .getByTestId(testid)
+    .locator(`[data-grid-cell][data-row="${row}"][data-col-index="${col}"]`)
+    .first();
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: G-01 manual: the reported absolute row round-trips through editRow`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await toServerPage3(page);
+
+    // Row 6 of server page 3 = absolute row 25.
+    await gridCell(page, 'manual-grid', 5, 0).click();
+    await expect.poll(() => readout(page, 'c-last-active'), { timeout: 15_000 }).toBe('25,0');
+    await page.getByTestId('c-get-active').click();
+    await expect.poll(() => readout(page, 'c-get-active-readout'), { timeout: 15_000 }).toBe('25,0');
+    const pageChanges = await readout(page, 'c-page-count');
+
+    // editRow(25) opens the row editor on that same row (aria-rowindex = 1 header + 25 + 1).
+    await page.getByTestId('c-editrow-25').click();
+    const grid = page.getByTestId('manual-grid');
+    await expect
+      .poll(async () => grid.locator('[role="row"][aria-rowindex="27"] [data-editing-cell]').count(), {
+        timeout: 15_000,
+      })
+      .toBe(1);
+    expect(await grid.locator('[data-editing-cell]').count()).toBe(1);
+    expect(await status(page, 'manual-grid')).toBe('Page 3 of 10');
+    expect(await readout(page, 'c-page-count')).toBe(pageChanges);
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: G-01 manual: focusCell on another server page lands when its rows arrive`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await toServerPage3(page);
+    await page.getByTestId('c-toggle-defer').click();
+
+    // Absolute row 47 = server page 5 (pageIndex 4), row 8 (local 7).
+    await page.getByTestId('c-focus-47').click();
+    await expect.poll(() => status(page, 'manual-grid'), { timeout: 15_000 }).toBe('Page 5 of 10');
+    // The server has not answered: page 3's rows are still on screen, nothing has landed.
+    await settleFrames(page);
+    expect(await firstCellText(page, 'manual-grid')).toBe('Item 21');
+    expect(await focusedCell(page)).toBe('');
+
+    await page.getByTestId('c-deliver').click();
+    await expect.poll(() => firstCellText(page, 'manual-grid'), { timeout: 15_000 }).toBe('Item 41');
+    await expect.poll(() => focusedCell(page), { timeout: 15_000 }).toBe('7,1');
+    await expect.poll(() => readout(page, 'c-last-active'), { timeout: 15_000 }).toBe('47,1');
+    await page.getByTestId('c-get-active').click();
+    await expect.poll(() => readout(page, 'c-get-active-readout'), { timeout: 15_000 }).toBe('47,1');
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: G-01 manual: a key pressed before the rows arrive drops the pending target`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await toServerPage3(page);
+    await page.getByTestId('c-toggle-defer').click();
+    await gridCell(page, 'manual-grid', 5, 0).click();
+    await expect.poll(() => focusedCell(page), { timeout: 15_000 }).toBe('5,0');
+
+    // dispatchEvent: a click that leaves DOM focus on the grid cell, so the key below reaches it.
+    await page.getByTestId('c-focus-47').dispatchEvent('click');
+    await expect.poll(() => status(page, 'manual-grid'), { timeout: 15_000 }).toBe('Page 5 of 10');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => focusedCell(page), { timeout: 15_000 }).toBe('6,0');
+
+    await page.getByTestId('c-deliver').dispatchEvent('click');
+    await expect.poll(() => firstCellText(page, 'manual-grid'), { timeout: 15_000 }).toBe('Item 41');
+    await settleFrames(page);
+    await settleFrames(page);
+    // No late jump to row 47: the active cell is where the key put it (page 5, row 7 = abs 46).
+    expect(await focusedCell(page)).toBe('6,0');
+    await page.getByTestId('c-get-active').dispatchEvent('click');
+    await expect.poll(() => readout(page, 'c-get-active-readout'), { timeout: 15_000 }).toBe('46,0');
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: G-01 manual without rowCount: focusCell stays on the fed page`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await toServerPage3(page);
+    await page.getByTestId('c-toggle-rowcount').click();
+    await expect.poll(() => readout(page, 'c-rowcount'), { timeout: 15_000 }).toBe('unset');
+    const pageChanges = await readout(page, 'c-page-count');
+
+    await page.getByTestId('c-focus-47').click();
+    // Clamped to the last fed row (absolute 29), no page change.
+    await expect.poll(() => focusedCell(page), { timeout: 15_000 }).toBe('9,1');
+    await expect.poll(() => readout(page, 'c-last-active'), { timeout: 15_000 }).toBe('29,1');
+    expect(await firstCellText(page, 'manual-grid')).toBe('Item 21');
+    expect(await readout(page, 'c-page-count')).toBe(pageChanges);
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: D-02 client: setPage(999) clamps to the last page`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await page.getByTestId('d-setpage-999').click();
+    await expect.poll(() => status(page, 'client-grid'), { timeout: 15_000 }).toBe('Page 10 of 10');
+    await expect.poll(async () => await bodyRowCount(page, 'client-grid'), { timeout: 15_000 }).toBe(5);
+    await expect.poll(() => readout(page, 'd-last-page'), { timeout: 15_000 }).toBe('9/10');
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: G-08 client: a page turn clears the range and reports the active cell once`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await gridCell(page, 'client-grid', 2, 0).click();
+    await gridCell(page, 'client-grid', 4, 1).click({ modifiers: ['Shift'] });
+    await expect.poll(() => readout(page, 'd-last-range'), { timeout: 15_000 }).toBe('2,0-4,1');
+    await settleFrames(page);
+    const ranges = Number(await readout(page, 'd-range-count'));
+    const actives = Number(await readout(page, 'd-active-count'));
+    const lastActive = await readout(page, 'd-last-active');
+    const [r, c] = lastActive.split(',').map(Number);
+
+    await clickNext(page, 'client-grid');
+    await expect.poll(() => status(page, 'client-grid'), { timeout: 15_000 }).toBe('Page 2 of 10');
+    await expect.poll(() => readout(page, 'd-last-range'), { timeout: 15_000 }).toBe('none');
+    await settleFrames(page);
+    await settleFrames(page);
+    expect(Number(await readout(page, 'd-range-count'))).toBe(ranges + 1);
+    expect(Number(await readout(page, 'd-active-count'))).toBe(actives + 1);
+    // Same page-relative cell, now ten rows further on.
+    expect(await readout(page, 'd-last-active')).toBe(`${r + 10},${c}`);
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: D-03 client: sorting on page 1 fires no page-change`, async ({
+    page,
+  }) => {
+    await gotoGridDemo(page, target);
+    await settleFrames(page);
+    const before = await readout(page, 'd-page-count');
+    const firstBefore = await firstCellText(page, 'client-grid');
+    await page.getByTestId('client-grid').locator('.rdt-sort-btn').last().click();
+    await expect
+      .poll(() => firstCellText(page, 'client-grid'), { timeout: 15_000 })
+      .not.toBe(firstBefore);
+    await settleFrames(page);
+    await settleFrames(page);
+    expect(await readout(page, 'd-page-count')).toBe(before);
+    expect(await status(page, 'client-grid')).toBe('Page 1 of 10');
+  });
+}

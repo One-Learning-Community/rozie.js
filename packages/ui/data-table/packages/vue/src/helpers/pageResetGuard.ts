@@ -52,3 +52,9 @@ export const installPageResetGuard = (table: any, rewrite: (pg: PaginationState)
     rewrite({ pageIndex: pg.pageIndex, pageSize: pg.pageSize })
   }
 }
+
+// D-03: two pagination payloads describe the same page. `page-change` fires only when the
+// payload differs from the last one emitted — the guard's re-write above (and a re-feed of the
+// same page) is a re-render tick, not a page change.
+export const samePagination = (a: any, b: any): boolean =>
+  !!a && !!b && a.pageIndex === b.pageIndex && a.pageSize === b.pageSize

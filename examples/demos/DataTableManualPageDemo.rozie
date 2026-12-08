@@ -19,6 +19,16 @@
     #manual-rowcount  — :manual + :rowCount="137"  (137 rows @ pageSize 10 = 14 pages)
     #manual-pagecount — :manual + :pageCount="14"  (no rowCount; the derived upper bound)
 
+  Two grid-mode tables over a 95-row set (10 pages, the last holding 5 rows):
+    #manual-grid — :manual, grid mode, editable Name, server-style paging. `rowCount` (95) can be
+           unset with a toggle, and the "server" can hold its reply until "deliver" is pressed.
+           Covers G-01 (focusCell / editCell / editRow take the same absolute row index that
+           getActiveCell / active-cell-change / row-activate report, and a target on another
+           server page lands when that page's rows arrive).
+    #client-grid — client pagination, grid mode, controlled `pagination`, sortable Qty.
+           Covers D-02 (setPage(999) clamps to the last page), G-08 (a page turn clears the
+           range and reports the moved active cell) and D-03 (page-change only on a real change).
+
   Both are fed a LOCALLY sliced page out of a 137-row master array — that is exactly what
   a server-paginated consumer does, and it is what makes table-core see a 10-row dataset.
   The master array is built from a pure index function (no clock, no random) for VR
@@ -51,6 +61,30 @@
   // page-change readouts (the event a manual consumer actually fetches on).
   lastPageA: '0',
   lastPageB: '0',
+
+  // ── #manual-grid (G-01) ──
+  masterC: [],
+  rowsC: [],
+  pageC: { pageIndex: 0, pageSize: 10 },
+  // rowCount bound through a toggle so the "unset" case is reachable.
+  useRowCountC: true,
+  // When true the "server" holds its reply: page-change only records the page, "deliver" feeds it.
+  deferFeedC: false,
+  heldPageC: -1,
+  pageChangeCountC: 0,
+  lastActiveC: '',
+  getActiveC: '',
+  lastActivateC: '',
+
+  // ── #client-grid (D-02, G-08, D-03) ──
+  rowsD: [],
+  pageD: { pageIndex: 0, pageSize: 10 },
+  pageChangeCountD: 0,
+  lastPageD: '',
+  activeChangeCountD: 0,
+  lastActiveD: '',
+  rangeChangeCountD: 0,
+  lastRangeD: '',
 }
 </data>
 
@@ -77,11 +111,23 @@ const sliceFrom = (
   return src.slice(start, start + PAGE)
 }
 
+const TOTAL_C = 95
+
+const buildMasterC = (): Array<{ id: number; name: string; qty: number }> => {
+  const out: Array<{ id: number; name: string; qty: number }> = []
+  for (let i = 0; i < TOTAL_C; i++) out.push({ id: i + 1, name: 'Item ' + (i + 1), qty: (i * 37 + 11) % 101 })
+  return out
+}
+
 $onMount(() => {
   const built = buildMaster()
   $data.master = built
   $data.rowsA = sliceFrom(built, 0)
   $data.rowsB = sliceFrom(built, 0)
+  const builtC = buildMasterC()
+  $data.masterC = builtC
+  $data.rowsC = sliceFrom(builtC, 0)
+  $data.rowsD = builtC
 })
 
 // A manual consumer refetches on page-change; both tables do exactly that.
@@ -94,6 +140,62 @@ const onPageB = (payload: { pageIndex: number }): void => {
   const pi = payload && payload.pageIndex != null ? payload.pageIndex : 0
   $data.lastPageB = String(pi)
   $data.rowsB = sliceFrom($data.master, pi)
+}
+
+// ── #manual-grid ──
+const onPageC = (payload: { pageIndex: number }): void => {
+  const pi = payload && payload.pageIndex != null ? payload.pageIndex : 0
+  $data.pageChangeCountC = $data.pageChangeCountC + 1
+  if ($data.deferFeedC) { $data.heldPageC = pi; return }
+  $data.rowsC = sliceFrom($data.masterC, pi)
+}
+const deliverC = (): void => {
+  if ($data.heldPageC < 0) return
+  $data.rowsC = sliceFrom($data.masterC, $data.heldPageC)
+  $data.heldPageC = -1
+}
+const toggleRowCountC = (): void => { $data.useRowCountC = !$data.useRowCountC }
+const toggleDeferC = (): void => { $data.deferFeedC = !$data.deferFeedC }
+const cellText = (p: any): string => (p ? (p.isHeader ? 'header,' + p.colIndex : p.rowIndex + ',' + p.colIndex) : '')
+const onActiveC = (payload: any): void => { $data.lastActiveC = cellText(payload) }
+const onActivateC = (payload: any): void => { $data.lastActivateC = payload ? String(payload.index) : '' }
+const callGetActiveC = (): void => {
+  const api = $refs.gridC
+  if (api && api.getActiveCell) $data.getActiveC = cellText(api.getActiveCell())
+}
+const callFocus47C = (): void => {
+  const api = $refs.gridC
+  if (api && api.focusCell) api.focusCell(47, 1)
+}
+const callEditRow25C = (): void => {
+  const api = $refs.gridC
+  if (api && api.editRow) api.editRow(25)
+}
+const callEditCell25C = (): void => {
+  const api = $refs.gridC
+  if (api && api.editCell) api.editCell(25, 0)
+}
+
+// ── #client-grid ──
+const rangeText = (r: any): string => {
+  if (!r || !r.anchor || !r.focus) return 'none'
+  return r.anchor.rowIndex + ',' + r.anchor.colIndex + '-' + r.focus.rowIndex + ',' + r.focus.colIndex
+}
+const onPageD = (payload: { pageIndex: number; pageSize: number }): void => {
+  $data.pageChangeCountD = $data.pageChangeCountD + 1
+  $data.lastPageD = payload ? payload.pageIndex + '/' + payload.pageSize : ''
+}
+const onActiveD = (payload: any): void => {
+  $data.activeChangeCountD = $data.activeChangeCountD + 1
+  $data.lastActiveD = cellText(payload)
+}
+const onRangeD = (payload: any): void => {
+  $data.rangeChangeCountD = $data.rangeChangeCountD + 1
+  $data.lastRangeD = rangeText(payload)
+}
+const callSetPage999D = (): void => {
+  const api = $refs.gridD
+  if (api && api.setPage) api.setPage(999)
 }
 </script>
 
@@ -133,6 +235,75 @@ const onPageB = (payload: { pageIndex: number }): void => {
     >
       <Column field="name" header="Name" />
       <Column field="qty" header="Qty" />
+    </DataTable>
+  </div>
+
+  <div class="controls">
+    <button type="button" data-testid="c-focus-47" @click="callFocus47C">focusCell(47,1)</button>
+    <button type="button" data-testid="c-editrow-25" @click="callEditRow25C">editRow(25)</button>
+    <button type="button" data-testid="c-editcell-25" @click="callEditCell25C">editCell(25,0)</button>
+    <button type="button" data-testid="c-get-active" @click="callGetActiveC">getActiveCell()</button>
+    <button type="button" data-testid="c-toggle-rowcount" @click="toggleRowCountC">toggle rowCount</button>
+    <button type="button" data-testid="c-toggle-defer" @click="toggleDeferC">toggle deferred feed</button>
+    <button type="button" data-testid="c-deliver" @click="deliverC">deliver</button>
+  </div>
+  <div class="controls">
+    <span class="label">rowCount:</span>
+    <span class="readout" data-testid="c-rowcount">{{ $data.useRowCountC ? '95' : 'unset' }}</span>
+    <span class="label">page-change:</span>
+    <span class="readout" data-testid="c-page-count">{{ $data.pageChangeCountC }}</span>
+    <span class="label">active-cell-change:</span>
+    <span class="readout" data-testid="c-last-active">{{ $data.lastActiveC }}</span>
+    <span class="label">getActiveCell:</span>
+    <span class="readout" data-testid="c-get-active-readout">{{ $data.getActiveC }}</span>
+    <span class="label">row-activate:</span>
+    <span class="readout" data-testid="c-activate">{{ $data.lastActivateC }}</span>
+  </div>
+  <div data-testid="manual-grid">
+    <h4>grid, manual, rowCount = 95 (toggle)</h4>
+    <DataTable
+      ref="gridC"
+      interactionMode="grid"
+      :data="$data.rowsC"
+      :manual="true"
+      :rowCount="$data.useRowCountC ? 95 : null"
+      r-model:pagination="$data.pageC"
+      @page-change="onPageC($event)"
+      @active-cell-change="onActiveC($event)"
+      @row-activate="onActivateC($event)"
+    >
+      <Column field="name" header="Name" :editable="true" />
+      <Column field="qty" header="Qty" />
+    </DataTable>
+  </div>
+
+  <div class="controls">
+    <button type="button" data-testid="d-setpage-999" @click="callSetPage999D">setPage(999)</button>
+  </div>
+  <div class="controls">
+    <span class="label">page-change:</span>
+    <span class="readout" data-testid="d-page-count">{{ $data.pageChangeCountD }}</span>
+    <span class="readout" data-testid="d-last-page">{{ $data.lastPageD }}</span>
+    <span class="label">active-cell-change:</span>
+    <span class="readout" data-testid="d-active-count">{{ $data.activeChangeCountD }}</span>
+    <span class="readout" data-testid="d-last-active">{{ $data.lastActiveD }}</span>
+    <span class="label">range-change:</span>
+    <span class="readout" data-testid="d-range-count">{{ $data.rangeChangeCountD }}</span>
+    <span class="readout" data-testid="d-last-range">{{ $data.lastRangeD }}</span>
+  </div>
+  <div data-testid="client-grid">
+    <h4>grid, client pagination (95 rows)</h4>
+    <DataTable
+      ref="gridD"
+      interactionMode="grid"
+      :data="$data.rowsD"
+      r-model:pagination="$data.pageD"
+      @page-change="onPageD($event)"
+      @active-cell-change="onActiveD($event)"
+      @range-change="onRangeD($event)"
+    >
+      <Column field="name" header="Name" />
+      <Column field="qty" header="Qty" :sortable="true" />
     </DataTable>
   </div>
 </div>
