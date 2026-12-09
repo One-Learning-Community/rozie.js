@@ -1128,3 +1128,75 @@ for (const target of TARGETS) {
     await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,0');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// FR-1 (034083bc7) — Escape, then the same cell's editor re-opened inside the same frame.
+//   Escape arms focusCellWhenReady, which polls on later frames to put focus back on the cell.
+//   A drop-in focuses itself as it mounts, so when F2 re-opens the editor before that poll runs,
+//   the poll finds focus already inside the cell. Before the fix it only stood down for focus in
+//   a DIFFERENT cell: it pulled focus out of the new editor onto its cell, and the click-away
+//   check then cancelled the edit. Everything up to the re-opened editor holding focus runs in
+//   ONE page.evaluate, awaiting only microtasks (renders), and asserts no frame has passed; it
+//   then waits 31 frames, one past the poll's 30-frame ceiling.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: FR-1 Escape then F2 on the same cell in one frame keeps the new editor focused`, async ({ page }) => {
+    await gotoDropins(page, target);
+    await openCustomEditor(page, QTY_DROPIN, 1, 3);
+    await expect(page.getByTestId('rozie-mount').locator(QTY_DROPIN)).toBeFocused({ timeout: 10_000 });
+    const out = await page.evaluate(async () => {
+      let frames = 0;
+      let running = true;
+      const tick = () => { frames += 1; if (running) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+      const deepActive = (): Element | null => {
+        let a: Element | null = document.activeElement;
+        while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+          a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+        }
+        return a;
+      };
+      const findAll = (root: Document | ShadowRoot, sel: string, acc: Element[] = []): Element[] => {
+        acc.push(...Array.from(root.querySelectorAll(sel)));
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) findAll(sr, sel, acc);
+        }
+        return acc;
+      };
+      const editor = () => findAll(document, '[data-editing-cell]')[0] ?? null;
+      const settle = async (cond: () => boolean) => {
+        for (let i = 0; i < 2000 && !cond(); i++) await Promise.resolve();
+        return cond();
+      };
+      const ed = editor();
+      if (!ed) return { error: 'no editor open' };
+      // Lit renders the drop-in's input in the drop-in's own shadow root: climb out through hosts.
+      let cell: HTMLElement | null = null;
+      for (let n: Element | null = ed; n && !cell; ) {
+        cell = n.closest('[data-grid-cell]') as HTMLElement | null;
+        const root = n.getRootNode() as ShadowRoot;
+        n = root && (root as ShadowRoot).host ? (root as ShadowRoot).host : null;
+      }
+      if (!cell) return { error: 'editor not in a cell' };
+      const key = (el: Element, k: string) =>
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true }));
+      key(ed, 'Escape');
+      const closed = await settle(() => editor() == null);
+      const framesAtClose = frames;
+      const freshCell = findAll(document, `[data-grid-cell][data-row="${cell.getAttribute('data-row')}"][data-col-index="${cell.getAttribute('data-col-index')}"]`)[0] as HTMLElement;
+      key(freshCell, 'F2');
+      const reopened = await settle(() => { const e = editor(); return !!e && deepActive() === e; });
+      const framesAtReopen = frames;
+      await new Promise<void>((res) => {
+        let n = 0;
+        const step = () => { n += 1; if (n >= 31) res(); else requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      });
+      running = false;
+      const e = editor();
+      return { closed, framesAtClose, reopened, framesAtReopen, open: !!e, focused: !!e && deepActive() === e };
+    });
+    expect(out).toEqual({ closed: true, framesAtClose: 0, reopened: true, framesAtReopen: 0, open: true, focused: true });
+  });
+}
