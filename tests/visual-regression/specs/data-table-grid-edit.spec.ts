@@ -1059,3 +1059,25 @@ for (const target of TARGETS) {
     await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
   });
 }
+
+// Final fix wave R2: keys typed after the closing key are not lost. After a Tab they seed the
+// editor that opens next ("A b Tab 4 2 Tab" commits "Ab" AND 42); after an Escape (or an Enter,
+// which opens no editor) they act on the grid as they normally would.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-5 a two-cell burst commits both values`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 0, 0);
+    await keyBurst(page, ['A', 'b', 'Tab', '4', '2', 'Tab']);
+    await expect.poll(async () => (await modelRows(page))[0]?.name, { timeout: 10_000 }).toBe('Ab');
+    await expect.poll(async () => (await modelRows(page))[0]?.qty, { timeout: 10_000 }).toBe(42);
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-6 a key after Escape acts on the grid`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 1, 1);
+    await keyBurst(page, ['9', 'Escape', 'ArrowDown']);
+    await expect.poll(async () => (await activeCellCoords(page))?.row, { timeout: 10_000 }).toBe('2');
+    expect(await openEditor(page)).toBeNull();
+    expect((await modelRows(page))[1]?.qty).toBe(7);
+  });
+}

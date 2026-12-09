@@ -78,6 +78,8 @@ for (const target of TARGETS) {
     await expect.poll(async () => (await table.locator('tbody td').allTextContents()).map((t) => t.trim()), { timeout: 10_000 })
       .toEqual(['1']);
     await expect.poll(async () => select.inputValue(), { timeout: 10_000 }).toBe('1');
+    // C19: column-search-change carries the raw number, not its text.
+    await expect(page.getByTestId('select-last-column')).toHaveText('[{"id":"n","value":1}]');
   });
 
   runnerFor(target)(`data-table-filter-events [${target}]: C-07 leaving a filter drop-in unchanged applies nothing and keeps the page`, async ({ page }) => {

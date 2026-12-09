@@ -572,3 +572,27 @@ for (const target of TARGETS) {
     await expect.poll(() => readout(page, 'e-last-page'), { timeout: 15_000 }).toBe('0/10');
   });
 }
+
+// Final fix wave A3: the D-12 zero-total clamp applies only once a non-zero server total has been
+// seen. A saved page restored before the first response (rowCount still 0) is kept: it was reset
+// to the first page at mount, firing page-change {0}, before the server had answered.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-manual-page [${target}]: A3 a restored server page survives rowCount 0 before the first response`, async ({
+    page,
+  }) => {
+    await gotoDemo(page, target);
+    await settleFrames(page);
+    await settleFrames(page);
+    expect(await readout(page, 'f-page-count')).toBe('0');
+    expect(await readout(page, 'f-page-index')).toBe('2');
+    await page.getByTestId('f-respond').click();
+    await expect.poll(async () => await bodyRowCount(page, 'restored-grid'), { timeout: 15_000 }).toBe(10);
+    await settleFrames(page);
+    expect(await readout(page, 'f-page-index')).toBe('2');
+    expect(await readout(page, 'f-page-count')).toBe('0');
+    // Once a real total has been seen, a total of zero is page 1 of nothing again (D-12).
+    await page.getByTestId('f-respond-empty').click();
+    await expect.poll(() => readout(page, 'f-last-page'), { timeout: 15_000 }).toBe('0/10');
+    expect(await readout(page, 'f-page-index')).toBe('0');
+  });
+}

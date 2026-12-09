@@ -39,6 +39,8 @@
   columnCount: 0,
   lastSearch: '',
   lastColumn: '',
+  // C19: the select-table's column-search-change payload (FilterSelect hands back the raw number).
+  lastSelectColumn: '',
   numRows: [
     { id: 1, n: 1, label: 'Item 1' },
     { id: 2, n: 2, label: 'Item 2' },
@@ -85,6 +87,9 @@ const onDropinColumnSearchChange = () => {
   $data.dropinColumnCount = $data.dropinColumnCount + 1
 }
 const dropinPage = () => String(($data.dropinPagination ? $data.dropinPagination.pageIndex : 0) + 1)
+const onSelectColumnSearchChange = (payload) => {
+  $data.lastSelectColumn = JSON.stringify(payload)
+}
 const onColumnSearchChange = (payload) => {
   $data.columnCount = $data.columnCount + 1
   $data.lastColumn = JSON.stringify(payload)
@@ -113,7 +118,8 @@ const onColumnSearchChange = (payload) => {
 
   <h4>numeric column, FilterSelect</h4>
   <div data-testid="select-table">
-    <DataTable :data="$data.numRows">
+    <span data-testid="select-last-column">{{ $data.lastSelectColumn }}</span>
+    <DataTable :data="$data.numRows" @column-search-change="onSelectColumnSearchChange">
       <Column field="n" header="N" :filterable="true" />
       <template #filter="{ columnId, value, uniqueValues, setFilter, columnLabel, labels }">
         <FilterSelect

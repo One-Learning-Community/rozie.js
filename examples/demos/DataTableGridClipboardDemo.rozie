@@ -79,6 +79,9 @@
   // escapes and could not have proven anything. OFF by default — every other case in
   // data-table-grid-clipboard.spec.ts is unaffected.
   throwOnCommit: false,
+  // C2 vehicle: when true the cost column's validator rejects a cost below the row's qty. OFF
+  // by default, so every other case is unaffected.
+  crossField: false,
   // G-15: switch the table to interactionMode="table" (the cut() verb is grid-only).
   tableMode: false,
   // Undo after a deferred Cut: turns on `undoable`. OFF by default so the other cases record
@@ -112,6 +115,16 @@ const toggleTableMode = (): void => {
 // Turn on `undoable` (the undo-after-a-deferred-cut case).
 const toggleUndoable = (): void => {
   $data.undoable = !$data.undoable
+}
+
+// C2: the cross-field validator on cost — cost must not be below the row's qty. The row it
+// sees on a paste is the row as staged by that paste, so a pasted qty counts.
+const validateCost = (value: unknown, row: { qty?: unknown }): boolean => {
+  if (!$data.crossField) return true
+  return value == null || row == null || Number(value) >= Number(row.qty)
+}
+const toggleCrossField = (): void => {
+  $data.crossField = !$data.crossField
 }
 
 // A-08: the opt-in throwing commit listener toggle.
@@ -176,6 +189,8 @@ const callCut = (): void => {
     <button type="button" data-testid="cut-btn" @click="callCut">cut()</button>
     <button type="button" data-testid="rows-per-page-2" @click="callRowsPerPage2">setPageSize(2)</button>
     <button type="button" data-testid="toggle-throw-commit" @click="toggleThrowOnCommit">toggle throwing commit listener</button>
+    <button type="button" data-testid="toggle-cross-field" @click="toggleCrossField">toggle cost-vs-qty validator</button>
+    <span class="readout" data-testid="cross-field-state">{{ $data.crossField ? 'on' : 'off' }}</span>
     <span class="readout" data-testid="throw-commit-state">{{ $data.throwOnCommit ? 'on' : 'off' }}</span>
     <button type="button" data-testid="toggle-table-mode" @click="toggleTableMode">toggle table mode</button>
     <span class="readout" data-testid="mode-state">{{ $data.tableMode ? 'table' : 'grid' }}</span>
@@ -215,7 +230,7 @@ const callCut = (): void => {
     >
       <Column field="label" header="Label" sortable :editable="true" editor="text" />
       <Column field="qty"   header="Qty"   sortable :editable="true" editor="number" />
-      <Column field="cost"  header="Cost"  sortable :editable="true" editor="number" />
+      <Column field="cost"  header="Cost"  sortable :editable="true" editor="number" :validate="validateCost" />
       <Column field="city"  header="City"  sortable :editable="true" editor="text" />
 
       <!-- Read-only display slot. -->

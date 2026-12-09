@@ -1149,6 +1149,15 @@ const heldSortedRowModel = holdCtrl.wrapSorted(createSortedRowModel())
 // written and read inside refreshRowModel's call graph (ROZ138 / React stale reads).
 let pendingViewChange = false
 let pendingWrite = false
+// A1: set when a write's echo arrives as an array that is not the table's own (one-way `data`
+// echoed as a copy, or an `update:data` handler storing a copy) and pendingWrite was dropped for
+// it as an external swap. The next refresh still brings an open edit's snapshot up to date with
+// it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
+// One-shot: cleared by the refresh that saw the data change.
+let unstampedEcho = false
+// A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
+// count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
+let manualTotalSeen = false
 // Part 3 (active cell follows its record): the visible row ids at the end of the last
 // refreshRowModel, and the data array that refresh fed. pendingWrite is consumed only by the
 // refresh whose fed data CHANGED — in controlled `r-model:data` mode writeData's own
@@ -1672,8 +1681,12 @@ $onMount(() => {
     // snapshot was taken from the data as it stood when the editor opened, which can still be
     // the pre-commit array; without this an equal-content refresh afterwards looked like a change.
     if (dataChanged && pendingWrite && editSnapshot) refreshEditSnapshot(fedData)
+    // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
+    // external swap): the record at the snapshot's index is the one we just wrote, so take it.
+    // Only when the length is unchanged — an echo cannot add or remove rows.
+    if (dataChanged && unstampedEcho && editSnapshot && ((fedData || []).length === editSnapshot.length)) refreshEditSnapshot(fedData)
     pendingViewChange = false
-    if (dataChanged) pendingWrite = false
+    if (dataChanged) { pendingWrite = false; unstampedEcho = false }
     // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
     // is still the one at its index. Cancel the edit when the data length changed or the record at
     // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
@@ -1726,10 +1739,14 @@ $onMount(() => {
     //     the fed SOURCE data being empty, not a page count of zero: a filter that matches nothing
     //     leaves zero pages too, and a page set in the same update (which wins over the filter's
     //     page reset) must still be pulled back to the first page.
+    //   • A3: under `manual`, a total of zero before any non-zero total has been seen is the count
+    //     not having arrived yet (a saved page restored ahead of the first response): not clamped.
     const pc = totalUnknown ? -1 : table.getPageCount()
+    if (o.manualPagination && pc > 0) manualTotalSeen = true
+    const totalPending = o.manualPagination && pc === 0 && !manualTotalSeen
     const clientEmpty = !o.manualPagination && !(o.data && o.data.length)
     const lastPage = pc > 0 ? pc - 1 : 0
-    if (pc >= 0 && !clientEmpty && pgState.pageIndex > lastPage) {
+    if (pc >= 0 && !clientEmpty && !totalPending && pgState.pageIndex > lastPage) {
       writePaginationSoon({ pageIndex: lastPage, pageSize: pgState.pageSize })
     }
     // B23: a just-committed single-cell edit may have RELOCATED its row under an active sort/
@@ -2078,14 +2095,18 @@ const writePaginationSoon = (next) => {
 
 // D-17: keep the first selected row when the mode switches to 'single'. Through the funnel (the
 // two-way model + selection-change); deferred like writePaginationSoon when a funnel is running.
+// Returns the pruned selection (or null when nothing was pruned), so the re-feed that saw the
+// switch feeds it to table-core at once: on Svelte, Solid and Lit the funnel's own write does not
+// re-run that re-feed, and the checkboxes kept showing every row selected.
 const pruneSelectionToOne = (sel) => {
   const keys = Object.keys(sel || {}).filter((k) => !!sel[k])
-  if (keys.length < 2) return
+  if (keys.length < 2) return null
   const next = { [keys[0]]: true }
-  if (!programmatic) { writeRowSelection(next); return }
+  if (!programmatic) { writeRowSelection(next); return next }
   const run = () => writeRowSelection(next)
   if (typeof queueMicrotask !== 'undefined') queueMicrotask(run)
   else Promise.resolve().then(run)
+  return next
 }
 
 // Push fresh options into table-core + re-pull the row model. Extracted so BOTH the
@@ -2113,7 +2134,8 @@ const reFeed = () => {
   const selMode = $props.selectionMode
   if (selMode !== lastSelectionMode) {
     lastSelectionMode = selMode
-    if (selMode === 'single') pruneSelectionToOne(st0.rowSelection)
+    const pruned = selMode === 'single' ? pruneSelectionToOne(st0.rowSelection) : null
+    if (pruned) st = { ...st, rowSelection: pruned }
   }
   // Page reset (table-core's auto reset no longer turns the page — see installPageResetGuard): a sort / filter / grouping change
   // returns to page 1. The first page is fed to table-core in THIS re-feed (a fresh state
@@ -2143,7 +2165,7 @@ const reFeed = () => {
   // view, or a sort handler that turns the page), and the page they set wins.
   if ((viewChanged || groupingChanged) && !pageMovedToo && $props.manual !== true && st0.pagination && st0.pagination.pageIndex !== 0) {
     pageReset = { pageIndex: 0, pageSize: st0.pagination.pageSize }
-    st = { ...st0, pagination: pageReset }
+    st = { ...st, pagination: pageReset }
   }
   lastFedPagination = st.pagination
   paginationWritePending = false
@@ -2177,7 +2199,7 @@ const reFeed = () => {
   if (holdCtrl.isHolding() && isExternalSwap()) holdCtrl.release()
   // An external swap is a reset, not one of our writes: drop a write flag the echo never
   // consumed (one-way `data`, no r-model), so the swap keeps the D-05 clamp fallback.
-  if (pendingWrite && isExternalSwap()) pendingWrite = false
+  if (pendingWrite && isExternalSwap()) { pendingWrite = false; unstampedEcho = true }
   const liveNow = currentData() || []
   if (liveNow !== liveDataSeen) {
     liveDataSeen = liveNow
@@ -2270,7 +2292,9 @@ const maybeClearHistoryOnExternalSwap = () => {
   // An external swap is a reset, not one of our writes: drop a write flag no echo consumed
   // (one-way `data`). Here AND in reFeed, so it holds whichever of the two runs first on a
   // target (Lit's $onUpdate and React's/Solid's effect order run this one before reFeed, after
-  // which reFeed's isExternalSwap() already reads false).
+  // which reFeed's isExternalSwap() already reads false). A1: a write it drops was echoed as a
+  // copy — flag it, so the refresh still brings an open edit's snapshot up to date.
+  if (pendingWrite) unstampedEcho = true
   pendingWrite = false
   // A genuine external swap (runs regardless of `undoable`): it re-derives a held view (a
   // backstop — reFeed normally released it already, before its own refresh) …
@@ -2616,7 +2640,7 @@ let rangeDragUp = null
 let rangeDragMoved = false
 import { teardownRangeDrag, beginRangeDrag } from './dragSelect.rzts'
 
-import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
+import { sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
 
 import { editableColumnsForRow, focusRowEditorAt, beginRowEdit, commitRow, cancelRow, replaceRowValues, nextEditableCell, prevEditableCell } from './editRowLifecycle.rzts'
 
@@ -2696,10 +2720,13 @@ let editSession = 0
 let editOpenSession = 0
 let editRejectedSession = -1
 let editorCheckSession = -1
+// OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
+// A single-cell custom #editor is cancelled by the click-away check only then.
+let cellPressSession = -1
 // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
 // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
 let editSnapshot = null
-// Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal }.
+// Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal, after }.
 // The first printable key opens the editor, but focus only reaches it a frame or more later;
 // keys landing on the grid cell meanwhile are appended to `text` (the draft), and an
 // Enter/Tab/Escape among them is kept as `terminal` and replayed on the editor once it holds
@@ -2714,7 +2741,7 @@ let typeAhead = null
 // helpers let the ONE editor template branch serve BOTH modes (no per-mode template fork):
 // the template binds editorValueFor(colId)/editorCheckedFor(colId) and writes via
 // onCellEditorInput(colId, evt)/onCellEditorCheckbox(colId, evt).
-import { isComposingKey, eventInOpenEditor, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, selectEditorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget } from './editorBindings.rzts'
+import { isComposingKey, eventInOpenEditor, eventOnGridCell, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, selectEditorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget } from './editorBindings.rzts'
 
 import { focusCell, landFocusAtAbs, getActiveCell, clearActiveCell } from './gridActiveCellVerbs.rzts'
 
@@ -3644,12 +3671,12 @@ $expose({
              default select-all checkbox renders ONLY in 'multiple' mode — a 'single'
              select has no "select all" (it caps at ≤1), so its select-column header
              stays empty (the slot still fires for a consumer override). -->
-        <!-- display:contents <span> wrappers instead of `<template r-if>` grouping —
-             a `<template>` grouping wrapper renders as a LITERAL inert `<template>`
-             DOM element on svelte/solid/lit/angular in this component's nesting (its
-             children land in the .content DocumentFragment → never displayed → empty
-             headers). A real element with r-if/r-else lowers cleanly on all six;
-             display:contents keeps it layout-transparent. -->
+        <!-- display:contents <span> wrappers group the r-if/r-else branches. They were chosen
+             when a `<template r-if>` grouping wrapper still rendered as a literal, inert
+             `<template>` element on some targets; the compiler now lowers `<template r-if>` to a
+             non-rendering group on all six, so the spans are no longer required. They are kept
+             as they are (display:contents is layout-transparent, and changing them would move
+             the rendered DOM for no behavioural gain). -->
         <!-- S-3: a PLACEHOLDER header (the cell above an ungrouped column, or above the select /
              expander rail, in a multi-level header) is an empty cell. It keeps its colspan and
              sticky style, but renders no label, sort, menu, resize handle or select-all: those
@@ -3916,13 +3943,12 @@ $expose({
         </span>
         <!-- auto-injected per-row select checkbox (D-04/D-05) — slot-overridable via
              #selectCell; checkbox-only toggle (row body does NOT select). The
-             conditional branches use `display:contents` <span> wrappers (NOT
-             `<template r-if>` grouping): a `<template>` grouping wrapper renders as a
-             LITERAL inert `<template>` DOM element on svelte/solid/lit/angular in this
-             component's nesting (its children land in the template's .content
-             DocumentFragment → never displayed → empty cells). A real element with
-             r-if/r-else lowers cleanly on all six; `display:contents` keeps it
-             layout-transparent so the <td> box is unaffected. -->
+             conditional branches use `display:contents` <span> wrappers. They date from when a
+             `<template r-if>` grouping wrapper still rendered as a literal, inert `<template>`
+             element on some targets; `<template r-if>` is now a non-rendering group on all six,
+             so the spans are no longer required. They are kept as they are: `display:contents`
+             leaves the <td> box unaffected, and changing them would move the rendered DOM for
+             no behavioural gain. -->
         <span style="display:contents" r-else-if="isSelectColumn(cell.column.id)">
           <slot
             name="selectCell"

@@ -91,12 +91,20 @@
   rowsI: [
     { id: 1, name: 'i1', address: { city: 'Oslo', zip: '0150' }, status: null, qty: 1 },
     { id: 2, name: 'i2', address: { city: 'Rome', zip: '00100' }, status: 'open', qty: 2 },
-    { id: 3, name: 'i3', address: { city: 'Lima', zip: '15001' }, status: 'closed', qty: 3 },
+    // C19: i3's qty is stored as the string '3' — an untouched number-editor commit keeps it a string.
+    { id: 3, name: 'i3', address: { city: 'Lima', zip: '15001' }, status: 'closed', qty: '3' },
   ],
   statusOptionsI: [
     { value: 'open', label: 'Open' },
     { value: 'closed', label: 'Closed' },
   ],
+  // ── Final fix wave A1 / C1: the `echo-table` grid — one-way `:data`, no getRowId, and a
+  // cell-edit-commit handler that stores a CLONE of the rows (never the table's own array). ──
+  rowsJ: [
+    { a: 'a1', b: 'b1' },
+    { a: 'a2', b: 'b2' },
+  ],
+  commitCountJ: 0,
   maxI: 5,
   commitCountI: 0,
   rowCommitCountI: 0,
@@ -175,6 +183,18 @@ const replaceEqualI = (): void => { $data.rowsI = $data.rowsI.map((r) => ({ ...r
 const replaceRemovedI = (): void => { $data.rowsI = $data.rowsI.slice(1).map((r) => ({ ...r })) }
 // G-14: same length, but the first record's content changed.
 const replaceChangedI = (): void => { $data.rowsI = $data.rowsI.map((r, i) => (i === 0 ? { ...r, name: r.name + '!' } : { ...r })) }
+
+// A1: a parent that echoes every commit as a fresh copy of its rows (one-way `:data`).
+const onCommitJ = (payload: { rowId: unknown; columnId: string; newValue: unknown }): void => {
+  $data.commitCountJ = $data.commitCountJ + 1
+  $data.rowsJ = $data.rowsJ.map((r, i) => (String(i) === String(payload.rowId) ? { ...r, [payload.columnId]: payload.newValue } : { ...r }))
+}
+// C1: the validator contract — `true` or nothing (undefined) accepts, `false` rejects.
+const validateJ = (v: unknown): boolean | undefined => {
+  if (v === 'no') return false
+  if (v === 'ok') return undefined
+  return true
+}
 
 // G-10: open the table-mode table's first drop-in through the editCell verb (table mode has no
 // keyboard edit entry).
@@ -279,6 +299,19 @@ const callToggleAllRows = (): void => {
       <Column field="address.city" header="City" :editable="true" />
       <Column field="status" header="Status" :editable="true" editor="select" :editorOptions="$data.statusOptionsI" />
       <Column field="qty" header="Qty" :editable="true" editor="number" :validate="validateQtyI" />
+    </DataTable>
+  </div>
+
+  <!-- Final fix wave A1 / C1: one-way data echoed as a copy, no getRowId; column b validates. -->
+  <div class="controls">
+    <span class="label">j-commits:</span>
+    <span class="readout" data-testid="j-commit-count">{{ $data.commitCountJ }}</span>
+  </div>
+  <pre class="model" data-testid="j-model">{{ JSON.stringify($data.rowsJ) }}</pre>
+  <div data-testid="echo-table">
+    <DataTable interactionMode="grid" :data="$data.rowsJ" @cell-edit-commit="onCommitJ($event)">
+      <Column field="a" header="A" :editable="true" />
+      <Column field="b" header="B" :editable="true" :validate="validateJ" />
     </DataTable>
   </div>
 

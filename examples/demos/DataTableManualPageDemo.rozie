@@ -89,6 +89,14 @@
   rangeChangeCountD: 0,
   lastRangeD: '',
 
+  // ── #restored-grid (final fix wave A3) — manual, a saved page 3 restored before the first
+  // response, rowCount 0 until that response arrives ──
+  rowsF: [],
+  pageF: { pageIndex: 2, pageSize: 10 },
+  rowCountF: 0,
+  pageChangeCountF: 0,
+  lastPageF: '',
+
   // ── #late-grid (D-12 ruling) — client pagination with a saved page and no rows until "load" ──
   rowsE: [],
   pageE: { pageIndex: 2, pageSize: 10 },
@@ -222,6 +230,22 @@ const filterNoneE = (): void => {
   $data.pageE = { pageIndex: 3, pageSize: 10 }
 }
 
+// ── #restored-grid ──
+const onPageF = (payload: { pageIndex: number; pageSize: number }): void => {
+  $data.pageChangeCountF = $data.pageChangeCountF + 1
+  $data.lastPageF = payload ? payload.pageIndex + '/' + payload.pageSize : ''
+}
+// The first server response for the restored page: its rows and the total.
+const respondF = (): void => {
+  $data.rowsF = sliceFrom($data.masterC, $data.pageF.pageIndex)
+  $data.rowCountF = 95
+}
+// A later response that reports no rows at all.
+const respondEmptyF = (): void => {
+  $data.rowsF = []
+  $data.rowCountF = 0
+}
+
 const callSetPage999D = (): void => {
   const api = $refs.gridD
   if (api && api.setPage) api.setPage(999)
@@ -335,6 +359,29 @@ const callSetPage999D = (): void => {
     >
       <Column field="name" header="Name" />
       <Column field="qty" header="Qty" :sortable="true" />
+    </DataTable>
+  </div>
+
+  <div class="controls">
+    <button type="button" data-testid="f-respond" @click="respondF">respond</button>
+    <button type="button" data-testid="f-respond-empty" @click="respondEmptyF">respond (no rows)</button>
+    <span class="label">page-change:</span>
+    <span class="readout" data-testid="f-page-count">{{ $data.pageChangeCountF }}</span>
+    <span class="readout" data-testid="f-last-page">{{ $data.lastPageF }}</span>
+    <span class="label">page:</span>
+    <span class="readout" data-testid="f-page-index">{{ $data.pageF.pageIndex }}</span>
+  </div>
+  <div data-testid="restored-grid">
+    <h4>manual, saved page 3, rowCount 0 until the first response</h4>
+    <DataTable
+      :data="$data.rowsF"
+      :manual="true"
+      :rowCount="$data.rowCountF"
+      r-model:pagination="$data.pageF"
+      @page-change="onPageF($event)"
+    >
+      <Column field="name" header="Name" />
+      <Column field="qty" header="Qty" />
     </DataTable>
   </div>
 

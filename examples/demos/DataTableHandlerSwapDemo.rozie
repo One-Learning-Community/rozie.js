@@ -39,6 +39,9 @@
   verbPageHits: 0,
   verbPage: '',
   selectedCount: 0,
+  // C11 / D-17: #flip-table starts in multiple selection; the flip button switches it to single.
+  flipSelMode: 'multiple',
+  flipSelected: 0,
 }
 </data>
 
@@ -57,6 +60,8 @@ const onVerbSort = () => {
 }
 const onVerbPage = (p) => { $data.verbPageHits = $data.verbPageHits + 1; $data.verbPage = String(p.pageIndex) }
 const onVerbSelect = (sel) => { $data.selectedCount = Object.keys(sel || {}).filter((k) => sel[k]).length }
+const onFlipSelect = (sel) => { $data.flipSelected = Object.keys(sel || {}).filter((k) => sel[k]).length }
+const flipToSingle = () => { $data.flipSelMode = 'single' }
 const callToggleAll = () => {
   const api = $refs.verbTable
   if (api && api.toggleAllRows) api.toggleAllRows(true)
@@ -107,6 +112,18 @@ const callToggleAll = () => {
     >
       <Column field="name" header="Name" :sortable="true" />
       <Column field="city" header="City" />
+    </DataTable>
+  </div>
+  <div data-testid="flip-table">
+    <button data-testid="flip-single" @click="flipToSingle()">switch to single</button>
+    <span data-testid="flip-sel-mode">{{ $data.flipSelMode }}</span>
+    <span data-testid="flip-selected">{{ $data.flipSelected }}</span>
+    <DataTable
+      :data="$data.rows"
+      :selectionMode="$data.flipSelMode"
+      @selection-change="onFlipSelect($event)"
+    >
+      <Column field="name" header="Name" />
     </DataTable>
   </div>
 </div>

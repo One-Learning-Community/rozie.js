@@ -186,7 +186,9 @@ const commitRow = () => {
     // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
     // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
     // and a select commits the option it shows as that option's own value.
-    const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true)
+    const committed = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true)
+    // A5: a drop-in's untouched null over a stored undefined is no change (sameAsStored).
+    const newValue = sameAsStored(ec.colId, committed, oldValue) ? oldValue : committed
     fieldValues[ec.field] = newValue
     if (oldValue !== newValue) changes.push({ columnId: ec.colId, oldValue, newValue })
   }

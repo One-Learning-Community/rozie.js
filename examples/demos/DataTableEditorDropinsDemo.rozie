@@ -45,6 +45,9 @@
     { id: 2, name: 'Beta',  status: 'archived', orderedAt: '2026-02-01', qty: 7, done: true, memo: 'm2' },
     { id: 3, name: 'Gamma', status: 'active',   orderedAt: 'March 1, 2026', qty: '1', done: false, memo: 'm3' },
     { id: 4, name: 'Delta', status: 'pending',  orderedAt: '2026-04-01T00:00:00.000Z', qty: 5, done: true, memo: 'm4' },
+    // Final fix wave: a status that is not among the select options (OD-1), and no `done` at all
+    // (A5: a checkbox opened on undefined).
+    { id: 5, name: 'Epsilon', status: 'retired', orderedAt: '2026-05-01', qty: 3, memo: 'm5' },
   ],
   // Select-editor options for the `status` column.
   statusOptions: [
@@ -67,6 +70,8 @@
   // as the number 1 (C-08).
   // G-11: row-activate emits (a click inside an open editor must not count).
   rowActivateCount: 0,
+  // OD-2: the memo editor's "popup" — a control outside the grid holding the editor's commit.
+  memoPopup: { commit: null },
 }
 </data>
 
@@ -98,6 +103,14 @@ const onBareKeydown = (e: KeyboardEvent, commit: (v: unknown) => void): void => 
     e.preventDefault()
     commit((e.target as HTMLInputElement).value)
   }
+}
+
+// OD-2: a consumer editor whose control moves focus out of the grid (here, to a popup button
+// rendered after the table) and commits from there later.
+const holdMemoCommit = (commit: (v: unknown) => void): void => { $data.memoPopup = { commit } }
+const pickFromPopup = (): void => {
+  const c = $data.memoPopup.commit
+  if (c) c('picked')
 }
 
 const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: string; newValue: unknown }> }): void => {
@@ -222,6 +235,7 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
           data-testid="bare-editor"
           :value="value"
           @keydown="onBareKeydown($event, commit)"
+          @focus="holdMemoCommit(commit)"
         />
         <EditorNumber
           r-else-if="columnId === 'qty'"
@@ -239,6 +253,8 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
   </div>
   <!-- G-02: a focusable control outside the table. -->
   <button type="button" id="outside" data-testid="outside">outside</button>
+  <!-- OD-2: the memo editor's popup, outside the grid. -->
+  <button type="button" data-testid="memo-popup-pick" @click="pickFromPopup">pick</button>
 </div>
 </template>
 

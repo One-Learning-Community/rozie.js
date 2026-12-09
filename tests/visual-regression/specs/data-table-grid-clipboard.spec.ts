@@ -1145,3 +1145,28 @@ for (const target of TARGETS) {
     expect(Number(await readoutText(page, 'commit-count'))).toBe(commitsBefore);
   });
 }
+
+// C2 — a paste validator sees the row as staged by the same paste (G-16). The demo's cost
+// validator (switched on here) rejects a cost below the row's qty. Row 1 holds qty 11, cost 21.
+//   '30\t25' → staged qty 30, so cost 25 is rejected (against the stored qty 11 it would pass).
+//   '5\t8'   → staged qty 5, so cost 8 is accepted (against the stored qty 11 it would fail).
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-clipboard [${target}]: C2 a cross-field paste validator sees the row's other pasted values`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByTestId('toggle-cross-field').click();
+    await expect.poll(async () => readoutText(page, 'cross-field-state'), { timeout: 10_000 }).toBe('on');
+
+    await page.evaluate(() => navigator.clipboard.writeText('30\t25'));
+    await focusBodyCellStable(page, 1, 1);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => (await modelRows(page))[1]?.qty, { timeout: 10_000 }).toBe(30);
+    expect((await modelRows(page))[1]?.cost).toBe(21);
+
+    await page.evaluate(() => navigator.clipboard.writeText('5\t8'));
+    await focusBodyCellStable(page, 1, 1);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => (await modelRows(page))[1]?.qty, { timeout: 10_000 }).toBe(5);
+    expect((await modelRows(page))[1]?.cost).toBe(8);
+  });
+}

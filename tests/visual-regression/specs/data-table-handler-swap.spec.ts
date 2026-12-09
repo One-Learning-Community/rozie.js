@@ -117,5 +117,20 @@ for (const target of TARGETS) {
       expect(await count(page, 'selected-count')).toBeLessThanOrEqual(1);
       expect(await table.locator('tbody input[type="checkbox"]:checked').count()).toBeLessThanOrEqual(1);
     });
+
+    // C11 / D-17: three rows selected in `multiple`, then the mode switches to `single`: one
+    // row stays selected, in the table and in the selection the parent was told about.
+    runnerFor(target)(`D-17 switching selectionMode to single keeps one selected row [${target}]`, async ({ page }) => {
+      await open(page, target);
+      const table = page.getByTestId('flip-table');
+      const boxes = table.locator('tbody input[type="checkbox"]');
+      await expect(boxes.first()).toBeVisible({ timeout: 15_000 });
+      for (let i = 0; i < 3; i++) await boxes.nth(i).click();
+      await expect(page.getByTestId('flip-selected')).toHaveText('3');
+      await page.getByTestId('flip-single').click();
+      await expect(page.getByTestId('flip-sel-mode')).toHaveText('single');
+      await expect(page.getByTestId('flip-selected')).toHaveText('1', { timeout: 10_000 });
+      await expect.poll(async () => table.locator('tbody input[type="checkbox"]:checked').count(), { timeout: 10_000 }).toBe(1);
+    });
   });
 }

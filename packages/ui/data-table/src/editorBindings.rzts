@@ -52,6 +52,21 @@ const eventInOpenEditor = (e) => {
   return !!openEditorCellOf(e.target)
 }
 
+// OD-2: does a pointer event land on a cell of THIS grid (not a nested table's)?
+const eventOnGridCell = (e) => {
+  if (!e || !gridRoot) return false
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : null
+  const nodes = path && path.length ? path : []
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i]
+    if (n === gridRoot) return false
+    if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) return !n.closest || n.closest('.rozie-data-table') === gridRoot
+  }
+  const t = e.target
+  const cell = t && t.closest ? t.closest('[data-grid-cell]') : null
+  return !!cell && cell.closest('.rozie-data-table') === gridRoot
+}
+
 // The focused element inside the open editor (through open shadow roots), or null.
 const focusedInOpenEditor = () => {
   const root = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode() : null
@@ -92,6 +107,10 @@ const scheduleEditorCheck = () => {
     if (focusedInOpenEditor() || focusInEditingRow()) return
     if (inRowEdit()) { commitRow(); return }
     if (editRejectedSession === session) { refocusOpenEditor(); return }
+    // OD-2: a single-cell custom editor is cancelled only when the user pressed another cell of
+    // this grid. Focus moving elsewhere — the editor's own portaled popup, a control outside the
+    // grid — leaves it open; it still owns its commit.
+    if (cellPressSession !== session) return
     cancelEdit(true)
   }
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check)
@@ -228,6 +247,22 @@ const rowEditTab = (target, backward) => {
   focusRowEditorAt(rowIndex, cols[nextPos])
 }
 
+// OD-1 (row edit): Enter pressed IN a built-in select still showing the first option over a value
+// that is not among its options chooses that option — stage it as the select's draft before the
+// row commits. An untouched select elsewhere in the row keeps its stored value.
+const stageShownSelectOption = (target) => {
+  if (!target || target.tagName !== 'SELECT' || !target.closest) return
+  const cell = target.closest('[data-grid-cell]')
+  const colIndex = cell ? parseInt(cell.getAttribute('data-col-index'), 10) : NaN
+  if (!Number.isFinite(colIndex) || $data.editingRowIndex == null) return
+  const ec = editableColumnsForRow($data.editingRowIndex).find((c) => c.colIndex === colIndex)
+  if (!ec || editorTypeOf(ec.colId) !== 'select') return
+  const opts = editorOptionsOf(ec.colId)
+  const current = (rowDraftSync || {})[ec.colId]
+  if (opts.length === 0 || matchOption(opts, current)) return
+  setRowDraft(ec.colId, selectCommitValue(opts, current))
+}
+
 // onEditorKeyDown: the editor-LOCAL keymap (req-3). Enter → commit + stay (focus returns
 // to the cell); Tab → commit + advance to the next editable cell; Escape → cancel +
 // revert. preventDefault on handled keys so the grid keymap / native Tab don't double-act.
@@ -239,7 +274,7 @@ const onEditorKeyDown = (e) => {
   // row's editors NATIVELY (no commit-per-cell) — let the browser advance focus, so we don't
   // preventDefault it here.
   if (inRowEdit()) {
-    if (key === 'Enter') { e.preventDefault(); commitRow() }
+    if (key === 'Enter') { e.preventDefault(); stageShownSelectOption(e.target); commitRow() }
     else if (key === 'Escape') { e.preventDefault(); cancelRow() }
     // B21: CONTAIN Tab within the editing row. Native Tab escapes the row at its first/last
     // editor (leaving editingRowIndex set so onGridKeyDown stays frozen → keyboard trap). Take
@@ -256,7 +291,9 @@ const onEditorKeyDown = (e) => {
     commitEditToRange(undefined)
   } else if (key === 'Enter') {
     e.preventDefault()
-    commitEdit(undefined)
+    // OD-1: Enter is the explicit choice that writes a select's first option over an untouched
+    // value that is not among its options.
+    commitEdit(undefined, false, true)
   } else if (key === 'Tab') {
     e.preventDefault()
     // Resolve the advance target from the EDITING pair (the cell that is open), not the
@@ -677,4 +714,4 @@ const editRow = (rowIndex) => {
   openEditorAtAbs(clampAbsRow(rowIndex), 0, true)
 }
 
-export { isComposingKey, eventInOpenEditor, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, selectEditorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget }
+export { isComposingKey, eventInOpenEditor, eventOnGridCell, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, selectEditorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget }

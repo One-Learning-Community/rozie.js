@@ -461,7 +461,12 @@ const onGridMouseDown = (e) => {
   // C-02 / spec "Calls" §1: a press outside the open editor is a click-away from it — in either
   // interaction mode (table mode edits through editCell/editRow). flushOpenEditor makes a drop-in
   // commit (or, one frame later, cancels an editor that did not).
-  if (e && !eventInOpenEditor(e)) flushOpenEditor('click-away')
+  if (e && !eventInOpenEditor(e)) {
+    // OD-2: a press on another cell of this grid is what cancels a custom editor that did not
+    // commit (scheduleEditorCheck).
+    if (eventOnGridCell(e)) cellPressSession = editSession
+    flushOpenEditor('click-away')
+  }
   if (!isGrid() || !e) return
   // G-07: a press inside a nested table (a DataTable in #detail) is that table's.
   if (foreignTableEvent(e)) return
