@@ -104,7 +104,19 @@ function readExample(name: string): string {
 
 /**
  * The byte-identity baseline for every tracked Angular fixture (prohibition
- * 4b). Advanced to `25b9cd778` (2026-12-07), quick 261207-aqa's third regen commit (the
+ * 4b). Advanced to `5ca2774da` (2026-12-08), the data-table 0.10 patch's whitespace reblesses
+ * (Gate A: template whitespace on Vue's condense rules, 84074e0e5 + 7c0acc4e3, and the X-2 slot
+ * fallback commit f32df017a). The owed prohibition-5 hand-diff (performed, not deferred):
+ * `git diff --name-only 25b9cd778 5ca2774da` over the three tracked globs changed 26 of 133
+ * fixtures. Every one either had a slot fallback or control-flow block with blank wrapping lines,
+ * an edge line break next to an interpolation, or a whitespace-only node between interpolations or
+ * an interpolation and an element (now `&ngsp;`). A scan of the 107 unchanged fixtures for those
+ * shapes (multi-line text, same-line space between tags, blank line before `}`, interpolation
+ * next to a line break and an element, <pre>/<textarea>) found only false positives: `@if (...) {`
+ * control-flow text and a <pre> holding a lone interpolation. The first pass of this check found
+ * a real gap (Tab, the ThemedButton family, BadgeGridStyledScss unchanged though their button
+ * text sat between edge line breaks), fixed in 7c0acc4e3. The next advance owes the same diff.
+ * Previously advanced to `25b9cd778` (2026-12-07), quick 261207-aqa's third regen commit (the
  * review fixes): a component whose TEMPLATE calls `__rozieCvaOnChange(...)` (an `r-model` binding on
  * a form input) now declares it `protected` instead of `private`, because a template type-check
  * block cannot reach a private member (TS2341 under strictTemplates). The owed prohibition-5
@@ -253,7 +265,7 @@ function readExample(name: string): string {
 // contain this object, and every gate below then fails with
 // "Command failed: git show …" (134 of 144 tests, one root cause). The
 // angular-matrix workflow sets it explicitly; keep them in sync.
-const BASELINE_COMMIT = '25b9cd778';
+const BASELINE_COMMIT = '5ca2774da';
 
 /** `git show <commit>:<path>` — throws if the path did not exist at that commit. */
 function readAtBaseline(relPath: string): string {
