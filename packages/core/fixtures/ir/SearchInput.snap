@@ -2003,6 +2003,15 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "TemplateStaticText",
+            "text": "\n",
+            "sourceLoc": {
+              "start": 1932,
+              "end": 1933
+            },
+            "formatting": true
           }
         ],
         "sourceLoc": {

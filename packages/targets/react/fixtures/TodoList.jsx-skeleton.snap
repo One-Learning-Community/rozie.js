@@ -16,5 +16,6 @@
     </li>)}
   </ul> : <p className={"empty"}>
     {(props.renderEmpty ?? props.slots?.['empty']) ? ((props.renderEmpty ?? props.slots?.['empty']) as Function)() : "Nothing to do. ✨"}
-  </p>}</div>
+  </p>}
+</div>
 </>

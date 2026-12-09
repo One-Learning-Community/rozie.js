@@ -663,7 +663,7 @@ function composeClassValue(
     let lit = '';
     for (const seg of a.segments) {
       if (seg.kind === 'static') {
-        lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+        lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
       } else {
         // Phase 26 (D-06/SPEC-4) — wrap a non-primitive class interpolation.
         const segCode = renderExpr(seg.expression, ir, exprOpts);
@@ -725,7 +725,7 @@ function composeClassValue(
       let lit = '';
       for (const seg of a.segments) {
         if (seg.kind === 'static') {
-          lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+          lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
         } else {
           // Phase 26 (D-06/SPEC-4) — wrap a non-primitive class interpolation.
           const segCode = renderExpr(seg.expression, ir, exprOpts);
@@ -1060,7 +1060,7 @@ function emitNonClassAttribute(
   let lit = '';
   for (const seg of attr.segments) {
     if (seg.kind === 'static') {
-      lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+      lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
     } else {
       // Phase 26 (D-06/SPEC-4) — per-segment wrap for attribute interpolation.
       const segCode = renderExpr(seg.expression, ctx.ir, {

@@ -46,6 +46,23 @@ const CASES: ReadonlyArray<readonly [string, string]> = [
   ['el-nbsp-lit-el', 'a\u00a0b'],
   ['tpl-rif-edge', 'x3y'],
   ['attr-ws', 'z'],
+  // Final fix wave (data-table 0.10.x): B1 text-only <template> groups, B2 character references in
+  // <pre>, B3 whitespace after an r-if element, B4 a component's loose default-slot children,
+  // B5 Angular @for padding, B6 a blank line at the start of <pre>, B7 a no-break space in a
+  // text-only slot fallback, B10 a default slot holding only &nbsp;.
+  ['tpl-rif-text', 'xmidy'],
+  ['tpl-relse-text', 'xsmally'],
+  ['tpl-rif-ws', 'xy'],
+  ['tpl-case-text', 'xthreey'],
+  ['tpl-for-text', 'xrry'],
+  ['rfor-interp', 'x12y'],
+  ['pre-entity', '<b> a & b'],
+  ['rif-nl-interp', 'Total 3'],
+  ['rif-sp-el', 'a b'],
+  ['slot-child-nl', '3 items'],
+  ['slot-child-nbsp', '\u00a0'],
+  ['pre-blank', '\nx'],
+  ['slot-fb-nbsp', 'a\u00a0b'],
 ];
 
 for (const target of TARGETS) {
@@ -65,5 +82,7 @@ for (const target of TARGETS) {
     // the opening tag), and an attribute value keeps its whitespace as written.
     expect(await page.getByTestId('textarea').inputValue()).toBe('a  b\n  c ');
     expect(await page.getByTestId('attr-ws').getAttribute('title')).toBe('  a\n    b  ');
+    // B11: the static parts of an interpolated attribute keep their whitespace too.
+    expect(await page.getByTestId('attr-interp').getAttribute('title')).toBe('a 3\n    b');
   });
 }

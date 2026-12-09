@@ -36,7 +36,9 @@ interface FooterCtx {
           }
           <button class="close-btn" aria-label="Close" (click)="_close()">×</button>
         </header>
-    }<div class="modal-body">
+    }
+
+        <div class="modal-body">
           <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot']); context: { $implicit: { close: _close }, close: _close }" />
         </div>
 
@@ -46,9 +48,11 @@ interface FooterCtx {
     <ng-container *ngTemplateOutlet="(footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer']); context: { $implicit: { close: _close }, close: _close }" />
     }
         </footer>
-    }</div>
+    }
+      </div>
     </div>
     }
+
   `,
   styles: [`
     :host(rozie-modal) { display: contents; }

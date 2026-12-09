@@ -63,7 +63,7 @@ function renderBranchBody(
 // collapses it to a space, so `@if (x) {\n{{ n }}\n}` rendered " 3 " where Vue renders "3". Such a
 // conditional is written with no newlines of ours (`@if (x) {{{ n }}}` parses as block plus
 // interpolation), as the slot fallback already is (emitSlotInvocation.ts).
-function bodyHasInlineEdge(body: readonly TemplateNode[]): boolean {
+export function bodyHasInlineEdge(body: readonly TemplateNode[]): boolean {
   const shown = body.filter((n) => !(n.type === 'TemplateStaticText' && n.formatting === true));
   const inline = (n: TemplateNode | undefined): boolean =>
     !!n && (n.type === 'TemplateInterpolation' || n.type === 'TemplateStaticText');

@@ -42,7 +42,7 @@ import type {
   TemplateStaticTextIR,
 } from '@rozie/core';
 import { RozieErrorCode } from '@rozie/core';
-import { jsxFormattingText, jsxPreservedText, jsxText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
+import { jsxShownChildren, jsxStaticText, markVerbatimJsx } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type {
   RuntimeSolidImport,
   RuntimeSolidImportCollector,
@@ -223,11 +223,12 @@ export interface EmitNodeCtx {
   elementPortalImport?: { needed: boolean };
 }
 
+/** Solid's JSX transform inlines a constant string child into its template HTML. */
+const SOLID_TEXT = { stringChildParsedAsHtml: true } as const;
+
 function emitStaticText(node: TemplateStaticTextIR, _ctx: EmitNodeCtx): string {
   // Gate A: <pre>/<textarea> text is emitted as a string literal (JSX would re-flow it).
-  if (node.preserveWhitespace) return jsxPreservedText(node.text);
-  if (node.formatting) return jsxFormattingText(node.text);
-  return jsxText(node.text);
+  return jsxStaticText(node, SOLID_TEXT);
 }
 
 /**
@@ -240,11 +241,7 @@ function emitChildren(children: readonly TemplateNode[], ctx: EmitNodeCtx): stri
   return children
     .map((c) =>
       c.type === 'TemplateStaticText'
-        ? c.preserveWhitespace
-          ? jsxPreservedText(c.text)
-          : c.formatting
-            ? jsxFormattingText(c.text)
-            : jsxText(c.text)
+        ? jsxStaticText(c, SOLID_TEXT)
         : emitNode(c, ctx),
     )
     .join('');
@@ -432,8 +429,10 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
         };
 
   let bodyJsx: string;
-  if (node.body.length === 1) {
-    bodyJsx = emitNode(node.body[0]!, childCtx);
+  // A lone text child (or a body of formatting only) takes the fragment path below.
+  const shownBody = jsxShownChildren(node.body);
+  if (shownBody.length === 1 && shownBody[0]!.type !== 'TemplateStaticText') {
+    bodyJsx = emitNode(shownBody[0]!, childCtx);
     // R11-1 fix (260711-ad5) — loop twin of R10-1's `buildShow` fallback fix.
     // A single-child body that emits as a bare `{...}` mustache (a `<slot>`,
     // a lone interpolation, or a nested conditional-slot) splices directly
@@ -1376,11 +1375,11 @@ function emitMatchNode(node: TemplateMatchIR, ctx: EmitNodeCtx): string {
     });
     const hoisted = `{(() => { const ${node.tempName} = ${discriminantCode}; return ${inner}; })()}`;
     if (node.hostElement !== undefined) {
-      const verbatim: TemplateStaticTextIR = {
+      const verbatim: TemplateStaticTextIR = markVerbatimJsx({
         type: 'TemplateStaticText',
         text: hoisted,
         sourceLoc: node.hostElement.sourceLoc,
-      };
+      });
       const wrapper: TemplateElementIR = {
         ...node.hostElement,
         children: [verbatim],

@@ -67,10 +67,11 @@ describe('Lit template whitespace (X-2)', () => {
 
   it('keeps whitespace inside <pre> and <textarea>', () => {
     const t = renderTemplate(SRC);
-    // Gate A: core drops the one newline right after <pre>/<textarea>, as the HTML parser and
-    // Vue do (the rendered text is the same); everything after it is kept as authored.
-    expect(t).toContain('<pre class="pre">  <b>x</b>\n</pre>');
-    expect(t).toContain('<textarea class="ta"></textarea>');
+    // Everything is kept as authored, including the newline right after <pre>/<textarea>: the
+    // HTML parser lit-html hands the template to drops that one (final fix wave B6 — core no
+    // longer drops it, which lost a second, authored blank line).
+    expect(t).toContain('<pre class="pre">\n  <b>x</b>\n</pre>');
+    expect(t).toContain('<textarea class="ta">\n</textarea>');
   });
 
   it('Gate A: a whitespace-only first/last child renders nothing, even without a line break', () => {

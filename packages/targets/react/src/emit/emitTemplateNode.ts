@@ -44,7 +44,7 @@ import type {
   TemplateStaticTextIR,
 } from '@rozie/core';
 import { RozieErrorCode, renderHtmlAttrsBaseType } from '@rozie/core';
-import { jsxFormattingText, jsxPreservedText, jsxText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
+import { jsxShownChildren, jsxStaticText, markVerbatimJsx } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type {
   ReactImportCollector,
   RuntimeReactImportCollector,
@@ -284,9 +284,7 @@ function emitStaticText(node: TemplateStaticTextIR, _ctx: EmitNodeCtx): string {
   // level up in `emitChildren`, which alone has the sibling context needed to
   // decide boundary significance (260709-f7q).
   // Gate A: <pre>/<textarea> text is emitted as a string literal (JSX would re-flow it).
-  if (node.preserveWhitespace) return jsxPreservedText(node.text);
-  if (node.formatting) return jsxFormattingText(node.text);
-  return jsxText(node.text);
+  return jsxStaticText(node);
 }
 
 /**
@@ -303,11 +301,7 @@ function emitChildren(
   return children
     .map((c) =>
       c.type === 'TemplateStaticText'
-        ? c.preserveWhitespace
-          ? jsxPreservedText(c.text)
-          : c.formatting
-            ? jsxFormattingText(c.text)
-            : jsxText(c.text)
+        ? jsxStaticText(c)
         : emitNode(c, ctxFor ? ctxFor(c) : ctx),
     )
     .join('');
@@ -406,7 +400,9 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
     loopKeys: [...(ctx.loopKeys ?? []), keyCode ?? node.itemAlias],
   };
   let bodyJsx: string;
-  if (node.body.length === 1) {
+  // A lone text child (or a body of formatting only) takes the fragment path below.
+  const shownBody = jsxShownChildren(node.body);
+  if (shownBody.length === 1 && shownBody[0]!.type !== 'TemplateStaticText') {
     // quick 261019-ti9 (RK-1) — single-root twin of the 9g1 multi-root comment
     // below. A conditional (r-if chain) or hostless r-match ALWAYS emits as a `{…}`
     // mustache, which the 260711-cy1 branch below wraps in a keyed
@@ -415,7 +411,7 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
     // the key re-tests the discriminant the branch narrows, was a strict-tsc
     // TS2367. A host-element r-match keeps `childCtx`: its HOST is the array item
     // and consumes the key (its ladder withholds it, see delegateMatchToConditional).
-    const only = node.body[0]!;
+    const only = shownBody[0]!;
     const ladderChild =
       keyCode !== null &&
       (only.type === 'TemplateConditional' ||
@@ -1496,11 +1492,11 @@ function delegateMatchToConditional(node: TemplateMatchIR, ctx: EmitNodeCtx): st
   if (node.hostElement === undefined) {
     return ladder;
   }
-  const verbatim: TemplateStaticTextIR = {
+  const verbatim: TemplateStaticTextIR = markVerbatimJsx({
     type: 'TemplateStaticText',
     text: ladder,
     sourceLoc: node.hostElement.sourceLoc,
-  };
+  });
   const hostWithLadder: TemplateElementIR = {
     ...node.hostElement,
     children: [verbatim],

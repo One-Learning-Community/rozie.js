@@ -53,7 +53,7 @@ function renderedTextsByClass(template: string): Record<string, string[]> {
 }
 
 const SRC = `<rozie name="WsParity">
-<data>{ n: 3 }</data>
+<data>{ n: 3, list: [1, 2] }</data>
 <template>
 <div class="ws">
   <span class="a">{{ $data.n }}
@@ -83,6 +83,14 @@ const SRC = `<rozie name="WsParity">
   <span class="l"><b>a</b> <i>b</i></span>
   <span class="m"><b>a</b>&nbsp;<i>b</i></span>
   <span class="n">x<template r-if="$data.n"> {{ $data.n }} </template>y</span>
+  <span class="p">x<template r-for="it in $data.list" :key="it">
+    {{ it }}
+  </template>y</span>
+  <span class="r"><b r-if="$data.n">a</b> <i>b</i></span>
+  <span class="s"><i r-for="it in $data.list" :key="it">{{ it }}</i> <u>c</u></span>
+  <pre class="q">
+
+x</pre>
 </div>
 </template>
 </rozie>`;
@@ -110,6 +118,14 @@ describe('Angular template whitespace parity (Gate A)', () => {
       // <template r-if> is a non-rendering group: its edge spaces are first/last-child
       // whitespace, which renders nothing.
       n: ['x', '{}', 'y'],
+      // Final fix wave B5: an @for body that starts or ends with text gets no newline padding.
+      p: ['x', '{}', 'y'],
+      // B6: HTML drops ONE line break after <pre>; a second, authored blank line stays.
+      q: ['\nx'],
+      // Final fix wave: one space between a block (@if / @for) and the element after it. Angular
+      // drops a whitespace-only text node that follows a block, even an `&ngsp;` one.
+      r: ['a', ' ', 'b'],
+      s: ['{}', ' ', 'c'],
     });
   });
 });

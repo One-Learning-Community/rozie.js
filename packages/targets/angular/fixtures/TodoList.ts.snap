@@ -59,7 +59,8 @@ interface EmptyCtx {}
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])" />
     } @else {Nothing to do. ✨}
       </p>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

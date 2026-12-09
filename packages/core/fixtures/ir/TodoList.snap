@@ -4873,6 +4873,15 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "TemplateStaticText",
+            "text": "\n",
+            "sourceLoc": {
+              "start": 2820,
+              "end": 2821
+            },
+            "formatting": true
           }
         ],
         "sourceLoc": {

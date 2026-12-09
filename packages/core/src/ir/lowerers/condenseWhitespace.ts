@@ -21,7 +21,7 @@
  *
  * Returns a new tree; the input AST is not mutated (the language server reads it too).
  */
-import type { TemplateAST, TemplateNode, TemplateText } from '../../ast/blocks/TemplateAST.js';
+import type { TemplateAST, TemplateNode } from '../../ast/blocks/TemplateAST.js';
 
 const WS_ONLY = /^[\t\r\n\f ]*$/;
 const WS_RUN = /[\t\r\n\f ]+/g;
@@ -58,7 +58,7 @@ function condenseChildren(nodes: readonly TemplateNode[], inPre: boolean): Templ
       const preserves = PRESERVE_TAGS.has(node.tagName.toLowerCase());
       const childPre = inPre || preserves;
       let children = condenseChildren(node.children, childPre);
-      if (preserves) children = dropLeadingNewline(children);
+      if (preserves) children = markLeadingNewline(children);
       out.push({ ...node, children });
       continue;
     }
@@ -85,14 +85,14 @@ function condenseChildren(nodes: readonly TemplateNode[], inPre: boolean): Templ
   return out;
 }
 
-/** HTML drops one newline right after `<pre>` / `<textarea>`; so does Vue. */
-function dropLeadingNewline(children: TemplateNode[]): TemplateNode[] {
+/**
+ * HTML drops one line break right after `<pre>` / `<textarea>`, and so does Vue. The text keeps it
+ * and is marked instead: Vue, Svelte and Lit hand it to an HTML parser that drops it, while the
+ * JSX and Angular emitters drop it themselves (Angular writes line breaks as `&#10;`, which its
+ * parser does not drop). Dropping it here as well lost a second, authored blank line.
+ */
+function markLeadingNewline(children: TemplateNode[]): TemplateNode[] {
   const first = children[0];
-  if (!first || first.type !== 'TemplateText') return children;
-  const m = /^\r?\n/.exec(first.text);
-  if (!m) return children;
-  const rest = first.text.slice(m[0].length);
-  if (rest === '') return children.slice(1);
-  const trimmed: TemplateText = { ...first, text: rest, loc: { start: first.loc.start + m[0].length, end: first.loc.end } };
-  return [trimmed, ...children.slice(1)];
+  if (!first || first.type !== 'TemplateText' || !/^\r?\n/.test(first.text)) return children;
+  return [{ ...first, preLeadingNewline: true }, ...children.slice(1)];
 }

@@ -70,11 +70,18 @@ describe('core template whitespace (Vue condense)', () => {
   it('first and last whitespace-only children of an element: render nothing (formatting)', () => {
     expect(shape(rootChildren('\n  <b>a</b>\n  {{ $data.n }}\n'))).toEqual(['"\\n  "~', '<b>', '" "', '{{}}', '"\\n"~']);
   });
-  it('<pre> keeps its whitespace and is marked; its leading newline is dropped', () => {
+  it('<pre> keeps its whitespace and is marked; its leading newline is kept and flagged', () => {
     const kids = rootChildren('<pre>\na  b\n  c </pre>');
     const pre = kids[0];
     if (!pre || pre.type !== 'TemplateElement') throw new Error('no pre');
-    expect(shape(pre.children)).toEqual([JSON.stringify('a  b\n  c ') + '!']);
+    expect(shape(pre.children)).toEqual([JSON.stringify('\na  b\n  c ') + '!']);
+    expect((pre.children[0] as { preLeadingNewline?: true }).preLeadingNewline).toBe(true);
+  });
+  it('<pre> with a blank first line keeps both line breaks (final fix wave B6)', () => {
+    const kids = rootChildren('<pre>\n\nx</pre>');
+    const pre = kids[0];
+    if (!pre || pre.type !== 'TemplateElement') throw new Error('no pre');
+    expect(shape(pre.children)).toEqual([JSON.stringify('\n\nx') + '!']);
   });
   it('whitespace between elements inside <pre> is kept', () => {
     const kids = rootChildren('<pre><b>a</b>\n<i>b</i></pre>');

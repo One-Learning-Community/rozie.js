@@ -1773,6 +1773,7 @@ function lowerNodeList(
         text: node.text,
         sourceLoc: node.loc,
         ...(node.preserveWhitespace ? { preserveWhitespace: true as const } : {}),
+        ...(node.preLeadingNewline ? { preLeadingNewline: true as const } : {}),
         ...(node.formatting ? { formatting: true as const } : {}),
       };
       out.push(t1);
@@ -2172,6 +2173,10 @@ function lowerNodeList(
       // Look ahead for else-if / else siblings (skipping pure-whitespace
       // TemplateText separators).
       let j = i + 1;
+      // The last node this conditional consumed. Whitespace between two branches belongs to the
+      // chain (Vue drops it too); whitespace AFTER the last branch does not, and is lowered as the
+      // next sibling (final fix wave B3: `<b r-if>Total</b>⏎{{ n }}` rendered "Total3").
+      let lastConsumed = i;
       while (j < nodes.length) {
         const sib = nodes[j]!;
         if (sib.type === 'TemplateText' && sib.text.trim() === '') {
@@ -2188,6 +2193,7 @@ function lowerNodeList(
           body: branchBody(sib, j),
           sourceLoc: sib.loc,
         });
+        lastConsumed = j;
         j += 1;
       }
 
@@ -2196,7 +2202,7 @@ function lowerNodeList(
         branches,
         sourceLoc: node.loc,
       });
-      i = j - 1; // continue from after the consumed siblings
+      i = lastConsumed; // continue after the last consumed branch
       continue;
     }
 

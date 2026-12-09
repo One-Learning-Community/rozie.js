@@ -1540,6 +1540,12 @@ export interface TemplateStaticTextIR {
    */
   preserveWhitespace?: true;
   /**
+   * The first text of a `<pre>` / `<textarea>`, starting with the line break HTML drops after the
+   * opening tag. Emitters whose output is not parsed as HTML drop it themselves. Optional and
+   * additive.
+   */
+  preLeadingNewline?: true;
+  /**
    * A whitespace-only node that renders NOTHING (Vue's condense rules, decided once in core: the
    * first/last child of an element or of the template root, or a line break between two
    * elements). Its text is the authored whitespace, kept as the emitted output's line layout. An

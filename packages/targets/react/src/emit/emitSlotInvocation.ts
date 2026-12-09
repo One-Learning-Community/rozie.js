@@ -69,6 +69,7 @@ import type { EmitNodeCtx } from './emitTemplateNode.js';
 // fully initialized).
 import * as _emitTemplateNodeModule from './emitTemplateNode.js';
 import { refineSlotTypes, renderRecordKey } from './refineSlotTypes.js';
+import { jsxTextAsString } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 
 /**
  * Locate the `SlotDecl` matching `node` — the invocation actually being
@@ -273,8 +274,10 @@ function renderInvocationFallback(
     // expression (e.g. right-hand side of `??`).
     const trimmed = single.trim();
     if (realChildren[0]!.type === 'TemplateStaticText' && !trimmed.startsWith('<')) {
-      // Gate A: core already condensed this text (Vue's rule keeps one edge space).
-      return JSON.stringify(single);
+      // Gate A: core already condensed this text (Vue's rule keeps one edge space). B7: stringify
+      // the template text itself, decoded, not its JSX-text spelling (`&nbsp;` is not decoded in a
+      // JS string).
+      return jsxTextAsString((realChildren[0] as { text: string }).text);
     }
     return single;
   }

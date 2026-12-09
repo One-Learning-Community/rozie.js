@@ -1062,7 +1062,7 @@ function renderInterpolatedClass(
       .map((p) => {
         if (p.kind === 'static') {
           // Backtick-escape: \, `, and ${
-          return p.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+          return p.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
         }
         return '${' + p.code + '}';
       })
@@ -1402,7 +1402,7 @@ function emitNonClassAttribute(
   let lit = '';
   for (const seg of attr.segments) {
     if (seg.kind === 'static') {
-      lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+      lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
     } else {
       // Phase 26 (D-06/SPEC-4) — per-segment wrap. A non-primitive interpolated
       // into an attribute string renders portable JSON instead of `[object

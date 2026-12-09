@@ -3496,6 +3496,15 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "TemplateStaticText",
+            "text": "\n",
+            "sourceLoc": {
+              "start": 3454,
+              "end": 3455
+            },
+            "formatting": true
           }
         ],
         "sourceLoc": {

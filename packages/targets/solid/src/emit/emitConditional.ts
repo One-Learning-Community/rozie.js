@@ -75,6 +75,7 @@ import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.
 import { planNarrowGate } from './narrowGate.js';
 import type { EmitNodeCtx } from './emitTemplateNode.js';
 import { stripBalancedMustache } from './unwrapMustache.js';
+import { jsxShownChildren } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 
 /** AST keys that carry positions / comments, never sub-expressions. */
 const SKIP_AST_KEYS: ReadonlySet<string> = new Set([
@@ -140,9 +141,13 @@ function renderBranchBody(
   ctx: EmitNodeCtx,
   emitNodeFn: (n: TemplateNode, ctx: EmitNodeCtx) => string,
 ): string {
-  if (body.length === 0) return 'null';
-  if (body.length === 1) {
-    return emitNodeFn(body[0]!, ctx);
+  const shown = jsxShownChildren(body);
+  // `{null}`, not `null`: the body also fills `<Show>`'s CHILDREN position, where a bare `null`
+  // is the text "null" (a fallback or ternary operand strips the braces again).
+  if (shown.length === 0) return '{null}';
+  // A lone text child takes the fragment path below: bare text is not an expression.
+  if (shown.length === 1 && shown[0]!.type !== 'TemplateStaticText') {
+    return emitNodeFn(shown[0]!, ctx);
   }
   const parts = body.map((c) => emitNodeFn(c, ctx)).join('');
   return `<>${parts}</>`;

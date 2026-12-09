@@ -51,3 +51,22 @@ describe('<template r-if> lowering', () => {
     expect(c.branches[0].body.length).toBe(1);
   });
 });
+
+// Final fix wave B3 — whitespace after the last branch of a chain is the next sibling, not part of
+// the chain (it was swallowed: `<b r-if>Total</b>⏎{{ n }}` rendered "Total3").
+describe('r-if chain lookahead', () => {
+  function rootKids(inner: string): any[] {
+    const result = parse(`<rozie name="T"><data>{ n: 1 }</data><template><p>${inner}</p></template></rozie>`, { filename: 't.rozie' });
+    const { ir } = lowerToIR(result.ast!, { modifierRegistry: createDefaultRegistry() });
+    return (ir!.template as any).children;
+  }
+  it('keeps the space after a lone r-if element', () => {
+    const kids = rootKids('<b r-if="$data.n">Total</b>\n  {{ $data.n }}');
+    expect(kids.map((k: any) => k.type)).toEqual(['TemplateConditional', 'TemplateStaticText', 'TemplateInterpolation']);
+    expect(kids[1].text).toBe(' ');
+  });
+  it('keeps the space after an r-if / r-else chain', () => {
+    const kids = rootKids('<b r-if="$data.n">a</b>\n<i r-else>b</i> <u>c</u>');
+    expect(kids.map((k: any) => k.type)).toEqual(['TemplateConditional', 'TemplateStaticText', 'TemplateElement']);
+  });
+});

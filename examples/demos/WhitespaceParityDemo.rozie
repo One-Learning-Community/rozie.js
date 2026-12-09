@@ -13,6 +13,11 @@
   its closing tag, so only the node in the middle is under test.
 -->
 <rozie name="WhitespaceParityDemo">
+<components>
+{
+  WhitespaceSlotChild: './WhitespaceSlotChild.rozie',
+}
+</components>
 <data>{ n: 3, list: [1, 2] }</data>
 <template>
 <div class="ws">
@@ -66,6 +71,27 @@ a  b
   <span data-testid="tpl-rif-edge">x<template r-if="$data.n > 0"> {{ $data.n }} </template>y</span>
   <span data-testid="attr-ws" title="  a
     b  ">z</span>
+  <span data-testid="tpl-rif-text">x<template r-if="$data.n > 5">big</template><template r-else-if="$data.n > 1">mid</template><template r-else>small</template>y</span>
+  <span data-testid="tpl-relse-text">x<template r-if="$data.n > 5">big</template><template r-else>small</template>y</span>
+  <span data-testid="tpl-rif-ws">x<template r-if="$data.n > 0">  </template><template r-else> </template>y</span>
+  <span data-testid="tpl-case-text">x<template r-match="$data.n"><template r-case="3">three</template><template r-default>other</template></template>y</span>
+  <span data-testid="tpl-for-text">x<template r-for="x in $data.list" :key="x">r</template>y</span>
+  <span data-testid="rfor-interp">x<template r-for="x in $data.list" :key="x">
+    {{ x }}
+  </template>y</span>
+  <pre data-testid="pre-entity">&lt;b&gt; a &amp; b</pre>
+  <span data-testid="rif-nl-interp"><b r-if="$data.n > 0">Total</b>
+    {{ $data.n }}</span>
+  <span data-testid="rif-sp-el"><b r-if="$data.n > 0">a</b> <i>b</i></span>
+  <span data-testid="slot-child-nl"><WhitespaceSlotChild>{{ $data.n }}
+    <b>items</b></WhitespaceSlotChild></span>
+  <span data-testid="slot-child-nbsp"><WhitespaceSlotChild>&nbsp;</WhitespaceSlotChild></span>
+  <pre data-testid="pre-blank">
+
+x</pre>
+  <span data-testid="slot-fb-nbsp"><slot name="fb4">a b</slot></span>
+  <span data-testid="attr-interp" title="a {{ $data.n }}
+    b">z</span>
 </div>
 </template>
 </rozie>

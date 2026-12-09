@@ -1,3 +1,5 @@
+import { DomUtils, parseDocument } from 'htmlparser2';
+
 /**
  * JSX whitespace helpers for the two JSX-emitting targets (React + Solid), for text core has
  * already condensed with Vue's rules (Gate A, ir/lowerers/condenseWhitespace.ts). The old
@@ -12,8 +14,27 @@
  * JSX text child. Emit it as a string-literal expression child instead, which JSX renders
  * verbatim and which no line-based re-indent can reach.
  */
-export function jsxPreservedText(text: string): string {
-  return `{${JSON.stringify(text)}}`;
+export function jsxPreservedText(
+  node: { text: string; preLeadingNewline?: true },
+  opts: JsxTextOptions = {},
+): string {
+  // HTML drops the one line break right after `<pre>` / `<textarea>`. React hands the string to
+  // the DOM as a text node, which no HTML parser sees, so it is dropped here (core keeps and flags
+  // it, final fix wave B6). Solid inlines a constant string child into its template HTML, whose
+  // parser drops it, so Solid keeps it (`opts.stringChildParsedAsHtml`).
+  const text =
+    node.preLeadingNewline && !opts.stringChildParsedAsHtml ? node.text.replace(/^\r?\n/, '') : node.text;
+  return `{${JSON.stringify(decodeCharacterReferences(text))}}`;
+}
+
+/**
+ * Decode HTML character references (`&lt;`, `&amp;`, `&#65;`, `&nbsp;` …) in template text. The
+ * parser keeps them undecoded, which suits every output that is parsed as HTML or JSX text again;
+ * a JS string literal is not, so `<pre>&lt;b&gt;</pre>` rendered `&lt;b&gt;` (final fix wave B2).
+ */
+export function decodeCharacterReferences(text: string): string {
+  if (!text.includes('&')) return text;
+  return DomUtils.textContent(parseDocument(text, { decodeEntities: true }));
 }
 
 /**
@@ -33,4 +54,48 @@ export function jsxFormattingText(text: string): string {
  */
 export function jsxText(text: string): string {
   return text.includes('\u00a0') ? text.replace(/\u00a0/g, '&nbsp;') : text;
+}
+
+/**
+ * The children of a branch or loop body that render something: whitespace-only nodes core marked
+ * `formatting` are dropped. A JSX emitter splices a lone body child into an expression position
+ * (`cond ? X : Y`, `items.map((it) => X)`, `fallback={X}`), which only an element, a fragment or a
+ * mustache can fill: a lone TEXT child must be wrapped in a fragment, and an all-formatting body
+ * renders nothing. (A `<template r-if>` group of text alone reached this after fix round 1 and
+ * emitted `{ok ? yes it is : no items}`.)
+ */
+export function jsxShownChildren<T extends { type: string; formatting?: boolean }>(body: readonly T[]): T[] {
+  return body.filter((n) => !(n.type === 'TemplateStaticText' && n.formatting === true));
+}
+
+/**
+ * Synthetic static-text nodes an emitter uses to splice already-emitted JSX code into an element
+ * (the r-match host ladder). Their text is code, not template text: no `&nbsp;` rewrite may reach
+ * a no-break space inside one of its JS string literals (final fix wave B7).
+ */
+const verbatimJsx = new WeakSet<object>();
+export function markVerbatimJsx<T extends object>(node: T): T {
+  verbatimJsx.add(node);
+  return node;
+}
+
+/** One static-text child as JSX: verbatim code, a `<pre>` string literal, formatting, or text. */
+export interface JsxTextOptions {
+  /** The JSX transform inlines a constant string child into template HTML (Solid). */
+  stringChildParsedAsHtml?: boolean;
+}
+
+export function jsxStaticText(
+  node: { text: string; preserveWhitespace?: true; preLeadingNewline?: true; formatting?: true },
+  opts: JsxTextOptions = {},
+): string {
+  if (verbatimJsx.has(node)) return node.text;
+  if (node.preserveWhitespace) return jsxPreservedText(node, opts);
+  if (node.formatting) return jsxFormattingText(node.text);
+  return jsxText(node.text);
+}
+
+/** A static-text node as a JS string expression (a text-only slot fallback after `??`). */
+export function jsxTextAsString(text: string): string {
+  return JSON.stringify(decodeCharacterReferences(text));
 }
