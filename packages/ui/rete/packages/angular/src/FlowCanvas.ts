@@ -74,10 +74,15 @@ interface ReactivePortalHandle {
         
         @if (marquee()) {
     <button type="button" class="rozie-flow-controls__btn" [ngClass]="{ 'is-active': mode() === 'select' }" data-testid="flow-mode" [attr.aria-label]="rozieAttr(mode() === 'select' ? 'Select mode (click to pan)' : 'Pan mode (click to select)')" (click)="toggleMode()">{{ rozieDisplay(mode() === 'select' ? '▢' : '✥') }}</button>
-    }</div>
-    }@if (minimap()) {
+    }
+      </div>
+    }
+      
+      @if (minimap()) {
     <div class="rozie-flow-minimap" #minimapEl data-testid="flow-minimap"></div>
-    }<div class="rozie-flow-marquee" #marqueeEl data-testid="flow-marquee"></div>
+    }
+      
+      <div class="rozie-flow-marquee" #marqueeEl data-testid="flow-marquee"></div>
       
       <div class="rozie-flow-resize-handle rozie-flow-resize-handle--nw" #resizeHandleNwEl data-testid="flow-resize-handle-nw"></div>
       <div class="rozie-flow-resize-handle rozie-flow-resize-handle--ne" #resizeHandleNeEl data-testid="flow-resize-handle-ne"></div>
@@ -86,7 +91,8 @@ interface ReactivePortalHandle {
       
       @if (nodeToolbar()) {
     <div class="rozie-flow-toolbar" #toolbarEl data-testid="flow-toolbar"></div>
-    }</div>
+    }
+    </div>
 
 
 

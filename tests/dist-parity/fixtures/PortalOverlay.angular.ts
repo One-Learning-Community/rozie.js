@@ -19,6 +19,7 @@ interface DefaultCtx {}
       </div>
     </div>
     }
+
   `,
   styles: [`
     :host(rozie-portal-overlay) { display: contents; }

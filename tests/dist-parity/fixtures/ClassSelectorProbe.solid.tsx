@@ -32,7 +32,8 @@ export default function ClassSelectorProbe(_props: ClassSelectorProbeProps): JSX
     <>
     <div data-handle={rozieAttr('.panel')} data-grip={rozieAttr(gripSelector)} {...attrs} class={"panel" + (((attrs as unknown as Record<string, unknown>).class as string | undefined) ? " " + ((attrs as unknown as Record<string, unknown>).class as string | undefined) : "")} data-rozie-s-899140be="">
       <span class={"grip"} aria-hidden="true" data-rozie-s-899140be="">⋮⋮</span>
-      {<Show when={ready()}><span data-rozie-s-899140be="">ready</span></Show>}</div>
+      {<Show when={ready()}><span data-rozie-s-899140be="">ready</span></Show>}
+    </div>
     </>
   );
 }

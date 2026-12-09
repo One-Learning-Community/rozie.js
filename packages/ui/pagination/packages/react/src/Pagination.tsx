@@ -267,9 +267,11 @@ const Pagination = forwardRef<PaginationHandle, PaginationProps>(function Pagina
       {model().pages.map((item, index) => <Fragment key={item === 'ellipsis' ? 'ellipsis-' + index : item}>
         {!!(item === 'ellipsis') && <span className={"rozie-pagination-ellipsis"} aria-hidden="true" data-rozie-s-de247ae2="">
           {(props.renderEllipsis ?? props.slots?.['ellipsis']) ? ((props.renderEllipsis ?? props.slots?.['ellipsis']) as Function)({ index }) : "…"}
-        </span>}{!!(item !== 'ellipsis') && <span className={"rozie-pagination-item"} data-rozie-s-de247ae2="">
+        </span>}
+        {!!(item !== 'ellipsis') && <span className={"rozie-pagination-item"} data-rozie-s-de247ae2="">
           {(props.renderItem ?? props.slots?.['item']) ? ((props.renderItem ?? props.slots?.['item']) as Function)({ page: item, selected: isActive(item), goto: () => goToPage(item) }) : <button type="button" className={clsx("rozie-pagination-page", { "is-active": isActive(item) })} data-page-control="" tabIndex={tabIndexFor(isActive(item))} disabled={!!props.disabled} aria-disabled={!!props.disabled} aria-current={rozieAttr(isActive(item) ? 'page' : undefined)} aria-label={rozieAttr('Go to page ' + item)} onClick={($event) => { goToPage(item); }} data-rozie-s-de247ae2="">{rozieDisplay(item)}</button>}
-        </span>}</Fragment>)}
+        </span>}
+      </Fragment>)}
 
       
       {(props.renderNextControl ?? props.slots?.['nextControl']) ? ((props.renderNextControl ?? props.slots?.['nextControl']) as Function)({ disabled: !canNext() || props.disabled, goto: goNext, page: currentPage() + 1 }) : <button type="button" className={"rozie-pagination-control rozie-pagination-next"} data-page-control="" tabIndex={tabIndexFor(true)} disabled={!canNext() || props.disabled} aria-disabled={!!(!canNext() || props.disabled)} aria-label="Next page" onClick={goNext} data-rozie-s-de247ae2="">›</button>}

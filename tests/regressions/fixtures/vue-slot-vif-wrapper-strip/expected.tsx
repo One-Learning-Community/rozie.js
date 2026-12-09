@@ -26,7 +26,8 @@ export default function PresenceSlotFallback(_props: PresenceSlotFallbackProps):
       {!!((props.renderHeader ?? props.slots?.['header']) || props.title) && <header data-rozie-s-224e77e7="">
         
         {(props.renderHeader ?? props.slots?.['header']) ? ((props.renderHeader ?? props.slots?.['header']) as Function)() : (props.title)}
-      </header>}<div className={"body"} data-rozie-s-224e77e7="">
+      </header>}
+      <div className={"body"} data-rozie-s-224e77e7="">
         {(typeof (props.children ?? props.slots?.['']) === 'function' ? ((props.children ?? props.slots?.['']) as Function)() : (props.children ?? props.slots?.['']))}
       </div>
     </section>

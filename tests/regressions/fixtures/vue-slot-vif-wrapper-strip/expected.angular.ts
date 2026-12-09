@@ -20,7 +20,8 @@ interface DefaultCtx {}
     <ng-container *ngTemplateOutlet="(headerTpl ?? __rozieFillMap()['header'] ?? templates()?.['header'])" />
     } @else {{{ title() }}}
       </header>
-    }<div class="body">
+    }
+      <div class="body">
         <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])" />
       </div>
     </section>

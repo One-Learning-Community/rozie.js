@@ -61,17 +61,21 @@ interface ToastCtx {
     }
         </div>
       </div>
-    }@for (t of toasts(); track t.id; let ti = $index) {
+    }
+      
+      @for (t of toasts(); track t.id; let ti = $index) {
     <div class="rozie-toast" [ngClass]="'rozie-toast--' + t.type + (t.exiting ? ' rozie-toast--exiting' : '') + (t.swipeExitSign != null ? ' rozie-toast--swipe-exit' : '')" [attr.role]="rozieAttr(rowLiveRole(t))" [style]="toastStyle(t, ti)" (animationend)="t.exiting && removeToast(t.id)" (pointerdown)="onToastPointerDown(t, $event)" (pointermove)="onToastPointerMove(t, $event)" (pointerup)="onToastPointerUp(t, $event)" (pointercancel)="onToastPointerCancel(t)">
         @if ((toastTpl ?? __rozieFillMap()['toast'] ?? templates()?.['toast'])) {
     <ng-container *ngTemplateOutlet="(toastTpl ?? __rozieFillMap()['toast'] ?? templates()?.['toast']); context: { $implicit: { toast: t, dismiss: dismiss }, toast: t, dismiss: dismiss }" />
     } @else {
           @if (t.type === 'loading') {
     <span class="rozie-toast-spinner" aria-hidden="true"></span>
-    }<span class="rozie-toast-message">{{ rozieDisplay(t.message) }}</span>
+    }
+          <span class="rozie-toast-message">{{ rozieDisplay(t.message) }}</span>
           @if (t.action) {
     <button type="button" class="rozie-toast-action" (click)="runAction(t)">{{ rozieDisplay(t.action.label) }}</button>
-    }<button type="button" class="rozie-toast-close" aria-label="Dismiss" (click)="dismissBegin(t.id, 'close')">×</button>
+    }
+          <button type="button" class="rozie-toast-close" aria-label="Dismiss" (click)="dismissBegin(t.id, 'close')">×</button>
         }
       </div>
     }

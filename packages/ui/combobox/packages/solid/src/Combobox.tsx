@@ -2281,7 +2281,8 @@ export default function Combobox(_props: ComboboxProps): JSX.Element {
             <Key each={chipRows() as readonly any[]} by={(row) => 'chip-' + row.value}>{(row, idx) => <li class={"rozie-combobox-chip"} data-rozie-s-9546115a="">
               {(_props.chipSlot ?? _props.slots?.['chip'])?.({ get option() { return row().option; }, remove: () => onChipRemoveActivate(row().value), get index() { return idx(); } }) ?? <><span class={"rozie-combobox-chip__label"} data-rozie-s-9546115a="">{rozieDisplay(row().label)}</span><button type="button" aria-label={rozieAttr(chipRemoveLabel(row()))} class={"rozie-combobox-chip__remove"} disabled={!!local.disabled} onMouseDown={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { $event.preventDefault(); onChipRemovePointerDown(); }} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { $event.stopPropagation(); onChipRemoveActivate(row().value); }} data-rozie-s-9546115a="">×</button></>}
             </li>}</Key>
-          </ul></Show>}<input type="text" role="combobox" aria-autocomplete="list" aria-expanded={!!popupVisible()} aria-controls={rozieAttr(listId())} aria-activedescendant={rozieAttr(activeId())} aria-label={rozieAttr(local.ariaLabel)} autocomplete="off" ref={(el) => { inputElRef = el as HTMLElement; }} class={"rozie-combobox-input"} value={inputText()} placeholder={local.placeholder} disabled={!!local.disabled} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onInput($event); }} onFocus={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onFocus($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onBlur($event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onKeydown($event); }} onPaste={($event: ClipboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onPaste($event); }} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { $event.stopPropagation(); onNativeInputChange(); }} data-rozie-s-9546115a="" />
+          </ul></Show>}
+          <input type="text" role="combobox" aria-autocomplete="list" aria-expanded={!!popupVisible()} aria-controls={rozieAttr(listId())} aria-activedescendant={rozieAttr(activeId())} aria-label={rozieAttr(local.ariaLabel)} autocomplete="off" ref={(el) => { inputElRef = el as HTMLElement; }} class={"rozie-combobox-input"} value={inputText()} placeholder={local.placeholder} disabled={!!local.disabled} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onInput($event); }} onFocus={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onFocus($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onBlur($event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onKeydown($event); }} onPaste={($event: ClipboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onPaste($event); }} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { $event.stopPropagation(); onNativeInputChange(); }} data-rozie-s-9546115a="" />
           </div>
         </>)}>
         
@@ -2292,38 +2293,64 @@ export default function Combobox(_props: ComboboxProps): JSX.Element {
 
           {<Show when={filteredOptions().length === 0 && !isCreatableQuery()}><li class={"rozie-combobox-empty"} role="presentation" data-rozie-s-9546115a="">
             {(_props.emptySlot ?? _props.slots?.['empty'])?.({ get query() { return inputText(); } }) ?? "No results"}
-          </li></Show>}{<Show when={isCreatableQuery()}><li role="option" class={"rozie-combobox-option rozie-combobox-create" + " " + rozieClass({ 'rozie-combobox-option--active': filteredOptions().length === activeIndex() })} id={rozieAttr(optId(filteredOptions().length))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(createRowAt(filteredOptions().length)); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(filteredOptions().length); }} data-rozie-s-9546115a="">
+          </li></Show>}
+
+          
+          {<Show when={isCreatableQuery()}><li role="option" class={"rozie-combobox-option rozie-combobox-create" + " " + rozieClass({ 'rozie-combobox-option--active': filteredOptions().length === activeIndex() })} id={rozieAttr(optId(filteredOptions().length))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(createRowAt(filteredOptions().length)); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(filteredOptions().length); }} data-rozie-s-9546115a="">
             {(_props.createSlot ?? _props.slots?.['create'])?.({ get query() { return inputText(); } }) ?? <>Create "{inputText()}"</>}
-          </li></Show>}</ul></Show>}{<Show when={popupVisible() && !local.virtual && isGrouped() && !isCapped()}><ul class={"rozie-combobox-list"} id={rozieAttr(listId())} role="listbox" aria-multiselectable={(local.multiple ? 'true' : null) ?? undefined} data-rozie-s-9546115a="">
+          </li></Show>}
+        </ul></Show>}
+
+        
+        {<Show when={popupVisible() && !local.virtual && isGrouped() && !isCapped()}><ul class={"rozie-combobox-list"} id={rozieAttr(listId())} role="listbox" aria-multiselectable={(local.multiple ? 'true' : null) ?? undefined} data-rozie-s-9546115a="">
           <Key each={groupBlocks() as readonly any[]} by={(blk) => 'grp-' + (blk.group ? blk.group.id : '_ungrouped')}>{(blk) => <li class={"rozie-combobox-group"} role="group" aria-label={rozieAttr(blk().group ? blk().group.label : null)} data-rozie-s-9546115a="">
             {<Show when={blk().group}><div class={"rozie-combobox-group-heading"} role="presentation" data-rozie-s-9546115a="">
               {(_props.groupHeadingSlot ?? _props.slots?.['groupHeading'])?.({ get group() { return blk().group; } }) ?? rozieDisplay(blk().group.label)}
-            </div></Show>}<Key each={blk().items as readonly any[]} by={(opt) => opt.value}>{(opt) => <div role="option" aria-selected={!!isRowSelected(opt())} aria-disabled={!!opt().disabled} class={"rozie-combobox-option" + " " + rozieClass({ 'rozie-combobox-option--active': opt()._i === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(opt()), 'rozie-combobox-option--disabled': opt().disabled })} id={rozieAttr(optId(opt()._i))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { $event.preventDefault(); selectOption(opt()); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { setActiveIndex(opt()._i); }} data-rozie-s-9546115a="">
+            </div></Show>}
+
+            <Key each={blk().items as readonly any[]} by={(opt) => opt.value}>{(opt) => <div role="option" aria-selected={!!isRowSelected(opt())} aria-disabled={!!opt().disabled} class={"rozie-combobox-option" + " " + rozieClass({ 'rozie-combobox-option--active': opt()._i === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(opt()), 'rozie-combobox-option--disabled': opt().disabled })} id={rozieAttr(optId(opt()._i))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { $event.preventDefault(); selectOption(opt()); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { setActiveIndex(opt()._i); }} data-rozie-s-9546115a="">
               {(_props.optionSlot ?? _props.slots?.['option'])?.({ get option() { return opt().option; }, get index() { return opt()._i; }, get active() { return opt()._i === activeIndex(); }, get selected() { return isRowSelected(opt()); }, get disabled() { return opt().disabled; } }) ?? rozieDisplay(opt().label)}
             </div>}</Key>
           </li>}</Key>
 
           {<Show when={groupBlocks().length === 0 && !isCreatableQuery()}><li class={"rozie-combobox-empty"} role="presentation" data-rozie-s-9546115a="">
             {(_props.emptySlot ?? _props.slots?.['empty'])?.({ get query() { return inputText(); } }) ?? "No results"}
-          </li></Show>}{<Show when={isCreatableQuery()}><li role="option" class={"rozie-combobox-option rozie-combobox-create" + " " + rozieClass({ 'rozie-combobox-option--active': filteredOptions().length === activeIndex() })} id={rozieAttr(optId(filteredOptions().length))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(createRowAt(filteredOptions().length)); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(filteredOptions().length); }} data-rozie-s-9546115a="">
+          </li></Show>}
+
+          
+          {<Show when={isCreatableQuery()}><li role="option" class={"rozie-combobox-option rozie-combobox-create" + " " + rozieClass({ 'rozie-combobox-option--active': filteredOptions().length === activeIndex() })} id={rozieAttr(optId(filteredOptions().length))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(createRowAt(filteredOptions().length)); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(filteredOptions().length); }} data-rozie-s-9546115a="">
             {(_props.createSlot ?? _props.slots?.['create'])?.({ get query() { return inputText(); } }) ?? <>Create "{inputText()}"</>}
-          </li></Show>}</ul></Show>}{<Show when={popupVisible() && !local.virtual && isCapped()}><ul class={"rozie-combobox-list"} id={rozieAttr(listId())} role="listbox" aria-multiselectable={(local.multiple ? 'true' : null) ?? undefined} data-rozie-s-9546115a="">
+          </li></Show>}
+        </ul></Show>}
+
+        
+        {<Show when={popupVisible() && !local.virtual && isCapped()}><ul class={"rozie-combobox-list"} id={rozieAttr(listId())} role="listbox" aria-multiselectable={(local.multiple ? 'true' : null) ?? undefined} data-rozie-s-9546115a="">
           <Key each={cappedBlocks() as readonly any[]} by={(blk) => 'grp-' + (blk.group ? blk.group.id : '_ungrouped')}>{(blk) => <li class={"rozie-combobox-group"} role="group" aria-label={rozieAttr(blk().group ? blk().group.label : null)} data-rozie-s-9546115a="">
             {<Show when={blk().group}><div class={"rozie-combobox-group-heading"} role="presentation" data-rozie-s-9546115a="">
               {(_props.groupHeadingSlot ?? _props.slots?.['groupHeading'])?.({ get group() { return blk().group; } }) ?? rozieDisplay(blk().group.label)}
-            </div></Show>}<Key each={blk().items as readonly any[]} by={(opt) => opt.value}>{(opt) => <div role="option" aria-selected={!!isRowSelected(opt())} aria-disabled={!!opt().disabled} class={"rozie-combobox-option" + " " + rozieClass({ 'rozie-combobox-option--active': opt()._i === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(opt()), 'rozie-combobox-option--disabled': opt().disabled })} id={rozieAttr(optId(opt()._i))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { $event.preventDefault(); selectOption(opt()); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { setActiveIndex(opt()._i); }} data-rozie-s-9546115a="">
+            </div></Show>}
+
+            <Key each={blk().items as readonly any[]} by={(opt) => opt.value}>{(opt) => <div role="option" aria-selected={!!isRowSelected(opt())} aria-disabled={!!opt().disabled} class={"rozie-combobox-option" + " " + rozieClass({ 'rozie-combobox-option--active': opt()._i === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(opt()), 'rozie-combobox-option--disabled': opt().disabled })} id={rozieAttr(optId(opt()._i))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { $event.preventDefault(); selectOption(opt()); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { setActiveIndex(opt()._i); }} data-rozie-s-9546115a="">
               {(_props.optionSlot ?? _props.slots?.['option'])?.({ get option() { return opt().option; }, get index() { return opt()._i; }, get active() { return opt()._i === activeIndex(); }, get selected() { return isRowSelected(opt()); }, get disabled() { return opt().disabled; } }) ?? rozieDisplay(opt().label)}
             </div>}</Key>
 
             {<Show when={blk().more}><div role="option" class={"rozie-combobox-option rozie-combobox-more" + " " + rozieClass({ 'rozie-combobox-option--active': blk().more._i === activeIndex() })} id={rozieAttr(optId(blk().more._i))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { $event.preventDefault(); selectOption(blk().more); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { setActiveIndex(blk().more._i); }} data-rozie-s-9546115a="">
               {(_props.groupMoreSlot ?? _props.slots?.['groupMore'])?.({ get group() { return blk().group; }, get hidden() { return blk().more.hidden; }, get expand() { return blk().more.expand; } }) ?? <>+{rozieDisplay(blk().more.hidden)} more</>}
-            </div></Show>}</li>}</Key>
+            </div></Show>}
+          </li>}</Key>
 
           {<Show when={cappedBlocks().length === 0 && !isCreatableQuery()}><li class={"rozie-combobox-empty"} role="presentation" data-rozie-s-9546115a="">
             {(_props.emptySlot ?? _props.slots?.['empty'])?.({ get query() { return inputText(); } }) ?? "No results"}
-          </li></Show>}{<Show when={isCreatableQuery()}><li role="option" class={"rozie-combobox-option rozie-combobox-create" + " " + rozieClass({ 'rozie-combobox-option--active': cappedRowCount() === activeIndex() })} id={rozieAttr(optId(cappedRowCount()))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(createRowAt(cappedRowCount())); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(cappedRowCount()); }} data-rozie-s-9546115a="">
+          </li></Show>}
+
+          
+          {<Show when={isCreatableQuery()}><li role="option" class={"rozie-combobox-option rozie-combobox-create" + " " + rozieClass({ 'rozie-combobox-option--active': cappedRowCount() === activeIndex() })} id={rozieAttr(optId(cappedRowCount()))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(createRowAt(cappedRowCount())); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(cappedRowCount()); }} data-rozie-s-9546115a="">
             {(_props.createSlot ?? _props.slots?.['create'])?.({ get query() { return inputText(); } }) ?? <>Create "{inputText()}"</>}
-          </li></Show>}</ul></Show>}{<Show when={local.virtual}><ul class={"rozie-combobox-list rozie-combobox-list--virtual"} id={rozieAttr(listId())} role="listbox" aria-multiselectable={(local.multiple ? 'true' : null) ?? undefined} style={parseInlineStyle((popupVisible() ? '' : 'display:none;') + (local.maxHeight ? 'height:' + local.maxHeight + ';max-height:' + local.maxHeight + ';overflow-y:auto;--rozie-combobox-list-max-height:' + local.maxHeight : 'overflow-y:auto'))} data-rozie-s-9546115a="">
+          </li></Show>}
+        </ul></Show>}
+
+        
+        {<Show when={local.virtual}><ul class={"rozie-combobox-list rozie-combobox-list--virtual"} id={rozieAttr(listId())} role="listbox" aria-multiselectable={(local.multiple ? 'true' : null) ?? undefined} style={parseInlineStyle((popupVisible() ? '' : 'display:none;') + (local.maxHeight ? 'height:' + local.maxHeight + ';max-height:' + local.maxHeight + ';overflow-y:auto;--rozie-combobox-list-max-height:' + local.maxHeight : 'overflow-y:auto'))} data-rozie-s-9546115a="">
           <li class={"rozie-combobox-spacer"} aria-hidden="true" style={parseInlineStyle('height:' + padTop() + 'px')} data-rozie-s-9546115a="" />
 
           <Key each={windowedView() as readonly any[]} by={(wr) => wr.row.id}>{(wr) => <li data-index={rozieAttr(wr().vi.index)} role="option" aria-selected={!!isRowSelected(wr().row)} aria-disabled={!!wr().row.disabled} class={"rozie-combobox-option" + " " + rozieClass({ 'rozie-combobox-option--active': wr().vi.index === activeIndex(), 'rozie-combobox-option--selected': isRowSelected(wr().row), 'rozie-combobox-option--disabled': wr().row.disabled })} id={rozieAttr(optId(wr().vi.index))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(wr().row); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(wr().vi.index); }} data-rozie-s-9546115a="">
@@ -2334,9 +2361,14 @@ export default function Combobox(_props: ComboboxProps): JSX.Element {
 
           {<Show when={windowSource().length === 0 && !isCreatableQuery()}><li class={"rozie-combobox-empty"} role="presentation" data-rozie-s-9546115a="">
             {(_props.emptySlot ?? _props.slots?.['empty'])?.({ get query() { return inputText(); } }) ?? "No results"}
-          </li></Show>}{<Show when={isCreatableQuery()}><li role="option" class={"rozie-combobox-option rozie-combobox-create" + " " + rozieClass({ 'rozie-combobox-option--active': windowSource().length === activeIndex() })} id={rozieAttr(optId(windowSource().length))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(createRowAt(windowSource().length)); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(windowSource().length); }} data-rozie-s-9546115a="">
+          </li></Show>}
+
+          
+          {<Show when={isCreatableQuery()}><li role="option" class={"rozie-combobox-option rozie-combobox-create" + " " + rozieClass({ 'rozie-combobox-option--active': windowSource().length === activeIndex() })} id={rozieAttr(optId(windowSource().length))} onMouseDown={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { $event.preventDefault(); selectOption(createRowAt(windowSource().length)); }} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLLIElement; target: Element }) => { setActiveIndex(windowSource().length); }} data-rozie-s-9546115a="">
             {(_props.createSlot ?? _props.slots?.['create'])?.({ get query() { return inputText(); } }) ?? <>Create "{inputText()}"</>}
-          </li></Show>}</ul></Show>}</Popover>
+          </li></Show>}
+        </ul></Show>}
+        </Popover>
     </div>
     </>
   );

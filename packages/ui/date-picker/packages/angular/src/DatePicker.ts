@@ -64,7 +64,8 @@ interface PresetsCtx {
     <button type="button" class="rozie-datepicker-heading rozie-datepicker-heading-button" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(labelFor('changeMonthYear'))" aria-live="polite" (click)="enterMonthsView()">{{ rozieDisplay(monthHeading()) }}</button>
     } @else {
     <span class="rozie-datepicker-heading" aria-live="polite">{{ rozieDisplay(monthHeading()) }}</span>
-    }<button type="button" class="rozie-datepicker-nav rozie-datepicker-next" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(labelFor('nextMonth'))" (click)="goNextMonth()">›</button>
+    }
+          <button type="button" class="rozie-datepicker-nav rozie-datepicker-next" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(labelFor('nextMonth'))" (click)="goNextMonth()">›</button>
         </div>
       }
 
@@ -104,7 +105,10 @@ interface PresetsCtx {
     }
         </div>
       </div>
-    }@if (showsYearsView()) {
+    }
+
+      
+      @if (showsYearsView()) {
     <div class="rozie-datepicker-years">
         <div class="rozie-datepicker-drill-header">
           <span class="rozie-datepicker-drill-label" aria-live="polite">{{ rozieDisplay(yearRangeLabel()) }}</span>
@@ -115,7 +119,10 @@ interface PresetsCtx {
     }
         </div>
       </div>
-    }@if ((footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer'])) {
+    }
+
+      
+      @if ((footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer'])) {
     <ng-container *ngTemplateOutlet="(footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer']); context: { $implicit: { today: selectToday, clear: clear, todayIso: todayIso() }, today: selectToday, clear: clear, todayIso: todayIso() }" />
     } @else {
         @if (showsFooter()) {
@@ -123,7 +130,8 @@ interface PresetsCtx {
           <button type="button" class="rozie-datepicker-footer-btn rozie-datepicker-today" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" (click)="selectToday()">{{ rozieDisplay(labelFor('today')) }}</button>
           <button type="button" class="rozie-datepicker-footer-btn rozie-datepicker-clear" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" (click)="clear()">{{ rozieDisplay(labelFor('clear')) }}</button>
         </div>
-    }}
+    }
+      }
 
       
       @if ((presetsTpl ?? __rozieFillMap()['presets'] ?? templates()?.['presets'])) {
@@ -135,7 +143,8 @@ interface PresetsCtx {
     <button type="button" class="rozie-datepicker-preset" [ngClass]="{ 'is-active': isPresetActive(p.range) }" [attr.aria-pressed]="!!isPresetActive(p.range)" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" (click)="applyPreset(p.range)">{{ rozieDisplay(p.label) }}</button>
     }
         </div>
-    }}
+    }
+      }
     </div>
 
   `,

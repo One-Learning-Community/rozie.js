@@ -67,7 +67,8 @@ interface NextControlCtx {
     <ng-container *ngTemplateOutlet="(ellipsisTpl ?? __rozieFillMap()['ellipsis'] ?? templates()?.['ellipsis']); context: { $implicit: { index: index }, index: index }" />
     } @else {…}
         </span>
-    }@if (item !== 'ellipsis') {
+    }
+        @if (item !== 'ellipsis') {
     <span class="rozie-pagination-item">
           @if ((itemTpl ?? __rozieFillMap()['item'] ?? templates()?.['item'])) {
     <ng-container *ngTemplateOutlet="(itemTpl ?? __rozieFillMap()['item'] ?? templates()?.['item']); context: _item_ctx_2(item, index)" />
@@ -76,6 +77,7 @@ interface NextControlCtx {
           }
         </span>
     }
+      
     }
 
       

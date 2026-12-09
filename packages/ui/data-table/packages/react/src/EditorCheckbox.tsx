@@ -62,8 +62,13 @@ export default function EditorCheckbox(_props: EditorCheckboxProps): JSX.Element
   // C-02: commit on blur like the other drop-ins. A checkbox commits on change already, so a blur
   // usually has nothing new — but without it a click-away from an untouched checkbox left the
   // editor open and the grid keymap dead. An unchanged value is a no-op commit that just closes.
+  // A5: "unchanged" is judged on the box the user sees: when the stored value shows as the same
+  // state (null/undefined shows unchecked, a truthy non-boolean shows checked), the stored value is
+  // committed as it is, so a blur never rewrites null as false or "yes" as true.
   const onBlur = useCallback((e: any) => {
-    _rozieProp_commit && _rozieProp_commit(!!(e && e.target ? e.target.checked : props.value));
+    if (!_rozieProp_commit) return;
+    const c = !!(e && e.target ? e.target.checked : props.value);
+    _rozieProp_commit(c === !!props.value ? props.value : c);
   }, [_rozieProp_commit, props.value]);
   const { cancel: _rozieProp_cancel } = props;
     const onKeydown = useCallback((e: any) => {

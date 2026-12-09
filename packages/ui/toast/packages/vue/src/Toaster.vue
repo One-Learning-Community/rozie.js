@@ -9,10 +9,14 @@
     <div role="alert" aria-live="assertive" aria-atomic="false">
       <div v-for="line in assertiveToasts()" :key="line.id">{{ line.message }}</div>
     </div>
-  </div><div v-for="(t, ti) in toasts" :key="t.id" :class="['rozie-toast', 'rozie-toast--' + t.type + (t.exiting ? ' rozie-toast--exiting' : '') + (t.swipeExitSign != null ? ' rozie-toast--swipe-exit' : '')]" :role="rowLiveRole(t)" :style="toastStyle(t, ti)" @animationend="t.exiting && removeToast(t.id)" @pointerdown="onToastPointerDown(t, $event)" @pointermove="onToastPointerMove(t, $event)" @pointerup="onToastPointerUp(t, $event)" @pointercancel="onToastPointerCancel(t)">
+  </div>
+  
+  <div v-for="(t, ti) in toasts" :key="t.id" :class="['rozie-toast', 'rozie-toast--' + t.type + (t.exiting ? ' rozie-toast--exiting' : '') + (t.swipeExitSign != null ? ' rozie-toast--swipe-exit' : '')]" :role="rowLiveRole(t)" :style="toastStyle(t, ti)" @animationend="t.exiting && removeToast(t.id)" @pointerdown="onToastPointerDown(t, $event)" @pointermove="onToastPointerMove(t, $event)" @pointerup="onToastPointerUp(t, $event)" @pointercancel="onToastPointerCancel(t)">
     <slot name="toast" :toast="t" :dismiss="dismiss">
-      <span v-if="t.type === 'loading'" class="rozie-toast-spinner" aria-hidden="true"></span><span class="rozie-toast-message">{{ t.message }}</span>
-      <button v-if="t.action" type="button" class="rozie-toast-action" @click="runAction(t)">{{ t.action.label }}</button><button type="button" class="rozie-toast-close" aria-label="Dismiss" @click="dismissBegin(t.id, 'close')">×</button>
+      <span v-if="t.type === 'loading'" class="rozie-toast-spinner" aria-hidden="true"></span>
+      <span class="rozie-toast-message">{{ t.message }}</span>
+      <button v-if="t.action" type="button" class="rozie-toast-action" @click="runAction(t)">{{ t.action.label }}</button>
+      <button type="button" class="rozie-toast-close" aria-label="Dismiss" @click="dismissBegin(t.id, 'close')">×</button>
     </slot>
   </div>
 </div>

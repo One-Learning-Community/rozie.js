@@ -28,28 +28,40 @@ interface SuffixCtx {}
     <label class="rozie-text-field-label" [attr.for]="rozieAttr(inputId())">{{ label() }}@if (required()) {
     <span class="rozie-text-field-required" aria-hidden="true">*</span>
     }</label>
-    }<div class="rozie-text-field-control">
+    }
+
+      <div class="rozie-text-field-control">
         @if ((prefixTpl ?? __rozieFillMap()['prefix'] ?? templates()?.['prefix'])) {
     <span class="rozie-text-field-prefix">@if ((prefixTpl ?? __rozieFillMap()['prefix'] ?? templates()?.['prefix'])) {
     <ng-container *ngTemplateOutlet="(prefixTpl ?? __rozieFillMap()['prefix'] ?? templates()?.['prefix'])" />
     }</span>
-    }@if (multiline()) {
+    }
+
+        @if (multiline()) {
     <textarea #textareaEl class="rozie-text-field-input" [attr.id]="rozieAttr(inputId())" [value]="currentText()" [rows]="rows()" [attr.name]="rozieAttr(optionalAttr(name()))" [attr.placeholder]="rozieAttr(optionalAttr(placeholder()))" [attr.autocomplete]="rozieAttr(optionalAttr(autocomplete()))" [attr.maxlength]="rozieAttr(maxLength())" [required]="!!required()" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [readOnly]="!!readonly()" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-invalid]="rozieAttr(isInvalid() ? 'true' : null)" [attr.aria-describedby]="rozieAttr(describedBy())" (input)="onInput($event)" (change)="$event.stopPropagation(); onChange($event)"></textarea>
-    }@if (!multiline()) {
+    }
+
+        @if (!multiline()) {
     <input #inputEl class="rozie-text-field-input" [attr.id]="rozieAttr(inputId())" [attr.type]="rozieAttr(inputType())" [value]="currentText()" [attr.name]="rozieAttr(optionalAttr(name()))" [attr.placeholder]="rozieAttr(optionalAttr(placeholder()))" [attr.autocomplete]="rozieAttr(optionalAttr(autocomplete()))" [attr.maxlength]="rozieAttr(maxLength())" [required]="!!required()" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [readOnly]="!!readonly()" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-invalid]="rozieAttr(isInvalid() ? 'true' : null)" [attr.aria-describedby]="rozieAttr(describedBy())" (input)="onInput($event)" (change)="$event.stopPropagation(); onChange($event)" (keydown)="onKeydown($event)" />
-    }@if ((suffixTpl ?? __rozieFillMap()['suffix'] ?? templates()?.['suffix'])) {
+    }
+
+        @if ((suffixTpl ?? __rozieFillMap()['suffix'] ?? templates()?.['suffix'])) {
     <span class="rozie-text-field-suffix">@if ((suffixTpl ?? __rozieFillMap()['suffix'] ?? templates()?.['suffix'])) {
     <ng-container *ngTemplateOutlet="(suffixTpl ?? __rozieFillMap()['suffix'] ?? templates()?.['suffix'])" />
     }</span>
-    }</div>
+    }
+      </div>
 
       @if (description()) {
     <p class="rozie-text-field-description" [attr.id]="rozieAttr(descriptionId())">{{ description() }}</p>
-    }@if (hasError()) {
+    }
+      @if (hasError()) {
     <p class="rozie-text-field-error" [attr.id]="rozieAttr(errorId())">{{ error() }}</p>
-    }@if (showCount()) {
+    }
+      @if (showCount()) {
     <p class="rozie-text-field-count" [attr.id]="rozieAttr(countId())">{{ rozieDisplay(countText()) }}</p>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

@@ -10,7 +10,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
       <span class="grip" aria-hidden="true">⋮⋮</span>
       @if (ready()) {
     <span>ready</span>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

@@ -25,7 +25,8 @@ export default function CloneProbe(_props: CloneProbeProps): JSX.Element {
     <>
     <div {...attrs} class={"probe" + (((attrs as unknown as Record<string, unknown>).class as string | undefined) ? " " + ((attrs as unknown as Record<string, unknown>).class as string | undefined) : "")} data-rozie-s-67c332fe="">
       <span class={"count"} data-rozie-s-67c332fe="">count: {rozieDisplay(state().count)}</span>
-      {<Show when={cloned()}><span class={"cloned"} data-rozie-s-67c332fe="">cloned</span></Show>}</div>
+      {<Show when={cloned()}><span class={"cloned"} data-rozie-s-67c332fe="">cloned</span></Show>}
+    </div>
     </>
   );
 }

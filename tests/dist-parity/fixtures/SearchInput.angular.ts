@@ -16,7 +16,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
     <button class="clear-btn" aria-label="Clear" (click)="_clear()"> × </button>
     } @else {
     <span class="hint">{{ minLength() }}+ chars</span>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

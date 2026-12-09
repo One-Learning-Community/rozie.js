@@ -7,14 +7,20 @@
     <button type="button" class="rozie-flow-controls__btn" data-testid="flow-zoom-out" aria-label="Zoom out" @click="controlZoomOut">&#8722;</button>
     <button type="button" class="rozie-flow-controls__btn" data-testid="flow-fit" aria-label="Fit view" @click="controlFit">&#9744;</button>
     
-    <button v-if="props.marquee" type="button" :class="['rozie-flow-controls__btn', { 'is-active': mode === 'select' }]" data-testid="flow-mode" :aria-label="mode === 'select' ? 'Select mode (click to pan)' : 'Pan mode (click to select)'" @click="toggleMode">{{ mode === 'select' ? '▢' : '✥' }}</button></div><div v-if="props.minimap" class="rozie-flow-minimap" ref="minimapElRef" data-testid="flow-minimap"></div><div class="rozie-flow-marquee" ref="marqueeElRef" data-testid="flow-marquee"></div>
+    <button v-if="props.marquee" type="button" :class="['rozie-flow-controls__btn', { 'is-active': mode === 'select' }]" data-testid="flow-mode" :aria-label="mode === 'select' ? 'Select mode (click to pan)' : 'Pan mode (click to select)'" @click="toggleMode">{{ mode === 'select' ? '▢' : '✥' }}</button>
+  </div>
+  
+  <div v-if="props.minimap" class="rozie-flow-minimap" ref="minimapElRef" data-testid="flow-minimap"></div>
+  
+  <div class="rozie-flow-marquee" ref="marqueeElRef" data-testid="flow-marquee"></div>
   
   <div class="rozie-flow-resize-handle rozie-flow-resize-handle--nw" ref="resizeHandleNwElRef" data-testid="flow-resize-handle-nw"></div>
   <div class="rozie-flow-resize-handle rozie-flow-resize-handle--ne" ref="resizeHandleNeElRef" data-testid="flow-resize-handle-ne"></div>
   <div class="rozie-flow-resize-handle rozie-flow-resize-handle--sw" ref="resizeHandleSwElRef" data-testid="flow-resize-handle-sw"></div>
   <div class="rozie-flow-resize-handle rozie-flow-resize-handle--se" ref="resizeHandleSeElRef" data-testid="flow-resize-handle-se"></div>
   
-  <div v-if="props.nodeToolbar" class="rozie-flow-toolbar" ref="toolbarElRef" data-testid="flow-toolbar"></div></div>
+  <div v-if="props.nodeToolbar" class="rozie-flow-toolbar" ref="toolbarElRef" data-testid="flow-toolbar"></div>
+</div>
 
 
 

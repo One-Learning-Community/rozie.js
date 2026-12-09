@@ -29,7 +29,9 @@ export type GroupBarLabels = { [K in 'groupBy' | 'activeGrouping' | 'groupDropHi
         
         @if (!grouping().length) {
     <span class="rdt-group-drop-hint">{{ rozieDisplay(L().groupDropHint) }}</span>
-    }@for (gk of grouping(); track gk) {
+    }
+        
+        @for (gk of grouping(); track gk) {
     <span class="rdt-group-token" [ngClass]="{ 'is-drop-target': dragKind() === 'token' && dropKey() === gk && draggingId() !== gk }" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" [attr.aria-label]="rozieAttr(L().groupToken(labelFor(gk), grouping().indexOf(gk) + 1, grouping().length))" (dragstart)="onTokenDragStart($event, gk)" (dragover)="onTokenDragOver($event, gk)" (dragend)="onDragEnd()" (keydown)="onTokenKeydown($event, gk)">{{ rozieDisplay(labelFor(gk)) }}&ngsp;<button type="button" class="rdt-group-token-remove" [attr.aria-label]="rozieAttr(L().removeGrouping(labelFor(gk)))" (click)="removeKey(gk)">×</button>
         </span>
     }
@@ -38,7 +40,8 @@ export type GroupBarLabels = { [K in 'groupBy' | 'activeGrouping' | 'groupDropHi
       
       @if (grouping().length) {
     <button type="button" class="rdt-group-clear" (click)="clearAll()">{{ rozieDisplay(L().clearGrouping) }}</button>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

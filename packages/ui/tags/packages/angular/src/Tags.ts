@@ -26,14 +26,17 @@ interface TagCtx {
             <span class="rozie-tags-chip__label">{{ rozieDisplay(t) }}</span>
             @if (!readonly()) {
     <button type="button" class="rozie-tags-chip__remove" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(removeLabel(t))" (click)="removeAt(tokens().indexOf(t))">×</button>
-    }}
+    }
+          }
         </li>
     }
       </ul>
 
       @if (!readonly()) {
     <input class="rozie-tags-input" type="text" autocomplete="off" autocapitalize="off" [value]="draft()" [placeholder]="placeholder()" [disabled]="!!(disabled() || this.__rozieCvaDisabled()) || !!atMax()" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" (input)="onInput($event)" (keydown)="onKeydown($event)" (paste)="onPaste($event)" (blur)="onBlur($event)" />
-    }<span class="rozie-tags-count" aria-live="polite">{{ rozieDisplay(countLabel()) }}</span>
+    }
+
+      <span class="rozie-tags-count" aria-live="polite">{{ rozieDisplay(countLabel()) }}</span>
     </div>
 
   `,

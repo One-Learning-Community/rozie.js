@@ -1319,8 +1319,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // snapshot was taken from the data as it stood when the editor opened, which can still be
       // the pre-commit array; without this an equal-content refresh afterwards looked like a change.
       if (dataChanged && pendingWrite && editSnapshot) refreshEditSnapshot(fedData);
+      // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
+      // external swap): the record at the snapshot's index is the one we just wrote, so take it.
+      // Only when the length is unchanged — an echo cannot add or remove rows.
+      if (dataChanged && unstampedEcho && editSnapshot && (fedData || []).length === editSnapshot.length) refreshEditSnapshot(fedData);
       pendingViewChange = false;
-      if (dataChanged) pendingWrite = false;
+      if (dataChanged) {
+        pendingWrite = false;
+        unstampedEcho = false;
+      }
       // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
       // is still the one at its index. Cancel the edit when the data length changed or the record at
       // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
@@ -1373,10 +1380,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       //     the fed SOURCE data being empty, not a page count of zero: a filter that matches nothing
       //     leaves zero pages too, and a page set in the same update (which wins over the filter's
       //     page reset) must still be pulled back to the first page.
+      //   • A3: under `manual`, a total of zero before any non-zero total has been seen is the count
+      //     not having arrived yet (a saved page restored ahead of the first response): not clamped.
       const pc = totalUnknown ? -1 : table.getPageCount();
+      if (o.manualPagination && pc > 0) manualTotalSeen = true;
+      const totalPending = o.manualPagination && pc === 0 && !manualTotalSeen;
       const clientEmpty = !o.manualPagination && !(o.data && o.data.length);
       const lastPage = pc > 0 ? pc - 1 : 0;
-      if (pc >= 0 && !clientEmpty && pgState.pageIndex > lastPage) {
+      if (pc >= 0 && !clientEmpty && !totalPending && pgState.pageIndex > lastPage) {
         writePaginationSoon({
           pageIndex: lastPage,
           pageSize: pgState.pageSize
@@ -1828,6 +1839,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // written and read inside refreshRowModel's call graph (ROZ138 / React stale reads).
   let pendingViewChange = false;
   let pendingWrite = false;
+  // A1: set when a write's echo arrives as an array that is not the table's own (one-way `data`
+  // echoed as a copy, or an `update:data` handler storing a copy) and pendingWrite was dropped for
+  // it as an external swap. The next refresh still brings an open edit's snapshot up to date with
+  // it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
+  // One-shot: cleared by the refresh that saw the data change.
+  let unstampedEcho = false;
+  // A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
+  // count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
+  let manualTotalSeen = false;
   // Part 3 (active cell follows its record): the visible row ids at the end of the last
   // refreshRowModel, and the data array that refresh fed. pendingWrite is consumed only by the
   // refresh whose fed data CHANGED — in controlled `r-model:data` mode writeData's own
@@ -4382,18 +4402,22 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   // D-17: keep the first selected row when the mode switches to 'single'. Through the funnel (the
   // two-way model + selection-change); deferred like writePaginationSoon when a funnel is running.
+  // Returns the pruned selection (or null when nothing was pruned), so the re-feed that saw the
+  // switch feeds it to table-core at once: on Svelte, Solid and Lit the funnel's own write does not
+  // re-run that re-feed, and the checkboxes kept showing every row selected.
   function pruneSelectionToOne(sel: any) {
     const keys = Object.keys(sel || {}).filter((k: any) => !!sel[k]);
-    if (keys.length < 2) return;
+    if (keys.length < 2) return null;
     const next = {
       [keys[0]]: true
     };
     if (!programmatic) {
       writeRowSelection(next);
-      return;
+      return next;
     }
     const run = () => writeRowSelection(next);
     if (typeof queueMicrotask !== 'undefined') queueMicrotask(run);else Promise.resolve().then(run);
+    return next;
   }
 
   // Push fresh options into table-core + re-pull the row model. Extracted so BOTH the
@@ -4421,7 +4445,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const selMode = local.selectionMode;
     if (selMode !== lastSelectionMode) {
       lastSelectionMode = selMode;
-      if (selMode === 'single') pruneSelectionToOne(st0.rowSelection);
+      const pruned = selMode === 'single' ? pruneSelectionToOne(st0.rowSelection) : null;
+      if (pruned) st = {
+        ...st,
+        rowSelection: pruned
+      };
     }
     // Page reset (table-core's auto reset no longer turns the page — see installPageResetGuard): a sort / filter / grouping change
     // returns to page 1. The first page is fed to table-core in THIS re-feed (a fresh state
@@ -4458,7 +4486,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         pageSize: st0.pagination.pageSize
       };
       st = {
-        ...st0,
+        ...st,
         pagination: pageReset
       };
     }
@@ -4499,7 +4527,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (holdCtrl.isHolding() && isExternalSwap()) holdCtrl.release();
     // An external swap is a reset, not one of our writes: drop a write flag the echo never
     // consumed (one-way `data`, no r-model), so the swap keeps the D-05 clamp fallback.
-    if (pendingWrite && isExternalSwap()) pendingWrite = false;
+    if (pendingWrite && isExternalSwap()) {
+      pendingWrite = false;
+      unstampedEcho = true;
+    }
     const liveNow = currentData() || [];
     if (liveNow !== liveDataSeen) {
       liveDataSeen = liveNow;
@@ -4591,7 +4622,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // An external swap is a reset, not one of our writes: drop a write flag no echo consumed
     // (one-way `data`). Here AND in reFeed, so it holds whichever of the two runs first on a
     // target (Lit's $onUpdate and React's/Solid's effect order run this one before reFeed, after
-    // which reFeed's isExternalSwap() already reads false).
+    // which reFeed's isExternalSwap() already reads false). A1: a write it drops was echoed as a
+    // copy — flag it, so the refresh still brings an open edit's snapshot up to date.
+    if (pendingWrite) unstampedEcho = true;
     pendingWrite = false;
     // A genuine external swap (runs regardless of `undoable`): it re-derives a held view (a
     // backstop — reFeed normally released it already, before its own refresh) …
@@ -6926,7 +6959,12 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // C-02 / spec "Calls" §1: a press outside the open editor is a click-away from it — in either
     // interaction mode (table mode edits through editCell/editRow). flushOpenEditor makes a drop-in
     // commit (or, one frame later, cancels an editor that did not).
-    if (e && !eventInOpenEditor(e)) flushOpenEditor('click-away');
+    if (e && !eventInOpenEditor(e)) {
+      // OD-2: a press on another cell of this grid is what cancels a custom editor that did not
+      // commit (scheduleEditorCheck).
+      if (eventOnGridCell(e)) cellPressSession = editSession;
+      flushOpenEditor('click-away');
+    }
     if (!isGrid() || !e) return;
     // G-07: a press inside a nested table (a DataTable in #detail) is that table's.
     if (foreignTableEvent(e)) return;
@@ -9253,11 +9291,16 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
   // and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
   // custom #editor column opens with its stored value and no seed, as before.
+  // R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
+  // has been replayed, they go where they would have gone with no delay: after a Tab, into the
+  // editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
+  // other editor), to the grid, which handles them as it always does.
   function armTypeAhead(seed: any) {
     typeAhead = {
       session: editSession,
       text: String(seed),
-      terminal: null
+      terminal: null,
+      after: []
     };
     flushTypeAheadWhenReady();
   }
@@ -9273,10 +9316,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false;
     if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false;
     const key = e.key;
-    // After the closing key nothing more is buffered: swallow the rest until the replay, so a
-    // stale handler cannot act on them either.
+    // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
+    // handler now, which on React is stale and would act on the editor that is still opening.
     if (ta.terminal) {
       e.preventDefault();
+      ta.after.push({
+        key: key,
+        shiftKey: !!e.shiftKey
+      });
       return true;
     }
     if (key === 'Enter' || key === 'Tab' || key === 'Escape') {
@@ -9317,25 +9364,113 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
       if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
         typeAhead = null;
-        if (ta.terminal) {
-          ae.dispatchEvent(new KeyboardEvent('keydown', {
-            key: ta.terminal.key,
-            shiftKey: ta.terminal.shiftKey,
-            bubbles: true,
-            cancelable: true,
-            composed: true
-          }));
-        }
+        replayTerminal(ae, ta);
         return;
       }
       attempts = attempts + 1;
       if (attempts >= 60) {
+        // R3: the editor never took focus. Release the window and apply the closing key to the
+        // edit anyway, on the editor element itself (its own keydown handler commits, advances or
+        // cancels, and reads fresh state on every target).
         typeAhead = null;
+        const ed = gridRoot && gridRoot.querySelector ? gridRoot.querySelector('[data-editing-cell]') : null;
+        if (ed) replayTerminal(ed, ta);
         return;
       }
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
+  }
+  function typeAheadFrame(fn: any) {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fn);else setTimeout(fn, 16);
+  }
+  function keydownOn(el: any, k: any) {
+    el.dispatchEvent(new KeyboardEvent('keydown', {
+      key: k.key,
+      shiftKey: k.shiftKey,
+      bubbles: true,
+      cancelable: true,
+      composed: true
+    }));
+  }
+  // Replay the window's closing key on the editor, then hand on the keys queued after it (R2).
+  function replayTerminal(editorEl: any, ta: any) {
+    if (!ta.terminal) return;
+    const session = editSession;
+    keydownOn(editorEl, ta.terminal);
+    if (ta.after && ta.after.length) replayQueuedKeys(ta.after, session);
+  }
+  function deepActiveElement() {
+    let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
+    while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
+    return ae;
+  }
+  // R2: wait (bounded) until the replayed closing key has taken effect, then deliver the queued
+  // keys: into the editor a Tab opened (a new session holding focus), or to the grid cell focus
+  // returned to once no editor is open. Everything read here is the DOM or a top-level `let`, so it
+  // is fresh on React too; the keys reach handlers that the re-render has bound.
+  function replayQueuedKeys(keys: any, fromSession: any) {
+    let attempts = 0;
+    const tick = () => {
+      if (!gridRoot) return;
+      const ae = deepActiveElement();
+      const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'));
+      if (inEditor && editSession !== fromSession) {
+        typeIntoEditor(ae, keys);
+        return;
+      }
+      const editorOpen = !!(gridRoot.querySelector && gridRoot.querySelector('[data-editing-cell]'));
+      if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+        for (let i = 0; i < keys.length; i++) {
+          const target = deepActiveElement() || ae;
+          keydownOn(target, keys[i]);
+        }
+        return;
+      }
+      attempts = attempts + 1;
+      if (attempts >= 60) return;
+      typeAheadFrame(tick);
+    };
+    typeAheadFrame(tick);
+  }
+  // Type queued keys into an editor that just opened with its stored value selected: printable keys
+  // replace it (as typing over the selection does), Backspace deletes, and the next closing key is
+  // replayed one frame later, once the typed draft has rendered, with any keys after it queued again.
+  function typeIntoEditor(el: any, keys: any) {
+    let text = '';
+    let typed = false;
+    let i = 0;
+    for (; i < keys.length; i++) {
+      const k = keys[i].key;
+      if (k === 'Enter' || k === 'Tab' || k === 'Escape') break;
+      if (k === 'Backspace') {
+        text = text.slice(0, -1);
+        typed = true;
+      } else if (typeof k === 'string' && k.length === 1) {
+        text = text + k;
+        typed = true;
+      }
+    }
+    const textual = el.tagName === 'INPUT' && el.type !== 'checkbox' || el.tagName === 'TEXTAREA';
+    if (typed && textual) {
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (desc && desc.set) desc.set.call(el, text);else el.value = text;
+      el.dispatchEvent(new Event('input', {
+        bubbles: true,
+        composed: true
+      }));
+    }
+    if (i >= keys.length) return;
+    const closing = keys[i];
+    const rest = keys.slice(i + 1);
+    typeAheadFrame(() => {
+      if (!el.isConnected) return;
+      replayTerminal(el, {
+        terminal: closing,
+        after: rest
+      });
+    });
   }
 
   // focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
@@ -9563,13 +9698,22 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (kind === 'row') cancelRow();else cancelEdit();
   }
 
+  // sameAsStored(colId, value, stored): is a commit of `value` no change? A5 / C-08: a custom
+  // #editor (a drop-in) is handed a stored `undefined` through a `value` prop that defaults to null
+  // on some targets, so its untouched commit sends back null — for a custom editor, null over
+  // undefined is no change (no write, no event), not a rewrite of the field.
+  function sameAsStored(colId: any, value: any, stored: any) {
+    return Object.is(value, stored) || value === null && stored === undefined && editorTypeOf(colId) === 'custom';
+  }
+
   // editorCommitValue(colId, raw, oldValue): the value a built-in editor commits.
   // C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
   // is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
   // G-12: a select whose draft is not among its options shows the first option, and commits it.
-  // keepUntouched (row edit): an untouched field keeps its stored value even for a select — a row
-  // commit writes the first option only into a select the user actually changed, so a bare row
-  // commit, or one that changed another field, never rewrites it.
+  // keepUntouched: an untouched field keeps its stored value even for a select. OD-1: the first
+  // option is written over an untouched value only on an explicit Enter (single-cell: commitEdit's
+  // explicitEnter; row edit: stageShownSelectOption stages it as a draft first), so every other
+  // commit passes keepUntouched.
   function editorCommitValue(colId: any, raw: any, oldValue: any, keepUntouched = false) {
     const isSelect = editorTypeOf(colId) === 'select';
     if (Object.is(raw, oldValue)) {
@@ -9590,7 +9734,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // validation failure kept the editor OPEN (D-01). Callers MUST use this return value, not
   // a synchronous re-read of $data.editingRow — React's endEdit setState is async, so an
   // immediate re-read of editingRow still shows the OLD value (the ROZ138 stale-read class).
-  function commitEdit(overrideValue = undefined, skipFocusReturn = false) {
+  function commitEdit(overrideValue = undefined, skipFocusReturn = false, explicitEnter = false) {
     if (editingRow() < 0) return false;
     // Sync idempotency latch (drop-in double cell-edit-commit fix): a second commitEdit call
     // within the SAME edit session — the deferred drop-in's unmount-blur re-entry, which on
@@ -9619,7 +9763,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
     // no write, no event, editor closed), and the validator is not asked about text it never sees.
     const rejected = numberDraftRejected(colId, rawValue);
-    const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue);
+    // OD-1: only an explicit Enter writes the first option over an untouched select whose value is
+    // not among its options; any other commit (Tab, blur, click-away, commitEditing()) keeps it.
+    const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue, explicitEnter !== true);
     const err = rejected ? true : runValidator(colId, newValue, rowOriginal);
     if (err !== true) {
       // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
@@ -9635,7 +9781,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // recordSnapshot UNCONDITIONALLY clears the redo stack and mints a fresh row identity, so an
     // unconditional write on a no-op would destroy redo + spuriously re-render + emit a no-op
     // cell-edit-commit. Compute `changed` and gate the write/emit on it; ALWAYS close the editor.
-    const changed = !Object.is(newValue, oldValue);
+    const changed = !sameAsStored(colId, newValue, oldValue);
     // Snapshot the EDITING cell to return focus to BEFORE endEdit clears editing state.
     const focusRow = editingRow();
     const focusCol = editingCol();
@@ -10031,7 +10177,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
       // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
       // and a select commits the option it shows as that option's own value.
-      const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true);
+      const committed = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true);
+      // A5: a drop-in's untouched null over a stored undefined is no change (sameAsStored).
+      const newValue = sameAsStored(ec.colId, committed, oldValue) ? oldValue : committed;
       fieldValues[ec.field] = newValue;
       if (oldValue !== newValue) changes.push({
         columnId: ec.colId,
@@ -10248,10 +10396,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   let editOpenSession = 0;
   let editRejectedSession = -1;
   let editorCheckSession = -1;
+  // OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
+  // A single-cell custom #editor is cancelled by the click-away check only then.
+  let cellPressSession = -1;
   // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
   // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
   let editSnapshot: any = null;
-  // Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal }.
+  // Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal, after }.
   // The first printable key opens the editor, but focus only reaches it a frame or more later;
   // keys landing on the grid cell meanwhile are appended to `text` (the draft), and an
   // Enter/Tab/Escape among them is kept as `terminal` and replayed on the editor once it holds
@@ -10321,6 +10472,21 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     return !!openEditorCellOf(e.target);
   }
 
+  // OD-2: does a pointer event land on a cell of THIS grid (not a nested table's)?
+  function eventOnGridCell(e: any) {
+    if (!e || !gridRoot) return false;
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : null;
+    const nodes = path && path.length ? path : [];
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n === gridRoot) return false;
+      if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) return !n.closest || n.closest('.rozie-data-table') === gridRoot;
+    }
+    const t = e.target;
+    const cell = t && t.closest ? t.closest('[data-grid-cell]') : null;
+    return !!cell && cell.closest('.rozie-data-table') === gridRoot;
+  }
+
   // The focused element inside the open editor (through open shadow roots), or null.
   function focusedInOpenEditor() {
     const root = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode() : null;
@@ -10367,6 +10533,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         refocusOpenEditor();
         return;
       }
+      // OD-2: a single-cell custom editor is cancelled only when the user pressed another cell of
+      // this grid. Focus moving elsewhere — the editor's own portaled popup, a control outside the
+      // grid — leaves it open; it still owns its commit.
+      if (cellPressSession !== session) return;
       cancelEdit(true);
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);else setTimeout(check, 16);
@@ -10527,6 +10697,22 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     focusRowEditorAt(rowIndex, cols[nextPos]);
   }
 
+  // OD-1 (row edit): Enter pressed IN a built-in select still showing the first option over a value
+  // that is not among its options chooses that option — stage it as the select's draft before the
+  // row commits. An untouched select elsewhere in the row keeps its stored value.
+  function stageShownSelectOption(target: any) {
+    if (!target || target.tagName !== 'SELECT' || !target.closest) return;
+    const cell = target.closest('[data-grid-cell]');
+    const colIndex = cell ? parseInt(cell.getAttribute('data-col-index'), 10) : NaN;
+    if (!Number.isFinite(colIndex) || editingRowIndex() == null) return;
+    const ec = editableColumnsForRow(editingRowIndex()).find((c: any) => c.colIndex === colIndex);
+    if (!ec || editorTypeOf(ec.colId) !== 'select') return;
+    const opts = editorOptionsOf(ec.colId);
+    const current = (rowDraftSync || {})[ec.colId];
+    if (opts.length === 0 || matchOption(opts, current)) return;
+    setRowDraft$local(ec.colId, selectCommitValue(opts, current));
+  }
+
   // onEditorKeyDown: the editor-LOCAL keymap (req-3). Enter → commit + stay (focus returns
   // to the cell); Tab → commit + advance to the next editable cell; Escape → cancel +
   // revert. preventDefault on handled keys so the grid keymap / native Tab don't double-act.
@@ -10540,6 +10726,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (inRowEdit()) {
       if (key === 'Enter') {
         e.preventDefault();
+        stageShownSelectOption(e.target);
         commitRow();
       } else if (key === 'Escape') {
         e.preventDefault();
@@ -10563,7 +10750,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       commitEditToRange(undefined);
     } else if (key === 'Enter') {
       e.preventDefault();
-      commitEdit(undefined);
+      // OD-1: Enter is the explicit choice that writes a select's first option over an untouched
+      // value that is not among its options.
+      commitEdit(undefined, false, true);
     } else if (key === 'Tab') {
       e.preventDefault();
       // Resolve the advance target from the EDITING pair (the cell that is open), not the
@@ -11365,7 +11554,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
     <div class={"rdt-column-defs"} style={{ display: "none" }} aria-hidden="true" data-rozie-s-d5dcab4c="">{resolved()}</div>
 
-    {<Show when={!!invalidMsg()}><div class={"rdt-sr-live"} role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{invalidMsg()}</div></Show>}{<Show when={!!pasteAnnounce()}><div class={"rdt-sr-live rdt-sr-paste"} data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{pasteAnnounce()}</div></Show>}{<Show when={!!rangeAnnounce()}><div class={"rdt-sr-live rdt-sr-range"} data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{rangeAnnounce()}</div></Show>}{<Show when={!!liveAnnounce()}><div class={"rdt-sr-live rdt-sr-sortfilter"} data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{liveAnnounce()}</div></Show>}{<Show when={!local.disableToolbar}>{(_props.toolbarSlot ?? _props.slots?.['toolbar'])?.({ get globalFilter() { return globalFilterValue(); }, get setGlobalFilter() { return applyGlobalFilter; }, get columns() { return allLeafColumns(); }, get toggleColumn() { return onToggleVisibility; } }) ?? <div class={"rdt-toolbar"} data-rozie-s-d5dcab4c="">
+    {<Show when={!!invalidMsg()}><div class={"rdt-sr-live"} role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{invalidMsg()}</div></Show>}
+
+    {<Show when={!!pasteAnnounce()}><div class={"rdt-sr-live rdt-sr-paste"} data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{pasteAnnounce()}</div></Show>}
+
+    {<Show when={!!rangeAnnounce()}><div class={"rdt-sr-live rdt-sr-range"} data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{rangeAnnounce()}</div></Show>}
+
+    {<Show when={!!liveAnnounce()}><div class={"rdt-sr-live rdt-sr-sortfilter"} data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{liveAnnounce()}</div></Show>}
+
+    {<Show when={!local.disableToolbar}>{(_props.toolbarSlot ?? _props.slots?.['toolbar'])?.({ get globalFilter() { return globalFilterValue(); }, get setGlobalFilter() { return applyGlobalFilter; }, get columns() { return allLeafColumns(); }, get toggleColumn() { return onToggleVisibility; } }) ?? <div class={"rdt-toolbar"} data-rozie-s-d5dcab4c="">
       <input type="text" role="searchbox" aria-label={rozieAttr(labelsFor().search)} class={"rdt-global-filter"} value={globalFilterValue()} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onGlobalFilterInput($event); }} data-rozie-s-d5dcab4c="" />
       
       {<Show when={!local.disableColumnMenu && hideableLeafColumns().length}><details class={"rdt-colvis"} data-rozie-s-d5dcab4c="">
@@ -11376,11 +11573,20 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             <span class={"rdt-colvis-label"} data-rozie-s-d5dcab4c="">{rozieDisplay(lc().label)}</span>
           </label>}</Key>
         </div>
-      </details></Show>}</div>}</Show>}{<Show when={local.groupable}><div class={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
+      </details></Show>}
+    </div>}</Show>}
+
+
+    {<Show when={local.groupable}><div class={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
       {(_props.groupBarSlot ?? _props.slots?.['groupBar'])?.({ get grouping() { return groupingKeys(); }, get groupableColumns() { return groupableColumns(); }, applyGrouping, clearGrouping, get labels() { return labelsFor(); } }) ?? <Key each={groupingKeys() as readonly any[]} by={(gk) => gk}>{(gk) => <span class={"rdt-group-token"} data-group-token="" data-rozie-s-d5dcab4c="">{rozieDisplay(gk())}</span>}</Key>}
-    </div></Show>}{<Show when={local.loading}><div class={"rdt-loading"} role="status" data-rozie-s-d5dcab4c="">
+    </div></Show>}
+
+
+
+    {<Show when={local.loading}><div class={"rdt-loading"} role="status" data-rozie-s-d5dcab4c="">
       {(_props.loadingIndicatorSlot ?? _props.slots?.['loadingIndicator']?.({})) ?? rozieDisplay(labelsFor().loading)}
-    </div></Show>}{<Show when={isWindowed()} fallback={<table aria-rowcount={rozieAttr(gridAriaRowCount())} aria-colcount={rozieAttr(gridAriaColCount())} aria-busy={(local.loading ? 'true' : null) ?? undefined} class={"rozie-data-table" + " " + rozieClass({ 'rdt-sticky': local.stickyHeader, 'rdt-column-lines': local.columnLines })} role={rozieAttr(tableRole())} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridKeyDown($event); }} onFocusIn={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { syncActiveFromEvent($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridFocusOut($event); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridMouseDown($event); }} onDblClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridDblClick($event); }} onClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
+    </div></Show>}
+    {<Show when={isWindowed()} fallback={<table aria-rowcount={rozieAttr(gridAriaRowCount())} aria-colcount={rozieAttr(gridAriaColCount())} aria-busy={(local.loading ? 'true' : null) ?? undefined} class={"rozie-data-table" + " " + rozieClass({ 'rdt-sticky': local.stickyHeader, 'rdt-column-lines': local.columnLines })} role={rozieAttr(tableRole())} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridKeyDown($event); }} onFocusIn={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { syncActiveFromEvent($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridFocusOut($event); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridMouseDown($event); }} onDblClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridDblClick($event); }} onClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
       <thead class={"rdt-thead"} role="rowgroup" data-rozie-s-d5dcab4c="">
         <Key each={headerGroups() as readonly any[]} by={(hg) => hg.id}>{(hg, hgLevel) => <tr class={"rdt-tr"} role="row" aria-rowindex={rozieAttr(hgLevel() + 1)} data-rozie-s-d5dcab4c="">
           <Key each={hg().headers as readonly any[]} by={(header) => header.id}>{(header) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(header().column.id), 'rdt-expander-th': isExpanderColumn(header().column.id), 'rdt-pinned': headerPinSide(header()) !== '', 'rdt-th-resizing': columnIsResizing(header().column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), header()), hgLevel()) })} role="columnheader" data-col={rozieAttr(header().column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(header().colSpan > 1 ? header().colSpan : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), header()))} aria-colindex={rozieAttr(headerLeafStart(hg(), header()) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), header()), hgLevel()))} aria-sort={rozieAttr(header().isPlaceholder ? null : ariaSortFor(header().column.id))} style={parseInlineStyle(thStyle(header()))} data-rozie-s-d5dcab4c="">
@@ -11399,12 +11605,23 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
                   {_props.slots?.[`colHeader-${header().column.id}`]?.({ get columnId() { return header().column.id; }, get column() { return header().column; }, get label() { return headerLabel(header().column.id); } }) ?? (_props.colHeaderSlot ?? _props.slots?.['colHeader'])?.({ get columnId() { return header().column.id; }, get column() { return header().column; }, get label() { return headerLabel(header().column.id); } }) ?? rozieDisplay(headerLabel(header().column.id))}
                 </span>
                 <span class={"rdt-sort-ind"} aria-hidden="true" data-rozie-s-d5dcab4c="">{rozieDisplay(sortIndicator(header().column.id))}</span>
-              </button></Show>}{<Show when={columnHasMenu(header().column.id)}><Popover trigger="click" placement="bottom-end" strategy="fixed" offset={4} data-rozie-s-d5dcab4c="" anchorSlot={() => (<>
+              </button></Show>}
+              
+              {<Show when={columnHasMenu(header().column.id)}><Popover trigger="click" placement="bottom-end" strategy="fixed" offset={4} data-rozie-s-d5dcab4c="" anchorSlot={() => (<>
                   <button type="button" class={"rdt-col-menu-trigger"} aria-label={rozieAttr(labelsFor().columnOptions(headerLabel(header().column.id)))} data-rozie-s-d5dcab4c="">⋯</button>
                 </>)}><div class={"rdt-col-menu"} role="menu" data-rozie-s-d5dcab4c="">
-                  {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}{<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}{<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(header().column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}{<Show when={columnCanPin(header().column.id) && columnCanHide(header().column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}{<Show when={columnCanHide(header().column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(header().column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}</div></Popover></Show>}{<Show when={columnCanResize(header().column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(header().column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+                  {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}
+                  {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}
+                  {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(header().column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}
+                  {<Show when={columnCanPin(header().column.id) && columnCanHide(header().column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}
+                  {<Show when={columnCanHide(header().column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(header().column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}
+                </div></Popover></Show>}
+              
+              {<Show when={columnCanResize(header().column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(header().column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}
+            </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectAllSlot ?? _props.slots?.['selectAll'])?.({ get checked() { return isAllRowsSelected(); }, get indeterminate() { return isSomeRowsSelected(); }, get toggle() { return onToggleAllRows; } }) ?? <Show when={local.selectionMode === 'multiple'}><input type="checkbox" aria-label={rozieAttr(labelsFor().selectAllRows)} class={"rdt-select-all"} checked={isAllRowsSelected()} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleAllRows($event); }} data-rozie-s-d5dcab4c="" /></Show>}
-            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}</th>}</Key>
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}
+          </th>}</Key>
         </tr>}</Key>
         
         {<Show when={hasAnyFilterableColumn()}><tr class={"rdt-filter-row"} data-rozie-s-d5dcab4c="">
@@ -11412,8 +11629,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             {<Show when={isSelectColumn(header().column.id)} fallback={<Show when={isExpanderColumn(header().column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {<Show when={columnIsFilterable(header().column.id)}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`filter-${header().column.id}`]?.({ get columnId() { return header().column.id; }, get value() { return columnFilterValue(header().column.id); }, get uniqueValues() { return getFacetedUniqueValues(header().column.id); }, get minMax() { return getFacetedMinMaxValues(header().column.id); }, get columnLabel() { return headerLabel(header().column.id); }, get setFilter() { return setColumnFilter; }, get labels() { return labelsFor(); } }) ?? (_props.filterSlot ?? _props.slots?.['filter'])?.({ get columnId() { return header().column.id; }, get value() { return columnFilterValue(header().column.id); }, get uniqueValues() { return getFacetedUniqueValues(header().column.id); }, get minMax() { return getFacetedMinMaxValues(header().column.id); }, get columnLabel() { return headerLabel(header().column.id); }, get setFilter() { return setColumnFilter; }, get labels() { return labelsFor(); } }) ?? <input type="text" aria-label={rozieAttr(labelsFor().filterColumn(headerLabel(header().column.id)))} class={"rdt-col-filter"} value={columnFilterValue(header().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onColumnFilterInput(header().column.id, $event); }} onClick={($event: MouseEvent & { currentTarget: HTMLInputElement; target: Element }) => { stopEvent($event); }} data-rozie-s-d5dcab4c="" />}
-              </span></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}</th>}</Key>
-        </tr></Show>}</thead>
+              </span></Show>}
+            </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}
+          </th>}</Key>
+        </tr></Show>}
+      </thead>
 
       <tbody class={"rdt-tbody"} role="rowgroup" data-rozie-s-d5dcab4c="">
         
@@ -11428,7 +11648,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
                 {_props.slots?.[`editor-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return editorValueFor(cell().column.id); }, get commit() { return editorCommitFor(cell().column.id); }, get cancel() { return editorCancelFor(); }, get columnLabel() { return headerLabel(cell().column.id); }, get autofocus() { return editorAutofocusFor(cell().column.id, rowIndexOf(row())); }, get rangeSize() { return inRowEdit() ? 1 : rangeSize(); }, get labels() { return labelsFor(); } }) ?? (_props.editorSlot ?? _props.slots?.['editor'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return editorValueFor(cell().column.id); }, get commit() { return editorCommitFor(cell().column.id); }, get cancel() { return editorCancelFor(); }, get columnLabel() { return headerLabel(cell().column.id); }, get autofocus() { return editorAutofocusFor(cell().column.id, rowIndexOf(row())); }, get rangeSize() { return inRowEdit() ? 1 : rangeSize(); }, get labels() { return labelsFor(); } }) ?? <input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}
               </span></Show>}><input type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorDateValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><input type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} checked={editorCheckedFor(cell().column.id)} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorCheckbox(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><select data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} ref={(el) => { rozieSelectValue(el as HTMLSelectElement, () => (selectEditorValueFor(cell().column.id))); }} onChange={($event: Event & { currentTarget: HTMLSelectElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
                 <Key each={editorOptionsOf(cell().column.id) as readonly any[]} by={(opt) => opt.value}>{(opt) => <option value={rozieAttr(opt().value)} data-rozie-s-d5dcab4c="">{rozieDisplay(opt().label)}</option>}</Key>
-              </select></Show>}><input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}</span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+              </select></Show>}><input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               <button type="button" data-expander="" aria-expanded={!!rowIsExpanded(row())} aria-label={rozieAttr(rowIsExpanded(row()) ? labelsFor().collapseGroup : labelsFor().expandGroup)} class={"rdt-expander rdt-group-toggle"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(row(), $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(row()) ? '▾' : '▸')}</button>
               <span class={"rdt-group-value"} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`cell-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return cell().getValue(); } }) ?? (_props.cellSlot ?? _props.slots?.['cell'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return cell().getValue(); } }) ?? rozieDisplay(cell().getValue())}
@@ -11437,26 +11658,33 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectCellSlot ?? _props.slots?.['selectCell'])?.({ get row() { return cellSlotRow(row()); }, get checked() { return rowIsSelected(row()); }, toggle: e => onToggleRow(row(), e) }) ?? <input type="checkbox" aria-label={rozieAttr(labelsFor().selectRow)} class={"rdt-select-row"} checked={rowIsSelected(row())} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleRow(row(), $event); }} data-rozie-s-d5dcab4c="" />}
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {<Show when={rowCanExpand(row())}><button type="button" data-expander="" aria-expanded={!!rowIsExpanded(row())} aria-label={rozieAttr(rowIsExpanded(row()) ? labelsFor().collapseRow : labelsFor().expandRow)} class={"rdt-expander"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(row(), $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(row()) ? '▾' : '▸')}</button></Show>}</span></Show>}{<Show when={isFillHandleCell(rowIndexOf(row()), colIndexOf(row(), cell()))}><span data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" class={"rdt-fill-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onFillHandlePointerDown($event); }} data-rozie-s-d5dcab4c="" /></Show>}</td>}</Key>
+              {<Show when={rowCanExpand(row())}><button type="button" data-expander="" aria-expanded={!!rowIsExpanded(row())} aria-label={rozieAttr(rowIsExpanded(row()) ? labelsFor().collapseRow : labelsFor().expandRow)} class={"rdt-expander"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(row(), $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(row()) ? '▾' : '▸')}</button></Show>}
+            </span></Show>}
+            
+            {<Show when={isFillHandleCell(rowIndexOf(row()), colIndexOf(row(), cell()))}><span data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" class={"rdt-fill-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onFillHandlePointerDown($event); }} data-rozie-s-d5dcab4c="" /></Show>}
+          </td>}</Key>
         </tr>
         
         {<Show when={rowShowsDetail(row())}><tr class={"rdt-detail-row"} role="row" data-detail-row={rozieAttr(row().id)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-detail-cell"} colSpan={rozieAttr(visibleColCount())} data-rozie-s-d5dcab4c="">
             {(_props.detailSlot ?? _props.slots?.['detail'])?.({ get row() { return row().original; } })}
           </td>
-        </tr></Show>}</>}</Key>
+        </tr></Show>}
+        </>}</Key>
         
         {<Show when={emptyRowShown()}><tr class={"rdt-empty"} role="row" aria-rowindex={rozieAttr(headerRowCount() + 1)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-empty-cell"} role={rozieAttr(cellRole())} colSpan={rozieAttr(visibleColCount())} data-rozie-s-d5dcab4c="">
             {(_props.emptySlot ?? _props.slots?.['empty']?.({})) ?? rozieDisplay(labelsFor().empty)}
           </td>
-        </tr></Show>}</tbody>
+        </tr></Show>}
+      </tbody>
     </table>}><div class={"rdt-scroll"} style={{ overflow: "auto" }} data-rozie-s-d5dcab4c="">
     <table aria-rowcount={rozieAttr(gridAriaRowCount())} aria-colcount={rozieAttr(gridAriaColCount())} aria-busy={(local.loading ? 'true' : null) ?? undefined} class={"rozie-data-table" + " " + rozieClass({ 'rdt-sticky': local.stickyHeader, 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': local.columnLines })} role={rozieAttr(tableRole())} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridKeyDown($event); }} onFocusIn={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { syncActiveFromEvent($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridFocusOut($event); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridMouseDown($event); }} onDblClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridDblClick($event); }} onClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
       <thead class={"rdt-thead"} role="rowgroup" data-rozie-s-d5dcab4c="">
         <Key each={headerGroups() as readonly any[]} by={(hg) => hg.id}>{(hg, hgLevel) => <tr class={"rdt-tr"} role="row" aria-rowindex={rozieAttr(hgLevel() + 1)} data-rozie-s-d5dcab4c="">
           
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}<Key each={windowedHeadersFor(hg(), hgLevel()) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(wh().header.column.id), 'rdt-expander-th': isExpanderColumn(wh().header.column.id), 'rdt-pinned': headerPinSide(wh().header) !== '', 'rdt-th-resizing': columnIsResizing(wh().header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), wh().header), hgLevel()) })} role="columnheader" data-col={rozieAttr(wh().header.column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(wh().span > 1 ? wh().span : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), wh().header))} aria-colindex={rozieAttr(headerLeafStart(hg(), wh().header) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), wh().header), hgLevel()))} aria-sort={rozieAttr(wh().header.isPlaceholder ? null : ariaSortFor(wh().header.column.id))} style={parseInlineStyle(thStyle(wh().header, wh().width))} data-rozie-s-d5dcab4c="">
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+          <Key each={windowedHeadersFor(hg(), hgLevel()) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(wh().header.column.id), 'rdt-expander-th': isExpanderColumn(wh().header.column.id), 'rdt-pinned': headerPinSide(wh().header) !== '', 'rdt-th-resizing': columnIsResizing(wh().header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), wh().header), hgLevel()) })} role="columnheader" data-col={rozieAttr(wh().header.column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(wh().span > 1 ? wh().span : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), wh().header))} aria-colindex={rozieAttr(headerLeafStart(hg(), wh().header) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), wh().header), hgLevel()))} aria-sort={rozieAttr(wh().header.isPlaceholder ? null : ariaSortFor(wh().header.column.id))} style={parseInlineStyle(thStyle(wh().header, wh().width))} data-rozie-s-d5dcab4c="">
             
             {<Show when={wh().header.isPlaceholder} fallback={<Show when={isSelectColumn(wh().header.column.id)} fallback={<Show when={isExpanderColumn(wh().header.column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {<Show when={wh().header.column.getCanSort && wh().header.column.getCanSort()} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
@@ -11468,22 +11696,38 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
                   {_props.slots?.[`colHeader-${wh().header.column.id}`]?.({ get columnId() { return wh().header.column.id; }, get column() { return wh().header.column; }, get label() { return headerLabel(wh().header.column.id); } }) ?? (_props.colHeaderSlot ?? _props.slots?.['colHeader'])?.({ get columnId() { return wh().header.column.id; }, get column() { return wh().header.column; }, get label() { return headerLabel(wh().header.column.id); } }) ?? rozieDisplay(headerLabel(wh().header.column.id))}
                 </span>
                 <span class={"rdt-sort-ind"} aria-hidden="true" data-rozie-s-d5dcab4c="">{rozieDisplay(sortIndicator(wh().header.column.id))}</span>
-              </button></Show>}{<Show when={columnHasMenu(wh().header.column.id)}><Popover trigger="click" placement="bottom-end" strategy="fixed" offset={4} data-rozie-s-d5dcab4c="" anchorSlot={() => (<>
+              </button></Show>}
+              
+              {<Show when={columnHasMenu(wh().header.column.id)}><Popover trigger="click" placement="bottom-end" strategy="fixed" offset={4} data-rozie-s-d5dcab4c="" anchorSlot={() => (<>
                   <button type="button" class={"rdt-col-menu-trigger"} aria-label={rozieAttr(labelsFor().columnOptions(headerLabel(wh().header.column.id)))} data-rozie-s-d5dcab4c="">⋯</button>
                 </>)}><div class={"rdt-col-menu"} role="menu" data-rozie-s-d5dcab4c="">
-                  {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(wh().header.column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id) && columnCanHide(wh().header.column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}{<Show when={columnCanHide(wh().header.column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}</div></Popover></Show>}{<Show when={columnCanResize(wh().header.column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(wh().header.column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+                  {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}
+                  {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}
+                  {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(wh().header.column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}
+                  {<Show when={columnCanPin(wh().header.column.id) && columnCanHide(wh().header.column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}
+                  {<Show when={columnCanHide(wh().header.column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}
+                </div></Popover></Show>}
+              {<Show when={columnCanResize(wh().header.column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(wh().header.column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}
+            </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectAllSlot ?? _props.slots?.['selectAll'])?.({ get checked() { return isAllRowsSelected(); }, get indeterminate() { return isSomeRowsSelected(); }, get toggle() { return onToggleAllRows; } }) ?? <Show when={local.selectionMode === 'multiple'}><input type="checkbox" aria-label={rozieAttr(labelsFor().selectAllRows)} class={"rdt-select-all"} checked={isAllRowsSelected()} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleAllRows($event); }} data-rozie-s-d5dcab4c="" /></Show>}
-            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}</th>}</Key>
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}
+          </th>}</Key>
           
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}</tr>}</Key>
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+        </tr>}</Key>
         
         {<Show when={hasAnyFilterableColumn()}><tr class={"rdt-filter-row"} data-rozie-s-d5dcab4c="">
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}<Key each={windowedHeadersFor(headerGroups()[headerGroups().length - 1], headerGroups().length - 1) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-filter-cell" + " " + rozieClass({ 'rdt-pinned': columnPinSide(wh().header.column.id) !== '' })} role="presentation" data-col={rozieAttr(wh().header.column.id)} style={parseInlineStyle(pinStyle(wh().header.column.id))} data-rozie-s-d5dcab4c="">
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+          <Key each={windowedHeadersFor(headerGroups()[headerGroups().length - 1], headerGroups().length - 1) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-filter-cell" + " " + rozieClass({ 'rdt-pinned': columnPinSide(wh().header.column.id) !== '' })} role="presentation" data-col={rozieAttr(wh().header.column.id)} style={parseInlineStyle(pinStyle(wh().header.column.id))} data-rozie-s-d5dcab4c="">
             {<Show when={isSelectColumn(wh().header.column.id)} fallback={<Show when={isExpanderColumn(wh().header.column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {<Show when={columnIsFilterable(wh().header.column.id)}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`filter-${wh().header.column.id}`]?.({ get columnId() { return wh().header.column.id; }, get value() { return columnFilterValue(wh().header.column.id); }, get uniqueValues() { return getFacetedUniqueValues(wh().header.column.id); }, get minMax() { return getFacetedMinMaxValues(wh().header.column.id); }, get columnLabel() { return headerLabel(wh().header.column.id); }, get setFilter() { return setColumnFilter; }, get labels() { return labelsFor(); } }) ?? (_props.filterSlot ?? _props.slots?.['filter'])?.({ get columnId() { return wh().header.column.id; }, get value() { return columnFilterValue(wh().header.column.id); }, get uniqueValues() { return getFacetedUniqueValues(wh().header.column.id); }, get minMax() { return getFacetedMinMaxValues(wh().header.column.id); }, get columnLabel() { return headerLabel(wh().header.column.id); }, get setFilter() { return setColumnFilter; }, get labels() { return labelsFor(); } }) ?? <input type="text" aria-label={rozieAttr(labelsFor().filterColumn(headerLabel(wh().header.column.id)))} class={"rdt-col-filter"} value={columnFilterValue(wh().header.column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onColumnFilterInput(wh().header.column.id, $event); }} onClick={($event: MouseEvent & { currentTarget: HTMLInputElement; target: Element }) => { stopEvent($event); }} data-rozie-s-d5dcab4c="" />}
-              </span></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}</th>}</Key>
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}</tr></Show>}</thead>
+              </span></Show>}
+            </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}
+          </th>}</Key>
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+        </tr></Show>}
+      </thead>
 
       <tbody class={"rdt-tbody"} role="rowgroup" data-rozie-s-d5dcab4c="">
         
@@ -11494,7 +11738,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         <Key each={windowedRows() as readonly any[]} by={(wr) => wr.row.id}>{(wr) => <>
         <tr class={"rdt-tr" + " " + rozieClass([{ 'rdt-group-header': rowIsGrouped(wr().row), 'rdt-row-pinned': wr().pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr().row) }, rowClassFor(wr().row, wr().vi.index)])} role="row" data-row={rozieAttr(wr().vi.index)} aria-rowindex={rozieAttr(headerRowCount() + wr().vi.index + 1)} data-index={rozieAttr(wr().vi.index)} data-pinned={rozieAttr(wr().pinned ? 'true' : null)} data-depth={rozieAttr(wr().row.depth)} data-group-header={rozieAttr(rowIsGrouped(wr().row) ? wr().row.id : null)} data-group-leaf={rozieAttr(groupingActive() && !rowIsGrouped(wr().row) ? wr().row.id : null)} aria-expanded={(rowIsGrouped(wr().row) ? !!rowIsExpanded(wr().row) : null) ?? undefined} aria-selected={(local.selectionMode !== 'none' ? !!rowIsSelected(wr().row) : null) ?? undefined} aria-level={rozieAttr(groupingActive() ? wr().row.depth + 1 : null)} aria-busy={(rowIsLazyPlaceholder(wr().row) ? 'true' : null) ?? undefined} data-rozie-s-d5dcab4c="">
           
-          {<Show when={colsWindowed()}><td class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}<Key each={windowedCells(wr().row) as readonly any[]} by={(cell) => cell.id}>{(cell) => <td class={"rdt-td" + " " + rozieClass({ 'rdt-select-td': isSelectColumn(cell().column.id), 'rdt-expander-td': isExpanderColumn(cell().column.id), 'rdt-pinned': columnPinSide(cell().column.id) !== '', 'rdt-in-range': inRange(wr().vi.index, colIndexOf(wr().row, cell())), 'rdt-cell-active': isActiveCell(String(wr().vi.index), colIndexOf(wr().row, cell())) })} role={rozieAttr(cellRole())} data-col={rozieAttr(cell().column.id)} data-grid-cell="" data-row={rozieAttr(wr().vi.index)} data-col-index={rozieAttr(colIndexOf(wr().row, cell()))} tabIndex={rozieAttr(cellTabindex(String(wr().vi.index), colIndexOf(wr().row, cell())))} style={parseInlineStyle(bodyCellStyle(wr().row, cell().column.id))} aria-invalid={rozieAttr(cellAriaInvalid(wr().vi.index, colIndexOf(wr().row, cell())))} aria-colindex={rozieAttr(colIndexOf(wr().row, cell()) + 1)} aria-selected={(inRange(wr().vi.index, colIndexOf(wr().row, cell())) ? 'true' : null) ?? undefined} data-in-range={rozieAttr(inRange(wr().vi.index, colIndexOf(wr().row, cell())) ? 'true' : null)} data-agg-cell={rozieAttr(cellIsAggregated(cell()) ? cell().column.id : null)} data-rozie-s-d5dcab4c="">
+          {<Show when={colsWindowed()}><td class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+          <Key each={windowedCells(wr().row) as readonly any[]} by={(cell) => cell.id}>{(cell) => <td class={"rdt-td" + " " + rozieClass({ 'rdt-select-td': isSelectColumn(cell().column.id), 'rdt-expander-td': isExpanderColumn(cell().column.id), 'rdt-pinned': columnPinSide(cell().column.id) !== '', 'rdt-in-range': inRange(wr().vi.index, colIndexOf(wr().row, cell())), 'rdt-cell-active': isActiveCell(String(wr().vi.index), colIndexOf(wr().row, cell())) })} role={rozieAttr(cellRole())} data-col={rozieAttr(cell().column.id)} data-grid-cell="" data-row={rozieAttr(wr().vi.index)} data-col-index={rozieAttr(colIndexOf(wr().row, cell()))} tabIndex={rozieAttr(cellTabindex(String(wr().vi.index), colIndexOf(wr().row, cell())))} style={parseInlineStyle(bodyCellStyle(wr().row, cell().column.id))} aria-invalid={rozieAttr(cellAriaInvalid(wr().vi.index, colIndexOf(wr().row, cell())))} aria-colindex={rozieAttr(colIndexOf(wr().row, cell()) + 1)} aria-selected={(inRange(wr().vi.index, colIndexOf(wr().row, cell())) ? 'true' : null) ?? undefined} data-in-range={rozieAttr(inRange(wr().vi.index, colIndexOf(wr().row, cell())) ? 'true' : null)} data-agg-cell={rozieAttr(cellIsAggregated(cell()) ? cell().column.id : null)} data-rozie-s-d5dcab4c="">
             
             
             {<Show when={rowIsLazyPlaceholder(wr().row) && isSelectColumn(cell().column.id)} fallback={<Show when={rowIsLazyPlaceholder(wr().row) && isExpanderColumn(cell().column.id)} fallback={<Show when={rowIsLazyPlaceholder(wr().row)} fallback={<Show when={isExpanderColumn(cell().column.id)} fallback={<Show when={isSelectColumn(cell().column.id)} fallback={<Show when={cellIsGrouped(cell())} fallback={<Show when={isEditing(wr().vi.index, colIndexOf(wr().row, cell()))} fallback={<Show when={cellIsPlaceholder(cell())} fallback={<span class={"rdt-cell-value"} data-rozie-s-d5dcab4c="">
@@ -11504,7 +11749,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
                 {_props.slots?.[`editor-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return editorValueFor(cell().column.id); }, get commit() { return editorCommitFor(cell().column.id); }, get cancel() { return editorCancelFor(); }, get columnLabel() { return headerLabel(cell().column.id); }, get autofocus() { return editorAutofocusFor(cell().column.id, wr().vi.index); }, get rangeSize() { return inRowEdit() ? 1 : rangeSize(); }, get labels() { return labelsFor(); } }) ?? (_props.editorSlot ?? _props.slots?.['editor'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return editorValueFor(cell().column.id); }, get commit() { return editorCommitFor(cell().column.id); }, get cancel() { return editorCancelFor(); }, get columnLabel() { return headerLabel(cell().column.id); }, get autofocus() { return editorAutofocusFor(cell().column.id, wr().vi.index); }, get rangeSize() { return inRowEdit() ? 1 : rangeSize(); }, get labels() { return labelsFor(); } }) ?? <input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}
               </span></Show>}><input type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorDateValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><input type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} checked={editorCheckedFor(cell().column.id)} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorCheckbox(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><select data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} ref={(el) => { rozieSelectValue(el as HTMLSelectElement, () => (selectEditorValueFor(cell().column.id))); }} onChange={($event: Event & { currentTarget: HTMLSelectElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
                 <Key each={editorOptionsOf(cell().column.id) as readonly any[]} by={(opt) => opt.value}>{(opt) => <option value={rozieAttr(opt().value)} data-rozie-s-d5dcab4c="">{rozieDisplay(opt().label)}</option>}</Key>
-              </select></Show>}><input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}</span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+              </select></Show>}><input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               <button type="button" data-expander="" aria-expanded={!!rowIsExpanded(wr().row)} aria-label={rozieAttr(rowIsExpanded(wr().row) ? labelsFor().collapseGroup : labelsFor().expandGroup)} class={"rdt-expander rdt-group-toggle"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(wr().row, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(wr().row) ? '▾' : '▸')}</button>
               <span class={"rdt-group-value"} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`cell-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return cell().getValue(); } }) ?? (_props.cellSlot ?? _props.slots?.['cell'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return cell().getValue(); } }) ?? rozieDisplay(cell().getValue())}
@@ -11513,31 +11759,43 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectCellSlot ?? _props.slots?.['selectCell'])?.({ get row() { return cellSlotRow(wr().row); }, get checked() { return rowIsSelected(wr().row); }, toggle: e => onToggleRow(wr().row, e) }) ?? <input type="checkbox" aria-label={rozieAttr(labelsFor().selectRow)} class={"rdt-select-row"} checked={rowIsSelected(wr().row)} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleRow(wr().row, $event); }} data-rozie-s-d5dcab4c="" />}
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {<Show when={rowCanExpand(wr().row)}><button type="button" data-expander="" aria-expanded={!!rowIsExpanded(wr().row)} aria-label={rozieAttr(rowIsExpanded(wr().row) ? labelsFor().collapseRow : labelsFor().expandRow)} class={"rdt-expander"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(wr().row, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(wr().row) ? '▾' : '▸')}</button></Show>}</span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+              {<Show when={rowCanExpand(wr().row)}><button type="button" data-expander="" aria-expanded={!!rowIsExpanded(wr().row)} aria-label={rozieAttr(rowIsExpanded(wr().row) ? labelsFor().collapseRow : labelsFor().expandRow)} class={"rdt-expander"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(wr().row, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(wr().row) ? '▾' : '▸')}</button></Show>}
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.placeholderSlot ?? _props.slots?.['placeholder'])?.({ get index() { return wr().vi.index; }, get columnId() { return cell().column.id; } }) ?? <span class={"rdt-skeleton"} aria-hidden="true" data-rozie-s-d5dcab4c="">&#8203;</span>}
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               
               <input class={"rdt-select-placeholder"} type="checkbox" disabled={true} tabIndex={-1} aria-hidden="true" style={{ visibility: "hidden" }} data-rozie-s-d5dcab4c="" />
-            </span></Show>}{<Show when={isFillHandleCell(wr().vi.index, colIndexOf(wr().row, cell()))}><span data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" class={"rdt-fill-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onFillHandlePointerDown($event); }} data-rozie-s-d5dcab4c="" /></Show>}</td>}</Key>
+            </span></Show>}
+            
+            {<Show when={isFillHandleCell(wr().vi.index, colIndexOf(wr().row, cell()))}><span data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" class={"rdt-fill-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onFillHandlePointerDown($event); }} data-rozie-s-d5dcab4c="" /></Show>}
+          </td>}</Key>
           
-          {<Show when={colsWindowed()}><td class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}</tr>
+          {<Show when={colsWindowed()}><td class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+        </tr>
         
         {<Show when={rowShowsDetail(wr().row)}><tr class={"rdt-detail-row"} role="row" data-detail-row={rozieAttr(wr().row.id)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-detail-cell"} colSpan={rozieAttr(windowedColSpan())} data-rozie-s-d5dcab4c="">
             {(_props.detailSlot ?? _props.slots?.['detail'])?.({ get row() { return wr().row.original; } })}
           </td>
-        </tr></Show>}</>}</Key>
+        </tr></Show>}
+        </>}</Key>
         
         {<Show when={emptyRowShown()}><tr class={"rdt-empty"} role="row" aria-rowindex={rozieAttr(headerRowCount() + 1)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-empty-cell"} role={rozieAttr(cellRole())} colSpan={rozieAttr(windowedColSpan())} data-rozie-s-d5dcab4c="">
             {(_props.emptySlot ?? _props.slots?.['empty']?.({})) ?? rozieDisplay(labelsFor().empty)}
           </td>
-        </tr></Show>}<tr class={"rdt-spacer"} aria-hidden="true" data-rozie-s-d5dcab4c="">
+        </tr></Show>}
+        
+        <tr class={"rdt-spacer"} aria-hidden="true" data-rozie-s-d5dcab4c="">
           <td colSpan={rozieAttr(windowedColSpan())} style={parseInlineStyle('height:' + padBottom() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" />
         </tr>
       </tbody>
     </table>
-    </div></Show>}{<Show when={!local.disablePager && !rowsWindowed()}>{(_props.pagerSlot ?? _props.slots?.['pager'])?.({ get pageIndex() { return pageIndex(); }, get pageCount() { return displayPageCount(); }, get pageSize() { return pageSize(); }, get pageSizeOptions() { return pageSizeOptionsList(); }, get canPrev() { return canPrevPage(); }, get canNext() { return canNextPage(); }, get prev() { return onPrevPage; }, get next() { return onNextPage; }, setPage, get setPageSize() { return applyPageSize; } }) ?? <div class={"rdt-pagination"} role="group" aria-label={rozieAttr(labelsFor().pagination)} data-rozie-s-d5dcab4c="">
+    </div></Show>}
+
+
+
+    {<Show when={!local.disablePager && !rowsWindowed()}>{(_props.pagerSlot ?? _props.slots?.['pager'])?.({ get pageIndex() { return pageIndex(); }, get pageCount() { return displayPageCount(); }, get pageSize() { return pageSize(); }, get pageSizeOptions() { return pageSizeOptionsList(); }, get canPrev() { return canPrevPage(); }, get canNext() { return canNextPage(); }, get prev() { return onPrevPage; }, get next() { return onNextPage; }, setPage, get setPageSize() { return applyPageSize; } }) ?? <div class={"rdt-pagination"} role="group" aria-label={rozieAttr(labelsFor().pagination)} data-rozie-s-d5dcab4c="">
       <button type="button" class={"rdt-page-btn rdt-page-prev"} disabled={!canPrevPage()} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPrevPage(); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().prev)}</button>
       <span class={"rdt-page-status"} aria-live="polite" data-rozie-s-d5dcab4c="">
         {rozieDisplay(labelsFor().pageStatus(pageIndex() + 1, displayPageCount()))}
@@ -11547,7 +11805,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         
         <Key each={pageSizeOptionsList() as readonly any[]} by={(n) => 'size-' + n}>{(n) => <option value={rozieAttr(n())} data-rozie-s-d5dcab4c="">{rozieDisplay(n())}</option>}</Key>
       </select>
-    </div>}</Show>}</div>
+    </div>}</Show>}
+    </div>
     </>
     </__ctx_data_table_columns.Provider>
   );

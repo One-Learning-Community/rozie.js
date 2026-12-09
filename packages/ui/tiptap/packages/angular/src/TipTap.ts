@@ -107,9 +107,12 @@ interface ReactivePortalHandle {
         <button type="button" aria-label="Undo" (click)="undo()">↺</button>
         <button type="button" aria-label="Redo" (click)="redo()">↻</button>
       </div>
-    }@if (editable() && (toolbarTpl ?? __rozieFillMap()['toolbar'] ?? templates()?.['toolbar'])) {
+    }
+      
+      @if (editable() && (toolbarTpl ?? __rozieFillMap()['toolbar'] ?? templates()?.['toolbar'])) {
     <div class="rozie-tiptap-toolbar rozie-tiptap-toolbar--slot" #toolbarEl></div>
-    }<div #editorEl class="rozie-tiptap-content" [attr.data-placeholder]="placeholder()"></div>
+    }
+      <div #editorEl class="rozie-tiptap-content" [attr.data-placeholder]="placeholder()"></div>
       
       @if (maxLength() != null || (countTpl ?? __rozieFillMap()['count'] ?? templates()?.['count'])) {
     <div class="rozie-tiptap-count">
@@ -119,7 +122,8 @@ interface ReactivePortalHandle {
           <span class="rozie-tiptap-count-value" [ngClass]="{ over: maxLength() != null && count().characters > maxLength() }">{{ rozieDisplay(count().characters) }} / {{ maxLength() }}</span>
         }
       </div>
-    }</div>
+    }
+    </div>
 
 
 

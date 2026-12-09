@@ -114,10 +114,13 @@ private __rozieFirstUpdateDone = false;
   // commit/cancel are Function props (default null) — guard before calling.
   // G-12 / C-11 / C-08: commit the option the control shows, as that option's OWN value (a numeric
   // option stays a number). Untouched, a value that matches an option is committed as it is.
-  doCommit = () => {
+  // OD-1: an untouched control over a value that is not among the options shows the first option,
+  // and writes it only on an explicit Enter (`explicit`). Leaving by blur or Tab commits the stored
+  // value as it is — no write, no commit event.
+  doCommit = (explicit = false) => {
   if (!this.commit) return;
   const opts = this.options;
-  if (!this._touched.value && (!Array.isArray(opts) || opts.length === 0 || matchOption(opts, this.value))) {
+  if (!this._touched.value && (explicit !== true || !Array.isArray(opts) || opts.length === 0 || matchOption(opts, this.value))) {
     this.commit(this.value);
     return;
   }
@@ -133,7 +136,7 @@ private __rozieFirstUpdateDone = false;
   if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') {
     e.preventDefault();
-    this.doCommit();
+    this.doCommit(true);
   } else if (e && e.key === 'Escape') {
     e.preventDefault();
     this.doCancel();
@@ -141,7 +144,7 @@ private __rozieFirstUpdateDone = false;
 };
 
   onBlur = () => {
-  this.doCommit();
+  this.doCommit(false);
 };
 
   // C-11 — the accessible name must be the column's HUMAN header, not its internal id.

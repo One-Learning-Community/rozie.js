@@ -5,7 +5,15 @@
 
 <div class="rdt-column-defs" style="display:none" aria-hidden="true"><slot></slot></div>
 
-<div v-if="!!invalidMsg" class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true">{{ invalidMsg }}</div><div v-if="!!pasteAnnounce" class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true">{{ pasteAnnounce }}</div><div v-if="!!rangeAnnounce" class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true">{{ rangeAnnounce }}</div><div v-if="!!liveAnnounce" class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce }}</div><template v-if="!props.disableToolbar"><slot name="toolbar" :globalFilter="globalFilterValue()" :setGlobalFilter="applyGlobalFilter" :columns="allLeafColumns()" :toggleColumn="onToggleVisibility">
+<div v-if="!!invalidMsg" class="rdt-sr-live" role="status" aria-live="polite" aria-atomic="true">{{ invalidMsg }}</div>
+
+<div v-if="!!pasteAnnounce" class="rdt-sr-live rdt-sr-paste" data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true">{{ pasteAnnounce }}</div>
+
+<div v-if="!!rangeAnnounce" class="rdt-sr-live rdt-sr-range" data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true">{{ rangeAnnounce }}</div>
+
+<div v-if="!!liveAnnounce" class="rdt-sr-live rdt-sr-sortfilter" data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true">{{ liveAnnounce }}</div>
+
+<template v-if="!props.disableToolbar"><slot name="toolbar" :globalFilter="globalFilterValue()" :setGlobalFilter="applyGlobalFilter" :columns="allLeafColumns()" :toggleColumn="onToggleVisibility">
 
 <div class="rdt-toolbar">
   <input class="rdt-global-filter" type="text" role="searchbox" :aria-label="(labelsFor().search) ?? undefined" :value="globalFilterValue()" @input="onGlobalFilterInput($event)" />
@@ -18,23 +26,34 @@
         <span class="rdt-colvis-label">{{ lc.label }}</span>
       </label>
     </div>
-  </details></div>
-</slot></template><div v-if="props.groupable" class="rdt-group-bar-host">
+  </details>
+</div>
+</slot></template>
+
+
+<div v-if="props.groupable" class="rdt-group-bar-host">
   <slot name="groupBar" :grouping="groupingKeys()" :groupableColumns="groupableColumns()" :applyGrouping="applyGrouping" :clearGrouping="clearGrouping" :labels="labelsFor()">
     <span v-for="gk in groupingKeys()" :key="gk" class="rdt-group-token" data-group-token="">{{ gk }}</span>
   </slot>
-</div><div v-if="props.loading" class="rdt-loading" role="status">
+</div>
+
+
+
+<div v-if="props.loading" class="rdt-loading" role="status">
   <slot name="loadingIndicator">{{ labelsFor().loading }}</slot>
-</div><div v-if="isWindowed()" class="rdt-scroll" style="overflow:auto">
+</div>
+<div v-if="isWindowed()" class="rdt-scroll" style="overflow:auto">
 <table :class="['rozie-data-table', { 'rdt-sticky': props.stickyHeader, 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': props.columnLines }]" :role="tableRole()" :aria-rowcount="(gridAriaRowCount()) ?? undefined" :aria-colcount="(gridAriaColCount()) ?? undefined" :aria-busy="(props.loading ? 'true' : undefined) ?? undefined" @keydown="onGridKeyDown($event)" @focusin="syncActiveFromEvent($event)" @focusout="onGridFocusOut($event)" @mousedown="onGridMouseDown($event)" @dblclick="onGridDblClick($event)" @click="onGridClick($event)">
   <thead class="rdt-thead" role="rowgroup">
     <tr v-for="(hg, hgLevel) in headerGroups" :key="hg.id" class="rdt-tr" role="row" :aria-rowindex="hgLevel + 1">
       
-      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th><th v-for="wh in windowedHeadersFor(hg, hgLevel)" :key="wh.header.id" :class="['rdt-th', { 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': headerPinSide(wh.header) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }]" role="columnheader" :data-col="wh.header.column.id" data-grid-cell="" data-row="__header" :data-header-level="hgLevel" :colspan="(wh.span > 1 ? wh.span : undefined) ?? undefined" :data-col-index="headerColIndexOf(hg, wh.header)" :aria-colindex="headerLeafStart(hg, wh.header) + 1" :tabindex="(cellTabindex('__header', headerColIndexOf(hg, wh.header), hgLevel)) ?? undefined" :aria-sort="wh.header.isPlaceholder ? undefined : ariaSortFor(wh.header.column.id)" :style="thStyle(wh.header, wh.width)">
+      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th>
+      <th v-for="wh in windowedHeadersFor(hg, hgLevel)" :key="wh.header.id" :class="['rdt-th', { 'rdt-select-th': isSelectColumn(wh.header.column.id), 'rdt-expander-th': isExpanderColumn(wh.header.column.id), 'rdt-pinned': headerPinSide(wh.header) !== '', 'rdt-th-resizing': columnIsResizing(wh.header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg, wh.header), hgLevel) }]" role="columnheader" :data-col="wh.header.column.id" data-grid-cell="" data-row="__header" :data-header-level="hgLevel" :colspan="(wh.span > 1 ? wh.span : undefined) ?? undefined" :data-col-index="headerColIndexOf(hg, wh.header)" :aria-colindex="headerLeafStart(hg, wh.header) + 1" :tabindex="(cellTabindex('__header', headerColIndexOf(hg, wh.header), hgLevel)) ?? undefined" :aria-sort="wh.header.isPlaceholder ? undefined : ariaSortFor(wh.header.column.id)" :style="thStyle(wh.header, wh.width)">
         
         <span v-if="wh.header.isPlaceholder" style="display:contents"></span><span v-else-if="isSelectColumn(wh.header.column.id)" style="display:contents">
           <slot name="selectAll" :checked="isAllRowsSelected()" :indeterminate="isSomeRowsSelected()" :toggle="onToggleAllRows">
-            <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" :aria-label="(labelsFor().selectAllRows) ?? undefined" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" /></slot>
+            <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" :aria-label="(labelsFor().selectAllRows) ?? undefined" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" />
+          </slot>
         </span><span v-else-if="isExpanderColumn(wh.header.column.id)" style="display:contents"></span><span v-else style="display:contents">
           <button v-if="wh.header.column.getCanSort && wh.header.column.getCanSort()" type="button" class="rdt-sort-btn" @click="onHeaderSort(wh.header.column.id, $event)">
             <span class="rdt-header-label">
@@ -49,15 +68,27 @@
                 <slot name="colHeader" :columnId="wh.header.column.id" :column="wh.header.column" :label="headerLabel(wh.header.column.id)">{{ headerLabel(wh.header.column.id) }}</slot>
               </slot>
             </span>
-          </span><Popover v-if="columnHasMenu(wh.header.column.id)" trigger="click" placement="bottom-end" strategy="fixed" :offset="4"><template #anchor>
+          </span>
+          
+          <Popover v-if="columnHasMenu(wh.header.column.id)" trigger="click" placement="bottom-end" strategy="fixed" :offset="4"><template #anchor>
               <button type="button" class="rdt-col-menu-trigger" :aria-label="(labelsFor().columnOptions(headerLabel(wh.header.column.id))) ?? undefined">⋯</button>
             </template><div class="rdt-col-menu" role="menu">
-              <button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(wh.header.column.id) === 'start'" @click="onPinColumn(wh.header.column.id, 'start', $event)">{{ labelsFor().pinStart }}</button><button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(wh.header.column.id) === 'end'" @click="onPinColumn(wh.header.column.id, 'end', $event)">{{ labelsFor().pinEnd }}</button><button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="!columnPinSide(wh.header.column.id)" @click="onPinColumn(wh.header.column.id, false, $event)">{{ labelsFor().unpin }}</button><hr v-if="columnCanPin(wh.header.column.id) && columnCanHide(wh.header.column.id)" class="rdt-col-menu-sep" /><button v-if="columnCanHide(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" @click="onHideColumn(wh.header.column.id, $event)">{{ labelsFor().hideColumn }}</button></div></Popover><button v-if="columnCanResize(wh.header.column.id)" type="button" class="rdt-resize-handle" :aria-label="(labelsFor().resizeColumn(headerLabel(wh.header.column.id))) ?? undefined" @pointerdown="onResizeStart(wh.header.column.id, $event)" @touchstart="onResizeStart(wh.header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button></span></th>
+              <button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(wh.header.column.id) === 'start'" @click="onPinColumn(wh.header.column.id, 'start', $event)">{{ labelsFor().pinStart }}</button>
+              <button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(wh.header.column.id) === 'end'" @click="onPinColumn(wh.header.column.id, 'end', $event)">{{ labelsFor().pinEnd }}</button>
+              <button v-if="columnCanPin(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="!columnPinSide(wh.header.column.id)" @click="onPinColumn(wh.header.column.id, false, $event)">{{ labelsFor().unpin }}</button>
+              <hr v-if="columnCanPin(wh.header.column.id) && columnCanHide(wh.header.column.id)" class="rdt-col-menu-sep" />
+              <button v-if="columnCanHide(wh.header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" @click="onHideColumn(wh.header.column.id, $event)">{{ labelsFor().hideColumn }}</button>
+            </div></Popover>
+          <button v-if="columnCanResize(wh.header.column.id)" type="button" class="rdt-resize-handle" :aria-label="(labelsFor().resizeColumn(headerLabel(wh.header.column.id))) ?? undefined" @pointerdown="onResizeStart(wh.header.column.id, $event)" @touchstart="onResizeStart(wh.header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
+        </span>
+      </th>
       
-      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadRight() + 'px;padding:0;border:0'"></th></tr>
+      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadRight() + 'px;padding:0;border:0'"></th>
+    </tr>
     
     <tr v-if="hasAnyFilterableColumn()" class="rdt-filter-row">
-      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th><th v-for="wh in windowedHeadersFor(headerGroups[headerGroups.length - 1], headerGroups.length - 1)" :key="wh.header.id" :class="['rdt-filter-cell', { 'rdt-pinned': columnPinSide(wh.header.column.id) !== '' }]" role="presentation" :data-col="wh.header.column.id" :style="pinStyle(wh.header.column.id)">
+      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></th>
+      <th v-for="wh in windowedHeadersFor(headerGroups[headerGroups.length - 1], headerGroups.length - 1)" :key="wh.header.id" :class="['rdt-filter-cell', { 'rdt-pinned': columnPinSide(wh.header.column.id) !== '' }]" role="presentation" :data-col="wh.header.column.id" :style="pinStyle(wh.header.column.id)">
         <span v-if="isSelectColumn(wh.header.column.id)" style="display:contents"></span><span v-else-if="isExpanderColumn(wh.header.column.id)" style="display:contents"></span><span v-else style="display:contents">
           <span v-if="columnIsFilterable(wh.header.column.id)" style="display:contents">
             <slot :name="`filter-${wh.header.column.id}`" :columnId="wh.header.column.id" :value="columnFilterValue(wh.header.column.id)" :uniqueValues="getFacetedUniqueValues(wh.header.column.id)" :minMax="getFacetedMinMaxValues(wh.header.column.id)" :columnLabel="headerLabel(wh.header.column.id)" :setFilter="setColumnFilter" :labels="labelsFor()">
@@ -65,8 +96,12 @@
                 <input class="rdt-col-filter" type="text" :aria-label="(labelsFor().filterColumn(headerLabel(wh.header.column.id))) ?? undefined" :value="columnFilterValue(wh.header.column.id)" @input="onColumnFilterInput(wh.header.column.id, $event)" @click="stopEvent($event)" />
               </slot>
             </slot>
-          </span></span></th>
-      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadRight() + 'px;padding:0;border:0'"></th></tr></thead>
+          </span>
+        </span>
+      </th>
+      <th v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadRight() + 'px;padding:0;border:0'"></th>
+    </tr>
+  </thead>
 
   <tbody class="rdt-tbody" role="rowgroup">
     
@@ -77,7 +112,8 @@
     <template v-for="wr in windowedRows()" :key="wr.row.id">
     <tr :class="['rdt-tr', [{ 'rdt-group-header': rowIsGrouped(wr.row), 'rdt-row-pinned': wr.pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr.row) }, rowClassFor(wr.row, wr.vi.index)]]" role="row" :data-row="wr.vi.index" :aria-rowindex="headerRowCount() + wr.vi.index + 1" :data-index="wr.vi.index" :data-pinned="wr.pinned ? 'true' : undefined" :data-depth="wr.row.depth" :data-group-header="rowIsGrouped(wr.row) ? wr.row.id : undefined" :data-group-leaf="groupingActive() && !rowIsGrouped(wr.row) ? wr.row.id : undefined" :aria-expanded="(rowIsGrouped(wr.row) ? !!rowIsExpanded(wr.row) : undefined) ?? undefined" :aria-selected="(props.selectionMode !== 'none' ? !!rowIsSelected(wr.row) : undefined) ?? undefined" :aria-level="(groupingActive() ? wr.row.depth + 1 : undefined) ?? undefined" :aria-busy="(rowIsLazyPlaceholder(wr.row) ? 'true' : undefined) ?? undefined">
       
-      <td v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></td><td v-for="cell in windowedCells(wr.row)" :key="cell.id" :class="['rdt-td', { 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(wr.vi.index, colIndexOf(wr.row, cell)), 'rdt-cell-active': isActiveCell(String(wr.vi.index), colIndexOf(wr.row, cell)) }]" :role="cellRole()" :data-col="cell.column.id" data-grid-cell="" :data-row="wr.vi.index" :data-col-index="colIndexOf(wr.row, cell)" :tabindex="(cellTabindex(String(wr.vi.index), colIndexOf(wr.row, cell))) ?? undefined" :style="bodyCellStyle(wr.row, cell.column.id)" :aria-invalid="(cellAriaInvalid(wr.vi.index, colIndexOf(wr.row, cell))) ?? undefined" :aria-colindex="colIndexOf(wr.row, cell) + 1" :aria-selected="(inRange(wr.vi.index, colIndexOf(wr.row, cell)) ? 'true' : undefined) ?? undefined" :data-in-range="inRange(wr.vi.index, colIndexOf(wr.row, cell)) ? 'true' : undefined" :data-agg-cell="cellIsAggregated(cell) ? cell.column.id : undefined">
+      <td v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadLeft() + 'px;padding:0;border:0'"></td>
+      <td v-for="cell in windowedCells(wr.row)" :key="cell.id" :class="['rdt-td', { 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(wr.vi.index, colIndexOf(wr.row, cell)), 'rdt-cell-active': isActiveCell(String(wr.vi.index), colIndexOf(wr.row, cell)) }]" :role="cellRole()" :data-col="cell.column.id" data-grid-cell="" :data-row="wr.vi.index" :data-col-index="colIndexOf(wr.row, cell)" :tabindex="(cellTabindex(String(wr.vi.index), colIndexOf(wr.row, cell))) ?? undefined" :style="bodyCellStyle(wr.row, cell.column.id)" :aria-invalid="(cellAriaInvalid(wr.vi.index, colIndexOf(wr.row, cell))) ?? undefined" :aria-colindex="colIndexOf(wr.row, cell) + 1" :aria-selected="(inRange(wr.vi.index, colIndexOf(wr.row, cell)) ? 'true' : undefined) ?? undefined" :data-in-range="inRange(wr.vi.index, colIndexOf(wr.row, cell)) ? 'true' : undefined" :data-agg-cell="cellIsAggregated(cell) ? cell.column.id : undefined">
         
         
         <span v-if="rowIsLazyPlaceholder(wr.row) && isSelectColumn(cell.column.id)" style="display:contents">
@@ -88,7 +124,8 @@
             <span class="rdt-skeleton" aria-hidden="true">&#8203;</span>
           </slot>
         </span><span v-else-if="isExpanderColumn(cell.column.id)" style="display:contents">
-          <button v-if="rowCanExpand(wr.row)" type="button" class="rdt-expander" data-expander="" :aria-expanded="!!rowIsExpanded(wr.row)" :aria-label="(rowIsExpanded(wr.row) ? labelsFor().collapseRow : labelsFor().expandRow) ?? undefined" @click="onToggleExpand(wr.row, $event)">{{ rowIsExpanded(wr.row) ? '▾' : '▸' }}</button></span><span v-else-if="isSelectColumn(cell.column.id)" style="display:contents">
+          <button v-if="rowCanExpand(wr.row)" type="button" class="rdt-expander" data-expander="" :aria-expanded="!!rowIsExpanded(wr.row)" :aria-label="(rowIsExpanded(wr.row) ? labelsFor().collapseRow : labelsFor().expandRow) ?? undefined" @click="onToggleExpand(wr.row, $event)">{{ rowIsExpanded(wr.row) ? '▾' : '▸' }}</button>
+        </span><span v-else-if="isSelectColumn(cell.column.id)" style="display:contents">
           <slot name="selectCell" :row="cellSlotRow(wr.row)" :checked="rowIsSelected(wr.row)" :toggle="e => onToggleRow(wr.row, e)">
             <input class="rdt-select-row" type="checkbox" :aria-label="(labelsFor().selectRow) ?? undefined" :checked="rowIsSelected(wr.row)" @change="onToggleRow(wr.row, $event)" />
           </slot>
@@ -109,25 +146,33 @@
                 <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
               </slot>
             </slot>
-          </span><input v-else class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /></span><span v-else-if="cellIsPlaceholder(cell)" style="display:contents"></span><span v-else class="rdt-cell-value">
+          </span><input v-else class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
+        </span><span v-else-if="cellIsPlaceholder(cell)" style="display:contents"></span><span v-else class="rdt-cell-value">
           <slot :name="`cell-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="cell.getValue()">
             <slot name="cell" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="cell.getValue()">{{ cell.getValue() }}</slot>
           </slot>
-        </span><span v-if="isFillHandleCell(wr.vi.index, colIndexOf(wr.row, cell))" class="rdt-fill-handle" data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" @pointerdown="onFillHandlePointerDown($event)"></span></td>
+        </span>
+        
+        <span v-if="isFillHandleCell(wr.vi.index, colIndexOf(wr.row, cell))" class="rdt-fill-handle" data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" @pointerdown="onFillHandlePointerDown($event)"></span>
+      </td>
       
-      <td v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadRight() + 'px;padding:0;border:0'"></td></tr>
+      <td v-if="colsWindowed()" class="rdt-col-spacer" aria-hidden="true" :style="'width:' + colPadRight() + 'px;padding:0;border:0'"></td>
+    </tr>
     
     <tr v-if="rowShowsDetail(wr.row)" class="rdt-detail-row" role="row" :data-detail-row="wr.row.id">
       <td class="rdt-detail-cell" :colspan="(windowedColSpan()) ?? undefined">
         <slot name="detail" :row="wr.row.original"></slot>
       </td>
-    </tr></template>
+    </tr>
+    </template>
     
     <tr v-if="emptyRowShown()" class="rdt-empty" role="row" :aria-rowindex="headerRowCount() + 1">
       <td class="rdt-empty-cell" :role="cellRole()" :colspan="(windowedColSpan()) ?? undefined">
         <slot name="empty">{{ labelsFor().empty }}</slot>
       </td>
-    </tr><tr class="rdt-spacer" aria-hidden="true">
+    </tr>
+    
+    <tr class="rdt-spacer" aria-hidden="true">
       <td :colspan="(windowedColSpan()) ?? undefined" :style="'height:' + padBottom() + 'px;padding:0;border:0'"></td>
     </tr>
   </tbody>
@@ -142,7 +187,8 @@
         <span v-if="header.isPlaceholder" style="display:contents"></span><span v-else-if="isSelectColumn(header.column.id)" style="display:contents">
           <slot name="selectAll" :checked="isAllRowsSelected()" :indeterminate="isSomeRowsSelected()" :toggle="onToggleAllRows">
             
-            <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" :aria-label="(labelsFor().selectAllRows) ?? undefined" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" /></slot>
+            <input v-if="props.selectionMode === 'multiple'" class="rdt-select-all" type="checkbox" :aria-label="(labelsFor().selectAllRows) ?? undefined" :checked="isAllRowsSelected()" @change="onToggleAllRows($event)" />
+          </slot>
         </span><span v-else-if="isExpanderColumn(header.column.id)" style="display:contents"></span><span v-else style="display:contents">
           
           <button v-if="header.column.getCanSort && header.column.getCanSort()" type="button" class="rdt-sort-btn" @click="onHeaderSort(header.column.id, $event)">
@@ -159,10 +205,21 @@
                 <slot name="colHeader" :columnId="header.column.id" :column="header.column" :label="headerLabel(header.column.id)">{{ headerLabel(header.column.id) }}</slot>
               </slot>
             </span>
-          </span><Popover v-if="columnHasMenu(header.column.id)" trigger="click" placement="bottom-end" strategy="fixed" :offset="4"><template #anchor>
+          </span>
+          
+          <Popover v-if="columnHasMenu(header.column.id)" trigger="click" placement="bottom-end" strategy="fixed" :offset="4"><template #anchor>
               <button type="button" class="rdt-col-menu-trigger" :aria-label="(labelsFor().columnOptions(headerLabel(header.column.id))) ?? undefined">⋯</button>
             </template><div class="rdt-col-menu" role="menu">
-              <button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(header.column.id) === 'start'" @click="onPinColumn(header.column.id, 'start', $event)">{{ labelsFor().pinStart }}</button><button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(header.column.id) === 'end'" @click="onPinColumn(header.column.id, 'end', $event)">{{ labelsFor().pinEnd }}</button><button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="!columnPinSide(header.column.id)" @click="onPinColumn(header.column.id, false, $event)">{{ labelsFor().unpin }}</button><hr v-if="columnCanPin(header.column.id) && columnCanHide(header.column.id)" class="rdt-col-menu-sep" /><button v-if="columnCanHide(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" @click="onHideColumn(header.column.id, $event)">{{ labelsFor().hideColumn }}</button></div></Popover><button v-if="columnCanResize(header.column.id)" type="button" class="rdt-resize-handle" :aria-label="(labelsFor().resizeColumn(headerLabel(header.column.id))) ?? undefined" @pointerdown="onResizeStart(header.column.id, $event)" @touchstart="onResizeStart(header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button></span></th>
+              <button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(header.column.id) === 'start'" @click="onPinColumn(header.column.id, 'start', $event)">{{ labelsFor().pinStart }}</button>
+              <button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="columnPinSide(header.column.id) === 'end'" @click="onPinColumn(header.column.id, 'end', $event)">{{ labelsFor().pinEnd }}</button>
+              <button v-if="columnCanPin(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" :aria-pressed="!columnPinSide(header.column.id)" @click="onPinColumn(header.column.id, false, $event)">{{ labelsFor().unpin }}</button>
+              <hr v-if="columnCanPin(header.column.id) && columnCanHide(header.column.id)" class="rdt-col-menu-sep" />
+              <button v-if="columnCanHide(header.column.id)" type="button" role="menuitem" class="rdt-col-menu-item" @click="onHideColumn(header.column.id, $event)">{{ labelsFor().hideColumn }}</button>
+            </div></Popover>
+          
+          <button v-if="columnCanResize(header.column.id)" type="button" class="rdt-resize-handle" :aria-label="(labelsFor().resizeColumn(headerLabel(header.column.id))) ?? undefined" @pointerdown="onResizeStart(header.column.id, $event)" @touchstart="onResizeStart(header.column.id, $event)"><span class="rdt-resize-grip" aria-hidden="true"></span></button>
+        </span>
+      </th>
     </tr>
     
     <tr v-if="hasAnyFilterableColumn()" class="rdt-filter-row">
@@ -174,8 +231,11 @@
                 <input class="rdt-col-filter" type="text" :aria-label="(labelsFor().filterColumn(headerLabel(header.column.id))) ?? undefined" :value="columnFilterValue(header.column.id)" @input="onColumnFilterInput(header.column.id, $event)" @click="stopEvent($event)" />
               </slot>
             </slot>
-          </span></span></th>
-    </tr></thead>
+          </span>
+        </span>
+      </th>
+    </tr>
+  </thead>
 
   <tbody class="rdt-tbody" role="rowgroup">
     
@@ -184,7 +244,8 @@
       <td v-for="cell in visibleCellsFor(row)" :key="cell.id" :class="['rdt-td', { 'rdt-select-td': isSelectColumn(cell.column.id), 'rdt-expander-td': isExpanderColumn(cell.column.id), 'rdt-pinned': columnPinSide(cell.column.id) !== '', 'rdt-in-range': inRange(rowIndexOf(row), colIndexOf(row, cell)), 'rdt-cell-active': isActiveCell(String(rowIndexOf(row)), colIndexOf(row, cell)) }]" :role="cellRole()" :data-col="cell.column.id" data-grid-cell="" :data-row="rowIndexOf(row)" :data-col-index="colIndexOf(row, cell)" :tabindex="(cellTabindex(String(rowIndexOf(row)), colIndexOf(row, cell))) ?? undefined" :style="bodyCellStyle(row, cell.column.id)" :aria-invalid="(cellAriaInvalid(rowIndexOf(row), colIndexOf(row, cell))) ?? undefined" :aria-colindex="colIndexOf(row, cell) + 1" :aria-selected="(inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : undefined) ?? undefined" :data-in-range="inRange(rowIndexOf(row), colIndexOf(row, cell)) ? 'true' : undefined" :data-agg-cell="cellIsAggregated(cell) ? cell.column.id : undefined">
         
         <span v-if="isExpanderColumn(cell.column.id)" style="display:contents">
-          <button v-if="rowCanExpand(row)" type="button" class="rdt-expander" data-expander="" :aria-expanded="!!rowIsExpanded(row)" :aria-label="(rowIsExpanded(row) ? labelsFor().collapseRow : labelsFor().expandRow) ?? undefined" @click="onToggleExpand(row, $event)">{{ rowIsExpanded(row) ? '▾' : '▸' }}</button></span><span v-else-if="isSelectColumn(cell.column.id)" style="display:contents">
+          <button v-if="rowCanExpand(row)" type="button" class="rdt-expander" data-expander="" :aria-expanded="!!rowIsExpanded(row)" :aria-label="(rowIsExpanded(row) ? labelsFor().collapseRow : labelsFor().expandRow) ?? undefined" @click="onToggleExpand(row, $event)">{{ rowIsExpanded(row) ? '▾' : '▸' }}</button>
+        </span><span v-else-if="isSelectColumn(cell.column.id)" style="display:contents">
           <slot name="selectCell" :row="cellSlotRow(row)" :checked="rowIsSelected(row)" :toggle="e => onToggleRow(row, e)">
             <input class="rdt-select-row" type="checkbox" :aria-label="(labelsFor().selectRow) ?? undefined" :checked="rowIsSelected(row)" @change="onToggleRow(row, $event)" />
           </slot>
@@ -205,25 +266,35 @@
                 <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
               </slot>
             </slot>
-          </span><input v-else class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /></span><span v-else-if="cellIsPlaceholder(cell)" style="display:contents"></span><span v-else class="rdt-cell-value">
+          </span><input v-else class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
+        </span><span v-else-if="cellIsPlaceholder(cell)" style="display:contents"></span><span v-else class="rdt-cell-value">
           <slot :name="`cell-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="cell.getValue()">
             <slot name="cell" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="cell.getValue()">{{ cell.getValue() }}</slot>
           </slot>
-        </span><span v-if="isFillHandleCell(rowIndexOf(row), colIndexOf(row, cell))" class="rdt-fill-handle" data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" @pointerdown="onFillHandlePointerDown($event)"></span></td>
+        </span>
+        
+        <span v-if="isFillHandleCell(rowIndexOf(row), colIndexOf(row, cell))" class="rdt-fill-handle" data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" @pointerdown="onFillHandlePointerDown($event)"></span>
+      </td>
     </tr>
     
     <tr v-if="rowShowsDetail(row)" class="rdt-detail-row" role="row" :data-detail-row="row.id">
       <td class="rdt-detail-cell" :colspan="(visibleColCount()) ?? undefined">
         <slot name="detail" :row="row.original"></slot>
       </td>
-    </tr></template>
+    </tr>
+    </template>
     
     <tr v-if="emptyRowShown()" class="rdt-empty" role="row" :aria-rowindex="headerRowCount() + 1">
       <td class="rdt-empty-cell" :role="cellRole()" :colspan="(visibleColCount()) ?? undefined">
         <slot name="empty">{{ labelsFor().empty }}</slot>
       </td>
-    </tr></tbody>
-</table><template v-if="!props.disablePager && !rowsWindowed()"><slot name="pager" :pageIndex="pageIndex()" :pageCount="displayPageCount()" :pageSize="pageSize()" :pageSizeOptions="pageSizeOptionsList()" :canPrev="canPrevPage()" :canNext="canNextPage()" :prev="onPrevPage" :next="onNextPage" :setPage="setPage" :setPageSize="applyPageSize">
+    </tr>
+  </tbody>
+</table>
+
+
+
+<template v-if="!props.disablePager && !rowsWindowed()"><slot name="pager" :pageIndex="pageIndex()" :pageCount="displayPageCount()" :pageSize="pageSize()" :pageSizeOptions="pageSizeOptionsList()" :canPrev="canPrevPage()" :canNext="canNextPage()" :prev="onPrevPage" :next="onNextPage" :setPage="setPage" :setPageSize="applyPageSize">
 <div class="rdt-pagination" role="group" :aria-label="(labelsFor().pagination) ?? undefined">
   <button type="button" class="rdt-page-btn rdt-page-prev" :disabled="!canPrevPage()" @click="onPrevPage()">{{ labelsFor().prev }}</button>
   <span class="rdt-page-status" aria-live="polite">
@@ -235,7 +306,8 @@
     <option v-for="n in pageSizeOptionsList()" :key="'size-' + n" :value="n">{{ n }}</option>
   </select>
 </div>
-</slot></template></div>
+</slot></template>
+</div>
 
 </template>
 
@@ -1024,6 +1096,15 @@ const heldSortedRowModel = holdCtrl.wrapSorted(createSortedRowModel());
 // written and read inside refreshRowModel's call graph (ROZ138 / React stale reads).
 let pendingViewChange = false;
 let pendingWrite = false;
+// A1: set when a write's echo arrives as an array that is not the table's own (one-way `data`
+// echoed as a copy, or an `update:data` handler storing a copy) and pendingWrite was dropped for
+// it as an external swap. The next refresh still brings an open edit's snapshot up to date with
+// it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
+// One-shot: cleared by the refresh that saw the data change.
+let unstampedEcho = false;
+// A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
+// count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
+let manualTotalSeen = false;
 // Part 3 (active cell follows its record): the visible row ids at the end of the last
 // refreshRowModel, and the data array that refresh fed. pendingWrite is consumed only by the
 // refresh whose fed data CHANGED — in controlled `r-model:data` mode writeData's own
@@ -3456,18 +3537,22 @@ const writePaginationSoon = (next: any) => {
 };
 // D-17: keep the first selected row when the mode switches to 'single'. Through the funnel (the
 // two-way model + selection-change); deferred like writePaginationSoon when a funnel is running.
+// Returns the pruned selection (or null when nothing was pruned), so the re-feed that saw the
+// switch feeds it to table-core at once: on Svelte, Solid and Lit the funnel's own write does not
+// re-run that re-feed, and the checkboxes kept showing every row selected.
 const pruneSelectionToOne = (sel: any) => {
   const keys = Object.keys(sel || {}).filter((k: any) => !!sel[k]);
-  if (keys.length < 2) return;
+  if (keys.length < 2) return null;
   const next = {
     [keys[0]]: true
   };
   if (!programmatic) {
     writeRowSelection(next);
-    return;
+    return next;
   }
   const run = () => writeRowSelection(next);
   if (typeof queueMicrotask !== 'undefined') queueMicrotask(run);else Promise.resolve().then(run);
+  return next;
 };
 // Push fresh options into table-core + re-pull the row model. Extracted so BOTH the
 // re-feed $watch (above) and the Lit data-change $onUpdate (below) call it.
@@ -3494,7 +3579,11 @@ const reFeed = () => {
   const selMode = props.selectionMode;
   if (selMode !== lastSelectionMode) {
     lastSelectionMode = selMode;
-    if (selMode === 'single') pruneSelectionToOne(st0.rowSelection);
+    const pruned = selMode === 'single' ? pruneSelectionToOne(st0.rowSelection) : null;
+    if (pruned) st = {
+      ...st,
+      rowSelection: pruned
+    };
   }
   // Page reset (table-core's auto reset no longer turns the page — see installPageResetGuard): a sort / filter / grouping change
   // returns to page 1. The first page is fed to table-core in THIS re-feed (a fresh state
@@ -3531,7 +3620,7 @@ const reFeed = () => {
       pageSize: st0.pagination.pageSize
     };
     st = {
-      ...st0,
+      ...st,
       pagination: pageReset
     };
   }
@@ -3572,7 +3661,10 @@ const reFeed = () => {
   if (holdCtrl.isHolding() && isExternalSwap()) holdCtrl.release();
   // An external swap is a reset, not one of our writes: drop a write flag the echo never
   // consumed (one-way `data`, no r-model), so the swap keeps the D-05 clamp fallback.
-  if (pendingWrite && isExternalSwap()) pendingWrite = false;
+  if (pendingWrite && isExternalSwap()) {
+    pendingWrite = false;
+    unstampedEcho = true;
+  }
   const liveNow = currentData() || [];
   if (liveNow !== liveDataSeen) {
     liveDataSeen = liveNow;
@@ -3663,7 +3755,9 @@ const maybeClearHistoryOnExternalSwap = () => {
   // An external swap is a reset, not one of our writes: drop a write flag no echo consumed
   // (one-way `data`). Here AND in reFeed, so it holds whichever of the two runs first on a
   // target (Lit's $onUpdate and React's/Solid's effect order run this one before reFeed, after
-  // which reFeed's isExternalSwap() already reads false).
+  // which reFeed's isExternalSwap() already reads false). A1: a write it drops was echoed as a
+  // copy — flag it, so the refresh still brings an open edit's snapshot up to date.
+  if (pendingWrite) unstampedEcho = true;
   pendingWrite = false;
   // A genuine external swap (runs regardless of `undoable`): it re-derives a held view (a
   // backstop — reFeed normally released it already, before its own refresh) …
@@ -5840,7 +5934,12 @@ const onGridMouseDown = (e: any) => {
   // C-02 / spec "Calls" §1: a press outside the open editor is a click-away from it — in either
   // interaction mode (table mode edits through editCell/editRow). flushOpenEditor makes a drop-in
   // commit (or, one frame later, cancels an editor that did not).
-  if (e && !eventInOpenEditor(e)) flushOpenEditor('click-away');
+  if (e && !eventInOpenEditor(e)) {
+    // OD-2: a press on another cell of this grid is what cancels a custom editor that did not
+    // commit (scheduleEditorCheck).
+    if (eventOnGridCell(e)) cellPressSession = editSession;
+    flushOpenEditor('click-away');
+  }
   if (!isGrid() || !e) return;
   // G-07: a press inside a nested table (a DataTable in #detail) is that table's.
   if (foreignTableEvent(e)) return;
@@ -8087,11 +8186,16 @@ const beginEdit = (rowIndex: any, colIndex: any, seed: any) => {
 // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
 // and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
 // custom #editor column opens with its stored value and no seed, as before.
+// R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
+// has been replayed, they go where they would have gone with no delay: after a Tab, into the
+// editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
+// other editor), to the grid, which handles them as it always does.
 const armTypeAhead = (seed: any) => {
   typeAhead = {
     session: editSession,
     text: String(seed),
-    terminal: null
+    terminal: null,
+    after: []
   };
   flushTypeAheadWhenReady();
 };
@@ -8107,10 +8211,14 @@ const typeAheadKey = (e: any) => {
   if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false;
   if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false;
   const key = e.key;
-  // After the closing key nothing more is buffered: swallow the rest until the replay, so a
-  // stale handler cannot act on them either.
+  // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
+  // handler now, which on React is stale and would act on the editor that is still opening.
   if (ta.terminal) {
     e.preventDefault();
+    ta.after.push({
+      key: key,
+      shiftKey: !!e.shiftKey
+    });
     return true;
   }
   if (key === 'Enter' || key === 'Tab' || key === 'Escape') {
@@ -8151,25 +8259,113 @@ const flushTypeAheadWhenReady = () => {
     while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
     if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
       typeAhead = null;
-      if (ta.terminal) {
-        ae.dispatchEvent(new KeyboardEvent('keydown', {
-          key: ta.terminal.key,
-          shiftKey: ta.terminal.shiftKey,
-          bubbles: true,
-          cancelable: true,
-          composed: true
-        }));
-      }
+      replayTerminal(ae, ta);
       return;
     }
     attempts = attempts + 1;
     if (attempts >= 60) {
+      // R3: the editor never took focus. Release the window and apply the closing key to the
+      // edit anyway, on the editor element itself (its own keydown handler commits, advances or
+      // cancels, and reads fresh state on every target).
       typeAhead = null;
+      const ed = gridRoot && gridRoot.querySelector ? gridRoot.querySelector('[data-editing-cell]') : null;
+      if (ed) replayTerminal(ed, ta);
       return;
     }
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
+};
+const typeAheadFrame = (fn: any) => {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fn);else setTimeout(fn, 16);
+};
+const keydownOn = (el: any, k: any) => {
+  el.dispatchEvent(new KeyboardEvent('keydown', {
+    key: k.key,
+    shiftKey: k.shiftKey,
+    bubbles: true,
+    cancelable: true,
+    composed: true
+  }));
+};
+// Replay the window's closing key on the editor, then hand on the keys queued after it (R2).
+const replayTerminal = (editorEl: any, ta: any) => {
+  if (!ta.terminal) return;
+  const session = editSession;
+  keydownOn(editorEl, ta.terminal);
+  if (ta.after && ta.after.length) replayQueuedKeys(ta.after, session);
+};
+const deepActiveElement = () => {
+  let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
+  while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
+  return ae;
+};
+// R2: wait (bounded) until the replayed closing key has taken effect, then deliver the queued
+// keys: into the editor a Tab opened (a new session holding focus), or to the grid cell focus
+// returned to once no editor is open. Everything read here is the DOM or a top-level `let`, so it
+// is fresh on React too; the keys reach handlers that the re-render has bound.
+const replayQueuedKeys = (keys: any, fromSession: any) => {
+  let attempts = 0;
+  const tick = () => {
+    if (!gridRoot) return;
+    const ae = deepActiveElement();
+    const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'));
+    if (inEditor && editSession !== fromSession) {
+      typeIntoEditor(ae, keys);
+      return;
+    }
+    const editorOpen = !!(gridRoot.querySelector && gridRoot.querySelector('[data-editing-cell]'));
+    if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+      for (let i = 0; i < keys.length; i++) {
+        const target = deepActiveElement() || ae;
+        keydownOn(target, keys[i]);
+      }
+      return;
+    }
+    attempts = attempts + 1;
+    if (attempts >= 60) return;
+    typeAheadFrame(tick);
+  };
+  typeAheadFrame(tick);
+};
+// Type queued keys into an editor that just opened with its stored value selected: printable keys
+// replace it (as typing over the selection does), Backspace deletes, and the next closing key is
+// replayed one frame later, once the typed draft has rendered, with any keys after it queued again.
+const typeIntoEditor = (el: any, keys: any) => {
+  let text = '';
+  let typed = false;
+  let i = 0;
+  for (; i < keys.length; i++) {
+    const k = keys[i].key;
+    if (k === 'Enter' || k === 'Tab' || k === 'Escape') break;
+    if (k === 'Backspace') {
+      text = text.slice(0, -1);
+      typed = true;
+    } else if (typeof k === 'string' && k.length === 1) {
+      text = text + k;
+      typed = true;
+    }
+  }
+  const textual = el.tagName === 'INPUT' && el.type !== 'checkbox' || el.tagName === 'TEXTAREA';
+  if (typed && textual) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (desc && desc.set) desc.set.call(el, text);else el.value = text;
+    el.dispatchEvent(new Event('input', {
+      bubbles: true,
+      composed: true
+    }));
+  }
+  if (i >= keys.length) return;
+  const closing = keys[i];
+  const rest = keys.slice(i + 1);
+  typeAheadFrame(() => {
+    if (!el.isConnected) return;
+    replayTerminal(el, {
+      terminal: closing,
+      after: rest
+    });
+  });
 };
 // focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
 // it is made programmatically focusable (tabindex="-1") for that moment only — the attribute is
@@ -8383,13 +8579,19 @@ const cancelEditForSwap = () => {
   committedThisSession = true;
   if (kind === 'row') cancelRow();else cancelEdit();
 };
+// sameAsStored(colId, value, stored): is a commit of `value` no change? A5 / C-08: a custom
+// #editor (a drop-in) is handed a stored `undefined` through a `value` prop that defaults to null
+// on some targets, so its untouched commit sends back null — for a custom editor, null over
+// undefined is no change (no write, no event), not a rewrite of the field.
+const sameAsStored = (colId: any, value: any, stored: any) => Object.is(value, stored) || value === null && stored === undefined && editorTypeOf(colId) === 'custom';
 // editorCommitValue(colId, raw, oldValue): the value a built-in editor commits.
 // C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
 // is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
 // G-12: a select whose draft is not among its options shows the first option, and commits it.
-// keepUntouched (row edit): an untouched field keeps its stored value even for a select — a row
-// commit writes the first option only into a select the user actually changed, so a bare row
-// commit, or one that changed another field, never rewrites it.
+// keepUntouched: an untouched field keeps its stored value even for a select. OD-1: the first
+// option is written over an untouched value only on an explicit Enter (single-cell: commitEdit's
+// explicitEnter; row edit: stageShownSelectOption stages it as a draft first), so every other
+// commit passes keepUntouched.
 const editorCommitValue = (colId: any, raw: any, oldValue: any, keepUntouched = false) => {
   const isSelect = editorTypeOf(colId) === 'select';
   if (Object.is(raw, oldValue)) {
@@ -8409,7 +8611,7 @@ const editorCommitValue = (colId: any, raw: any, oldValue: any, keepUntouched = 
 // validation failure kept the editor OPEN (D-01). Callers MUST use this return value, not
 // a synchronous re-read of $data.editingRow — React's endEdit setState is async, so an
 // immediate re-read of editingRow still shows the OLD value (the ROZ138 stale-read class).
-const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
+const commitEdit = (overrideValue = undefined, skipFocusReturn = false, explicitEnter = false) => {
   if (editingRow.value < 0) return false;
   // Sync idempotency latch (drop-in double cell-edit-commit fix): a second commitEdit call
   // within the SAME edit session — the deferred drop-in's unmount-blur re-entry, which on
@@ -8438,7 +8640,9 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
   // no write, no event, editor closed), and the validator is not asked about text it never sees.
   const rejected = numberDraftRejected(colId, rawValue);
-  const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue);
+  // OD-1: only an explicit Enter writes the first option over an untouched select whose value is
+  // not among its options; any other commit (Tab, blur, click-away, commitEditing()) keeps it.
+  const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue, explicitEnter !== true);
   const err = rejected ? true : runValidator(colId, newValue, rowOriginal);
   if (err !== true) {
     // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
@@ -8454,7 +8658,7 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // recordSnapshot UNCONDITIONALLY clears the redo stack and mints a fresh row identity, so an
   // unconditional write on a no-op would destroy redo + spuriously re-render + emit a no-op
   // cell-edit-commit. Compute `changed` and gate the write/emit on it; ALWAYS close the editor.
-  const changed = !Object.is(newValue, oldValue);
+  const changed = !sameAsStored(colId, newValue, oldValue);
   // Snapshot the EDITING cell to return focus to BEFORE endEdit clears editing state.
   const focusRow = editingRow.value;
   const focusCol = editingCol.value;
@@ -8843,7 +9047,9 @@ const commitRow = () => {
     // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
     // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
     // and a select commits the option it shows as that option's own value.
-    const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true);
+    const committed = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true);
+    // A5: a drop-in's untouched null over a stored undefined is no change (sameAsStored).
+    const newValue = sameAsStored(ec.colId, committed, oldValue) ? oldValue : committed;
     fieldValues[ec.field] = newValue;
     if (oldValue !== newValue) changes.push({
       columnId: ec.colId,
@@ -9046,10 +9252,13 @@ let editSession = 0;
 let editOpenSession = 0;
 let editRejectedSession = -1;
 let editorCheckSession = -1;
+// OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
+// A single-cell custom #editor is cancelled by the click-away check only then.
+let cellPressSession = -1;
 // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
 // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
 let editSnapshot: any = null;
-// Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal }.
+// Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal, after }.
 // The first printable key opens the editor, but focus only reaches it a frame or more later;
 // keys landing on the grid cell meanwhile are appended to `text` (the draft), and an
 // Enter/Tab/Escape among them is kept as `terminal` and replayed on the editor once it holds
@@ -9110,6 +9319,20 @@ const eventInOpenEditor = (e: any) => {
   }
   return !!openEditorCellOf(e.target);
 };
+// OD-2: does a pointer event land on a cell of THIS grid (not a nested table's)?
+const eventOnGridCell = (e: any) => {
+  if (!e || !gridRoot) return false;
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : null;
+  const nodes = path && path.length ? path : [];
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n === gridRoot) return false;
+    if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) return !n.closest || n.closest('.rozie-data-table') === gridRoot;
+  }
+  const t = e.target;
+  const cell = t && t.closest ? t.closest('[data-grid-cell]') : null;
+  return !!cell && cell.closest('.rozie-data-table') === gridRoot;
+};
 // The focused element inside the open editor (through open shadow roots), or null.
 const focusedInOpenEditor = () => {
   const root = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode() : null;
@@ -9153,6 +9376,10 @@ const scheduleEditorCheck = () => {
       refocusOpenEditor();
       return;
     }
+    // OD-2: a single-cell custom editor is cancelled only when the user pressed another cell of
+    // this grid. Focus moving elsewhere — the editor's own portaled popup, a control outside the
+    // grid — leaves it open; it still owns its commit.
+    if (cellPressSession !== session) return;
     cancelEdit(true);
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);else setTimeout(check, 16);
@@ -9295,6 +9522,21 @@ const rowEditTab = (target: any, backward: any) => {
   editVer.value = editVer.value + 1;
   focusRowEditorAt(rowIndex, cols[nextPos]);
 };
+// OD-1 (row edit): Enter pressed IN a built-in select still showing the first option over a value
+// that is not among its options chooses that option — stage it as the select's draft before the
+// row commits. An untouched select elsewhere in the row keeps its stored value.
+const stageShownSelectOption = (target: any) => {
+  if (!target || target.tagName !== 'SELECT' || !target.closest) return;
+  const cell = target.closest('[data-grid-cell]');
+  const colIndex = cell ? parseInt(cell.getAttribute('data-col-index'), 10) : NaN;
+  if (!Number.isFinite(colIndex) || editingRowIndex.value == null) return;
+  const ec = editableColumnsForRow(editingRowIndex.value).find((c: any) => c.colIndex === colIndex);
+  if (!ec || editorTypeOf(ec.colId) !== 'select') return;
+  const opts = editorOptionsOf(ec.colId);
+  const current = (rowDraftSync || {})[ec.colId];
+  if (opts.length === 0 || matchOption(opts, current)) return;
+  setRowDraft(ec.colId, selectCommitValue(opts, current));
+};
 // onEditorKeyDown: the editor-LOCAL keymap (req-3). Enter → commit + stay (focus returns
 // to the cell); Tab → commit + advance to the next editable cell; Escape → cancel +
 // revert. preventDefault on handled keys so the grid keymap / native Tab don't double-act.
@@ -9308,6 +9550,7 @@ const onEditorKeyDown = (e: any) => {
   if (inRowEdit()) {
     if (key === 'Enter') {
       e.preventDefault();
+      stageShownSelectOption(e.target);
       commitRow();
     } else if (key === 'Escape') {
       e.preventDefault();
@@ -9331,7 +9574,9 @@ const onEditorKeyDown = (e: any) => {
     commitEditToRange(undefined);
   } else if (key === 'Enter') {
     e.preventDefault();
-    commitEdit(undefined);
+    // OD-1: Enter is the explicit choice that writes a select's first option over an untouched
+    // value that is not among its options.
+    commitEdit(undefined, false, true);
   } else if (key === 'Tab') {
     e.preventDefault();
     // Resolve the advance target from the EDITING pair (the cell that is open), not the
@@ -10311,8 +10556,15 @@ onMounted(() => {
     // snapshot was taken from the data as it stood when the editor opened, which can still be
     // the pre-commit array; without this an equal-content refresh afterwards looked like a change.
     if (dataChanged && pendingWrite && editSnapshot) refreshEditSnapshot(fedData);
+    // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
+    // external swap): the record at the snapshot's index is the one we just wrote, so take it.
+    // Only when the length is unchanged — an echo cannot add or remove rows.
+    if (dataChanged && unstampedEcho && editSnapshot && (fedData || []).length === editSnapshot.length) refreshEditSnapshot(fedData);
     pendingViewChange = false;
-    if (dataChanged) pendingWrite = false;
+    if (dataChanged) {
+      pendingWrite = false;
+      unstampedEcho = false;
+    }
     // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
     // is still the one at its index. Cancel the edit when the data length changed or the record at
     // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
@@ -10365,10 +10617,14 @@ onMounted(() => {
     //     the fed SOURCE data being empty, not a page count of zero: a filter that matches nothing
     //     leaves zero pages too, and a page set in the same update (which wins over the filter's
     //     page reset) must still be pulled back to the first page.
+    //   • A3: under `manual`, a total of zero before any non-zero total has been seen is the count
+    //     not having arrived yet (a saved page restored ahead of the first response): not clamped.
     const pc = totalUnknown ? -1 : table.getPageCount();
+    if (o.manualPagination && pc > 0) manualTotalSeen = true;
+    const totalPending = o.manualPagination && pc === 0 && !manualTotalSeen;
     const clientEmpty = !o.manualPagination && !(o.data && o.data.length);
     const lastPage = pc > 0 ? pc - 1 : 0;
-    if (pc >= 0 && !clientEmpty && pgState.pageIndex > lastPage) {
+    if (pc >= 0 && !clientEmpty && !totalPending && pgState.pageIndex > lastPage) {
       writePaginationSoon({
         pageIndex: lastPage,
         pageSize: pgState.pageSize

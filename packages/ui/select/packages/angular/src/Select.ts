@@ -112,7 +112,8 @@ interface GroupHeadingCtx {
               }
             </span>
     }
-    }<div #triggerEl class="rozie-select-trigger" role="combobox" aria-haspopup="listbox" [attr.tabindex]="rozieAttr(triggerTabindex())" [attr.aria-hidden]="rozieAttr(nativeActive() ? true : null)" [attr.aria-expanded]="!!popupVisible()" [attr.aria-controls]="rozieAttr(idRoot() + '-list')" [attr.aria-activedescendant]="rozieAttr(popupVisible() && activeIndex() < visibleOptions().length ? activeDescendant() : null)" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" (keydown)="onTriggerKeyDown($event)">
+    }
+            <div #triggerEl class="rozie-select-trigger" role="combobox" aria-haspopup="listbox" [attr.tabindex]="rozieAttr(triggerTabindex())" [attr.aria-hidden]="rozieAttr(nativeActive() ? true : null)" [attr.aria-expanded]="!!popupVisible()" [attr.aria-controls]="rozieAttr(idRoot() + '-list')" [attr.aria-activedescendant]="rozieAttr(popupVisible() && activeIndex() < visibleOptions().length ? activeDescendant() : null)" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" (keydown)="onTriggerKeyDown($event)">
               @if (!multiple()) {
     @if ((selectedTpl ?? __rozieFillMap()['selected'] ?? templates()?.['selected'])) {
     <ng-container *ngTemplateOutlet="(selectedTpl ?? __rozieFillMap()['selected'] ?? templates()?.['selected']); context: { $implicit: { selected: selectedLabel(), value: value() }, selected: selectedLabel(), value: value() }" />
@@ -121,13 +122,17 @@ interface GroupHeadingCtx {
     <span class="rozie-select-selected">{{ rozieDisplay(selectedLabel()) }}</span>
     } @else {
     <span class="rozie-select-placeholder">{{ placeholder() }}</span>
-    }}
-    }@if (multiple() && selectedValues().length === 0) {
+    }
+              }
+    }
+              @if (multiple() && selectedValues().length === 0) {
     <span class="rozie-select-placeholder">{{ placeholder() }}</span>
-    }</div>
+    }
+            </div>
             @if (clearable() && hasValue() && !(disabled() || this.__rozieCvaDisabled())) {
     <button type="button" class="rozie-select-clear" tabindex="-1" [attr.aria-label]="clearLabel()" (mousedown)="$event.preventDefault(); noop()" (click)="onClearClick()">×</button>
-    }<span class="rozie-select-arrow" aria-hidden="true">▾</span>
+    }
+            <span class="rozie-select-arrow" aria-hidden="true">▾</span>
             
             @if (nativeActive()) {
     <select class="rozie-select-native" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(__attr_aria_label)" (change)="onNativeChange($event)">
@@ -143,7 +148,8 @@ interface GroupHeadingCtx {
               </optgroup>
     }
             </select>
-    }</div>
+    }
+          </div>
         </ng-template><ng-template #defaultSlot>
           
           @if (popupVisible() && !virtual() && !isGrouped()) {
@@ -162,8 +168,12 @@ interface GroupHeadingCtx {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: query() }, query: query() }" />
     } @else {No options}
             </div>
-    }</div>
-    }@if (popupVisible() && !virtual() && isGrouped()) {
+    }
+          </div>
+    }
+
+          
+          @if (popupVisible() && !virtual() && isGrouped()) {
     <div #listEl class="rozie-select-list" role="listbox" [attr.id]="rozieAttr(idRoot() + '-list')" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-multiselectable]="multiple()" (mousedown)="onListMouseDown($event)" (wheel)="cancelReveal()" (touchmove)="cancelReveal()">
             @for (blk of groupedRows(); track blk.key) {
     <div class="rozie-select-group" role="group" [attr.aria-label]="rozieAttr(blk.group ? blk.group.label : null)">
@@ -173,7 +183,8 @@ interface GroupHeadingCtx {
     <ng-container *ngTemplateOutlet="(groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading']); context: { $implicit: { group: blk.group }, group: blk.group }" />
     } @else {{{ rozieDisplay(blk.group.label) }}}
               </div>
-    }@for (row of blk.items; track optionId(row.index)) {
+    }
+              @for (row of blk.items; track optionId(row.index)) {
     <div [attr.id]="rozieAttr(optionId(row.index))" class="rozie-select-option" [ngClass]="{ 'is-active': activeIndex() === row.index, 'is-selected': row.selected, 'is-disabled': disabledOf(row.opt) }" role="option" [attr.aria-selected]="!!row.selected" [attr.aria-disabled]="!!disabledOf(row.opt)" (click)="select(row.opt)" (mousemove)="onOptionPointerMove(row.index)">
                 @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }, option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }" />
@@ -188,8 +199,12 @@ interface GroupHeadingCtx {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: query() }, query: query() }" />
     } @else {No options}
             </div>
-    }</div>
-    }@if (virtual()) {
+    }
+          </div>
+    }
+
+          
+          @if (virtual()) {
     <div #listEl class="rozie-select-list rozie-select-list--virtual" role="listbox" [attr.id]="rozieAttr(idRoot() + '-list')" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-multiselectable]="multiple()" [attr.style]="__style" (mousedown)="onListMouseDown($event)" (wheel)="cancelReveal()" (touchmove)="cancelReveal()">
             <div class="rozie-select-spacer" aria-hidden="true" [attr.style]="'height:' + padTop() + 'px'"></div>
 
@@ -209,8 +224,10 @@ interface GroupHeadingCtx {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: query() }, query: query() }" />
     } @else {No options}
             </div>
-    }</div>
-    }</ng-template></rozie-popover>
+    }
+          </div>
+    }
+        </ng-template></rozie-popover>
     </div>
 
   `,

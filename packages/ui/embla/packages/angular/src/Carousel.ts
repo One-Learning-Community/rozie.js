@@ -34,7 +34,8 @@ interface ThumbCtx {
       <div class="rozie-embla__stage">
         @if (arrows()) {
     <button type="button" class="rozie-embla__arrow rozie-embla__arrow--prev" [disabled]="!canPrev()" aria-label="Previous slide" (click)="scrollPrev()">‹</button>
-    }<div class="rozie-embla__viewport" #viewportEl>
+    }
+        <div class="rozie-embla__viewport" #viewportEl>
           <div class="rozie-embla__container">
             
             @for (slide of slides(); track keyFor(slide, i); let i = $index) {
@@ -50,7 +51,8 @@ interface ThumbCtx {
         </div>
         @if (arrows()) {
     <button type="button" class="rozie-embla__arrow rozie-embla__arrow--next" [disabled]="!canNext()" aria-label="Next slide" (click)="scrollNext()">›</button>
-    }</div>
+    }
+      </div>
 
       
       @if (dots()) {
@@ -59,7 +61,10 @@ interface ThumbCtx {
     <button type="button" class="rozie-embla__dot" [ngClass]="{ 'is-selected': di === selected() }" [attr.aria-label]="rozieAttr('Go to slide ' + (di + 1))" (click)="scrollToIndex(di)"></button>
     }
       </div>
-    }@if (thumbnails()) {
+    }
+
+      
+      @if (thumbnails()) {
     <div class="rozie-embla__thumbs">
         <div class="rozie-embla__thumbs-viewport" #thumbsViewportEl>
           <div class="rozie-embla__thumbs-container">
@@ -73,7 +78,8 @@ interface ThumbCtx {
           </div>
         </div>
       </div>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

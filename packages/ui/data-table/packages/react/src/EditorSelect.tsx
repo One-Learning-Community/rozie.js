@@ -99,10 +99,13 @@ export default function EditorSelect(_props: EditorSelectProps): JSX.Element {
   // commit/cancel are Function props (default null) — guard before calling.
   // G-12 / C-11 / C-08: commit the option the control shows, as that option's OWN value (a numeric
   // option stays a number). Untouched, a value that matches an option is committed as it is.
-  function doCommit() {
+  // OD-1: an untouched control over a value that is not among the options shows the first option,
+  // and writes it only on an explicit Enter (`explicit`). Leaving by blur or Tab commits the stored
+  // value as it is — no write, no commit event.
+  function doCommit(explicit = false) {
     if (!props.commit) return;
     const opts = props.options;
-    if (!touched && (!Array.isArray(opts) || opts.length === 0 || matchOption(opts, props.value))) {
+    if (!touched && (explicit !== true || !Array.isArray(opts) || opts.length === 0 || matchOption(opts, props.value))) {
       props.commit(props.value);
       return;
     }
@@ -116,14 +119,14 @@ export default function EditorSelect(_props: EditorSelectProps): JSX.Element {
     if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Enter') {
       e.preventDefault();
-      doCommit();
+      doCommit(true);
     } else if (e && e.key === 'Escape') {
       e.preventDefault();
       doCancel();
     }
   }, [doCancel, doCommit]);
   const onBlur = useCallback(() => {
-    doCommit();
+    doCommit(false);
   }, [doCommit]);
   // C-11 — the accessible name must be the column's HUMAN header, not its internal id.
   // `columnId` is a lookup key (`unit_price`, `col_3`); a screen reader announcing it is

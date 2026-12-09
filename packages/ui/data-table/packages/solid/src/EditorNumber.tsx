@@ -85,7 +85,10 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
   // reads back '' for the partial input on the way to a number ('-', '.', '1e'), so '-5' committed 5
   // and '-' + Enter cleared the cell. It carries no inputmode: the iOS decimal keypad has no minus
   // key and no "e", so negatives and exponents could not be typed there. An empty draft
-  // commits null; a complete number commits it; anything else is not a number and cancels the edit.
+  // commits null; a complete number commits it; anything else is not a number and commits the stored
+  // value unchanged (final fix wave A2): a single-cell edit closes with no write and no event, and
+  // in a full-row edit only this field keeps its stored value — cancel() there would discard the
+  // whole row and its other drafts.
   function doCommit() {
     if (!local.commit) return;
     // C-08: an untouched editor commits the stored value as it is — a stored "5" or an undefined is
@@ -95,7 +98,7 @@ export default function EditorNumber(_props: EditorNumberProps): JSX.Element {
       return;
     }
     const parsed = parseNumberDraft(draftValue());
-    if (parsed.ok) local.commit(parsed.value);else doCancel();
+    if (parsed.ok) local.commit(parsed.value);else local.commit(local.value);
   }
   function doCancel() {
     local.cancel && local.cancel();

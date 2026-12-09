@@ -10,10 +10,15 @@
         <button type="button" class="rozie-command-palette-back" aria-label="Back" data-testid="command-palette-back" @click="goBack()">‹</button>
         <nav class="rozie-command-palette-breadcrumb-trail" data-testid="command-palette-breadcrumb-trail" aria-label="Breadcrumb">
           <span v-for="(entry, ei) in breadcrumbStack()" :key="ei" class="rozie-command-palette-breadcrumb-item">
-            <span v-if="Number(ei) > 0" class="rozie-command-palette-breadcrumb-separator" aria-hidden="true">›</span><button v-if="Number(ei) < breadcrumbStack().length - 1" type="button" class="rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--link" :aria-label="'Back to ' + entry.title" data-testid="command-palette-breadcrumb-jump" @click="jumpToLevel(Number(ei))">{{ entry.title }}</button><span v-else class="rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--current" data-testid="command-palette-title">{{ entry.title }}</span></span>
+            <span v-if="Number(ei) > 0" class="rozie-command-palette-breadcrumb-separator" aria-hidden="true">›</span>
+            <button v-if="Number(ei) < breadcrumbStack().length - 1" type="button" class="rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--link" :aria-label="'Back to ' + entry.title" data-testid="command-palette-breadcrumb-jump" @click="jumpToLevel(Number(ei))">{{ entry.title }}</button><span v-else class="rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--current" data-testid="command-palette-title">{{ entry.title }}</span>
+          </span>
         </nav>
       </slot>
-    </div><div :class="['rozie-command-palette-list-region', { 'rozie-command-palette-list-region--inert': activeSurface === 'args' }]" :aria-hidden="!!(activeSurface === 'args')">
+    </div>
+
+    
+    <div :class="['rozie-command-palette-list-region', { 'rozie-command-palette-list-region--inert': activeSurface === 'args' }]" :aria-hidden="!!(activeSurface === 'args')">
     
     <Combobox ref="comboboxRef" :inline="true" :disable-filter="true" :close-on-select="false" :options="orderedItems()" :groups="commandGroups()" :group-cap="props.groupCap" :virtual="currentVirtual()" :max-height="currentVirtualMaxHeight()" :estimate-row-height="currentVirtualEstimateRowHeight()" :option-value="commandValue" :option-disabled="commandDisabled" :placeholder="currentPlaceholder()" :ariaLabel="props.ariaLabel" :id-base="props.idBase" v-model:value="activeValue" @change="onComboboxChange($event)" @search="onComboboxSearch($event)"><template #option="{ option, index, active, selected, disabled }">
         <span class="rozie-command-palette-option-anchor" :data-cp-index="cpAnchorIndex(option)" :data-cp-value="commandValue(option)">
@@ -21,24 +26,32 @@
           <div class="rozie-command-palette-option">
             <span v-if="$slots.icon" class="rozie-command-palette-option-icon">
               <slot name="icon" :option="option"></slot>
-            </span><span class="rozie-command-palette-option-main">
+            </span>
+            <span class="rozie-command-palette-option-main">
               <span class="rozie-command-palette-option-label">
                 <span v-for="(segment, si) in labelSegments(option)" :key="si" :class="{ 'rozie-command-palette-option-label-match': segment.match }">{{ segment.text }}</span>
               </span>
-              <span v-if="groupText(option) && !grouped()" class="rozie-command-palette-option-group">{{ groupText(option) }}</span></span>
+              <span v-if="groupText(option) && !grouped()" class="rozie-command-palette-option-group">{{ groupText(option) }}</span>
+            </span>
             
-            <span v-if="hotKeyOf(option)" class="rozie-command-palette-option-hotkey" aria-hidden="true">{{ formatKeyToken(hotKeyOf(option), platformIsApple) }}</span><span v-if="$slots.actions || actionsList(option).length > 0" class="rozie-command-palette-option-actions" data-testid="command-palette-actions-affordance" @mousedown.stop="openActionMenu(option)">
+            <span v-if="hotKeyOf(option)" class="rozie-command-palette-option-hotkey" aria-hidden="true">{{ formatKeyToken(hotKeyOf(option), platformIsApple) }}</span>
+            
+            <span v-if="$slots.actions || actionsList(option).length > 0" class="rozie-command-palette-option-actions" data-testid="command-palette-actions-affordance" @mousedown.stop="openActionMenu(option)">
               <slot name="actions" :option="option" :actions="actionsList(option)">
-                <span v-if="actionsList(option).length > 0" class="rozie-command-palette-option-actions-hint" aria-hidden="true">{{ actionKeyHint() }}</span></slot>
-            </span><span v-if="$slots.trailing" class="rozie-command-palette-option-trailing">
+                <span v-if="actionsList(option).length > 0" class="rozie-command-palette-option-actions-hint" aria-hidden="true">{{ actionKeyHint() }}</span>
+              </slot>
+            </span>
+            <span v-if="$slots.trailing" class="rozie-command-palette-option-trailing">
               <slot name="trailing" :option="option"></slot>
-            </span></div>
+            </span>
+          </div>
         </slot>
         </span>
       </template><template #groupHeading="{ group }">
         <slot name="groupHeading" :group="group">{{ groupLabel(group) }}</slot>
       </template><template #empty="{ query }">
-        <template v-if="currentStatus() === 'ready'"><slot name="empty" :query="query">{{ props.emptyText }}</slot></template></template></Combobox>
+        <template v-if="currentStatus() === 'ready'"><slot name="empty" :query="query">{{ props.emptyText }}</slot></template>
+      </template></Combobox>
     </div>
 
     
@@ -49,23 +62,34 @@
           <input type="text" class="rozie-command-palette-args-input" data-testid="command-palette-args-input" :value="argsState ? argsState.values[arg.id] : ''" :placeholder="arg.placeholder || arg.id" :aria-label="(arg.placeholder || arg.id) ?? undefined" @input="onArgFieldInput(arg.id, $event)" />
         </slot>
       </span>
-    </div><div v-if="currentStatus() === 'loading'" class="rozie-command-palette-loading">
+    </div>
+
+    
+    <div v-if="currentStatus() === 'loading'" class="rozie-command-palette-loading">
       <slot name="loading" :query="query">Loading…</slot>
     </div><div v-else-if="currentStatus() === 'error'" class="rozie-command-palette-error">
       <slot name="error" :query="query" :error="currentError()" :retry="retryCurrentLevel"></slot>
-    </div><div v-if="$slots.footer" class="rozie-command-palette-footer">
+    </div>
+
+    
+    <div v-if="$slots.footer" class="rozie-command-palette-footer">
       <slot name="footer"></slot>
-    </div></div>
+    </div>
+  </div>
 
   
   <div v-if="atActions()" data-command-palette-menu="" data-testid="command-palette-actions-menu" class="rozie-command-palette-actions-menu" role="menu" :aria-label="(actionAnchor ? labelText(actionAnchor.item) : undefined) ?? undefined" :style="'top:' + actionMenuTop + 'px'" @keydown="onActionMenuKeydown($event)">
     <div v-for="(action, ai) in actionAnchor ? actionAnchor.actions : []" :key="action.id" :class="['rozie-command-palette-actions-menu-item', { 'rozie-command-palette-actions-menu-item--active': ai === actionIndex, 'rozie-command-palette-actions-menu-item--disabled': !!action.disabled }]" role="menuitem" data-testid="command-palette-action-item" :aria-disabled="!!action.disabled" tabindex="-1" @mouseenter="actionIndex = Number(ai)" @mousedown.prevent="selectAction(action)">
       <slot name="actionItem" :action="action" :item="actionAnchor ? actionAnchor.item : null" :active="ai === actionIndex" :disabled="!!action.disabled">
-        <span v-if="actionIcon(action)" class="rozie-command-palette-actions-menu-item-icon">{{ actionIcon(action) }}</span><span class="rozie-command-palette-actions-menu-item-label">{{ actionLabel(action) }}</span>
-        <span v-if="actionShortcut(action)" class="rozie-command-palette-actions-menu-item-shortcut">{{ actionShortcut(action) }}</span></slot>
+        <span v-if="actionIcon(action)" class="rozie-command-palette-actions-menu-item-icon">{{ actionIcon(action) }}</span>
+        <span class="rozie-command-palette-actions-menu-item-label">{{ actionLabel(action) }}</span>
+        <span v-if="actionShortcut(action)" class="rozie-command-palette-actions-menu-item-shortcut">{{ actionShortcut(action) }}</span>
+      </slot>
     </div>
-  </div></div>
+  </div>
+</div>
 </div></Teleport>
+
 </template>
 
 <script lang="ts">

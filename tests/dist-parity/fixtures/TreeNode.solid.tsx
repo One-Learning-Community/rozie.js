@@ -27,7 +27,8 @@ export default function TreeNode(_props: TreeNodeProps): JSX.Element {
         <Key each={local.node.children as readonly any[]} by={(child) => child.id}>{(child, childIndex) => <li data-index={rozieAttr(childIndex())} data-rozie-s-a7176a6e="">
           <TreeNode node={child()} data-rozie-s-a7176a6e="" />
         </li>}</Key>
-      </ul></Show>}</div>
+      </ul></Show>}
+    </div>
     </>
   );
 }

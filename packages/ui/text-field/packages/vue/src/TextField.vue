@@ -1,10 +1,22 @@
 <template>
 
 <div :class="['rozie-text-field', { 'rozie-text-field--invalid': isInvalid(), 'rozie-text-field--disabled': props.disabled, 'rozie-text-field--multiline': props.multiline, 'rozie-text-field--autosize': props.multiline && props.autosize }]" v-bind="$attrs">
-  <label v-if="props.label" class="rozie-text-field-label" :for="inputId()">{{ props.label }}<span v-if="props.required" class="rozie-text-field-required" aria-hidden="true">*</span></label><div class="rozie-text-field-control">
-    <span v-if="$slots.prefix" class="rozie-text-field-prefix"><slot name="prefix"></slot></span><textarea v-if="props.multiline" ref="textareaElRef" class="rozie-text-field-input" :id="inputId()" :value="currentText()" :rows="(props.rows) ?? undefined" :name="optionalAttr(props.name)" :placeholder="optionalAttr(props.placeholder)" :autocomplete="optionalAttr(props.autocomplete)" :maxlength="(props.maxLength) ?? undefined" :required="!!props.required" :disabled="!!props.disabled" :readonly="!!props.readonly" :aria-label="(props.ariaLabel) ?? undefined" :aria-invalid="(isInvalid() ? 'true' : undefined) ?? undefined" :aria-describedby="(describedBy()) ?? undefined" @input="onInput($event)" @change.stop="onChange($event)"></textarea><input v-if="!props.multiline" ref="inputElRef" class="rozie-text-field-input" :id="inputId()" :type="inputType()" :value="currentText()" :name="optionalAttr(props.name)" :placeholder="optionalAttr(props.placeholder)" :autocomplete="optionalAttr(props.autocomplete)" :maxlength="(props.maxLength) ?? undefined" :required="!!props.required" :disabled="!!props.disabled" :readonly="!!props.readonly" :aria-label="(props.ariaLabel) ?? undefined" :aria-invalid="(isInvalid() ? 'true' : undefined) ?? undefined" :aria-describedby="(describedBy()) ?? undefined" @input="onInput($event)" @change.stop="onChange($event)" @keydown="onKeydown($event)" /><span v-if="$slots.suffix" class="rozie-text-field-suffix"><slot name="suffix"></slot></span></div>
+  <label v-if="props.label" class="rozie-text-field-label" :for="inputId()">{{ props.label }}<span v-if="props.required" class="rozie-text-field-required" aria-hidden="true">*</span></label>
 
-  <p v-if="props.description" class="rozie-text-field-description" :id="descriptionId()">{{ props.description }}</p><p v-if="hasError()" class="rozie-text-field-error" :id="errorId()">{{ props.error }}</p><p v-if="props.showCount" class="rozie-text-field-count" :id="countId()">{{ countText() }}</p></div>
+  <div class="rozie-text-field-control">
+    <span v-if="$slots.prefix" class="rozie-text-field-prefix"><slot name="prefix"></slot></span>
+
+    <textarea v-if="props.multiline" ref="textareaElRef" class="rozie-text-field-input" :id="inputId()" :value="currentText()" :rows="(props.rows) ?? undefined" :name="optionalAttr(props.name)" :placeholder="optionalAttr(props.placeholder)" :autocomplete="optionalAttr(props.autocomplete)" :maxlength="(props.maxLength) ?? undefined" :required="!!props.required" :disabled="!!props.disabled" :readonly="!!props.readonly" :aria-label="(props.ariaLabel) ?? undefined" :aria-invalid="(isInvalid() ? 'true' : undefined) ?? undefined" :aria-describedby="(describedBy()) ?? undefined" @input="onInput($event)" @change.stop="onChange($event)"></textarea>
+
+    <input v-if="!props.multiline" ref="inputElRef" class="rozie-text-field-input" :id="inputId()" :type="inputType()" :value="currentText()" :name="optionalAttr(props.name)" :placeholder="optionalAttr(props.placeholder)" :autocomplete="optionalAttr(props.autocomplete)" :maxlength="(props.maxLength) ?? undefined" :required="!!props.required" :disabled="!!props.disabled" :readonly="!!props.readonly" :aria-label="(props.ariaLabel) ?? undefined" :aria-invalid="(isInvalid() ? 'true' : undefined) ?? undefined" :aria-describedby="(describedBy()) ?? undefined" @input="onInput($event)" @change.stop="onChange($event)" @keydown="onKeydown($event)" />
+
+    <span v-if="$slots.suffix" class="rozie-text-field-suffix"><slot name="suffix"></slot></span>
+  </div>
+
+  <p v-if="props.description" class="rozie-text-field-description" :id="descriptionId()">{{ props.description }}</p>
+  <p v-if="hasError()" class="rozie-text-field-error" :id="errorId()">{{ props.error }}</p>
+  <p v-if="props.showCount" class="rozie-text-field-count" :id="countId()">{{ countText() }}</p>
+</div>
 
 </template>
 

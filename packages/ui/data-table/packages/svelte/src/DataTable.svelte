@@ -750,6 +750,15 @@ const heldSortedRowModel = holdCtrl.wrapSorted(createSortedRowModel());
 // written and read inside refreshRowModel's call graph (ROZ138 / React stale reads).
 let pendingViewChange = false;
 let pendingWrite = false;
+// A1: set when a write's echo arrives as an array that is not the table's own (one-way `data`
+// echoed as a copy, or an `update:data` handler storing a copy) and pendingWrite was dropped for
+// it as an external swap. The next refresh still brings an open edit's snapshot up to date with
+// it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
+// One-shot: cleared by the refresh that saw the data change.
+let unstampedEcho = false;
+// A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
+// count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
+let manualTotalSeen = false;
 // Part 3 (active cell follows its record): the visible row ids at the end of the last
 // refreshRowModel, and the data array that refresh fed. pendingWrite is consumed only by the
 // refresh whose fed data CHANGED — in controlled `r-model:data` mode writeData's own
@@ -3185,18 +3194,22 @@ const writePaginationSoon = (next: any) => {
 };
 // D-17: keep the first selected row when the mode switches to 'single'. Through the funnel (the
 // two-way model + selection-change); deferred like writePaginationSoon when a funnel is running.
+// Returns the pruned selection (or null when nothing was pruned), so the re-feed that saw the
+// switch feeds it to table-core at once: on Svelte, Solid and Lit the funnel's own write does not
+// re-run that re-feed, and the checkboxes kept showing every row selected.
 const pruneSelectionToOne = (sel: any) => {
   const keys = Object.keys(sel || {}).filter((k: any) => !!sel[k]);
-  if (keys.length < 2) return;
+  if (keys.length < 2) return null;
   const next = {
     [keys[0]]: true
   };
   if (!programmatic) {
     writeRowSelection(next);
-    return;
+    return next;
   }
   const run = () => writeRowSelection(next);
   if (typeof queueMicrotask !== 'undefined') queueMicrotask(run);else Promise.resolve().then(run);
+  return next;
 };
 // Push fresh options into table-core + re-pull the row model. Extracted so BOTH the
 // re-feed $watch (above) and the Lit data-change $onUpdate (below) call it.
@@ -3223,7 +3236,11 @@ const reFeed = () => {
   const selMode = selectionMode;
   if (selMode !== lastSelectionMode) {
     lastSelectionMode = selMode;
-    if (selMode === 'single') pruneSelectionToOne(st0.rowSelection);
+    const pruned = selMode === 'single' ? pruneSelectionToOne(st0.rowSelection) : null;
+    if (pruned) st = {
+      ...st,
+      rowSelection: pruned
+    };
   }
   // Page reset (table-core's auto reset no longer turns the page — see installPageResetGuard): a sort / filter / grouping change
   // returns to page 1. The first page is fed to table-core in THIS re-feed (a fresh state
@@ -3260,7 +3277,7 @@ const reFeed = () => {
       pageSize: st0.pagination.pageSize
     };
     st = {
-      ...st0,
+      ...st,
       pagination: pageReset
     };
   }
@@ -3301,7 +3318,10 @@ const reFeed = () => {
   if (holdCtrl.isHolding() && isExternalSwap()) holdCtrl.release();
   // An external swap is a reset, not one of our writes: drop a write flag the echo never
   // consumed (one-way `data`, no r-model), so the swap keeps the D-05 clamp fallback.
-  if (pendingWrite && isExternalSwap()) pendingWrite = false;
+  if (pendingWrite && isExternalSwap()) {
+    pendingWrite = false;
+    unstampedEcho = true;
+  }
   const liveNow = currentData() || [];
   if (liveNow !== liveDataSeen) {
     liveDataSeen = liveNow;
@@ -3392,7 +3412,9 @@ const maybeClearHistoryOnExternalSwap = () => {
   // An external swap is a reset, not one of our writes: drop a write flag no echo consumed
   // (one-way `data`). Here AND in reFeed, so it holds whichever of the two runs first on a
   // target (Lit's $onUpdate and React's/Solid's effect order run this one before reFeed, after
-  // which reFeed's isExternalSwap() already reads false).
+  // which reFeed's isExternalSwap() already reads false). A1: a write it drops was echoed as a
+  // copy — flag it, so the refresh still brings an open edit's snapshot up to date.
+  if (pendingWrite) unstampedEcho = true;
   pendingWrite = false;
   // A genuine external swap (runs regardless of `undoable`): it re-derives a held view (a
   // backstop — reFeed normally released it already, before its own refresh) …
@@ -5571,7 +5593,12 @@ const onGridMouseDown = (e: any) => {
   // C-02 / spec "Calls" §1: a press outside the open editor is a click-away from it — in either
   // interaction mode (table mode edits through editCell/editRow). flushOpenEditor makes a drop-in
   // commit (or, one frame later, cancels an editor that did not).
-  if (e && !eventInOpenEditor(e)) flushOpenEditor('click-away');
+  if (e && !eventInOpenEditor(e)) {
+    // OD-2: a press on another cell of this grid is what cancels a custom editor that did not
+    // commit (scheduleEditorCheck).
+    if (eventOnGridCell(e)) cellPressSession = editSession;
+    flushOpenEditor('click-away');
+  }
   if (!isGrid() || !e) return;
   // G-07: a press inside a nested table (a DataTable in #detail) is that table's.
   if (foreignTableEvent(e)) return;
@@ -7818,11 +7845,16 @@ const beginEdit = (rowIndex: any, colIndex: any, seed: any) => {
 // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
 // and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
 // custom #editor column opens with its stored value and no seed, as before.
+// R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
+// has been replayed, they go where they would have gone with no delay: after a Tab, into the
+// editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
+// other editor), to the grid, which handles them as it always does.
 const armTypeAhead = (seed: any) => {
   typeAhead = {
     session: editSession,
     text: String(seed),
-    terminal: null
+    terminal: null,
+    after: []
   };
   flushTypeAheadWhenReady();
 };
@@ -7838,10 +7870,14 @@ const typeAheadKey = (e: any) => {
   if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false;
   if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false;
   const key = e.key;
-  // After the closing key nothing more is buffered: swallow the rest until the replay, so a
-  // stale handler cannot act on them either.
+  // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
+  // handler now, which on React is stale and would act on the editor that is still opening.
   if (ta.terminal) {
     e.preventDefault();
+    ta.after.push({
+      key: key,
+      shiftKey: !!e.shiftKey
+    });
     return true;
   }
   if (key === 'Enter' || key === 'Tab' || key === 'Escape') {
@@ -7882,25 +7918,113 @@ const flushTypeAheadWhenReady = () => {
     while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
     if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
       typeAhead = null;
-      if (ta.terminal) {
-        ae.dispatchEvent(new KeyboardEvent('keydown', {
-          key: ta.terminal.key,
-          shiftKey: ta.terminal.shiftKey,
-          bubbles: true,
-          cancelable: true,
-          composed: true
-        }));
-      }
+      replayTerminal(ae, ta);
       return;
     }
     attempts = attempts + 1;
     if (attempts >= 60) {
+      // R3: the editor never took focus. Release the window and apply the closing key to the
+      // edit anyway, on the editor element itself (its own keydown handler commits, advances or
+      // cancels, and reads fresh state on every target).
       typeAhead = null;
+      const ed = gridRoot && gridRoot.querySelector ? gridRoot.querySelector('[data-editing-cell]') : null;
+      if (ed) replayTerminal(ed, ta);
       return;
     }
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
+};
+const typeAheadFrame = (fn: any) => {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fn);else setTimeout(fn, 16);
+};
+const keydownOn = (el: any, k: any) => {
+  el.dispatchEvent(new KeyboardEvent('keydown', {
+    key: k.key,
+    shiftKey: k.shiftKey,
+    bubbles: true,
+    cancelable: true,
+    composed: true
+  }));
+};
+// Replay the window's closing key on the editor, then hand on the keys queued after it (R2).
+const replayTerminal = (editorEl: any, ta: any) => {
+  if (!ta.terminal) return;
+  const session = editSession;
+  keydownOn(editorEl, ta.terminal);
+  if (ta.after && ta.after.length) replayQueuedKeys(ta.after, session);
+};
+const deepActiveElement = () => {
+  let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
+  while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
+  return ae;
+};
+// R2: wait (bounded) until the replayed closing key has taken effect, then deliver the queued
+// keys: into the editor a Tab opened (a new session holding focus), or to the grid cell focus
+// returned to once no editor is open. Everything read here is the DOM or a top-level `let`, so it
+// is fresh on React too; the keys reach handlers that the re-render has bound.
+const replayQueuedKeys = (keys: any, fromSession: any) => {
+  let attempts = 0;
+  const tick = () => {
+    if (!gridRoot) return;
+    const ae = deepActiveElement();
+    const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'));
+    if (inEditor && editSession !== fromSession) {
+      typeIntoEditor(ae, keys);
+      return;
+    }
+    const editorOpen = !!(gridRoot.querySelector && gridRoot.querySelector('[data-editing-cell]'));
+    if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+      for (let i = 0; i < keys.length; i++) {
+        const target = deepActiveElement() || ae;
+        keydownOn(target, keys[i]);
+      }
+      return;
+    }
+    attempts = attempts + 1;
+    if (attempts >= 60) return;
+    typeAheadFrame(tick);
+  };
+  typeAheadFrame(tick);
+};
+// Type queued keys into an editor that just opened with its stored value selected: printable keys
+// replace it (as typing over the selection does), Backspace deletes, and the next closing key is
+// replayed one frame later, once the typed draft has rendered, with any keys after it queued again.
+const typeIntoEditor = (el: any, keys: any) => {
+  let text = '';
+  let typed = false;
+  let i = 0;
+  for (; i < keys.length; i++) {
+    const k = keys[i].key;
+    if (k === 'Enter' || k === 'Tab' || k === 'Escape') break;
+    if (k === 'Backspace') {
+      text = text.slice(0, -1);
+      typed = true;
+    } else if (typeof k === 'string' && k.length === 1) {
+      text = text + k;
+      typed = true;
+    }
+  }
+  const textual = el.tagName === 'INPUT' && el.type !== 'checkbox' || el.tagName === 'TEXTAREA';
+  if (typed && textual) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (desc && desc.set) desc.set.call(el, text);else el.value = text;
+    el.dispatchEvent(new Event('input', {
+      bubbles: true,
+      composed: true
+    }));
+  }
+  if (i >= keys.length) return;
+  const closing = keys[i];
+  const rest = keys.slice(i + 1);
+  typeAheadFrame(() => {
+    if (!el.isConnected) return;
+    replayTerminal(el, {
+      terminal: closing,
+      after: rest
+    });
+  });
 };
 // focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
 // it is made programmatically focusable (tabindex="-1") for that moment only — the attribute is
@@ -8114,13 +8238,19 @@ const cancelEditForSwap = () => {
   committedThisSession = true;
   if (kind === 'row') cancelRow();else cancelEdit();
 };
+// sameAsStored(colId, value, stored): is a commit of `value` no change? A5 / C-08: a custom
+// #editor (a drop-in) is handed a stored `undefined` through a `value` prop that defaults to null
+// on some targets, so its untouched commit sends back null — for a custom editor, null over
+// undefined is no change (no write, no event), not a rewrite of the field.
+const sameAsStored = (colId: any, value: any, stored: any) => Object.is(value, stored) || value === null && stored === undefined && editorTypeOf(colId) === 'custom';
 // editorCommitValue(colId, raw, oldValue): the value a built-in editor commits.
 // C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
 // is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
 // G-12: a select whose draft is not among its options shows the first option, and commits it.
-// keepUntouched (row edit): an untouched field keeps its stored value even for a select — a row
-// commit writes the first option only into a select the user actually changed, so a bare row
-// commit, or one that changed another field, never rewrites it.
+// keepUntouched: an untouched field keeps its stored value even for a select. OD-1: the first
+// option is written over an untouched value only on an explicit Enter (single-cell: commitEdit's
+// explicitEnter; row edit: stageShownSelectOption stages it as a draft first), so every other
+// commit passes keepUntouched.
 const editorCommitValue = (colId: any, raw: any, oldValue: any, keepUntouched = false) => {
   const isSelect = editorTypeOf(colId) === 'select';
   if (Object.is(raw, oldValue)) {
@@ -8140,7 +8270,7 @@ const editorCommitValue = (colId: any, raw: any, oldValue: any, keepUntouched = 
 // validation failure kept the editor OPEN (D-01). Callers MUST use this return value, not
 // a synchronous re-read of $data.editingRow — React's endEdit setState is async, so an
 // immediate re-read of editingRow still shows the OLD value (the ROZ138 stale-read class).
-const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
+const commitEdit = (overrideValue = undefined, skipFocusReturn = false, explicitEnter = false) => {
   if (editingRow < 0) return false;
   // Sync idempotency latch (drop-in double cell-edit-commit fix): a second commitEdit call
   // within the SAME edit session — the deferred drop-in's unmount-blur re-entry, which on
@@ -8169,7 +8299,9 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
   // no write, no event, editor closed), and the validator is not asked about text it never sees.
   const rejected = numberDraftRejected(colId, rawValue);
-  const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue);
+  // OD-1: only an explicit Enter writes the first option over an untouched select whose value is
+  // not among its options; any other commit (Tab, blur, click-away, commitEditing()) keeps it.
+  const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue, explicitEnter !== true);
   const err = rejected ? true : runValidator(colId, newValue, rowOriginal);
   if (err !== true) {
     // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
@@ -8185,7 +8317,7 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // recordSnapshot UNCONDITIONALLY clears the redo stack and mints a fresh row identity, so an
   // unconditional write on a no-op would destroy redo + spuriously re-render + emit a no-op
   // cell-edit-commit. Compute `changed` and gate the write/emit on it; ALWAYS close the editor.
-  const changed = !Object.is(newValue, oldValue);
+  const changed = !sameAsStored(colId, newValue, oldValue);
   // Snapshot the EDITING cell to return focus to BEFORE endEdit clears editing state.
   const focusRow = editingRow;
   const focusCol = editingCol;
@@ -8574,7 +8706,9 @@ const commitRow = () => {
     // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
     // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
     // and a select commits the option it shows as that option's own value.
-    const newValue = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true);
+    const committed = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true);
+    // A5: a drop-in's untouched null over a stored undefined is no change (sameAsStored).
+    const newValue = sameAsStored(ec.colId, committed, oldValue) ? oldValue : committed;
     fieldValues[ec.field] = newValue;
     if (oldValue !== newValue) changes.push({
       columnId: ec.colId,
@@ -8777,10 +8911,13 @@ let editSession = 0;
 let editOpenSession = 0;
 let editRejectedSession = -1;
 let editorCheckSession = -1;
+// OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
+// A single-cell custom #editor is cancelled by the click-away check only then.
+let cellPressSession = -1;
 // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
 // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
 let editSnapshot: any = null;
-// Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal }.
+// Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal, after }.
 // The first printable key opens the editor, but focus only reaches it a frame or more later;
 // keys landing on the grid cell meanwhile are appended to `text` (the draft), and an
 // Enter/Tab/Escape among them is kept as `terminal` and replayed on the editor once it holds
@@ -8841,6 +8978,20 @@ const eventInOpenEditor = (e: any) => {
   }
   return !!openEditorCellOf(e.target);
 };
+// OD-2: does a pointer event land on a cell of THIS grid (not a nested table's)?
+const eventOnGridCell = (e: any) => {
+  if (!e || !gridRoot) return false;
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : null;
+  const nodes = path && path.length ? path : [];
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n === gridRoot) return false;
+    if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) return !n.closest || n.closest('.rozie-data-table') === gridRoot;
+  }
+  const t = e.target;
+  const cell = t && t.closest ? t.closest('[data-grid-cell]') : null;
+  return !!cell && cell.closest('.rozie-data-table') === gridRoot;
+};
 // The focused element inside the open editor (through open shadow roots), or null.
 const focusedInOpenEditor = () => {
   const root = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode() : null;
@@ -8884,6 +9035,10 @@ const scheduleEditorCheck = () => {
       refocusOpenEditor();
       return;
     }
+    // OD-2: a single-cell custom editor is cancelled only when the user pressed another cell of
+    // this grid. Focus moving elsewhere — the editor's own portaled popup, a control outside the
+    // grid — leaves it open; it still owns its commit.
+    if (cellPressSession !== session) return;
     cancelEdit(true);
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);else setTimeout(check, 16);
@@ -9026,6 +9181,21 @@ const rowEditTab = (target: any, backward: any) => {
   editVer = editVer + 1;
   focusRowEditorAt(rowIndex, cols[nextPos]);
 };
+// OD-1 (row edit): Enter pressed IN a built-in select still showing the first option over a value
+// that is not among its options chooses that option — stage it as the select's draft before the
+// row commits. An untouched select elsewhere in the row keeps its stored value.
+const stageShownSelectOption = (target: any) => {
+  if (!target || target.tagName !== 'SELECT' || !target.closest) return;
+  const cell = target.closest('[data-grid-cell]');
+  const colIndex = cell ? parseInt(cell.getAttribute('data-col-index'), 10) : NaN;
+  if (!Number.isFinite(colIndex) || editingRowIndex == null) return;
+  const ec = editableColumnsForRow(editingRowIndex).find((c: any) => c.colIndex === colIndex);
+  if (!ec || editorTypeOf(ec.colId) !== 'select') return;
+  const opts = editorOptionsOf(ec.colId);
+  const current = (rowDraftSync || {})[ec.colId];
+  if (opts.length === 0 || matchOption(opts, current)) return;
+  setRowDraft(ec.colId, selectCommitValue(opts, current));
+};
 // onEditorKeyDown: the editor-LOCAL keymap (req-3). Enter → commit + stay (focus returns
 // to the cell); Tab → commit + advance to the next editable cell; Escape → cancel +
 // revert. preventDefault on handled keys so the grid keymap / native Tab don't double-act.
@@ -9039,6 +9209,7 @@ const onEditorKeyDown = (e: any) => {
   if (inRowEdit()) {
     if (key === 'Enter') {
       e.preventDefault();
+      stageShownSelectOption(e.target);
       commitRow();
     } else if (key === 'Escape') {
       e.preventDefault();
@@ -9062,7 +9233,9 @@ const onEditorKeyDown = (e: any) => {
     commitEditToRange(undefined);
   } else if (key === 'Enter') {
     e.preventDefault();
-    commitEdit(undefined);
+    // OD-1: Enter is the explicit choice that writes a select's first option over an untouched
+    // value that is not among its options.
+    commitEdit(undefined, false, true);
   } else if (key === 'Tab') {
     e.preventDefault();
     // Resolve the advance target from the EDITING pair (the cell that is open), not the
@@ -10082,8 +10255,15 @@ onMount(() => {
     // snapshot was taken from the data as it stood when the editor opened, which can still be
     // the pre-commit array; without this an equal-content refresh afterwards looked like a change.
     if (dataChanged && pendingWrite && editSnapshot) refreshEditSnapshot(fedData);
+    // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
+    // external swap): the record at the snapshot's index is the one we just wrote, so take it.
+    // Only when the length is unchanged — an echo cannot add or remove rows.
+    if (dataChanged && unstampedEcho && editSnapshot && (fedData || []).length === editSnapshot.length) refreshEditSnapshot(fedData);
     pendingViewChange = false;
-    if (dataChanged) pendingWrite = false;
+    if (dataChanged) {
+      pendingWrite = false;
+      unstampedEcho = false;
+    }
     // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
     // is still the one at its index. Cancel the edit when the data length changed or the record at
     // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
@@ -10136,10 +10316,14 @@ onMount(() => {
     //     the fed SOURCE data being empty, not a page count of zero: a filter that matches nothing
     //     leaves zero pages too, and a page set in the same update (which wins over the filter's
     //     page reset) must still be pulled back to the first page.
+    //   • A3: under `manual`, a total of zero before any non-zero total has been seen is the count
+    //     not having arrived yet (a saved page restored ahead of the first response): not clamped.
     const pc = totalUnknown ? -1 : table.getPageCount();
+    if (o.manualPagination && pc > 0) manualTotalSeen = true;
+    const totalPending = o.manualPagination && pc === 0 && !manualTotalSeen;
     const clientEmpty = !o.manualPagination && !(o.data && o.data.length);
     const lastPage = pc > 0 ? pc - 1 : 0;
-    if (pc >= 0 && !clientEmpty && pgState.pageIndex > lastPage) {
+    if (pc >= 0 && !clientEmpty && !totalPending && pgState.pageIndex > lastPage) {
       writePaginationSoon({
         pageIndex: lastPage,
         pageSize: pgState.pageSize

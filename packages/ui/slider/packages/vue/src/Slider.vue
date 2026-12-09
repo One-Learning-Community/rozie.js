@@ -14,13 +14,17 @@
         <span class="rozie-slider-mark-label">{{ mark.label }}</span>
       </slot>
     </div>
-  </div><div v-if="props.showValue && !props.range" class="rozie-slider-bubbles" aria-hidden="true">
+  </div>
+
+  
+  <div v-if="props.showValue && !props.range" class="rozie-slider-bubbles" aria-hidden="true">
     <div class="rozie-slider-bubble" :style="{ left: 'var(--rozie-slider-fill-end)' }">
       <slot name="bubble" :value="singleValue()">
         <span class="rozie-slider-bubble-text">{{ display(singleValue()) }}</span>
       </slot>
     </div>
-  </div><div v-if="props.showValue && props.range" class="rozie-slider-bubbles" aria-hidden="true">
+  </div>
+  <div v-if="props.showValue && props.range" class="rozie-slider-bubbles" aria-hidden="true">
     <div class="rozie-slider-bubble" :style="{ left: 'var(--rozie-slider-fill-start)' }">
       <slot name="bubble" :value="rangePair()[0]">
         <span class="rozie-slider-bubble-text">{{ display(rangePair()[0]) }}</span>
@@ -31,7 +35,15 @@
         <span class="rozie-slider-bubble-text">{{ display(rangePair()[1]) }}</span>
       </slot>
     </div>
-  </div><input v-if="!props.range" ref="inputElRef" class="rozie-slider-input" type="range" :min="props.min" :max="props.max" :step="props.step" :value="singleValue()" :disabled="!!props.disabled" :aria-label="(props.ariaLabel) ?? undefined" :aria-orientation="props.orientation === 'vertical' ? 'vertical' : 'horizontal'" :aria-valuetext="(props.formatValue !== null ? display(singleValue()) : undefined) ?? undefined" @input="onInputSingle($event)" @keydown="onKeyDownSingle($event)" /><input v-if="props.range" ref="inputElRef" class="rozie-slider-input rozie-slider-input--lo" type="range" :min="props.min" :max="props.max" :step="props.step" :value="rangePair()[0]" :disabled="!!props.disabled" :aria-label="(props.ariaLabel) ?? undefined" :aria-orientation="props.orientation === 'vertical' ? 'vertical' : 'horizontal'" :aria-valuetext="(props.formatValue !== null ? display(rangePair()[0]) : undefined) ?? undefined" @input="onInputLo($event)" @keydown="onKeyDownRange('lo', $event)" /><input v-if="props.range" class="rozie-slider-input rozie-slider-input--hi" type="range" :min="props.min" :max="props.max" :step="props.step" :value="rangePair()[1]" :disabled="!!props.disabled" :aria-label="(props.ariaLabel) ?? undefined" :aria-orientation="props.orientation === 'vertical' ? 'vertical' : 'horizontal'" :aria-valuetext="(props.formatValue !== null ? display(rangePair()[1]) : undefined) ?? undefined" @input="onInputHi($event)" @keydown="onKeyDownRange('hi', $event)" /></div>
+  </div>
+
+  
+  <input v-if="!props.range" ref="inputElRef" class="rozie-slider-input" type="range" :min="props.min" :max="props.max" :step="props.step" :value="singleValue()" :disabled="!!props.disabled" :aria-label="(props.ariaLabel) ?? undefined" :aria-orientation="props.orientation === 'vertical' ? 'vertical' : 'horizontal'" :aria-valuetext="(props.formatValue !== null ? display(singleValue()) : undefined) ?? undefined" @input="onInputSingle($event)" @keydown="onKeyDownSingle($event)" />
+
+  
+  <input v-if="props.range" ref="inputElRef" class="rozie-slider-input rozie-slider-input--lo" type="range" :min="props.min" :max="props.max" :step="props.step" :value="rangePair()[0]" :disabled="!!props.disabled" :aria-label="(props.ariaLabel) ?? undefined" :aria-orientation="props.orientation === 'vertical' ? 'vertical' : 'horizontal'" :aria-valuetext="(props.formatValue !== null ? display(rangePair()[0]) : undefined) ?? undefined" @input="onInputLo($event)" @keydown="onKeyDownRange('lo', $event)" />
+  <input v-if="props.range" class="rozie-slider-input rozie-slider-input--hi" type="range" :min="props.min" :max="props.max" :step="props.step" :value="rangePair()[1]" :disabled="!!props.disabled" :aria-label="(props.ariaLabel) ?? undefined" :aria-orientation="props.orientation === 'vertical' ? 'vertical' : 'horizontal'" :aria-valuetext="(props.formatValue !== null ? display(rangePair()[1]) : undefined) ?? undefined" @input="onInputHi($event)" @keydown="onKeyDownRange('hi', $event)" />
+</div>
 
 </template>
 

@@ -17,7 +17,8 @@ interface AsideCtx {}
     <ng-container *ngTemplateOutlet="(asideTpl ?? __rozieFillMap()['aside'] ?? templates()?.['aside'])" />
     }
       </aside>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

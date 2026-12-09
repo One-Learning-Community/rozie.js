@@ -10,7 +10,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
       <span class="count">count: {{ rozieDisplay(state().count) }}</span>
       @if (cloned()) {
     <span class="cloned">cloned</span>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

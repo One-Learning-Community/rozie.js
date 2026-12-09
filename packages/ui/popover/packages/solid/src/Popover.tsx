@@ -746,8 +746,11 @@ export default function Popover(_props: PopoverProps): JSX.Element {
 
       
       {<Show when={(open() || local.keepMounted) && !local.disabled}><div class={"rozie-popover-floating" + " " + rozieClass({ 'rozie-popover-floating--static': local.disablePositioning, 'rozie-popover-floating--bare': local.bare, 'rozie-popover-floating--hidden': !open() })} ref={(el) => { floatingElRef = el as HTMLElement; }} id={rozieAttr(panelId())} role={rozieAttr(floatingRole())} aria-modal={(floatingRole() === 'dialog' ? 'true' : null) ?? undefined} data-rozie-s-c6cf02ea="">
-        {<Show when={local.arrow}><div class={"rozie-popover-arrow"} ref={(el) => { arrowElRef = el as HTMLElement; }} data-rozie-s-c6cf02ea="" /></Show>}{resolved()}
-      </div></Show>}</div>
+        {<Show when={local.arrow}><div class={"rozie-popover-arrow"} ref={(el) => { arrowElRef = el as HTMLElement; }} data-rozie-s-c6cf02ea="" /></Show>}
+        {resolved()}
+      </div></Show>}
+
+    </div>
     </>
   );
 }

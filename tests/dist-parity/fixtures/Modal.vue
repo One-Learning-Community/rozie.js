@@ -7,14 +7,18 @@
         <h2>{{ props.title }}</h2>
       </slot>
       <button class="close-btn" aria-label="Close" @click="close">×</button>
-    </header><div class="modal-body">
+    </header>
+
+    <div class="modal-body">
       <slot :close="close"></slot>
     </div>
 
     <footer v-if="$slots.footer">
       <slot name="footer" :close="close"></slot>
-    </footer></div>
+    </footer>
+  </div>
 </div>
+
 </template>
 
 <script setup lang="ts">

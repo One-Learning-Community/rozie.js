@@ -17,7 +17,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
         </li>
     }
       </ul>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

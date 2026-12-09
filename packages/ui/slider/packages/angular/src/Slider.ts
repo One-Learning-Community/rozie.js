@@ -41,7 +41,10 @@ interface BubbleCtx {
         </div>
     }
       </div>
-    }@if (showValue() && !range()) {
+    }
+
+      
+      @if (showValue() && !range()) {
     <div class="rozie-slider-bubbles" aria-hidden="true">
         <div class="rozie-slider-bubble" [style]="{ left: 'var(--rozie-slider-fill-end)' }">
           @if ((bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble'])) {
@@ -51,7 +54,8 @@ interface BubbleCtx {
           }
         </div>
       </div>
-    }@if (showValue() && range()) {
+    }
+      @if (showValue() && range()) {
     <div class="rozie-slider-bubbles" aria-hidden="true">
         <div class="rozie-slider-bubble" [style]="{ left: 'var(--rozie-slider-fill-start)' }">
           @if ((bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble'])) {
@@ -68,13 +72,21 @@ interface BubbleCtx {
           }
         </div>
       </div>
-    }@if (!range()) {
+    }
+
+      
+      @if (!range()) {
     <input #inputEl class="rozie-slider-input" type="range" [min]="min()" [max]="max()" [step]="step()" [value]="singleValue()" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-orientation]="rozieAttr(orientation() === 'vertical' ? 'vertical' : 'horizontal')" [attr.aria-valuetext]="rozieAttr(formatValue() !== null ? display(singleValue()) : null)" (input)="onInputSingle($event)" (keydown)="onKeyDownSingle($event)" />
-    }@if (range()) {
+    }
+
+      
+      @if (range()) {
     <input #inputEl class="rozie-slider-input rozie-slider-input--lo" type="range" [min]="min()" [max]="max()" [step]="step()" [value]="rangePair()[0]" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-orientation]="rozieAttr(orientation() === 'vertical' ? 'vertical' : 'horizontal')" [attr.aria-valuetext]="rozieAttr(formatValue() !== null ? display(rangePair()[0]) : null)" (input)="onInputLo($event)" (keydown)="onKeyDownRange('lo', $event)" />
-    }@if (range()) {
+    }
+      @if (range()) {
     <input class="rozie-slider-input rozie-slider-input--hi" type="range" [min]="min()" [max]="max()" [step]="step()" [value]="rangePair()[1]" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-orientation]="rozieAttr(orientation() === 'vertical' ? 'vertical' : 'horizontal')" [attr.aria-valuetext]="rozieAttr(formatValue() !== null ? display(rangePair()[1]) : null)" (input)="onInputHi($event)" (keydown)="onKeyDownRange('hi', $event)" />
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`
