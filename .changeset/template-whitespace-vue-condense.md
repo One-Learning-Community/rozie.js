@@ -1,5 +1,5 @@
 ---
-"@rozie/core": patch
+"@rozie/core": minor
 ---
 
 Template whitespace now renders the same on all six targets, following Vue's `condense` rules:

@@ -1045,8 +1045,10 @@ function runSelfTest() {
     }
   }
 
-  // 5. Fixed-group control: naming @rozie/cli must cover all 11 fixed-group
-  //    members, @rozie/core included.
+  // 5. Fixed-group control: naming @rozie/cli must cover every member of its
+  //    fixed group (the compiler toolchain), @rozie/core included. The runtimes
+  //    are NOT in that group: they version on their own, so a toolchain minor
+  //    does not push every leaf's `@rozie/runtime-*` range out of date.
   {
     const group = histCtx.fixed.find((g) => g.includes('@rozie/cli'));
     const expanded = expandThroughFixedGroups(new Set(['@rozie/cli']), histCtx.fixed);
