@@ -7,7 +7,7 @@
 "@rozie-ui/data-table-lit": patch
 ---
 
-Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, type, CSS class or default appearance changed.
+Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, type or CSS class was added, removed or renamed. Some behaviour that an app could have relied on changed, and the template whitespace fix moves a few spaces in rendered text; both are listed under Changed.
 
 ### Fixed
 
@@ -37,6 +37,7 @@ Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, 
 - Typing into a number column keeps `-`, `.`, `+` and `e`: `-5` then Enter commits -5, `.5` commits 0.5, and `-` then Enter leaves the cell unchanged instead of clearing it. `-5` and `1e3` work on Lit, Angular and Solid as on the other targets.
 - Clicking away from a drop-in or custom editor commits it (or cancels it if the value is invalid), so `EditorCheckbox` no longer leaves the keyboard stuck. After a click-away commit, focus stays on what you clicked when that is outside the grid body.
 - Clicks inside an open editor no longer restart the edit, so a row edit keeps what you typed.
+- Keys typed while a type-to-edit editor is still opening are no longer lost. A fast typist or a barcode scanner sending `99` and Enter commits 99, and Tab or Escape sent in that moment commits and moves on, or cancels, with all the text typed. Before, the keys after the first went nowhere (`99` committed 9, or the editor stayed open), and on React the second key reopened the editor with only that key.
 - An editor opened on a cell right after the previous one closed (Escape, then F2) stays open. On a slow device, the focus return from the closed editor could pull focus out of the new one, which then cancelled it.
 - A drop-in whose commit is rejected keeps focus. In `interactionMode="table"`, Tab from a drop-in commits into its own cell.
 - On Lit, a click inside an open drop-in editor no longer fires `row-activate`.
@@ -52,7 +53,7 @@ Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, 
 - On React, a drag-select over an existing range starts a new range. Only the primary mouse button starts a drag, and a cancelled pointer ends it without writing.
 - An empty cell, and a range ending in an empty column, round-trip through copy and paste.
 - `cut()` does nothing outside grid mode.
-- A paste or fill of something that is not a number into a number column (text such as `1,5`, or a boolean, date or object from a fill) leaves the cell unchanged and is announced as invalid. Before, the cell was cleared.
+- A paste or fill of something that is not a number into a number column (text such as `1,5`, or a boolean, date, object, `NaN` or `Infinity` from a fill) leaves the cell unchanged and is announced as invalid. Before, the cell was cleared.
 - A shift+arrow range at the grid edge no longer leaves a stale range that Delete or Cut then used.
 - A paste cut off at the table edge announces the full count ("2 of 3 cells pasted") and does not count the cells past the edge as invalid.
 - Paste and fill validators see the row's other pasted values.
@@ -62,7 +63,7 @@ Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, 
 - React no longer logs a false "no bounded height" warning on a bounded virtual table, and a virtual table with no bounded height gets the warning on all six targets. A table with a fixed height taller than its rows does not warn.
 - Opening a detail panel in a virtual table no longer makes the scroll position jump.
 - Tree rows are indented once per level.
-- The filter announcement says "1 result" instead of "1 results".
+- The filter announcement says "1 result" instead of "1 results", and a paste or fill that changed nothing says "1 cell was invalid or read-only" instead of "1 cells were".
 
 **Packaging, docs and samples**
 
@@ -75,7 +76,6 @@ Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, 
 - The README's counts of props, events, handle methods, slots and theme tokens are generated from the source.
 - The Vue web-types and the Lit custom-elements manifest list each slot once, name the per-column slot families, and keep the case of named prop types.
 - The docs list five built-in editors, say that `aria-colcount` and `aria-colindex` are emitted, count 20 theme tokens, document the editor, filter and group-bar slot params and the `getActiveCell` shape, and say what copy, cut and paste do without the Clipboard API.
-- Whitespace between text or an interpolation and an element on the next line now renders as one space on every target, as on Vue (for example the group-bar token label and its remove button).
 
 ### Changed
 
@@ -96,3 +96,8 @@ Behaviour that an app could have relied on:
 - A validator that returns `true` or nothing (`undefined`/`null`) accepts; any other value rejects.
 - `FilterText` and `FilterNumberRange` apply only when the value changed, so focusing and leaving them no longer fires `column-search-change` or returns the table to page 1. `FilterNumberRange` keeps the other bound when one side changes.
 - The Angular package no longer lists `@angular/forms` as a peer dependency.
+- Template whitespace follows Vue's rules on every target, which moves a few spaces in rendered text:
+  - React, Solid, Svelte and Lit put a space between a group-bar token's label and its remove button.
+  - On Angular, the page status ("Page 1 of 3") no longer has a space at each end, and a group-bar token label no longer starts with a space.
+  - On Svelte, the ` - ` between the two `FilterNumberRange` inputs keeps its spaces.
+  - On Lit, the stray spaces between inline buttons and spans are gone.
