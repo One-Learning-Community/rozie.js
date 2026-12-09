@@ -1,5 +1,11 @@
 # @rozie-ui/embla-solid
 
+## 0.1.19
+
+### Patch Changes
+
+- 79a1c7a: Regenerated with the compiler's whitespace fixes. The generated source keeps a line break after an `r-if` element, which the framework drops when it renders, so the rendered output is unchanged. No API change.
+
 ## 0.1.18
 
 ### Patch Changes
