@@ -152,9 +152,7 @@ interface GroupHeadingCtx {
     <div [attr.id]="rozieAttr(optionId(row.index))" class="rozie-select-option" [ngClass]="{ 'is-active': activeIndex() === row.index, 'is-selected': row.selected, 'is-disabled': disabledOf(row.opt) }" role="option" [attr.aria-selected]="!!row.selected" [attr.aria-disabled]="!!disabledOf(row.opt)" (click)="select(row.opt)" (mousemove)="onOptionPointerMove(row.index)">
               @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }, option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }" />
-    } @else {
-                {{ rozieDisplay(labelOf(row.opt)) }}
-              }
+    } @else {{{ rozieDisplay(labelOf(row.opt)) }}}
             </div>
     }
 
@@ -179,9 +177,7 @@ interface GroupHeadingCtx {
     <div [attr.id]="rozieAttr(optionId(row.index))" class="rozie-select-option" [ngClass]="{ 'is-active': activeIndex() === row.index, 'is-selected': row.selected, 'is-disabled': disabledOf(row.opt) }" role="option" [attr.aria-selected]="!!row.selected" [attr.aria-disabled]="!!disabledOf(row.opt)" (click)="select(row.opt)" (mousemove)="onOptionPointerMove(row.index)">
                 @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }, option: row.opt, index: row.index, active: activeIndex() === row.index, selected: row.selected, disabled: disabledOf(row.opt) }" />
-    } @else {
-                  {{ rozieDisplay(labelOf(row.opt)) }}
-                }
+    } @else {{{ rozieDisplay(labelOf(row.opt)) }}}
               </div>
     }
             </div>
@@ -201,9 +197,7 @@ interface GroupHeadingCtx {
     <div [attr.id]="rozieAttr(optionId(wr.vi.index))" [attr.data-index]="rozieAttr(wr.vi.index)" class="rozie-select-option" [ngClass]="{ 'is-active': activeIndex() === wr.vi.index, 'is-selected': isSelected(rowOption(wr)), 'is-disabled': disabledOf(rowOption(wr)) }" role="option" [attr.aria-selected]="!!isSelected(rowOption(wr))" [attr.aria-disabled]="!!disabledOf(rowOption(wr))" (click)="select(rowOption(wr))" (mousemove)="onOptionPointerMove(wr.vi.index)">
               @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: rowOption(wr), index: wr.vi.index, active: activeIndex() === wr.vi.index, selected: isSelected(rowOption(wr)), disabled: disabledOf(rowOption(wr)) }, option: rowOption(wr), index: wr.vi.index, active: activeIndex() === wr.vi.index, selected: isSelected(rowOption(wr)), disabled: disabledOf(rowOption(wr)) }" />
-    } @else {
-                {{ rozieDisplay(labelOf(rowOption(wr))) }}
-              }
+    } @else {{{ rozieDisplay(labelOf(rowOption(wr))) }}}
             </div>
     }
 

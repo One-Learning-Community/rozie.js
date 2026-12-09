@@ -904,9 +904,7 @@ interface EditorCtx {
     } @else {
     <div class="rdt-pagination" role="group" [attr.aria-label]="rozieAttr(labelsFor().pagination)">
       <button type="button" class="rdt-page-btn rdt-page-prev" [disabled]="!canPrevPage()" (click)="onPrevPage()">{{ rozieDisplay(labelsFor().prev) }}</button>
-      <span class="rdt-page-status" aria-live="polite">
-        {{ rozieDisplay(labelsFor().pageStatus(pageIndex() + 1, displayPageCount())) }}
-      </span>
+      <span class="rdt-page-status" aria-live="polite">{{ rozieDisplay(labelsFor().pageStatus(pageIndex() + 1, displayPageCount())) }}</span>
       <button type="button" class="rdt-page-btn rdt-page-next" [disabled]="!canNextPage()" (click)="onNextPage()">{{ rozieDisplay(labelsFor().next) }}</button>
       <select class="rdt-page-size" [attr.aria-label]="rozieAttr(labelsFor().rowsPerPage)" [value]="pageSize()" (change)="onPageSizeChange($event)">
         
