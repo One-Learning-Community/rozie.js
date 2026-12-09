@@ -295,8 +295,9 @@ describe('no leaf inlines a peer that has a known code marker (floating-ui, virt
 // (h) Every package a leaf's built JS imports is declared (fix round 1, Batch D). A bare
 //     specifier in dist must be the leaf itself, a node builtin, or a `dependencies` /
 //     `peerDependencies` entry. Otherwise a consumer installs the leaf and the import fails
-//     unless some OTHER package happened to declare it (data-table-angular's `@angular/forms`
-//     peer was the only thing installing it for popover-angular).
+//     unless some OTHER package happened to declare it. data-table-angular keeps its
+//     `@angular/forms` peer for exactly that reason: its popover-angular range still admits
+//     releases up to 0.4.0, which import `@angular/forms` without declaring it.
 // ---------------------------------------------------------------------------
 
 // `import … from 'x'` / `export … from 'x'`, `import 'x'`, `import('x')`, `require('x')`.
@@ -327,6 +328,12 @@ describe('every package a leaf imports is declared', () => {
   it('the specifier scan sees static, dynamic and side-effect imports', () => {
     const text = `import{a}from"@angular/forms";import "lit/x.js";const m=import('@scope/p/sub');export*from'./y';`;
     expect([...importedPackages(text)].sort()).toEqual(['@angular/forms', '@scope/p', 'lit']);
+  });
+
+  it('data-table-angular declares @angular/forms for the popover-angular releases that import it undeclared', () => {
+    const dt = leaves.find((l) => l.fam === 'data-table' && l.target === 'angular');
+    expect(dt).toBeDefined();
+    expect((dt!.pkg.peerDependencies || {})['@angular/forms']).toBe('^19 || ^20 || ^21');
   });
 
   it.each(built)('$fam/$target declares what its dist imports', ({ dir, pkg }) => {

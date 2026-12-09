@@ -48,6 +48,7 @@
   "peerDependencies": {
     "@angular/core": "^19 || ^20 || ^21",
     "@angular/common": "^19 || ^20 || ^21",
+    "@angular/forms": "^19 || ^20 || ^21",
     "@tanstack/table-core": "^9.3",
     "@tanstack/virtual-core": "^3",
     "@rozie-ui/popover-angular": "^0.1 || ^0.2 || ^0.3 || ^0.4"
@@ -57,6 +58,9 @@
       "optional": false
     },
     "@angular/common": {
+      "optional": false
+    },
+    "@angular/forms": {
       "optional": false
     },
     "@tanstack/table-core": {
