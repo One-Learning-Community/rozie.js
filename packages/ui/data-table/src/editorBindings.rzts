@@ -1,9 +1,162 @@
 import { toIsoDateString } from './helpers/dateValue'
+import { firstFocusableDeep } from './helpers/indexMath'
+import { selectShownValue } from './helpers/selectOption'
 const inRowEdit = () => $data.editingRowIndex != null
+
+// ── Host ↔ editor channel (C-02, G-02, G-06, G-09, G-10, G-11, G-13; spec "Calls" §1) ─────────
+// A private channel between the host and the editors in the #editor slot. The shipped drop-ins
+// commit on blur, so the host's lever is focus: on a click-away and on commitEditing() it blurs
+// the focused element inside the open editor cell. One frame later, if that same editor is still
+// open, nothing committed it — a consumer-written #editor that does not commit on blur — and the
+// host cancels it (the typed text is discarded, the keymap works again). A full-row edit commits
+// the row instead, as a click-away from a built-in row editor does. An editor showing a
+// validation error (G-09) is not cancelled: focus goes back into it.
+
+// IME guard (C-17 / B-09c): a keydown that is part of a composition (the Enter that confirms a
+// candidate, an arrow that moves through candidates) belongs to the IME, not to the grid.
+// React hands handlers its synthetic event, which has no isComposing: read the native one.
+const isComposingKey = (e) => !!e && (e.isComposing === true || (!!e.nativeEvent && e.nativeEvent.isComposing === true) || e.keyCode === 229)
+
+// The grid cell `el` sits in, when that cell belongs to THIS table and is part of the open editor
+// (the single editing cell, or an editable cell of the row in full-row edit). Null otherwise.
+const openEditorCellOf = (el) => {
+  if (!gridRoot || !el || !el.closest) return null
+  const cell = el.closest('[data-grid-cell]')
+  if (!cell || !gridRoot.contains(cell) || cell.closest('.rozie-data-table') !== gridRoot) return null
+  const rowAttr = cell.getAttribute('data-row')
+  const colAttr = cell.getAttribute('data-col-index')
+  if (rowAttr == null || colAttr == null || rowAttr === '__header') return null
+  const row = parseInt(rowAttr, 10)
+  const col = parseInt(colAttr, 10)
+  if (!Number.isFinite(row) || !Number.isFinite(col)) return null
+  return isEditing(row, col) ? cell : null
+}
+
+// Did this pointer event land inside the open editor? Walks the composed path, so on Lit a click
+// inside a drop-in's own shadow root still resolves to the cell that holds it (G-06, G-11).
+const eventInOpenEditor = (e) => {
+  if (!e || !gridRoot) return false
+  if ($data.editingRow < 0 && $data.editingRowIndex == null) return false
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : null
+  if (path && path.length) {
+    for (let i = 0; i < path.length; i++) {
+      const n = path[i]
+      if (n === gridRoot) return false
+      if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) {
+        if (n.closest && n.closest('.rozie-data-table') !== gridRoot) continue
+        return !!openEditorCellOf(n)
+      }
+    }
+    return false
+  }
+  return !!openEditorCellOf(e.target)
+}
+
+// OD-2: does a pointer event land on a cell of THIS grid (not a nested table's)?
+const eventOnGridCell = (e) => {
+  if (!e || !gridRoot) return false
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : null
+  const nodes = path && path.length ? path : []
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i]
+    if (n === gridRoot) return false
+    if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) return !n.closest || n.closest('.rozie-data-table') === gridRoot
+  }
+  const t = e.target
+  const cell = t && t.closest ? t.closest('[data-grid-cell]') : null
+  return !!cell && cell.closest('.rozie-data-table') === gridRoot
+}
+
+// The focused element inside the open editor (through open shadow roots), or null.
+const focusedInOpenEditor = () => {
+  const root = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode() : null
+  const ae = root && root.activeElement ? root.activeElement : null
+  if (!ae || !openEditorCellOf(ae)) return null
+  let deep = ae
+  while (deep && deep.shadowRoot && deep.shadowRoot.activeElement) deep = deep.shadowRoot.activeElement
+  return deep
+}
+
+// Full-row edit: is focus on any cell of the editing row (a non-editable cell included)?
+const focusInEditingRow = () => {
+  if (!inRowEdit() || !gridRoot) return false
+  const root = gridRoot.getRootNode ? gridRoot.getRootNode() : null
+  const ae = root && root.activeElement ? root.activeElement : null
+  const cell = ae && ae.closest ? ae.closest('[data-grid-cell]') : null
+  return !!cell && gridRoot.contains(cell) && cell.getAttribute('data-row') === String($data.editingRowIndex)
+}
+
+// G-09: give a rejected editor its focus back — the first focusable inside the editor cell,
+// through a drop-in's own shadow root.
+const refocusOpenEditor = () => {
+  const cell = resolveEditFocusCellEl($data.editingRow, $data.editingCol)
+  const el = firstFocusableDeep(cell)
+  if (el && el.focus) el.focus()
+}
+
+// One frame after a click-away / flush: still the same editor session → nothing committed it.
+const scheduleEditorCheck = () => {
+  const session = editSession
+  if (editorCheckSession === session) return
+  editorCheckSession = session
+  const check = () => {
+    if (editorCheckSession === session) editorCheckSession = -1
+    if (editSession !== session) return
+    // Focus came back into the editor (or, in a row edit, stayed in the editing row): not a
+    // click-away after all.
+    if (focusedInOpenEditor() || focusInEditingRow()) return
+    if (inRowEdit()) { commitRow(); return }
+    if (editRejectedSession === session) { refocusOpenEditor(); return }
+    // OD-2: a single-cell custom editor is cancelled only when the user pressed another cell of
+    // this grid. Focus moving elsewhere — the editor's own portaled popup, a control outside the
+    // grid — leaves it open; it still owns its commit.
+    // commitEditing() (verbFlushSession) cancels too, and returns focus to the cell.
+    const byVerb = verbFlushSession === session
+    if (cellPressSession !== session && !byVerb) return
+    cancelEdit(!byVerb)
+  }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check)
+  else setTimeout(check, 16)
+}
+
+// flushOpenEditor(reason): blur the focused element inside the open editor so a drop-in commits
+// (its blur-commit is the drop-in contract), then check one frame later. Only for the #editor slot
+// path: a built-in editor commits through its own blur handler (onEditorBlur) when focus moves,
+// and blurring it here would hand that handler a null relatedTarget it treats as "not a
+// click-away". reason: 'click-away' (a pointer press outside the open editor) or 'verb'
+// (commitEditing()).
+const flushOpenEditor = (reason) => {
+  if ($data.editingRow < 0 && $data.editingRowIndex == null) return
+  const focused = focusedInOpenEditor()
+  const builtin = !!(focused && focused.hasAttribute && focused.hasAttribute('data-builtin-editor'))
+  if (!inRowEdit() && editorTypeOf(editingColumnId()) !== 'custom') return
+  // commitEditing() keeps the focus return: a press outside whose mousedown was cancelled (the
+  // button that called the verb) left outsidePointerDown set, and the drop-in's blur-commit would
+  // otherwise skip the focus return and leave focus on <body>.
+  if (reason === 'verb') { outsidePointerDown = false; verbFlushSession = editSession }
+  if (focused && !builtin && focused.blur) focused.blur()
+  if (reason === 'verb' && inRowEdit()) return
+  scheduleEditorCheck()
+}
+
+// @focusout on the #editor slot wrapper (template-bound, so fresh on React): focus left the
+// drop-in. A move within the editor cell, an unmount / recycle blur and a window blur (null
+// relatedTarget with no pointer press outside the grid) are not a click-away.
+const onEditorDropinFocusOut = (e) => {
+  if (!e || editTransition || dropinTabFlush) return
+  if ($data.editingRow < 0 && $data.editingRowIndex == null) return
+  const next = e.relatedTarget
+  if (next == null) { if (!outsidePointerDown) return }
+  else if (openEditorCellOf(next)) return
+  scheduleEditorCheck()
+}
 const editorValueFor = (colId) => (inRowEdit() ? ($data.rowDraft ? $data.rowDraft[colId] : null) : $data.draftValue)
 // Built-in 'date' editor: the native <input type="date"> only renders ISO YYYY-MM-DD, so coerce the
 // draft (a Date, ISO datetime, epoch number...) the same way the EditorDate drop-in does.
 const editorDateValueFor = (colId) => toIsoDateString(editorValueFor(colId))
+// G-12: a built-in select shows the option its draft matches, else the first option — the one
+// the browser displays anyway — so the bound value and the committed value agree.
+const selectEditorValueFor = (colId) => selectShownValue(editorOptionsOf(colId), editorValueFor(colId))
 const editorCheckedFor = (colId) => !!(inRowEdit() ? ($data.rowDraft ? $data.rowDraft[colId] : null) : $data.draftValue)
 
 // #editor custom-slot callbacks (req-2/6): the consumer's slot calls commit(value)/cancel().
@@ -13,6 +166,9 @@ const editorCheckedFor = (colId) => !!(inRowEdit() ? ($data.rowDraft ? $data.row
 // row-mode commit targets the right draft key.
 const editorCommitFor = (colId) => (value, options) => {
   if (inRowEdit()) { setRowDraft(colId, value); return }
+  // C-19: a late commit from an editor of ANOTHER column (a drop-in's unmount-blur arriving after
+  // the edit moved on) must not be written into the editor that is open now.
+  if ($data.editingRow >= 0 && editingColumnId() != null && editingColumnId() !== colId) return
   // Range fill: an explicit `commit(v, { toRange: true })`, or any commit made during a
   // Ctrl/Cmd+Enter keypress (rangeCommitIntent), writes v to every selected cell in this column.
   const wantsRange = (options != null && options.toRange === true) || rangeCommitIntent
@@ -31,11 +187,15 @@ const editorCommitFor = (colId) => (value, options) => {
     if (commitEdit(value, true)) dropinTabFlush.committed = true
     return
   }
-  commitEdit(value)
+  // G-02: a drop-in committing because the user pressed outside the grid (its blur-commit) leaves
+  // focus where the user put it — but only while it is really there. A custom editor that commits
+  // from its own body-portaled popup was also "pressed outside", and once that popup is removed
+  // focus falls to <body>: 'ifLost' returns it to the cell then (focusCellWhenReady).
+  commitEdit(value, outsidePointerDown ? 'ifLost' : false)
 }
 const editorCancelFor = () => () => {
   if (inRowEdit()) { cancelRow(); return }
-  cancelEdit()
+  cancelEdit(outsidePointerDown ? 'ifLost' : false)
 }
 
 // Editor input handlers (the global-filter `evt.target.value` idiom — an untyped param
@@ -91,18 +251,34 @@ const rowEditTab = (target, backward) => {
   focusRowEditorAt(rowIndex, cols[nextPos])
 }
 
+// OD-1 (row edit): Enter pressed IN a built-in select still showing the first option over a value
+// that is not among its options chooses that option — stage it as the select's draft before the
+// row commits. An untouched select elsewhere in the row keeps its stored value.
+const stageShownSelectOption = (target) => {
+  if (!target || target.tagName !== 'SELECT' || !target.closest) return
+  const cell = target.closest('[data-grid-cell]')
+  const colIndex = cell ? parseInt(cell.getAttribute('data-col-index'), 10) : NaN
+  if (!Number.isFinite(colIndex) || $data.editingRowIndex == null) return
+  const ec = editableColumnsForRow($data.editingRowIndex).find((c) => c.colIndex === colIndex)
+  if (!ec || editorTypeOf(ec.colId) !== 'select') return
+  const opts = editorOptionsOf(ec.colId)
+  const current = (rowDraftSync || {})[ec.colId]
+  if (opts.length === 0 || matchOption(opts, current)) return
+  setRowDraft(ec.colId, selectCommitValue(opts, current))
+}
+
 // onEditorKeyDown: the editor-LOCAL keymap (req-3). Enter → commit + stay (focus returns
 // to the cell); Tab → commit + advance to the next editable cell; Escape → cancel +
 // revert. preventDefault on handled keys so the grid keymap / native Tab don't double-act.
 const onEditorKeyDown = (e) => {
-  if (!e) return
+  if (!e || isComposingKey(e)) return
   const key = e.key
   // Full-row mode (req-6): Enter from ANY cell editor commits the WHOLE row at once (ONE
   // model write + ONE row-edit-commit); Escape reverts the whole row. Tab moves between the
   // row's editors NATIVELY (no commit-per-cell) — let the browser advance focus, so we don't
   // preventDefault it here.
   if (inRowEdit()) {
-    if (key === 'Enter') { e.preventDefault(); commitRow() }
+    if (key === 'Enter') { e.preventDefault(); stageShownSelectOption(e.target); commitRow() }
     else if (key === 'Escape') { e.preventDefault(); cancelRow() }
     // B21: CONTAIN Tab within the editing row. Native Tab escapes the row at its first/last
     // editor (leaving editingRowIndex set so onGridKeyDown stays frozen → keyboard trap). Take
@@ -119,7 +295,9 @@ const onEditorKeyDown = (e) => {
     commitEditToRange(undefined)
   } else if (key === 'Enter') {
     e.preventDefault()
-    commitEdit(undefined)
+    // OD-1: Enter is the explicit choice that writes a select's first option over an untouched
+    // value that is not among its options.
+    commitEdit(undefined, false, true)
   } else if (key === 'Tab') {
     e.preventDefault()
     // Resolve the advance target from the EDITING pair (the cell that is open), not the
@@ -214,13 +392,19 @@ const onEditorKeyDown = (e) => {
 // cell, as usual. Reads NO reactive state: it is a mount-time closure (stale on React).
 const onEditorDropinKeyDownCapture = (e) => {
   if (!e) return
+  // A key pressed inside the grid means the user is working in it again: an earlier press outside
+  // whose mousedown was cancelled (a toolbar button that keeps focus) is no longer a click-away.
+  // Left set, the next drop-in commit (Enter) skipped its focus return and focus fell to <body>.
+  // Capture phase on gridRoot, so this runs before any editor handles the key.
+  outsidePointerDown = false
+  if (isComposingKey(e)) return
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
     rangeCommitIntent = true
     setTimeout(() => { rangeCommitIntent = false }, 0)
   }
 }
 const onEditorDropinKeyDown = (e) => {
-  if (!e) return
+  if (!e || isComposingKey(e)) return
   rangeCommitIntent = false
   const key = e.key
   if (inRowEdit()) {
@@ -234,22 +418,36 @@ const onEditorDropinKeyDown = (e) => {
   const fromRow = $data.editingRow
   const fromCol = $data.editingCol
   const target = e.shiftKey ? prevEditableCell(fromRow, fromCol) : nextEditableCell(fromRow, fromCol)
+  // C-14: address the advance target by RECORD, as the built-in Tab path does — the commit below
+  // can re-sort or re-filter the rows, so the target's index is resolved again afterwards.
+  const targetRowId = target ? rowIdInModel(target.row) : null
   const el = e.target
   // Move focus to the drop-in's OWN cell rather than calling blur(): that still fires the
   // drop-in's blur-commit, but keeps focus inside the grid instead of dropping it to <body>.
   const ownCell = el && el.closest ? el.closest('[data-grid-cell]') : null
   const flush = { called: false, committed: false }
   dropinTabFlush = flush
-  if (ownCell && ownCell.focus) ownCell.focus()
+  // G-10: a table-mode cell has no tabindex, so focusing it did nothing — no blur, no flush, and
+  // the drop-in's later unmount-blur committed the typed text into the NEXT column.
+  // focusCellItself makes the cell focusable for that moment.
+  if (ownCell) focusCellItself(ownCell)
   else if (el && el.blur) el.blur()
   dropinTabFlush = null
   if (!flush.called) { onEditorKeyDown(e); return }
-  // A validation failure keeps the editor open: give the drop-in its focus back.
-  if (!flush.committed) { if (el && el.focus) el.focus(); return }
-  if (target) {
-    $data.activeRow = target.row
+  // A validation failure keeps the editor open: give the drop-in its focus back (G-09: through
+  // a Lit drop-in's own shadow root — focusing the host does nothing).
+  if (!flush.committed) {
+    const back = firstFocusableDeep(ownCell) || el
+    if (back && back.focus) back.focus()
+    return
+  }
+  const advanceRow = targetRowId != null ? modelIndexOfRowId(targetRowId) : -1
+  if (target && advanceRow >= 0) {
+    $data.activeRow = advanceRow
     $data.activeColIndex = target.col
-    beginEdit(target.row, target.col, null)
+    beginEdit(advanceRow, target.col, null)
+  } else if (target) {
+    // The target record left the view: nothing to advance into.
   } else {
     // B5 twin: no editable cell in the Tab direction — keep focus INSIDE the grid.
     focusCellWhenReady(fromRow, fromCol)
@@ -287,6 +485,13 @@ const onEditorBlur = (e) => {
     // unit. commitRow clears editingRowIndex, releasing onGridKeyDown's early-return so nav
     // resumes; a no-op row (nothing changed) takes commitRow's clean #5 no-write/no-emit path.
     if (rowNextRow != null && rowNextRow === String($data.editingRowIndex)) return
+    // C-12: a null relatedTarget is a click-away only after a pointer press outside the grid —
+    // a window or tab switch blurs the editor with a null relatedTarget too, and the row edit
+    // must survive it (the single-cell branch below has the same rule).
+    if (rowNext == null) {
+      if (!outsidePointerDown) return
+      outsidePointerDown = false
+    }
     commitRow()
     return
   }
@@ -344,7 +549,8 @@ const onEditorBlur = (e) => {
   }
   // Focus moving OUTSIDE the grid (a click into another widget) → commit (D-01 reject keeps
   // the editor open on an invalid value).
-  if (!(gridRoot && gridRoot.contains && gridRoot.contains(next))) { commitEdit(undefined); return }
+  // G-02: skipFocusReturn — the user put focus on a control outside the grid; do not pull it back.
+  if (!(gridRoot && gridRoot.contains && gridRoot.contains(next))) { commitEdit(undefined, true); return }
   // Focus stays INSIDE the grid. B1: distinguish a controlled keyboard transition (the
   // keyboard handler already committed) from a genuine click-away to ANOTHER grid cell
   // (which must commit + close so the grid is not wedged with an open editor).
@@ -389,8 +595,8 @@ const onEditorBlur = (e) => {
 // (openEditorAtAbs), then opens the editor (no-op on a non-editable cell). Collision-clean
 // (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
 const editCell = (rowIndex, colIndex) => {
-  const absLast = prePaginationRowCount() - 1
-  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, (absLast < 0 ? 0 : absLast))
+  // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+  const absRow = clampAbsRow(rowIndex)
   const maxCol = visibleColCount() - 1
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, (maxCol < 0 ? 0 : maxCol))
   // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
@@ -401,24 +607,29 @@ const editCell = (rowIndex, colIndex) => {
 // openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
 // that holds the ABSOLUTE row (pageOfAbsRow, shared with focusCell) and open the editor on its
 // page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
-// When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
+// When the row is on ANOTHER page, switch pages and park the request in pendingAbsTarget: the
 // switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
-// async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
-// consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
-// every target.
+// async setState, a server fetch under `manual`), and beginEdit/beginRowEdit index $data.rows —
+// so the request is opened by consumePendingAbsTarget() from the rowModelVer watch, which runs
+// with the FRESH page slice on every target.
 // Last call wins: a newer call supersedes a parked one. If one was parked, its page switch may
 // still be in flight (pageIndex() can still read the OLD page), so even a "same page" target
 // re-asserts its page via setPage and parks — otherwise the in-flight switch would land after
-// the editor opened and the page-relative editor would sit on the wrong page.
+// the editor opened and the page-relative editor would sit on the wrong page. Not under `manual`:
+// there a parked target waits for the server's rows, and re-asserting the current page fetches
+// nothing, so the same-page target opens at once.
 const openEditorAtAbs = (absRow, col, wholeRow) => {
-  const superseded = pendingEditOpen != null
-  pendingEditOpen = null
+  const superseded = pendingAbsTarget != null && $props.manual !== true
+  clearPendingAbsTarget()
   // A consumer edit intent supersedes any pending focusCell page-switch focus poll.
   focusIntentEpoch = focusIntentEpoch + 1
   if (rowsWindowed()) { openEditorAtLocal(absRow, col, wholeRow); return }
   const loc = pageOfAbsRow(absRow)
   if (!superseded && loc.page === pageIndex()) { openEditorAtLocal(loc.local, col, wholeRow); return }
-  pendingEditOpen = { page: loc.page, row: loc.local, col, wholeRow }
+  // Parked BEFORE setPage: on the synchronous-effect targets the page switch (and, under
+  // `manual`, the consumer's synchronous feed) can re-pull inside the setPage call.
+  pendingAbsTarget = { absRow, col, action: wholeRow ? 'editRow' : 'editCell' }
+  pendingAbsFed = table ? table.options.data : null
   setPage(loc.page)
 }
 
@@ -440,16 +651,27 @@ const openEditorAtLocal = (localRow, col, wholeRow) => {
   beginEdit(localRow, col, null)
 }
 
-// consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
-// page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
-// (keeps the request) while an intermediate re-pull still shows another page. A user/consumer
-// intent clears pendingEditOpen directly (see its declaration), so nothing to check here.
-const consumePendingEditOpen = () => {
-  const p = pendingEditOpen
+// consumePendingAbsTarget() — run from the rowModelVer watch (DataTable.rozie): once the target
+// page's rows have been pulled, land the parked focusCell / editCell / editRow request exactly
+// once. Client pagination: waits (keeps the request) while an intermediate re-pull still shows
+// another page. `manual` (G-01, spec Calls §4): the rows come from the server, so it lands only
+// once the fed `data` reference has changed since it was parked while pageIndex is the target
+// page; fed data while pageIndex is elsewhere means the page settled elsewhere — dropped. A
+// user/consumer intent clears it directly (clearPendingAbsTarget), so nothing to check here.
+const consumePendingAbsTarget = () => {
+  const p = pendingAbsTarget
   if (!p) return
-  if (pageIndex() !== p.page) return
-  pendingEditOpen = null
-  openEditorAtLocal(p.row, p.col, p.wholeRow)
+  const manual = $props.manual === true
+  const fedChanged = !manual || (!!table && table.options.data !== pendingAbsFed)
+  const loc = pageOfAbsRow(p.absRow)
+  if (pageIndex() !== loc.page) {
+    if (manual && fedChanged) clearPendingAbsTarget()
+    return
+  }
+  if (!fedChanged) return
+  clearPendingAbsTarget()
+  if (p.action === 'focus') landFocusAtAbs(p.absRow, loc.local, p.col)
+  else openEditorAtLocal(loc.local, p.col, p.action === 'editRow')
 }
 
 // commitEditing() — programmatic commit of the open editor ($expose, req-3). No-op when
@@ -457,19 +679,32 @@ const consumePendingEditOpen = () => {
 // edit (editRow()/Shift+F2) drives editingRowIndex and leaves editingRow at -1, so the
 // single-cell commitEdit guard (editingRow >= 0) is false during a row edit — route to
 // commitRow() first so a programmatic commit of a row editor is not a silent no-op.
+// G-13: a drop-in owns its draft — the host's draft still holds the value the editor opened with
+// — so the drop-in is flushed first (blurred: it commits what was typed). A consumer #editor that
+// does not commit on blur is cancelled one frame later and focus returns to its cell: OD-2 keeps
+// such an editor open on a press outside the grid or a focus move, but not on this verb
+// (verbFlushSession). A full-row edit flushes its focused
+// drop-in (which stages its value) and then commits the row.
 const commitEditing = () => {
-  if (inRowEdit()) { commitRow(); return }
-  if ($data.editingRow >= 0) commitEdit(undefined)
+  if (inRowEdit()) { flushOpenEditor('verb'); commitRow(); return }
+  if ($data.editingRow < 0) return
+  // A custom column with no #editor fill renders the built-in text editor as its fallback: that
+  // editor's draft is the host's, so commit it directly. A real drop-in owns its draft: flush it.
+  if (editorTypeOf(editingColumnId()) === 'custom') {
+    const cell = resolveEditFocusCellEl($data.editingRow, $data.editingCol)
+    if (!(cell && cell.querySelector && cell.querySelector('[data-builtin-editor]'))) { flushOpenEditor('verb'); return }
+  }
+  commitEdit(undefined)
 }
 
 // cancelEditing() — programmatic cancel of the open editor ($expose, surface freeze §10): the
 // Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
 // so the draft is discarded, nothing is written, no commit event fires, and focus returns to the
 // cell as after Escape. It also drops an editCell/editRow request parked for a page switch
-// (pendingEditOpen), so a cancel issued while the page changes does not open the editor
+// (pendingAbsTarget), so a cancel issued while the page changes does not open the editor
 // afterwards. No-op when nothing is open (cancelEdit / cancelRow guard themselves).
 const cancelEditing = () => {
-  pendingEditOpen = null
+  clearPendingAbsTarget()
   if (inRowEdit()) { cancelRow(); return }
   cancelEdit()
 }
@@ -481,9 +716,8 @@ const cancelEditing = () => {
 // Collision-clean (RESEARCH name-check): `editRow` is not in the 15 existing verbs, not a prop,
 // not a *-change/commit event, not a Lit ROZ137-reserved host member.
 const editRow = (rowIndex) => {
-  const absLast = prePaginationRowCount() - 1
-  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, (absLast < 0 ? 0 : absLast))
-  openEditorAtAbs(absRow, 0, true)
+  // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+  openEditorAtAbs(clampAbsRow(rowIndex), 0, true)
 }
 
-export { onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingEditOpen }
+export { isComposingKey, eventInOpenEditor, eventOnGridCell, flushOpenEditor, onEditorDropinFocusOut, onEditorDropinKeyDownCapture, inRowEdit, editorValueFor, selectEditorValueFor, editorDateValueFor, editorCheckedFor, editorCommitFor, editorCancelFor, onCellEditorInput, onCellEditorCheckbox, setRowDraft, rowEditTab, onEditorKeyDown, onEditorDropinKeyDown, onEditorBlur, editCell, commitEditing, cancelEditing, editRow, consumePendingAbsTarget }

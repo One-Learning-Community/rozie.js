@@ -3,7 +3,8 @@
 <div :class="['rozie-embla', { 'rozie-embla--vertical': props.axis === 'y' }]" v-bind="$attrs">
   
   <div class="rozie-embla__stage">
-    <button v-if="props.arrows" type="button" class="rozie-embla__arrow rozie-embla__arrow--prev" :disabled="!canPrev" aria-label="Previous slide" @click="scrollPrev()">‹</button><div class="rozie-embla__viewport" ref="viewportElRef">
+    <button v-if="props.arrows" type="button" class="rozie-embla__arrow rozie-embla__arrow--prev" :disabled="!canPrev" aria-label="Previous slide" @click="scrollPrev()">‹</button>
+    <div class="rozie-embla__viewport" ref="viewportElRef">
       <div class="rozie-embla__container">
         
         <div v-for="(slide, i) in props.slides" :key="keyFor(slide, i)" class="rozie-embla__slide">
@@ -13,12 +14,16 @@
         <slot></slot>
       </div>
     </div>
-    <button v-if="props.arrows" type="button" class="rozie-embla__arrow rozie-embla__arrow--next" :disabled="!canNext" aria-label="Next slide" @click="scrollNext()">›</button></div>
+    <button v-if="props.arrows" type="button" class="rozie-embla__arrow rozie-embla__arrow--next" :disabled="!canNext" aria-label="Next slide" @click="scrollNext()">›</button>
+  </div>
 
   
   <div v-if="props.dots" class="rozie-embla__dots">
     <button v-for="di in snaps" :key="di" type="button" :class="['rozie-embla__dot', { 'is-selected': di === selected }]" :aria-label="'Go to slide ' + (di + 1)" @click="scrollToIndex(di)"></button>
-  </div><div v-if="props.thumbnails" class="rozie-embla__thumbs">
+  </div>
+
+  
+  <div v-if="props.thumbnails" class="rozie-embla__thumbs">
     <div class="rozie-embla__thumbs-viewport" ref="thumbsViewportElRef">
       <div class="rozie-embla__thumbs-container">
         <div v-for="(item, i) in props.slides" :key="keyFor(item, i)" :class="['rozie-embla__thumb', { 'is-selected': i === selected }]" @click="selectThumb(i)">
@@ -26,7 +31,8 @@
         </div>
       </div>
     </div>
-  </div></div>
+  </div>
+</div>
 
 </template>
 

@@ -36,53 +36,57 @@ interface BubbleCtx {
           @if ((markTpl ?? __rozieFillMap()['mark'] ?? templates()?.['mark'])) {
     <ng-container *ngTemplateOutlet="(markTpl ?? __rozieFillMap()['mark'] ?? templates()?.['mark']); context: { $implicit: { value: mark.value, label: mark.label, position: pct(mark.value) }, value: mark.value, label: mark.label, position: pct(mark.value) }" />
     } @else {
-
             <span class="rozie-slider-mark-label">{{ rozieDisplay(mark.label) }}</span>
-          
-    }
+          }
         </div>
     }
       </div>
-    }@if (showValue() && !range()) {
+    }
+
+      
+      @if (showValue() && !range()) {
     <div class="rozie-slider-bubbles" aria-hidden="true">
         <div class="rozie-slider-bubble" [style]="{ left: 'var(--rozie-slider-fill-end)' }">
           @if ((bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble'])) {
     <ng-container *ngTemplateOutlet="(bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble']); context: { $implicit: { value: singleValue() }, value: singleValue() }" />
     } @else {
-
             <span class="rozie-slider-bubble-text">{{ rozieDisplay(display(singleValue())) }}</span>
-          
-    }
+          }
         </div>
       </div>
-    }@if (showValue() && range()) {
+    }
+      @if (showValue() && range()) {
     <div class="rozie-slider-bubbles" aria-hidden="true">
         <div class="rozie-slider-bubble" [style]="{ left: 'var(--rozie-slider-fill-start)' }">
           @if ((bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble'])) {
     <ng-container *ngTemplateOutlet="(bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble']); context: { $implicit: { value: rangePair()[0] }, value: rangePair()[0] }" />
     } @else {
-
             <span class="rozie-slider-bubble-text">{{ rozieDisplay(display(rangePair()[0])) }}</span>
-          
-    }
+          }
         </div>
         <div class="rozie-slider-bubble" [style]="{ left: 'var(--rozie-slider-fill-end)' }">
           @if ((bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble'])) {
     <ng-container *ngTemplateOutlet="(bubbleTpl ?? __rozieFillMap()['bubble'] ?? templates()?.['bubble']); context: { $implicit: { value: rangePair()[1] }, value: rangePair()[1] }" />
     } @else {
-
             <span class="rozie-slider-bubble-text">{{ rozieDisplay(display(rangePair()[1])) }}</span>
-          
-    }
+          }
         </div>
       </div>
-    }@if (!range()) {
+    }
+
+      
+      @if (!range()) {
     <input #inputEl class="rozie-slider-input" type="range" [min]="min()" [max]="max()" [step]="step()" [value]="singleValue()" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-orientation]="rozieAttr(orientation() === 'vertical' ? 'vertical' : 'horizontal')" [attr.aria-valuetext]="rozieAttr(formatValue() !== null ? display(singleValue()) : null)" (input)="onInputSingle($event)" (keydown)="onKeyDownSingle($event)" />
-    }@if (range()) {
+    }
+
+      
+      @if (range()) {
     <input #inputEl class="rozie-slider-input rozie-slider-input--lo" type="range" [min]="min()" [max]="max()" [step]="step()" [value]="rangePair()[0]" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-orientation]="rozieAttr(orientation() === 'vertical' ? 'vertical' : 'horizontal')" [attr.aria-valuetext]="rozieAttr(formatValue() !== null ? display(rangePair()[0]) : null)" (input)="onInputLo($event)" (keydown)="onKeyDownRange('lo', $event)" />
-    }@if (range()) {
+    }
+      @if (range()) {
     <input class="rozie-slider-input rozie-slider-input--hi" type="range" [min]="min()" [max]="max()" [step]="step()" [value]="rangePair()[1]" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-label]="rozieAttr(ariaLabel())" [attr.aria-orientation]="rozieAttr(orientation() === 'vertical' ? 'vertical' : 'horizontal')" [attr.aria-valuetext]="rozieAttr(formatValue() !== null ? display(rangePair()[1]) : null)" (input)="onInputHi($event)" (keydown)="onKeyDownRange('hi', $event)" />
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

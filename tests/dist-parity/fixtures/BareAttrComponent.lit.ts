@@ -26,12 +26,7 @@ export default class BareAttrComponent extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="bare-attr-component" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-81da069c>
-  <rozie-bare-attr-child .combobox=${true} data-rozie-s-81da069c></rozie-bare-attr-child>
-  <div hidden="" data-rozie-s-81da069c></div>
-</div>
-`;
+    return html`<div class="bare-attr-component" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-81da069c><rozie-bare-attr-child .combobox=${true} data-rozie-s-81da069c></rozie-bare-attr-child><div hidden="" data-rozie-s-81da069c></div></div>`;
   }
 
   /**

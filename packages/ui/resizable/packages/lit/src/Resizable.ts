@@ -204,26 +204,7 @@ export default class Resizable extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="${Object.entries({ "rozie-resizable": true, 'rozie-resizable--vertical': this.isVertical(), 'rozie-resizable--horizontal': !this.isVertical(), 'rozie-resizable--dragging': this._dragging.value, 'rozie-resizable--disabled': this.disabled }).filter(([, v]) => v).map(([k]) => k).join(' ')}" style=${rozieStyle(this.sizeStyle())} ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="root" data-rozie-s-8330bc5a>
-  
-  <div class="rozie-resizable-panel rozie-resizable-panel--start" data-rozie-s-8330bc5a>
-    <slot name="start"></slot>
-  </div>
-
-  
-  <div class="rozie-resizable-handle" role="separator" tabindex="0" aria-orientation=${rozieAttr(this.isVertical() ? 'horizontal' : 'vertical')} aria-valuenow=${rozieAttr(this.currentSize())} aria-valuemin=${this.min} aria-valuemax=${this.max} aria-disabled=${!!this.disabled} aria-label=${this.ariaLabel} @pointerdown=${($event: PointerEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onPointerDown($event); }} @pointermove=${($event: PointerEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onPointerMove($event); }} @pointerup=${($event: PointerEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onPointerUp($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onKeydown($event); }} data-rozie-s-8330bc5a>
-    <slot name="handle">
-      <span class="rozie-resizable-grip" aria-hidden="true" data-rozie-s-8330bc5a></span>
-    </slot>
-  </div>
-
-  
-  <div class="rozie-resizable-panel rozie-resizable-panel--end" data-rozie-s-8330bc5a>
-    <slot name="end"></slot>
-  </div>
-</div>
-`;
+    return html`<div class="${Object.entries({ "rozie-resizable": true, 'rozie-resizable--vertical': this.isVertical(), 'rozie-resizable--horizontal': !this.isVertical(), 'rozie-resizable--dragging': this._dragging.value, 'rozie-resizable--disabled': this.disabled }).filter(([, v]) => v).map(([k]) => k).join(' ')}" style=${rozieStyle(this.sizeStyle())} ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="root" data-rozie-s-8330bc5a><div class="rozie-resizable-panel rozie-resizable-panel--start" data-rozie-s-8330bc5a><slot name="start"></slot></div><div class="rozie-resizable-handle" role="separator" tabindex="0" aria-orientation=${rozieAttr(this.isVertical() ? 'horizontal' : 'vertical')} aria-valuenow=${rozieAttr(this.currentSize())} aria-valuemin=${this.min} aria-valuemax=${this.max} aria-disabled=${!!this.disabled} aria-label=${this.ariaLabel} @pointerdown=${($event: PointerEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onPointerDown($event); }} @pointermove=${($event: PointerEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onPointerMove($event); }} @pointerup=${($event: PointerEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onPointerUp($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onKeydown($event); }} data-rozie-s-8330bc5a><slot name="handle"><span class="rozie-resizable-grip" aria-hidden="true" data-rozie-s-8330bc5a></span></slot></div><div class="rozie-resizable-panel rozie-resizable-panel--end" data-rozie-s-8330bc5a><slot name="end"></slot></div></div>`;
   }
 
   currentSize = () => {

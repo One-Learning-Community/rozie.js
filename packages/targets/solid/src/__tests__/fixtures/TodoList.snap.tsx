@@ -86,7 +86,8 @@ export default function TodoList(_props: TodoListProps): JSX.Element {
           
           {typeof local.children === 'function' ? (local.children as (s: any) => any)({ get item() { return item(); }, toggle: () => toggle(item().id), remove: () => removeItem(item().id) }) : (resolved() ?? <><label data-rozie-s-52bec3de=""><input type="checkbox" checked={item().done} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { toggle(item().id); }} data-rozie-s-52bec3de="" /><span data-rozie-s-52bec3de="">{rozieDisplay(item().text)}</span></label><button aria-label="Remove" onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { removeItem(item().id); }} data-rozie-s-52bec3de="">×</button></>)}
         </li>}</Key>
-      </ul></Show>}</div>
+      </ul></Show>}
+    </div>
     </>
   );
 }

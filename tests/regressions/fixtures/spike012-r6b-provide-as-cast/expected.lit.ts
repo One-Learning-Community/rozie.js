@@ -71,9 +71,7 @@ private __rozieCtxProvider_theme = new ContextProvider(this, { context: __rozieC
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-bf70abc5><slot></slot></div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-bf70abc5><slot></slot></div>`;
   }
 
   /**

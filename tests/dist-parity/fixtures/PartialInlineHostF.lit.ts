@@ -28,12 +28,7 @@ export default class PartialInlineHostF extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-de500702>
-  <span class="echo" data-rozie-s-de500702>${rozieDisplay(this.usedFirstF)}</span>
-  <span class="echo" data-rozie-s-de500702>${rozieDisplay(this.usedSecondF)}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-de500702><span class="echo" data-rozie-s-de500702>${rozieDisplay(this.usedFirstF)}</span><span class="echo" data-rozie-s-de500702>${rozieDisplay(this.usedSecondF)}</span></div>`;
   }
 
   tickF = this.base * 2;

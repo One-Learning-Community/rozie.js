@@ -166,7 +166,7 @@ async function focusBodyCell(page: Page, row: number, col: number): Promise<void
 //   FilterNumberRange drives the columnFilters model.
 // ═══════════════════════════════════════════════════════════════════════════════════
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-dropins filter [${target}]: FilterText type+Enter narrows / Escape clears; FilterSelect picks category; FilterNumberRange best-effort`, async ({
+  runnerFor(target)(`data-table-dropins filter [${target}]: FilterText type+Enter narrows / Escape clears; FilterSelect picks category; FilterNumberRange narrows`, async ({
     page,
   }) => {
     await page.goto(`/?example=DataTableFilterDropins&target=${target}`);
@@ -206,23 +206,22 @@ for (const target of TARGETS) {
     await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(5);
     await expect.poll(async () => categoryFilter.inputValue(), { timeout: 10_000 }).toBe('');
 
-    // ── FilterNumberRange (price): BEST-EFFORT / non-gating. Setting the max bound to 50
-    //    and firing change should drop the rows priced above 50 (Beta=90, Epsilon=70 → 3
-    //    remain). Native number-input coercion + the inNumberRange filterFn can be
-    //    environment-flaky, so this is wrapped + non-gating — the text + select assertions
-    //    above are the hard gate. (FilterNumberRange compile-correctness is proven ×6.)
-    try {
-      const priceMax = filterTable.locator('input.rdt-col-filter[aria-label="Price max"]');
-      if (await priceMax.count()) {
-        await priceMax.fill('50');
-        await priceMax.dispatchEvent('change');
-        await expect
-          .poll(async () => bodyRows.count(), { timeout: 5_000 })
-          .toBeLessThanOrEqual(5);
-      }
-    } catch {
-      // best-effort: FilterNumberRange is covered at the compile/manual level.
-    }
+    // ── FilterNumberRange (price) — T-3: asserted exactly on every target (this used to be a
+    //    try/catch around a `<= 5` check that could not fail). Prices: Alpha 30, Beta 90,
+    //    Gamma 10, Delta 50, Epsilon 70.
+    const priceMin = filterTable.locator('input.rdt-col-filter[aria-label="Price min"]');
+    const priceMax = filterTable.locator('input.rdt-col-filter[aria-label="Price max"]');
+    await priceMin.fill('40');
+    await priceMin.blur();
+    // min 40 -> Beta, Delta, Epsilon.
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(3);
+    await priceMin.fill('');
+    await priceMin.blur();
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(5);
+    await priceMax.fill('50');
+    await priceMax.press('Enter');
+    // max 50 -> Alpha, Gamma, Delta.
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(3);
   });
 }
 
@@ -575,6 +574,36 @@ for (const target of TARGETS) {
   });
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// C-06 — FilterNumberRange keeps the bound the user did not touch. Both inputs shared one
+// "touched" latch, so with [20, 60] applied from outside, editing only the min made the max
+// read its empty local draft and the blur applied [min, undefined]: the max bound was lost.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins filter [${target}]: C-06 clearing the range min keeps the max applied`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableFilterDropins&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const filterTable = mount.getByTestId('filter-table');
+    await expect(filterTable.locator('table')).toBeVisible({ timeout: 15_000 });
+    const bodyRows = filterTable.locator('tbody tr');
+    await expect.poll(async () => bodyRows.count(), { timeout: 15_000 }).toBe(5);
+
+    // [20, 60] from outside -> Alpha (30) and Delta (50).
+    await page.getByTestId('set-price-filter').click();
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(2);
+    const priceMin = filterTable.locator('input.rdt-col-filter[aria-label="Price min"]');
+    await expect.poll(async () => priceMin.inputValue(), { timeout: 10_000 }).toBe('20');
+    await priceMin.fill('');
+    await priceMin.blur();
+    // max 60 still applies -> Alpha (30), Gamma (10), Delta (50).
+    await expect(page.getByTestId('filters-readout')).toHaveText('[{"id":"price","value":[null,60]}]');
+    await expect.poll(async () => bodyRows.count(), { timeout: 10_000 }).toBe(3);
+  });
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════════
 // C-10 / C-05 / B-13 (quick 260922-mkb) — the GRID keymap around a custom #editor drop-in.
 //
@@ -610,7 +639,9 @@ async function focusedGridCell(page: Page): Promise<string | null> {
   });
 }
 
-const NAME_DROPIN = 'input.rdt-cell-editor[data-editing-cell]:not([type="date"])';
+// `[aria-label="Name"]`: full-row edit opens every drop-in at once, and EditorNumber (qty) is a
+// text input too, so the name editor is picked by its accessible name.
+const NAME_DROPIN = 'input.rdt-cell-editor[data-editing-cell][aria-label="Name"]';
 
 async function openRowEditor(page: Page, row: number, col: number): Promise<void> {
   await focusBodyCell(page, row, col);
@@ -819,5 +850,585 @@ for (const target of TARGETS) {
     await page.getByTestId('direct-replace').click();
     await expect(direct).toHaveText('Quitar', { timeout: 10_000 });
     await expect(english).toHaveText('Clear');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// X-7 / X-8 / C-10 — EditorNumber takes a negative, a decimal and an exponent, and a draft that
+// is not a number cancels the edit instead of clearing the cell.
+//
+// EditorNumber was an `<input type="number">`: it reads back '' for the partial input on the way
+// to a number ('-', '1e'), so on Lit/Angular/Solid (which write the bound value back) `-5`
+// committed 5 and `1e3` committed 3, and on every target `-` + Enter committed null. It is now a
+// text input whose draft is parsed at commit time. It has no inputmode: the iOS decimal keypad has
+// no minus key and no "e".
+//
+// The drop-in is opened with F2, not by typing: type-to-edit seeds only the built-in text and
+// number editors (B24 — a custom editor opens with the existing value).
+// ═══════════════════════════════════════════════════════════════════════════════════════
+const QTY_DROPIN = 'input.rdt-cell-editor[data-editing-cell][aria-label="Qty"]';
+
+async function dropinQty(page: Page, row: number): Promise<unknown> {
+  const raw = ((await page.getByTestId('model-readout').textContent()) || '').trim();
+  try {
+    return (JSON.parse(raw) as Array<{ qty: unknown }>)[row]?.qty;
+  } catch {
+    return undefined;
+  }
+}
+
+async function typeIntoQtyDropin(page: Page, row: number, text: string): Promise<void> {
+  await openCustomEditor(page, QTY_DROPIN, row, 3);
+  const ed = page.getByTestId('rozie-mount').locator(QTY_DROPIN);
+  await expect(ed).toBeFocused({ timeout: 10_000 });
+  // Select-all only once the editor shows the stored value: a select-all that runs before the
+  // value is written selects nothing, and the typed text is then appended to it.
+  await expect(ed).toHaveValue(String(await dropinQty(page, row)), { timeout: 10_000 });
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect
+    .poll(async () => ed.evaluate((el: HTMLInputElement) => el.selectionStart === 0 && el.selectionEnd === el.value.length), { timeout: 10_000 })
+    .toBe(true);
+  await page.keyboard.type(text);
+  await expect(ed).toHaveValue(text, { timeout: 10_000 });
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: X-7/X-8 EditorNumber takes -5, .5 and 1e3; "-" cancels`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableEditorDropins&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.getByTestId('edit-table').locator('table')).toBeVisible({ timeout: 15_000 });
+    const commits = async () => Number(await mount.getByTestId('commit-count').textContent());
+
+    await openCustomEditor(page, QTY_DROPIN, 0, 3);
+    await expect(mount.locator(QTY_DROPIN)).toHaveAttribute('type', 'text');
+    expect(await mount.locator(QTY_DROPIN).getAttribute('inputmode')).toBeNull();
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+
+    await typeIntoQtyDropin(page, 0, '-5');
+    await expect.poll(() => dropinQty(page, 0), { timeout: 10_000 }).toBe(-5);
+    await typeIntoQtyDropin(page, 1, '.5');
+    await expect.poll(() => dropinQty(page, 1), { timeout: 10_000 }).toBe(0.5);
+    await typeIntoQtyDropin(page, 2, '1e3');
+    await expect.poll(() => dropinQty(page, 2), { timeout: 10_000 }).toBe(1000);
+    await expect.poll(commits, { timeout: 10_000 }).toBe(3);
+
+    // '-' is not a number: the edit is cancelled — the stored value stays, nothing commits.
+    await typeIntoQtyDropin(page, 3, '-');
+    expect(await dropinQty(page, 3)).toBe(5);
+    expect(await commits()).toBe(3);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Task 8 — the host ↔ editor channel for the #editor slot (spec "Calls" §1).
+// Columns of DataTableEditorDropins: name(0, EditorText, rejects "bad") status(1) orderedAt(2)
+// qty(3, EditorNumber) done(4, EditorCheckbox) memo(5, a bare consumer <input> with no blur
+// handling).
+//   C-02 — a click-away from EditorCheckbox closed nothing: the editor stayed open and the grid
+//          keymap was dead.
+//   Calls §1 / OD-2 — a consumer editor that ignores blur is cancelled one frame after a press on
+//          another cell of the grid (a press outside the grid leaves it open).
+//   G-09 — a rejected blur-commit keeps the editor open AND puts focus back in it.
+//   G-11 — a click inside an open drop-in does not fire row-activate (Lit: retargeted host).
+//   G-13 — commitEditing() commits what was typed into a drop-in, not the stale host draft.
+//   C-17 — a composing Enter in a drop-in does not commit.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+async function settleFramesD(page: Page, n = 2): Promise<void> {
+  await page.evaluate(
+    (count) =>
+      new Promise<void>((r) => {
+        let left = count;
+        const step = () => (--left <= 0 ? r() : requestAnimationFrame(step));
+        requestAnimationFrame(step);
+      }),
+    n,
+  );
+}
+
+async function dropinModel(page: Page): Promise<Array<Record<string, unknown>>> {
+  const raw = ((await page.getByTestId('model-readout').textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+/** The deepest focused element's aria-label and whether it is an editor control. */
+async function deepFocus(page: Page): Promise<{ label: string | null; editing: boolean; tag: string } | null> {
+  return page.evaluate(() => {
+    let a: Element | null = document.activeElement;
+    while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+      a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+    }
+    return a
+      ? { label: a.getAttribute('aria-label'), editing: a.hasAttribute('data-editing-cell'), tag: a.tagName.toLowerCase() }
+      : null;
+  });
+}
+
+const dropinCell = (page: Page, row: number, col: number) =>
+  page.getByTestId('rozie-mount').getByTestId('edit-table').locator(`[data-grid-cell][data-row="${row}"][data-col-index="${col}"]`).first();
+
+async function gotoDropins(page: Page, target: Target) {
+  await page.goto(`/?example=DataTableEditorDropins&target=${target}`);
+  const mount = page.getByTestId('rozie-mount');
+  await expect(mount.getByTestId('edit-table').locator('table')).toBeVisible({ timeout: 15_000 });
+  return mount;
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: C-02 a click-away from EditorCheckbox closes it and frees the keymap`, async ({ page }) => {
+    await gotoDropins(page, target);
+    await openCustomEditor(page, 'input[type="checkbox"].rdt-cell-editor[data-editing-cell]', 0, 4);
+    await dropinCell(page, 1, 0).click();
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    expect((await dropinModel(page))[0]?.done).toBe(false);
+    await expect.poll(async () => activeCellTabindex(page, 1, 0), { timeout: 10_000 }).toBe('0');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => activeCellTabindex(page, 2, 0), { timeout: 10_000 }).toBe('0');
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: OD-2 a consumer editor that ignores blur is cancelled by a press on another cell`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    const bare = mount.getByTestId('bare-editor');
+    await openCustomEditor(page, '[data-testid="bare-editor"]', 0, 5);
+    await bare.click();
+    await bare.fill('typed');
+    await dropinCell(page, 1, 0).click();
+    await expect.poll(async () => bare.count(), { timeout: 10_000 }).toBe(0);
+    expect((await dropinModel(page))[0]?.memo).toBe('m1');
+    await expect.poll(async () => activeCellTabindex(page, 1, 0), { timeout: 10_000 }).toBe('0');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => activeCellTabindex(page, 2, 0), { timeout: 10_000 }).toBe('0');
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: G-09 a rejected click-away keeps the drop-in open with focus inside it`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await mount.locator(NAME_DROPIN).fill('bad');
+    await dropinCell(page, 1, 1).click();
+    await settleFramesD(page, 3);
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => (await deepFocus(page))?.label, { timeout: 10_000 }).toBe('Name');
+    expect((await dropinModel(page))[0]?.name).toBe('Alpha');
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: G-11 a click inside an open drop-in does not activate the row`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    const before = Number(await mount.getByTestId('row-activate-count').textContent());
+    await mount.locator(NAME_DROPIN).click();
+    await settleFramesD(page);
+    expect(Number(await mount.getByTestId('row-activate-count').textContent())).toBe(before);
+    expect(await anyEditorOpen(page)).toBe(true);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: G-13 commitEditing() commits what was typed into a drop-in`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('abc');
+    await mount.getByTestId('call-commit-editing').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.name, { timeout: 10_000 }).toBe('abc');
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: C-17 a composing Enter in a drop-in does not commit`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await mount.locator(NAME_DROPIN).fill('ime');
+    await mount.locator(NAME_DROPIN).dispatchEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true, isComposing: true });
+    await settleFramesD(page);
+    expect(await anyEditorOpen(page)).toBe(true);
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// C-18a — removing a grouping token from the keyboard unmounted the focused element and focus
+// fell to <body>. It now moves to the token in the removed one's place (else the one before),
+// and to the removed column's palette chip when no token is left.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins groupBar [${target}]: C-18a focus stays in the bar after a token is removed`, async ({ page }) => {
+    await page.goto(`/?example=DataTableGroupBar&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const groupBar = mount.getByTestId('group-bar-table').locator('.rdt-group-bar');
+    await expect(groupBar).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('call-apply-grouping').click();
+    await expect.poll(async () => groupBar.locator('[data-group-token]').count(), { timeout: 10_000 }).toBe(2);
+    const focusShape = async () =>
+      page.evaluate(() => {
+        let a: Element | null = document.activeElement;
+        while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+          a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+        }
+        if (!a) return 'none';
+        if (a.hasAttribute('data-group-token')) return 'token';
+        if (a.classList.contains('rdt-group-token-add')) return 'chip';
+        return a.tagName.toLowerCase();
+      });
+    await groupBar.locator('[data-group-token]').first().focus();
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => groupBar.locator('[data-group-token]').count(), { timeout: 10_000 }).toBe(1);
+    await expect.poll(focusShape, { timeout: 10_000 }).toBe('token');
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => groupBar.locator('[data-group-token]').count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(focusShape, { timeout: 10_000 }).toBe('chip');
+  });
+}
+
+// ── Fix round 1 (Task 7): the C-08 rule for EditorNumber — an untouched commit over a stored
+// string '1' writes nothing (it was rewritten as the number 1 and fired cell-edit-commit).
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: C-08 an untouched EditorNumber commit keeps a stored string`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, QTY_DROPIN, 2, 3);
+    await expect(mount.locator(QTY_DROPIN)).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    expect(await dropinQty(page, 2)).toBe('1');
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
+}
+
+// ── Fix round 1 ──────────────────────────────────────────────────────────────────────────
+// A press on a toolbar control that keeps focus (its mousedown is cancelled) left the
+// outside-press flag set, so the next drop-in Enter commit skipped the focus return and focus
+// fell to <body>. And G-13: focus returns to the cell after commitEditing().
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: Enter after a focus-keeping toolbar press returns focus to the cell`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('tb');
+    await mount.getByTestId('toolbar-noop').click();
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await dropinModel(page))[0]?.name, { timeout: 10_000 }).toBe('tb');
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,0');
+    expect(await anyEditorOpen(page)).toBe(false);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: G-13 focus returns to the cell after commitEditing()`, async ({ page }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('abc');
+    await mount.getByTestId('call-commit-editing').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.name, { timeout: 10_000 }).toBe('abc');
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,0');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// FR-1 (034083bc7) — Escape, then the same cell's editor re-opened inside the same frame.
+//   Escape arms focusCellWhenReady, which polls on later frames to put focus back on the cell.
+//   A drop-in focuses itself as it mounts, so when F2 re-opens the editor before that poll runs,
+//   the poll finds focus already inside the cell. Before the fix it only stood down for focus in
+//   a DIFFERENT cell: it pulled focus out of the new editor onto its cell, and the click-away
+//   check then cancelled the edit. Everything up to the re-opened editor holding focus runs in
+//   ONE page.evaluate, awaiting only microtasks (renders), and asserts no frame has passed; it
+//   then waits 31 frames, one past the poll's 30-frame ceiling.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: FR-1 Escape then F2 on the same cell in one frame keeps the new editor focused`, async ({ page }) => {
+    await gotoDropins(page, target);
+    await openCustomEditor(page, QTY_DROPIN, 1, 3);
+    await expect(page.getByTestId('rozie-mount').locator(QTY_DROPIN)).toBeFocused({ timeout: 10_000 });
+    const out = await page.evaluate(async () => {
+      let frames = 0;
+      let running = true;
+      const tick = () => { frames += 1; if (running) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+      const deepActive = (): Element | null => {
+        let a: Element | null = document.activeElement;
+        while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+          a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+        }
+        return a;
+      };
+      const findAll = (root: Document | ShadowRoot, sel: string, acc: Element[] = []): Element[] => {
+        acc.push(...Array.from(root.querySelectorAll(sel)));
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) findAll(sr, sel, acc);
+        }
+        return acc;
+      };
+      const editor = () => findAll(document, '[data-editing-cell]')[0] ?? null;
+      const settle = async (cond: () => boolean) => {
+        for (let i = 0; i < 2000 && !cond(); i++) await Promise.resolve();
+        return cond();
+      };
+      const ed = editor();
+      if (!ed) return { error: 'no editor open' };
+      // Lit renders the drop-in's input in the drop-in's own shadow root: climb out through hosts.
+      let cell: HTMLElement | null = null;
+      for (let n: Element | null = ed; n && !cell; ) {
+        cell = n.closest('[data-grid-cell]') as HTMLElement | null;
+        const root = n.getRootNode() as ShadowRoot;
+        n = root && (root as ShadowRoot).host ? (root as ShadowRoot).host : null;
+      }
+      if (!cell) return { error: 'editor not in a cell' };
+      const key = (el: Element, k: string) =>
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true }));
+      key(ed, 'Escape');
+      const closed = await settle(() => editor() == null);
+      const framesAtClose = frames;
+      const freshCell = findAll(document, `[data-grid-cell][data-row="${cell.getAttribute('data-row')}"][data-col-index="${cell.getAttribute('data-col-index')}"]`)[0] as HTMLElement;
+      key(freshCell, 'F2');
+      const reopened = await settle(() => { const e = editor(); return !!e && deepActive() === e; });
+      const framesAtReopen = frames;
+      await new Promise<void>((res) => {
+        let n = 0;
+        const step = () => { n += 1; if (n >= 31) res(); else requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      });
+      running = false;
+      const e = editor();
+      return { closed, framesAtClose, reopened, framesAtReopen, open: !!e, focused: !!e && deepActive() === e };
+    });
+    expect(out).toEqual({ closed: true, framesAtClose: 0, reopened: true, framesAtReopen: 0, open: true, focused: true });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Final fix wave — drop-in editors (DataTableEditorDropins row 4 = Epsilon: status 'retired' is
+// not among the select options; no `done` key at all).
+//   OD-1 (A4) — EditorSelect writes the first option ONLY on an explicit Enter; Tab and a click
+//               elsewhere write nothing.
+//   A5        — EditorCheckbox opened on undefined: a click away or Tab writes nothing; a row edit
+//               stages nothing.
+//   A2 / A7   — EditorNumber with text that is not a number: in a row edit, Tab keeps the row open
+//               with its other drafts; single-cell, a click on an outside control keeps focus there.
+//   OD-2 (A6) — a custom editor is cancelled only by a press on another cell of the grid; focus
+//               moving outside the grid (its popup) leaves it open, and a later commit writes.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+const STATUS_DROPIN = 'select.rdt-cell-editor[data-editing-cell]';
+const DONE_DROPIN = 'input[type="checkbox"].rdt-cell-editor[data-editing-cell]';
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins editor [${target}]: OD-1 EditorSelect off-options: Tab and click-away write nothing, Enter writes the first option`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    const commits = async () => Number(await mount.getByTestId('commit-count').textContent());
+    await openCustomEditor(page, STATUS_DROPIN, 4, 1);
+    await expect(mount.locator(STATUS_DROPIN)).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await deepFocus(page))?.editing, { timeout: 10_000 }).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    expect((await dropinModel(page))[4]?.status).toBe('retired');
+    expect(await commits()).toBe(0);
+
+    await openCustomEditor(page, STATUS_DROPIN, 4, 1);
+    await expect(mount.locator(STATUS_DROPIN)).toBeFocused({ timeout: 10_000 });
+    await dropinCell(page, 3, 0).click();
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    await settleFramesD(page);
+    expect((await dropinModel(page))[4]?.status).toBe('retired');
+    expect(await commits()).toBe(0);
+
+    await openCustomEditor(page, STATUS_DROPIN, 4, 1);
+    await expect(mount.locator(STATUS_DROPIN)).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await dropinModel(page))[4]?.status, { timeout: 10_000 }).toBe('active');
+    expect(await commits()).toBe(1);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: A5 EditorCheckbox opened on undefined writes nothing on click-away or Tab`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    const commits = async () => Number(await mount.getByTestId('commit-count').textContent());
+    await openCustomEditor(page, DONE_DROPIN, 4, 4);
+    await dropinCell(page, 3, 0).click();
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    await settleFramesD(page);
+    expect('done' in ((await dropinModel(page))[4] || {})).toBe(false);
+    expect(await commits()).toBe(0);
+
+    await openCustomEditor(page, DONE_DROPIN, 4, 4);
+    await expect(mount.locator(DONE_DROPIN)).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Tab');
+    await settleFramesD(page, 3);
+    expect('done' in ((await dropinModel(page))[4] || {})).toBe(false);
+    expect(await commits()).toBe(0);
+    // Tab advanced into the memo column's bare editor (no Escape handling): a press on another
+    // cell closes it (OD-2).
+    await dropinCell(page, 3, 0).click();
+    await expect.poll(async () => mount.getByTestId('bare-editor').count(), { timeout: 10_000 }).toBe(0);
+
+    // A row edit stages nothing for it: a bare row commit writes nothing and fires nothing.
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    await openRowEditor(page, 4, 0);
+    await mount.locator(DONE_DROPIN).focus();
+    await mount.locator(NAME_DROPIN).focus();
+    await mount.locator(NAME_DROPIN).press('Enter');
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    await settleFramesD(page);
+    expect('done' in ((await dropinModel(page))[4] || {})).toBe(false);
+    expect(Number(await mount.getByTestId('row-commit-count').textContent())).toBe(0);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: A2 EditorNumber text that is not a number keeps the row edit and its drafts`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    await openRowEditor(page, 0, 0);
+    await mount.locator(NAME_DROPIN).fill('Zeta');
+    const qty = mount.locator(QTY_DROPIN);
+    // Tab through the row to the qty drop-in (the row's own focus order).
+    await expect(mount.locator(NAME_DROPIN)).toBeFocused({ timeout: 10_000 });
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+    await expect(qty).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('1,5');
+    await expect(qty).toHaveValue('1,5');
+    await page.keyboard.press('Tab');
+    await settleFramesD(page, 3);
+    expect(await anyEditorOpen(page)).toBe(true);
+    await expect(mount.locator(NAME_DROPIN)).toHaveValue('Zeta');
+    await mount.locator(NAME_DROPIN).focus();
+    await mount.locator(NAME_DROPIN).press('Enter');
+    await expect.poll(async () => mount.getByTestId('row-commit-readout').textContent(), { timeout: 10_000 }).toBe('name=Zeta');
+    expect((await dropinModel(page))[0]?.qty).toBe(12);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: A7 EditorNumber text that is not a number, then a click on an outside control: focus stays there`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, QTY_DROPIN, 0, 3);
+    const qty = mount.locator(QTY_DROPIN);
+    await expect(qty).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('1,5');
+    await expect(qty).toHaveValue('1,5');
+    await mount.getByTestId('outside').click();
+    await settleFramesD(page, 4);
+    await expect(mount.getByTestId('outside')).toBeFocused();
+    expect(await anyEditorOpen(page)).toBe(false);
+    expect((await dropinModel(page))[0]?.qty).toBe(12);
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
+
+  runnerFor(target)(`data-table-dropins editor [${target}]: OD-2 a custom editor stays open when focus leaves the grid, and its later commit writes`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    const bare = mount.getByTestId('bare-editor');
+    await openCustomEditor(page, '[data-testid="bare-editor"]', 0, 5);
+    await bare.click();
+    await mount.getByTestId('outside').click();
+    await settleFramesD(page, 3);
+    expect(await bare.count()).toBe(1);
+    await mount.getByTestId('memo-popup-pick').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.memo, { timeout: 10_000 }).toBe('picked');
+    await expect.poll(async () => bare.count(), { timeout: 10_000 }).toBe(0);
+  });
+  // Closing patch, item 3: commitEditing() on a custom editor that does not commit on blur
+  // cancels it as before (OD-2 is about user presses and focus moves, not the verb): the editor
+  // closes, nothing is written, and focus returns to the cell.
+  runnerFor(target)(`data-table-dropins editor [${target}]: commitEditing() cancels a custom editor that does not commit on blur`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    const bare = mount.getByTestId('bare-editor');
+    await openCustomEditor(page, '[data-testid="bare-editor"]', 0, 5);
+    await bare.click();
+    await page.keyboard.type('zz');
+    await mount.getByTestId('call-commit-editing').click();
+    await expect.poll(async () => bare.count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,5');
+    expect((await dropinModel(page))[0]?.memo).toBe('m1');
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
+
+  // Consumer-test fix 1: a custom #editor that commits (or cancels) from its own dialog, rendered
+  // on <body> outside the grid. The press in the dialog is a press outside the grid, but the
+  // editor's own later commit is not a click-away: once the dialog is gone and focus has fallen
+  // to <body>, focus returns to the cell and the grid keyboard works again.
+  const openTagEditor = async (page: Page) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, '[data-testid="tag-open-popup"]', 0, 6);
+    await mount.getByTestId('tag-open-popup').click();
+    await expect(page.getByTestId('tag-popup')).toHaveCount(1);
+    return mount;
+  };
+  const expectCellFocusedThenArrowMoves = async (page: Page) => {
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,6');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('1,6');
+  };
+  for (const [order, button, value] of [
+    ['the dialog closes before commit()', 'tag-popup-before', 'before'],
+    ['the dialog closes a frame after commit()', 'tag-popup-later', 'later'],
+  ] as const) {
+    runnerFor(target)(`data-table-dropins editor [${target}]: a custom editor committing from its own body dialog returns focus to the cell (${order})`, async ({
+      page,
+    }) => {
+      const mount = await openTagEditor(page);
+      await page.getByTestId(button).click();
+      await expect.poll(async () => (await dropinModel(page))[0]?.tag, { timeout: 10_000 }).toBe(value);
+      await expect(page.getByTestId('tag-popup')).toHaveCount(0);
+      expect(await anyEditorOpen(page)).toBe(false);
+      await expectCellFocusedThenArrowMoves(page);
+      await settleFramesD(page, 4);
+      expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(1);
+      expect(await mount.getByTestId('commit-readout').textContent()).toBe('tag=' + value);
+    });
+  }
+  // Follow-up: a dialog whose close outlasts the 30-frame focus-return poll (removed 1,200 ms
+  // after commit()). Focus still ends on the cell once the dialog is gone.
+  runnerFor(target)(`data-table-dropins editor [${target}]: a custom editor committing from a dialog that closes 1,200 ms later returns focus to the cell`, async ({
+    page,
+  }) => {
+    const mount = await openTagEditor(page);
+    await page.getByTestId('tag-popup-slow').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.tag, { timeout: 10_000 }).toBe('slow');
+    await expect(page.getByTestId('tag-popup')).toHaveCount(0, { timeout: 5_000 });
+    await expectCellFocusedThenArrowMoves(page);
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(1);
+  });
+  runnerFor(target)(`data-table-dropins editor [${target}]: a custom editor cancelling from its own body dialog returns focus to the cell`, async ({
+    page,
+  }) => {
+    const mount = await openTagEditor(page);
+    await page.getByTestId('tag-popup-cancel').click();
+    await expect(page.getByTestId('tag-popup')).toHaveCount(0);
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    await expectCellFocusedThenArrowMoves(page);
+    expect((await dropinModel(page))[0]?.tag).toBe('t1');
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
+  // Negative: a real click-away into a text field outside the grid. The drop-in commits on blur
+  // and focus stays in that field.
+  runnerFor(target)(`data-table-dropins editor [${target}]: a drop-in committing on blur after a click into an outside input leaves focus there`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    const name = mount.locator(NAME_DROPIN);
+    await expect(name).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Zed');
+    await mount.getByTestId('outside-input').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.name, { timeout: 10_000 }).toBe('Zed');
+    await settleFramesD(page, 40);
+    await expect(mount.getByTestId('outside-input')).toBeFocused();
+    expect(await focusedGridCell(page)).toBe(null);
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(1);
   });
 }

@@ -35,7 +35,6 @@
  * @experimental — shape may change before v1.0
  */
 import * as t from '@babel/types';
-import _traverse from '@babel/traverse';
 import type {
   IRComponent,
   RefDecl,
@@ -43,13 +42,6 @@ import type {
   TemplateNode,
   TemplateElementIR,
 } from '../types.js';
-
-// CJS interop normalization for @babel/traverse default export.
-type TraverseFn = typeof import('@babel/traverse').default;
-const traverse: TraverseFn =
-  typeof _traverse === 'function'
-    ? (_traverse as TraverseFn)
-    : ((_traverse as unknown as { default: TraverseFn }).default);
 
 /**
  * Walk the given Babel Node (BlockStatement / Expression / Statement) and
@@ -59,68 +51,62 @@ const traverse: TraverseFn =
  * path is NOT a binding/declaration position. Mirrors the per-target Lit
  * gating in `packages/targets/lit/src/rewrite/rewriteScript.ts:234-242`.
  */
-function nodeContainsFreeEl(node: t.Node): boolean {
-  // Wrap the input node in a synthetic File + Program so @babel/traverse
-  // can walk it. Wrapping an Expression in an ExpressionStatement keeps the
-  // node positions consistent. Wrapping a BlockStatement works directly.
-  let stmts: t.Statement[];
-  if (t.isBlockStatement(node)) {
-    stmts = [node];
-  } else if (t.isStatement(node)) {
-    stmts = [node];
-  } else if (t.isExpression(node)) {
-    stmts = [t.expressionStatement(node)];
-  } else {
-    return false;
+const VISITOR_KEYS = (t as unknown as { VISITOR_KEYS: Record<string, string[]> }).VISITOR_KEYS;
+
+/**
+ * Depth-first walk of `node` and everything under it, calling `visit(node,
+ * parent)`; stops as soon as `visit` returns true and reports whether it did.
+ *
+ * A plain structural walk on purpose. Neither check below needs scope or
+ * binding data, and `@babel/traverse` crawls every scope before visiting
+ * anything — run once per top-level statement, per hook, per watcher and per
+ * listener, that was ~5s of a 119s host build.
+ */
+function someNode(
+  node: t.Node,
+  parent: t.Node | null,
+  visit: (node: t.Node, parent: t.Node | null) => boolean,
+): boolean {
+  if (visit(node, parent)) return true;
+  const keys = VISITOR_KEYS[node.type];
+  if (!keys) return false;
+  for (const key of keys) {
+    const child = (node as unknown as Record<string, unknown>)[key];
+    if (Array.isArray(child)) {
+      for (const c of child) {
+        if (c && typeof (c as t.Node).type === 'string' && someNode(c as t.Node, node, visit)) {
+          return true;
+        }
+      }
+    } else if (child && typeof (child as t.Node).type === 'string') {
+      if (someNode(child as t.Node, node, visit)) return true;
+    }
   }
-
-  // Clone to avoid mutating the input (traverse may mark nodes internally).
-  // Note: the AST nodes ARE shared with the IR — we never mutate them here,
-  // just walk read-only. Re-using the original nodes (no clone) avoids the
-  // perf hit of a deep clone per-pass on large script bodies.
-  const file = t.file(t.program(stmts));
-
-  let found = false;
-  traverse(file, {
-    Identifier(path) {
-      if (found) return;
-      if (path.node.name !== '$el') return;
-
-      const parentPath = path.parentPath;
-      if (!parentPath) return;
-
-      // Skip binding positions — these aren't reads of the value $el.
-      // VariableDeclarator id position (`let $el = ...` — unusual but possible).
-      if (parentPath.isVariableDeclarator() && parentPath.node.id === path.node) return;
-      // Property key of a non-computed MemberExpression (`x.$el` — different name).
-      if (
-        parentPath.isMemberExpression() &&
-        parentPath.node.property === path.node &&
-        !parentPath.node.computed
-      ) {
-        return;
-      }
-      // ObjectProperty key (non-computed) — `{ $el: ... }` is a property name.
-      if (
-        parentPath.isObjectProperty() &&
-        parentPath.node.key === path.node &&
-        !parentPath.node.computed
-      ) {
-        return;
-      }
-      // Function parameter binding (`($el) => ...`).
-      if (parentPath.isFunction()) {
-        const params = (parentPath.node as { params: t.Node[] }).params;
-        if (params.includes(path.node)) return;
-      }
-
-      found = true;
-      path.stop();
-    },
-  });
-
-  return found;
+  return false;
 }
+
+function nodeContainsFreeEl(node: t.Node): boolean {
+  if (!t.isStatement(node) && !t.isExpression(node)) return false;
+  return someNode(node, null, (n, parent) => {
+    if (!t.isIdentifier(n) || n.name !== '$el') return false;
+    // A bare root expression used to be wrapped in an ExpressionStatement, so
+    // an Identifier always had a parent; none of the exclusions below match
+    // that wrapper, so a parentless `$el` is a free reference.
+    if (!parent) return true;
+
+    // Skip binding positions — these aren't reads of the value $el.
+    // VariableDeclarator id position (`let $el = ...` — unusual but possible).
+    if (t.isVariableDeclarator(parent) && parent.id === n) return false;
+    // Property key of a non-computed MemberExpression (`x.$el` — different name).
+    if (t.isMemberExpression(parent) && parent.property === n && !parent.computed) return false;
+    // ObjectProperty key (non-computed) — `{ $el: ... }` is a property name.
+    if (t.isObjectProperty(parent) && parent.key === n && !parent.computed) return false;
+    // Function parameter binding (`($el) => ...`).
+    if (t.isFunction(parent) && (parent.params as t.Node[]).includes(n)) return false;
+    return true;
+  });
+}
+
 
 /**
  * Phase 16 — detect a `$restoreFocus(...)` CallExpression anywhere reachable
@@ -136,30 +122,12 @@ function nodeContainsFreeEl(node: t.Node): boolean {
  * detection is target-agnostic (one ref-synthesis pass covers all six).
  */
 function nodeContainsRestoreFocusCall(node: t.Node): boolean {
-  let stmts: t.Statement[];
-  if (t.isBlockStatement(node)) {
-    stmts = [node];
-  } else if (t.isStatement(node)) {
-    stmts = [node];
-  } else if (t.isExpression(node)) {
-    stmts = [t.expressionStatement(node)];
-  } else {
-    return false;
-  }
-  const file = t.file(t.program(stmts));
-
-  let found = false;
-  traverse(file, {
-    CallExpression(path) {
-      if (found) return;
-      const callee = path.node.callee;
-      if (t.isIdentifier(callee) && callee.name === '$restoreFocus') {
-        found = true;
-        path.stop();
-      }
-    },
-  });
-  return found;
+  if (!t.isStatement(node) && !t.isExpression(node)) return false;
+  return someNode(
+    node,
+    null,
+    (n) => t.isCallExpression(n) && t.isIdentifier(n.callee) && n.callee.name === '$restoreFocus',
+  );
 }
 
 /**

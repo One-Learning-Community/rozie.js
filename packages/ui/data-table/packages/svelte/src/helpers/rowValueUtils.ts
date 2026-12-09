@@ -4,6 +4,42 @@
 // host-symbol calls. Moved verbatim (bodies + explanatory comments intact) —
 // behavior-neutral extraction, proven by dist-parity zero drift + the data-table VR gate.
 
+// C-04: a dotted `field` ('address.city') is read DEEP by table-core (its accessorKey splits on
+// '.'), so it must be written deep too — a flat `{ ['address.city']: v }` added a stray key and
+// the cell kept showing the old value. getDeep mirrors table-core's read; setDeep returns a new
+// record with the path set, cloning each object on the path (siblings stay by reference) and
+// creating missing intermediate objects. A path without dots is a plain shallow set.
+const getDeep = (record: any, path: any): any => {
+  if (record == null) return undefined
+  const key = String(path)
+  if (key.indexOf('.') < 0) return record[key]
+  const parts = key.split('.')
+  let cur = record
+  for (let i = 0; i < parts.length; i++) {
+    if (cur == null) return undefined
+    cur = cur[parts[i]]
+  }
+  return cur
+}
+
+const setDeep = (record: object, path: string, value: unknown): object => {
+  const base: any = record || {}
+  const key = String(path)
+  if (key.indexOf('.') < 0) return { ...base, [key]: value }
+  const parts = key.split('.')
+  const out: any = { ...base }
+  let cur = out
+  for (let i = 0; i < parts.length - 1; i++) {
+    const k = parts[i]
+    const child = cur[k]
+    const copy = child != null && typeof child === 'object' ? (Array.isArray(child) ? child.slice() : { ...child }) : {}
+    cur[k] = copy
+    cur = copy
+  }
+  cur[parts[parts.length - 1]] = value
+  return out
+}
+
 // replaceRowValue: build a FRESH array with ONE row object replaced (the column's field
 // set to the new value); the rest share by reference (the family immutable whole-array
 // replace — in-place mutation is silently dropped on React/Solid/Angular/Lit). rowIndex
@@ -16,7 +52,8 @@ const replaceRowValue = (rows: any, rowIndex: any, field: any, value: any) => {
     if (i === rowIndex) {
       // WR-03: own-property spread, NOT `for (const k in orig)` which walks the prototype chain
       // and would copy inherited enumerable props of typed/class-instance row objects.
-      out.push({ ...(src[i] || {}), [field]: value })
+      // C-04: setDeep — a dotted field writes deep (a plain field is the same shallow spread).
+      out.push(setDeep(src[i] || {}, field, value))
     } else {
       out.push(src[i])
     }
@@ -34,7 +71,10 @@ const replaceRowValues = (rows: any, rowIndex: any, fieldValues: any) => {
     if (i === rowIndex) {
       // WR-03: own-property spread (orig then the field→value map), NOT a `for..in`
       // prototype-walking copy. Spread copies own enumerable props only.
-      out.push({ ...(src[i] || {}), ...fv })
+      // C-04: each field through setDeep so a dotted field writes deep.
+      let rec: any = { ...(src[i] || {}) }
+      for (const k of Object.keys(fv)) rec = setDeep(rec, k, fv[k])
+      out.push(rec)
     } else {
       out.push(src[i])
     }
@@ -59,4 +99,17 @@ const indexOfRowIn = (rows: any, rowOriginal: any, rowId: any) => {
   return -1
 }
 
-export { replaceRowValue, replaceRowValues, indexOfRowIn }
+// G-14: two records hold the same own keys with the same values (Object.is), one level deep.
+const shallowEqualRecord = (a: any, b: any): boolean => {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const ka = Object.keys(a)
+  const kb = Object.keys(b)
+  if (ka.length !== kb.length) return false
+  for (let i = 0; i < ka.length; i++) {
+    if (!Object.prototype.hasOwnProperty.call(b, ka[i]) || !Object.is(a[ka[i]], b[ka[i]])) return false
+  }
+  return true
+}
+
+export { shallowEqualRecord, getDeep, setDeep, replaceRowValue, replaceRowValues, indexOfRowIn }

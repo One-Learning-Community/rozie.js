@@ -14,6 +14,13 @@
   The sortable header is a native <button> inside the <th role=columnheader>; the
   :aria-sort reflects table-core's live direction (string-safe 'ascending' |
   'descending' | 'none' — the listbox aria lesson, never a bound boolean).
+
+  Two more tables (data-table-roundout.spec.ts, S-7), 30 rows each at page size 10:
+    #inline-sort — `sorting` written as an inline literal, so every parent render hands the
+           table a new array with the same contents. "re-render parent" bumps a counter the
+           template shows. Must not reset the page, fire page-change or re-announce the sort.
+    #restore-sort — sorting and pagination both bound; "restore" sets both in one handler
+           (restoring saved view state after mount). Both must apply.
 -->
 
 <rozie name="DataTableSortDemo">
@@ -34,6 +41,13 @@
     { id: 3, name: 'Beta',  status: 'inactive', score: 67 },
     { id: 4, name: 'Delta', status: 'active',   score: 67 },
   ],
+  // S-7 tables: 30 rows, names zero-padded so they sort by number.
+  manyRows: Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: 'Row ' + String(i + 1).padStart(2, '0'), score: (i * 7) % 30 })),
+  renderTick: 0,
+  pageInline: { pageIndex: 0, pageSize: 10 },
+  pageChangeInline: 0,
+  sortR: [],
+  pageR: { pageIndex: 0, pageSize: 10 },
 }
 </data>
 
@@ -41,6 +55,13 @@
 // Live JSON readout of the bound sorting slice (proves the two-way round-trip
 // OUT). currentState() writes a FRESH array on each sort → the readout updates.
 const sortingText = $computed(() => JSON.stringify($data.sorting))
+
+const rerenderParent = () => { $data.renderTick = $data.renderTick + 1 }
+const onPageInline = () => { $data.pageChangeInline = $data.pageChangeInline + 1 }
+const restoreView = () => {
+  $data.sortR = [{ id: 'name', desc: true }]
+  $data.pageR = { pageIndex: 2, pageSize: 10 }
+}
 </script>
 
 <template>
@@ -57,6 +78,35 @@ const sortingText = $computed(() => JSON.stringify($data.sorting))
     <Column field="status" header="Status" />
     <Column field="score" header="Score" :sortable="true" />
   </DataTable>
+
+  <div class="controls">
+    <button type="button" data-testid="rerender-parent" @click="rerenderParent()">re-render parent</button>
+    <span class="label">renders:</span>
+    <span class="readout" data-testid="render-tick">{{ $data.renderTick }}</span>
+    <span class="label">page-change:</span>
+    <span class="readout" data-testid="inline-page-count">{{ $data.pageChangeInline }}</span>
+  </div>
+  <div data-testid="inline-sort">
+    <DataTable
+      :data="$data.manyRows"
+      :sorting="[{ id: 'name', desc: false }]"
+      r-model:pagination="$data.pageInline"
+      @page-change="onPageInline()"
+    >
+      <Column field="name" header="Name" :sortable="true" />
+      <Column field="score" header="Score" />
+    </DataTable>
+  </div>
+
+  <div class="controls">
+    <button type="button" data-testid="restore-view" @click="restoreView()">restore sort + page</button>
+  </div>
+  <div data-testid="restore-sort">
+    <DataTable :data="$data.manyRows" r-model:sorting="$data.sortR" r-model:pagination="$data.pageR">
+      <Column field="name" header="Name" :sortable="true" />
+      <Column field="score" header="Score" />
+    </DataTable>
+  </div>
 </div>
 </template>
 

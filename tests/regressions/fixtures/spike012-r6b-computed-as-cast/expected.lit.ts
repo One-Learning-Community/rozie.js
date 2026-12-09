@@ -27,9 +27,7 @@ export default class ComputedAsCast extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-6ad03933>${rozieDisplay(this.label)}</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-6ad03933>${rozieDisplay(this.label)}</div>`;
   }
 
   get label() { return (rozieMemo(this, 'label', [this.raw], () => (this.raw + '!'))) as string; }

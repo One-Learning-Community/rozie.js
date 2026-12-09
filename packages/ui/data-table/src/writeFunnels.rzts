@@ -91,12 +91,22 @@ const writeColumnFilters = (next) => {
 
 // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────
 // table-core hands { pageIndex, pageSize }; write a FRESH object + fire `page-change`.
+// D-03: the write always lands (the page-reset guard's re-write of the current page is a
+// re-render tick several paths rely on), but `page-change` fires only for a real change: not
+// when the payload equals both the last one emitted AND the page the table currently holds.
+// Checking the held page too keeps a write that undoes a consumer's own pagination change
+// (consumer moved to page 1, setPage back to the last-emitted page) reported.
 const writePagination = (next) => {
   if (programmatic) return
   programmatic++
+  paginationWritePending = true
   $data.paginationDefault = next
   $model.pagination = next
-  $emit('page-change', next)
+  const held = table ? table.atoms.pagination.get() : null
+  if (!(samePagination(next, lastEmittedPagination) && (!held || samePagination(next, held)))) {
+    lastEmittedPagination = { pageIndex: next.pageIndex, pageSize: next.pageSize }
+    $emit('page-change', next)
+  }
   programmatic--
 }
 
@@ -199,12 +209,16 @@ const writeColumnPinning = (next) => {
 // through a proxy's trap, so stamping the raw copy (never the possibly-proxied `next`) keeps the
 // marker readable. Normal edits already pass a fresh array; the copy shares row references (cheap).
 // `try` guards the (never-expected) frozen/sealed-array case.
-const writeData = (next) => {
+// `base` (optional): the data array `next` was built from. The write funnel passes it so the undo
+// snapshot and the held-view note describe the data actually replaced — for the deferred Cut clear
+// that is `liveData`, which on React is newer than this render's currentData().
+const writeData = (next, base = null) => {
   if (programmatic) return
+  const prevData = base || currentData()
   if ($props.undoable && !restoringHistory) {
     const prevU = canUndo()
     const prevR = canRedo()
-    recordSnapshot(currentData())
+    recordSnapshot(prevData)
     emitHistoryChangeIfEdged(prevU, prevR)
   }
   // Held view (`holdView`): freeze the view as it is BEFORE this write (a no-op when the
@@ -213,7 +227,9 @@ const writeData = (next) => {
   // undo/redo replays are table writes too. pendingWrite is consumed by the active-cell
   // follow.
   if (table) holdCtrl.capture(table)
-  holdCtrl.noteWrite(currentData() || [], Array.isArray(next) ? next : [])
+  holdCtrl.noteWrite(prevData || [], Array.isArray(next) ? next : [])
+  // Fix round 2: a pending Cut follows the records this write replaces (see carryPendingCuts).
+  carryPendingCuts(prevData, next)
   pendingWrite = true
   const fresh = Array.isArray(next) ? next.slice() : next
   try {

@@ -15,12 +15,11 @@ interface DefaultCtx {}
       <div class="rozie-portal-overlay-box">
         @if ((defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])) {
     <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])" />
-    } @else {
-    Portalled content
-    }
+    } @else {Portalled content}
       </div>
     </div>
     }
+
   `,
   styles: [`
     :host(rozie-portal-overlay) { display: contents; }

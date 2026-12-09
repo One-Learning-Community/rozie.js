@@ -78,11 +78,7 @@ private __rozieCtxProvider_tabs = new ContextProvider(this, { context: __rozieCt
   }
 
   render() {
-    return html`
-<div class="tabs" data-tabs="" role="tablist" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-97e2d32a>
-  <slot></slot>
-</div>
-`;
+    return html`<div class="tabs" data-tabs="" role="tablist" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-97e2d32a><slot></slot></div>`;
   }
 
   // NOTE: this helper is intentionally NOT named `setActive` — React

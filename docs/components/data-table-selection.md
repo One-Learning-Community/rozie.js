@@ -20,7 +20,7 @@ Two slots let you replace the default chrome (both only in `selectionMode="multi
 
 ## Imperative handle
 
-Drive and read the selection through the handle: `toggleAllRows(value)` selects/clears all filtered rows (fires `selection-change`), `clearSelection()` empties it (fires `selection-change` with `{}`), and `getSelectedRows()` returns the original row data for the selected rows. The full handle is on the [API reference](/components/data-table-api#imperative-handle).
+Drive and read the selection through the handle: `toggleAllRows(value)` selects/clears all filtered rows (fires `selection-change`; `toggleAllRows(true)` does nothing in `single` mode), `clearSelection()` empties it (fires `selection-change` with `{}`), and `getSelectedRows()` returns the original row data for the selected rows. The full handle is on the [API reference](/components/data-table-api#imperative-handle).
 
 ## Per-framework code
 

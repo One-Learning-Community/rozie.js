@@ -39,12 +39,7 @@ export default class PartialInlineHostJ extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-31bf38e2>
-  <span class="echo" data-rozie-s-31bf38e2>${rozieDisplay(this.setColumnFilterJ(1, 2))}</span>
-  <span class="echo" data-rozie-s-31bf38e2>${rozieDisplay(this.refreshRowModelJ)}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-31bf38e2><span class="echo" data-rozie-s-31bf38e2>${rozieDisplay(this.setColumnFilterJ(1, 2))}</span><span class="echo" data-rozie-s-31bf38e2>${rozieDisplay(this.refreshRowModelJ)}</span></div>`;
   }
 
   headJ = (n: number): number => n + 1;

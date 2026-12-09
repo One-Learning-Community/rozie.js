@@ -106,7 +106,14 @@ const FAMILIES: FamilySpec[] = [
         // `number | null` (an untyped `level = null` inferred `null`, so every header call site
         // passing a real level was a TS2345). A decrease only — B-03's one new call site is
         // covered by the same annotation.
-        TS2345: 9,
+        // data-table 0.10 patch: 9 → 11. Two inherent body-passthrough sites: the cut record's
+        // `rows: []` infers `never[]`, so `cut.rows.push({...})` is TS2345 (8737146d7), and one more
+        // `false` passed to focusActiveCell's untyped `= null` param (gridActiveCellVerbs).
+        TS2345: 11,
+        // data-table 0.10 patch: columnChrome's untyped `const out = []` (c1c53b407) — TS7034 at the
+        // declaration and TS7005 at the return. Body passthrough, not emitter-fixable.
+        TS7034: 1,
+        TS7005: 1,
         // TS7006 2 → 0 (quick 261002-ekf): typed `<emits>` payloads, slot
         // :param-types and $expose signatures leave no implicit-any parameter.
         TS7022: 1,
@@ -137,7 +144,9 @@ const FAMILIES: FamilySpec[] = [
         // quick 261207-aqa: {}-widening — the Vue emitter now types an empty-object
         // `<data>` default as `ref<Record<string, any>>({})`, which cleared 4 more
         // sites that bracket-indexed one (measured 10 → 6). A decrease only.
-        TS7053: 6,
+        // data-table 0.10 patch: 6 → 7. groupDetailDefault's bare `{}` lookup map indexed by row id
+        // (f37384c93), the same implicit-any-index idiom as the other sites.
+        TS7053: 7,
       },
     },
   },

@@ -6,6 +6,11 @@
   `last-*` readout (a handler that closes over changing state). The table's own data and
   columns never change, so nothing re-feeds the table between the flip and the event.
   Read by data-table-handler-swap.spec.ts. Static data, no clock.
+
+  #verb-table (D-04, D-07): single-selection mode, sortable Name. Its `sort-change` handler
+  calls the exposed `setPage(2)` — a verb called from inside a change handler, which used to be
+  dropped silently. "toggleAllRows(true)" calls that verb, which must not select every row in
+  single mode.
 -->
 
 <rozie name="DataTableHandlerSwapDemo">
@@ -30,6 +35,13 @@
   lastSearch: '',
   lastPage: '',
   lastCell: '',
+  sortHits: 0,
+  verbPageHits: 0,
+  verbPage: '',
+  selectedCount: 0,
+  // C11 / D-17: #flip-table starts in multiple selection; the flip button switches it to single.
+  flipSelMode: 'multiple',
+  flipSelected: 0,
 }
 </data>
 
@@ -41,6 +53,19 @@ const pageA = (p) => { $data.hitsPageA = $data.hitsPageA + 1; $data.lastPage = $
 const pageB = (p) => { $data.hitsPageB = $data.hitsPageB + 1; $data.lastPage = $data.mode + ':' + p.pageIndex }
 const cellA = (c) => { $data.hitsCellA = $data.hitsCellA + 1; $data.lastCell = $data.mode + ':' + (c ? c.rowIndex : 'none') }
 const cellB = (c) => { $data.hitsCellB = $data.hitsCellB + 1; $data.lastCell = $data.mode + ':' + (c ? c.rowIndex : 'none') }
+const onVerbSort = () => {
+  $data.sortHits = $data.sortHits + 1
+  const api = $refs.verbTable
+  if (api && api.setPage) api.setPage(2)
+}
+const onVerbPage = (p) => { $data.verbPageHits = $data.verbPageHits + 1; $data.verbPage = String(p.pageIndex) }
+const onVerbSelect = (sel) => { $data.selectedCount = Object.keys(sel || {}).filter((k) => sel[k]).length }
+const onFlipSelect = (sel) => { $data.flipSelected = Object.keys(sel || {}).filter((k) => sel[k]).length }
+const flipToSingle = () => { $data.flipSelMode = 'single' }
+const callToggleAll = () => {
+  const api = $refs.verbTable
+  if (api && api.toggleAllRows) api.toggleAllRows(true)
+}
 </script>
 
 <template>
@@ -68,6 +93,39 @@ const cellB = (c) => { $data.hitsCellB = $data.hitsCellB + 1; $data.lastCell = $
     <Column field="name" header="Name" />
     <Column field="city" header="City" />
   </DataTable>
+
+  <div class="controls">
+    <button data-testid="toggle-all" @click="callToggleAll()">toggleAllRows(true)</button>
+    <span data-testid="sort-hits">{{ $data.sortHits }}</span>
+    <span data-testid="verb-page-hits">{{ $data.verbPageHits }}</span>
+    <span data-testid="verb-page">{{ $data.verbPage }}</span>
+    <span data-testid="selected-count">{{ $data.selectedCount }}</span>
+  </div>
+  <div data-testid="verb-table">
+    <DataTable
+      ref="verbTable"
+      :data="$data.rows"
+      selectionMode="single"
+      @sort-change="onVerbSort()"
+      @page-change="onVerbPage($event)"
+      @selection-change="onVerbSelect($event)"
+    >
+      <Column field="name" header="Name" :sortable="true" />
+      <Column field="city" header="City" />
+    </DataTable>
+  </div>
+  <div data-testid="flip-table">
+    <button data-testid="flip-single" @click="flipToSingle()">switch to single</button>
+    <span data-testid="flip-sel-mode">{{ $data.flipSelMode }}</span>
+    <span data-testid="flip-selected">{{ $data.flipSelected }}</span>
+    <DataTable
+      :data="$data.rows"
+      :selectionMode="$data.flipSelMode"
+      @selection-change="onFlipSelect($event)"
+    >
+      <Column field="name" header="Name" />
+    </DataTable>
+  </div>
 </div>
 </template>
 

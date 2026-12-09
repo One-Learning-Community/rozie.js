@@ -33,3 +33,25 @@ for (const target of TARGETS) {
     expect(await closed.locator('[data-group-header][aria-expanded="false"]').count()).toBe(2);
   });
 }
+
+// S-5 (data-table 0.10.x patch, Task 5): once the consumer has written `expanded`, setting it back
+// to `{}` collapses every group. Pre-fix only a table-originated toggle latched the default, so
+// `{}` re-expanded everything.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-group-collapsed [${target}]: consumer expanded = {} after a consumer write collapses all groups`, async ({ page }) => {
+    await page.goto(`/?example=DataTableGroupCollapsed&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const open = mount.getByTestId('empty-bound');
+    await expect(open.locator('[data-group-leaf]')).toHaveCount(3, { timeout: 15_000 });
+
+    await mount.getByTestId('open-north').click();
+    await expect(open.locator('[data-group-header][aria-expanded="true"]')).toHaveCount(1, { timeout: 10_000 });
+    await expect(open.locator('[data-group-leaf]')).toHaveCount(2, { timeout: 10_000 });
+
+    await mount.getByTestId('collapse-all').click();
+    await expect(open.locator('[data-group-header][aria-expanded="true"]')).toHaveCount(0, { timeout: 10_000 });
+    await expect(open.locator('[data-group-leaf]')).toHaveCount(0, { timeout: 10_000 });
+    expect(await open.locator('[data-group-header]').count()).toBe(2);
+  });
+}

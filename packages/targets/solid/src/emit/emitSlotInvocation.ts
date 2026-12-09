@@ -46,6 +46,7 @@ import type { NarrowedReads, ScopeAccessorParams } from '../rewrite/rewriteTempl
 import type { EmitNodeCtx } from './emitTemplateNode.js';
 // Late-import to avoid circular reference; both modules initialize independently.
 import * as _emitTemplateNodeModule from './emitTemplateNode.js';
+import { jsxTextAsString } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 
 /**
  * Escape a single-quoted string-literal key body: backslash first (so a
@@ -133,7 +134,9 @@ function renderInvocationFallback(
   ctx: EmitNodeCtx,
 ): string {
   const realChildren = fallback.filter(
-    (c) => !(c.type === 'TemplateStaticText' && c.text.trim() === ''),
+    // Gate A: only whitespace core marked `formatting` (renders nothing under Vue's rules) is
+    // dropped; a ' ' between two fallback children (`<b>a</b> <i>b</i>`) renders.
+    (c) => !(c.type === 'TemplateStaticText' && c.formatting),
   );
   if (realChildren.length === 0) return 'null';
   const emitNodeFn = _emitTemplateNodeModule.emitNode;
@@ -145,7 +148,10 @@ function renderInvocationFallback(
     }
     const trimmed = single.trim();
     if (realChildren[0]!.type === 'TemplateStaticText' && !trimmed.startsWith('<')) {
-      return JSON.stringify(trimmed);
+      // Gate A: core already condensed this text (Vue's rule keeps one edge space). B7: stringify
+      // the template text itself, decoded, not its JSX-text spelling (`&nbsp;` is not decoded in a
+      // JS string).
+      return jsxTextAsString((realChildren[0] as { text: string }).text);
     }
     return single;
   }

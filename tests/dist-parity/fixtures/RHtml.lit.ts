@@ -29,9 +29,7 @@ export default class RHtml extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="rhtml" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-09a5f2a6>${unsafeHTML(this.content)}</div>
-`;
+    return html`<div class="rhtml" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-09a5f2a6>${unsafeHTML(this.content)}</div>`;
   }
 
   /**

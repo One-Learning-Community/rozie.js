@@ -1,6 +1,6 @@
 {
   "name": "@rozie-ui/data-table-svelte",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "type": "module",
   "private": false,
   "license": "MIT",
@@ -53,7 +53,7 @@
     "svelte": "^5",
     "@tanstack/table-core": "^9.3",
     "@tanstack/virtual-core": "^3",
-    "@rozie-ui/popover-svelte": "^0.1.0 || ^0.2.0 || ^0.3.0"
+    "@rozie-ui/popover-svelte": "^0.1 || ^0.2 || ^0.3 || ^0.4"
   },
   "peerDependenciesMeta": {
     "svelte": {

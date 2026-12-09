@@ -496,3 +496,56 @@ for (const target of TARGETS) {
     await expect.poll(async () => (await activeCellCoords(page))?.role, { timeout: 10_000 }).toBe('gridcell');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// G-05 — Tab into the grid with nothing focused (relatedTarget null) is a Tab-in: it emits
+// active-cell-change once. It was taken for "focus recovered after a node removal" and emitted
+// nothing. The click on plain text before the grid leaves nothing focused but sets where the
+// next Tab starts.
+// G-07 — a grid DataTable nested in another grid's #detail: a click or ArrowDown in the inner
+// table moves only the inner active cell; the outer table emits neither active-cell-change nor
+// row-activate (DataTableDetailPanelDemo, `nested-outer`). Lit included.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-emit [${target}]: G-05 Tab into the grid with nothing focused emits once`, async ({ page }) => {
+    await page.goto(`/?example=DataTableGridEmit&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.getByTestId('grid-table').locator('table')).toBeVisible({ timeout: 15_000 });
+    // Nothing focused (a click on plain text), then focus arrives at the grid's tab stop with no
+    // relatedTarget — the event a Tab from an unfocused page delivers. (A real Tab here first
+    // reaches the table's own toolbar, whose focus would be the relatedTarget.)
+    await mount.getByTestId('before-grid-text').click();
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await page.evaluate(() => {
+      const findGridTable = (root: Document | ShadowRoot): Element | null => {
+        const direct = root.querySelector('table[role="grid"]');
+        if (direct) return direct;
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) { const inner = findGridTable(sr); if (inner) return inner; }
+        }
+        return null;
+      };
+      const stop = findGridTable(document)?.querySelector('[data-grid-cell][tabindex="0"]') as HTMLElement | null;
+      stop?.focus();
+    });
+    const landed = await activeCellCoords(page);
+    expect(landed?.row, 'focus landed in the grid').toBeTruthy();
+    await expect.poll(async () => readoutNumber(page, 'activecell-count'), { timeout: 10_000 }).toBe(1);
+  });
+
+  runnerFor(target)(`data-table-grid-emit [${target}]: G-07 keys and clicks in a nested grid stay in the nested grid`, async ({ page }) => {
+    await page.goto(`/?example=DataTableDetailPanel&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const inner = mount.getByTestId('nested-outer').getByTestId('inner-table');
+    const innerCell = (r: number, c: number) => inner.locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+    await expect(innerCell(0, 0)).toBeVisible({ timeout: 15_000 });
+    await innerCell(0, 0).click();
+    await expect(innerCell(0, 0)).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('ArrowDown');
+    await expect(innerCell(1, 0)).toBeFocused({ timeout: 10_000 });
+    await expect.poll(async () => readoutNumber(page, 'inner-active-count'), { timeout: 10_000 }).toBe(2);
+    expect(await readoutNumber(page, 'outer-active-count')).toBe(0);
+    expect(await readoutNumber(page, 'outer-row-activate-count')).toBe(0);
+  });
+}

@@ -93,9 +93,7 @@ export default class RecaptchaV3 extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="rozie-recaptcha-v3" style="display:none" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-9148a0b0></div>
-`;
+    return html`<div class="rozie-recaptcha-v3" style="display:none" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-9148a0b0></div>`;
   }
 
   disposed = false;

@@ -72,16 +72,7 @@ export default class PresenceSlotFallback extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<section class="panel" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-224e77e7>
-  ${this._hasSlotHeader || this.title ? html`<header data-rozie-s-224e77e7>
-    
-    <slot name="header">${this.title}</slot>
-  </header>` : nothing}<div class="body" data-rozie-s-224e77e7>
-    <slot></slot>
-  </div>
-</section>
-`;
+    return html`<section class="panel" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-224e77e7>${this._hasSlotHeader || this.title ? html`<header data-rozie-s-224e77e7><slot name="header">${this.title}</slot></header>` : nothing}<div class="body" data-rozie-s-224e77e7><slot></slot></div></section>`;
   }
 
   /**

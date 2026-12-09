@@ -1,20 +1,22 @@
 <template>
 
-<div class="rdt-group-bar">
+<div class="rdt-group-bar" ref="barElRef">
   
-  <button v-for="col in props.groupableColumns" :key="col.id" type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" :aria-pressed="props.grouping.indexOf(col.id) !== -1 ? 'true' : 'false'" :aria-label="(L().groupBy(col.label)) ?? undefined" @dragstart="onChipDragStart($event, col.id)" @dragend="onDragEnd()" @click="toggleKey(col.id)">{{ col.label }}</button>
+  <button v-for="col in props.groupableColumns" :key="col.id" type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" :aria-pressed="props.grouping.indexOf(col.id) !== -1 ? 'true' : 'false'" :aria-label="(L().groupBy(col.label)) ?? undefined" :data-group-chip="col.id" @dragstart="onChipDragStart($event, col.id)" @dragend="onDragEnd()" @click="toggleKey(col.id)">{{ col.label }}</button>
 
   
   <span :class="['rdt-group-drop-zone', { 'is-over': isOver }]" data-group-drop-zone="" role="list" :aria-label="(L().activeGrouping) ?? undefined" @dragover="onDragOver($event)" @dragleave="onDragLeave($event)" @drop="onDrop($event)">
     
-    <span v-if="!props.grouping.length" class="rdt-group-drop-hint">{{ L().groupDropHint }}</span><span v-for="gk in props.grouping" :key="gk" :class="['rdt-group-token', { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" :aria-label="(L().groupToken(labelFor(gk), props.grouping.indexOf(gk) + 1, props.grouping.length)) ?? undefined" @dragstart="onTokenDragStart($event, gk)" @dragover="onTokenDragOver($event, gk)" @dragend="onDragEnd()" @keydown="onTokenKeydown($event, gk)">
-      {{ labelFor(gk) }}
-      <button type="button" class="rdt-group-token-remove" :aria-label="(L().removeGrouping(labelFor(gk))) ?? undefined" @click="removeKey(gk)">×</button>
+    <span v-if="!props.grouping.length" class="rdt-group-drop-hint">{{ L().groupDropHint }}</span>
+    
+    <span v-for="gk in props.grouping" :key="gk" :class="['rdt-group-token', { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]" part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" :aria-label="(L().groupToken(labelFor(gk), props.grouping.indexOf(gk) + 1, props.grouping.length)) ?? undefined" @dragstart="onTokenDragStart($event, gk)" @dragover="onTokenDragOver($event, gk)" @dragend="onDragEnd()" @keydown="onTokenKeydown($event, gk)">
+      {{ labelFor(gk) }} <button type="button" class="rdt-group-token-remove" :aria-label="(L().removeGrouping(labelFor(gk))) ?? undefined" @click="removeKey(gk)">×</button>
     </span>
   </span>
 
   
-  <button v-if="props.grouping.length" type="button" class="rdt-group-clear" @click="clearAll()">{{ L().clearGrouping }}</button></div>
+  <button v-if="props.grouping.length" type="button" class="rdt-group-clear" @click="clearAll()">{{ L().clearGrouping }}</button>
+</div>
 
 </template>
 
@@ -26,7 +28,7 @@ export type GroupBarLabels = { [K in 'groupBy' | 'activeGrouping' | 'groupDropHi
 </script>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 
 import { createLabelsResolver } from './helpers/labels';
 
@@ -62,6 +64,8 @@ const draggingId = ref('');
 const isOver = ref(false);
 const dragKind = ref('');
 const dropKey = ref('');
+
+const barElRef = ref<HTMLElement>();
 
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
 // prop and each key on every call, so an in-place change to a reactive object shows up.
@@ -143,8 +147,51 @@ const onDrop = (e: any) => {
   const next = props.grouping.concat([id]);
   props.applyGrouping && props.applyGrouping(next);
 };
+// C-18a: removing a token (Delete/Backspace, its × button) or pressing Clear unmounts the focused
+// element, and focus fell to <body>. When focus was inside the bar, it moves — after the bar
+// re-renders — to the token now in the removed one's place, else the one before it, else the
+// removed column's palette chip (Clear: the first palette chip). barRoot is captured in $onMount.
+let barRoot: any = null;
+const focusInBar = () => {
+  if (!barRoot || !barRoot.getRootNode) return false;
+  const ae = barRoot.getRootNode().activeElement;
+  return !!ae && barRoot.contains(ae);
+};
+const refocusAfterRemoval = (index: any, key: any) => {
+  let tries = 0;
+  const tryFocus = () => {
+    if (!barRoot) return;
+    const root = barRoot.getRootNode ? barRoot.getRootNode() : null;
+    const ae = root ? root.activeElement : null;
+    // Focus is still on a live element (the bar has not re-rendered yet, or the user moved on):
+    // only a focus that fell to <body> (null inside a shadow root) is recovered.
+    if (ae && ae.isConnected && ae.tagName !== 'BODY') return;
+    const tokens = barRoot.querySelectorAll('[data-group-token]');
+    let target: any = null;
+    if (index >= 0 && tokens.length) target = tokens[Math.min(index, tokens.length - 1)];
+    if (!target) {
+      const chips = barRoot.querySelectorAll('.rdt-group-token-add');
+      for (let i = 0; i < chips.length && !target; i++) {
+        if (key == null || chips[i].getAttribute('data-group-chip') === key) target = chips[i];
+      }
+      if (!target && chips.length) target = chips[0];
+    }
+    if (target && target.focus) {
+      target.focus();
+      return;
+    }
+    tries = tries + 1;
+    if (tries < 10) {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 0);
+};
 const removeKey = (key: any) => {
+  const hadFocus = focusInBar();
+  const index = props.grouping.indexOf(key);
   props.applyGrouping && props.applyGrouping(props.grouping.filter((k: any) => k !== key));
+  if (hadFocus) refocusAfterRemoval(index, key);
 };
 // ── C-04: the keyboard half of the group bar ────────────────────────────────────────────
 // DECLARED AFTER removeKey ON PURPOSE: toggleKey and onTokenKeydown call it, and the React
@@ -188,7 +235,7 @@ const moveKey = (key: any, delta: any) => {
   props.applyGrouping && props.applyGrouping(next);
 };
 const onTokenKeydown = (e: any, gk: any) => {
-  if (!e) return;
+  if (!e || e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229) return;
   const key = e.key;
   if (key === 'Delete' || key === 'Backspace') {
     e.preventDefault();
@@ -205,7 +252,9 @@ const onTokenKeydown = (e: any, gk: any) => {
   }
 };
 const clearAll = () => {
+  const hadFocus = focusInBar();
   props.clearGrouping && props.clearGrouping();
+  if (hadFocus) refocusAfterRemoval(-1, null);
 };
 // Resolve a grouping key to its column's friendly label (falls back to the raw
 // key). Used for both the token text and the remove button's aria-label so the
@@ -214,6 +263,10 @@ const labelFor = (key: any) => {
   const col = props.groupableColumns.find((c: any) => c.id === key);
   return col && col.label || key;
 };
+
+onMounted(() => {
+  barRoot = barElRef.value || null;
+});
 </script>
 
 <style scoped>

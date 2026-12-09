@@ -134,11 +134,13 @@ export function emitTemplateAttribute(
       return `style=\${styleMap(${expr})}`;
     }
     const expr = rewriteTemplateExpression(attr.expression, ir);
-    if (BOOLEAN_ATTRS.has(attr.name)) {
-      return `?${attr.name}=\${${expr}}`;
-    }
+    // Form-input value/checked bind the property, before the boolean-attribute rule (see
+    // emitTemplate.ts: a clicked checkbox stops following the `checked` attribute).
     if ((attr.name === 'value' || attr.name === 'checked') && FORM_INPUT_TAGS.has(tagName)) {
       return `.${attr.name}=\${${expr}}`;
+    }
+    if (BOOLEAN_ATTRS.has(attr.name)) {
+      return `?${attr.name}=\${${expr}}`;
     }
     // Phase 26 (D-06/SPEC-4) — wrap a non-primitive default attribute binding
     // so it renders portable JSON instead of `[object Object]`. Raw otherwise.

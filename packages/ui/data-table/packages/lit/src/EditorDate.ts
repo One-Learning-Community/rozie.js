@@ -102,9 +102,7 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`
-<input class="rdt-cell-editor" type="date" data-editing-cell="" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.draftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onInput($event); }} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onChange($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-ref="inputEl" data-rozie-s-7abe1a56 />
-`;
+    return html`<input class="rdt-cell-editor" type="date" data-editing-cell="" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.draftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onInput($event); }} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onChange($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-ref="inputEl" data-rozie-s-7abe1a56 />`;
   }
 
   draftValue = () => this._touched.value ? this._draft.value : toIsoDateString(this.value);
@@ -115,8 +113,9 @@ private __rozieFirstUpdateDone = false;
 };
 
   doCommit = () => {
-  // commit the ISO date string the native control already produced.
-  this.commit && this.commit(this.draftValue());
+  // commit the ISO date string the native control already produced. C-08: untouched, commit the
+  // stored value as it is (a Date, an ISO timestamp or a null stays itself — no change).
+  this.commit && this.commit(this._touched.value ? this.draftValue() : this.value);
 };
 
   doCancel = () => {
@@ -129,6 +128,8 @@ private __rozieFirstUpdateDone = false;
 };
 
   onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') {
     e.preventDefault();
     this.doCommit();

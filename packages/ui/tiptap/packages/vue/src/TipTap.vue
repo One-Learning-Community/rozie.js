@@ -17,13 +17,17 @@
     <span class="sep"></span>
     <button type="button" aria-label="Undo" @click="undo">↺</button>
     <button type="button" aria-label="Redo" @click="redo">↻</button>
-  </div><div v-if="props.editable && $slots.toolbar" class="rozie-tiptap-toolbar rozie-tiptap-toolbar--slot" ref="toolbarElRef"></div><div ref="editorElRef" class="rozie-tiptap-content" :data-placeholder="props.placeholder"></div>
+  </div>
+  
+  <div v-if="props.editable && $slots.toolbar" class="rozie-tiptap-toolbar rozie-tiptap-toolbar--slot" ref="toolbarElRef"></div>
+  <div ref="editorElRef" class="rozie-tiptap-content" :data-placeholder="props.placeholder"></div>
   
   <div v-if="props.maxLength != null || $slots.count" class="rozie-tiptap-count">
     <slot name="count" :characters="count.characters" :words="count.words" :maxLength="props.maxLength" :over="props.maxLength != null && count.characters > props.maxLength">
       <span :class="['rozie-tiptap-count-value', { over: props.maxLength != null && count.characters > props.maxLength }]">{{ count.characters }} / {{ props.maxLength }}</span>
     </slot>
-  </div></div>
+  </div>
+</div>
 
 
 

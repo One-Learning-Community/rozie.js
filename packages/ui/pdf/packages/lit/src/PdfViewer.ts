@@ -247,9 +247,7 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`
-<div class="rozie-pdf" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="viewerEl" data-rozie-s-3c863364></div>
-`;
+    return html`<div class="rozie-pdf" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="viewerEl" data-rozie-s-3c863364></div>`;
   }
 
   // pdfjs is DYNAMICALLY imported in $onMount, NOT a top-level import: pdfjs's main

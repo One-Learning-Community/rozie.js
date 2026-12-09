@@ -6,7 +6,7 @@ import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie
   standalone: true,
   template: `
 
-    <input #inputEl class="rdt-cell-editor" type="checkbox" data-editing-cell="" [attr.aria-label]="rozieAttr(a11yLabel())" [checked]="!!value()" (change)="onChange($event)" (keydown)="onKeydown($event)" />
+    <input #inputEl class="rdt-cell-editor" type="checkbox" data-editing-cell="" [attr.aria-label]="rozieAttr(a11yLabel())" [checked]="!!value()" (change)="onChange($event)" (keydown)="onKeydown($event)" (blur)="onBlur($event)" />
 
   `,
   styles: [`
@@ -63,13 +63,28 @@ export class EditorCheckbox {
   }
 
   // Immediate-commit-on-change: read .checked the global-filter way, coerce to a
-  // real boolean, and commit it directly.
+  // real boolean, and commit it directly. A blur commits too (below).
   onChange = (e: any) => {
     const __commit = this.commit();
     __commit && __commit(!!(e && e.target ? e.target.checked : false));
   };
+  // C-02: commit on blur like the other drop-ins. A checkbox commits on change already, so a blur
+  // usually has nothing new — but without it a click-away from an untouched checkbox left the
+  // editor open and the grid keymap dead. An unchanged value is a no-op commit that just closes.
+  // A5: "unchanged" is judged on the box the user sees: when the stored value shows as the same
+  // state (null/undefined shows unchecked, a truthy non-boolean shows checked), the stored value is
+  // committed as it is, so a blur never rewrites null as false or "yes" as true.
+  onBlur = (e: any) => {
+    const __commit = this.commit();
+    const __value = this.value();
+    if (!__commit) return;
+    const c = !!(e && e.target ? e.target.checked : __value);
+    __commit(c === !!__value ? __value : c);
+  };
   onKeydown = (e: any) => {
     const __cancel = this.cancel();
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Escape') {
       e.preventDefault();
       __cancel && __cancel();

@@ -10,6 +10,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { indexDefsById, collectGroupableLeafDefs } from '../src/helpers/columnDefUtils';
+import { collectDeclaredPins } from '../src/helpers/pinSide';
 
 describe('indexDefsById', () => {
   it('resolves a top-level leaf id to its own def', () => {
@@ -138,5 +139,38 @@ describe('collectGroupableLeafDefs', () => {
     expect(collectGroupableLeafDefs(undefined)).toEqual([]);
     expect(collectGroupableLeafDefs('nope')).toEqual([]);
     expect(collectGroupableLeafDefs(42)).toEqual([]);
+  });
+});
+
+// S-12 (data-table 0.10 patch): `pinned` on a leaf inside a group entry was ignored, because the
+// pin seed walked the top-level defs only and a group def has no `pinned` of its own.
+describe('collectDeclaredPins', () => {
+  it('returns the id of a pinned leaf nested in a group def', () => {
+    const defs = [
+      { id: 'name', header: 'Name' },
+      {
+        id: 'geo',
+        header: 'Geo',
+        columns: [
+          { id: 'city', header: 'City', pinned: 'start' },
+          { id: 'zip', header: 'Zip', pinned: 'end' },
+        ],
+      },
+    ];
+    expect(collectDeclaredPins(defs)).toEqual({ start: ['city'], end: ['zip'] });
+  });
+
+  it('walks more than one level, in declaration order, beside top-level pins', () => {
+    const defs = [
+      { id: 'a', pinned: 'start' },
+      { id: 'g', columns: [{ id: 'h', columns: [{ id: 'b', pinned: 'start' }] }, { id: 'c' }] },
+      { id: 'd', pinned: 'end' },
+    ];
+    expect(collectDeclaredPins(defs)).toEqual({ start: ['a', 'b'], end: ['d'] });
+  });
+
+  it('never pins a group def itself', () => {
+    const defs = [{ id: 'g', pinned: 'start', columns: [{ id: 'x' }] }];
+    expect(collectDeclaredPins(defs)).toEqual({ start: [], end: [] });
   });
 });

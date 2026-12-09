@@ -920,20 +920,7 @@ private portals = {
   }
 
   render() {
-    return html`
-<div class="rozie-fullcalendar" data-rozie-ref="__rozieRoot" data-rozie-s-5589629a></div>
-
-<slot name="event"></slot>
-<slot name="dayCell"></slot>
-<slot name="dayHeader"></slot>
-<slot name="slotLabel"></slot>
-<slot name="weekNumber"></slot>
-<slot name="nowIndicatorContent"></slot>
-<slot name="moreLink"></slot>
-<slot name="allDayContent"></slot>
-<slot name="slotLaneContent"></slot>
-<slot name="noEventsContent"></slot>
-`;
+    return html`<div class="rozie-fullcalendar" data-rozie-ref="__rozieRoot" data-rozie-s-5589629a></div><slot name="event"></slot><slot name="dayCell"></slot><slot name="dayHeader"></slot><slot name="slotLabel"></slot><slot name="weekNumber"></slot><slot name="nowIndicatorContent"></slot><slot name="moreLink"></slot><slot name="allDayContent"></slot><slot name="slotLaneContent"></slot><slot name="noEventsContent"></slot>`;
   }
 
   instance: any = null;

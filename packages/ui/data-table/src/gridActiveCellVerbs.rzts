@@ -60,15 +60,15 @@ const focusCell = (rowIndex, colIndex) => {
   // branches route through focusActiveCell, which bumps again — harmless). A subsequent focusCell
   // or user nav bumps again → a pending focusAbsCellWhenReady from THIS call aborts.
   focusIntentEpoch = focusIntentEpoch + 1
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
-  // re-seats do NOT — they never reach here).
-  pendingEditOpen = null
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow
+  // (internal focus re-seats do NOT — they never reach here).
+  clearPendingAbsTarget()
   pointerCellPending = null
   const maxCol = visibleColCount() - 1
   const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, (maxCol < 0 ? 0 : maxCol))
-  // C1: clamp the ABSOLUTE row index to the full filtered+sorted (pre-pagination) bounds.
-  const absLast = prePaginationRowCount() - 1
-  const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, (absLast < 0 ? 0 : absLast))
+  // C1 + G-01: clamp the ABSOLUTE row index to absRowCount() — the full filtered+sorted
+  // (pre-pagination) model, or under `manual` the server total (`rowCount`; without it, the fed page).
+  const absRow = clampAbsRow(rowIndex)
   // B14: snapshot the PRE-write ABSOLUTE position so the active-cell-change emit fires ONLY on a
   // real move (mirrors the keyboard path's WR-06 suppression). A no-op focusCell to the already-
   // active cell must NOT emit; a header→body landing (prevIsHeader) is a real move.
@@ -105,12 +105,25 @@ const focusCell = (rowIndex, colIndex) => {
     const targetPage = loc.page
     const localRow = loc.local
     const switched = targetPage !== pageIndex()
-    if (switched) setPage(targetPage)
+    if (switched && $props.manual === true) {
+      // G-01 (spec Calls §4): the target's rows live on the server. Park it, turn the page (the
+      // consumer fetches on page-change) and land when the fed rows arrive — consumePendingAbsTarget
+      // moves the active cell, reports it and focuses it then. Parked BEFORE setPage: on the
+      // synchronous-effect targets the consumer's feed can re-pull inside the setPage call.
+      pendingAbsTarget = { absRow, col: c, action: 'focus' }
+      pendingAbsFed = table ? table.options.data : null
+      setPage(targetPage)
+      return
+    }
     $data.activeIsHeader = false
     $data.activeInControl = false
     $data.activeRow = localRow
     $data.activeColIndex = c
     if (moved) emitActiveCellChange(false, absRow, c)
+    // Turn the page AFTER the active cell moved: on the synchronous-effect targets the page turn
+    // re-pulls inside setPage, and its G-08 page-turn report (announcePageTurn) must see the new
+    // position (already reported → silent), not the old row carried onto the new page.
+    if (switched) setPage(targetPage)
     if (switched) {
       // The switched-in page renders ASYNC — poll until the (localRow, c) cell carries the
       // TARGET page's body aria-rowindex (headerRowCount + absRow + 1, #13) before focusing, so
@@ -123,6 +136,19 @@ const focusCell = (rowIndex, colIndex) => {
       focusActiveCell(localRow, c, false)
     }
   }
+}
+
+// landFocusAtAbs(absRow, localRow, col) — land a parked cross-page focusCell (`manual`, G-01) once
+// the target page's rows have been fed: move the active cell, report it (unless that cell was the
+// last one reported) and focus it when the page has rendered (the aria-rowindex-checked poll).
+const landFocusAtAbs = (absRow, localRow, col) => {
+  focusIntentEpoch = focusIntentEpoch + 1
+  $data.activeIsHeader = false
+  $data.activeInControl = false
+  $data.activeRow = localRow
+  $data.activeColIndex = col
+  if (activeCellKey(false, absRow, col) !== reportedActiveCell) emitActiveCellChange(false, absRow, col)
+  focusAbsCellWhenReady(absRow, localRow, col)
 }
 
 // getActiveCell() — return the current active-cell position. Integers only — no row data,
@@ -144,9 +170,9 @@ const getActiveCell = () => ($data.activeIsHeader
 // table-mode instance has no roving active cell, so the verb is a no-op there.
 const clearActiveCell = () => {
   if (!isGrid()) return
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
-  // re-seats do NOT — they never reach here).
-  pendingEditOpen = null
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow
+  // (internal focus re-seats do NOT — they never reach here).
+  clearPendingAbsTarget()
   // 1.0 §2: nothing is active any more — the next click / Tab-in reports its cell afresh.
   reportedActiveCell = null
   $data.activeIsHeader = false
@@ -155,4 +181,4 @@ const clearActiveCell = () => {
   $data.activeColIndex = 0
 }
 
-export { focusCell, getActiveCell, clearActiveCell }
+export { focusCell, landFocusAtAbs, getActiveCell, clearActiveCell }

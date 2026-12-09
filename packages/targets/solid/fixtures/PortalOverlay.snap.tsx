@@ -53,6 +53,7 @@ export default function PortalOverlay(_props: PortalOverlayProps): JSX.Element {
       <div class={"rozie-portal-overlay-box"} data-rozie-s-56b9c1c8="">
         {resolved() ?? "Portalled content"}
       </div>
-    </div></Portal></Show></Show>}</>
+    </div></Portal></Show></Show>}
+    </>
   );
 }

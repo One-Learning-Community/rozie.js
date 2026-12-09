@@ -1,5 +1,11 @@
 # @rozie-ui/tiptap-react
 
+## 0.6.1
+
+### Patch Changes
+
+- 79a1c7a: Regenerated with the compiler's whitespace fixes. The generated source keeps a line break after an `r-if` element, which the framework drops when it renders, so the rendered output is unchanged. No API change.
+
 ## 0.6.0
 
 ### Minor Changes

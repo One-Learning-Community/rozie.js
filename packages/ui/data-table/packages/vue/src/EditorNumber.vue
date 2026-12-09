@@ -1,6 +1,6 @@
 <template>
 
-<input ref="inputElRef" class="rdt-cell-editor" type="number" data-editing-cell="" :aria-label="(a11yLabel()) ?? undefined" :value="draftValue()" @input="onInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
+<input ref="inputElRef" class="rdt-cell-editor" type="text" data-editing-cell="" :aria-label="(a11yLabel()) ?? undefined" :value="draftValue()" @input="onInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
 
 </template>
 
@@ -28,7 +28,7 @@ const props = withDefaults(
      */
     value?: Record<string, any> | null;
     /**
-     * `(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.
+     * `(value) => void` — commit the cell. The text draft is parsed at commit time: an empty/whitespace draft commits `null`, a number (`-5`, `.5`, `1e3`) commits that number, and text that is not a number cancels the edit instead (never `NaN`). Null-guarded at call sites.
      */
     commit?: ((...args: any[]) => any) | null;
     /**
@@ -52,6 +52,7 @@ const touched = ref(false);
 
 const inputElRef = ref<HTMLInputElement>();
 
+import { parseNumberDraft } from './helpers/numberDraft';
 // Seed the draft string once from the incoming value (setup-once).
 // ── N-04: the draft is DERIVED, not seeded setup-once ───────────────────────────────────
 // A top-level `$data.draft = <read of $props.x>` is setup-once, and on ANGULAR the emitter
@@ -67,23 +68,31 @@ const onInput = (e: any) => {
   draft.value = e && e.target ? e.target.value : '';
   touched.value = true;
 };
-// Coerce to a Number at commit time. Defensive guard: an empty/whitespace draft
-// commits null rather than NaN (Number('') === 0 is a silent footgun); a
-// non-numeric draft also commits null. Otherwise commit the coerced number.
+// Parse the text draft at commit time (X-7, X-8, C-10). The input is a TEXT input: a number input
+// reads back '' for the partial input on the way to a number ('-', '.', '1e'), so '-5' committed 5
+// and '-' + Enter cleared the cell. It carries no inputmode: the iOS decimal keypad has no minus
+// key and no "e", so negatives and exponents could not be typed there. An empty draft
+// commits null; a complete number commits it; anything else is not a number and commits the stored
+// value unchanged (final fix wave A2): a single-cell edit closes with no write and no event, and
+// in a full-row edit only this field keeps its stored value — cancel() there would discard the
+// whole row and its other drafts.
 const doCommit = () => {
   if (!props.commit) return;
-  const raw = draftValue();
-  if (raw == null || String(raw).trim() === '') {
-    props.commit(null);
+  // C-08: an untouched editor commits the stored value as it is — a stored "5" or an undefined is
+  // not rewritten to 5 / null by a bare Enter or blur (the host sees no change).
+  if (!touched.value) {
+    props.commit(props.value);
     return;
   }
-  const n = Number(raw);
-  props.commit(Number.isNaN(n) ? null : n);
+  const parsed = parseNumberDraft(draftValue());
+  if (parsed.ok) props.commit(parsed.value);else props.commit(props.value);
 };
 const doCancel = () => {
   props.cancel && props.cancel();
 };
 const onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') {
     e.preventDefault();
     doCommit();

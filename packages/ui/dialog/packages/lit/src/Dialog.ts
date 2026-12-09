@@ -189,14 +189,7 @@ private __rozieWatchInitial_0 = true;
   }
 
   render() {
-    return html`
-<dialog class="rozie-dialog" aria-label=${rozieAttr(this.ariaLabel)} aria-labelledby=${rozieAttr(this.ariaLabelledby)} ${rozieSpread(this.$attrs)} @cancel=${($event: Event & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onCancel($event); }} @close=${($event: Event & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onNativeClose(); }} @submit=${($event: SubmitEvent & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onSubmit($event); }} @pointerdown=${($event: PointerEvent & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onPointerDown($event); }} @click=${($event: MouseEvent & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onClick($event); }} ${rozieListeners(this.$listeners)} data-rozie-s-2a679072>
-  
-  <div class="rozie-dialog-panel" data-rozie-ref="panelEl" data-rozie-s-2a679072>
-    <slot></slot>
-  </div>
-</dialog>
-`;
+    return html`<dialog class="rozie-dialog" aria-label=${rozieAttr(this.ariaLabel)} aria-labelledby=${rozieAttr(this.ariaLabelledby)} ${rozieSpread(this.$attrs)} @cancel=${($event: Event & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onCancel($event); }} @close=${($event: Event & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onNativeClose(); }} @submit=${($event: SubmitEvent & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onSubmit($event); }} @pointerdown=${($event: PointerEvent & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onPointerDown($event); }} @click=${($event: MouseEvent & { currentTarget: HTMLDialogElement; target: HTMLDialogElement }) => { this.onClick($event); }} ${rozieListeners(this.$listeners)} data-rozie-s-2a679072><div class="rozie-dialog-panel" data-rozie-ref="panelEl" data-rozie-s-2a679072><slot></slot></div></dialog>`;
   }
 
   dialogEl: HTMLDialogElement | null = null;

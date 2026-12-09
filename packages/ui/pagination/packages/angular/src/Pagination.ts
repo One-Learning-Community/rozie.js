@@ -55,10 +55,8 @@ interface NextControlCtx {
       @if ((prevControlTpl ?? __rozieFillMap()['prevControl'] ?? templates()?.['prevControl'])) {
     <ng-container *ngTemplateOutlet="(prevControlTpl ?? __rozieFillMap()['prevControl'] ?? templates()?.['prevControl']); context: { $implicit: { disabled: !canPrev() || disabled(), goto: goPrev, page: currentPage() - 1 }, disabled: !canPrev() || disabled(), goto: goPrev, page: currentPage() - 1 }" />
     } @else {
-
         <button type="button" class="rozie-pagination-control rozie-pagination-prev" data-page-control="" [attr.tabindex]="rozieAttr(tabIndexFor(true))" [disabled]="!canPrev() || (disabled() || this.__rozieCvaDisabled())" [attr.aria-disabled]="!!(!canPrev() || (disabled() || this.__rozieCvaDisabled()))" aria-label="Previous page" (click)="goPrev()">‹</button>
-      
-    }
+      }
 
       
       @for (item of model().pages; track item === 'ellipsis' ? 'ellipsis-' + index : item; let index = $index) {
@@ -67,31 +65,27 @@ interface NextControlCtx {
     <span class="rozie-pagination-ellipsis" aria-hidden="true">
           @if ((ellipsisTpl ?? __rozieFillMap()['ellipsis'] ?? templates()?.['ellipsis'])) {
     <ng-container *ngTemplateOutlet="(ellipsisTpl ?? __rozieFillMap()['ellipsis'] ?? templates()?.['ellipsis']); context: { $implicit: { index: index }, index: index }" />
-    } @else {
-    …
-    }
+    } @else {…}
         </span>
-    }@if (item !== 'ellipsis') {
+    }
+        @if (item !== 'ellipsis') {
     <span class="rozie-pagination-item">
           @if ((itemTpl ?? __rozieFillMap()['item'] ?? templates()?.['item'])) {
     <ng-container *ngTemplateOutlet="(itemTpl ?? __rozieFillMap()['item'] ?? templates()?.['item']); context: _item_ctx_2(item, index)" />
     } @else {
-
             <button type="button" class="rozie-pagination-page" [ngClass]="{ 'is-active': isActive(item) }" data-page-control="" [attr.tabindex]="rozieAttr(tabIndexFor(isActive(item)))" [disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-disabled]="!!(disabled() || this.__rozieCvaDisabled())" [attr.aria-current]="rozieAttr(isActive(item) ? 'page' : null)" [attr.aria-label]="rozieAttr('Go to page ' + item)" (click)="goToPage(item)">{{ rozieDisplay(item) }}</button>
-          
-    }
+          }
         </span>
     }
+      
     }
 
       
       @if ((nextControlTpl ?? __rozieFillMap()['nextControl'] ?? templates()?.['nextControl'])) {
     <ng-container *ngTemplateOutlet="(nextControlTpl ?? __rozieFillMap()['nextControl'] ?? templates()?.['nextControl']); context: { $implicit: { disabled: !canNext() || disabled(), goto: goNext, page: currentPage() + 1 }, disabled: !canNext() || disabled(), goto: goNext, page: currentPage() + 1 }" />
     } @else {
-
         <button type="button" class="rozie-pagination-control rozie-pagination-next" data-page-control="" [attr.tabindex]="rozieAttr(tabIndexFor(true))" [disabled]="!canNext() || (disabled() || this.__rozieCvaDisabled())" [attr.aria-disabled]="!!(!canNext() || (disabled() || this.__rozieCvaDisabled()))" aria-label="Next page" (click)="goNext()">›</button>
-      
-    }
+      }
     </nav>
 
   `,

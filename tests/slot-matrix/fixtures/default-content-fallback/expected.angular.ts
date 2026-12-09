@@ -14,10 +14,8 @@ interface StatusCtx {}
       @if ((statusTpl ?? __rozieFillMap()['status'] ?? templates()?.['status'])) {
     <ng-container *ngTemplateOutlet="(statusTpl ?? __rozieFillMap()['status'] ?? templates()?.['status'])" />
     } @else {
-
         <span class="fallback">No status provided.</span>
-      
-    }
+      }
     </div>
 
   `,

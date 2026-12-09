@@ -52,9 +52,11 @@ let {
 
 let minDraft = $state('');
 let maxDraft = $state('');
-let touched = $state(false);
+let minTouched = $state(false);
+let maxTouched = $state(false);
 
 import { createLabelsResolver } from './helpers/labels';
+import { parseNumberDraft } from './helpers/numberDraft';
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
 // prop and each key on every call, so an in-place change to a reactive object shows up.
 const resolveLabelsProp = createLabelsResolver();
@@ -78,8 +80,12 @@ const L = () => resolveLabelsProp(labels);
 // is a joined STRING rather than an array — an array-returning watch getter is compared by
 // identity on Lit, so a fresh array every read means it can never report "unchanged" (measured:
 // the range half of the C-08 case stayed red on lit alone with an array key).
-const minDraftValue = () => touched ? minDraft : Array.isArray(value) && value[0] != null ? String(value[0]) : '';
-const maxDraftValue = () => touched ? maxDraft : Array.isArray(value) && value[1] != null ? String(value[1]) : '';
+// C-06: each side reads its OWN latch. One shared `touched` made the side the user had not
+// typed in read its stale local draft ('' on a fresh mount), so with [20, 60] applied, typing a
+// new max and leaving applied [undefined, max] and the min bound was lost.
+const appliedSide = (i: any) => Array.isArray(value) && value[i] != null ? String(value[i]) : '';
+const minDraftValue = () => minTouched ? minDraft : appliedSide(0);
+const maxDraftValue = () => maxTouched ? maxDraft : appliedSide(1);
 // Untyped handler params neutralize to `any` (the global-filter idiom).
 // C-01 — the range used to commit from `@change`, which is NOT the same event across
 // targets for a text/number input: React maps `onChange` onto the native `input`
@@ -95,16 +101,18 @@ const maxDraftValue = () => touched ? maxDraft : Array.isArray(value) && value[1
 // tick. That combination is target-independent rather than a React special case.
 const onMinInput = (e: any) => {
   minDraft = e && e.target ? e.target.value : '';
-  touched = true;
+  minTouched = true;
 };
 const onMaxInput = (e: any) => {
   maxDraft = e && e.target ? e.target.value : '';
-  touched = true;
+  maxTouched = true;
 };
 // Commit the range on Enter or blur — the same commit-on-commit contract FilterText
 // uses, NOT per keystroke. Both read the drafts in a tick where nothing has just
 // written them, so every target reads the settled value.
 const onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') applyRange(minDraftValue(), maxDraftValue());
 };
 const onBlur = () => {
@@ -119,9 +127,23 @@ const maxPlaceholder = () => Array.isArray(minMax) && minMax[1] != null ? String
 // Takes both drafts as ARGUMENTS — never re-reads $data — so it is correct on all six
 // targets regardless of when in the tick it runs. Callers that have just written a
 // draft pass the value they wrote.
+// The same number parser the number editors use: '' (and text that is not a number) is an
+// open bound.
+const boundOf = (draft: any) => {
+  const parsed = parseNumberDraft(draft);
+  return parsed.ok && parsed.value != null ? parsed.value : undefined;
+};
+// C-07: an apply that would not change the filter does nothing. Blur used to re-apply the same
+// range every time, which fired column-search-change with an equal payload and sent a paginated
+// table back to page 1 (and released a held view) when the user had only clicked into the input.
+const sameBound = (a: any, b: any) => a == null && b == null || a === b;
 const applyRange = (minDraft: any, maxDraft: any) => {
-  const minNum = minDraft === '' ? undefined : Number(minDraft);
-  const maxNum = maxDraft === '' ? undefined : Number(maxDraft);
+  const minNum = boundOf(minDraft);
+  const maxNum = boundOf(maxDraft);
+  const cur = Array.isArray(value) ? value : null;
+  const curMin = cur && cur[0] != null && cur[0] !== '' ? Number(cur[0]) : undefined;
+  const curMax = cur && cur[1] != null && cur[1] !== '' ? Number(cur[1]) : undefined;
+  if (sameBound(minNum, curMin) && sameBound(maxNum, curMax)) return;
   if (minNum === undefined && maxNum === undefined) {
     setFilter && setFilter(columnId, '');
   } else {
@@ -141,8 +163,9 @@ const a11yLabel = () => {
 
 let __rozieWatchInitial_0 = true;
 $effect(() => { (() => Array.isArray(value) ? String(value[0]) + '\u0000' + String(value[1]) : '')(); untrack(() => { if (__rozieWatchInitial_0) { __rozieWatchInitial_0 = false; return; } (() => {
-  touched = false;
+  minTouched = false;
+  maxTouched = false;
 })(); }); });
 </script>
 
-<span style="display:flex; align-items: center" data-rozie-s-97b2c090><input class="rdt-col-filter" part="col-filter" type="number" aria-label={rozieAttr(L().rangeMin(a11yLabel()))} placeholder={rozieAttr(minPlaceholder())} value={minDraftValue()} oninput={($event) => { onMinInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-97b2c090 /><span data-rozie-s-97b2c090> - </span><input class="rdt-col-filter" part="col-filter" type="number" aria-label={rozieAttr(L().rangeMax(a11yLabel()))} placeholder={rozieAttr(maxPlaceholder())} value={maxDraftValue()} oninput={($event) => { onMaxInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-97b2c090 /></span>
+<span style="display:flex; align-items: center" data-rozie-s-97b2c090><input class="rdt-col-filter" part="col-filter" type="number" aria-label={rozieAttr(L().rangeMin(a11yLabel()))} placeholder={rozieAttr(minPlaceholder())} value={minDraftValue()} oninput={($event) => { onMinInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-97b2c090 /><span data-rozie-s-97b2c090>{' '}-{' '}</span><input class="rdt-col-filter" part="col-filter" type="number" aria-label={rozieAttr(L().rangeMax(a11yLabel()))} placeholder={rozieAttr(maxPlaceholder())} value={maxDraftValue()} oninput={($event) => { onMaxInput($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur(); }} data-rozie-s-97b2c090 /></span>

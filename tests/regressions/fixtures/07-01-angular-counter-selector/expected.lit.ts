@@ -34,9 +34,7 @@ export default class Counter extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<button class="counter" ${rozieSpread(this.$attrs)} @click=${this.bump} ${rozieListeners(this.$listeners)} data-rozie-s-80d69145>${this.value}</button>
-`;
+    return html`<button class="counter" ${rozieSpread(this.$attrs)} @click=${this.bump} ${rozieListeners(this.$listeners)} data-rozie-s-80d69145>${this.value}</button>`;
   }
 
   // 07-01 carry-forward (rozie-counter tag collision): pins the deterministic

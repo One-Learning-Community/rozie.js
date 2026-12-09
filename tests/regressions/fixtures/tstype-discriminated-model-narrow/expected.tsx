@@ -64,8 +64,7 @@ export default function DiscriminatedModelNarrow(props: DiscriminatedModelNarrow
   return (
     <>
     <div {...attrs} className={clsx("sel", (attrs.className as string | undefined))} data-rozie-s-e171bcde="">
-      {rozieDisplay(label())} {rozieDisplay(count())} {rozieDisplay(first())} {rozieDisplay(both())}
-      <button onClick={($event) => { reset(); }} data-rozie-s-e171bcde="">reset</button>
+      {rozieDisplay(label())} {rozieDisplay(count())} {rozieDisplay(first())} {rozieDisplay(both())} <button onClick={($event) => { reset(); }} data-rozie-s-e171bcde="">reset</button>
     </div>
     </>
   );

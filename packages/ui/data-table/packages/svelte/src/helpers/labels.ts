@@ -68,7 +68,7 @@ interface DataTableLabels {
   filterResults: (count: number) => string
   /** Announced after a paste, cut, clear, fill or column update. Default `{applied} of {total} cells pasted` (`cut`, `cleared`, `filled`, `updated`). */
   cellsChanged: (applied: number, total: number, op: DataTableCellsChangedOp) => string
-  /** Announced when no cell could be written. Default `No cells pasted — {total} cells were invalid or read-only`. */
+  /** Announced when no cell could be written. Default `No cells pasted — {total} cells were invalid or read-only` (`1 cell was` for one). */
   noCellsChanged: (total: number, op: DataTableCellsChangedOp) => string
   /** Validation message when a validator throws or returns a non-string rejection. Default `Invalid value`. */
   invalidValue: string
@@ -131,11 +131,11 @@ const DEFAULT_LABELS = {
   pageStatus: (page: number, pageCount: number): string => 'Page ' + page + ' of ' + pageCount,
   sorted: (label: string, desc: boolean): string => 'Sorted by ' + label + ', ' + (desc ? 'descending' : 'ascending'),
   sortCleared: 'Sorting cleared',
-  filterResults: (count: number): string => count + ' results',
+  filterResults: (count: number): string => count + (count === 1 ? ' result' : ' results'),
   cellsChanged: (applied: number, total: number, op: CellsChangedOp): string =>
     applied + ' of ' + total + ' cells ' + opVerb(op),
   noCellsChanged: (total: number, op: CellsChangedOp): string =>
-    'No cells ' + opVerb(op) + ' — ' + total + ' cells were invalid or read-only',
+    'No cells ' + opVerb(op) + ' — ' + total + (total === 1 ? ' cell was' : ' cells were') + ' invalid or read-only',
   invalidValue: 'Invalid value',
   rangeSelected: (rows: number, cols: number): string => {
     if (rows === 1 && cols === 1) return '1 cell selected'

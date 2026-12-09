@@ -40,12 +40,7 @@ export default class RefEmitDedup extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="red" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-ab8a0b4b>
-  <div data-rozie-ref="save" data-rozie-s-ab8a0b4b>x</div>
-  <button @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.go(); }} data-rozie-s-ab8a0b4b>go</button>
-</div>
-`;
+    return html`<div class="red" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-ab8a0b4b><div data-rozie-ref="save" data-rozie-s-ab8a0b4b>x</div><button @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.go(); }} data-rozie-s-ab8a0b4b>go</button></div>`;
   }
 
   go(): void {

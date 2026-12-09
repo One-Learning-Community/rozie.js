@@ -195,8 +195,11 @@ function emitStaticText(node: TemplateStaticTextIR): string {
  */
 function isInsignificantWhitespaceText(node: TemplateNode): boolean {
   if (node.type !== 'TemplateStaticText') return false;
-  const t = node.text;
-  return t.length > 0 && t.trim() === '' && t.includes('\n');
+  // Gate A: core decides with Vue's condense rules and marks a whitespace-only node that renders
+  // nothing as `formatting`. Svelte would render it (whitespace between nodes is a space), so it
+  // is dropped. Every other whitespace-only node is a ' ' that must render; <pre>/<textarea> text
+  // is never formatting.
+  return node.formatting === true;
 }
 
 /**
@@ -206,9 +209,20 @@ function isInsignificantWhitespaceText(node: TemplateNode): boolean {
  * identically — matching the other 5 targets and keeping the rule in one place.
  */
 function emitChildrenJoined(children: readonly TemplateNode[], ctx: EmitNodeCtx): string {
-  return children
-    .filter((c) => !isInsignificantWhitespaceText(c))
-    .map((c) => emitNode(c, ctx))
+  const kept = children.filter((c) => !isInsignificantWhitespaceText(c));
+  const last = kept.length - 1;
+  return kept
+    .map((c, i) => {
+      const out = emitNode(c, ctx);
+      // Gate A: Svelte removes whitespace at the start and end of a tag or block, so a space core
+      // kept at the edge of a text node (`<span> Close </span>` renders " Close " in Vue) is
+      // written as an expression tag, which Svelte does not trim.
+      if (c.type !== 'TemplateStaticText' || c.preserveWhitespace) return out;
+      let text = out;
+      if (i === 0 && text.startsWith(' ')) text = "{' '}" + text.slice(1);
+      if (i === last && text.endsWith(' ')) text = text.slice(0, -1) + "{' '}";
+      return text;
+    })
     .join('');
 }
 

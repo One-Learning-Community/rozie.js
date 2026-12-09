@@ -2,9 +2,7 @@
 
 <Producer><template #header="{ close }">
     <button @click="close">×</button>
-  </template>
-  Body text
-</Producer>
+  </template> Body text </Producer>
 
 </template>
 

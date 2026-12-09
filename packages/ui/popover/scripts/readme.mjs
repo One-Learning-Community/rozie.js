@@ -313,7 +313,7 @@ const FRAMEWORK_PEER_LABEL = {
   react: 'react + react-dom + @floating-ui/dom',
   vue: 'vue + @floating-ui/dom',
   svelte: 'svelte + @floating-ui/dom',
-  angular: '@angular/core + @angular/common + @floating-ui/dom',
+  angular: '@angular/core + @angular/common + @angular/forms + @floating-ui/dom',
   solid: 'solid-js + @floating-ui/dom',
   lit: 'lit + @lit-labs/preact-signals + @preact/signals-core + @floating-ui/dom',
 };

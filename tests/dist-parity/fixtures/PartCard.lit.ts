@@ -67,12 +67,7 @@ export default class PartCard extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="card-body" part="body" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-1462f7ea>
-  <h3 class="card-title" data-rozie-s-1462f7ea>${this.title}</h3>
-  <slot></slot>
-</div>
-`;
+    return html`<div class="card-body" part="body" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-1462f7ea><h3 class="card-title" data-rozie-s-1462f7ea>${this.title}</h3><slot></slot></div>`;
   }
 
   /**

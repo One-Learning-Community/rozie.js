@@ -51,7 +51,8 @@ function identToken(name) {
     case 'Function':
       return 'function';
     default:
-      return name ? name.toLowerCase() : 'any';
+      // A named type (`DataTableLabelsInput`, `DataTableRowClass`) keeps its case (P-19).
+      return name || 'any';
   }
 }
 
@@ -100,6 +101,11 @@ export function webTypesDefault(defaultValue) {
     default:
       return undefined;
   }
+}
+
+/** A slot's public name: a per-column family is `<prefix><id>`, the default slot is ''. */
+export function slotIdentity(slot) {
+  return slot.namePrefix ? `${slot.namePrefix}<id>` : slot.name;
 }
 
 /** Build the scoped-slot `type` string from a slot's params (`{ view: any; pos: any }`). */
@@ -161,15 +167,22 @@ export function buildWebTypes({
     });
   }
 
-  // Slots: name (default '' → "default"), optional scoped-prop `type` string.
-  const slots = ir.slots.map((s) => {
+  // Slots: one entry per slot identity (P-19). The template repeats a slot once per structural
+  // branch, and a per-column family has an empty `name` with its identity in `namePrefix`, so
+  // it is listed by family name (`cell-<id>`). Default '' → "default".
+  const slots = [];
+  const seen = new Set();
+  for (const s of ir.slots) {
+    const name = slotIdentity(s) || 'default';
+    if (seen.has(name)) continue;
+    seen.add(name);
     const scope = slotScopeType(s);
-    return {
-      name: s.name === '' ? 'default' : s.name,
+    slots.push({
+      name,
       ...(docUrl ? { 'doc-url': docUrl } : {}),
       ...(scope ? { type: scope } : {}),
-    };
-  });
+    });
+  }
 
   return {
     $schema: WEB_TYPES_SCHEMA,

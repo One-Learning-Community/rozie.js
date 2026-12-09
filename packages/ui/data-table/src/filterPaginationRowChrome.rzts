@@ -5,7 +5,7 @@
 import { collectGroupableLeafDefs } from './helpers/columnDefUtils'
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions'
 import { callRowClass } from './helpers/rowClass'
-import { allRowsSelectedIn, someRowsSelectedIn } from './helpers/selectAll'
+import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpers/selectAll'
 
 // ── Filter chrome handlers ─────────────────────────────────────────────────────────
 // Global search input → funnel through table-core's setGlobalFilter so the
@@ -57,8 +57,10 @@ const displayPageCount = () => {
 }
 const canPrevPage = () => !!(tick() >= 0 && table && table.getCanPreviousPage())
 const canNextPage = () => !!(tick() >= 0 && table && table.getCanNextPage())
-const onPrevPage = () => { if (table) table.previousPage() }
-const onNextPage = () => { if (table) table.nextPage() }
+// A page change by the user (or the #pager slot) drops a parked cross-page focus/edit target
+// (G-01, spec Calls §4).
+const onPrevPage = () => { clearPendingAbsTarget(); if (table) table.previousPage() }
+const onNextPage = () => { clearPendingAbsTarget(); if (table) table.nextPage() }
 // Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
 // 10/25/50/100) with the live page size inserted when missing, sorted ascending.
 // Unusable entries are dropped with a dev-only warning (latched per entry, per instance).
@@ -71,6 +73,7 @@ const pageSizeOptionsList = () => {
 // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
 const applyPageSize = (size) => {
   if (!table) return
+  clearPendingAbsTarget()
   const n = parseInt(String(size), 10)
   table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10)
 }
@@ -97,7 +100,29 @@ const isExpanderColumn = (colId) => colId === EXPANDER_COL_ID
 // leading column (both fire onToggleExpand on the shared expanded state). A group row's
 // expand affordance is the group-toggle; the leading-column chevron is detail-only.
 const rowCanExpand = (row) => !!(tick() >= 0 && row && row.getCanExpand && row.getCanExpand() && !(row.getIsGrouped && row.getIsGrouped()))
-const rowIsExpanded = (row) => !!(tick() >= 0 && row && row.getIsExpanded && row.getIsExpanded())
+// S-2: under the grouping auto-expand default only GROUP rows are expanded; a record row reads
+// collapsed (table-core's `true` literal would report it expanded).
+const rowIsExpanded = (row) => !!(tick() >= 0 && row && row.getIsExpanded && row.getIsExpanded() && (rowIsGrouped(row) || !groupDetailDefault()))
+// groupRowsExpanded(): the grouping auto-expand default as an explicit ExpandedState — every
+// group row id, no record row. The base a table-originated expand change starts from (S-2).
+const groupRowsExpanded = () => {
+  const out = {}
+  if (!table) return out
+  for (const r of table.getPreExpandedRowModel().flatRows) if (r.getIsGrouped && r.getIsGrouped()) out[r.id] = true
+  return out
+}
+// toggleRowExpandedState(row): toggle one row through table-core. Under the grouping auto-expand
+// default a record row cannot be expanded that way (table-core sees it as already expanded under
+// the `true` literal and returns), so expand it explicitly on top of the group rows (S-2).
+const toggleRowExpandedState = (row) => {
+  if (!row || !row.toggleExpanded) return
+  if (!rowIsGrouped(row) && groupDetailDefault()) {
+    if (!(row.getCanExpand && row.getCanExpand())) return
+    onExpandedChangeCb((old) => ({ ...(old && old !== true ? old : {}), [row.id]: true }))
+    return
+  }
+  row.toggleExpanded()
+}
 // rowShowsDetail: the #detail <tr> renders ONLY in #detail mode (no getSubRows) when the
 // row is expanded AND is NOT a group-header row. With getSubRows the children arrive as
 // ordinary depth-indented rows in $data.rows (table-core flattens) — NO additive detail
@@ -106,7 +131,9 @@ const rowIsExpanded = (row) => !!(tick() >= 0 && row && row.getIsExpanded && row
 // `getIsExpanded()===true` the moment its group opens; without this guard that expanded
 // group row also satisfied `getSubRows==null && rowIsExpanded`, painting a spurious
 // #detail panel under every opened group (the group-toggle looked "linked" to detail).
-const rowShowsDetail = (row) => ($props.getSubRows == null && !rowIsGrouped(row) && rowIsExpanded(row))
+// S-2: and only with `expandable` (a #detail slot alone does not make rows expandable), and only
+// for a real per-row expanded entry — never the grouping auto-expand default (rowIsExpanded).
+const rowShowsDetail = (row) => ($props.expandable === true && $props.getSubRows == null && !rowIsGrouped(row) && rowIsExpanded(row))
 // Toggle a row's expanded state through table-core so onExpandedChange → writeExpanded
 // fires exactly one expanded-change. Used by the chevron @click (native <button> handles
 // Enter/Space → click, so NO explicit @keydown.enter/.space — that would DOUBLE-toggle on
@@ -125,7 +152,7 @@ const onToggleExpand = (row, evt) => {
   // precedent). Kept for safety; it costs nothing when the node is unchanged. The rAF defers
   // past the synchronous reactive flush so any (re)created node exists first.
   const ownerRow = evt && evt.currentTarget && evt.currentTarget.closest ? evt.currentTarget.closest('tr') : null
-  row.toggleExpanded()
+  toggleRowExpandedState(row)
   if (ownerRow && typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(() => {
       const btn = ownerRow.querySelector('[data-expander]')
@@ -133,19 +160,12 @@ const onToggleExpand = (row, evt) => {
     })
   }
 }
-// bodyCellStyle: the non-virtual <td> inline style — pinStyle PLUS a depth-proportional
-// left pad on the EXPANDER cell so nested getSubRows children visibly indent (row.depth).
-// Only the expander column indents (the tree affordance lives in its dedicated column);
-// data columns stay grid-aligned. depth 0 → unchanged (byte-identical-off).
-const bodyCellStyle = (row, colId) => {
-  const base = pinStyle(colId) + alignStyle(colId)
-  if (isExpanderColumn(colId) && row && row.depth) {
-    // Only the expander column indents (the tree affordance lives here).
-    const pad = 'padding-left:' + (0.5 + row.depth * 1.25) + 'rem'
-    return base ? base + pad : pad
-  }
-  return base
-}
+// bodyCellStyle: the body <td> inline style (both body paths) — pin offsets plus alignment.
+// S-8 (0.10.x patch): tree depth is NOT indented here. It used to pad the expander cell by
+// 0.5 + depth × 1.25rem, on top of the first data cell's [data-depth] ::before indent in the
+// component stylesheet, so depth was indented twice and the 40px expander rail overflowed.
+// The single indent lives on the content cell (see the E-06 rule in DataTable.rozie).
+const bodyCellStyle = (row, colId) => pinStyle(colId) + alignStyle(colId)
 // ── Grouping template helpers (phase 50 reqs 4-7, D-04/D-05) ───────────────────────────
 // Group-header rows ARE expandable rows: table-core's getGroupedRowModel FLATTENS them into
 // $data.rows carrying getIsGrouped()/subRows, so they ride the SAME D-04 <template r-for> seam
@@ -320,7 +340,10 @@ const isSomeRowsSelected = () =>
   !!(tick() >= 0 && table && someRowsSelectedIn(currentState().rowSelection) && !isAllRowsSelected())
 const onToggleAllRows = (evt) => {
   if (!table) return
-  table.toggleAllRowsSelected(!!(evt && evt.target && evt.target.checked))
+  const value = !!(evt && evt.target && evt.target.checked)
+  // D-07: select-all is not a single-selection action.
+  if (!selectAllAllowed($props.selectionMode, value)) return
+  table.toggleAllRowsSelected(value)
 }
 // per-row checkbox state + toggle (checkbox-only, D-05 — row body does NOT select).
 // Read selection from the LIVE controlled state (currentState().rowSelection keyed by
@@ -365,4 +388,4 @@ const hasAnyFilterableColumn = () => {
   return false
 }
 
-export { rowClassFor, onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }
+export { rowClassFor, onGlobalFilterInput, applyGlobalFilter, onColumnFilterInput, globalFilterValue, pageIndex, pageSize, displayPageCount, canPrevPage, canNextPage, onPrevPage, onNextPage, pageSizeOptionsList, onPageSizeChange, applyPageSize, isSelectColumn, isExpanderColumn, rowCanExpand, rowIsExpanded, groupRowsExpanded, toggleRowExpandedState, rowShowsDetail, onToggleExpand, bodyCellStyle, rowIsGrouped, rowIndexIsGrouped, groupingActive, cellIsGrouped, cellIsAggregated, cellIsPlaceholder, groupSubRowCount, groupRowDescriptor, cellSlotRow, groupingKeys, groupableColumns, stopEvent, isAllRowsSelected, isSomeRowsSelected, onToggleAllRows, rowIsSelected, onToggleRow, onHideColumn, hasAnyFilterableColumn }

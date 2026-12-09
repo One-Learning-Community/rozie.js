@@ -1520,7 +1520,8 @@
         "sourceLoc": {
           "start": 1265,
           "end": 1266
-        }
+        },
+        "formatting": true
       },
       {
         "type": "TemplateElement",
@@ -1566,19 +1567,12 @@
         "children": [
           {
             "type": "TemplateStaticText",
-            "text": "\n  ",
+            "text": "\n  \n  ",
             "sourceLoc": {
               "start": 1292,
-              "end": 1295
-            }
-          },
-          {
-            "type": "TemplateStaticText",
-            "text": "\n  ",
-            "sourceLoc": {
-              "start": 1536,
               "end": 1539
-            }
+            },
+            "formatting": true
           },
           {
             "type": "TemplateElement",
@@ -1746,7 +1740,8 @@
             "sourceLoc": {
               "start": 1744,
               "end": 1748
-            }
+            },
+            "formatting": true
           },
           {
             "type": "TemplateConditional",
@@ -1891,7 +1886,7 @@
                     "children": [
                       {
                         "type": "TemplateStaticText",
-                        "text": "\n    ×\n  ",
+                        "text": " × ",
                         "sourceLoc": {
                           "start": 1838,
                           "end": 1847
@@ -2008,6 +2003,15 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "TemplateStaticText",
+            "text": "\n",
+            "sourceLoc": {
+              "start": 1932,
+              "end": 1933
+            },
+            "formatting": true
           }
         ],
         "sourceLoc": {
@@ -2022,7 +2026,8 @@
         "sourceLoc": {
           "start": 1939,
           "end": 1940
-        }
+        },
+        "formatting": true
       }
     ],
     "sourceLoc": {

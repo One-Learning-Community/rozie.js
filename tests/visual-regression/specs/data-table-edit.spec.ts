@@ -263,7 +263,7 @@ async function selectedOptionIndex(page: Page): Promise<number | null> {
 
 async function openEditor(
   page: Page,
-): Promise<{ tag: string; type: string | null; value: string; checked: boolean; col: string | null } | null> {
+): Promise<{ tag: string; type: string | null; inputmode: string | null; value: string; checked: boolean; col: string | null } | null> {
   return page.evaluate(() => {
     const find = (root: Document | ShadowRoot): Element | null => {
       const direct = root.querySelector('[data-editing-cell]');
@@ -283,6 +283,7 @@ async function openEditor(
     return {
       tag: el.tagName.toLowerCase(),
       type: el.getAttribute('type'),
+      inputmode: el.getAttribute('inputmode'),
       value: el.value != null ? String(el.value) : '',
       checked: !!el.checked,
       col: cell ? cell.getAttribute('data-col-index') : null,
@@ -868,7 +869,13 @@ for (const target of TARGETS) {
     // Commit fired once and the editor advanced to col 1 (qty, number).
     await expect.poll(async () => commitCount(page), { timeout: 10_000 }).toBe(beforeTab + 1);
     await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
-    expect((await openEditor(page))?.type).toBe('number');
+    // X-7: the built-in number editor is a text input (a number input dropped the partial '-' /
+    // '.' / '1e') with no inputmode (the iOS decimal keypad has no minus key and no "e").
+    {
+      const ed = await openEditor(page);
+      expect(ed?.type).toBe('text');
+      expect(ed?.inputmode).toBeNull();
+    }
     await mount.locator('[data-editing-cell]').press('Escape');
     await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
   });
@@ -884,7 +891,7 @@ for (const target of TARGETS) {
 
     // The qty column (col 1) carries the validator `value >= 0 || 'must be >= 0'`.
     await enterEditAt(page, 0, 1);
-    await expect.poll(async () => (await openEditor(page))?.type, { timeout: 10_000 }).toBe('number');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
 
     // Enter an INVALID value (negative) and commit → D-01: the editor STAYS OPEN, the model
     // is NOT written, zero cell-edit-commit, aria-invalid="true" on the <td>, aria-live announces.
@@ -892,7 +899,7 @@ for (const target of TARGETS) {
     await editor.fill('-5');
     await editor.press('Enter');
     // The editor is still open (D-01 keep-open).
-    await expect.poll(async () => (await openEditor(page))?.type, { timeout: 10_000 }).toBe('number');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
     // No commit fired → no model write (the qty cell display is replaced by the open editor,
     // so the unchanged-model proof is the zero commit count + unchanged commit readout).
     expect(await commitCount(page)).toBe(0);
@@ -917,7 +924,7 @@ for (const target of TARGETS) {
 
     // Escape reverts: open again, enter invalid, Escape → editor closes, value reverts, no commit.
     await enterEditAt(page, 0, 1);
-    await expect.poll(async () => (await openEditor(page))?.type, { timeout: 10_000 }).toBe('number');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
     const editor2 = mount.locator('[data-editing-cell]');
     await editor2.fill('-3');
     await editor2.press('Escape');
@@ -1425,5 +1432,308 @@ for (const target of TARGETS) {
     await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
     await expect.poll(async () => commitCount(page), { timeout: 10_000 }).toBe(1);
     expect(await commitReadout(page)).toBe('due=2024-04-09');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// G-10 — interactionMode="table": Tab in a drop-in editor wrote the typed text into the NEXT
+// column (vue/svelte/angular/lit) or lost it (react/solid), and focus fell to <body>. A
+// table-mode cell has no tabindex, so the Tab flush's `cell.focus()` did nothing. Fixture: the
+// second table of DataTableEditDemo (`table-mode-table`), drop-ins on two adjacent columns.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: G-10 table mode: Tab in a drop-in commits its own column and keeps focus`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableEdit&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const tableT = mount.getByTestId('table-mode-table');
+    await expect(tableT.locator('table')).toBeVisible({ timeout: 15_000 });
+    const tModel = async () => {
+      try {
+        return JSON.parse(((await mount.getByTestId('t-model').textContent()) || '').trim());
+      } catch {
+        return [];
+      }
+    };
+    await mount.getByTestId('t-edit-first').click();
+    const first = tableT.locator('input[aria-label="First"]');
+    await expect(first).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('x');
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await tModel())[0]?.first, { timeout: 10_000 }).toBe('x');
+    expect((await tModel())[0]?.second).toBe('b1');
+    await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).not.toBe('body');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Task 9 — edit data integrity, on the `integrity-table` grid of DataTableEditDemo (no getRowId).
+// Columns: name(0) address.city(1) status(2, select open/closed; row 0 holds null)
+// qty(3, number, validate qty <= maxI, maxI raised 5 → 99 by `i-raise-max`).
+//   C-04 — a dotted field writes deep (it wrote a flat 'address.city' key; the cell kept the old value).
+//   G-12 — Enter on a select showing its first option (the value is not an option) commits it.
+//   S-6  — a validator closing over consumer state sees the current state.
+//   G-14 — an external swap: equal records keep the editor open; a removed row closes it unwritten.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+const iCell = (page: Page, r: number, c: number) =>
+  page.getByTestId('rozie-mount').getByTestId('integrity-table').locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+
+async function iModel(page: Page): Promise<Array<Record<string, any>>> {
+  const raw = ((await page.getByTestId('rozie-mount').getByTestId('i-model').textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+async function openIntegrity(page: Page, target: Target) {
+  await page.goto(`/?example=DataTableEdit&target=${target}`);
+  const mount = page.getByTestId('rozie-mount');
+  await expect(mount.getByTestId('integrity-table').locator('table')).toBeVisible({ timeout: 15_000 });
+  return mount;
+}
+
+/** Focus a cell of the integrity table and open its built-in editor with F2. */
+async function f2At(page: Page, r: number, c: number) {
+  await iCell(page, r, c).click();
+  await page.keyboard.press('F2');
+  await expect(iCell(page, r, c).locator('[data-editing-cell]')).toBeFocused({ timeout: 10_000 });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: C-04 a dotted field writes deep`, async ({ page }) => {
+    await openIntegrity(page, target);
+    await f2At(page, 0, 1);
+    await iCell(page, 0, 1).locator('[data-editing-cell]').fill('Bergen');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.address?.city, { timeout: 10_000 }).toBe('Bergen');
+    const row0 = (await iModel(page))[0];
+    expect(Object.keys(row0)).not.toContain('address.city');
+    expect(row0.address.zip).toBe('0150');
+    await expect(iCell(page, 0, 1)).toHaveText('Bergen');
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-12 Enter on a select showing its first option commits it`, async ({ page }) => {
+    await openIntegrity(page, target);
+    await f2At(page, 0, 2);
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.status, { timeout: 10_000 }).toBe('open');
+  });
+
+  // C19: the built-in number editor opened on a stored string ('3') and committed untouched keeps
+  // the string — no write, no cell-edit-commit.
+  runnerFor(target)(`data-table-edit [${target}]: C19 an untouched number-editor commit keeps the stored type`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    const before = Number(await mount.getByTestId('i-commit-count').textContent());
+    await f2At(page, 2, 3);
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+    await settle2(page);
+    expect((await iModel(page))[2]?.qty).toBe('3');
+    expect(Number(await mount.getByTestId('i-commit-count').textContent())).toBe(before);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: S-6 a validator sees the consumer state it closes over`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await mount.getByTestId('i-raise-max').click();
+    await f2At(page, 0, 3);
+    await iCell(page, 0, 3).locator('[data-editing-cell]').fill('50');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.qty, { timeout: 10_000 }).toBe(50);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-14 a data swap keeps the editor on equal records and closes it on a removed row`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await f2At(page, 1, 0);
+    const ed = iCell(page, 1, 0).locator('[data-editing-cell]');
+    await ed.fill('draft');
+    await mount.getByTestId('i-replace-equal').click();
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    await expect(ed).toHaveValue('draft');
+    await mount.getByTestId('i-replace-removed').click();
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+    const model = await iModel(page);
+    expect(model.map((r) => r.name)).toEqual(['i2', 'i3']);
+    expect(Number(await mount.getByTestId('i-commit-count').textContent())).toBe(0);
+  });
+}
+
+// ── Fix round 1 (Task 9 review) ──────────────────────────────────────────────────────────────
+// G-14: a Tab-advance opens the next editor in the same handler as the commit's write, before the
+// new data comes back; the snapshot must still end up holding the committed record, or an
+// equal-content refresh afterwards cancels the draft. A same-length refresh whose edited record
+// changed must cancel.
+// G-12 (row edit): a select the user did not touch keeps its stored value on a row commit (it
+// was rewritten to the first option and reported in row-edit-commit); a bare row commit is a no-op.
+async function settle2(page: Page) {
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: G-14 an equal refresh after a Tab-advance keeps the next editor's draft`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await f2At(page, 0, 0);
+    await iCell(page, 0, 0).locator('[data-editing-cell]').fill('nn');
+    await page.keyboard.press('Tab');
+    const next = iCell(page, 0, 1).locator('[data-editing-cell]');
+    await expect(next).toBeFocused({ timeout: 10_000 });
+    await expect.poll(async () => (await iModel(page))[0]?.name, { timeout: 10_000 }).toBe('nn');
+    await next.fill('Paris');
+    await mount.getByTestId('i-replace-equal').click();
+    await settle2(page);
+    await expect(next).toHaveValue('Paris');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.address?.city, { timeout: 10_000 }).toBe('Paris');
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-14 a same-length refresh that changed the edited record closes the editor unwritten`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await f2At(page, 0, 1);
+    await iCell(page, 0, 1).locator('[data-editing-cell]').fill('X');
+    await mount.getByTestId('i-replace-changed').click();
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+    const row0 = (await iModel(page))[0];
+    expect(row0.name).toBe('i1!');
+    expect(row0.address.city).toBe('Oslo');
+    expect(Number(await mount.getByTestId('i-commit-count').textContent())).toBe(0);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-12 a row commit leaves an untouched select alone`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await iCell(page, 0, 0).click();
+    await page.keyboard.press('Shift+F2');
+    const name = iCell(page, 0, 0).locator('[data-editing-cell]');
+    await expect(name).toBeFocused({ timeout: 10_000 });
+    await name.fill('rr');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.name, { timeout: 10_000 }).toBe('rr');
+    expect((await iModel(page))[0]?.status).toBeNull();
+    await expect(mount.getByTestId('i-row-commit-cols')).toHaveText('name');
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: G-12 a bare row commit writes nothing`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    const before = await iModel(page);
+    await iCell(page, 0, 0).click();
+    await page.keyboard.press('Shift+F2');
+    await expect(iCell(page, 0, 0).locator('[data-editing-cell]')).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+    await settle2(page);
+    expect(Number(await mount.getByTestId('i-row-commit-count').textContent())).toBe(0);
+    expect(await iModel(page)).toEqual(before);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Final fix wave — the `echo-table` grid of DataTableEditDemo: one-way `:data`, no getRowId, a
+// cell-edit-commit handler that stores a COPY of the rows.
+//   A1 — a Tab-advance closed the next editor: the copy was taken for an external swap and the
+//        next editor's snapshot still held the pre-commit record.
+//   C1 — the validator contract: `true` or nothing accepts, `false` rejects.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+const jCell = (page: Page, r: number, c: number) =>
+  page.getByTestId('rozie-mount').getByTestId('echo-table').locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+
+async function jModel(page: Page): Promise<Array<Record<string, any>>> {
+  const raw = ((await page.getByTestId('rozie-mount').getByTestId('j-model').textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+async function openEcho(page: Page, target: Target) {
+  await page.goto(`/?example=DataTableEdit&target=${target}`);
+  const mount = page.getByTestId('rozie-mount');
+  await expect(mount.getByTestId('echo-table').locator('table')).toBeVisible({ timeout: 15_000 });
+  return mount;
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: A1 a Tab-advance survives a parent that echoes a copy without getRowId`, async ({ page }) => {
+    const mount = await openEcho(page, target);
+    await jCell(page, 0, 0).click();
+    await page.keyboard.press('F2');
+    const first = jCell(page, 0, 0).locator('[data-editing-cell]');
+    await expect(first).toBeFocused({ timeout: 10_000 });
+    await first.fill('A!');
+    await page.keyboard.press('Tab');
+    const next = jCell(page, 0, 1).locator('[data-editing-cell]');
+    await expect(next).toBeFocused({ timeout: 10_000 });
+    await expect.poll(async () => (await jModel(page))[0]?.a, { timeout: 10_000 }).toBe('A!');
+    await settle2(page);
+    await settle2(page);
+    await expect(next).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('B!');
+    await expect(next).toHaveValue('B!');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await jModel(page))[0]?.b, { timeout: 10_000 }).toBe('B!');
+    expect(Number(await mount.getByTestId('j-commit-count').textContent())).toBe(2);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: C1 a validator returning nothing accepts, false rejects`, async ({ page }) => {
+    const mount = await openEcho(page, target);
+    await jCell(page, 1, 1).click();
+    await page.keyboard.press('F2');
+    const ed = jCell(page, 1, 1).locator('[data-editing-cell]');
+    await expect(ed).toBeFocused({ timeout: 10_000 });
+    await ed.fill('no');
+    await page.keyboard.press('Enter');
+    await settle2(page);
+    await expect(ed).toBeFocused();
+    await expect(jCell(page, 1, 1)).toHaveAttribute('aria-invalid', 'true');
+    expect((await jModel(page))[1]?.b).toBe('b2');
+    await ed.fill('ok');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await jModel(page))[1]?.b, { timeout: 10_000 }).toBe('ok');
+    expect(Number(await mount.getByTestId('j-commit-count').textContent())).toBe(1);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Final fix wave A4 (owner decision OD-1): a select whose stored value is not among its options
+// shows the first option, and writes it ONLY on an explicit Enter. Leaving by Tab, blur or a
+// click elsewhere writes nothing and fires no commit event — single-cell and row edit.
+// integrity-table row 0 holds status null; column 2 is the select.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: OD-1 Tab off an untouched select writes nothing`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await f2At(page, 0, 2);
+    await page.keyboard.press('Tab');
+    await expect(iCell(page, 0, 3).locator('[data-editing-cell]')).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await settle2(page);
+    expect((await iModel(page))[0]?.status).toBeNull();
+    expect(Number(await mount.getByTestId('i-commit-count').textContent())).toBe(0);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: OD-1 a click away from an untouched select writes nothing`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await f2At(page, 0, 2);
+    await iCell(page, 1, 0).click();
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBe(0);
+    await settle2(page);
+    expect((await iModel(page))[0]?.status).toBeNull();
+    expect(Number(await mount.getByTestId('i-commit-count').textContent())).toBe(0);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: OD-1 row edit: Enter in the untouched select writes its first option`, async ({ page }) => {
+    const mount = await openIntegrity(page, target);
+    await iCell(page, 0, 2).click();
+    await page.keyboard.press('Shift+F2');
+    const sel = iCell(page, 0, 2).locator('[data-editing-cell]');
+    await expect.poll(async () => mount.getByTestId('integrity-table').locator('[data-editing-cell]').count(), { timeout: 10_000 }).toBeGreaterThan(1);
+    await sel.focus();
+    await expect(sel).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await iModel(page))[0]?.status, { timeout: 10_000 }).toBe('open');
+    await expect(mount.getByTestId('i-row-commit-cols')).toHaveText('status');
   });
 }

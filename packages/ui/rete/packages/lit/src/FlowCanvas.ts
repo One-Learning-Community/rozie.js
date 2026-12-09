@@ -3574,29 +3574,7 @@ private __rozieCtxProvider_rete_canvas = new ContextProvider(this, { context: __
   }
 
   render() {
-    return html`
-<div class="${Object.entries({ "rozie-flow-canvas": true, 'rozie-flow-canvas--lines': this.background === 'lines', 'rozie-flow-canvas--cross': this.background === 'cross', 'rozie-flow-canvas--none': this.background === 'none' }).filter(([, v]) => v).map(([k]) => k).join(' ')}" tabindex="0" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="canvasEl" data-rozie-s-cd396d6a>
-  
-  ${this.controls ? html`<div class="rozie-flow-controls" data-rozie-s-cd396d6a>
-    <button class="rozie-flow-controls__btn" type="button" data-testid="flow-zoom-in" aria-label="Zoom in" @click=${this.controlZoomIn} data-rozie-s-cd396d6a>+</button>
-    <button class="rozie-flow-controls__btn" type="button" data-testid="flow-zoom-out" aria-label="Zoom out" @click=${this.controlZoomOut} data-rozie-s-cd396d6a>&#8722;</button>
-    <button class="rozie-flow-controls__btn" type="button" data-testid="flow-fit" aria-label="Fit view" @click=${this.controlFit} data-rozie-s-cd396d6a>&#9744;</button>
-    
-    ${this.marquee ? html`<button class="${Object.entries({ "rozie-flow-controls__btn": true, 'is-active': this.mode === 'select' }).filter(([, v]) => v).map(([k]) => k).join(' ')}" type="button" data-testid="flow-mode" aria-label=${rozieAttr(this.mode === 'select' ? 'Select mode (click to pan)' : 'Pan mode (click to select)')} @click=${this.toggleMode} data-rozie-s-cd396d6a>${rozieDisplay(this.mode === 'select' ? '▢' : '✥')}</button>` : nothing}</div>` : nothing}${this.minimap ? html`<div class="rozie-flow-minimap" data-testid="flow-minimap" data-rozie-ref="minimapEl" data-rozie-s-cd396d6a></div>` : nothing}<div class="rozie-flow-marquee" data-testid="flow-marquee" data-rozie-ref="marqueeEl" data-rozie-s-cd396d6a></div>
-  
-  <div class="rozie-flow-resize-handle rozie-flow-resize-handle--nw" data-testid="flow-resize-handle-nw" data-rozie-ref="resizeHandleNwEl" data-rozie-s-cd396d6a></div>
-  <div class="rozie-flow-resize-handle rozie-flow-resize-handle--ne" data-testid="flow-resize-handle-ne" data-rozie-ref="resizeHandleNeEl" data-rozie-s-cd396d6a></div>
-  <div class="rozie-flow-resize-handle rozie-flow-resize-handle--sw" data-testid="flow-resize-handle-sw" data-rozie-ref="resizeHandleSwEl" data-rozie-s-cd396d6a></div>
-  <div class="rozie-flow-resize-handle rozie-flow-resize-handle--se" data-testid="flow-resize-handle-se" data-rozie-ref="resizeHandleSeEl" data-rozie-s-cd396d6a></div>
-  
-  ${this.nodeToolbar ? html`<div class="rozie-flow-toolbar" data-testid="flow-toolbar" data-rozie-ref="toolbarEl" data-rozie-s-cd396d6a></div>` : nothing}</div>
-
-<slot name="node"></slot>
-
-<slot name="toolbar"></slot>
-
-<slot></slot>
-`;
+    return html`<div class="${Object.entries({ "rozie-flow-canvas": true, 'rozie-flow-canvas--lines': this.background === 'lines', 'rozie-flow-canvas--cross': this.background === 'cross', 'rozie-flow-canvas--none': this.background === 'none' }).filter(([, v]) => v).map(([k]) => k).join(' ')}" tabindex="0" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="canvasEl" data-rozie-s-cd396d6a>${this.controls ? html`<div class="rozie-flow-controls" data-rozie-s-cd396d6a><button class="rozie-flow-controls__btn" type="button" data-testid="flow-zoom-in" aria-label="Zoom in" @click=${this.controlZoomIn} data-rozie-s-cd396d6a>+</button><button class="rozie-flow-controls__btn" type="button" data-testid="flow-zoom-out" aria-label="Zoom out" @click=${this.controlZoomOut} data-rozie-s-cd396d6a>&#8722;</button><button class="rozie-flow-controls__btn" type="button" data-testid="flow-fit" aria-label="Fit view" @click=${this.controlFit} data-rozie-s-cd396d6a>&#9744;</button>${this.marquee ? html`<button class="${Object.entries({ "rozie-flow-controls__btn": true, 'is-active': this.mode === 'select' }).filter(([, v]) => v).map(([k]) => k).join(' ')}" type="button" data-testid="flow-mode" aria-label=${rozieAttr(this.mode === 'select' ? 'Select mode (click to pan)' : 'Pan mode (click to select)')} @click=${this.toggleMode} data-rozie-s-cd396d6a>${rozieDisplay(this.mode === 'select' ? '▢' : '✥')}</button>` : nothing}</div>` : nothing}${this.minimap ? html`<div class="rozie-flow-minimap" data-testid="flow-minimap" data-rozie-ref="minimapEl" data-rozie-s-cd396d6a></div>` : nothing}<div class="rozie-flow-marquee" data-testid="flow-marquee" data-rozie-ref="marqueeEl" data-rozie-s-cd396d6a></div><div class="rozie-flow-resize-handle rozie-flow-resize-handle--nw" data-testid="flow-resize-handle-nw" data-rozie-ref="resizeHandleNwEl" data-rozie-s-cd396d6a></div><div class="rozie-flow-resize-handle rozie-flow-resize-handle--ne" data-testid="flow-resize-handle-ne" data-rozie-ref="resizeHandleNeEl" data-rozie-s-cd396d6a></div><div class="rozie-flow-resize-handle rozie-flow-resize-handle--sw" data-testid="flow-resize-handle-sw" data-rozie-ref="resizeHandleSwEl" data-rozie-s-cd396d6a></div><div class="rozie-flow-resize-handle rozie-flow-resize-handle--se" data-testid="flow-resize-handle-se" data-rozie-ref="resizeHandleSeEl" data-rozie-s-cd396d6a></div>${this.nodeToolbar ? html`<div class="rozie-flow-toolbar" data-testid="flow-toolbar" data-rozie-ref="toolbarEl" data-rozie-s-cd396d6a></div>` : nothing}</div><slot name="node"></slot><slot name="toolbar"></slot><slot></slot>`;
   }
 
   editor: any = null;

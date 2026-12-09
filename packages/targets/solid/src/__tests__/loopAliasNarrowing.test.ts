@@ -116,13 +116,25 @@ describe('emitConditional (Solid) — raw r-for alias narrowing (EB-2)', () => {
     expect(code).toContain(`<>{(x === 'a') ? <>alpha</> : <>other</>}</>`);
   });
 
-  it('operand rule: an element body (including a <template> wrapper) is used as-is', () => {
+  it('operand rule: a <template r-if> group is lifted into a fragment, not kept as an inert <template>', () => {
+    // Before fix round 1 (data-table 0.10.x) this asserted the literal `<template>hello</template>`,
+    // which the browser never shows. `<template r-if>` now groups its children, as on Vue.
     const code = emit(
       withBody(
         `<div><template r-for="item, index in $props.items" :key="index"><template r-if="item === 'a'">hello</template></template></div>`,
       ),
     );
-    expect(code).toMatch(/\(item === 'a'\) \? <template[^>]*>hello<\/template> : null/);
+    expect(code).toContain(`(item === 'a') ? <>hello</> : null`);
+    expect(code).not.toContain('<template');
+  });
+
+  it('operand rule: an element body is used as-is', () => {
+    const code = emit(
+      withBody(
+        `<div><template r-for="item, index in $props.items" :key="index"><b r-if="item === 'a'">hello</b></template></div>`,
+      ),
+    );
+    expect(code).toMatch(/\(item === 'a'\) \? <b[^>]*>hello<\/b> : null/);
   });
 
   it('NO-REGRESS: r-if inside a keyed loop (Key, accessor item) keeps Show', () => {

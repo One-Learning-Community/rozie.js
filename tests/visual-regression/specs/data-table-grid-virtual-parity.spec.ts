@@ -180,13 +180,13 @@ for (const target of TARGETS) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════
-// BODYCELLSTYLE INDENT — DataTableVirtualExpand (getSubRows region): the windowed <td> uses
-//   bodyCellStyle() (a depth-proportional padding-left on the expander cell) NOT pinStyle(),
-//   so a depth-1 child row's expander cell carries an inline padding-left. RED on the pre-fix
-//   body (pinStyle → no padding-left).
+// TREE INDENT — DataTableVirtualExpand (getSubRows region): the windowed body indents a
+//   depth-1 child row like the plain body. S-8 (0.10.x patch) moved the indent to ONE place, the
+//   first data cell's [data-depth] ::before spacer; the expander cell (a fixed-width rail) is no
+//   longer padded by depth, so this checks the content-cell indent and an unpadded rail.
 // ════════════════════════════════════════════════════════════════════════════════════
 for (const target of TARGETS) {
-  runnerFor(target)(`data-table-virtual-parity indent [${target}]: windowed <td> uses bodyCellStyle — depth-1 expander cell has a padding-left indent (not pinStyle)`, async ({
+  runnerFor(target)(`data-table-virtual-parity indent [${target}]: windowed depth-1 row is indented on its content cell, not on the expander rail`, async ({
     page,
   }) => {
     await page.goto(`/?example=DataTableVirtualExpand&target=${target}`);
@@ -214,20 +214,27 @@ for (const target of TARGETS) {
     await expect.poll(async () => depthRow.count(), { timeout: 15_000 }).toBeGreaterThan(0);
     await expect(depthRow.first()).toContainText('Child');
 
-    // ── B13 — the windowed depth-1 row's EXPANDER cell uses bodyCellStyle() (which adds a
-    //    depth-proportional padding-left: 0.5 + depth*1.25 rem) NOT pinStyle(). pinStyle() never
-    //    adds padding-left → pre-fix the windowed expander <td> has no padding-left → RED.
+    // ── S-8 — one indent, on the content cell: the depth-1 row's first data cell carries the
+    //    ::before spacer, and its expander cell has the same padding as a depth-0 row's.
     const expanderTd = depthRow.first().locator('td[data-col="__rdt_expander"]');
     await expect(expanderTd).toHaveCount(1);
-    // Solid parity note: prior to the runtime-solid `parseInlineStyle` fix (LB6 SEAM 3,
-    // 4d269e89), a dynamic `:style` CSS string was camelCased before being handed to Solid's
-    // `style` prop, so `padding-left:…rem` became `{ paddingLeft }` → a silent
-    // `CSSStyleDeclaration.setProperty('paddingLeft', …)` no-op (multi-word declarations
-    // dropped; single-word ones like `overflow` survived). `parseInlineStyle` now passes a CSS
-    // string through verbatim so Solid's `style()` routes it to `cssText`, where the browser
-    // parses every kebab-case declaration correctly — padding-left reaches the DOM on Solid too.
-    await expect
-      .poll(async () => (await expanderTd.getAttribute('style')) ?? '', { timeout: 15_000 })
-      .toContain('padding-left');
+    const indent = await page.evaluate(() => {
+      const deepAll = (root: Document | ShadowRoot | Element, sel: string): Element[] => {
+        const out: Element[] = [...root.querySelectorAll(sel)];
+        for (const el of root.querySelectorAll('*')) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) out.push(...deepAll(sr, sel));
+        }
+        return out;
+      };
+      const host = deepAll(document, '[data-testid="subrow-table"]')[0];
+      const at = (d: number) => ({
+        pad: getComputedStyle(deepAll(host, `tbody.rdt-tbody > tr[data-depth="${d}"] > .rdt-expander-td`)[0]).paddingLeft,
+        before: getComputedStyle(deepAll(host, `tbody.rdt-tbody > tr[data-depth="${d}"] > .rdt-expander-td + .rdt-td`)[0], '::before').width,
+      });
+      return { d0: at(0), d1: at(1) };
+    });
+    expect(indent.d1.pad).toBe(indent.d0.pad);
+    expect(parseFloat(indent.d1.before)).toBeGreaterThan(0);
   });
 }

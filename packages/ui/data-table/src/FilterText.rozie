@@ -15,7 +15,8 @@
   PRESENTATIONAL ONLY: NO $emit / NO $expose / NO $inject / NO engine. It receives
   the slot scope props (columnId + the setFilter function prop) and calls them.
   Because the drop-in lives in the consumer's slot, it owns its OWN Enter/Escape
-  keymap: Enter / blur applies the filter, Escape clears it.
+  keymap: Enter / blur applies the filter, Escape clears it (each only when the filter would
+  actually change — C-07).
 
   Behavior: local draft in $data, seeded once from $props.value in setup-once
   <script>; @input updates the draft; Enter → setFilter(columnId, draft);
@@ -64,7 +65,7 @@
     default: null,
     docs: {
       description:
-        '`(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.',
+        '`(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.',
     },
   },
   // C-11 — the human column header, supplied by the host's #filter slot scope. The filter
@@ -127,16 +128,25 @@ const onInput = (e) => {
 }
 
 // setFilter is a Function prop (default null) — guard before calling.
+// C-07: apply only a real change. Blur used to re-apply the unchanged text every time, which
+// fired column-search-change with an equal payload and sent a paginated table back to page 1
+// (and released a held view) when the user had only clicked into the box and out again.
+const appliedText = () => ($props.value != null ? String($props.value) : '')
 const applyFilter = () => {
-  $props.setFilter && $props.setFilter($props.columnId, draftValue())
+  const next = draftValue()
+  if (next === appliedText()) return
+  $props.setFilter && $props.setFilter($props.columnId, next)
 }
 const clearFilter = () => {
   $data.draft = ''
   $data.touched = false
+  if (appliedText() === '') return
   $props.setFilter && $props.setFilter($props.columnId, '')
 }
 
 const onKeydown = (e) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || (e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229)) return
   if (e && e.key === 'Enter') {
     e.preventDefault()
     applyFilter()

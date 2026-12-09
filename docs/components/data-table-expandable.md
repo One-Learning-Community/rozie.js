@@ -5,16 +5,26 @@ Set `expandable` to opt into expandable rows: a leading chevron expander column 
 - **Detail panel** — with no `getSubRows`, an open row reveals a full-width `#detail` panel (scope `{ row }`) below it; render arbitrary content.
 - **Nested sub-rows** — supply `getSubRows(originalRow, index) => TData[]` and table-core flattens the hierarchy into depth-indented child rows. Child rows are read-only: [editing](/components/data-table-editing) works on the top-level rows only.
 
+A detail panel (no `getSubRows`):
+
+```rozie
+<DataTable :data="$data.rows" expandable r-model:expanded="$data.expanded">
+  <Column field="name" header="Name" />
+  <Column field="headcount" header="Headcount" />
+
+  <template #detail="{ row }">
+    <aside class="detail">More about {{ row.name }}</aside>
+  </template>
+</DataTable>
+```
+
+Nested sub-rows (`getSubRows`; a `#detail` panel is not used in this mode):
+
 ```rozie
 <DataTable :data="$data.rows" expandable r-model:expanded="$data.expanded"
   :getSubRows="(row) => row.children">
   <Column field="name" header="Name" />
   <Column field="headcount" header="Headcount" />
-
-  <!-- #detail is used only when getSubRows is absent -->
-  <template #detail="{ row }">
-    <aside class="detail">More about {{ row.name }}</aside>
-  </template>
 </DataTable>
 ```
 
@@ -36,7 +46,7 @@ Mark the table `expandable`, then forward the slot scope to the drop-in — or f
 
 ## Per-framework code
 
-The per-target wiring is the [expandable rows snippet](/components/data-table-usage#expandable-rows-detail-slot-nested-sub-rows) and the [drop-in group bar + detail panel snippet](/components/data-table-usage#drop-in-group-bar-detail-panel-groupbar-detail) on the usage page.
+The per-target wiring is the [expandable rows snippet](/components/data-table-usage#expandable-rows-nested-sub-rows-getsubrows), the [detail panel snippet](/components/data-table-usage#expandable-rows-a-detail-panel-detail) and the [drop-in group bar + detail panel snippet](/components/data-table-usage#drop-in-group-bar-detail-panel-groupbar-detail) on the usage page.
 
 ## See also
 

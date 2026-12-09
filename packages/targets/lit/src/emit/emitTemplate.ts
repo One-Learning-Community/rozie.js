@@ -83,6 +83,11 @@ export interface EmitTemplateOpts {
    * its own `.selected`. See `withSelectedBinding`.
    */
   selectValueExpr?: bt.Expression | undefined;
+  /**
+   * X-2 — true while emitting the children of a `<pre>` / `<textarea>`, where whitespace is
+   * content and formatting whitespace must survive. See `emitStaticText`.
+   */
+  preserveWhitespace?: boolean | undefined;
 
   lit: LitImportCollector;
   decorators: LitDecoratorImportCollector;
@@ -468,7 +473,10 @@ function emitInterpolation(
   return `\${${code}}`;
 }
 
-function emitStaticText(node: TemplateStaticTextIR): string {
+function emitStaticText(node: TemplateStaticTextIR, _opts: EmitTemplateOpts): string {
+  // Gate A: a whitespace-only node core marked `formatting` renders nothing under Vue's rules; a
+  // lit-html template would render it, so it is omitted.
+  if (node.formatting) return '';
   // Static text — lit-html escapes interpolated values but leaves raw HTML
   // characters in static segments alone. Preserve byte-for-byte.
   return node.text;
@@ -762,14 +770,16 @@ function emitAttribute(
       return `.${propName}=\${${expr}}`;
     }
 
+    // Property bindings: .prop = ${expr} for form-input value/checked. Before the boolean
+    // attribute rule: `?checked` sets the attribute, which a checkbox stops following once
+    // the user has clicked it, so a later false left the box ticked. Vue sets the property.
+    if ((attr.name === 'value' || attr.name === 'checked') && FORM_INPUT_TAGS.has(tagName)) {
+      return `.${attr.name}=\${${expr}}`;
+    }
+
     // Boolean attribute prefix.
     if (BOOLEAN_ATTRS.has(attr.name)) {
       return `?${attr.name}=\${${expr}}`;
-    }
-
-    // Property bindings: .prop = ${expr} for form-input value/checked etc.
-    if ((attr.name === 'value' || attr.name === 'checked') && FORM_INPUT_TAGS.has(tagName)) {
-      return `.${attr.name}=\${${expr}}`;
     }
 
     // Default: attribute binding (Lit auto-coerces values to string).
@@ -1797,7 +1807,7 @@ function emitNode(
     case 'TemplateInterpolation':
       return emitInterpolation(node, ir, opts);
     case 'TemplateStaticText':
-      return emitStaticText(node);
+      return emitStaticText(node, opts);
     case 'TemplateElement':
       return emitElement(node, ir, hostListenerWiring, opts);
     case 'TemplateConditional':
@@ -2071,8 +2081,12 @@ function emitElementInner(
   const prevSelectValue = opts.selectValueExpr;
   const ownSelectValue = selectValueBindingOf(node);
   if (ownSelectValue) opts.selectValueExpr = ownSelectValue;
+  // X-2 — whitespace inside <pre>/<textarea> is content (see emitStaticText). Same save/restore.
+  const prevPreserveWhitespace = opts.preserveWhitespace;
+  if (node.tagKind === 'html' && (node.tagName === 'pre' || node.tagName === 'textarea')) opts.preserveWhitespace = true;
   const children = node.children.map((c) => emitNode(c, ir, hostListenerWiring, opts)).join('');
   opts.selectValueExpr = prevSelectValue;
+  opts.preserveWhitespace = prevPreserveWhitespace;
   // `r-external` engine-wrapper marker — wrap the marked element's children
   // in `keyed(this._rozieReconcileSeq ?? 0, html\`…\`)` so that the runtime
   // helper `__rozieReconcileAfterDomMutation` can dispose orphan DOM and

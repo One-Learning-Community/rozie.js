@@ -7,6 +7,8 @@ export type GroupBarLabels = { [K in 'groupBy' | 'activeGrouping' | 'groupDropHi
 <script lang="ts">
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-svelte';
 
+import { onMount } from 'svelte';
+
 interface Props {
   /**
    * The ordered active grouping key array (read-only source of truth from the `#groupBar` slot scope). This drop-in never keeps its own copy — it always reads this and writes through `applyGrouping` / `clearGrouping`.
@@ -45,6 +47,8 @@ let draggingId = $state('');
 let isOver = $state(false);
 let dragKind = $state('');
 let dropKey = $state('');
+
+let barEl = $state<HTMLElement | undefined>(undefined);
 
 import { createLabelsResolver } from './helpers/labels';
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
@@ -127,8 +131,51 @@ const onDrop = (e: any) => {
   const next = grouping.concat([id]);
   applyGrouping && applyGrouping(next);
 };
+// C-18a: removing a token (Delete/Backspace, its × button) or pressing Clear unmounts the focused
+// element, and focus fell to <body>. When focus was inside the bar, it moves — after the bar
+// re-renders — to the token now in the removed one's place, else the one before it, else the
+// removed column's palette chip (Clear: the first palette chip). barRoot is captured in $onMount.
+let barRoot: any = null;
+const focusInBar = () => {
+  if (!barRoot || !barRoot.getRootNode) return false;
+  const ae = barRoot.getRootNode().activeElement;
+  return !!ae && barRoot.contains(ae);
+};
+const refocusAfterRemoval = (index: any, key: any) => {
+  let tries = 0;
+  const tryFocus = () => {
+    if (!barRoot) return;
+    const root = barRoot.getRootNode ? barRoot.getRootNode() : null;
+    const ae = root ? root.activeElement : null;
+    // Focus is still on a live element (the bar has not re-rendered yet, or the user moved on):
+    // only a focus that fell to <body> (null inside a shadow root) is recovered.
+    if (ae && ae.isConnected && ae.tagName !== 'BODY') return;
+    const tokens = barRoot.querySelectorAll('[data-group-token]');
+    let target: any = null;
+    if (index >= 0 && tokens.length) target = tokens[Math.min(index, tokens.length - 1)];
+    if (!target) {
+      const chips = barRoot.querySelectorAll('.rdt-group-token-add');
+      for (let i = 0; i < chips.length && !target; i++) {
+        if (key == null || chips[i].getAttribute('data-group-chip') === key) target = chips[i];
+      }
+      if (!target && chips.length) target = chips[0];
+    }
+    if (target && target.focus) {
+      target.focus();
+      return;
+    }
+    tries = tries + 1;
+    if (tries < 10) {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 0);
+};
 const removeKey = (key: any) => {
+  const hadFocus = focusInBar();
+  const index = grouping.indexOf(key);
   applyGrouping && applyGrouping(grouping.filter((k: any) => k !== key));
+  if (hadFocus) refocusAfterRemoval(index, key);
 };
 // ── C-04: the keyboard half of the group bar ────────────────────────────────────────────
 // DECLARED AFTER removeKey ON PURPOSE: toggleKey and onTokenKeydown call it, and the React
@@ -172,7 +219,7 @@ const moveKey = (key: any, delta: any) => {
   applyGrouping && applyGrouping(next);
 };
 const onTokenKeydown = (e: any, gk: any) => {
-  if (!e) return;
+  if (!e || e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229) return;
   const key = e.key;
   if (key === 'Delete' || key === 'Backspace') {
     e.preventDefault();
@@ -189,7 +236,9 @@ const onTokenKeydown = (e: any, gk: any) => {
   }
 };
 const clearAll = () => {
+  const hadFocus = focusInBar();
   clearGrouping && clearGrouping();
+  if (hadFocus) refocusAfterRemoval(-1, null);
 };
 // Resolve a grouping key to its column's friendly label (falls back to the raw
 // key). Used for both the token text and the remove button's aria-label so the
@@ -198,9 +247,13 @@ const labelFor = (key: any) => {
   const col = groupableColumns.find((c: any) => c.id === key);
   return col && col.label || key;
 };
+
+onMount(() => {
+  barRoot = barEl || null;
+});
 </script>
 
-<div class="rdt-group-bar" data-rozie-s-546c469a>{#each groupableColumns as col (col.id)}<button type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" aria-pressed={rozieAttr(grouping.indexOf(col.id) !== -1 ? 'true' : 'false')} aria-label={rozieAttr(L().groupBy(col.label))} ondragstart={($event) => { onChipDragStart($event, col.id); }} ondragend={($event) => { onDragEnd(); }} onclick={($event) => { toggleKey(col.id); }} data-rozie-s-546c469a>{rozieDisplay(col.label)}</button>{/each}<span class={["rdt-group-drop-zone", { 'is-over': isOver }]} data-group-drop-zone="" role="list" aria-label={rozieAttr(L().activeGrouping)} ondragover={($event) => { onDragOver($event); }} ondragleave={($event) => { onDragLeave($event); }} ondrop={($event) => { onDrop($event); }} data-rozie-s-546c469a>{#if !grouping.length}<span class="rdt-group-drop-hint" data-rozie-s-546c469a>{rozieDisplay(L().groupDropHint)}</span>{/if}{#each grouping as gk (gk)}<span class={["rdt-group-token", { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]} part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" aria-label={rozieAttr(L().groupToken(labelFor(gk), grouping.indexOf(gk) + 1, grouping.length))} ondragstart={($event) => { onTokenDragStart($event, gk); }} ondragover={($event) => { onTokenDragOver($event, gk); }} ondragend={($event) => { onDragEnd(); }} onkeydown={($event) => { onTokenKeydown($event, gk); }} data-rozie-s-546c469a>{rozieDisplay(labelFor(gk))}<button type="button" class="rdt-group-token-remove" aria-label={rozieAttr(L().removeGrouping(labelFor(gk)))} onclick={($event) => { removeKey(gk); }} data-rozie-s-546c469a>×</button></span>{/each}</span>{#if grouping.length}<button type="button" class="rdt-group-clear" onclick={($event) => { clearAll(); }} data-rozie-s-546c469a>{rozieDisplay(L().clearGrouping)}</button>{/if}</div>
+<div class="rdt-group-bar" bind:this={barEl} data-rozie-s-546c469a>{#each groupableColumns as col (col.id)}<button type="button" class="rdt-group-token rdt-group-token-add" part="group-token" draggable="true" aria-pressed={rozieAttr(grouping.indexOf(col.id) !== -1 ? 'true' : 'false')} aria-label={rozieAttr(L().groupBy(col.label))} data-group-chip={rozieAttr(col.id)} ondragstart={($event) => { onChipDragStart($event, col.id); }} ondragend={($event) => { onDragEnd(); }} onclick={($event) => { toggleKey(col.id); }} data-rozie-s-546c469a>{rozieDisplay(col.label)}</button>{/each}<span class={["rdt-group-drop-zone", { 'is-over': isOver }]} data-group-drop-zone="" role="list" aria-label={rozieAttr(L().activeGrouping)} ondragover={($event) => { onDragOver($event); }} ondragleave={($event) => { onDragLeave($event); }} ondrop={($event) => { onDrop($event); }} data-rozie-s-546c469a>{#if !grouping.length}<span class="rdt-group-drop-hint" data-rozie-s-546c469a>{rozieDisplay(L().groupDropHint)}</span>{/if}{#each grouping as gk (gk)}<span class={["rdt-group-token", { 'is-drop-target': dragKind === 'token' && dropKey === gk && draggingId !== gk }]} part="group-token" data-group-token="" draggable="true" role="listitem" tabindex="0" aria-label={rozieAttr(L().groupToken(labelFor(gk), grouping.indexOf(gk) + 1, grouping.length))} ondragstart={($event) => { onTokenDragStart($event, gk); }} ondragover={($event) => { onTokenDragOver($event, gk); }} ondragend={($event) => { onDragEnd(); }} onkeydown={($event) => { onTokenKeydown($event, gk); }} data-rozie-s-546c469a>{rozieDisplay(labelFor(gk))} <button type="button" class="rdt-group-token-remove" aria-label={rozieAttr(L().removeGrouping(labelFor(gk)))} onclick={($event) => { removeKey(gk); }} data-rozie-s-546c469a>×</button></span>{/each}</span>{#if grouping.length}<button type="button" class="rdt-group-clear" onclick={($event) => { clearAll(); }} data-rozie-s-546c469a>{rozieDisplay(L().clearGrouping)}</button>{/if}</div>
 
 <style>
 :global {

@@ -230,3 +230,146 @@ describe('React leaves ship every relative css import in dist', () => {
     });
   }
 });
+
+// ---------------------------------------------------------------------------
+// (e) No leaf inlines a peer (data-table 0.10.x patch, P-1). A peer the build
+//     does not externalise is bundled into the leaf, so the consumer ships two
+//     copies (and, for a component peer, two registrations / two stylesheets).
+//     For each declared peer, the built JS either imports it by specifier or
+//     contains no code from it. "No code from it" is checked by a marker that
+//     survives minification: the data-table vue leaf inlined @floating-ui/dom
+//     with `computePosition` renamed away, but its string literals remain.
+// ---------------------------------------------------------------------------
+
+const PEER_MARKERS: Array<{ peer: RegExp; markers: string[] }> = [
+  { peer: /^@floating-ui\/dom$/, markers: ['computePosition', 'CSS1Compat', 'clippingAncestors', ':popover-open'] },
+  // virtual-core's scroll-end listener ("scrollend") and its feature probe.
+  { peer: /^@tanstack\/virtual-core$/, markers: ['"scrollend"', 'supportsScrollend'] },
+  // The popover component's own stylesheet class: the consumer of a popover renders the
+  // element, only the popover's own build carries its floating-panel rule.
+  { peer: /^@rozie-ui\/popover-/, markers: ['rozie-popover-floating{', 'rozie-popover-floating['] },
+];
+
+function builtJsFiles(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    if (!existsSync(d)) return;
+    for (const entry of readdirSync(d)) {
+      const full = join(d, entry);
+      if (statSync(full).isDirectory()) { walk(full); continue; }
+      if (/\.d\.[cm]?ts$/.test(entry)) continue;
+      if (/\.(mjs|cjs|js|svelte)$/.test(entry)) out.push(full);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+describe('no leaf inlines a peer that has a known code marker (floating-ui, virtual-core, popover)', () => {
+  const built = leaves.filter((l) => existsSync(join(l.dir, 'dist')));
+
+  it('finds built leaves to check', () => {
+    expect(built.length).toBeGreaterThan(0);
+  });
+
+  // Only peers listed in PEER_MARKERS can be detected once inlined; every other peer is covered by
+  // (h) below only in the other direction (imported but undeclared).
+  it.each(built)('$fam/$target imports its marked peers instead of bundling them', ({ dir, pkg }) => {
+    const text = builtJsFiles(join(dir, 'dist')).map((f) => readFileSync(f, 'utf8')).join('\n');
+    const violations: string[] = [];
+    for (const peer of Object.keys(pkg.peerDependencies || {})) {
+      const spec = new RegExp(`["'\`]${escapeRe(peer)}(/[^"'\`]*)?["'\`]`);
+      if (spec.test(text)) continue;
+      const entry = PEER_MARKERS.find((m) => m.peer.test(peer));
+      if (!entry) continue;
+      const found = entry.markers.filter((m) => text.includes(m));
+      if (found.length) violations.push(`${peer} inlined (markers: ${found.join(', ')})`);
+    }
+    expect(violations).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (h) Every package a leaf's built JS imports is declared (fix round 1, Batch D). A bare
+//     specifier in dist must be the leaf itself, a node builtin, or a `dependencies` /
+//     `peerDependencies` entry. Otherwise a consumer installs the leaf and the import fails
+//     unless some OTHER package happened to declare it. data-table-angular keeps its
+//     `@angular/forms` peer for exactly that reason: its popover-angular range still admits
+//     releases up to 0.4.0, which import `@angular/forms` without declaring it.
+// ---------------------------------------------------------------------------
+
+// `import … from 'x'` / `export … from 'x'`, `import 'x'`, `import('x')`, `require('x')`.
+const IMPORT_SPEC =
+  /(?:\b(?:import|export)\b[^;'"`()]*?\bfrom\s*|\bimport\s*\(\s*|\bimport\s*|\brequire\s*\(\s*)["']([^"'\s]+)["']/g;
+
+/** `@scope/name/sub` → `@scope/name`; `name/sub` → `name`. */
+const packageOf = (spec: string) => {
+  const parts = spec.split('/');
+  return spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+};
+
+function importedPackages(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(IMPORT_SPEC)) {
+    const spec = m[1];
+    if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('node:') || spec.startsWith('data:')) continue;
+    if (spec.startsWith('http:') || spec.startsWith('https:')) continue;
+    if (!/^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(\/.*)?$/i.test(spec)) continue;
+    out.add(packageOf(spec));
+  }
+  return out;
+}
+
+describe('every package a leaf imports is declared', () => {
+  const built = leaves.filter((l) => existsSync(join(l.dir, 'dist')));
+
+  it('the specifier scan sees static, dynamic and side-effect imports', () => {
+    const text = `import{a}from"@angular/forms";import "lit/x.js";const m=import('@scope/p/sub');export*from'./y';`;
+    expect([...importedPackages(text)].sort()).toEqual(['@angular/forms', '@scope/p', 'lit']);
+  });
+
+  it('data-table-angular declares @angular/forms for the popover-angular releases that import it undeclared', () => {
+    const dt = leaves.find((l) => l.fam === 'data-table' && l.target === 'angular');
+    expect(dt).toBeDefined();
+    expect((dt!.pkg.peerDependencies || {})['@angular/forms']).toBe('^19 || ^20 || ^21');
+  });
+
+  it.each(built)('$fam/$target declares what its dist imports', ({ dir, pkg }) => {
+    const text = builtJsFiles(join(dir, 'dist')).map((f) => readFileSync(f, 'utf8')).join('\n');
+    const declared = new Set([
+      pkg.name,
+      ...Object.keys(pkg.dependencies || {}),
+      ...Object.keys(pkg.peerDependencies || {}),
+    ]);
+    const missing = [...importedPackages(text)].filter((p) => !declared.has(p)).sort();
+    expect(missing).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (f) CSS is a side effect (W-NEW-1). A leaf that ships CSS (a `./themes/*`
+//     export of css files, or any published `.css`) and declares a `sideEffects`
+//     ARRAY must list a css glob in it, or a bundler may drop
+//     `import '@rozie-ui/x-lit/themes/y.css'`. (`sideEffects` absent or `true`
+//     keeps every module, so css is safe; bare `false` is (c) above.)
+// ---------------------------------------------------------------------------
+
+describe('a leaf that exports css lists css in sideEffects', () => {
+  it.each(leaves)('$fam/$target sideEffects covers its css exports', ({ dir, pkg }) => {
+    if (!hasPublishedCss(dir, pkg)) return;
+    if (!Array.isArray(pkg.sideEffects)) return;
+    expect(pkg.sideEffects.some((g: string) => /\*\.css$/.test(g))).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (g) The six data-table leaves declare one popover peer range.
+// ---------------------------------------------------------------------------
+
+describe('data-table popover peer range is uniform', () => {
+  it.each(leaves.filter((l) => l.fam === 'data-table'))('data-table/$target popover peer range', ({ target, pkg }) => {
+    expect((pkg.peerDependencies || {})[`@rozie-ui/popover-${target}`]).toBe('^0.1 || ^0.2 || ^0.3 || ^0.4');
+  });
+});

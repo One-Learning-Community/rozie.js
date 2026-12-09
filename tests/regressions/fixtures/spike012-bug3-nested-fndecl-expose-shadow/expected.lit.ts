@@ -27,9 +27,7 @@ export default class NestedFnDeclExposeShadow extends SignalWatcher(LitElement) 
   }
 
   render() {
-    return html`
-<div class="n" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-c9777fd9>${this._n.value}</div>
-`;
+    return html`<div class="n" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-c9777fd9>${this._n.value}</div>`;
   }
 
   reset(a: number, b?: number): void {

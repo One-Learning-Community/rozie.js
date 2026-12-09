@@ -2,9 +2,7 @@
 
 <Producer><template #header>
     <h2>Custom Header</h2>
-  </template>
-  Custom body content
-</Producer>
+  </template> Custom body content </Producer>
 
 </template>
 

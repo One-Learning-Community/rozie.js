@@ -56,7 +56,8 @@
         "sourceLoc": {
           "start": 79,
           "end": 82
-        }
+        },
+        "formatting": true
       },
       {
         "type": "TemplateElement",
@@ -176,7 +177,8 @@
         "sourceLoc": {
           "start": 131,
           "end": 132
-        }
+        },
+        "formatting": true
       }
     ],
     "sourceLoc": {

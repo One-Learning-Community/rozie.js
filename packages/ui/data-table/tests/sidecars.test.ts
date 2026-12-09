@@ -38,6 +38,14 @@ const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const kebab = (name: string) =>
   name.replace(/([a-z0-9]|[A-Z](?=[A-Z][a-z]))([A-Z])/g, '$1-$2').toLowerCase();
 const countOf = (arr: string[], v: string) => arr.filter((x) => x === v).length;
+/**
+ * The slot names a sidecar should list (P-19): one entry per slot identity, in first-seen order.
+ * The template repeats a slot once per structural branch (windowed and plain body), and a
+ * per-column family (`cell-<id>`, …) has an empty `name` and its identity in `namePrefix`.
+ */
+const slotNames = (ir: { slots: Slot[] }) => [
+  ...new Set(ir.slots.map((s) => (s.namePrefix ? `${s.namePrefix}<id>` : s.name === '' ? 'default' : s.name))),
+];
 
 const VUE_DIR = resolve(PKGS, 'vue');
 const LIT_DIR = resolve(PKGS, 'lit');
@@ -59,7 +67,7 @@ const COMPONENTS = [
 ].map((m) => m[1]);
 
 type Prop = { name: string; isModel?: boolean };
-type Slot = { name: string };
+type Slot = { name: string; namePrefix?: string };
 type IR = { props: Prop[]; emits: string[]; slots: Slot[]; expose: Array<{ name: string }> };
 
 const resolver = new ProducerResolver({ root: ROOT });
@@ -145,11 +153,23 @@ describe('vue leaf — web-types.json sidecar', () => {
       ]);
     });
 
-    it('lists every slot from the IR', () => {
-      expect(comp().slots.map((s) => s.name)).toEqual(
-        ir.slots.map((s) => (s.name === '' ? 'default' : s.name)),
-      );
+    it('lists every slot from the IR once, per-column families by their family name', () => {
+      expect(comp().slots.map((s) => s.name)).toEqual(slotNames(ir));
     });
+  });
+
+  it('DataTable: no slot listed twice or nameless; the four per-column families are named', () => {
+    const names = vueComponents[0].slots.map((s) => s.name);
+    expect(names.filter((n) => n === 'default').length).toBeLessThanOrEqual(1);
+    expect(names.filter((n) => !n).length).toBe(0);
+    expect(new Set(names).size).toBe(names.length);
+    for (const fam of ['cell-<id>', 'colHeader-<id>', 'filter-<id>', 'editor-<id>']) expect(names).toContain(fam);
+  });
+
+  it('keeps the case of a prop typed by an identifier (labels, row-class)', () => {
+    const props = vueComponents[0].props;
+    expect(props.find((p) => p.name === 'labels')?.type).toEqual(['DataTableLabelsInput']);
+    expect(props.find((p) => p.name === 'row-class')?.type).toEqual(['DataTableRowClass']);
   });
 
   it('types the DataTable state-slice props from their tsType', () => {
@@ -192,6 +212,14 @@ describe('lit leaf — custom-elements.json manifest', () => {
         `custom-element-definition:${d.tagName}`,
       ]);
     }
+  });
+
+  it('DataTable: slots listed once, none nameless, per-column families by family name', () => {
+    const names = (litDecls[0] as unknown as { slots: Array<{ name: string }> }).slots.map((s) => s.name);
+    expect(names).toEqual(slotNames(irs.DataTable).map((n) => (n === 'default' ? '' : n)));
+    expect(names.filter((n) => n === '').length).toBeLessThanOrEqual(1);
+    expect(new Set(names).size).toBe(names.length);
+    for (const fam of ['cell-<id>', 'colHeader-<id>', 'filter-<id>', 'editor-<id>']) expect(names).toContain(fam);
   });
 
   it('declares DataTable’s handle methods (the exposed verbs) and nothing else does', () => {

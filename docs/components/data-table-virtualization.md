@@ -89,6 +89,8 @@ For a long server-side list (a mail folder, an audit log), let the table own the
 
 **Choose `virtual` when the table mounts.** The windowing setup (the row and column virtualizers and the scroll container) is built once, when the table mounts. Changing `virtual` afterwards — turning windowing on or off, or switching axes — is not supported: the table re-renders, but grid-mode focus and keyboard handling stop working. If a table needs to switch, remount it, for example with a `:key` that changes alongside `virtual`.
 
+**A detail panel that grows after it opens keeps its old height until the next re-measure.** A row's height, `#detail` panel included, is measured when the panel opens. If the panel's content grows later (an image loads, a nested request fills it in), the row's measured height is not updated until the next data change or scroll re-measures it.
+
 None currently open for column windowing. Two limitations documented here previously — the Svelte
 horizontal-spacer `scrollWidth` under-report, and grouped-header width divergence under
 `table-layout: fixed` on Solid/Svelte/React — were both root-caused and closed, and every case in

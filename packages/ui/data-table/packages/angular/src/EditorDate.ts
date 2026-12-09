@@ -93,8 +93,9 @@ export class EditorDate {
   };
   doCommit = () => {
     const __commit = this.commit();
-    // commit the ISO date string the native control already produced.
-    __commit && __commit(this.draftValue());
+    // commit the ISO date string the native control already produced. C-08: untouched, commit the
+    // stored value as it is (a Date, an ISO timestamp or a null stays itself — no change).
+    __commit && __commit(this.touched() ? this.draftValue() : this.value());
   };
   doCancel = () => {
     const __cancel = this.cancel();
@@ -105,6 +106,8 @@ export class EditorDate {
     this.touched.set(true);
   };
   onKeydown = (e: any) => {
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Enter') {
       e.preventDefault();
       this.doCommit();

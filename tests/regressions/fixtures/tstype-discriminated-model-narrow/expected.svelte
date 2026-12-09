@@ -49,4 +49,4 @@ const reset = (): void => {
 };
 </script>
 
-<div {...__rozieAttrs} class={["sel", (__rozieAttrs)?.class]} use:applyListeners={__rozieAttrs} data-rozie-s-e171bcde>{rozieDisplay(label())} {rozieDisplay(count())} {rozieDisplay(first())} {rozieDisplay(both())}<button onclick={($event) => { reset(); }} data-rozie-s-e171bcde>reset</button></div>
+<div {...__rozieAttrs} class={["sel", (__rozieAttrs)?.class]} use:applyListeners={__rozieAttrs} data-rozie-s-e171bcde>{rozieDisplay(label())} {rozieDisplay(count())} {rozieDisplay(first())} {rozieDisplay(both())} <button onclick={($event) => { reset(); }} data-rozie-s-e171bcde>reset</button></div>

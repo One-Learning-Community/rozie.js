@@ -3,6 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { SignalWatcher, effect, signal, untracked } from '@lit-labs/preact-signals';
 import { rozieAttr } from '@rozie/runtime-lit';
 import { createLabelsResolver } from './helpers/labels';
+import { parseNumberDraft } from './helpers/numberDraft';
 
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
 // prop and each key on every call, so an in-place change to a reactive object shows up.
@@ -48,7 +49,8 @@ export default class FilterNumberRange extends SignalWatcher(LitElement) {
   @property({ type: Object }) labels: FilterNumberRangeLabels | null = null;
   private _minDraft = signal('');
   private _maxDraft = signal('');
-  private _touched = signal(false);
+  private _minTouched = signal(false);
+  private _maxTouched = signal(false);
 private __rozieWatchPrev_0: unknown;
 private __rozieWatchInitial_0 = true;
 private __rozieFirstUpdateDone = false;
@@ -68,13 +70,15 @@ private __rozieFirstUpdateDone = false;
     if (!this.isConnected) { this._rozieTornDown = true; return; }
 
     this._disconnectCleanups.push(effect(() => { const __watchVal = (() => Array.isArray(this.value) ? String(this.value[0]) + '\u0000' + String(this.value[1]) : '')(); untracked(() => { this.__rozieWatchPrev_0 = __watchVal; if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } (() => {
-      this._touched.value = false;
+      this._minTouched.value = false;
+      this._maxTouched.value = false;
     })(); }); }));
   }
 
   updated(changedProperties: Map<string, unknown>): void {
     if (this.__rozieFirstUpdateDone && (changedProperties.has('value'))) { const __watchVal = untracked(() => Array.isArray(this.value) ? String(this.value[0]) + '\u0000' + String(this.value[1]) : ''); if (!Object.is(__watchVal, this.__rozieWatchPrev_0)) { this.__rozieWatchPrev_0 = __watchVal; untracked(() => (() => {
-      this._touched.value = false;
+      this._minTouched.value = false;
+      this._maxTouched.value = false;
     })()); } }
     this.__rozieFirstUpdateDone = true;
   }
@@ -91,13 +95,7 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`
-<span style="display:flex; align-items: center" data-rozie-s-97b2c090>
-  <input class="rdt-col-filter" part="col-filter" type="number" aria-label=${rozieAttr(this.L().rangeMin(this.a11yLabel()))} placeholder=${rozieAttr(this.minPlaceholder())} .value=${this.minDraftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onMinInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-97b2c090 />
-  <span data-rozie-s-97b2c090> - </span>
-  <input class="rdt-col-filter" part="col-filter" type="number" aria-label=${rozieAttr(this.L().rangeMax(this.a11yLabel()))} placeholder=${rozieAttr(this.maxPlaceholder())} .value=${this.maxDraftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onMaxInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-97b2c090 />
-</span>
-`;
+    return html`<span style="display:flex; align-items: center" data-rozie-s-97b2c090><input class="rdt-col-filter" part="col-filter" type="number" aria-label=${rozieAttr(this.L().rangeMin(this.a11yLabel()))} placeholder=${rozieAttr(this.minPlaceholder())} .value=${this.minDraftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onMinInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-97b2c090 /><span data-rozie-s-97b2c090> - </span><input class="rdt-col-filter" part="col-filter" type="number" aria-label=${rozieAttr(this.L().rangeMax(this.a11yLabel()))} placeholder=${rozieAttr(this.maxPlaceholder())} .value=${this.maxDraftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onMaxInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-97b2c090 /></span>`;
   }
 
   resolveLabelsProp = createLabelsResolver();
@@ -123,9 +121,14 @@ private __rozieFirstUpdateDone = false;
   // is a joined STRING rather than an array — an array-returning watch getter is compared by
   // identity on Lit, so a fresh array every read means it can never report "unchanged" (measured:
   // the range half of the C-08 case stayed red on lit alone with an array key).
-  minDraftValue = () => this._touched.value ? this._minDraft.value : Array.isArray(this.value) && this.value[0] != null ? String(this.value[0]) : '';
+  // C-06: each side reads its OWN latch. One shared `touched` made the side the user had not
+  // typed in read its stale local draft ('' on a fresh mount), so with [20, 60] applied, typing a
+  // new max and leaving applied [undefined, max] and the min bound was lost.
+  appliedSide = (i: any) => Array.isArray(this.value) && this.value[i] != null ? String(this.value[i]) : '';
 
-  maxDraftValue = () => this._touched.value ? this._maxDraft.value : Array.isArray(this.value) && this.value[1] != null ? String(this.value[1]) : '';
+  minDraftValue = () => this._minTouched.value ? this._minDraft.value : this.appliedSide(0);
+
+  maxDraftValue = () => this._maxTouched.value ? this._maxDraft.value : this.appliedSide(1);
 
   // Untyped handler params neutralize to `any` (the global-filter idiom).
   // C-01 — the range used to commit from `@change`, which is NOT the same event across
@@ -142,18 +145,20 @@ private __rozieFirstUpdateDone = false;
   // tick. That combination is target-independent rather than a React special case.
   onMinInput = (e: any) => {
   this._minDraft.value = e && e.target ? e.target.value : '';
-  this._touched.value = true;
+  this._minTouched.value = true;
 };
 
   onMaxInput = (e: any) => {
   this._maxDraft.value = e && e.target ? e.target.value : '';
-  this._touched.value = true;
+  this._maxTouched.value = true;
 };
 
   // Commit the range on Enter or blur — the same commit-on-commit contract FilterText
   // uses, NOT per keystroke. Both read the drafts in a tick where nothing has just
   // written them, so every target reads the settled value.
   onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') this.applyRange(this.minDraftValue(), this.maxDraftValue());
 };
 
@@ -172,9 +177,25 @@ private __rozieFirstUpdateDone = false;
   // Takes both drafts as ARGUMENTS — never re-reads $data — so it is correct on all six
   // targets regardless of when in the tick it runs. Callers that have just written a
   // draft pass the value they wrote.
+  // The same number parser the number editors use: '' (and text that is not a number) is an
+  // open bound.
+  boundOf = (draft: any) => {
+  const parsed = parseNumberDraft(draft);
+  return parsed.ok && parsed.value != null ? parsed.value : undefined;
+};
+
+  // C-07: an apply that would not change the filter does nothing. Blur used to re-apply the same
+  // range every time, which fired column-search-change with an equal payload and sent a paginated
+  // table back to page 1 (and released a held view) when the user had only clicked into the input.
+  sameBound = (a: any, b: any) => a == null && b == null || a === b;
+
   applyRange = (minDraft: any, maxDraft: any) => {
-  const minNum = minDraft === '' ? undefined : Number(minDraft);
-  const maxNum = maxDraft === '' ? undefined : Number(maxDraft);
+  const minNum = this.boundOf(minDraft);
+  const maxNum = this.boundOf(maxDraft);
+  const cur = Array.isArray(this.value) ? this.value : null;
+  const curMin = cur && cur[0] != null && cur[0] !== '' ? Number(cur[0]) : undefined;
+  const curMax = cur && cur[1] != null && cur[1] !== '' ? Number(cur[1]) : undefined;
+  if (this.sameBound(minNum, curMin) && this.sameBound(maxNum, curMax)) return;
   if (minNum === undefined && maxNum === undefined) {
     this.setFilter && this.setFilter(this.columnId, '');
   } else {

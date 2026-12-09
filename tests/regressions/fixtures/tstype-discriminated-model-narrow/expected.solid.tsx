@@ -63,8 +63,7 @@ export default function DiscriminatedModelNarrow(_props: DiscriminatedModelNarro
   return (
     <>
     <div {...attrs} class={"sel" + (((attrs as unknown as Record<string, unknown>).class as string | undefined) ? " " + ((attrs as unknown as Record<string, unknown>).class as string | undefined) : "")} data-rozie-s-e171bcde="">
-      {rozieDisplay(label())} {rozieDisplay(count())} {rozieDisplay(first())} {rozieDisplay(both())}
-      <button onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { reset(); }} data-rozie-s-e171bcde="">reset</button>
+      {rozieDisplay(label())} {rozieDisplay(count())} {rozieDisplay(first())} {rozieDisplay(both())} <button onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { reset(); }} data-rozie-s-e171bcde="">reset</button>
     </div>
     </>
   );

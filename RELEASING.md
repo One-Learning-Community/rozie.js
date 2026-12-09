@@ -11,6 +11,7 @@ Most of what goes wrong on a release is mechanical: a forgotten version bump (pn
 Three artifact classes ship from this repo — the first two to npm, the third to the VS Code Marketplace:
 
 - **Toolchain — `@rozie/*`**: `core`, `cli`, `unplugin`, `babel-plugin`, and `runtime-{react,vue,svelte,solid,lit}`. (The `@rozie/target-*` emitters are **private** — they are inlined into `@rozie/core`/`@rozie/cli` at build time and never published.)
+  - **Versioning:** `core`, `cli`, `unplugin` and `babel-plugin` are one changesets `fixed` group and always share a version. The `runtime-*` packages are **not** in that group: each versions on its own, and only when its content changes. Every leaf depends on its runtime at `workspace:^`, so a runtime minor on 0.x puts that range out of date and re-releases every leaf; keeping the runtimes out of the group means a compiler minor does not do that.
 - **Components — `@rozie-ui/*` leaves**: dual-package — a compiled `dist` **and** a raw `./source` export. Only the **release-verified** subset is in the workflow today (see §6).
 - **Editor — `onelearningcommunity.rozie-textmate`**: the VS Code extension in `tools/textmate`. Different registry, different tooling, same rules — see **§9**.
 

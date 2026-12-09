@@ -4,17 +4,19 @@ import { Key } from '@solid-primitives/keyed';
 import { __rozieInjectStyle, createControllableSignal, parseInlineStyle, rozieAttr, rozieClass, rozieContext, rozieDisplay, rozieSelectValue } from '@rozie/runtime-solid';
 import Popover from '@rozie-ui/popover-solid';
 import { createLabelsResolver } from './helpers/labels';
-import { makePinLegacyWarner, normalizePinningState, normalizePinSide } from './helpers/pinSide';
-import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, collectGroupableLeafDefs } from './helpers/columnDefUtils';
+import { makePinLegacyWarner, normalizePinningState, normalizePinSide, collectDeclaredPins } from './helpers/pinSide';
+import { isSafeKey, wrapAggregationFn, indexDefsById, editorKindWarning, warnUnknownColumnKeys, warnColumnWidth, chromeOptOuts, columnLayout, orderByDocumentPosition, collectGroupableLeafDefs, isProductionEnv } from './helpers/columnDefUtils';
 import { columnRuleKeys } from './helpers/columnRuleUtils';
-import { applyUpdater, clamp, focusables } from './helpers/indexMath';
+import { applyUpdater, clamp, focusables, locateAbsRow, firstFocusableDeep } from './helpers/indexMath';
 import { pageSizeOptionsWith, warnUnusablePageSizeOptions } from './helpers/pageSizeOptions';
 import { callRowClass } from './helpers/rowClass';
-import { allRowsSelectedIn, someRowsSelectedIn } from './helpers/selectAll';
+import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpers/selectAll';
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
-import { escapeTsvField, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
-import { rangeFillTargets } from './helpers/rangeFill';
-import { replaceRowValue, indexOfRowIn, replaceRowValues } from './helpers/rowValueUtils';
+import { escapeTsvField, serializeTsv, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
+import { rangeFillTargets, fillPlan, fillDragCorners } from './helpers/rangeFill';
+import { getDeep, replaceRowValue, indexOfRowIn, shallowEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
+import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
+import { parseNumberDraft, numberSourceInvalid } from './helpers/numberDraft';
 import { toIsoDateString } from './helpers/dateValue';
 // table-core 9: constructTable + an opt-in feature set. buildTableFeatures (helpers/
 // tableFeatures.ts) registers every feature DataTable uses, the row models (the held
@@ -27,20 +29,23 @@ import { toIsoDateString } from './helpers/dateValue';
 // filters), and occurrence counts are deliberately NOT exposed (Array.from(map.keys()) — D-03).
 import { constructTable, createFilteredRowModel, createSortedRowModel } from '@tanstack/table-core';
 import { buildTableFeatures } from './helpers/tableFeatures';
-import { installPageResetGuard } from './helpers/pageResetGuard';
+import { installPageResetGuard, samePagination } from './helpers/pageResetGuard';
+import { sliceEqual } from './helpers/sliceEqual';
 // Vertical row windowing (phase 53). A3: this static import line is emitted UNCONDITIONALLY
 // (virtual-core is a peer dep the consumer installs); byte-identical-off (req-1) is satisfied
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
 // guard so they never execute when off — the import token is the only static virtual-core
 // presence. NO per-framework adapter (the codegen guard forbids @tanstack/<fw>-virtual).
-import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, measureElement } from '@tanstack/virtual-core';
+import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, measureElement as measureVirtualElement } from '@tanstack/virtual-core';
 import { createHoldController, viewStatesEqual, CLEAN_VIEW_STATE } from './helpers/heldView';
 
-// table-core instance — top-level `let` referenced from hooks → React hoists to
-// useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
-// getRowModel-reading closures capture the LIVE instance, NOT an empty initial
-// snapshot (the rete stale-closure anti-pattern — a top-level $computed/useCallback
-// freezes the table at the empty-initial state on React).
+// S-9 (0.10.x patch): the row virtualizer's `measureElement` (the windowing partial takes it from
+// the host). An open #detail panel is a sibling <tr> with no data-index, so virtual-core never
+// counted it: the scroll height ran one panel taller than its total, and when the row left the
+// window and the panel unmounted, the content jumped by the panel height. A row's size is now its
+// own <tr> plus the detail <tr> right after it. A row measured with a panel is re-read from the
+// DOM on the next sweep (not from virtual-core's cache), so closing the panel shrinks it again.
+// The column virtualizer (horizontal) keeps virtual-core's own measure.
 
 // C-09's value-equality guard. Imported HERE, in DataTable.rozie's OWN script, because that
 // is where it is USED: a `.rzts` partial's import of a symbol the partial itself never
@@ -1064,12 +1069,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   const [rangeAnnounce, setRangeAnnounce] = createSignal('');
   const [liveAnnounce, setLiveAnnounce] = createSignal('');
   createEffect(on(() => (() => windowVer())(), (v) => untrack(() => (() => emitVisibleRangeIfChanged())()), { defer: true }));
-  createEffect(on(() => (() => rowModelVer())(), (v) => untrack(() => (() => consumePendingEditOpen())()), { defer: true }));
+  createEffect(on(() => (() => rowModelVer())(), (v) => untrack(() => (() => consumePendingAbsTarget())()), { defer: true }));
   createEffect(on(() => (() => [sorting(), globalFilter(), columnFilters(), pagination(),
   // Server-side page-count sources (#2): re-feed when the consumer's rowCount/pageCount
   // changes at runtime (e.g. a server response updates the total) so getPageCount() and the
   // Next button availability track the new total.
-  local.rowCount, local.pageCount, rowSelection(), expanded(), local.expandable, grouping(), local.groupable, columnVisibility(), columnSizing(), columnOrder(), columnPinning(), local.selectionMode,
+  local.rowCount, local.pageCount,
+  // D-18: `manual` re-feeds (and reFeed re-passes the manual* options) so a runtime toggle applies.
+  local.manual, rowSelection(), expanded(), local.expandable, grouping(), local.groupable, columnVisibility(), columnSizing(), columnOrder(), columnPinning(), local.selectionMode,
   // Held view: toggling holdView re-derives (reFeed → setActive).
   local.holdView, (data() || []).length, // Phase 51 req-4: key on the data REFERENCE (both sinks) so a committed edit re-feeds
   // even when the fresh array is the SAME length (a single-cell edit replaces one row
@@ -1114,6 +1121,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     lastColumnSig = columnSetSignature(cols0);
     accessorChanged(cols0);
     rulesChanged(null);
+    liveData = currentData() || [];
+    liveDataSeen = liveData;
+    tableDisposed = false;
     table = constructTable({
       // The feature set (helpers/tableFeatures.ts): every feature DataTable uses, the row models
       // — the held filtered/sorted wrappers among them, ALWAYS (see holdCtrl's declaration) — and
@@ -1220,9 +1230,18 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // So installPageResetGuard (helpers/pageResetGuard.ts) replaces it with one that re-writes the
     // CURRENT page (table-core's fed state — fresh on every target, and already page 1 after an
     // explicit reset), page 0 included, instead of turning to page 1.
+    // D-04: not while a pagination write has not been fed yet — that write is itself the re-render
+    // tick, and the fed state the guard reads is the page it is replacing (a setPage run from the
+    // verb queue right after a sort would be undone on the coarse-render targets).
     installPageResetGuard(table, (pg: any) => {
-      if (table) writePagination(pg);
+      if (table && !paginationWritePending) writePagination(pg);
     });
+    // D-03: page-change reports a change, so its baseline is the page the table was built on.
+    const pg0 = table.atoms.pagination.get();
+    lastEmittedPagination = {
+      pageIndex: pg0.pageIndex,
+      pageSize: pg0.pageSize
+    };
     // Held view: seed the sort/filter references the table was built with, so the first reFeed
     // (often the first write's own data re-feed) does not misread them as a view change and
     // release a just-captured hold.
@@ -1231,6 +1250,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     lastHoldColumnFilters = st0.columnFilters;
     lastHoldGlobalFilter = st0.globalFilter;
     lastPageGrouping = st0.grouping;
+    lastFedPagination = st0.pagination;
+    lastPropsExpanded = expanded();
+    lastSelectionMode = local.selectionMode;
     syncHoldActive(st0);
     // Seed the external-swap baseline with the mount-time dataset, so the first re-feed after an
     // early write (before any maybeClearHistoryOnExternalSwap ran) cannot misread the initial,
@@ -1244,7 +1266,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // windowSource(): the FULL pre-pagination model when virtual (windowing replaces client
       // pagination, req-9), else the normal paginated row model (non-virtual path byte-unchanged).
       const nextRows = windowSource().slice();
-      const nextGroups = table.getHeaderGroups().slice();
+      // headerGroupsForRender(): getHeaderGroups(), split per pin region when a multi-level
+      // header has pinned columns (S-13 — see its comment in columnChrome.rzts).
+      const nextGroups = headerGroupsForRender();
       setRows(nextRows);
       setHeaderGroups(nextGroups);
       setRowModelVer(rowModelVer() + 1);
@@ -1259,6 +1283,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         migratePlaceholderSizeCache();
         virtualizer.setOptions(virtualizerOptions());
         virtualizer._willUpdate();
+        // S-9: a re-pull can open or close a #detail panel without any <tr data-index> resizing, so
+        // no ResizeObserver entry arrives. Sweep the window so the row's size takes the panel in.
+        if (local.expandable === true) scheduleRemeasure();
       }
       // Phase 87 87-04: re-feed the column virtualizer's count/size on the SAME re-derive cycle
       // (a column-visibility/order/pinning change is already in the $watch list below and re-pulls
@@ -1287,10 +1314,36 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // them could land the active cell (or an open editor) on an unrelated record. Don't follow:
       // the D-05 clamp keeps today's position. Reads table.options (fresh on every target).
       const swapWithoutIds = dataChanged && !pendingWrite && !pendingViewChange && table.options.getRowId == null;
+      // G-14: our OWN write arriving here (a commit, then a Tab-advance that opened the next editor
+      // before the new data came back) brings the edited record up to date in the snapshot. The
+      // snapshot was taken from the data as it stood when the editor opened, which can still be
+      // the pre-commit array; without this an equal-content refresh afterwards looked like a change.
+      if (dataChanged && pendingWrite && editSnapshot) refreshEditSnapshot(fedData);
+      // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
+      // external swap): the record at the snapshot's index is the one we just wrote, so take it.
+      // Only when the length is unchanged — an echo cannot add or remove rows.
+      if (dataChanged && unstampedEcho && editSnapshot && (fedData || []).length === editSnapshot.length) refreshEditSnapshot(fedData);
       pendingViewChange = false;
-      if (dataChanged) pendingWrite = false;
+      if (dataChanged) {
+        pendingWrite = false;
+        unstampedEcho = false;
+      }
+      // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
+      // is still the one at its index. Cancel the edit when the data length changed or the record at
+      // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
+      // array of equal records keeps it open.
+      if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData)) cancelEditForSwap();
       followActiveCell(swapWithoutIds ? null : prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow != null);
       prevRowIds = nextIds;
+      // G-08: a page turn moves the active cell and the range to other absolute rows (both are held
+      // page-relative). Report it: clear the range and emit the active cell's new position. Keyed on
+      // the page's first absolute row, so a rows-per-page change on page 1 (same rows, clamped —
+      // B8) is not a turn. Only a plain turn — a view change or a table write already re-seats both
+      // through the follow above.
+      const pgKeyState = table.atoms.pagination.get();
+      const pageStart = pgKeyState.pageIndex * pgKeyState.pageSize;
+      if (lastPageStart != null && pageStart !== lastPageStart && !viewChangeOrWrite) announcePageTurn(nextRowCount);
+      lastPageStart = pageStart;
       // #4: clamp a pageIndex that now points PAST the last page. When the consumer holds
       // pagination.pageIndex (controlled) and shrinks the data (filter / replace) so there are
       // fewer pages, the body renders blank ("Page 6 of 3" with Next disabled). Read table-core's
@@ -1309,11 +1362,34 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       //     page reset is explicit (reFeed), and a table write, refreshView() or an external swap never turns the page. This
       //     clamp therefore only fires on a genuine overflow — if the index is already valid we stay silent (uncontrolled self-heals too,
       //     writing paginationDefault).
+      //   • D-02: through writePaginationSoon, not writePagination. On the synchronous-effect targets
+      //     (Solid, Angular) a setPage(999) re-feeds INSIDE writePagination's own `programmatic`
+      //     window, where a direct write is swallowed — the table stayed on "Page 1000 of N".
+      //   • `manual` with neither `rowCount` nor `pageCount`: the total is unknown. table-core 9
+      //     still derives a count from the fed page (⌈fed rows / pageSize⌉ = 1), which would pull a
+      //     server page 3 back to page 1 the moment the count is unset — never clamp there (G-01).
       const pgState = table.atoms.pagination.get();
-      const pc = table.getPageCount();
-      if (pc > 0 && pgState.pageIndex > pc - 1) {
-        writePagination({
-          pageIndex: pc - 1,
+      const o = table.options;
+      const totalUnknown = o.manualPagination && o.rowCount == null && o.pageCount == null;
+      //   • D-12: under `manual`, a server total of zero (`rowCount` 0 / `pageCount` 0) is page 1 of
+      //     nothing — return to the first page rather than leave the index stranded ("Page 3 of 1",
+      //     Previous enabled).
+      //   • Client pagination with no rows yet is NOT clamped: a saved / controlled page (say
+      //     `pageIndex: 2`) bound before a fetch resolves must survive the empty `data` and apply once
+      //     the rows arrive — clamped then only if it is still past the last page. "No rows yet" is
+      //     the fed SOURCE data being empty, not a page count of zero: a filter that matches nothing
+      //     leaves zero pages too, and a page set in the same update (which wins over the filter's
+      //     page reset) must still be pulled back to the first page.
+      //   • A3: under `manual`, a total of zero before any non-zero total has been seen is the count
+      //     not having arrived yet (a saved page restored ahead of the first response): not clamped.
+      const pc = totalUnknown ? -1 : table.getPageCount();
+      if (o.manualPagination && pc > 0) manualTotalSeen = true;
+      const totalPending = o.manualPagination && pc === 0 && !manualTotalSeen;
+      const clientEmpty = !o.manualPagination && !(o.data && o.data.length);
+      const lastPage = pc > 0 ? pc - 1 : 0;
+      if (pc >= 0 && !clientEmpty && !totalPending && pgState.pageIndex > lastPage) {
+        writePaginationSoon({
+          pageIndex: lastPage,
           pageSize: pgState.pageSize
         });
       }
@@ -1323,11 +1399,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // stale state) and re-seat focus on that cell via the DOM-only poll (focusCellWhenReady reads
       // gridRoot only → React-safe). Consumed ONCE (cleared) so a multi-render re-feed focuses once;
       // a no-relocation commit resolves the same index → byte-behaviorally identical to before.
-      if (pendingEditFollow && isGrid()) {
+      // G-10: in table mode too — focusCellWhenReady focuses a table-mode cell's control (or the
+      // cell itself for that moment), so a commit no longer drops focus to <body>.
+      if (pendingEditFollow) {
         const follow = pendingEditFollow;
         pendingEditFollow = null;
         const followIdx = indexOfRowIn(nextRows, follow.rowOriginal, follow.rowId);
-        if (followIdx >= 0) focusCellWhenReady(followIdx, follow.col);
+        if (followIdx >= 0) focusCellWhenReady(followIdx, follow.col, follow.onlyIfLost === true);
       }
       // keep the select-all checkbox's `indeterminate` DOM property in lockstep with the
       // selection state (bound :indeterminate is inert on 5/6 targets). The box persists
@@ -1386,6 +1464,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // guards: when both axes are off, NO virtual-core runtime code executes (byte-identical-off).
     // _didMount() registers the scroll-element ResizeObserver and returns the teardown stored for
     // $onUnmount.
+    // A remount (React StrictMode / <Activity> replaying effects with the same refs, a Lit element
+    // detached and re-appended) runs this mount again on an instance whose unmount already latched
+    // the remeasure sweep off (teardownRemeasure). Re-arm it, or every row keeps the estimate height.
+    remeasureDisposed = false;
     if (isWindowed()) {
       gridScrollEl = __rozieRootRef! ? __rozieRootRef!.querySelector('.rdt-scroll') : null;
     }
@@ -1427,6 +1509,32 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // row-specific measurement + warns stay further guarded by rowsWindowed() (byte-identical to
     // before this restructure); the column-axis warn (Phase 87 D-07(a)) is guarded by
     // colsWindowed() so it can fire ONLY on the 'columns'/'both' path, never on 'rows'/true/false.
+    // X-3 (0.10.x patch): judge the bound by what the box does, not by its height. A content-sized
+    // box has a non-zero height on every target once anything renders, so `clientHeight === 0`
+    // missed every truly unbounded table on five targets, while React, whose first window has not
+    // rendered two frames after mount, warned on bounded ones. Unbounded = no resolved max-height
+    // AND the box does not scroll AND is not taller than its rows. Wait (up to ~30 frames) for a rendered row first, so a bound
+    // that comes from consumer CSS on a parent is judged against real content.
+    const checkBoundedHeight = (tries: any) => {
+      if (!gridScrollEl || tableDisposed) return;
+      const hasRow = gridScrollEl.querySelector('tr[data-index]') != null;
+      if (!hasRow && tries < 30 && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => checkBoundedHeight(tries + 1));
+        return;
+      }
+      const cs = typeof getComputedStyle === 'function' ? getComputedStyle(gridScrollEl) : null;
+      const bound = cs ? cs.getPropertyValue('max-height') : 'none';
+      const scrolls = gridScrollEl.scrollHeight > gridScrollEl.clientHeight + 1;
+      // A definite height (not max-height) taller than the rows is a bound too: the box is then
+      // taller than its content, which a content-sized box never is.
+      let content = 0;
+      const kids = gridScrollEl.children;
+      for (let i = 0; i < kids.length; i++) content += kids[i].offsetHeight || 0;
+      const roomy = gridScrollEl.clientHeight > content + 1;
+      if ((!bound || bound === 'none') && !scrolls && !roomy) {
+        console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
+      }
+    };
     if (isWindowed()) {
       const afterFirstFrame = () => {
         if (rowsWindowed()) {
@@ -1435,10 +1543,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
           // D-08/A1: a dev-mode runtime warn when the scroll container has no bounded height (the
           // bound may come from consumer CSS the compiler can't see — no compile diagnostic). No
           // process.env guard (not bundler-portable); always-warn-on-misconfig is acceptable.
-          const h = gridScrollEl ? gridScrollEl.clientHeight : 0;
-          if (!h) {
-            console.warn('[rozie-data-table] virtual is on but the scroll container has no bounded height; set --rozie-data-table-max-height');
-          }
+          checkBoundedHeight(0);
           // D-07 (RESOLVED — runtime warn, not a compile diagnostic): warn ONCE when the consumer
           // CONFIGURED client pagination alongside virtual, in the non-manual case (the valid
           // virtual+manual combo per D-09 is silent). The pagination prop carries a non-null default
@@ -1501,12 +1606,16 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     announceState.globalFilter = effectiveGlobalFilter();
   });
   onCleanup(() => {
+    tableDisposed = true;
+    pendingCuts = null;
     // B-02: drop the document click-away listener (it is attached for the instance's lifetime,
     // not per edit session — attaching it per session would freeze a stale closure on React).
     if (docPointerDown && typeof document !== 'undefined') {
       document.removeEventListener('pointerdown', docPointerDown, true);
       docPointerDown = null;
     }
+    // Stop a pending focus-return watch (its timer and listeners).
+    stopFocusWatch();
     if (gridRoot) gridRoot.removeEventListener('keydown', onEditorDropinKeyDownCapture, true);
     if (virtualizerCleanup) virtualizerCleanup();
     // Phase 87 87-04: tear down the column virtualizer's scroll-element ResizeObserver too.
@@ -1550,6 +1659,39 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     reFeed();
   });
   let __rozieRootRef: HTMLElement | null = null;
+
+  // S-9 (0.10.x patch): the row virtualizer's `measureElement` (the windowing partial takes it from
+  // the host). An open #detail panel is a sibling <tr> with no data-index, so virtual-core never
+  // counted it: the scroll height ran one panel taller than its total, and when the row left the
+  // window and the panel unmounted, the content jumped by the panel height. A row's size is now its
+  // own <tr> plus the detail <tr> right after it. A row measured with a panel is re-read from the
+  // DOM on the next sweep (not from virtual-core's cache), so closing the panel shrinks it again.
+  // The column virtualizer (horizontal) keeps virtual-core's own measure.
+  const detailMeasuredKeys = new Set();
+  function detailRowAfter(element: any) {
+    const next = element.nextElementSibling;
+    return next && next.classList && next.classList.contains('rdt-detail-row') ? next : null;
+  }
+  // rowSizeIncludesDetail(tr): the row has a panel now, or was last measured with one.
+  function rowSizeIncludesDetail(element: any) {
+    if (detailRowAfter(element)) return true;
+    if (!virtualizer || !detailMeasuredKeys.size) return false;
+    return detailMeasuredKeys.has(virtualizer.options.getItemKey(virtualizer.indexFromElement(element)));
+  }
+  function measureElement(element: any, entry: any, instance: any) {
+    if (instance.options.horizontal) return measureVirtualElement(element, entry, instance);
+    const detail = detailRowAfter(element);
+    const key = instance.options.getItemKey(instance.indexFromElement(element));
+    if (!detail && !detailMeasuredKeys.has(key)) return measureVirtualElement(element, entry, instance);
+    const box = entry && entry.borderBoxSize ? entry.borderBoxSize[0] : null;
+    const own = box ? Math.round(box.blockSize) : element.offsetHeight;
+    if (detail) {
+      detailMeasuredKeys.add(key);
+      return own + detail.offsetHeight;
+    }
+    detailMeasuredKeys.delete(key);
+    return own;
+  }
 
   // table-core instance — top-level `let` referenced from hooks → React hoists to
   // useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
@@ -1628,6 +1770,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // Echo-guard: while WE are writing a slice back, the re-feed watcher must not re-enter
   // the funnel. A counter (not a boolean) so nested writes are safe.
   let programmatic = 0;
+  // D-04: exposed verbs called while a write funnel is running (from inside a change handler) are
+  // queued here, one per verb name (last call wins), and run in a microtask once the write has
+  // settled — see runVerb in exposeStateVerbs.rzts. verbFlushing marks that run.
+  let pendingVerbs: any = null;
+  let verbFlushing = false;
 
   // Focus-intent epoch (#9) — a monotonic counter bumped at every focus-INTENT entry point
   // (focusActiveCell / focusCell+focusAbsCellWhenReady arm / a genuine active-cell-moving
@@ -1694,6 +1841,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // written and read inside refreshRowModel's call graph (ROZ138 / React stale reads).
   let pendingViewChange = false;
   let pendingWrite = false;
+  // A1: set when a write's echo arrives as an array that is not the table's own (one-way `data`
+  // echoed as a copy, or an `update:data` handler storing a copy) and pendingWrite was dropped for
+  // it as an external swap. The next refresh still brings an open edit's snapshot up to date with
+  // it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
+  // One-shot: cleared by the refresh that saw the data change.
+  let unstampedEcho = false;
+  // A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
+  // count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
+  let manualTotalSeen = false;
   // Part 3 (active cell follows its record): the visible row ids at the end of the last
   // refreshRowModel, and the data array that refresh fed. pendingWrite is consumed only by the
   // refresh whose fed data CHANGED — in controlled `r-model:data` mode writeData's own
@@ -1702,6 +1858,17 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // vanished row into a clamp instead of a park.
   let prevRowIds: string[] | null = null;
   let lastFedData: unknown = null;
+  // G-08: the absolute index of the first row on the page the last refreshRowModel saw
+  // (pageIndex * pageSize), so a page turn is noticed once (announcePageTurn,
+  // gridKeydownHandlers.rzts). null until the first refresh.
+  let lastPageStart: any = null;
+  // D-03: the last pagination payload `page-change` carried (seeded with the mount-time state in
+  // constructTable). writePagination re-writes an unchanged page as a re-render tick (the page-reset
+  // guard) and must not report it again — see writePagination.
+  let lastEmittedPagination: any = null;
+  // D-04: set by writePagination, cleared by the next reFeed (which feeds the written page, or the
+  // consumer's refusal of it). See installPageResetGuard's call below.
+  let paginationWritePending = false;
   // The last emitted view-state-change payload (refreshRowModel edge-triggers the emit).
   let lastViewState = CLEAN_VIEW_STATE;
   // reFeed bookkeeping: the sort/filter references fed last time (a change releases the hold)
@@ -1855,6 +2022,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // non-grouping path → byte-identical-off (the `expanded` slice resolves to $data.expandedDefault
   // exactly as before, both for the plain table AND the expandable-rows feature).
   let expandedTouched = false;
+  // S-5: the `expanded` prop value the last re-feed saw. A consumer write that changes it
+  // structurally (sliceEqual) also latches expandedTouched — after which `{}` means "collapsed",
+  // not the grouping auto-expand default. undefined until the table is built.
+  let lastPropsExpanded: any = undefined;
+  // D-17: the selectionMode the last re-feed saw (a switch to 'single' prunes the selection).
+  let lastSelectionMode: any = null;
+  // S-7: the pagination the last re-feed fed. A sort / filter / grouping change resets the page
+  // only when the page did not ALSO change in the same update (restoring saved sort + page).
+  let lastFedPagination: any = null;
 
   // Surface freeze §5: labelsFor() — the `labels` prop merged over the English defaults. Read by
   // the template and by every announcement (sort/filter here, clipboard/fill, range, validation).
@@ -1887,6 +2063,22 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // anything" reads; paired with !expandedTouched it gates the grouping auto-expand default.
   function expandedIsEmpty(v: any) {
     return v !== true && typeof v === 'object' && Object.keys(v).length === 0;
+  }
+
+  // groupAutoExpand(): is the grouping auto-expand default in effect — grouping engaged, nobody
+  // (user, verb or consumer write — S-5) has touched `expanded` yet, and the consumer's `expanded`
+  // is unbound or empty? Then currentState() feeds table-core the `true` expand-all literal. That
+  // literal marks EVERY row expanded, record rows included; it is meant for the group rows only
+  // (S-2): rowIsExpanded / rowShowsDetail read record rows as collapsed while it holds, and a
+  // table-originated toggle starts from the group rows only (onExpandedChangeCb).
+  function groupAutoExpand() {
+    return groupingActiveDefault() && !expandedTouched && (expanded() == null || expandedIsEmpty(expanded()));
+  }
+  // groupDetailDefault(): the same, for a table whose record rows can only open a #detail panel
+  // (no getSubRows) — the case where "record rows read collapsed" applies. Tree data keeps
+  // table-core's meaning of `true` (its parent rows really are expanded).
+  function groupDetailDefault() {
+    return local.getSubRows == null && groupAutoExpand();
   }
 
   // effectiveColumnPinning(): the auto-injected select/expander chrome columns are a STRUCTURAL
@@ -1923,7 +2115,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // seedColumnPinning(): apply the per-column `pinned` declaration ('start' | 'end'; the legacy
   // 'left' | 'right' map to them with the deprecation warning) — from the
   // `:columns` config array or a `<Column pinned="...">` child — as the INITIAL columnPinning
-  // state, exactly once.
+  // state, until the consumer or the user sets pinning.
   //
   // Until now that field was carried onto every ColumnDef by columnBuilders.rzts and then read by
   // nobody: `column.getIsPinned()` returned false for a column declared `pinned`, so the
@@ -1938,9 +2130,12 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   //      register INCREMENTALLY there, one re-feed per child, so the first call sees only
   //      `name` — no pins declared yet — and a run-once latch would disable the seed
   //      permanently before `amount pinned="end"` ever registered. The other five targets
-  //      batch all children into a single flush, which hid the race entirely. Once a seed HAS
-  //      been applied the latch holds, so a subsequent interactive UNPIN is never re-seeded —
-  //      which is the whole reason this is not folded into effectiveColumnPinning().
+  //      batch all children into a single flush, which hid the race entirely. After a seed, the
+  //      seed keeps following the declarations only while the live pinning still equals the
+  //      value it seeded last (so on Lit every `pinned` child is applied as it registers, and a
+  //      removed declared-pinned column leaves the seeded value). The first time the live value
+  //      is anything else, it stops for good, so a subsequent interactive UNPIN is never
+  //      re-seeded — which is the whole reason this is not folded into effectiveColumnPinning().
   //   2. ONLY WHEN NOTHING IS PINNED YET. Note this is NOT an `$props.columnPinning == null`
   //      check: the prop carries `default: () => ({ start: [], end: [] })`, so it is never null
   //      and a bound-vs-unbound test is impossible here. The meaningful question is whether the
@@ -1961,39 +2156,65 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // `:columns` swap that arrives before any pin interaction). The `!defs.length` bail is what
   // makes the mount call harmless when columns are not known yet — the latch stays down and the
   // next re-feed seeds instead.
-  let pinSeedApplied = false;
+  // The seed's state. `pinSeedDone` stops it for good. `pinSeedLast` is the key of the last value
+  // this table itself seeded (null until it seeds once). While the live pinning still equals that
+  // value, nobody else has set pinning, so the seed keeps following the declarations: on Lit the
+  // `<Column>` children register one at a time, and a seed that stopped after the first declared
+  // pin left every later `pinned` column unpinned. Once the live pinning is anything else (the
+  // consumer's prop or two-way model, the header menu, a verb), the consumer owns it and the seed
+  // stops.
+  let pinSeedDone = false;
+  let pinSeedLast: string | null = null;
+  function pinKey(p: any): string {
+    return JSON.stringify({
+      start: p.start,
+      end: p.end
+    });
+  }
   function seedColumnPinning(): void {
-    if (pinSeedApplied) return;
-    // Invariant 2: bail if the consumer already pinned something (either an initial bound value
-    // or an interaction that beat us here). Read the same source order effectiveColumnPinning()
-    // does, minus the chrome rail it injects on read — the rail is structural, not a consumer pin.
+    if (pinSeedDone) return;
+    // Invariant 2: read the same source order effectiveColumnPinning() does, minus the chrome rail
+    // it injects on read — the rail is structural, not a consumer pin.
     const live = pinningInput();
     const isRealPin = (id: string) => id !== SELECT_COL_ID && id !== EXPANDER_COL_ID;
-    const pinnedAlready = live.start.filter(isRealPin).length > 0 || live.end.filter(isRealPin).length > 0;
-    if (pinnedAlready) {
-      pinSeedApplied = true;
+    const liveReal = {
+      start: live.start.filter(isRealPin),
+      end: live.end.filter(isRealPin)
+    };
+    if (pinSeedLast == null) {
+      // Not seeded yet: any pin already present is the consumer's (an initial bound value or an
+      // interaction that beat us here), and it wins over the declarations from the start.
+      if (liveReal.start.length > 0 || liveReal.end.length > 0) {
+        pinSeedDone = true;
+        return;
+      }
+    } else if (pinKey(liveReal) !== pinSeedLast) {
+      // Something other than the seed changed pinning since the last seed: stop for good.
+      pinSeedDone = true;
       return;
     }
     const defs = columnDefs();
     if (!defs.length) return;
-    const start: string[] = [];
-    const end: string[] = [];
-    for (let i = 0; i < defs.length; i++) {
-      const def = defs[i];
-      if (!def) continue;
-      const side = normalizePinSide(def.pinned, pinLegacyWarn);
-      if (side === 'start') start.push(def.id);else if (side === 'end') end.push(def.id);
-    }
+    // Walks group defs too (S-12): a leaf's `pinned` inside a group entry is a declared pin.
+    // Declaration order is kept within each rail.
+    const declared = collectDeclaredPins(defs, pinLegacyWarn);
+    const start: string[] = declared.start;
+    const end: string[] = declared.end;
     // Invariant 1: no declared pins in the column set we can currently SEE is not evidence there
-    // are none — on Lit the set is still filling in. Leave the latch down and try again on the
-    // next re-feed; the only exits are "seeded" (below) and "consumer already pinned" (above).
-    if (!start.length && !end.length) return;
-    pinSeedApplied = true;
-    // Nothing was pinned (invariant 2 above), so this is a plain assignment, not a merge — the
-    // only ids that could be in `live` are the structural chrome rail, which must never be
-    // persisted (invariant 3). Writes the uncontrolled holder AND the two-way model so both
-    // binding modes observe the pinning that is actually in effect; deliberately does NOT route
-    // through writeColumnPinning(), whose job is to emit `pin-change` for real user actions.
+    // are none — on Lit the set is still filling in. Before the first seed, wait for the next
+    // re-feed. After it, an empty set means the declared-pinned columns were removed, and the
+    // seeded value follows them.
+    if (pinSeedLast == null && !start.length && !end.length) return;
+    const key = pinKey({
+      start,
+      end
+    });
+    if (key === pinSeedLast) return;
+    pinSeedLast = key;
+    // Writes the uncontrolled holder AND the two-way model so both binding modes observe the
+    // pinning that is actually in effect; deliberately does NOT route through
+    // writeColumnPinning(), whose job is to emit `pin-change` for real user actions — seeding
+    // never fires `pin-change`, on any target. Invariant 3: only real column ids are seeded.
     // Annotated `any` for the same reason currentState() is (see its comment below): the
     // uncontrolled holder's initial value is the empty literal `{ start: [], end: [] }`, so the
     // emitted per-target state holder infers `{ start: never[]; end: never[] }` and a genuinely
@@ -2001,8 +2222,6 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // bundled-leaf tsc (react TS2345 on setColumnPinningDefault, solid TS2769, lit TS2322 — one
     // per target, all the same never[] inference). The runtime shape is correct; this is the
     // established idiom here rather than widening three per-leaf strict baselines for it.
-    // writeColumnPinning() never hits this because its payload flows through `strip()`, which
-    // returns `any[]`.
     const seeded: any = {
       start,
       end
@@ -2034,7 +2253,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // expandedTouched and the user's expanded state wins thereafter. Non-grouping path is
       // unchanged → byte-identical-off (the table + the expandable-rows feature both keep
       // $data.expandedDefault).
-      expanded: expanded() != null ? groupingActiveDefault() && !expandedTouched && expandedIsEmpty(expanded()) ? true : expanded() : groupingActiveDefault() && !expandedTouched ? true : expandedDefault(),
+      expanded: groupAutoExpand() ? true : expanded() != null ? expanded() : expandedDefault(),
       // grouping (phase 50 reqs 4-7): GroupingState = ordered string[] of column ids. Falls back
       // to $data.groupingDefault when r-model:grouping is unbound. table-core's getGroupedRowModel
       // is inert when this is empty (byte-identical-off, req-10).
@@ -2236,6 +2455,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // `useRef` on React (verified in the emitted leaf), so this is instance-scoped like
   // columnDefsCache above.
   let columnDefsIndexCache: any = null;
+  // X-1: each registered <Column>'s own element (see Column.rozie's `anchorEl`), by column id.
+  // Written by the registry (DataTable.rozie's registerColumn / unregisterColumn) before it
+  // replaces $data.colReg, so the columnDefs() recompute that replacement triggers sees it. Not
+  // state: nothing renders from it directly.
+  const colAnchors = Object.create(null);
+  function noteColumnAnchor(id: any, anchor: any) {
+    if (anchor) colAnchors[id] = anchor;else delete colAnchors[id];
+  }
   function columnDefs() {
     const cfg = local.columns || [];
     const reg = colReg() || {};
@@ -2251,7 +2478,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       if (!(id in byId)) order.push(id);
       byId[id] = def;
     }
-    for (const id in reg) {
+    // X-1: <Column> children in DOCUMENT order, not registration order. A column mounts (and so
+    // registers) late when its r-if turns on after the others, and on Angular any column inside an
+    // @if block registers before the unconditional columns ahead of it. The DOM is the one record
+    // of template order that every target shares. `:columns` config entries still come first.
+    for (const id of orderByDocumentPosition(Object.keys(reg), colAnchors) as any) {
       if (!isSafeKey(id)) continue;
       const spec = reg[id];
       if (!spec) continue;
@@ -2460,12 +2691,25 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   // ── pagination slice: STATIC-KEY fresh-object echo-guarded write funnel (A4) ───────
   // table-core hands { pageIndex, pageSize }; write a FRESH object + fire `page-change`.
+  // D-03: the write always lands (the page-reset guard's re-write of the current page is a
+  // re-render tick several paths rely on), but `page-change` fires only for a real change: not
+  // when the payload equals both the last one emitted AND the page the table currently holds.
+  // Checking the held page too keeps a write that undoes a consumer's own pagination change
+  // (consumer moved to page 1, setPage back to the last-emitted page) reported.
   function writePagination(next: any) {
     if (programmatic) return;
     programmatic++;
+    paginationWritePending = true;
     setPaginationDefault(next);
     setPagination(next);
-    _props.onPageChange?.(next);
+    const held = table ? table.atoms.pagination.get() : null;
+    if (!(samePagination(next, lastEmittedPagination) && (!held || samePagination(next, held)))) {
+      lastEmittedPagination = {
+        pageIndex: next.pageIndex,
+        pageSize: next.pageSize
+      };
+      _props.onPageChange?.(next);
+    }
     programmatic--;
   }
 
@@ -2571,12 +2815,16 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // through a proxy's trap, so stamping the raw copy (never the possibly-proxied `next`) keeps the
   // marker readable. Normal edits already pass a fresh array; the copy shares row references (cheap).
   // `try` guards the (never-expected) frozen/sealed-array case.
-  function writeData(next: any) {
+  // `base` (optional): the data array `next` was built from. The write funnel passes it so the undo
+  // snapshot and the held-view note describe the data actually replaced — for the deferred Cut clear
+  // that is `liveData`, which on React is newer than this render's currentData().
+  function writeData(next: any, base = null) {
     if (programmatic) return;
+    const prevData = base || currentData();
     if (local.undoable && !restoringHistory) {
       const prevU = canUndo();
       const prevR = canRedo();
-      recordSnapshot(currentData());
+      recordSnapshot(prevData);
       emitHistoryChangeIfEdged(prevU, prevR);
     }
     // Held view (`holdView`): freeze the view as it is BEFORE this write (a no-op when the
@@ -2585,7 +2833,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // undo/redo replays are table writes too. pendingWrite is consumed by the active-cell
     // follow.
     if (table) holdCtrl.capture(table);
-    holdCtrl.noteWrite(currentData() || [], Array.isArray(next) ? next : []);
+    holdCtrl.noteWrite(prevData || [], Array.isArray(next) ? next : []);
+    // Fix round 2: a pending Cut follows the records this write replaces (see carryPendingCuts).
+    carryPendingCuts(prevData, next);
     pendingWrite = true;
     const fresh = Array.isArray(next) ? next.slice() : next;
     try {
@@ -2732,8 +2982,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function onSortingChangeCb(updater: any) {
     writeSorting(applyUpdater(updater, currentState().sorting));
   }
+  // S-2: under the grouping auto-expand default the fed state is the `true` literal, which table-core
+  // expands into "every row id" on the first toggle — opening every record row's #detail. Start a
+  // table-originated change from the group rows only (groupRowsExpanded) instead.
   function onExpandedChangeCb(updater: any) {
-    writeExpanded(applyUpdater(updater, currentState().expanded));
+    const cur = currentState().expanded;
+    const base = cur === true && groupDetailDefault() ? groupRowsExpanded() : cur;
+    writeExpanded(applyUpdater(updater, base));
   }
   function onGroupingChangeCb(updater: any) {
     writeGrouping(applyUpdater(updater, currentState().grouping));
@@ -2906,27 +3161,35 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function columnCount(): number {
     return visibleColCount();
   }
-  // columnSize(i): the authoritative width of absolute leaf column i (D-06). Reads table-core's
-  // OWN getVisibleLeafColumns() directly — NOT the host's allLeafColumns() wrapper
-  // (columnChrome.rzts), which returns plain `{ id, label, visible }` POJOs with no getSize()
-  // and also EXCLUDES the auto-injected chrome columns (select/expander), breaking the index
-  // alignment with columnCount()/colIndexOf(). getVisibleLeafColumns() is the array
-  // row.getVisibleCells() itself is built from, so its index space matches exactly. Falls back
-  // to table-core's own default column width (150) when the index is out of range.
+  // renderOrderLeafColumns() (D-01 / X-9): the visible leaf columns in the order they RENDER —
+  // start-pinned, then center, then end-pinned. This is the single index space of the column
+  // virtualizer: row.getVisibleCells() (what the body cells, colIndexOf() and data-col-index
+  // follow) orders its cells by pinning the same way, and so does headerGroupsForRender()
+  // (columnChrome.rzts) for the header row windowedHeadersFor() walks. table-core's
+  // getVisibleLeafColumns() does NOT — it is leaf order, pinning ignored — so indexing sizes and
+  // forced columns by it sized a pinned column as its neighbour and forced the wrong index.
+  // Includes the auto-injected chrome columns (select/expander), unlike the host's
+  // allLeafColumns() POJO wrapper.
+  function renderOrderLeafColumns(): any[] {
+    if (!table || !table.getVisibleLeafColumns) return [];
+    if (!table.getStartVisibleLeafColumns || !table.getCenterVisibleLeafColumns || !table.getEndVisibleLeafColumns) {
+      return table.getVisibleLeafColumns();
+    }
+    return [...table.getStartVisibleLeafColumns(), ...table.getCenterVisibleLeafColumns(), ...table.getEndVisibleLeafColumns()];
+  }
+  // columnSize(i): the authoritative width of render-order leaf column i (D-06), from table-core's
+  // own Column.getSize(). Falls back to table-core's default column width (150) when the index is
+  // out of range.
   function columnSize(i: number): number {
-    if (!table || !table.getVisibleLeafColumns) return 150;
-    const cols = table.getVisibleLeafColumns();
+    const cols = renderOrderLeafColumns();
     const c = cols[i];
     return c && typeof c.getSize === 'function' ? c.getSize() : 150;
   }
   // forcedColumns() (Phase 87 87-05, D-10): the column-axis mirror of pinnedEditIndex()/
   // pinnedMeasurement() (the row axis's D-05 pin-extension hook) — unions pinned + active-cell +
   // editing column indices into the window slice so none of them ever recycle out from under the
-  // user. Reads table.getVisibleLeafColumns() DIRECTLY (the SAME array columnCount()/columnSize()
-  // index against, and the array row.getVisibleCells() is itself built from) — NOT
-  // allLeafColumns() (columnChrome.rzts), which excludes the auto-injected chrome columns and
-  // returns plain POJOs with no getSize(), breaking the index alignment (the exact columnSize()
-  // Rule-1 fix from 87-04, mirrored here rather than repeated).
+  // user. Pinned indices come from renderOrderLeafColumns() (D-01 / X-9), the index space the
+  // window, columnSize() and the rendered cells share.
   //
   // The fill-handle corner is DELIBERATELY not forced (D-10 explicit) — no call to
   // isFillHandleCell here. The whole selected RANGE is not forced either: a range's moving
@@ -2936,8 +3199,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function forcedColumns(): number[] {
     if (!colsWindowed()) return [];
     const out = [];
-    if (table && table.getVisibleLeafColumns) {
-      const cols = table.getVisibleLeafColumns();
+    {
+      const cols = renderOrderLeafColumns();
       for (let i = 0; i < cols.length; i++) {
         const c = cols[i];
         if (c && c.getIsPinned && c.getIsPinned()) out.push(i);
@@ -3182,7 +3445,16 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const trs = gridRoot.querySelectorAll('tbody.rdt-tbody > tr[data-index]');
     const rendered = new Set();
     for (const tr of trs as any) {
+      // G-07: a nested table's rows match the selector too.
+      if (!ownedByGrid(tr)) continue;
       virtualizer.measureElement(tr);
+      // S-9: virtual-core skips measuring for 150ms after a scroll (isScrolling). A #detail panel
+      // opened or closed in that time must still reach the row's size before the row can leave the
+      // window, or the scroll height jumps by the panel when it unmounts. measureElement here is
+      // the host's (it adds the panel; DataTable.rozie).
+      if (virtualizer.isScrolling && rowSizeIncludesDetail(tr)) {
+        virtualizer.resizeItem(Number(tr.getAttribute('data-index')), measureElement(tr, null, virtualizer));
+      }
       rendered.add(tr.getAttribute('data-index'));
     }
     // N-05: did the committed rows cover the virtualizer's CURRENT window? False while the
@@ -4112,8 +4384,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const nextSorting = effectiveSorting();
     const nextColumnFilters = effectiveColumnFilters();
     const nextGlobalFilter = effectiveGlobalFilter();
-    const sortChanged = nextSorting !== announceState.sorting;
-    const filterChanged = nextColumnFilters !== announceState.columnFilters || nextGlobalFilter !== announceState.globalFilter;
+    // S-7: structural, so an inline literal with the same contents is not a change.
+    const sortChanged = !sliceEqual(nextSorting, announceState.sorting);
+    const filterChanged = !sliceEqual(nextColumnFilters, announceState.columnFilters) || !sliceEqual(nextGlobalFilter, announceState.globalFilter);
     announceState.sorting = nextSorting;
     announceState.columnFilters = nextColumnFilters;
     announceState.globalFilter = nextGlobalFilter;
@@ -4160,6 +4433,26 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (typeof queueMicrotask !== 'undefined') queueMicrotask(run);else Promise.resolve().then(run);
   }
 
+  // D-17: keep the first selected row when the mode switches to 'single'. Through the funnel (the
+  // two-way model + selection-change); deferred like writePaginationSoon when a funnel is running.
+  // Returns the pruned selection (or null when nothing was pruned), so the re-feed that saw the
+  // switch feeds it to table-core at once: on Svelte, Solid and Lit the funnel's own write does not
+  // re-run that re-feed, and the checkboxes kept showing every row selected.
+  function pruneSelectionToOne(sel: any) {
+    const keys = Object.keys(sel || {}).filter((k: any) => !!sel[k]);
+    if (keys.length < 2) return null;
+    const next = {
+      [keys[0]]: true
+    };
+    if (!programmatic) {
+      writeRowSelection(next);
+      return next;
+    }
+    const run = () => writeRowSelection(next);
+    if (typeof queueMicrotask !== 'undefined') queueMicrotask(run);else Promise.resolve().then(run);
+    return next;
+  }
+
   // Push fresh options into table-core + re-pull the row model. Extracted so BOTH the
   // re-feed $watch (above) and the Lit data-change $onUpdate (below) call it.
   function reFeed() {
@@ -4174,9 +4467,23 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // Held view: decide whether the hold applies (it falls back to live behaviour under
     // grouping, `manual`, and tree data), and re-derive on a sort/filter change. Fresh locals
     // only — the state object is read once here and passed to setOptions below.
+    // S-5: a consumer write to `expanded` (a structural change of the prop) counts as a touch, like
+    // a table-originated toggle does in writeExpanded. Before currentState(), which reads the latch.
+    if (expanded() != null && !sliceEqual(expanded(), lastPropsExpanded)) expandedTouched = true;
+    lastPropsExpanded = expanded();
     const st0 = currentState();
     syncHoldActive(st0);
     let st = st0;
+    // D-17: switching selectionMode to 'single' keeps at most one selected row.
+    const selMode = local.selectionMode;
+    if (selMode !== lastSelectionMode) {
+      lastSelectionMode = selMode;
+      const pruned = selMode === 'single' ? pruneSelectionToOne(st0.rowSelection) : null;
+      if (pruned) st = {
+        ...st,
+        rowSelection: pruned
+      };
+    }
     // Page reset (table-core's auto reset no longer turns the page — see installPageResetGuard): a sort / filter / grouping change
     // returns to page 1. The first page is fed to table-core in THIS re-feed (a fresh state
     // object), so the re-derive — and the active-cell follow, which resolves against the current
@@ -4187,13 +4494,16 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       pageIndex: number;
       pageSize: number;
     } | null = null;
-    const groupingChanged = st0.grouping !== lastPageGrouping;
+    // S-7: "changed" is structural (sliceEqual) for grouping, sorting, columnFilters and globalFilter:
+    // an inline literal with the same contents on every parent render is not a change.
+    const groupingChanged = !sliceEqual(st0.grouping, lastPageGrouping);
     lastPageGrouping = st0.grouping;
+    const pageMovedToo = !samePagination(st0.pagination, lastFedPagination);
     // A column's sort / filter / aggregation rule that the view uses changed: a view change like
     // a sort or filter change (see rulesChanged). The stages themselves re-run through the column
     // signature below, whether or not the rule is in use.
     const ruleChanged = rulesChanged(st0);
-    const viewChanged = ruleChanged || st0.sorting !== lastHoldSorting || st0.columnFilters !== lastHoldColumnFilters || st0.globalFilter !== lastHoldGlobalFilter;
+    const viewChanged = ruleChanged || !sliceEqual(st0.sorting, lastHoldSorting) || !sliceEqual(st0.columnFilters, lastHoldColumnFilters) || !sliceEqual(st0.globalFilter, lastHoldGlobalFilter);
     if (viewChanged) {
       lastHoldSorting = st0.sorting;
       lastHoldColumnFilters = st0.columnFilters;
@@ -4201,16 +4511,20 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       holdCtrl.release();
       pendingViewChange = true;
     }
-    if ((viewChanged || groupingChanged) && local.manual !== true && st0.pagination && st0.pagination.pageIndex !== 0) {
+    // S-7: not when the page changed in the same update — the consumer set both (restoring a saved
+    // view, or a sort handler that turns the page), and the page they set wins.
+    if ((viewChanged || groupingChanged) && !pageMovedToo && local.manual !== true && st0.pagination && st0.pagination.pageIndex !== 0) {
       pageReset = {
         pageIndex: 0,
         pageSize: st0.pagination.pageSize
       };
       st = {
-        ...st0,
+        ...st,
         pagination: pageReset
       };
     }
+    lastFedPagination = st.pagination;
+    paginationWritePending = false;
     // The column set changed (a <Column> registered, a `columns` entry was added, a column became
     // sortable/filterable): table-core's sort, filter AND grouping stages do not key on column
     // defs, so a sort, filter or grouping that referenced a column which did not exist yet stays
@@ -4246,7 +4560,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (holdCtrl.isHolding() && isExternalSwap()) holdCtrl.release();
     // An external swap is a reset, not one of our writes: drop a write flag the echo never
     // consumed (one-way `data`, no r-model), so the swap keeps the D-05 clamp fallback.
-    if (pendingWrite && isExternalSwap()) pendingWrite = false;
+    if (pendingWrite && isExternalSwap()) {
+      pendingWrite = false;
+      unstampedEcho = true;
+    }
+    const liveNow = currentData() || [];
+    if (liveNow !== liveDataSeen) {
+      liveDataSeen = liveNow;
+      liveData = liveNow;
+    }
     table.setOptions((prev: any) => ({
       ...prev,
       data: fieldChanged ? feedData().slice() : feedData(),
@@ -4260,6 +4582,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // $watch keys on both props below.
       rowCount: local.rowCount ?? undefined,
       pageCount: local.pageCount ?? undefined,
+      // D-18: re-pass `manual` so a runtime toggle reaches the row models (the watch keys on it).
+      manualPagination: local.manual === true,
+      manualFiltering: local.manual === true,
+      manualSorting: local.manual === true,
       // Re-pass the expand accessors + callback (setOptions REPLACES via `...prev`; on React the
       // onExpandedChange callback must re-capture fresh currentState each cycle, F6). The row
       // models themselves live in the instance's feature set (buildTableFeatures), not here.
@@ -4329,7 +4655,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // An external swap is a reset, not one of our writes: drop a write flag no echo consumed
     // (one-way `data`). Here AND in reFeed, so it holds whichever of the two runs first on a
     // target (Lit's $onUpdate and React's/Solid's effect order run this one before reFeed, after
-    // which reFeed's isExternalSwap() already reads false).
+    // which reFeed's isExternalSwap() already reads false). A1: a write it drops was echoed as a
+    // copy — flag it, so the refresh still brings an open edit's snapshot up to date.
+    if (pendingWrite) unstampedEcho = true;
     pendingWrite = false;
     // A genuine external swap (runs regardless of `undoable`): it re-derives a held view (a
     // backstop — reFeed normally released it already, before its own refresh) …
@@ -4342,6 +4670,21 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   }
   let lastData: any = null;
   let lastDataLen = -1;
+  // liveData: the data array the parent last fed the table (mount, reFeed) — never the table's own
+  // write until the parent hands it back, so a write a controlled parent rejected is never built on
+  // or re-emitted. A plain let, so every closure reads the newest value, including a closure
+  // from an older React render. The deferred Cut clear (clipboardFill.rzts clearCutCells) finds its
+  // records in it and builds its write over it: a sort, filter, page change, edit or data refresh
+  // between Ctrl+X and the clipboard write settling must not make it clear the wrong records or
+  // write over newer data.
+  let liveData: any = null;
+  // liveDataSeen: the currentData() reference reFeed last took liveData from; a re-feed that runs
+  // without a data change (a sort, a column change) leaves liveData as it is.
+  let liveDataSeen: any = null;
+  // Cuts whose clipboard write has not settled (clipboardFill.rzts cutRange / carryPendingCuts).
+  let pendingCuts: any = null;
+  // True once the table has unmounted: a late clipboard settle writes nothing.
+  let tableDisposed = false;
   // Header click → toggle sort. Shift-click → ADD a secondary sort (multi-sort). Driven
   // through table-core's column API so the onSortingChange funnel emits the fresh state.
   function onHeaderSort(colId: any, evt: any) {
@@ -4466,7 +4809,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // single declared width ACROSS all N spanned <th>s (150/5 = 30px for this codebase's 5-column
   // "Group A" fixture) — a 5x collapse of the actual rendered column width, independent of (and
   // invisible to) columnSize()/the column virtualizer's windowing math, which reads
-  // table.getVisibleLeafColumns()[i].getSize() directly and was never affected. Root cause +
+  // renderOrderLeafColumns()[i].getSize() directly and was never affected. Root cause +
   // fix confirmed via .planning/debug/datatable-d13-column-axis-all-targets.md and previously
   // documented as "Gap 1" in .planning/phases/87-.../deferred-items.md (the identical grouped-
   // header/colspan mismatch, found independently during 87-05/87-06 authoring and deferred).
@@ -4610,8 +4953,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // z-index:1000 relative to Popover's OWN local stacking context — capped by the pinned
   // header <th>'s z-index, since a `position:fixed` descendant does not escape an ancestor's
   // stacking context, only its layout containing block) whenever that SAME column is both
-  // pinned and filterable. thStyle() (the header caller) passes zIndex=2 so the header layer
-  // always wins ties against the filter-row/body layers, which keep the default of 1.
+  // pinned and filterable. thStyle() (the header caller) passes a z-index one above the sticky
+  // header layer (PINNED_HEADER_Z) so the header layer always wins against the filter-row/body
+  // layers, which keep the default of 1, and against the unpinned sticky header cells.
   function pinStyle(colId: any, zIndex = 1) {
     if (tick() < 0 || !table) return '';
     const col = table.getColumn(colId);
@@ -4627,13 +4971,90 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     }
     return '';
   }
+  // ── S-13: pinning for a HEADER (a group header covers several leaf columns) ──────────────
+  // table-core answers pinning per column, and a group column reports itself pinned when ANY of
+  // its leaves is (getIsPinned) with an offset it cannot compute (a group column has no slot in
+  // the leaf offsets). So a group <th> over one pinned leaf went sticky at inline-start 0, as
+  // wide as the whole group, over the select rail and the scrolling columns. A header is pinned
+  // only when every leaf column under it is pinned to the same side; its offset is that of its
+  // first leaf (start) or its last leaf (end). headerGroupsForRender() below makes sure a header
+  // never straddles a pin boundary, so for every rendered header the answer is all-or-nothing.
+  // For a leaf header this is exactly pinStyle(column.id).
+  function headerLeafColumns(header: any) {
+    const out = [];
+    const walk = (h: any) => {
+      if (!h) return;
+      const subs = h.subHeaders || [];
+      if (!subs.length) {
+        if (h.column) out.push(h.column);
+        return;
+      }
+      for (const sub of subs as any) walk(sub);
+    };
+    walk(header);
+    return out;
+  }
+  function headerPinSide(header: any) {
+    if (tick() < 0 || !table) return '';
+    const cols = headerLeafColumns(header);
+    if (!cols.length) return '';
+    let side = '';
+    for (let i = 0; i < cols.length; i++) {
+      const s = cols[i].getIsPinned ? cols[i].getIsPinned() : false;
+      if (s !== 'start' && s !== 'end') return '';
+      if (i === 0) side = s;else if (s !== side) return '';
+    }
+    return side;
+  }
+  function headerPinStyle(header: any, zIndex: number | string = 1) {
+    const side = headerPinSide(header);
+    if (!side) return '';
+    const cols = headerLeafColumns(header);
+    if (side === 'start') {
+      const first = cols[0];
+      const start = first.getStart ? first.getStart('start') : 0;
+      return 'position:sticky;inset-inline-start:' + start + 'px;z-index:' + zIndex + ';';
+    }
+    const last = cols[cols.length - 1];
+    const end = last.getAfter ? last.getAfter('end') : 0;
+    return 'position:sticky;inset-inline-end:' + end + 'px;z-index:' + zIndex + ';';
+  }
+  // The header rows to render. table-core's getHeaderGroups() builds ONE header per run of
+  // adjacent leaves that share a parent, so a group whose leaves sit on both sides of a pin
+  // boundary (a pinned leaf next to an unpinned one) comes back as a single colspan header that
+  // cannot be both sticky and scrolling. For a multi-level header with any pinned column, build
+  // the rows per pin region (start, center, end — the same regions and order getHeaderGroups()
+  // uses for the leaf row) and join them, so such a group gets one header per region, each sized
+  // by its own leaves. The row ids stay getHeaderGroups()'s. A single-row header, or one with
+  // nothing pinned, is getHeaderGroups() unchanged.
+  function headerGroupsForRender() {
+    if (!table) return [];
+    const all = table.getHeaderGroups();
+    if (all.length < 2 || !table.getIsSomeColumnsPinned || !table.getIsSomeColumnsPinned()) return all.slice();
+    const startGroups = table.getStartHeaderGroups();
+    const centerGroups = table.getCenterHeaderGroups();
+    const endGroups = table.getEndHeaderGroups();
+    const out = [];
+    for (let i = 0; i < all.length; i++) {
+      const s = startGroups[i] ? startGroups[i].headers : [];
+      const c = centerGroups[i] ? centerGroups[i].headers : [];
+      const e = endGroups[i] ? endGroups[i].headers : [];
+      out.push({
+        id: all[i].id,
+        depth: all[i].depth,
+        headers: [...s, ...c, ...e]
+      });
+    }
+    return out;
+  }
+
   // Combined inline style for a <th> (width + pin). Plain string concat — uniform on all 6, no
-  // bound-object trap. zIndex=2 (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
+  // bound-object trap. PINNED_HEADER_Z (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
   // floating content — always stacks above the pinned filter-row cell for the same column
   // (zIndex=1, its own default). Takes the HEADER object (not a bare colId) so headerWidth() can
-  // read header.getSize() — the group-aware size (see headerWidth's own comment). pinStyle still
-  // keys off the plain column id (pinning is a leaf-column-only concern; a grouped header never
-  // pins as a unit in this codebase's model).
+  // read header.getSize() — the group-aware size (see headerWidth's own comment). The sticky part
+  // comes from headerPinStyle (S-13), which reads the leaves under the header, not the header's
+  // column: a group column reports itself pinned when any one leaf is.
   // A-03: `widthPx` is the in-window leaf-width sum windowedHeadersFor() computed alongside the
   // clamped colspan. When it is present it WINS over headerWidth(), which reports
   // Header.getSize() — every descendant leaf, in-window or not — and so over-declares a straddling
@@ -4642,11 +5063,17 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // `widthPx` carries an EXPLICIT `= null` default for the same reason setRangeFocus's anchor
   // params do: the emitted signature types a declared param as required, and the non-windowed
   // header body calls `thStyle(header)` with one argument — TS2554 on the strict leaf typecheck.
+  // A pinned header cell sits one layer above the sticky header layer (`--rdt-sticky-z`, 2 by
+  // default), so the unpinned sticky header cells that scroll under it on a horizontal scroll paint
+  // beneath it instead of over it (at 2 each, the later unpinned cells won on DOM order). Derived
+  // from the token, so a consumer override of `--rdt-sticky-z` keeps the order. Without a sticky
+  // header the value (3) still sits above the pinned body and filter-row cells (1).
+  const PINNED_HEADER_Z = 'calc(var(--rdt-sticky-z, 2) + 1)';
   function thStyle(header: any, widthPx = null) {
     let s = '';
     const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : headerWidth(header);
     if (w) s += 'width:' + w + ';';
-    s += pinStyle(header && header.column ? header.column.id : null, 2);
+    s += headerPinStyle(header, PINNED_HEADER_Z);
     s += alignStyle(header && header.column ? header.column.id : null);
     return s;
   }
@@ -4708,10 +5135,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function canNextPage() {
     return !!(tick() >= 0 && table && table.getCanNextPage());
   }
+  // A page change by the user (or the #pager slot) drops a parked cross-page focus/edit target
+  // (G-01, spec Calls §4).
   function onPrevPage() {
+    clearPendingAbsTarget();
     if (table) table.previousPage();
   }
   function onNextPage() {
+    clearPendingAbsTarget();
     if (table) table.nextPage();
   }
   // Surface freeze §4: the rows-per-page options — the `pageSizeOptions` prop (default
@@ -4726,6 +5157,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // slot's setPageSize both call it (a non-positive / non-numeric size falls back to 10).
   function applyPageSize(size: any) {
     if (!table) return;
+    clearPendingAbsTarget();
     const n = parseInt(String(size), 10);
     table.setPageSize(Number.isFinite(n) && n > 0 ? n : 10);
   }
@@ -4758,8 +5190,33 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function rowCanExpand(row: any) {
     return !!(tick() >= 0 && row && row.getCanExpand && row.getCanExpand() && !(row.getIsGrouped && row.getIsGrouped()));
   }
+  // S-2: under the grouping auto-expand default only GROUP rows are expanded; a record row reads
+  // collapsed (table-core's `true` literal would report it expanded).
   function rowIsExpanded(row: any) {
-    return !!(tick() >= 0 && row && row.getIsExpanded && row.getIsExpanded());
+    return !!(tick() >= 0 && row && row.getIsExpanded && row.getIsExpanded() && (rowIsGrouped(row) || !groupDetailDefault()));
+  }
+  // groupRowsExpanded(): the grouping auto-expand default as an explicit ExpandedState — every
+  // group row id, no record row. The base a table-originated expand change starts from (S-2).
+  function groupRowsExpanded() {
+    const out = {};
+    if (!table) return out;
+    for (const r of table.getPreExpandedRowModel().flatRows as any) if (r.getIsGrouped && r.getIsGrouped()) out[r.id] = true;
+    return out;
+  }
+  // toggleRowExpandedState(row): toggle one row through table-core. Under the grouping auto-expand
+  // default a record row cannot be expanded that way (table-core sees it as already expanded under
+  // the `true` literal and returns), so expand it explicitly on top of the group rows (S-2).
+  function toggleRowExpandedState(row: any) {
+    if (!row || !row.toggleExpanded) return;
+    if (!rowIsGrouped(row) && groupDetailDefault()) {
+      if (!(row.getCanExpand && row.getCanExpand())) return;
+      onExpandedChangeCb((old: any) => ({
+        ...(old && old !== true ? old : {}),
+        [row.id]: true
+      }));
+      return;
+    }
+    row.toggleExpanded();
   }
   // rowShowsDetail: the #detail <tr> renders ONLY in #detail mode (no getSubRows) when the
   // row is expanded AND is NOT a group-header row. With getSubRows the children arrive as
@@ -4769,8 +5226,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // `getIsExpanded()===true` the moment its group opens; without this guard that expanded
   // group row also satisfied `getSubRows==null && rowIsExpanded`, painting a spurious
   // #detail panel under every opened group (the group-toggle looked "linked" to detail).
+  // S-2: and only with `expandable` (a #detail slot alone does not make rows expandable), and only
+  // for a real per-row expanded entry — never the grouping auto-expand default (rowIsExpanded).
   function rowShowsDetail(row: any) {
-    return local.getSubRows == null && !rowIsGrouped(row) && rowIsExpanded(row);
+    return local.expandable === true && local.getSubRows == null && !rowIsGrouped(row) && rowIsExpanded(row);
   }
   // Toggle a row's expanded state through table-core so onExpandedChange → writeExpanded
   // fires exactly one expanded-change. Used by the chevron @click (native <button> handles
@@ -4790,7 +5249,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // precedent). Kept for safety; it costs nothing when the node is unchanged. The rAF defers
     // past the synchronous reactive flush so any (re)created node exists first.
     const ownerRow = evt && evt.currentTarget && evt.currentTarget.closest ? evt.currentTarget.closest('tr') : null;
-    row.toggleExpanded();
+    toggleRowExpandedState(row);
     if (ownerRow && typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => {
         const btn = ownerRow.querySelector('[data-expander]');
@@ -4798,18 +5257,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       });
     }
   }
-  // bodyCellStyle: the non-virtual <td> inline style — pinStyle PLUS a depth-proportional
-  // left pad on the EXPANDER cell so nested getSubRows children visibly indent (row.depth).
-  // Only the expander column indents (the tree affordance lives in its dedicated column);
-  // data columns stay grid-aligned. depth 0 → unchanged (byte-identical-off).
+  // bodyCellStyle: the body <td> inline style (both body paths) — pin offsets plus alignment.
+  // S-8 (0.10.x patch): tree depth is NOT indented here. It used to pad the expander cell by
+  // 0.5 + depth × 1.25rem, on top of the first data cell's [data-depth] ::before indent in the
+  // component stylesheet, so depth was indented twice and the 40px expander rail overflowed.
+  // The single indent lives on the content cell (see the E-06 rule in DataTable.rozie).
   function bodyCellStyle(row: any, colId: any) {
-    const base = pinStyle(colId) + alignStyle(colId);
-    if (isExpanderColumn(colId) && row && row.depth) {
-      // Only the expander column indents (the tree affordance lives here).
-      const pad = 'padding-left:' + (0.5 + row.depth * 1.25) + 'rem';
-      return base ? base + pad : pad;
-    }
-    return base;
+    return pinStyle(colId) + alignStyle(colId);
   }
   // ── Grouping template helpers (phase 50 reqs 4-7, D-04/D-05) ───────────────────────────
   // Group-header rows ARE expandable rows: table-core's getGroupedRowModel FLATTENS them into
@@ -5006,7 +5460,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   }
   function onToggleAllRows(evt: any) {
     if (!table) return;
-    table.toggleAllRowsSelected(!!(evt && evt.target && evt.target.checked));
+    const value = !!(evt && evt.target && evt.target.checked);
+    // D-07: select-all is not a single-selection action.
+    if (!selectAllAllowed(local.selectionMode, value)) return;
+    table.toggleAllRowsSelected(value);
   }
   // per-row checkbox state + toggle (checkbox-only, D-05 — row body does NOT select).
   // Read selection from the LIVE controlled state (currentState().rowSelection keyed by
@@ -5081,39 +5538,87 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // is dropped on ALL SIX targets, only the by-reference key survives → a
   // runtime ReferenceError at `defineExpose`/`useImperativeHandle`). Sorting verbs +
   // a fresh column-def readout, selection, pagination, and column-management verbs.
+  //
+  // D-04: every verb that writes a state slice goes through runVerb. Called while a write funnel is
+  // running — that is, from inside a change handler — the call used to reach the funnel's
+  // `programmatic` guard and vanish. It is now queued (one per verb name, last call wins) and run in
+  // a microtask once the write has settled. A verb called from a handler WHILE the queue runs is
+  // still dropped, with a development-build warning (a handler loop is never re-queued).
+  function flushPendingVerbs() {
+    const queued = pendingVerbs;
+    pendingVerbs = null;
+    if (!queued) return;
+    verbFlushing = true;
+    try {
+      for (const name of Object.keys(queued) as any) queued[name]();
+    } finally {
+      verbFlushing = false;
+    }
+  }
+  function runVerb(name: any, run: any) {
+    if (!programmatic) {
+      run();
+      return;
+    }
+    if (verbFlushing) {
+      if (!isProductionEnv()) console.warn('[rozie-data-table] ' + name + '() was called from a change handler while queued verb calls were running, and was ignored.');
+      return;
+    }
+    if (!pendingVerbs) {
+      pendingVerbs = Object.create(null);
+      if (typeof queueMicrotask !== 'undefined') queueMicrotask(flushPendingVerbs);else Promise.resolve().then(flushPendingVerbs);
+    }
+    pendingVerbs[name] = run;
+  }
   function sortColumn(columnId: any, desc: any) {
-    if (table) table.getColumn(columnId) && table.getColumn(columnId).toggleSorting(desc, false);
+    return runVerb('sortColumn', () => {
+      if (table) table.getColumn(columnId) && table.getColumn(columnId).toggleSorting(desc, false);
+    });
   }
   function clearSorting() {
-    if (table) table.resetSorting(true);
+    return runVerb('clearSorting', () => {
+      if (table) table.resetSorting(true);
+    });
   }
   function getColumnDefs() {
     return columnDefs();
   }
   // selection verbs (req-7) — drive table-core so the onRowSelectionChange funnel
   // emits the fresh state + selection-change.
+  // D-07: in `single` mode only a clear (`false`) goes through — never select-all.
   function toggleAllRows(value: any) {
-    if (table) table.toggleAllRowsSelected(value);
+    return runVerb('toggleAllRows', () => {
+      if (!table || !selectAllAllowed(local.selectionMode, value)) return;
+      table.toggleAllRowsSelected(value);
+    });
   }
   function clearSelection() {
-    if (table) table.resetRowSelection(true);
+    return runVerb('clearSelection', () => {
+      if (table) table.resetRowSelection(true);
+    });
   }
   function getSelectedRows() {
     return table ? table.getSelectedRowModel().rows.map((r: any) => r.original) : [];
   }
   // pagination verbs.
   function setPage(index: any) {
-    if (table) table.setPageIndex(index);
+    return runVerb('setPage', () => {
+      if (table) table.setPageIndex(index);
+    });
   }
   function setPageSize(size: any) {
-    if (table) table.setPageSize(size);
+    return runVerb('setPageSize', () => {
+      if (table) table.setPageSize(size);
+    });
   }
   // column-management verbs (req-8/9/10/11) — drive table-core so the funnels fire.
   function toggleColumnVisibility(columnId: any) {
-    if (table) {
-      const c = table.getColumn(columnId);
-      if (c && c.toggleVisibility) c.toggleVisibility();
-    }
+    return runVerb('toggleColumnVisibility', () => {
+      if (table) {
+        const c = table.getColumn(columnId);
+        if (c && c.toggleVisibility) c.toggleVisibility();
+      }
+    });
   }
   // NOT `setColumnOrder`: a verb named `set<ModelProp>` collides with React's
   // auto-generated `setColumnOrder` useState setter for the `columnOrder` model
@@ -5123,10 +5628,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // new column order). The other set* verbs (setPage/setPageSize) do NOT match
   // any model prop's setter, so they are collision-free.
   function applyColumnOrder(order: any) {
-    if (table) table.setColumnOrder(order);
+    return runVerb('applyColumnOrder', () => {
+      if (table) table.setColumnOrder(order);
+    });
   }
   function resetColumnSizing() {
-    if (table) table.resetColumnSizing(true);
+    return runVerb('resetColumnSizing', () => {
+      if (table) table.resetColumnSizing(true);
+    });
   }
   // pinColumn: the verb that drives column.pin; distinct from the template handler
   // onPinColumn (no shadow — the deferred-items finding #4 collision check). `side` is
@@ -5134,10 +5643,12 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // deprecation warning. Normalizing is load-bearing: table-core 9's column.pin() treats any
   // value other than 'start'/'end' as UNPIN, so a raw 'left' would silently unpin.
   function pinColumn(columnId: any, side: any) {
-    if (table) {
-      const c = table.getColumn(columnId);
-      if (c && c.pin) c.pin(normalizePinSide(side, pinLegacyWarn));
-    }
+    return runVerb('pinColumn', () => {
+      if (table) {
+        const c = table.getColumn(columnId);
+        if (c && c.pin) c.pin(normalizePinSide(side, pinLegacyWarn));
+      }
+    });
   }
   // getRowIndexRelativeToPage(absRow?) — C1 (phase 63 wave-6) converter: an ABSOLUTE display-order
   // index (the focusCell/getActiveCell/active-cell-change space) → the PAGE-RELATIVE index. Mirrors
@@ -5269,14 +5780,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     return absRow - paginationRowOffset();
   }
   // The page that HOLDS an absolute row, and the row's page-relative index on it (non-windowed
-  // paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs).
+  // paginated body). Shared by focusCell and editCell/editRow (openEditorAtAbs). Bounded by
+  // absRowCount(), so under `manual` a row on a later server page maps to that page (G-01).
   function pageOfAbsRow(absRow: any) {
-    const size = pageSize();
-    const page = size > 0 ? Math.floor(absRow / size) : 0;
-    return {
-      page,
-      local: absRow - page * size
-    };
+    return locateAbsRow(absRow, pageIndex(), pageSize(), absRowCount());
   }
   // A body row's ABSOLUTE display-order index = its page-relative index + the page offset. Drives
   // aria-rowindex on the non-virtual paginated body (B27); the virtual path uses wr.vi.index
@@ -5315,6 +5822,39 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (!table || rowsWindowed()) return bodyRowCount();
     const pm = table.getPrePaginatedRowModel();
     return pm && pm.rows ? pm.rows.length : bodyRowCount();
+  }
+
+  // G-01: the size of the ABSOLUTE row space the public verbs address. Under `manual` table-core
+  // holds only the fed page, so the pre-pagination model is one page long while pageIndex is the
+  // server page; the bound is the consumer's `rowCount` when set, else what is known so far (the
+  // pages before this one plus the fed rows). Client pagination and virtual mode: the
+  // pre-pagination model.
+  function manualRowCount() {
+    if (local.manual !== true || rowsWindowed()) return null;
+    const rc = Number(local.rowCount);
+    return local.rowCount != null && Number.isFinite(rc) && rc >= 0 ? Math.trunc(rc) : null;
+  }
+  function absRowCount() {
+    if (local.manual !== true || rowsWindowed()) return prePaginationRowCount();
+    const rc = manualRowCount();
+    if (rc != null) return rc;
+    return paginationRowOffset() + prePaginationRowCount();
+  }
+  // Coerce + clamp a consumer-supplied ABSOLUTE row index (focusCell / editCell / editRow). Under
+  // `manual` without `rowCount` the other server pages are unknown, so the index is clamped into
+  // the FED page and never changes the page (spec Calls §4).
+  function clampAbsRow(rowIndex: any) {
+    const n = Math.trunc(Number(rowIndex)) || 0;
+    const lo = local.manual === true && !rowsWindowed() && manualRowCount() == null ? paginationRowOffset() : 0;
+    const hi = absRowCount() - 1;
+    return clamp(n, lo, hi < lo ? lo : hi);
+  }
+  // G-01: drop a parked cross-page focusCell / editCell / editRow (pendingAbsTarget). Called by
+  // every user or consumer intent: a key or click in the grid, a pager page change, another
+  // focus / edit verb, cancelEditing, clearActiveCell.
+  function clearPendingAbsTarget() {
+    pendingAbsTarget = null;
+    pendingAbsFed = null;
   }
 
   // Roving tabindex (RESEARCH Code Examples). Reads ONLY reactive $data (ROZ123-safe,
@@ -5374,6 +5914,34 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // `level` is ANNOTATED, not just defaulted: an untyped `level = null` infers the param type as
   // `null`, so every header call site passing a real level (`lvl`, activeHeaderLevel) was a
   // TS2345 under the strict leaf typecheck (quick 260922-mkb — B-03 added one more such call).
+  // G-07: a DataTable nested in a #detail panel renders its own [data-grid-cell]s INSIDE this
+  // table. ownedByGrid(el): el belongs to THIS table (its nearest table root is gridRoot), not to a
+  // nested one. foreignTableEvent(e): the event came from inside a nested table — every grid
+  // handler returns on it, so keys, clicks and focus in the inner table never drive this one.
+  // Walks the composed path (Lit: a nested table's events are retargeted to its host), stopping at
+  // the table the handler is bound to.
+  function ownedByGrid(el: any) {
+    return !!el && !!gridRoot && (!el.closest || el.closest('.rozie-data-table') === gridRoot);
+  }
+  function foreignTableEvent(e: any) {
+    if (!e) return false;
+    const ct = e.currentTarget;
+    const own = ct && ct.classList && ct.classList.contains('rozie-data-table') ? ct : gridRoot;
+    if (!own) return false;
+    const ne = e.nativeEvent || e;
+    const path = typeof ne.composedPath === 'function' ? ne.composedPath() : null;
+    if (path && path.length) {
+      for (let i = 0; i < path.length; i++) {
+        const n = path[i];
+        if (n === own) return false;
+        if (n && n.classList && n.classList.contains('rozie-data-table')) return true;
+      }
+      return false;
+    }
+    const t = e.target;
+    const root = t && t.closest ? t.closest('.rozie-data-table') : null;
+    return !!root && root !== own;
+  }
   function resolveCellEl(rowKey: any, colIndex: any, level: number | null = null) {
     if (!gridRoot) return null;
     // B12: a grouped multi-level header has MULTIPLE cells sharing data-row="__header" at the
@@ -5384,7 +5952,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // byte-unchanged.
     let sel = '[data-grid-cell][data-row="' + rowKey + '"][data-col-index="' + colIndex + '"]';
     if (rowKey === '__header' && level != null) sel = sel + '[data-header-level="' + level + '"]';
-    return gridRoot.querySelector(sel);
+    // G-07: the first match that belongs to THIS table (a nested table's cells match too).
+    const all = gridRoot.querySelectorAll(sel);
+    for (let i = 0; i < all.length; i++) if (ownedByGrid(all[i])) return all[i];
+    return null;
   }
 
   // focusActiveCell: THE single DOM-focus-resolution path (req-6). Every focus change —
@@ -5882,9 +6453,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
   function onGridKeyDown(e: any) {
     if (!isGrid() || !e) return;
-    // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+    // G-07: a key in a nested table (a DataTable inside #detail) is that table's, not ours.
+    if (foreignTableEvent(e)) return;
+    // C-17 / B-09c: a key that is part of an IME composition belongs to the IME.
+    if (isComposingKey(e)) return;
+    // A type-to-edit editor is opening and focus has not reached it yet: the key belongs to it.
+    if (typeAheadKey(e)) return;
+    // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
     // re-seats do NOT — they never reach here).
-    pendingEditOpen = null;
+    clearPendingAbsTarget();
     pointerCellPending = null;
     const key = e.key;
     // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
@@ -6201,6 +6778,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       const editType = editorTypeOf(activeCellColumnId());
       const seed = editType === 'text' || editType === 'number' ? key : null;
       beginEdit(activeRow(), activeColIndex(), seed);
+      if (seed != null) armTypeAhead(seed);
       return;
     }
     // ── C2 (phase 63 wave-8): Enter on a GROUP-HEADER cell toggles that group's collapse/
@@ -6290,6 +6868,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // paths emit for themselves or are not a move.
   function syncActiveFromEvent(e: any) {
     if (!isGrid() || !e) return;
+    if (foreignTableEvent(e)) return;
     const tgt = e.target;
     if (!tgt || !tgt.closest) {
       pointerCellPending = null;
@@ -6301,6 +6880,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       pointerCellPending = null;
       return;
     }
+    // G-05: was focus ever in this grid before this focusin? (read before it is set below)
+    const wasEngaged = activeCellEngaged;
     activeCellEngaged = true;
     const rowAttr = cellEl.getAttribute('data-row');
     const colAttr = cellEl.getAttribute('data-col-index');
@@ -6387,7 +6968,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     pointerCellPending = null;
     const rel = e.relatedTarget;
     const gridEl = cellEl.closest('table');
-    const fromOutside = !!rel && !!gridEl && !gridEl.contains(rel);
+    // G-05: a null relatedTarget is a Tab-in too when focus was never in the grid before (Tab from
+    // the page with nothing focused). Afterwards it stays "focus recovered after a node removal".
+    const fromOutside = rel ? !!gridEl && !gridEl.contains(rel) : !wasEngaged;
     const intoOwnEditor = !isHeader && tgt !== cellEl && (editingRow() === movedRow && editingCol() === col || editingRowIndex() === movedRow);
     // `editorReentry`: focus moved from elsewhere in the grid INTO this cell's open editor — a
     // failed-validation click-away handing focus back to the rejected editor (D-01), or a
@@ -6413,10 +6996,21 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // its own @pointerdown drag (it stops propagation), so a plain mousedown originating inside it is
   // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
   function onGridMouseDown(e: any) {
+    // C-02 / spec "Calls" §1: a press outside the open editor is a click-away from it — in either
+    // interaction mode (table mode edits through editCell/editRow). flushOpenEditor makes a drop-in
+    // commit (or, one frame later, cancels an editor that did not).
+    if (e && !eventInOpenEditor(e)) {
+      // OD-2: a press on another cell of this grid is what cancels a custom editor that did not
+      // commit (scheduleEditorCheck).
+      if (eventOnGridCell(e)) cellPressSession = editSession;
+      flushOpenEditor('click-away');
+    }
     if (!isGrid() || !e) return;
-    // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+    // G-07: a press inside a nested table (a DataTable in #detail) is that table's.
+    if (foreignTableEvent(e)) return;
+    // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
     // re-seats do NOT — they never reach here).
-    pendingEditOpen = null;
+    clearPendingAbsTarget();
     const tgt = e.target;
     if (!tgt || !tgt.closest) return;
     // 1.0 §2: mark the cell this press landed on so its follow-up focusin reports as a click.
@@ -6425,6 +7019,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // §6: a plain mousedown inside the fill handle is owned by the handle's own pointerdown drag —
     // never begin a range paint from it (the shift path never lands on the 8px handle).
     if (!e.shiftKey && tgt.closest('[data-fill-handle]')) return;
+    // B-05: only the primary button selects. A middle or right press used to start a drag-select
+    // (and Shift+right-press moved the range corner); on macOS a right press opens the context menu
+    // and the page never sees its release, so the next pointer movement painted a range.
+    if (e.button != null && e.button !== 0) return;
     const cellEl = tgt.closest('[data-grid-cell]');
     if (!cellEl) return;
     const rowAttr = cellEl.getAttribute('data-row');
@@ -6473,6 +7071,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // no new edit or expand machinery. isGrid()-gated so 'table' mode never runs it.
   function onGridDblClick(e: any) {
     if (!isGrid() || !e) return;
+    if (foreignTableEvent(e)) return;
+    // G-06: a double-click INSIDE the open editor selects a word — it must not re-open the editor
+    // (which re-seeded the draft from the stored value, and in a row edit threw the row away).
+    if (eventInOpenEditor(e)) return;
     const tgt = e.target;
     if (!tgt || !tgt.closest) return;
     const cellEl = tgt.closest('[data-grid-cell]');
@@ -6544,6 +7146,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function maybeActivateRowFromClick(e: any) {
     if (!e || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     if (rangeDragMoved) return;
+    // G-07: a click on a nested table's row activates THAT table's row, never ours.
+    if (foreignTableEvent(e)) return;
+    // G-11: a click inside the open editor never activates the row. On Lit a drop-in's control is
+    // in its own shadow root, so the target is the drop-in host, which matches no control selector.
+    if (eventInOpenEditor(e)) return;
     const tgt = e.target;
     if (!tgt || !tgt.closest) return;
     const cellEl = tgt.closest('[data-row]');
@@ -6567,6 +7174,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     pointerCellPending = null;
     maybeActivateRowFromClick(e);
     if (!isGrid() || !e) return;
+    if (foreignTableEvent(e)) return;
     if (!local.singleClickEdit) return;
     if (e.shiftKey) return;
     // §6 (260709-3qt): a drag-select that MOVED must never open the editor — the editor opens only
@@ -6586,8 +7194,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const row = parseInt(rowAttr, 10);
     const col = parseInt(colAttr, 10);
     if (!Number.isFinite(row) || !Number.isFinite(col)) return;
-    // Already editing THIS exact cell → no-op (a click inside an open editor must not re-open it).
-    if (editingRow() === row && editingCol() === col) return;
+    // A click inside the open editor must not re-open it (G-06: in a row edit, a click into another
+    // field of the editing row re-opened a single-cell editor and threw the row draft away).
+    if (eventInOpenEditor(e)) return;
     const colId = columnIdAt(row, col);
     if (colId != null && columnEditable(colId)) beginEdit(row, col, null);
   }
@@ -6602,6 +7211,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // the cell (interaction mode) keeps relatedTarget inside cellEl → no reset.
   function onGridFocusOut(e: any) {
     if (!isGrid() || !activeInControl()) return;
+    if (foreignTableEvent(e)) return;
     const next = e ? e.relatedTarget : null;
     const cellEl = currentCellEl();
     if (!cellEl || !next || !cellEl.contains(next)) setActiveInControl(false);
@@ -6628,7 +7238,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       if (guardMoved) {
         const ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
         const aeCell = ae && ae.closest ? ae.closest('[data-grid-cell]') : null;
-        if (aeCell && gridRoot.contains(aeCell)) {
+        if (aeCell && ownedByGrid(aeCell)) {
           const aeRow = aeCell.getAttribute('data-row');
           if (aeRow != null && aeRow !== rowKey) return;
         }
@@ -6729,6 +7339,30 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (viewChangeOrWrite && !sameIdSequence(prevIds, nextIds)) clearRange();
   }
 
+  // G-08: a plain page turn (no view change, no table write). The active cell and the range are held
+  // PAGE-RELATIVE, so after the turn they address other absolute rows; report that rather than
+  // change silently. The range is dropped (its rows are no longer on screen) with one range-change;
+  // the active cell keeps its page-relative place (clamped to the new page, as clampActiveCell did)
+  // and its new absolute position is reported once — unless it is the cell last reported (focusCell
+  // already moved and reported it before turning the page). Only once the grid was engaged (before
+  // that the active cell is the entry cell, not a position anyone was told about); not in virtual
+  // mode (no pages) and not for a header cell (no row). Called from refreshRowModel.
+  function announcePageTurn(rowCount: any) {
+    if (!isGrid() || rowsWindowed()) return;
+    clearRange();
+    // G-01: a page turn made to reach a parked absolute target (focusCell / editCell / editRow under
+    // `manual`) reports nothing here — the rows on screen are still the old page's, and the target's
+    // landing (landFocusAtAbs) reports the cell once its rows arrive. Dropping the target (a key,
+    // a click) reports through that input instead.
+    if (pendingAbsTarget != null) return;
+    if (!activeCellEngaged || activeIsHeader() || rowCount <= 0) return;
+    const row = clamp(activeRow(), 0, rowCount - 1);
+    const col = activeColIndex();
+    const absRow = toAbsRow(row);
+    if (activeCellKey(false, absRow, col) === reportedActiveCell) return;
+    emitActiveCellChange(false, absRow, col);
+  }
+
   // D-05 (now the FALLBACK of the Part 3 follow — see followActiveCell above): clamp the active
   // cell to bounds on an underlying-data change whose record could not be followed for a
   // navigation / reset reason (paging, page size, expand/collapse, an external data swap), and
@@ -6768,7 +7402,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       const rootNode = gridRoot.getRootNode ? gridRoot.getRootNode() : null;
       const focusedEl = rootNode ? rootNode.activeElement : null;
       const focusedCell = focusedEl && focusedEl.closest ? focusedEl.closest('[data-grid-cell]') : null;
-      if (focusedCell && gridRoot.contains(focusedCell)) {
+      if (focusedCell && ownedByGrid(focusedCell)) {
         const fRowAttr = focusedCell.getAttribute('data-row');
         const fColAttr = focusedCell.getAttribute('data-col-index');
         if (fRowAttr != null && fRowAttr !== '__header') {
@@ -7173,6 +7807,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       rowIndex: nextRow,
       colIndex: nextCol
     };
+    // B-02: the cell that holds focus before this extend (read before the writes below).
+    const focusMoves = nextRow !== activeRow() || nextCol !== activeColIndex();
     setRangeAnchor(anchor);
     setRangeFocus(nextFocus);
     rangeActive = true;
@@ -7182,7 +7818,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     setActiveColIndex(nextCol);
     // Suppress the focus-move's @focusin clearRange (no shiftKey on a programmatic focus): the
     // settle on the new focus corner is part of THIS range extension, not a fresh navigation.
-    rangeTransition = true;
+    // B-02: armed ONLY when focus really moves to another cell. A clamped extend (Shift+Arrow into
+    // the grid edge) re-focuses the cell that already has focus, so no focusin ever consumes the
+    // flag; left armed, it made the NEXT click / Home / PageDown keep the old range, and Delete /
+    // Cut then acted on a range the user had left. Compared with the active cell rather than the
+    // old focus corner: after a drag-select the two differ, and a clamped Shift+Arrow there still
+    // moves focus from the drag's start cell to the corner.
+    if (focusMoves) rangeTransition = true;
     focusActiveCell(nextRow, nextCol, false);
     // B18: emit range-change ONLY on an actual change. A clamped no-op (a range already exists
     // and the focus corner did not move — Shift+Arrow into the grid boundary) is not a selection
@@ -7215,17 +7857,22 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // call site's two-argument `setRangeFocus(row, col)` fails the strict leaf typecheck with
   // TS2554 "Expected 4 arguments, but got 2" on react and solid. Same rule the `focusActiveCell`
   // comment in gridKeydownHandlers records for its own optional params.
+  // B-04: an EXPLICIT anchor wins over the stored one. A drag-select and a fill drag know their
+  // anchor; reading `$data.rangeAnchor` first meant a drag over an existing range extended the OLD
+  // range on React, whose pointermove closure still holds the mousedown render's anchor after the
+  // focusin cleared it. Shift+Click passes no anchor and keeps the stored one.
   function setRangeFocus$local(rIdx: any, cIdx: any, anchorR = null, anchorC = null) {
     const maxRow = bodyRowCount() - 1;
     const maxCol = visibleColCount() - 1;
     if (maxRow < 0 || maxCol < 0) return;
-    let anchor = rangeAnchor();
-    if (!anchor && anchorR != null && anchorC != null) {
+    let anchor: any = null;
+    if (anchorR != null && anchorC != null) {
       anchor = {
         rowIndex: clamp(Math.trunc(Number(anchorR)) || 0, 0, maxRow),
         colIndex: clamp(Math.trunc(Number(anchorC)) || 0, 0, maxCol)
       };
     }
+    if (!anchor) anchor = rangeAnchor();
     if (!anchor) anchor = {
       rowIndex: activeRow(),
       colIndex: activeColIndex()
@@ -7435,16 +8082,17 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const r1 = box ? box.r1 : activeRow();
     const c0 = box ? box.c0 : activeColIndex();
     const c1 = box ? box.c1 : activeColIndex();
-    const lines = [];
+    const grid = [];
     for (let r = r0; r <= r1; r++) {
       const cells = [];
       for (let c = c0; c <= c1; c++) {
         const v = cellValueAt(r, c);
-        cells.push(escapeTsvField(v == null ? '' : String(v)));
+        cells.push(v == null ? '' : String(v));
       }
-      lines.push(cells.join('\t'));
+      grid.push(cells);
     }
-    return lines.join('\n');
+    // G-03: serializeTsv escapes each field and keeps a trailing empty cell readable on the way back.
+    return serializeTsv(grid);
   }
 
   // copyRange(): write the current range as TSV to the clipboard (async). No-op when the
@@ -7487,8 +8135,33 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // no other signal that the destructive operation they invoked actually happened. `op` is one of
   // 'paste' | 'cut' | 'clear' | 'fill' | 'update' (DataTableCellsChangedOp) and is handed to
   // labels.cellsChanged / labels.noCellsChanged (surface freeze §5); defaults to 'paste'.
+  // applyGridToRange is the grid-shaped front door: it turns the grid into a list of cell writes
+  // (row-major, anchored at the origin) and hands them to applyCellWrites, which owns every rule
+  // below. B-03: the fill handle builds its write list directly (helpers/rangeFill.ts fillPlan) so it
+  // can leave its own source cells out and carry each source's RAW value.
   function applyGridToRange(grid: any, originRow: any, originCol: any, op: any) {
+    const writes = [];
+    for (let gr = 0; gr < grid.length; gr++) {
+      const cols = grid[gr] || [];
+      for (let gc = 0; gc < cols.length; gc++) writes.push({
+        r: originRow + gr,
+        c: originCol + gc,
+        value: cols[gc]
+      });
+    }
+    return applyCellWrites(writes, op);
+  }
+
+  // applyCellWrites(writes, op): the shared write funnel. `writes` is a row-major list of
+  // { r, c, value } addressed by visible body index. A write outside the grid bounds is dropped
+  // (T-51-02) but still counts toward the announced total (G-16): a paste taller or wider than
+  // what is left of the page used to announce "3 of 3 cells pasted" for a 20-row clipboard, with
+  // nothing to say the rest was cut off. Now it reads "3 of 20".
+  // The rows are resolved here; the staging, the single writeData, the emits and the announce are
+  // writeCellTargets below, which the deferred Cut clear (clearCutCells) also uses.
+  function applyCellWrites(writes: any, op: any) {
     const opName = op || 'paste';
+    const rowList = rows() || [];
     const maxRow = bodyRowCount() - 1;
     const maxCol = visibleColCount() - 1;
     if (maxRow < 0 || maxCol < 0) return {
@@ -7496,85 +8169,127 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       changed: 0,
       total: 0
     };
-    // B-08: `applied` and `committed` are DIFFERENT counts and used to be one.
-    //   applied   — targets whose value now equals what was pasted, INCLUDING the ones that
-    //               already did. This is the announce's numerator: from the user's point of
-    //               view a cell that already held the pasted value was pasted successfully, and
-    //               reporting "3 of 5" for a 5-cell paste where 2 matched would be a lie.
-    //   committed — targets whose value actually CHANGED. This drives the write, the per-cell
-    //               `cell-edit-commit` emits and (through writeData) the undo step.
-    // Conflating them meant an unchanged cell emitted an edit event and recorded an undo entry:
-    // a 1->5 fill fired 5 commits when 4 cells already held the value, and a Delete over an
-    // already-empty cell pushed an undo step that undoes nothing. Consumers persisting on
-    // `cell-edit-commit` were issuing writes for data that had not moved.
     let total = 0;
+    // Fix round 1: writes past the table edge. They count toward the attempted total (G-16) but not
+    // toward "N cells were invalid or read-only" — nothing was wrong with them.
+    let clipped = 0;
+    const targets = [];
+    const baseData = currentData();
+    let rowSeen = -1;
+    let rowObjAt: any = null;
+    let rowGrouped = false;
+    let rowPlaceholder = false;
+    let rowUnlocatable = false;
+    for (let wi = 0; wi < writes.length; wi++) {
+      const w = writes[wi];
+      const r = w.r;
+      const c = w.c;
+      if (r < 0 || r > maxRow || c < 0 || c > maxCol) {
+        total = total + 1;
+        clipped = clipped + 1;
+        continue;
+      }
+      if (r !== rowSeen) {
+        rowSeen = r;
+        rowObjAt = rowList[r];
+        // C2 (quick 260906-cvo) — hoisted ONCE per ROW (never per cell): a group-header row's
+        // `original` is table-core's `leafRows[0].original` (a synthetic row), so a write
+        // resolved through it silently lands on an unrelated record. This ONE placement closes
+        // pasteRange, cutRange, clearActiveRange AND fillRange — all four build a grid and hand
+        // it to this single funnel, so guarding the four callers individually would be four
+        // chances to miss one. (The deferred Cut clear applies the same three rules when it
+        // snapshots its rows — see cutRange.)
+        rowGrouped = rowIsGrouped(rowObjAt);
+        // Debug 260926-dtl-edit-guard: a LAZY PLACEHOLDER row (virtual+manual+rowCount, a row not
+        // loaded yet) has no real underlying record — rowOriginalAt(r) returns the placeholder
+        // sentinel ({__rdtLazyPlaceholder:true,index:i}, virtualization.rzts), which is never IN
+        // currentData() (only the consumer's own array is), so sourceIndexOfRow's data.indexOf(...)
+        // is always -1 and falls back to the VISIBLE index — either a no-op write with a FABRICATED
+        // cell-edit-commit, or, inside a sparse hole, the hole gets clobbered with a partial row via
+        // replaceRowValue. Hoisted per-ROW exactly like rowGrouped above.
+        rowPlaceholder = rowIsLazyPlaceholder(rowObjAt);
+        // Audit C-01 (0.9.2): a getSubRows CHILD row's record is not in the top-level data array
+        // either (its `original` lives in its parent's children), so sourceIndexOfRow is -1 and a
+        // write could only land on a DIFFERENT top-level record. Skipped per ROW like the two above.
+        rowUnlocatable = !!rowObjAt && sourceIndexIn(rowObjAt, baseData || []) < 0;
+      }
+      // A group-row / placeholder-row cell still counts toward `total` — it is a skipped
+      // TARGET, exactly like a non-editable or validator-rejected cell — so the "N of M cells
+      // pasted" / "no cells pasted" announce keeps its existing semantics (never silently
+      // under-reports M).
+      total = total + 1;
+      if (rowGrouped || rowPlaceholder || rowUnlocatable) continue;
+      const cellAt = rowObjAt ? visibleCellsFor(rowObjAt)[c] : null;
+      const colId = cellAt && cellAt.column ? cellAt.column.id : null;
+      if (colId == null) continue;
+      targets.push({
+        srcIndex: sourceIndexIn(rowObjAt, baseData || []),
+        record: rowObjAt ? rowObjAt.original : null,
+        rowId: rowObjAt ? rowObjAt.id : null,
+        colId,
+        raw: w.value
+      });
+    }
+    return writeCellTargets(targets, opName, baseData, total, clipped);
+  }
+
+  // writeCellTargets(targets, op, baseData, total, clipped): stage every resolved target
+  // { srcIndex, record, rowId, colId, raw } over `baseData` and write the result once.
+  // B-08: `applied` and `committed` are DIFFERENT counts and used to be one.
+  //   applied   — targets whose value now equals what was pasted, INCLUDING the ones that
+  //               already did. This is the announce's numerator: from the user's point of
+  //               view a cell that already held the pasted value was pasted successfully, and
+  //               reporting "3 of 5" for a 5-cell paste where 2 matched would be a lie.
+  //   committed — targets whose value actually CHANGED. This drives the write, the per-cell
+  //               `cell-edit-commit` emits and (through writeData) the undo step.
+  // Conflating them meant an unchanged cell emitted an edit event and recorded an undo entry:
+  // a 1->5 fill fired 5 commits when 4 cells already held the value, and a Delete over an
+  // already-empty cell pushed an undo step that undoes nothing. Consumers persisting on
+  // `cell-edit-commit` were issuing writes for data that had not moved.
+  function writeCellTargets(targets: any, opName: any, baseData: any, total: any, clipped: any) {
     let applied = 0;
     const committed = [];
     // Build the fresh data array incrementally so the whole paste is ONE writeData.
-    let next = currentData();
-    for (let gr = 0; gr < grid.length; gr++) {
-      const r = originRow + gr;
-      if (r > maxRow) break;
-      // C2 (quick 260906-cvo) — hoisted ONCE per ROW (never per cell): a group-header row's
-      // `original` is table-core's `leafRows[0].original` (a synthetic row), so a write
-      // resolved through it silently lands on an unrelated record. This ONE placement closes
-      // pasteRange, cutRange, clearActiveRange AND fillRange — all four build a grid and hand
-      // it to this single funnel, so guarding the four callers individually would be four
-      // chances to miss one.
-      const rowGrouped = rowIndexIsGrouped(r);
-      // Debug 260926-dtl-edit-guard: a LAZY PLACEHOLDER row (virtual+manual+rowCount, a row not
-      // loaded yet) has no real underlying record — rowOriginalAt(r) returns the placeholder
-      // sentinel ({__rdtLazyPlaceholder:true,index:i}, virtualization.rzts), which is never IN
-      // currentData() (only the consumer's own array is), so sourceIndexOfRow's data.indexOf(...)
-      // is always -1 and falls back to the VISIBLE index — either a no-op write with a FABRICATED
-      // cell-edit-commit, or, inside a sparse hole, the hole gets clobbered with a partial row via
-      // replaceRowValue. Hoisted per-ROW exactly like rowGrouped above (the SAME single placement
-      // closes pasteRange/cutRange/clearActiveRange/fillRange all at once).
-      const rowPlaceholder = rowIsLazyPlaceholder((rows() || [])[r]);
-      // Audit C-01 (0.9.2): a getSubRows CHILD row's record is not in the top-level data array
-      // either (its `original` lives in its parent's children), so sourceIndexOfRow is -1 and a
-      // write could only land on a DIFFERENT top-level record. Skipped per ROW like the two above
-      // — one placement for paste/cut/clear/fill.
-      const rowUnlocatable = rowIndexIsUnlocatable(r);
-      const cols = grid[gr] || [];
-      for (let gc = 0; gc < cols.length; gc++) {
-        const c = originCol + gc;
-        if (c > maxCol) break;
-        // A group-row / placeholder-row cell still counts toward `total` — it is a skipped
-        // TARGET, exactly like a non-editable or validator-rejected cell — so the "N of M cells
-        // pasted" / "no cells pasted" announce keeps its existing semantics (never silently
-        // under-reports M).
-        total = total + 1;
-        if (rowGrouped || rowPlaceholder || rowUnlocatable) continue;
-        const colId = columnIdAt(r, c);
-        if (colId == null || !columnEditable(colId)) continue;
-        const rowObj = rowOriginalAt(r);
-        // B9: coerce the raw TSV string to the target column's type at commit (mirrors B3's
-        // single-cell commit coercion) — a numeric column commits a real Number, an empty cell
-        // commits null; every other editor type passes through verbatim. No mixed/garbage types
-        // ever reach the model (T-63-03-01). Validation then runs on the COERCED value.
-        const value = coerceCellValue(colId, cols[gc]);
-        // T-51-01: validate the pasted value as plain DATA before any write.
-        if (runValidator(colId, value, rowObj) !== true) continue;
-        const field = fieldOfColId(colId);
-        const srcIndex = sourceIndexOfRow(r);
-        const oldValue = rowObj ? rowObj[field] : null;
-        applied = applied + 1;
-        // B-08: the cell already holds this value — it counts as applied, but there is nothing
-        // to write, nothing to emit and nothing to undo.
-        if (oldValue === value) continue;
-        next = replaceRowValue(next, srcIndex, field, value);
-        committed.push({
-          rowId: rowIdAt(r),
-          columnId: colId,
-          oldValue,
-          newValue: value
-        });
-      }
+    let next = baseData;
+    for (let ti = 0; ti < targets.length; ti++) {
+      const t = targets[ti];
+      const colId = t.colId;
+      if (!columnEditable(colId)) continue;
+      const rowObj = t.record;
+      const srcIndex = t.srcIndex;
+      // G-16: the validator sees the row AS STAGED by this write so far, so a cross-field rule on a
+      // multi-column paste checks the new sibling values, not the ones the paste is replacing.
+      const stagedRow = srcIndex >= 0 && next[srcIndex] ? next[srcIndex] : rowObj;
+      // B9: coerce the raw TSV string to the target column's type at commit (mirrors B3's
+      // single-cell commit coercion) — a numeric column commits a real Number, an empty cell
+      // commits null; every other editor type passes through verbatim. No mixed/garbage types
+      // ever reach the model (T-63-03-01). Validation then runs on the COERCED value.
+      // Fix round 1: text that is not a number (`1,5`, `abc`) arriving at a number column is
+      // REJECTED, like a validator failure: the cell keeps its value and the cell does not count
+      // as applied. Before, coercion turned it into null and wiped the cell. An empty string is
+      // still a clear (null). The same holds for a fill source that is a boolean, Date or object.
+      if (numberSourceRejected(colId, t.raw)) continue;
+      const value = coerceCellValue(colId, t.raw);
+      // T-51-01: validate the pasted value as plain DATA before any write.
+      if (runValidator(colId, value, stagedRow) !== true) continue;
+      const field = fieldOfColId(colId);
+      const oldValue = rowObj ? getDeep(rowObj, field) : null;
+      applied = applied + 1;
+      // B-08: the cell already holds this value — it counts as applied, but there is nothing
+      // to write, nothing to emit and nothing to undo.
+      // B-03: Object.is, so NaN equals NaN and nothing is rewritten with the value it holds.
+      if (Object.is(oldValue, value)) continue;
+      next = replaceRowValue(next, srcIndex, field, value);
+      committed.push({
+        rowId: t.rowId,
+        columnId: colId,
+        oldValue,
+        newValue: value
+      });
     }
     if (committed.length > 0) {
       editTransition = true;
-      writeData(next);
+      writeData(next, baseData);
       editTransition = false;
       // One cell-edit-commit per COMMITTED cell (the per-cell event contract, D-03).
       // A-08: each emit is guarded INDIVIDUALLY. These listeners are consumer code, and a single
@@ -7595,7 +8310,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // WR-02: announce the N-of-M summary only when at least one cell was written. When the paste
     // targeted real cells but every one was skipped (validation-failed / non-editable), announce a
     // distinct validation-failed message instead of a misleading "0 of M cells pasted".
-    if (applied > 0) announce(labelsFor().cellsChanged(applied, total, opName));else if (total > 0) announce(labelsFor().noCellsChanged(total, opName));
+    if (applied > 0) announce(labelsFor().cellsChanged(applied, total, opName));else if (total - clipped > 0) announce(labelsFor().noCellsChanged(total - clipped, opName));
     // `wrote` stays the ANNOUNCED count (targets satisfied), not the written one, so every
     // existing caller and assertion keeps its meaning; `changed` is the new, narrower number.
     return {
@@ -7676,31 +8391,164 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // ONE writeData + one cell-edit-commit per cleared cell + the N-of-M announce. A read-only /
   // required cell is left intact (the funnel skips it). B11: a no-op while a header cell is active
   // (reuses clipboardActiveAllowed — Cut can never silently clear a body cell from a header anchor).
-  // The clear is SYNCHRONOUS and runs AFTER rangeToTsv has already serialized, so the copy reads the
-  // pre-clear values; the clipboard write is best-effort/async and never blocks the clear.
+  // G-15: a no-op outside grid mode (the `cut()` verb is documented grid-only; in table mode it
+  // cleared cell (0,0)).
+  // B-06: the clear waits for the clipboard write to SUCCEED. A cut whose copy fails (permission
+  // denied, an iframe without clipboard-write, an unfocused document) used to clear the cells
+  // anyway, leaving nothing on the clipboard to paste back. The range is snapshotted now (the
+  // ROZ138 concern pasteRange shares) and cleared in the fulfilment handler; a rejected or throwing
+  // write clears nothing.
   function cutRange() {
+    if (!isGrid()) return;
     if (!clipboardActiveAllowed()) return;
-    // Snapshot the source rectangle synchronously (same ROZ138 concern as pasteRange).
+    if (!clipboardWriteAvailable()) return;
+    // Fix round 3: one cut at a time. While a cut's clipboard write is unsettled, another cut does
+    // nothing at all (no copy, no clear). Two pending clears would each build on the data the parent
+    // last fed, and the second would write back the first one's cells.
+    if (pendingCuts && pendingCuts.length) return;
+    // Snapshot the source rectangle synchronously (same ROZ138 concern as pasteRange), as RECORDS
+    // and COLUMN IDS, not visible indices (fix round 1): the clear runs when the clipboard write
+    // settles, and by then a sort, filter, page change or data refresh can have put other records at
+    // those positions. A group-header, lazy-placeholder or sub-row row is no record of the data
+    // array, so its cells are counted and skipped here, the same rule applyCellWrites applies.
     const box = normalizedRange();
     const r0 = box ? box.r0 : activeRow();
     const r1 = box ? box.r1 : activeRow();
     const c0 = box ? box.c0 : activeColIndex();
     const c1 = box ? box.c1 : activeColIndex();
-    // Copy first (best-effort) — rangeToTsv() reads the CURRENT range/active cell NOW, before the clear.
-    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-      try {
-        const cp = navigator.clipboard.writeText(rangeToTsv());
-        if (cp && cp.catch) cp.catch(() => {});
-      } catch (err: any) {/* best-effort copy */}
+    const rowList = rows() || [];
+    const cutCols = [];
+    for (let c = c0; c <= c1; c++) {
+      const colId = columnIdAt(r0, c);
+      if (colId != null) cutCols.push(colId);
     }
-    // Clear the source: a grid of empty strings sized to the range, applied at the top-left.
-    const grid = [];
+    const cut = {
+      rows: [],
+      skippedCells: 0,
+      cols: cutCols
+    };
     for (let r = r0; r <= r1; r++) {
-      const cols = [];
-      for (let c = c0; c <= c1; c++) cols.push('');
-      grid.push(cols);
+      const row = rowList[r];
+      if (!row) continue;
+      if (rowIsGrouped(row) || rowIsLazyPlaceholder(row) || rowIndexIsUnlocatable(r)) {
+        cut.skippedCells = cut.skippedCells + cutCols.length;
+        continue;
+      }
+      cut.rows.push({
+        id: row.id,
+        original: row.original,
+        carriedIndex: null
+      });
     }
-    applyGridToRange(grid, r0, c0, 'cut');
+    // Fix round 2: the cut stays in `pendingCuts` until its write settles, so a write the table
+    // makes in the gap (an edit of another column of a cut row) can re-point the cut at the record
+    // that replaced the one it took (carryPendingCuts in writeData).
+    pendingCuts = (pendingCuts || []).concat([cut]);
+    const forget = () => {
+      pendingCuts = (pendingCuts || []).filter((pc: any) => pc !== cut);
+    };
+    const clear = () => {
+      forget();
+      // Fix round 2: a write that settles after the table is gone writes nothing.
+      if (tableDisposed) return;
+      try {
+        clearCutCells(cut);
+      } catch (err: any) {
+        console.error('[rozie-data-table] cut failed after the copy: a row accessor, the data model setter or ' + 'other consumer code threw.', err);
+      }
+    };
+    // rangeToTsv() reads the CURRENT range/active cell NOW, before any clear.
+    let p: any = null;
+    try {
+      p = navigator.clipboard.writeText(rangeToTsv());
+    } catch (err: any) {
+      forget();
+      return;
+    }
+    if (p && typeof p.then === 'function') p.then(clear, () => {
+      /* copy failed: keep the cells */forget();
+    });else clear();
+  }
+
+  // clearCutCells(cut): the deferred half of a Cut. Finds each cut record in the CURRENT data
+  // (`liveData`, a plain let holding what the parent last fed the table, so this is right on all six
+  // targets, including React, where this function is the keypress render's
+  // closure) and clears its cut columns through writeCellTargets, the funnel paste and fill use.
+  // With `getRowId` a record matches on its id. Without it the ids are source positions, which a
+  // data refresh reassigns, so it matches on the record object; the table's own writes in the gap
+  // re-point the cut at the replacing record (carryPendingCuts), so only a record the consumer
+  // replaced or removed is skipped. A record that is merely filtered out or paged away is still in
+  // the data and is cleared: those are the cells that were cut.
+  function clearCutCells(cut: any) {
+    const data = liveData || currentData() || [];
+    const getId = table && table.options ? table.options.getRowId : null;
+    const targets = [];
+    let total = cut.skippedCells;
+    for (let i = 0; i < cut.rows.length; i++) {
+      const want = cut.rows[i];
+      let srcIndex = -1;
+      for (let k = 0; k < data.length; k++) {
+        const rec = data[k];
+        if (rec == null) continue;
+        if (getId ? String(getId(rec, k)) === String(want.id) : rec === want.original) {
+          srcIndex = k;
+          break;
+        }
+      }
+      // A record the table itself replaced in the gap (carryPendingCuts) can come back from the
+      // parent wrapped in that framework's reactive proxy, which is a different object. While the
+      // data still descends from the table's own write (it carries the write stamp; a parent's own
+      // refresh does not), the index the write used still names it.
+      if (srcIndex < 0 && !getId && want.carriedIndex != null && data[DATA_WRITE_TOKEN_KEY] != null && want.carriedIndex < data.length) {
+        srcIndex = want.carriedIndex;
+      }
+      if (srcIndex < 0) continue;
+      const record = data[srcIndex];
+      for (let j = 0; j < cut.cols.length; j++) {
+        total = total + 1;
+        targets.push({
+          srcIndex,
+          record,
+          rowId: getId ? want.id : String(srcIndex),
+          colId: cut.cols[j],
+          raw: ''
+        });
+      }
+    }
+    if (total === 0) return;
+    writeCellTargets(targets, 'cut', data, total, 0);
+  }
+
+  // carryPendingCuts(prev, next): called by writeData for every write the table itself makes. Where
+  // the write replaced the record at index i (prev[i] !== next[i], same length), a pending cut that
+  // remembered prev[i] now remembers next[i]. Without getRowId the cut matches records by object,
+  // so without this an edit to another column of a cut row in the gap made the cut skip that row:
+  // its cells were on the clipboard but never cleared.
+  // It also records the index (`carriedIndex`), because the parent may hand the new record back
+  // wrapped in a reactive proxy (Vue, Svelte), which is not the object written. A write that changes
+  // the length drops the carried indexes: positions no longer line up.
+  function carryPendingCuts(prev: any, next: any) {
+    const cuts = pendingCuts || [];
+    if (!cuts.length || !Array.isArray(prev) || !Array.isArray(next)) return;
+    if (prev.length !== next.length) {
+      for (let p = 0; p < cuts.length; p++) {
+        const rows = cuts[p].rows;
+        for (let k = 0; k < rows.length; k++) rows[k].carriedIndex = null;
+      }
+      return;
+    }
+    for (let i = 0; i < prev.length; i++) {
+      if (prev[i] === next[i]) continue;
+      for (let p = 0; p < cuts.length; p++) {
+        const rows = cuts[p].rows;
+        for (let k = 0; k < rows.length; k++) {
+          if (rows[k].original === prev[i] || rows[k].carriedIndex === i) {
+            rows[k].original = next[i];
+            rows[k].carriedIndex = i;
+          }
+        }
+      }
+    }
   }
 
   // clearActiveRange(): the §7 (260709-3qt) Delete/Backspace clear — cutRange() MINUS the clipboard
@@ -7729,59 +8577,22 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     applyGridToRange(grid, r0, c0, 'clear');
   }
 
-  // fillRange(sourceBox): drag-fill (D-04 — VALUE-COPY ONLY, no series detection). B7: the fill
-  // SOURCE is the PRE-DRAG rectangle (`sourceBox`, captured at pointerdown before the drag grew
-  // the range); each target cell copies the source cell in its OWN column (and row, when the
-  // source spans rows), TILED across the source dimensions. This fixes two data-loss bugs: (1) a
-  // single-scalar broadcast clobbered the other columns' data, and (2) reading box.r0/box.c0
-  // flipped to the WRONG corner on an up/left drag (the box top-left is a TARGET cell there, not
-  // the source). `sourceBox` falls back to the box's top-left 1×1 for a no-source fill. Honors the
-  // SAME editable + validation + type-coercion skip rule as paste (via applyGridToRange): one
-  // writeData + one cell-edit-commit per committed cell + the N-of-M announce. No-op without a range.
+  // fillRange(sourceBox, endCell): drag-fill (D-04 — VALUE-COPY ONLY, no series detection). B7: the
+  // fill SOURCE is the PRE-DRAG rectangle (`sourceBox`, captured at pointerdown before the drag grew
+  // the range); each target cell copies the source cell in its OWN column (and row, when the source
+  // spans rows), TILED across the source dimensions. B7 (React-stale-safe): the grown rectangle comes
+  // from the gesture's own endpoints (sourceBox ∪ endCell), never a $data.rangeFocus re-read.
+  // B-03: the plan (helpers/rangeFill.ts fillPlan) carries each source's RAW value — a number stays a
+  // number, a boolean a boolean, an object the same reference; the old path stringified every value,
+  // which only number and checkbox columns coerced back — and it leaves the source cells out, so a
+  // fill no longer rewrites (and emits cell-edit-commit for) the cells it was dragged from. The funnel
+  // still applies the editable + validation + type-coercion skip rule: one writeData + one
+  // cell-edit-commit per changed cell + the N-of-M announce (M = the new cells only).
   function fillRange(sourceBox: any, endCell: any) {
-    // B7 (React-stale-safe): compute the EXTENDED rectangle from the gesture's FRESH endpoints —
-    // the pre-drag sourceBox (∪) the drag's final end cell — NOT a $data.rangeFocus re-read. On
-    // React the `up` closure captured at pointerdown reads the PRE-move range (the rectangle never
-    // grows), so deriving the box from the threaded endpoints is what makes the fill cover the
-    // dragged cells on React. Falls back to normalizedRange() for a no-gesture (programmatic) call.
-    let box;
-    if (sourceBox && sourceBox.r0 != null && endCell) {
-      let r0 = sourceBox.r0;
-      let r1 = sourceBox.r1;
-      let c0 = sourceBox.c0;
-      let c1 = sourceBox.c1;
-      if (endCell.r < r0) r0 = endCell.r;
-      if (endCell.r > r1) r1 = endCell.r;
-      if (endCell.c < c0) c0 = endCell.c;
-      if (endCell.c > c1) c1 = endCell.c;
-      box = {
-        r0,
-        r1,
-        c0,
-        c1
-      };
-    } else {
-      box = normalizedRange();
-    }
-    if (!box) return;
-    const src = sourceBox && sourceBox.r0 != null ? sourceBox : {
-      r0: box.r0,
-      r1: box.r0,
-      c0: box.c0,
-      c1: box.c0
-    };
-    const grid = [];
-    for (let r = box.r0; r <= box.r1; r++) {
-      const cols = [];
-      for (let c = box.c0; c <= box.c1; c++) {
-        const sr = tileIndex(r, src.r0, src.r1);
-        const sc = tileIndex(c, src.c0, src.c1);
-        const v = cellValueAt(sr, sc);
-        cols.push(v == null ? '' : String(v));
-      }
-      grid.push(cols);
-    }
-    applyGridToRange(grid, box.r0, box.c0, 'fill');
+    if (!sourceBox || sourceBox.r0 == null || !endCell) return;
+    const plan = fillPlan(sourceBox, endCell, cellValueAt);
+    if (plan.writes.length === 0) return;
+    applyCellWrites(plan.writes, 'fill');
   }
 
   // ══ Range fill (Ctrl/Cmd+Enter from an editor; Space on a checkbox range) ════════════════
@@ -7862,7 +8673,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function teardownFillDrag() {
     if (typeof document !== 'undefined') {
       if (fillDragMove) document.removeEventListener('pointermove', fillDragMove);
-      if (fillDragUp) document.removeEventListener('pointerup', fillDragUp);
+      if (fillDragUp) {
+        document.removeEventListener('pointerup', fillDragUp);
+        document.removeEventListener('pointercancel', fillDragUp);
+      }
     }
     fillDragMove = null;
     fillDragUp = null;
@@ -7908,7 +8722,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     }
     if (!el || !el.closest) return null;
     const cellEl = el.closest('[data-grid-cell]');
-    if (!cellEl) return null;
+    // G-07: a cell of a nested table (a DataTable in #detail) is not one of ours.
+    if (!cellEl || !ownedByGrid(cellEl)) return null;
     const rowAttr = cellEl.getAttribute('data-row');
     const colAttr = cellEl.getAttribute('data-col-index');
     if (rowAttr == null || colAttr == null || rowAttr === '__header') return null;
@@ -7938,6 +8753,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   }
   function onFillHandlePointerDown(e: any) {
     if (!e) return;
+    // B-05: only the primary button drags the fill handle. A right press (macOS opens the context
+    // menu on press, so its pointerup never reaches the page) used to arm a drag whose NEXT pointerup
+    // anywhere ran a fill.
+    if (e.button != null && e.button !== 0) return;
     if (e.preventDefault) e.preventDefault();
     if (e.stopPropagation) e.stopPropagation();
     // #leak: tear down any orphaned PRIOR gesture BEFORE reassigning the module-let handlers. If a
@@ -7953,6 +8772,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // up/left drag copies from the real origin (not the post-drag corner that would flip to a
     // target cell). Captured per-gesture in the closure (no module-let needed).
     const sourceBox = normalizedRange();
+    // Fix round 1: the pre-drag corners, so a cancelled drag can put the selection back. Read here,
+    // in the pointerdown, before any move rewrote them.
+    const preAnchor = rangeAnchor();
+    const preFocus = rangeFocus();
     // B7: track the LAST cell the drag reached so fillRange computes the extended rectangle from
     // the gesture's fresh endpoint (React's `up` closure can't re-read the grown $data range).
     let lastCell = sourceBox ? {
@@ -7974,7 +8797,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       const cell = cellIndexFromPoint(clientX, clientY);
       if (cell && (!lastCell || cell.r !== lastCell.r || cell.c !== lastCell.c)) {
         lastCell = cell;
-        setRangeFocus$local(cell.r, cell.c);
+        // G-16: paint the source box plus the cells the drag reached, with the anchor on the source
+        // corner opposite the drag. `setRangeFocus(cell)` alone kept the source's own anchor, so an
+        // up or left drag painted a rectangle that dropped part of the source.
+        if (sourceBox) {
+          const corners = fillDragCorners(sourceBox, cell);
+          setRangeFocus$local(corners.focus.r, corners.focus.c, corners.anchor.r, corners.anchor.c);
+        } else {
+          setRangeFocus$local(cell.r, cell.c);
+        }
       }
     };
     // scrollStep: the single rAF loop (T-87-06-02) — reads the LAST known pointer position each
@@ -8024,10 +8855,22 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         if (d.dx !== 0 || d.dy !== 0) fillEdgeScrollRaf = requestAnimationFrame(scrollStep);
       }
     };
-    const up = () => {
-      // teardownFillDrag clears fillDragging + removes both listeners + cancels any in-flight
+    // `up` handles pointerup AND pointercancel. B-05: a cancelled gesture (a touch pan taken over by
+    // the browser, a lost pointer) tears down and writes nothing.
+    const up = (ev: any) => {
+      // teardownFillDrag clears fillDragging + removes the listeners + cancels any in-flight
       // edge-auto-scroll rAF (CR-04 / T-87-06-02 shared path).
       teardownFillDrag();
+      if (ev && ev.type === 'pointercancel') {
+        // Fix round 1: the drag painted the range over the cells it reached; nothing was filled, so
+        // put the range back on the source. Left painted, a Delete or Ctrl+X right after acted on
+        // cells nobody chose.
+        const moved = lastCell && sourceBox && (lastCell.r !== sourceBox.r1 || lastCell.c !== sourceBox.c1);
+        if (moved) {
+          if (preAnchor && preFocus) setRangeFocus$local(preFocus.rowIndex, preFocus.colIndex, preAnchor.rowIndex, preAnchor.colIndex);else setRangeFocus$local(sourceBox.r1, sourceBox.c1, sourceBox.r0, sourceBox.c0);
+        }
+        return;
+      }
       // A plain click on the fill handle (pointerdown+up with NO intervening drag) leaves lastCell
       // at the source box's own origin corner (r1,c1), so fillRange(sourceBox, corner) would
       // recommit the source range onto ITSELF — a no-op write that pollutes undo history and fires
@@ -8043,6 +8886,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (typeof document !== 'undefined') {
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
     }
   }
 
@@ -8071,7 +8915,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function teardownRangeDrag() {
     if (typeof document !== 'undefined') {
       if (rangeDragMove) document.removeEventListener('pointermove', rangeDragMove);
-      if (rangeDragUp) document.removeEventListener('pointerup', rangeDragUp);
+      if (rangeDragUp) {
+        document.removeEventListener('pointerup', rangeDragUp);
+        document.removeEventListener('pointercancel', rangeDragUp);
+      }
     }
     rangeDragMove = null;
     rangeDragUp = null;
@@ -8098,6 +8945,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // teardownRangeDrag is idempotent (no-op when nothing is attached) and does NOT touch
     // rangeDragMoved, which is reset per-gesture immediately below.
     teardownRangeDrag();
+    // B-04: a new drag starts a new range. The focusin that follows the press clears the old range
+    // too, but not when the press lands on the cell that already holds focus (no focusin fires).
+    clearRange();
     rangeDragging = true;
     rangeDragMoved = false;
     let lastCell = {
@@ -8113,8 +8963,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         setRangeFocus$local(cell.r, cell.c, anchorR, anchorC);
       }
     };
+    // `up` also ends the drag on a pointercancel (B-05: touch pans, a lost pointer).
     const up = () => {
-      // teardownRangeDrag clears rangeDragging + removes both listeners (the fill-drag CR-04 path).
+      // teardownRangeDrag clears rangeDragging + removes the listeners (the fill-drag CR-04 path).
       teardownRangeDrag();
     };
     // Track the live handlers so $onUnmount can remove them on a mid-drag unmount (CR-04).
@@ -8123,6 +8974,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (typeof document !== 'undefined') {
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
     }
   }
 
@@ -8194,8 +9046,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   }
 
   // runValidator: the sync per-column validator (req-5). Reads col.meta.validate; not a
-  // function → valid (true). Calls it (defensively wrapped — a thrown/non-true/non-string
-  // return coerces to a generic message so a misbehaving validator can never wedge the
+  // function → valid (true). Calls it (defensively wrapped — a thrown error or a return that is
+  // not true / nothing / a string coerces to a generic message so a misbehaving validator can never wedge the
   // keymap, Security V5 DoS). A string return is the error message (commit rejected, D-01).
   function runValidator(colId: any, value: any, row: any) {
     const m = editMetaOf(colId);
@@ -8207,14 +9059,19 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     } catch (err: any) {
       return labelsFor().invalidValue;
     }
-    if (r === true) return true;
+    // C-20: a validator that returns nothing (undefined / null) accepts, as the docs always said;
+    // a string rejects with that message; any other value (false, 0) rejects with the generic one.
+    if (r === true || r == null) return true;
     if (typeof r === 'string') return r;
     return labelsFor().invalidValue;
   }
 
   // setInvalid: record the current validation error (drives the aria-live region +
   // :aria-invalid wired in Task 3). Empty string clears it.
+  // editRejectedSession mirrors "this editor is showing a validation error" synchronously, for the
+  // host's click-away check (G-09: a rejected editor is refocused, not cancelled).
   function setInvalid(msg: any) {
+    editRejectedSession = msg ? editSession : -1;
     setInvalidMsg(msg != null ? msg : '');
   }
 
@@ -8246,10 +9103,12 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     return ids.filter((id: any) => known.has(id)).length;
   }
   function sourceIndexOfRow(visibleRowIndex: any) {
-    const rowList = rows() || [];
-    const row = rowList[visibleRowIndex];
+    return sourceIndexIn((rows() || [])[visibleRowIndex], currentData() || []);
+  }
+  // sourceIndexIn(row, data): the same lookup for a row object against a given data array (the
+  // write funnel resolves each row once against the data array it builds its write over).
+  function sourceIndexIn(row: any, data: any) {
     if (!row) return -1;
-    const data = currentData() || [];
     const idx = data.indexOf(row.original);
     if (idx >= 0) return idx;
     if (rowIsLazyPlaceholder(row)) return -1;
@@ -8430,6 +9289,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // A new edit session starts — reset the sync idempotency latch so THIS session's eventual
     // commit is not silently no-op'd by a PRIOR session's already-set latch.
     committedThisSession = false;
+    editSession = editSession + 1;
+    editOpenSession = editOpenSession + 1;
     // A pointerdown OUTSIDE the grid that happened BEFORE this editor opened (a toolbar button
     // that calls the editCell verb) is not a click-away from it. Left set, onEditorBlur would
     // consume it on the first null-relatedTarget blur of this editor — e.g. the blur Solid/Lit
@@ -8445,6 +9306,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     setEditingRow(rowIndex);
     setEditingCol(colIndex);
     setDraftValue(seed != null ? seed : cellValueAt(rowIndex, colIndex));
+    takeEditSnapshot('cell', rowIndex, colId);
     setActiveInControl(true);
     setEditVer(editVer() + 1);
     // Editor-owns-focus contract (quick 260711-i5m): THIS cell's column is the current
@@ -8458,17 +9320,316 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     focusEditorWhenReady(rowIndex, colIndex, seed == null);
   }
 
+  // ── Type-ahead while a type-to-edit editor opens ─────────────────────────────────────────
+  // beginEdit mounts the editor, but focus only moves into it on a later frame
+  // (focusEditorWhenReady). Keys a fast typist or a barcode scanner sends in between land on the
+  // grid cell. Without this they were lost: "99⏎" committed "9" or the old value, and on React the
+  // stale onGridKeyDown (it still sees editingRow -1) reopened the editor with a fresh seed.
+  // armTypeAhead starts the window right after a seeded beginEdit. typeAheadKey (first thing
+  // onGridKeyDown does after the IME check) appends printable keys to the draft in order, and keeps
+  // an Enter/Tab/Escape to replay on the editor once it holds focus, so it commits, advances or
+  // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
+  // and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
+  // custom #editor column opens with its stored value and no seed, as before.
+  // R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
+  // has been replayed, they go where they would have gone with no delay: after a Tab, into the
+  // editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
+  // other editor), to the grid, which handles them as it always does.
+  function armTypeAhead(seed: any) {
+    typeAhead = {
+      session: editSession,
+      text: String(seed),
+      terminal: null,
+      after: []
+    };
+    flushTypeAheadWhenReady();
+  }
+  function typeAheadKey(e: any) {
+    const ta = typeAhead;
+    if (!ta) return false;
+    if (ta.session !== editSession) {
+      typeAhead = null;
+      return false;
+    }
+    // A key from inside an editor is that editor's (focus already arrived there).
+    const t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false;
+    const key = e.key;
+    // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
+    // handler now, which on React is stale and would act on the editor that is still opening.
+    if (ta.terminal) {
+      e.preventDefault();
+      ta.after.push({
+        key: key,
+        shiftKey: !!e.shiftKey
+      });
+      return true;
+    }
+    if (key === 'Enter' || key === 'Tab' || key === 'Escape') {
+      e.preventDefault();
+      ta.terminal = {
+        key: key,
+        shiftKey: !!e.shiftKey
+      };
+      return true;
+    }
+    if (key === 'Backspace') {
+      e.preventDefault();
+      ta.text = ta.text.slice(0, -1);
+      setDraftValue(ta.text);
+      return true;
+    }
+    if (typeof key === 'string' && key.length === 1) {
+      e.preventDefault();
+      ta.text = ta.text + key;
+      setDraftValue(ta.text);
+      return true;
+    }
+    return false;
+  }
+  // Polls (after focusEditorWhenReady's own poll, in the same frame) until focus sits in the open
+  // editor, built-in or drop-in, then ends the window and replays the closing key there. Gives up
+  // with the editor gone (session changed) or after 60 frames.
+  function flushTypeAheadWhenReady() {
+    let attempts = 0;
+    const tick = () => {
+      const ta = typeAhead;
+      if (!ta) return;
+      if (ta.session !== editSession) {
+        typeAhead = null;
+        return;
+      }
+      let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
+      while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
+      if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
+        typeAhead = null;
+        replayTerminal(ae, ta);
+        return;
+      }
+      attempts = attempts + 1;
+      if (attempts >= 60) {
+        // R3: the editor never took focus. Release the window and apply the closing key to the
+        // edit anyway, on the editor element itself (its own keydown handler commits, advances or
+        // cancels, and reads fresh state on every target).
+        typeAhead = null;
+        const ed = gridRoot && gridRoot.querySelector ? gridRoot.querySelector('[data-editing-cell]') : null;
+        if (ed) replayTerminal(ed, ta);
+        return;
+      }
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
+  }
+  function typeAheadFrame(fn: any) {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fn);else setTimeout(fn, 16);
+  }
+  function keydownOn(el: any, k: any) {
+    el.dispatchEvent(new KeyboardEvent('keydown', {
+      key: k.key,
+      shiftKey: k.shiftKey,
+      bubbles: true,
+      cancelable: true,
+      composed: true
+    }));
+  }
+  // Replay the window's closing key on the editor, then hand on the keys queued after it (R2).
+  function replayTerminal(editorEl: any, ta: any) {
+    if (!ta.terminal) return;
+    const session = editSession;
+    keydownOn(editorEl, ta.terminal);
+    if (ta.after && ta.after.length) replayQueuedKeys(ta.after, session);
+  }
+  function deepActiveElement() {
+    let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
+    while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
+    return ae;
+  }
+  // R2: wait (bounded) until the replayed closing key has taken effect, then deliver the queued
+  // keys: into the editor a Tab opened (a new session holding focus), or to the grid cell focus
+  // returned to once no editor is open. Everything read here is the DOM or a top-level `let`, so it
+  // is fresh on React too; the keys reach handlers that the re-render has bound.
+  function replayQueuedKeys(keys: any, fromSession: any) {
+    let attempts = 0;
+    const tick = () => {
+      if (!gridRoot) return;
+      const ae = deepActiveElement();
+      const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'));
+      if (inEditor && editSession !== fromSession) {
+        typeIntoEditor(ae, keys);
+        return;
+      }
+      const editorOpen = !!(gridRoot.querySelector && gridRoot.querySelector('[data-editing-cell]'));
+      if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+        for (let i = 0; i < keys.length; i++) {
+          const target = deepActiveElement() || ae;
+          keydownOn(target, keys[i]);
+        }
+        return;
+      }
+      attempts = attempts + 1;
+      if (attempts >= 60) return;
+      typeAheadFrame(tick);
+    };
+    typeAheadFrame(tick);
+  }
+  // Type queued keys into an editor that just opened with its stored value selected: printable keys
+  // replace it (as typing over the selection does), Backspace deletes, and the next closing key is
+  // replayed one frame later, once the typed draft has rendered, with any keys after it queued again.
+  function typeIntoEditor(el: any, keys: any) {
+    let text = '';
+    let typed = false;
+    let i = 0;
+    for (; i < keys.length; i++) {
+      const k = keys[i].key;
+      if (k === 'Enter' || k === 'Tab' || k === 'Escape') break;
+      if (k === 'Backspace') {
+        text = text.slice(0, -1);
+        typed = true;
+      } else if (typeof k === 'string' && k.length === 1) {
+        text = text + k;
+        typed = true;
+      }
+    }
+    // Only a text-like control takes typed keys (the number editor is a text input). Any other input
+    // (a built-in date editor, say) would sanitise the text to '' and the closing key would commit
+    // that over the stored value, so its queued printable keys are dropped; the closing key still
+    // applies.
+    const TEXT_LIKE = ['text', 'search', 'tel', 'url', 'email', 'password'];
+    const textual = el.tagName === 'INPUT' && TEXT_LIKE.indexOf(String(el.type || 'text').toLowerCase()) >= 0 || el.tagName === 'TEXTAREA';
+    if (typed && textual) {
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (desc && desc.set) desc.set.call(el, text);else el.value = text;
+      el.dispatchEvent(new Event('input', {
+        bubbles: true,
+        composed: true
+      }));
+    }
+    if (i >= keys.length) return;
+    const closing = keys[i];
+    const rest = keys.slice(i + 1);
+    typeAheadFrame(() => {
+      if (!el.isConnected) return;
+      replayTerminal(el, {
+        terminal: closing,
+        after: rest
+      });
+    });
+  }
+
+  // focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
+  // it is made programmatically focusable (tabindex="-1") for that moment only — the attribute is
+  // removed again when focus leaves it.
+  function focusCellItself(el: any) {
+    if (!el || !el.focus) return;
+    if (!el.hasAttribute || el.hasAttribute('tabindex') || !el.setAttribute || !el.addEventListener) {
+      el.focus();
+      return;
+    }
+    el.setAttribute('tabindex', '-1');
+    const drop = () => {
+      el.removeEventListener('blur', drop);
+      el.removeAttribute('tabindex');
+    };
+    el.addEventListener('blur', drop);
+    el.focus();
+  }
+  // focusCellEl(el): focus a body cell. A grid-mode cell carries a roving tabindex and takes focus
+  // itself; a table-mode cell passes focus to its first focusable control, else to itself
+  // (focusCellItself).
+  function focusCellEl(el: any) {
+    if (!el || !el.focus) return;
+    if (el.hasAttribute && el.hasAttribute('tabindex')) {
+      el.focus();
+      return;
+    }
+    const inner = focusables(el)[0];
+    if (inner && inner.focus) {
+      inner.focus();
+      return;
+    }
+    focusCellItself(el);
+  }
+
   // Return focus to a body cell AFTER the editor unmounts (commit/cancel). The display↔
   // editor re-render must commit before the <td> is focusable with its roving tabindex —
   // on React/Solid/Lit that commit is async, so a synchronous focusActiveCell can run while
   // the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
   // the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
   // on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
-  function focusCellWhenReady(row: any, col: any) {
+  // onlyIfLost: a custom #editor's own commit()/cancel() after a press outside the grid (its
+  // body-portaled popup). Focus goes back to the cell only once it is LOST — on <body>, null, or a
+  // node that is no longer connected (the popup that held it was removed). While a live element
+  // outside the grid holds it (a real click-away to a search box, or the popup still closing),
+  // the poll waits; if that element keeps focus for the whole window, it is left there.
+  function focusLostToPage() {
+    if (typeof document === 'undefined') return false;
+    const dae = document.activeElement;
+    return !dae || dae === document.body || dae.isConnected === false;
+  }
+  // stopFocusWatch(): end the focus-return watch, if one is armed (timer + listeners), and make any
+  // poll still in flight for it stand down.
+  function stopFocusWatch() {
+    focusWatchGen = focusWatchGen + 1;
+    if (focusWatchStop) {
+      const stop = focusWatchStop;
+      focusWatchStop = null;
+      stop();
+    }
+  }
+  // With onlyIfLost, while a live element OUTSIDE the grid holds focus once the cell is ready, the
+  // poll turns into a watch on that element (a popup whose close animation outlasts the 30 frames):
+  // a one-shot focusout listener plus a light timer, for at most FOCUS_WATCH_MS. When the element
+  // blurs or is disconnected, the same rule applies once: focus lost to the page → the cell; any
+  // other live element → left alone. The watch ends on a key or pointer press outside that element,
+  // on a new edit session, on the next focus return and on unmount.
+  const FOCUS_WATCH_MS = 5000;
+  function focusCellWhenReady(row: any, col: any, onlyIfLost = false) {
     if (!gridRoot) return;
+    stopFocusWatch();
+    const myGen = focusWatchGen;
     let attempts = 0;
+    let holder: any = null;
+    let deadline = 0;
+    const armWatch = (el: any) => {
+      holder = el;
+      deadline = Date.now() + FOCUS_WATCH_MS;
+      const recheck = () => {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
+      };
+      const pressedElsewhere = (ev: any) => {
+        const path = ev && typeof ev.composedPath === 'function' ? ev.composedPath() : null;
+        const inside = path ? path.indexOf(holder) !== -1 : !!(ev && ev.target && holder.contains && holder.contains(ev.target));
+        if (!inside) stopFocusWatch();
+      };
+      const timer = setInterval(tryFocus, 50);
+      holder.addEventListener('focusout', recheck);
+      document.addEventListener('pointerdown', pressedElsewhere, true);
+      document.addEventListener('keydown', pressedElsewhere, true);
+      focusWatchStop = () => {
+        clearInterval(timer);
+        if (holder) holder.removeEventListener('focusout', recheck);
+        document.removeEventListener('pointerdown', pressedElsewhere, true);
+        document.removeEventListener('keydown', pressedElsewhere, true);
+      };
+    };
+    // A new editor opened after this poll was armed (Escape, then F2 or a type-to-edit on the same
+    // cell before the cell came back): that editor owns focus, so stand down. Without this the poll
+    // moved focus from the new editor to its cell, and the click-away check cancelled the new edit.
+    const myOpenSession = editOpenSession;
     const tryFocus = () => {
-      const el = resolveCellEl(String(row), col);
+      // Only an onlyIfLost poll is tied to the watch generation; a plain focus return keeps running
+      // as before even if a later call starts.
+      if (onlyIfLost === true && focusWatchGen !== myGen) return;
+      if (editOpenSession !== myOpenSession) {
+        if (holder != null) stopFocusWatch();
+        return;
+      }
+      let el = resolveCellEl(String(row), col);
+      // A table-mode cell (no tabindex) still holding the closing editor is mid-swap: its first
+      // focusable is that editor, about to unmount. Wait for the display branch.
+      if (el && el.hasAttribute && !el.hasAttribute('tabindex') && el.querySelector && el.querySelector('[data-editing-cell]')) el = null;
       if (el) {
         // B-05 / F-07: do NOT stomp focus a later interaction has already placed on a DIFFERENT
         // grid cell. This poll runs up to 30 frames after commit/cancel, so without this guard a
@@ -8481,11 +9642,31 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         // theft; this is its missing twin. Compare the OWNING CELL (not node identity) so a
         // node-replacing re-render on Solid still resolves a genuinely dropped focus as recoverable.
         const ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
-        if (ae && ae !== el && gridRoot.contains && gridRoot.contains(ae) && ae.closest) {
+        const aeInGrid = !!(ae && gridRoot.contains && gridRoot.contains(ae));
+        if (ae && ae !== el && aeInGrid && ae.closest) {
           const aeCell = ae.closest('[data-grid-cell]');
-          if (aeCell && aeCell !== el) return;
+          if (aeCell && aeCell !== el) {
+            if (onlyIfLost === true) stopFocusWatch();
+            return;
+          }
         }
-        el.focus();
+        if (onlyIfLost !== true || aeInGrid || focusLostToPage()) {
+          if (onlyIfLost === true) stopFocusWatch();
+          focusCellEl(el);
+          return;
+        }
+        // A live element outside the grid holds focus. Watch it (once) until it lets go.
+        const dae = typeof document !== 'undefined' ? document.activeElement : null;
+        if (holder == null) {
+          if (dae) armWatch(dae);
+          return;
+        }
+        // It let go to another live element outside the grid (a real click-away): leave focus there.
+        if (dae !== holder) {
+          stopFocusWatch();
+          return;
+        }
+        if (Date.now() > deadline) stopFocusWatch();
         return;
       }
       attempts = attempts + 1;
@@ -8499,6 +9680,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // draft + invalid state and returns to navigation mode. Does NOT move focus (callers
   // decide where focus lands — commit/cancel return it to the owning cell).
   function endEdit() {
+    editSession = editSession + 1;
+    editSnapshot = null;
     setEditingRow(-1);
     setEditingCol(-1);
     setDraftValue(null);
@@ -8512,6 +9695,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // index + the per-cell drafts + invalid state and returns to navigation mode. Does NOT
   // move focus (callers return it to the active cell). Mirrors endEdit for the row mode.
   function endRowEdit() {
+    editSession = editSession + 1;
+    editSnapshot = null;
     setEditingRowIndex(null);
     setRowDraft({});
     rowDraftSync = {};
@@ -8550,9 +9735,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // the built-in control — paste, Cut, Delete/Backspace over a range, a fill-drag — arrives
     // here with a plain TSV STRING, so a `checkbox` column took `''` from a Delete and the
     // literal text `'true'` from a paste, straight into a field the consumer declared boolean.
-    // `select` is deliberately NOT coerced: its model type IS the option string, so a string is
-    // already correct there, and an out-of-range option is a validation question (C-03's class),
-    // not a type one.
+    // `select`: a value matching an option (by value, else by its string — a paste, the DOM's
+    // read-back) becomes that option's OWN value, so a numeric option stays a number (C-11). An
+    // out-of-range value passes through: that is a validation question, not a type one.
     //
     // Recognised spellings both ways; ANYTHING else — including '' and unrecognised text —
     // becomes `false`. That is lossy by construction and deterministic by design: the
@@ -8564,13 +9749,103 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       if (typeof raw === 'number') return raw !== 0;
       return /^\s*(true|1|yes|y|on)\s*$/i.test(String(raw));
     }
+    if (kind === 'select') {
+      const m = matchOption(editorOptionsOf(colId), raw);
+      return m ? m.value : raw;
+    }
     if (kind !== 'number') return raw;
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isNaN(raw) ? null : raw;
-    const s = String(raw).trim();
-    if (s === '') return null;
-    const n = Number(s);
-    return Number.isNaN(n) ? null : n;
+    // X-7/C-03: one parser for every text that reaches a number column (the editor's text draft,
+    // a paste, a fill). Every caller checks numberDraftRejected first: an editor commit cancels and
+    // a paste or fill skips the cell (writeCellTargets), so the null below is only a fallback.
+    const parsed = parseNumberDraft(String(raw));
+    return parsed.ok ? parsed.value : null;
+  }
+
+  // X-7, X-8, C-03, C-10: a number editor holds its draft as TEXT (a number input reads back '' for
+  // the partial input on the way to a number, so '-5' committed 5 and '-' + Enter cleared the cell).
+  // True when an editor's text draft for a number column is not a number ('-', '.', '1e', 'abc'):
+  // the edit is cancelled — no write, no cell-edit-commit — rather than clearing the cell.
+  function numberDraftRejected(colId: any, raw: any) {
+    return typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok;
+  }
+
+  // A paste or fill SOURCE value for a number column. A fill carries the source cell's raw value
+  // (B-03), so besides text it can be a boolean, a Date or an object. A finite number passes (NaN and
+  // ±Infinity are rejected), null and ''
+  // are a clear (null); text must parse as a number; anything else is rejected — the cell keeps its
+  // value and counts as invalid. Before, coercion turned a boolean or object into null and wiped it.
+  function numberSourceRejected(colId: any, raw: any) {
+    return editorTypeOf(colId) === 'number' && numberSourceInvalid(raw);
+  }
+
+  // G-14 / C-13: remember what an edit was opened on. kind 'cell' carries the column id too (C-13:
+  // a column hidden, moved or pinned under an open editor shifts the index it is addressed by, and
+  // the commit then wrote the draft into whichever column now sat there).
+  function takeEditSnapshot(kind: any, rowIndex: any, colId: any) {
+    const data = currentData() || [];
+    const srcIndex = sourceIndexOfRow(rowIndex);
+    editSnapshot = {
+      kind,
+      colId,
+      srcIndex,
+      record: srcIndex >= 0 ? data[srcIndex] : null,
+      length: data.length
+    };
+  }
+  // Re-read the snapshot's record and length from data the table itself just wrote (see the call
+  // in refreshRowModel). The source index stays: our writes replace records in place.
+  function refreshEditSnapshot(data: any) {
+    if (!editSnapshot) return;
+    const list = data || [];
+    editSnapshot = {
+      kind: editSnapshot.kind,
+      colId: editSnapshot.colId,
+      srcIndex: editSnapshot.srcIndex,
+      record: editSnapshot.srcIndex >= 0 ? list[editSnapshot.srcIndex] : null,
+      length: list.length
+    };
+  }
+  // True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
+  function swapInvalidatesEdit(data: any) {
+    if (!editSnapshot) return false;
+    const list = data || [];
+    if (list.length !== editSnapshot.length) return true;
+    if (editSnapshot.srcIndex < 0) return true;
+    return !shallowEqualRecord(list[editSnapshot.srcIndex], editSnapshot.record);
+  }
+  // Close the open edit without writing (latched, so its unmount blur cannot commit the draft).
+  function cancelEditForSwap() {
+    const kind = editSnapshot ? editSnapshot.kind : null;
+    committedThisSession = true;
+    if (kind === 'row') cancelRow();else cancelEdit();
+  }
+
+  // sameAsStored(colId, value, stored): is a commit of `value` no change? A5 / C-08: a custom
+  // #editor (a drop-in) is handed a stored `undefined` through a `value` prop that defaults to null
+  // on some targets, so its untouched commit sends back null — for a custom editor, null over
+  // undefined is no change (no write, no event), not a rewrite of the field.
+  function sameAsStored(colId: any, value: any, stored: any) {
+    return Object.is(value, stored) || value === null && stored === undefined && editorTypeOf(colId) === 'custom';
+  }
+
+  // editorCommitValue(colId, raw, oldValue): the value a built-in editor commits.
+  // C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
+  // is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
+  // G-12: a select whose draft is not among its options shows the first option, and commits it.
+  // keepUntouched: an untouched field keeps its stored value even for a select. OD-1: the first
+  // option is written over an untouched value only on an explicit Enter (single-cell: commitEdit's
+  // explicitEnter; row edit: stageShownSelectOption stages it as a draft first), so every other
+  // commit passes keepUntouched.
+  function editorCommitValue(colId: any, raw: any, oldValue: any, keepUntouched = false) {
+    const isSelect = editorTypeOf(colId) === 'select';
+    if (Object.is(raw, oldValue)) {
+      if (!isSelect || keepUntouched === true) return oldValue;
+      const opts = editorOptionsOf(colId);
+      return opts.length === 0 || matchOption(opts, oldValue) ? oldValue : selectCommitValue(opts, oldValue);
+    }
+    return coerceCellValue(colId, isSelect ? selectCommitValue(editorOptionsOf(colId), raw) : raw);
   }
 
   // commitEdit: validate the draft (req-5); on success replace one row in a fresh array,
@@ -8583,7 +9858,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // validation failure kept the editor OPEN (D-01). Callers MUST use this return value, not
   // a synchronous re-read of $data.editingRow — React's endEdit setState is async, so an
   // immediate re-read of editingRow still shows the OLD value (the ROZ138 stale-read class).
-  function commitEdit(overrideValue = undefined, skipFocusReturn = false) {
+  function commitEdit(overrideValue: any = undefined, skipFocusReturn: boolean | 'ifLost' = false, explicitEnter = false) {
     if (editingRow() < 0) return false;
     // Sync idempotency latch (drop-in double cell-edit-commit fix): a second commitEdit call
     // within the SAME edit session — the deferred drop-in's unmount-blur re-entry, which on
@@ -8595,6 +9870,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       endEdit();
       return false;
     }
+    // C-13: the column under the editor is no longer the one it was opened on — never write the
+    // draft into another field. Close it as a cancel.
+    if (editSnapshot && editSnapshot.kind === 'cell' && editSnapshot.colId != null && colId !== editSnapshot.colId) {
+      committedThisSession = true;
+      cancelEdit(skipFocusReturn);
+      return true;
+    }
     const field = editingColumnField();
     const oldValue = editingCellValue();
     const rowOriginal = editingRowOriginal();
@@ -8602,8 +9884,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // B3: coerce by the column's editor type BEFORE validation + write so the validator
     // and the model both see the typed value (number/null), not the raw draft string.
     const rawValue = overrideValue !== undefined ? overrideValue : draftValue();
-    const newValue = coerceCellValue(colId, rawValue);
-    const err = runValidator(colId, newValue, rowOriginal);
+    // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
+    // no write, no event, editor closed), and the validator is not asked about text it never sees.
+    const rejected = numberDraftRejected(colId, rawValue);
+    // OD-1: only an explicit Enter writes the first option over an untouched select whose value is
+    // not among its options; any other commit (Tab, blur, click-away, commitEditing()) keeps it.
+    const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue, explicitEnter !== true);
+    const err = rejected ? true : runValidator(colId, newValue, rowOriginal);
     if (err !== true) {
       // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
       // $data.editingRow/editingCol are STABLE here (set by a prior beginEdit call, not this
@@ -8618,7 +9905,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // recordSnapshot UNCONDITIONALLY clears the redo stack and mints a fresh row identity, so an
     // unconditional write on a no-op would destroy redo + spuriously re-render + emit a no-op
     // cell-edit-commit. Compute `changed` and gate the write/emit on it; ALWAYS close the editor.
-    const changed = !Object.is(newValue, oldValue);
+    const changed = !sameAsStored(colId, newValue, oldValue);
     // Snapshot the EDITING cell to return focus to BEFORE endEdit clears editing state.
     const focusRow = editingRow();
     const focusCol = editingCol();
@@ -8662,14 +9949,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       if (skipFocusReturn !== true) pendingEditFollow = {
         rowOriginal,
         rowId,
-        col: focusCol
+        col: focusCol,
+        onlyIfLost: skipFocusReturn === 'ifLost'
       };
     } else if (skipFocusReturn !== true) {
       // #5 no-op path: nothing was written, so refreshRowModel never runs and would never consume
       // a pendingEditFollow — focus would drop to <body>. Return focus DIRECTLY. The row does NOT
       // relocate (no write), so the B23 relocation hazard that forces the pendingEditFollow path on
       // a real commit does not apply here: the fixed (focusRow, focusCol) is correct and safe.
-      focusCellWhenReady(focusRow, focusCol);
+      focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost');
     }
     return true;
   }
@@ -8688,7 +9976,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       endEdit();
       return false;
     }
-    const rawValue = overrideValue !== undefined ? overrideValue : draftValue();
+    const typed = overrideValue !== undefined ? overrideValue : draftValue();
+    // G-12 / C-11: a select commits the option it shows, as that option's own value.
+    const rawValue = editorTypeOf(colId) === 'select' ? selectCommitValue(editorOptionsOf(colId), typed) : typed;
+    if (numberDraftRejected(colId, rawValue)) {
+      cancelEdit();
+      return true;
+    }
     const err = runValidator(colId, coerceCellValue(colId, rawValue), editingRowOriginal());
     if (err !== true) {
       setInvalid(err);
@@ -8803,7 +10097,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   // cancelEdit: discard the draft (D-05 — revert to the pre-edit value, no model write) and
   // return focus to the owning cell.
-  function cancelEdit() {
+  // skipFocusReturn: the host's click-away check (scheduleEditorCheck) cancels an editor the user
+  // already clicked away from — focus belongs to the click destination, not the cancelled cell.
+  // 'ifLost' (commitEdit too): return focus only if it ends up lost to the page (focusCellWhenReady).
+  function cancelEdit(skipFocusReturn: boolean | 'ifLost' = false) {
     if (editingRow() < 0) return;
     // CR-01: capture from the EDITING pair (authoritative), NOT the active-cell indices — a
     // Tab-advance writes activeRow/activeColIndex to the NEXT cell BEFORE opening its editor, so
@@ -8814,7 +10111,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     editTransition = true;
     endEdit();
     editTransition = false;
-    focusCellWhenReady(focusRow, focusCol);
+    if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost');
   }
 
   // The editable [columnId, field] pairs for a body row at the given visible-model index,
@@ -8910,6 +10207,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (editable.length === 0) return;
     // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
     committedThisSession = false;
+    editSession = editSession + 1;
+    editOpenSession = editOpenSession + 1;
+    // A pointerdown outside the grid BEFORE this row edit opened (the toolbar button that called
+    // editRow) is not a click-away from it — see the same reset in beginEdit (C-12).
+    outsidePointerDown = false;
     // Clear any single-cell editor first (mutual exclusivity).
     setEditingRow(-1);
     setEditingCol(-1);
@@ -8922,10 +10224,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const orig = r ? r.original : null;
     for (let i = 0; i < editable.length; i++) {
       const ec = editable[i];
-      draft[ec.colId] = orig ? orig[ec.field] : null;
+      draft[ec.colId] = orig ? getDeep(orig, ec.field) : null;
     }
     setRowDraft(draft);
     rowDraftSync = draft;
+    takeEditSnapshot('row', rowIndex, null);
     setEditingRowIndex(rowIndex);
     setActiveInControl(true);
     setEditVer(editVer() + 1);
@@ -8966,7 +10269,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // see the typed value, identical to the single-cell funnel.
     for (let i = 0; i < editable.length; i++) {
       const ec = editable[i];
-      const err = runValidator(ec.colId, coerceCellValue(ec.colId, draft[ec.colId]), rowOriginal);
+      // X-7/C-03: a number draft that is not a number keeps the field's value (see below).
+      if (numberDraftRejected(ec.colId, draft[ec.colId])) continue;
+      const err = runValidator(ec.colId, editorCommitValue(ec.colId, draft[ec.colId], rowOriginal ? getDeep(rowOriginal, ec.field) : null, true), rowOriginal);
       if (err !== true) {
         setInvalid(err);
         // Editor-owns-focus contract (quick 260711-i5m): the OFFENDING column becomes the new
@@ -8994,8 +10299,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       const ec = editable[i];
       // B3 (Rule 1): commit the TYPE-COERCED value (number editor → Number/null), not the raw draft
       // string — matches the single-cell commitEdit funnel so a row column never holds a stray string.
-      const newValue = coerceCellValue(ec.colId, draft[ec.colId]);
-      const oldValue = rowOriginal ? rowOriginal[ec.field] : null;
+      const oldValue = rowOriginal ? getDeep(rowOriginal, ec.field) : null;
+      // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
+      // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
+      // and a select commits the option it shows as that option's own value.
+      const committed = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true);
+      // A5: a drop-in's untouched null over a stored undefined is no change (sameAsStored).
+      const newValue = sameAsStored(ec.colId, committed, oldValue) ? oldValue : committed;
       fieldValues[ec.field] = newValue;
       if (oldValue !== newValue) changes.push({
         columnId: ec.colId,
@@ -9066,6 +10376,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     focusCellWhenReady(focusRow, focusCol);
   }
 
+  // C-09: a row an editor can never open on — a group header, a lazy placeholder, a getSubRows child
+  // (beginEdit declines all three). Tab skips over them instead of landing on one, which opened
+  // nothing and dropped focus to <body>.
+  function rowTakesNoEditor(rowIndex: any) {
+    return rowIndexIsGrouped(rowIndex) || rowIsLazyPlaceholder((rows() || [])[rowIndex]) || rowIndexIsUnlocatable(rowIndex);
+  }
+
   // Compute the next editable cell for Tab-advance (req-3, RESEARCH Open-Q3 deterministic
   // rule): skip non-editable columns within the row; wrap to the NEXT row's first editable
   // cell at the row's end; stop (return null) at grid end. Pure index math over the visible
@@ -9078,7 +10395,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     let c = fromCol + 1;
     while (r < rowCount) {
       const row = rowList[r];
-      const cells = row ? visibleCellsFor(row) : [];
+      const cells = row && !rowTakesNoEditor(r) ? visibleCellsFor(row) : [];
       while (c < cells.length) {
         const cell = cells[c];
         const cid = cell && cell.column ? cell.column.id : null;
@@ -9106,7 +10423,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     let c = fromCol - 1;
     while (r >= 0) {
       const row = rowList[r];
-      const cells = row ? visibleCellsFor(row) : [];
+      const cells = row && !rowTakesNoEditor(r) ? visibleCellsFor(row) : [];
       while (c >= 0) {
         const cell = cells[c];
         const cid = cell && cell.column ? cell.column.id : null;
@@ -9139,13 +10456,18 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // { rowOriginal, rowId, col } or null. A top-level `let` (React hoists to useRef → persists).
   let pendingEditFollow: any = null;
 
-  // 1.0 surface freeze §1: an editCell/editRow request for a row on ANOTHER page, parked while the
-  // page switch lands. Set by openEditorAtAbs (editorBindings.rzts), consumed ONCE by
-  // consumePendingEditOpen from the rowModelVer watch (fresh page slice on every target). Cleared
-  // ONLY by a user/consumer intent (a newer editCell/editRow, focusCell, clearActiveCell, a grid
-  // keydown or mousedown) — never by an internal focus re-seat during the page switch. Shape:
-  // { page, row, col, wholeRow } or null. A top-level `let` (React hoists to useRef).
-  let pendingEditOpen: any = null;
+  // 1.0 surface freeze §1 + G-01: a focusCell / editCell / editRow request for a row on ANOTHER
+  // page, parked while the page switch lands. Set by openEditorAtAbs (editorBindings.rzts) and, under
+  // `manual`, by focusCell; consumed ONCE by consumePendingAbsTarget from the rowModelVer watch
+  // (fresh page slice on every target). Under `manual` it lands only on the next fed-`data`
+  // identity change while pageIndex is the target page (the server's rows have arrived); fed data
+  // for another page drops it. Cleared ONLY by a user/consumer intent (clearPendingAbsTarget: a
+  // newer focus/edit verb, clearActiveCell, cancelEditing, a grid keydown or mousedown, a pager page
+  // change) — never by an internal focus re-seat during the page switch. Shape:
+  // { absRow, col, action: 'focus' | 'editCell' | 'editRow' } or null. pendingAbsFed is the fed
+  // `data` reference when it was parked. Top-level `let`s (React hoists to useRef).
+  let pendingAbsTarget: any = null;
+  let pendingAbsFed: any = null;
 
   // Sync idempotency latch for a cell commit (drop-in double cell-edit-commit fix, 260705):
   // commitEdit's `$data.editingRow < 0` re-entry guard is ASYNC-STALE on React — a deferred
@@ -9185,6 +10507,46 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // setTimeout(0), so an editor that does not commit during the keypress falls back to one cell.
   let rangeCommitIntent = false;
 
+  // ── Host ↔ editor channel (C-02, G-09, G-10, G-13; spec "Calls" §1) ───────────────────────
+  // editSession: bumped whenever an editor opens or closes (beginEdit / beginRowEdit / endEdit /
+  // endRowEdit), so a check scheduled while one editor was open can tell, a frame later, whether
+  // that SAME editor is still open. editRejectedSession: the session whose commit a validator last
+  // rejected and is still showing that error (setInvalid keeps it in step). editorCheckSession: the
+  // session that already has a check queued (one per session).
+  // Top-level `let`s — read and written synchronously, so they are fresh on React too, where an
+  // rAF callback's `$data` reads are those of the render that scheduled it.
+  let editSession = 0;
+  // editOpenSession: bumped only when an editor OPENS (beginEdit / beginRowEdit). A focus-return poll
+  // armed when an editor closed stands down once it changes: the new editor owns focus. (editSession
+  // cannot serve: a redundant close on React bumps it too, and the poll must still run then.)
+  let editOpenSession = 0;
+
+  // The focus-return watch armed by focusCellWhenReady(…, onlyIfLost) while a live element outside
+  // the grid (a custom editor's own popup, say) holds focus: its cleanup function, or null. Plain
+  // top-level lets (React hoists them to refs) so a later call, a new edit session or the unmount
+  // can stop it.
+  let focusWatchStop: any = null;
+  let focusWatchGen = 0;
+  let editRejectedSession = -1;
+  let editorCheckSession = -1;
+  // OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
+  // A single-cell custom #editor is cancelled by the click-away check only then.
+  let cellPressSession = -1;
+  // The edit session commitEditing() flushed. The verb is not a user press or focus move, so OD-2
+  // does not keep the editor open: the click-away check cancels a custom #editor that did not
+  // commit, and returns focus to its cell (the main behaviour).
+  let verbFlushSession = -1;
+  // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
+  // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
+  let editSnapshot: any = null;
+  // Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal, after }.
+  // The first printable key opens the editor, but focus only reaches it a frame or more later;
+  // keys landing on the grid cell meanwhile are appended to `text` (the draft), and an
+  // Enter/Tab/Escape among them is kept as `terminal` and replayed on the editor once it holds
+  // focus (armTypeAhead / typeAheadKey / flushTypeAheadWhenReady, editCellLifecycle.rzts).
+  // Null when no editor is opening. A top-level `let`, so it is fresh on React too.
+  let typeAhead: any = null;
+
   // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
   // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
   // (editingRowIndex != null) each editable cell owns its OWN draft keyed by columnId in
@@ -9195,6 +10557,165 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   function inRowEdit() {
     return editingRowIndex() != null;
   }
+
+  // ── Host ↔ editor channel (C-02, G-02, G-06, G-09, G-10, G-11, G-13; spec "Calls" §1) ─────────
+  // A private channel between the host and the editors in the #editor slot. The shipped drop-ins
+  // commit on blur, so the host's lever is focus: on a click-away and on commitEditing() it blurs
+  // the focused element inside the open editor cell. One frame later, if that same editor is still
+  // open, nothing committed it — a consumer-written #editor that does not commit on blur — and the
+  // host cancels it (the typed text is discarded, the keymap works again). A full-row edit commits
+  // the row instead, as a click-away from a built-in row editor does. An editor showing a
+  // validation error (G-09) is not cancelled: focus goes back into it.
+
+  // IME guard (C-17 / B-09c): a keydown that is part of a composition (the Enter that confirms a
+  // candidate, an arrow that moves through candidates) belongs to the IME, not to the grid.
+  // React hands handlers its synthetic event, which has no isComposing: read the native one.
+  function isComposingKey(e: any) {
+    return !!e && (e.isComposing === true || !!e.nativeEvent && e.nativeEvent.isComposing === true || e.keyCode === 229);
+  }
+
+  // The grid cell `el` sits in, when that cell belongs to THIS table and is part of the open editor
+  // (the single editing cell, or an editable cell of the row in full-row edit). Null otherwise.
+  function openEditorCellOf(el: any) {
+    if (!gridRoot || !el || !el.closest) return null;
+    const cell = el.closest('[data-grid-cell]');
+    if (!cell || !gridRoot.contains(cell) || cell.closest('.rozie-data-table') !== gridRoot) return null;
+    const rowAttr = cell.getAttribute('data-row');
+    const colAttr = cell.getAttribute('data-col-index');
+    if (rowAttr == null || colAttr == null || rowAttr === '__header') return null;
+    const row = parseInt(rowAttr, 10);
+    const col = parseInt(colAttr, 10);
+    if (!Number.isFinite(row) || !Number.isFinite(col)) return null;
+    return isEditing(row, col) ? cell : null;
+  }
+
+  // Did this pointer event land inside the open editor? Walks the composed path, so on Lit a click
+  // inside a drop-in's own shadow root still resolves to the cell that holds it (G-06, G-11).
+  function eventInOpenEditor(e: any) {
+    if (!e || !gridRoot) return false;
+    if (editingRow() < 0 && editingRowIndex() == null) return false;
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : null;
+    if (path && path.length) {
+      for (let i = 0; i < path.length; i++) {
+        const n = path[i];
+        if (n === gridRoot) return false;
+        if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) {
+          if (n.closest && n.closest('.rozie-data-table') !== gridRoot) continue;
+          return !!openEditorCellOf(n);
+        }
+      }
+      return false;
+    }
+    return !!openEditorCellOf(e.target);
+  }
+
+  // OD-2: does a pointer event land on a cell of THIS grid (not a nested table's)?
+  function eventOnGridCell(e: any) {
+    if (!e || !gridRoot) return false;
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : null;
+    const nodes = path && path.length ? path : [];
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n === gridRoot) return false;
+      if (n && n.hasAttribute && n.hasAttribute('data-grid-cell')) return !n.closest || n.closest('.rozie-data-table') === gridRoot;
+    }
+    const t = e.target;
+    const cell = t && t.closest ? t.closest('[data-grid-cell]') : null;
+    return !!cell && cell.closest('.rozie-data-table') === gridRoot;
+  }
+
+  // The focused element inside the open editor (through open shadow roots), or null.
+  function focusedInOpenEditor() {
+    const root = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode() : null;
+    const ae = root && root.activeElement ? root.activeElement : null;
+    if (!ae || !openEditorCellOf(ae)) return null;
+    let deep = ae;
+    while (deep && deep.shadowRoot && deep.shadowRoot.activeElement) deep = deep.shadowRoot.activeElement;
+    return deep;
+  }
+
+  // Full-row edit: is focus on any cell of the editing row (a non-editable cell included)?
+  function focusInEditingRow() {
+    if (!inRowEdit() || !gridRoot) return false;
+    const root = gridRoot.getRootNode ? gridRoot.getRootNode() : null;
+    const ae = root && root.activeElement ? root.activeElement : null;
+    const cell = ae && ae.closest ? ae.closest('[data-grid-cell]') : null;
+    return !!cell && gridRoot.contains(cell) && cell.getAttribute('data-row') === String(editingRowIndex());
+  }
+
+  // G-09: give a rejected editor its focus back — the first focusable inside the editor cell,
+  // through a drop-in's own shadow root.
+  function refocusOpenEditor() {
+    const cell = resolveEditFocusCellEl(editingRow(), editingCol());
+    const el = firstFocusableDeep(cell);
+    if (el && el.focus) el.focus();
+  }
+
+  // One frame after a click-away / flush: still the same editor session → nothing committed it.
+  function scheduleEditorCheck() {
+    const session = editSession;
+    if (editorCheckSession === session) return;
+    editorCheckSession = session;
+    const check = () => {
+      if (editorCheckSession === session) editorCheckSession = -1;
+      if (editSession !== session) return;
+      // Focus came back into the editor (or, in a row edit, stayed in the editing row): not a
+      // click-away after all.
+      if (focusedInOpenEditor() || focusInEditingRow()) return;
+      if (inRowEdit()) {
+        commitRow();
+        return;
+      }
+      if (editRejectedSession === session) {
+        refocusOpenEditor();
+        return;
+      }
+      // OD-2: a single-cell custom editor is cancelled only when the user pressed another cell of
+      // this grid. Focus moving elsewhere — the editor's own portaled popup, a control outside the
+      // grid — leaves it open; it still owns its commit.
+      // commitEditing() (verbFlushSession) cancels too, and returns focus to the cell.
+      const byVerb = verbFlushSession === session;
+      if (cellPressSession !== session && !byVerb) return;
+      cancelEdit(!byVerb);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);else setTimeout(check, 16);
+  }
+
+  // flushOpenEditor(reason): blur the focused element inside the open editor so a drop-in commits
+  // (its blur-commit is the drop-in contract), then check one frame later. Only for the #editor slot
+  // path: a built-in editor commits through its own blur handler (onEditorBlur) when focus moves,
+  // and blurring it here would hand that handler a null relatedTarget it treats as "not a
+  // click-away". reason: 'click-away' (a pointer press outside the open editor) or 'verb'
+  // (commitEditing()).
+  function flushOpenEditor(reason: any) {
+    if (editingRow() < 0 && editingRowIndex() == null) return;
+    const focused = focusedInOpenEditor();
+    const builtin = !!(focused && focused.hasAttribute && focused.hasAttribute('data-builtin-editor'));
+    if (!inRowEdit() && editorTypeOf(editingColumnId()) !== 'custom') return;
+    // commitEditing() keeps the focus return: a press outside whose mousedown was cancelled (the
+    // button that called the verb) left outsidePointerDown set, and the drop-in's blur-commit would
+    // otherwise skip the focus return and leave focus on <body>.
+    if (reason === 'verb') {
+      outsidePointerDown = false;
+      verbFlushSession = editSession;
+    }
+    if (focused && !builtin && focused.blur) focused.blur();
+    if (reason === 'verb' && inRowEdit()) return;
+    scheduleEditorCheck();
+  }
+
+  // @focusout on the #editor slot wrapper (template-bound, so fresh on React): focus left the
+  // drop-in. A move within the editor cell, an unmount / recycle blur and a window blur (null
+  // relatedTarget with no pointer press outside the grid) are not a click-away.
+  function onEditorDropinFocusOut(e: any) {
+    if (!e || editTransition || dropinTabFlush) return;
+    if (editingRow() < 0 && editingRowIndex() == null) return;
+    const next = e.relatedTarget;
+    if (next == null) {
+      if (!outsidePointerDown) return;
+    } else if (openEditorCellOf(next)) return;
+    scheduleEditorCheck();
+  }
   function editorValueFor(colId: any) {
     return inRowEdit() ? rowDraft() ? rowDraft()[colId] : null : draftValue();
   }
@@ -9202,6 +10723,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // draft (a Date, ISO datetime, epoch number...) the same way the EditorDate drop-in does.
   function editorDateValueFor(colId: any) {
     return toIsoDateString(editorValueFor(colId));
+  }
+  // G-12: a built-in select shows the option its draft matches, else the first option — the one
+  // the browser displays anyway — so the bound value and the committed value agree.
+  function selectEditorValueFor(colId: any) {
+    return selectShownValue(editorOptionsOf(colId), editorValueFor(colId));
   }
   function editorCheckedFor(colId: any) {
     return !!(inRowEdit() ? rowDraft() ? rowDraft()[colId] : null : draftValue());
@@ -9218,6 +10744,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         setRowDraft$local(colId, value);
         return;
       }
+      // C-19: a late commit from an editor of ANOTHER column (a drop-in's unmount-blur arriving after
+      // the edit moved on) must not be written into the editor that is open now.
+      if (editingRow() >= 0 && editingColumnId() != null && editingColumnId() !== colId) return;
       // Range fill: an explicit `commit(v, { toRange: true })`, or any commit made during a
       // Ctrl/Cmd+Enter keypress (rangeCommitIntent), writes v to every selected cell in this column.
       const wantsRange = options != null && options.toRange === true || rangeCommitIntent;
@@ -9236,7 +10765,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         if (commitEdit(value, true)) dropinTabFlush.committed = true;
         return;
       }
-      commitEdit(value);
+      // G-02: a drop-in committing because the user pressed outside the grid (its blur-commit) leaves
+      // focus where the user put it — but only while it is really there. A custom editor that commits
+      // from its own body-portaled popup was also "pressed outside", and once that popup is removed
+      // focus falls to <body>: 'ifLost' returns it to the cell then (focusCellWhenReady).
+      commitEdit(value, outsidePointerDown ? 'ifLost' : false);
     };
   }
   function editorCancelFor() {
@@ -9245,7 +10778,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         cancelRow();
         return;
       }
-      cancelEdit();
+      cancelEdit(outsidePointerDown ? 'ifLost' : false);
     };
   }
 
@@ -9308,11 +10841,27 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     focusRowEditorAt(rowIndex, cols[nextPos]);
   }
 
+  // OD-1 (row edit): Enter pressed IN a built-in select still showing the first option over a value
+  // that is not among its options chooses that option — stage it as the select's draft before the
+  // row commits. An untouched select elsewhere in the row keeps its stored value.
+  function stageShownSelectOption(target: any) {
+    if (!target || target.tagName !== 'SELECT' || !target.closest) return;
+    const cell = target.closest('[data-grid-cell]');
+    const colIndex = cell ? parseInt(cell.getAttribute('data-col-index'), 10) : NaN;
+    if (!Number.isFinite(colIndex) || editingRowIndex() == null) return;
+    const ec = editableColumnsForRow(editingRowIndex()).find((c: any) => c.colIndex === colIndex);
+    if (!ec || editorTypeOf(ec.colId) !== 'select') return;
+    const opts = editorOptionsOf(ec.colId);
+    const current = (rowDraftSync || {})[ec.colId];
+    if (opts.length === 0 || matchOption(opts, current)) return;
+    setRowDraft$local(ec.colId, selectCommitValue(opts, current));
+  }
+
   // onEditorKeyDown: the editor-LOCAL keymap (req-3). Enter → commit + stay (focus returns
   // to the cell); Tab → commit + advance to the next editable cell; Escape → cancel +
   // revert. preventDefault on handled keys so the grid keymap / native Tab don't double-act.
   function onEditorKeyDown(e: any) {
-    if (!e) return;
+    if (!e || isComposingKey(e)) return;
     const key = e.key;
     // Full-row mode (req-6): Enter from ANY cell editor commits the WHOLE row at once (ONE
     // model write + ONE row-edit-commit); Escape reverts the whole row. Tab moves between the
@@ -9321,6 +10870,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     if (inRowEdit()) {
       if (key === 'Enter') {
         e.preventDefault();
+        stageShownSelectOption(e.target);
         commitRow();
       } else if (key === 'Escape') {
         e.preventDefault();
@@ -9344,7 +10894,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       commitEditToRange(undefined);
     } else if (key === 'Enter') {
       e.preventDefault();
-      commitEdit(undefined);
+      // OD-1: Enter is the explicit choice that writes a select's first option over an untouched
+      // value that is not among its options.
+      commitEdit(undefined, false, true);
     } else if (key === 'Tab') {
       e.preventDefault();
       // Resolve the advance target from the EDITING pair (the cell that is open), not the
@@ -9437,6 +10989,12 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // cell, as usual. Reads NO reactive state: it is a mount-time closure (stale on React).
   function onEditorDropinKeyDownCapture(e: any) {
     if (!e) return;
+    // A key pressed inside the grid means the user is working in it again: an earlier press outside
+    // whose mousedown was cancelled (a toolbar button that keeps focus) is no longer a click-away.
+    // Left set, the next drop-in commit (Enter) skipped its focus return and focus fell to <body>.
+    // Capture phase on gridRoot, so this runs before any editor handles the key.
+    outsidePointerDown = false;
+    if (isComposingKey(e)) return;
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       rangeCommitIntent = true;
       setTimeout(() => {
@@ -9445,7 +11003,7 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     }
   }
   function onEditorDropinKeyDown(e: any) {
-    if (!e) return;
+    if (!e || isComposingKey(e)) return;
     rangeCommitIntent = false;
     const key = e.key;
     if (inRowEdit()) {
@@ -9471,6 +11029,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     const fromRow = editingRow();
     const fromCol = editingCol();
     const target = e.shiftKey ? prevEditableCell(fromRow, fromCol) : nextEditableCell(fromRow, fromCol);
+    // C-14: address the advance target by RECORD, as the built-in Tab path does — the commit below
+    // can re-sort or re-filter the rows, so the target's index is resolved again afterwards.
+    const targetRowId = target ? rowIdInModel(target.row) : null;
     const el = e.target;
     // Move focus to the drop-in's OWN cell rather than calling blur(): that still fires the
     // drop-in's blur-commit, but keeps focus inside the grid instead of dropping it to <body>.
@@ -9480,21 +11041,29 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       committed: false
     };
     dropinTabFlush = flush;
-    if (ownCell && ownCell.focus) ownCell.focus();else if (el && el.blur) el.blur();
+    // G-10: a table-mode cell has no tabindex, so focusing it did nothing — no blur, no flush, and
+    // the drop-in's later unmount-blur committed the typed text into the NEXT column.
+    // focusCellItself makes the cell focusable for that moment.
+    if (ownCell) focusCellItself(ownCell);else if (el && el.blur) el.blur();
     dropinTabFlush = null;
     if (!flush.called) {
       onEditorKeyDown(e);
       return;
     }
-    // A validation failure keeps the editor open: give the drop-in its focus back.
+    // A validation failure keeps the editor open: give the drop-in its focus back (G-09: through
+    // a Lit drop-in's own shadow root — focusing the host does nothing).
     if (!flush.committed) {
-      if (el && el.focus) el.focus();
+      const back = firstFocusableDeep(ownCell) || el;
+      if (back && back.focus) back.focus();
       return;
     }
-    if (target) {
-      setActiveRow(target.row);
+    const advanceRow = targetRowId != null ? modelIndexOfRowId(targetRowId) : -1;
+    if (target && advanceRow >= 0) {
+      setActiveRow(advanceRow);
       setActiveColIndex(target.col);
-      beginEdit(target.row, target.col, null);
+      beginEdit(advanceRow, target.col, null);
+    } else if (target) {
+      // The target record left the view: nothing to advance into.
     } else {
       // B5 twin: no editable cell in the Tab direction — keep focus INSIDE the grid.
       focusCellWhenReady(fromRow, fromCol);
@@ -9532,6 +11101,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // unit. commitRow clears editingRowIndex, releasing onGridKeyDown's early-return so nav
       // resumes; a no-op row (nothing changed) takes commitRow's clean #5 no-write/no-emit path.
       if (rowNextRow != null && rowNextRow === String(editingRowIndex())) return;
+      // C-12: a null relatedTarget is a click-away only after a pointer press outside the grid —
+      // a window or tab switch blurs the editor with a null relatedTarget too, and the row edit
+      // must survive it (the single-cell branch below has the same rule).
+      if (rowNext == null) {
+        if (!outsidePointerDown) return;
+        outsidePointerDown = false;
+      }
       commitRow();
       return;
     }
@@ -9585,8 +11161,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     }
     // Focus moving OUTSIDE the grid (a click into another widget) → commit (D-01 reject keeps
     // the editor open on an invalid value).
+    // G-02: skipFocusReturn — the user put focus on a control outside the grid; do not pull it back.
     if (!(gridRoot && gridRoot.contains && gridRoot.contains(next))) {
-      commitEdit(undefined);
+      commitEdit(undefined, true);
       return;
     }
     // Focus stays INSIDE the grid. B1: distinguish a controlled keyboard transition (the
@@ -9632,8 +11209,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // (openEditorAtAbs), then opens the editor (no-op on a non-editable cell). Collision-clean
   // (RESEARCH name-check): not a verb/event/prop/ROZ137 member.
   function editCell(rowIndex: any, colIndex: any) {
-    const absLast = prePaginationRowCount() - 1;
-    const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
+    // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+    const absRow = clampAbsRow(rowIndex);
     const maxCol = visibleColCount() - 1;
     const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
     // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
@@ -9644,18 +11221,20 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // openEditorAtAbs(absRow, col, wholeRow) — the shared editCell/editRow entry: resolve the page
   // that holds the ABSOLUTE row (pageOfAbsRow, shared with focusCell) and open the editor on its
   // page-relative row. Virtual mode has no pages ($data.rows IS the full model) → open in place.
-  // When the row is on ANOTHER page, switch pages and park the request in pendingEditOpen: the
+  // When the row is on ANOTHER page, switch pages and park the request in pendingAbsTarget: the
   // switched-in page's rows arrive asynchronously (a controlled pagination round-trip, React's
-  // async setState), and beginEdit/beginRowEdit index $data.rows — so the request is opened by
-  // consumePendingEditOpen() from the rowModelVer watch, which runs with the FRESH page slice on
-  // every target.
+  // async setState, a server fetch under `manual`), and beginEdit/beginRowEdit index $data.rows —
+  // so the request is opened by consumePendingAbsTarget() from the rowModelVer watch, which runs
+  // with the FRESH page slice on every target.
   // Last call wins: a newer call supersedes a parked one. If one was parked, its page switch may
   // still be in flight (pageIndex() can still read the OLD page), so even a "same page" target
   // re-asserts its page via setPage and parks — otherwise the in-flight switch would land after
-  // the editor opened and the page-relative editor would sit on the wrong page.
+  // the editor opened and the page-relative editor would sit on the wrong page. Not under `manual`:
+  // there a parked target waits for the server's rows, and re-asserting the current page fetches
+  // nothing, so the same-page target opens at once.
   function openEditorAtAbs(absRow: any, col: any, wholeRow: any) {
-    const superseded = pendingEditOpen != null;
-    pendingEditOpen = null;
+    const superseded = pendingAbsTarget != null && local.manual !== true;
+    clearPendingAbsTarget();
     // A consumer edit intent supersedes any pending focusCell page-switch focus poll.
     focusIntentEpoch = focusIntentEpoch + 1;
     if (rowsWindowed()) {
@@ -9667,12 +11246,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       openEditorAtLocal(loc.local, col, wholeRow);
       return;
     }
-    pendingEditOpen = {
-      page: loc.page,
-      row: loc.local,
+    // Parked BEFORE setPage: on the synchronous-effect targets the page switch (and, under
+    // `manual`, the consumer's synchronous feed) can re-pull inside the setPage call.
+    pendingAbsTarget = {
+      absRow,
       col,
-      wholeRow
+      action: wholeRow ? 'editRow' : 'editCell'
     };
+    pendingAbsFed = table ? table.options.data : null;
     setPage(loc.page);
   }
 
@@ -9694,16 +11275,26 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     beginEdit(localRow, col, null);
   }
 
-  // consumePendingEditOpen() — run from the rowModelVer watch (DataTable.rozie): once the target
-  // page's rows have been pulled, open the parked editCell/editRow request exactly once. Waits
-  // (keeps the request) while an intermediate re-pull still shows another page. A user/consumer
-  // intent clears pendingEditOpen directly (see its declaration), so nothing to check here.
-  function consumePendingEditOpen() {
-    const p = pendingEditOpen;
+  // consumePendingAbsTarget() — run from the rowModelVer watch (DataTable.rozie): once the target
+  // page's rows have been pulled, land the parked focusCell / editCell / editRow request exactly
+  // once. Client pagination: waits (keeps the request) while an intermediate re-pull still shows
+  // another page. `manual` (G-01, spec Calls §4): the rows come from the server, so it lands only
+  // once the fed `data` reference has changed since it was parked while pageIndex is the target
+  // page; fed data while pageIndex is elsewhere means the page settled elsewhere — dropped. A
+  // user/consumer intent clears it directly (clearPendingAbsTarget), so nothing to check here.
+  function consumePendingAbsTarget() {
+    const p = pendingAbsTarget;
     if (!p) return;
-    if (pageIndex() !== p.page) return;
-    pendingEditOpen = null;
-    openEditorAtLocal(p.row, p.col, p.wholeRow);
+    const manual$local = local.manual === true;
+    const fedChanged = !manual$local || !!table && table.options.data !== pendingAbsFed;
+    const loc = pageOfAbsRow(p.absRow);
+    if (pageIndex() !== loc.page) {
+      if (manual$local && fedChanged) clearPendingAbsTarget();
+      return;
+    }
+    if (!fedChanged) return;
+    clearPendingAbsTarget();
+    if (p.action === 'focus') landFocusAtAbs(p.absRow, loc.local, p.col);else openEditorAtLocal(loc.local, p.col, p.action === 'editRow');
   }
 
   // commitEditing() — programmatic commit of the open editor ($expose, req-3). No-op when
@@ -9711,22 +11302,39 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // edit (editRow()/Shift+F2) drives editingRowIndex and leaves editingRow at -1, so the
   // single-cell commitEdit guard (editingRow >= 0) is false during a row edit — route to
   // commitRow() first so a programmatic commit of a row editor is not a silent no-op.
+  // G-13: a drop-in owns its draft — the host's draft still holds the value the editor opened with
+  // — so the drop-in is flushed first (blurred: it commits what was typed). A consumer #editor that
+  // does not commit on blur is cancelled one frame later and focus returns to its cell: OD-2 keeps
+  // such an editor open on a press outside the grid or a focus move, but not on this verb
+  // (verbFlushSession). A full-row edit flushes its focused
+  // drop-in (which stages its value) and then commits the row.
   function commitEditing() {
     if (inRowEdit()) {
+      flushOpenEditor('verb');
       commitRow();
       return;
     }
-    if (editingRow() >= 0) commitEdit(undefined);
+    if (editingRow() < 0) return;
+    // A custom column with no #editor fill renders the built-in text editor as its fallback: that
+    // editor's draft is the host's, so commit it directly. A real drop-in owns its draft: flush it.
+    if (editorTypeOf(editingColumnId()) === 'custom') {
+      const cell = resolveEditFocusCellEl(editingRow(), editingCol());
+      if (!(cell && cell.querySelector && cell.querySelector('[data-builtin-editor]'))) {
+        flushOpenEditor('verb');
+        return;
+      }
+    }
+    commitEdit(undefined);
   }
 
   // cancelEditing() — programmatic cancel of the open editor ($expose, surface freeze §10): the
   // Escape path for each mode — cancelRow() for a full-row edit, cancelEdit() for a single cell —
   // so the draft is discarded, nothing is written, no commit event fires, and focus returns to the
   // cell as after Escape. It also drops an editCell/editRow request parked for a page switch
-  // (pendingEditOpen), so a cancel issued while the page changes does not open the editor
+  // (pendingAbsTarget), so a cancel issued while the page changes does not open the editor
   // afterwards. No-op when nothing is open (cancelEdit / cancelRow guard themselves).
   function cancelEditing() {
-    pendingEditOpen = null;
+    clearPendingAbsTarget();
     if (inRowEdit()) {
       cancelRow();
       return;
@@ -9741,9 +11349,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // Collision-clean (RESEARCH name-check): `editRow` is not in the 15 existing verbs, not a prop,
   // not a *-change/commit event, not a Lit ROZ137-reserved host member.
   function editRow(rowIndex: any) {
-    const absLast = prePaginationRowCount() - 1;
-    const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
-    openEditorAtAbs(absRow, 0, true);
+    // G-01: bounded by absRowCount() (under `manual`, the server total), not the fed page.
+    openEditorAtAbs(clampAbsRow(rowIndex), 0, true);
   }
 
   // ── Grid active-cell $expose verbs (phase 49 plan 03, D-01) — exactly THREE, joining the
@@ -9809,15 +11416,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // branches route through focusActiveCell, which bumps again — harmless). A subsequent focusCell
     // or user nav bumps again → a pending focusAbsCellWhenReady from THIS call aborts.
     focusIntentEpoch = focusIntentEpoch + 1;
-    // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
-    // re-seats do NOT — they never reach here).
-    pendingEditOpen = null;
+    // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow
+    // (internal focus re-seats do NOT — they never reach here).
+    clearPendingAbsTarget();
     pointerCellPending = null;
     const maxCol = visibleColCount() - 1;
     const c = clamp(Math.trunc(Number(colIndex)) || 0, 0, maxCol < 0 ? 0 : maxCol);
-    // C1: clamp the ABSOLUTE row index to the full filtered+sorted (pre-pagination) bounds.
-    const absLast = prePaginationRowCount() - 1;
-    const absRow = clamp(Math.trunc(Number(rowIndex)) || 0, 0, absLast < 0 ? 0 : absLast);
+    // C1 + G-01: clamp the ABSOLUTE row index to absRowCount() — the full filtered+sorted
+    // (pre-pagination) model, or under `manual` the server total (`rowCount`; without it, the fed page).
+    const absRow = clampAbsRow(rowIndex);
     // B14: snapshot the PRE-write ABSOLUTE position so the active-cell-change emit fires ONLY on a
     // real move (mirrors the keyboard path's WR-06 suppression). A no-op focusCell to the already-
     // active cell must NOT emit; a header→body landing (prevIsHeader) is a real move.
@@ -9854,12 +11461,29 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       const targetPage = loc.page;
       const localRow = loc.local;
       const switched = targetPage !== pageIndex();
-      if (switched) setPage(targetPage);
+      if (switched && local.manual === true) {
+        // G-01 (spec Calls §4): the target's rows live on the server. Park it, turn the page (the
+        // consumer fetches on page-change) and land when the fed rows arrive — consumePendingAbsTarget
+        // moves the active cell, reports it and focuses it then. Parked BEFORE setPage: on the
+        // synchronous-effect targets the consumer's feed can re-pull inside the setPage call.
+        pendingAbsTarget = {
+          absRow,
+          col: c,
+          action: 'focus'
+        };
+        pendingAbsFed = table ? table.options.data : null;
+        setPage(targetPage);
+        return;
+      }
       setActiveIsHeader(false);
       setActiveInControl(false);
       setActiveRow(localRow);
       setActiveColIndex(c);
       if (moved) emitActiveCellChange(false, absRow, c);
+      // Turn the page AFTER the active cell moved: on the synchronous-effect targets the page turn
+      // re-pulls inside setPage, and its G-08 page-turn report (announcePageTurn) must see the new
+      // position (already reported → silent), not the old row carried onto the new page.
+      if (switched) setPage(targetPage);
       if (switched) {
         // The switched-in page renders ASYNC — poll until the (localRow, c) cell carries the
         // TARGET page's body aria-rowindex (headerRowCount + absRow + 1, #13) before focusing, so
@@ -9872,6 +11496,19 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         focusActiveCell(localRow, c, false);
       }
     }
+  }
+
+  // landFocusAtAbs(absRow, localRow, col) — land a parked cross-page focusCell (`manual`, G-01) once
+  // the target page's rows have been fed: move the active cell, report it (unless that cell was the
+  // last one reported) and focus it when the page has rendered (the aria-rowindex-checked poll).
+  function landFocusAtAbs(absRow: any, localRow: any, col: any) {
+    focusIntentEpoch = focusIntentEpoch + 1;
+    setActiveIsHeader(false);
+    setActiveInControl(false);
+    setActiveRow(localRow);
+    setActiveColIndex(col);
+    if (activeCellKey(false, absRow, col) !== reportedActiveCell) emitActiveCellChange(false, absRow, col);
+    focusAbsCellWhenReady(absRow, localRow, col);
   }
 
   // getActiveCell() — return the current active-cell position. Integers only — no row data,
@@ -9901,9 +11538,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // table-mode instance has no roving active cell, so the verb is a no-op there.
   function clearActiveCell() {
     if (!isGrid()) return;
-    // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
-    // re-seats do NOT — they never reach here).
-    pendingEditOpen = null;
+    // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow
+    // (internal focus re-seats do NOT — they never reach here).
+    clearPendingAbsTarget();
     // 1.0 §2: nothing is active any more — the next click / Tab-in reports its cell afresh.
     reportedActiveCell = null;
     setActiveIsHeader(false);
@@ -9922,30 +11559,44 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // toggleRowExpanded(rowId) — toggle ONE row's expanded state, addressed by the consumer's
   // row id (the data `id` field) OR the table-core row id. Scans the core flat-row set (all
   // rows regardless of current expansion) so a collapsed parent is still resolvable.
+  // D-09: the two id spaces can collide. Without `getRowId` the table-core id is the row's index,
+  // so `toggleRowExpanded(1)` matched index 1 before the record whose `id` is 1; there the data id
+  // wins. With `getRowId` the table-core id IS the consumer's id and wins.
   function toggleRowExpanded(rowId: any) {
-    if (!table) return;
-    const target = String(rowId);
-    const flat = table.getCoreRowModel().flatRows;
-    for (const r of flat as any) {
-      if (r.id === target || r.original && String(r.original.id) === target) {
-        r.toggleExpanded();
-        return;
+    return runVerb('toggleRowExpanded', () => {
+      if (!table) return;
+      const target = String(rowId);
+      const flat = table.getCoreRowModel().flatRows;
+      const byRowId = (r: any) => r.id === target;
+      const byDataId = (r: any) => !!r.original && r.original.id != null && String(r.original.id) === target;
+      const passes = table.options.getRowId == null ? [byDataId, byRowId] : [byRowId, byDataId];
+      for (const match of passes as any) {
+        for (const r of flat as any) {
+          if (match(r)) {
+            toggleRowExpandedState(r);
+            return;
+          }
+        }
       }
-    }
+    });
   }
 
   // expandAll() — open every expandable row (table-core sets ExpandedState to the `true`
   // literal under the hood → Pitfall 2: writeExpanded passes it through verbatim).
   function expandAll() {
-    if (!table) return;
-    table.toggleAllRowsExpanded(true);
+    return runVerb('expandAll', () => {
+      if (!table) return;
+      table.toggleAllRowsExpanded(true);
+    });
   }
 
   // collapseAll() — reset to a blank expanded state ({}). resetExpanded(true) forces the
   // blank reset (NOT the initialState) and fires onExpandedChange → one expanded-change.
   function collapseAll() {
-    if (!table) return;
-    table.resetExpanded(true);
+    return runVerb('collapseAll', () => {
+      if (!table) return;
+      table.resetExpanded(true);
+    });
   }
 
   // getExpandedRows() — return the original row data for every currently-expanded row
@@ -9967,10 +11618,14 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // table.setGrouping so the onGroupingChange → writeGrouping funnel fires one group-change with
   // the fresh ordered key list. Also handed to the headless #groupBar slot as apply/clear helpers.
   function applyGrouping(cols: any) {
-    if (table) table.setGrouping(cols);
+    return runVerb('applyGrouping', () => {
+      if (table) table.setGrouping(cols);
+    });
   }
   function clearGrouping() {
-    if (table) table.setGrouping([]);
+    return runVerb('clearGrouping', () => {
+      if (table) table.setGrouping([]);
+    });
   }
 
   // ── Faceted filtering read helpers (phase 50 reqs 8-9, D-03) ────────────────────────────────
@@ -10005,10 +11660,13 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
   return (
     <__ctx_data_table_columns.Provider value={{
-  registerColumn: (id: any, spec: any) => {
+  registerColumn: (id: any, spec: any, anchor: any) => {
     if (id == null) return;
     const key = String(id);
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+    // X-1: where this <Column> sits in the document; columnDefs() orders the registered columns
+    // by it. Recorded BEFORE the equivalence skip: a column can move without its spec changing.
+    noteColumnAnchor(key, anchor);
     // C-09: skip the state write when the incoming spec is EQUIVALENT to the stored one.
     // `<Column>`'s re-register watch keys on reference-typed props whose documented wiring is
     // an inline literal — a fresh identity every consumer render — so without this guard every
@@ -10026,6 +11684,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   },
   unregisterColumn: (id: any) => {
     if (id == null) return;
+    // Before the copy: the React emitter lowers exactly `copy; delete; assign` to a functional
+    // setState updater (two <Column>s leaving in one commit must not clobber each other).
+    noteColumnAnchor(String(id), null);
     const r = {
       ...colReg()
     };
@@ -10039,7 +11700,15 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
 
     <div class={"rdt-column-defs"} style={{ display: "none" }} aria-hidden="true" data-rozie-s-d5dcab4c="">{resolved()}</div>
 
-    {<Show when={!!invalidMsg()}><div class={"rdt-sr-live"} role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{invalidMsg()}</div></Show>}{<Show when={!!pasteAnnounce()}><div class={"rdt-sr-live rdt-sr-paste"} data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{pasteAnnounce()}</div></Show>}{<Show when={!!rangeAnnounce()}><div class={"rdt-sr-live rdt-sr-range"} data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{rangeAnnounce()}</div></Show>}{<Show when={!!liveAnnounce()}><div class={"rdt-sr-live rdt-sr-sortfilter"} data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{liveAnnounce()}</div></Show>}{<Show when={!local.disableToolbar}>{(_props.toolbarSlot ?? _props.slots?.['toolbar'])?.({ get globalFilter() { return globalFilterValue(); }, get setGlobalFilter() { return applyGlobalFilter; }, get columns() { return allLeafColumns(); }, get toggleColumn() { return onToggleVisibility; } }) ?? <div class={"rdt-toolbar"} data-rozie-s-d5dcab4c="">
+    {<Show when={!!invalidMsg()}><div class={"rdt-sr-live"} role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{invalidMsg()}</div></Show>}
+
+    {<Show when={!!pasteAnnounce()}><div class={"rdt-sr-live rdt-sr-paste"} data-rdt-paste-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{pasteAnnounce()}</div></Show>}
+
+    {<Show when={!!rangeAnnounce()}><div class={"rdt-sr-live rdt-sr-range"} data-rdt-range-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{rangeAnnounce()}</div></Show>}
+
+    {<Show when={!!liveAnnounce()}><div class={"rdt-sr-live rdt-sr-sortfilter"} data-rdt-sortfilter-announce="" role="status" aria-live="polite" aria-atomic="true" data-rozie-s-d5dcab4c="">{liveAnnounce()}</div></Show>}
+
+    {<Show when={!local.disableToolbar}>{(_props.toolbarSlot ?? _props.slots?.['toolbar'])?.({ get globalFilter() { return globalFilterValue(); }, get setGlobalFilter() { return applyGlobalFilter; }, get columns() { return allLeafColumns(); }, get toggleColumn() { return onToggleVisibility; } }) ?? <div class={"rdt-toolbar"} data-rozie-s-d5dcab4c="">
       <input type="text" role="searchbox" aria-label={rozieAttr(labelsFor().search)} class={"rdt-global-filter"} value={globalFilterValue()} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onGlobalFilterInput($event); }} data-rozie-s-d5dcab4c="" />
       
       {<Show when={!local.disableColumnMenu && hideableLeafColumns().length}><details class={"rdt-colvis"} data-rozie-s-d5dcab4c="">
@@ -10050,17 +11719,27 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             <span class={"rdt-colvis-label"} data-rozie-s-d5dcab4c="">{rozieDisplay(lc().label)}</span>
           </label>}</Key>
         </div>
-      </details></Show>}</div>}</Show>}{<Show when={local.groupable}><div class={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
+      </details></Show>}
+    </div>}</Show>}
+
+
+    {<Show when={local.groupable}><div class={"rdt-group-bar-host"} data-rozie-s-d5dcab4c="">
       {(_props.groupBarSlot ?? _props.slots?.['groupBar'])?.({ get grouping() { return groupingKeys(); }, get groupableColumns() { return groupableColumns(); }, applyGrouping, clearGrouping, get labels() { return labelsFor(); } }) ?? <Key each={groupingKeys() as readonly any[]} by={(gk) => gk}>{(gk) => <span class={"rdt-group-token"} data-group-token="" data-rozie-s-d5dcab4c="">{rozieDisplay(gk())}</span>}</Key>}
-    </div></Show>}{<Show when={local.loading}><div class={"rdt-loading"} role="status" data-rozie-s-d5dcab4c="">
+    </div></Show>}
+
+
+
+    {<Show when={local.loading}><div class={"rdt-loading"} role="status" data-rozie-s-d5dcab4c="">
       {(_props.loadingIndicatorSlot ?? _props.slots?.['loadingIndicator']?.({})) ?? rozieDisplay(labelsFor().loading)}
-    </div></Show>}{<Show when={isWindowed()} fallback={<table aria-rowcount={rozieAttr(gridAriaRowCount())} aria-colcount={rozieAttr(gridAriaColCount())} aria-busy={(local.loading ? 'true' : null) ?? undefined} class={"rozie-data-table" + " " + rozieClass({ 'rdt-sticky': local.stickyHeader, 'rdt-column-lines': local.columnLines })} role={rozieAttr(tableRole())} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridKeyDown($event); }} onFocusIn={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { syncActiveFromEvent($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridFocusOut($event); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridMouseDown($event); }} onDblClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridDblClick($event); }} onClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
+    </div></Show>}
+    {<Show when={isWindowed()} fallback={<table aria-rowcount={rozieAttr(gridAriaRowCount())} aria-colcount={rozieAttr(gridAriaColCount())} aria-busy={(local.loading ? 'true' : null) ?? undefined} class={"rozie-data-table" + " " + rozieClass({ 'rdt-sticky': local.stickyHeader, 'rdt-column-lines': local.columnLines })} role={rozieAttr(tableRole())} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridKeyDown($event); }} onFocusIn={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { syncActiveFromEvent($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridFocusOut($event); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridMouseDown($event); }} onDblClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridDblClick($event); }} onClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
       <thead class={"rdt-thead"} role="rowgroup" data-rozie-s-d5dcab4c="">
         <Key each={headerGroups() as readonly any[]} by={(hg) => hg.id}>{(hg, hgLevel) => <tr class={"rdt-tr"} role="row" aria-rowindex={rozieAttr(hgLevel() + 1)} data-rozie-s-d5dcab4c="">
-          <Key each={hg().headers as readonly any[]} by={(header) => header.id}>{(header) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(header().column.id), 'rdt-expander-th': isExpanderColumn(header().column.id), 'rdt-pinned': columnPinSide(header().column.id) !== '', 'rdt-th-resizing': columnIsResizing(header().column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), header()), hgLevel()) })} role="columnheader" data-col={rozieAttr(header().column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(header().colSpan > 1 ? header().colSpan : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), header()))} aria-colindex={rozieAttr(headerLeafStart(hg(), header()) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), header()), hgLevel()))} aria-sort={rozieAttr(ariaSortFor(header().column.id))} style={parseInlineStyle(thStyle(header()))} data-rozie-s-d5dcab4c="">
+          <Key each={hg().headers as readonly any[]} by={(header) => header.id}>{(header) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(header().column.id), 'rdt-expander-th': isExpanderColumn(header().column.id), 'rdt-pinned': headerPinSide(header()) !== '', 'rdt-th-resizing': columnIsResizing(header().column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), header()), hgLevel()) })} role="columnheader" data-col={rozieAttr(header().column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(header().colSpan > 1 ? header().colSpan : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), header()))} aria-colindex={rozieAttr(headerLeafStart(hg(), header()) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), header()), hgLevel()))} aria-sort={rozieAttr(header().isPlaceholder ? null : ariaSortFor(header().column.id))} style={parseInlineStyle(thStyle(header()))} data-rozie-s-d5dcab4c="">
             
             
-            {<Show when={isSelectColumn(header().column.id)} fallback={<Show when={isExpanderColumn(header().column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+            
+            {<Show when={header().isPlaceholder} fallback={<Show when={isSelectColumn(header().column.id)} fallback={<Show when={isExpanderColumn(header().column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               
               {<Show when={header().column.getCanSort && header().column.getCanSort()} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
                 <span class={"rdt-header-label"} data-rozie-s-d5dcab4c="">
@@ -10072,12 +11751,23 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
                   {_props.slots?.[`colHeader-${header().column.id}`]?.({ get columnId() { return header().column.id; }, get column() { return header().column; }, get label() { return headerLabel(header().column.id); } }) ?? (_props.colHeaderSlot ?? _props.slots?.['colHeader'])?.({ get columnId() { return header().column.id; }, get column() { return header().column; }, get label() { return headerLabel(header().column.id); } }) ?? rozieDisplay(headerLabel(header().column.id))}
                 </span>
                 <span class={"rdt-sort-ind"} aria-hidden="true" data-rozie-s-d5dcab4c="">{rozieDisplay(sortIndicator(header().column.id))}</span>
-              </button></Show>}{<Show when={columnHasMenu(header().column.id)}><Popover trigger="click" placement="bottom-end" strategy="fixed" offset={4} data-rozie-s-d5dcab4c="" anchorSlot={() => (<>
+              </button></Show>}
+              
+              {<Show when={columnHasMenu(header().column.id)}><Popover trigger="click" placement="bottom-end" strategy="fixed" offset={4} data-rozie-s-d5dcab4c="" anchorSlot={() => (<>
                   <button type="button" class={"rdt-col-menu-trigger"} aria-label={rozieAttr(labelsFor().columnOptions(headerLabel(header().column.id)))} data-rozie-s-d5dcab4c="">⋯</button>
                 </>)}><div class={"rdt-col-menu"} role="menu" data-rozie-s-d5dcab4c="">
-                  {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}{<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}{<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(header().column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}{<Show when={columnCanPin(header().column.id) && columnCanHide(header().column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}{<Show when={columnCanHide(header().column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(header().column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}</div></Popover></Show>}{<Show when={columnCanResize(header().column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(header().column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+                  {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}
+                  {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(header().column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}
+                  {<Show when={columnCanPin(header().column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(header().column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(header().column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}
+                  {<Show when={columnCanPin(header().column.id) && columnCanHide(header().column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}
+                  {<Show when={columnCanHide(header().column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(header().column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}
+                </div></Popover></Show>}
+              
+              {<Show when={columnCanResize(header().column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(header().column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(header().column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}
+            </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectAllSlot ?? _props.slots?.['selectAll'])?.({ get checked() { return isAllRowsSelected(); }, get indeterminate() { return isSomeRowsSelected(); }, get toggle() { return onToggleAllRows; } }) ?? <Show when={local.selectionMode === 'multiple'}><input type="checkbox" aria-label={rozieAttr(labelsFor().selectAllRows)} class={"rdt-select-all"} checked={isAllRowsSelected()} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleAllRows($event); }} data-rozie-s-d5dcab4c="" /></Show>}
-            </span></Show>}</th>}</Key>
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}
+          </th>}</Key>
         </tr>}</Key>
         
         {<Show when={hasAnyFilterableColumn()}><tr class={"rdt-filter-row"} data-rozie-s-d5dcab4c="">
@@ -10085,8 +11775,11 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             {<Show when={isSelectColumn(header().column.id)} fallback={<Show when={isExpanderColumn(header().column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {<Show when={columnIsFilterable(header().column.id)}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`filter-${header().column.id}`]?.({ get columnId() { return header().column.id; }, get value() { return columnFilterValue(header().column.id); }, get uniqueValues() { return getFacetedUniqueValues(header().column.id); }, get minMax() { return getFacetedMinMaxValues(header().column.id); }, get columnLabel() { return headerLabel(header().column.id); }, get setFilter() { return setColumnFilter; }, get labels() { return labelsFor(); } }) ?? (_props.filterSlot ?? _props.slots?.['filter'])?.({ get columnId() { return header().column.id; }, get value() { return columnFilterValue(header().column.id); }, get uniqueValues() { return getFacetedUniqueValues(header().column.id); }, get minMax() { return getFacetedMinMaxValues(header().column.id); }, get columnLabel() { return headerLabel(header().column.id); }, get setFilter() { return setColumnFilter; }, get labels() { return labelsFor(); } }) ?? <input type="text" aria-label={rozieAttr(labelsFor().filterColumn(headerLabel(header().column.id)))} class={"rdt-col-filter"} value={columnFilterValue(header().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onColumnFilterInput(header().column.id, $event); }} onClick={($event: MouseEvent & { currentTarget: HTMLInputElement; target: Element }) => { stopEvent($event); }} data-rozie-s-d5dcab4c="" />}
-              </span></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}</th>}</Key>
-        </tr></Show>}</thead>
+              </span></Show>}
+            </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}
+          </th>}</Key>
+        </tr></Show>}
+      </thead>
 
       <tbody class={"rdt-tbody"} role="rowgroup" data-rozie-s-d5dcab4c="">
         
@@ -10097,11 +11790,12 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             {<Show when={isExpanderColumn(cell().column.id)} fallback={<Show when={isSelectColumn(cell().column.id)} fallback={<Show when={cellIsGrouped(cell())} fallback={<Show when={isEditing(rowIndexOf(row()), colIndexOf(row(), cell()))} fallback={<Show when={cellIsPlaceholder(cell())} fallback={<span class={"rdt-cell-value"} data-rozie-s-d5dcab4c="">
               {_props.slots?.[`cell-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return cell().getValue(); } }) ?? (_props.cellSlot ?? _props.slots?.['cell'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return cell().getValue(); } }) ?? rozieDisplay(cell().getValue())}
             </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {<Show when={editorTypeOf(cell().column.id) === 'number'} fallback={<Show when={editorTypeOf(cell().column.id) === 'select'} fallback={<Show when={editorTypeOf(cell().column.id) === 'checkbox'} fallback={<Show when={editorTypeOf(cell().column.id) === 'date'} fallback={<Show when={editorTypeOf(cell().column.id) === 'custom'} fallback={<input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}><span style={{ display: "contents" }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onEditorDropinKeyDown($event); }} data-rozie-s-d5dcab4c="">
+              {<Show when={editorTypeOf(cell().column.id) === 'number'} fallback={<Show when={editorTypeOf(cell().column.id) === 'select'} fallback={<Show when={editorTypeOf(cell().column.id) === 'checkbox'} fallback={<Show when={editorTypeOf(cell().column.id) === 'date'} fallback={<Show when={editorTypeOf(cell().column.id) === 'custom'} fallback={<input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}><span style={{ display: "contents" }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onEditorDropinKeyDown($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onEditorDropinFocusOut($event); }} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`editor-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return editorValueFor(cell().column.id); }, get commit() { return editorCommitFor(cell().column.id); }, get cancel() { return editorCancelFor(); }, get columnLabel() { return headerLabel(cell().column.id); }, get autofocus() { return editorAutofocusFor(cell().column.id, rowIndexOf(row())); }, get rangeSize() { return inRowEdit() ? 1 : rangeSize(); }, get labels() { return labelsFor(); } }) ?? (_props.editorSlot ?? _props.slots?.['editor'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return editorValueFor(cell().column.id); }, get commit() { return editorCommitFor(cell().column.id); }, get cancel() { return editorCancelFor(); }, get columnLabel() { return headerLabel(cell().column.id); }, get autofocus() { return editorAutofocusFor(cell().column.id, rowIndexOf(row())); }, get rangeSize() { return inRowEdit() ? 1 : rangeSize(); }, get labels() { return labelsFor(); } }) ?? <input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}
-              </span></Show>}><input type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorDateValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><input type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} checked={editorCheckedFor(cell().column.id)} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorCheckbox(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><select data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} ref={(el) => { rozieSelectValue(el as HTMLSelectElement, () => (editorValueFor(cell().column.id))); }} onChange={($event: Event & { currentTarget: HTMLSelectElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
+              </span></Show>}><input type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorDateValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><input type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} checked={editorCheckedFor(cell().column.id)} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorCheckbox(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><select data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} ref={(el) => { rozieSelectValue(el as HTMLSelectElement, () => (selectEditorValueFor(cell().column.id))); }} onChange={($event: Event & { currentTarget: HTMLSelectElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
                 <Key each={editorOptionsOf(cell().column.id) as readonly any[]} by={(opt) => opt.value}>{(opt) => <option value={rozieAttr(opt().value)} data-rozie-s-d5dcab4c="">{rozieDisplay(opt().label)}</option>}</Key>
-              </select></Show>}><input type="number" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}</span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+              </select></Show>}><input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               <button type="button" data-expander="" aria-expanded={!!rowIsExpanded(row())} aria-label={rozieAttr(rowIsExpanded(row()) ? labelsFor().collapseGroup : labelsFor().expandGroup)} class={"rdt-expander rdt-group-toggle"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(row(), $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(row()) ? '▾' : '▸')}</button>
               <span class={"rdt-group-value"} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`cell-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return cell().getValue(); } }) ?? (_props.cellSlot ?? _props.slots?.['cell'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(row()); }, get value() { return cell().getValue(); } }) ?? rozieDisplay(cell().getValue())}
@@ -10110,27 +11804,35 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectCellSlot ?? _props.slots?.['selectCell'])?.({ get row() { return cellSlotRow(row()); }, get checked() { return rowIsSelected(row()); }, toggle: e => onToggleRow(row(), e) }) ?? <input type="checkbox" aria-label={rozieAttr(labelsFor().selectRow)} class={"rdt-select-row"} checked={rowIsSelected(row())} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleRow(row(), $event); }} data-rozie-s-d5dcab4c="" />}
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {<Show when={rowCanExpand(row())}><button type="button" data-expander="" aria-expanded={!!rowIsExpanded(row())} aria-label={rozieAttr(rowIsExpanded(row()) ? labelsFor().collapseRow : labelsFor().expandRow)} class={"rdt-expander"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(row(), $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(row()) ? '▾' : '▸')}</button></Show>}</span></Show>}{<Show when={isFillHandleCell(rowIndexOf(row()), colIndexOf(row(), cell()))}><span data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" class={"rdt-fill-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onFillHandlePointerDown($event); }} data-rozie-s-d5dcab4c="" /></Show>}</td>}</Key>
+              {<Show when={rowCanExpand(row())}><button type="button" data-expander="" aria-expanded={!!rowIsExpanded(row())} aria-label={rozieAttr(rowIsExpanded(row()) ? labelsFor().collapseRow : labelsFor().expandRow)} class={"rdt-expander"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(row(), $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(row()) ? '▾' : '▸')}</button></Show>}
+            </span></Show>}
+            
+            {<Show when={isFillHandleCell(rowIndexOf(row()), colIndexOf(row(), cell()))}><span data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" class={"rdt-fill-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onFillHandlePointerDown($event); }} data-rozie-s-d5dcab4c="" /></Show>}
+          </td>}</Key>
         </tr>
         
         {<Show when={rowShowsDetail(row())}><tr class={"rdt-detail-row"} role="row" data-detail-row={rozieAttr(row().id)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-detail-cell"} colSpan={rozieAttr(visibleColCount())} data-rozie-s-d5dcab4c="">
             {(_props.detailSlot ?? _props.slots?.['detail'])?.({ get row() { return row().original; } })}
           </td>
-        </tr></Show>}</>}</Key>
+        </tr></Show>}
+        </>}</Key>
         
         {<Show when={emptyRowShown()}><tr class={"rdt-empty"} role="row" aria-rowindex={rozieAttr(headerRowCount() + 1)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-empty-cell"} role={rozieAttr(cellRole())} colSpan={rozieAttr(visibleColCount())} data-rozie-s-d5dcab4c="">
             {(_props.emptySlot ?? _props.slots?.['empty']?.({})) ?? rozieDisplay(labelsFor().empty)}
           </td>
-        </tr></Show>}</tbody>
+        </tr></Show>}
+      </tbody>
     </table>}><div class={"rdt-scroll"} style={{ overflow: "auto" }} data-rozie-s-d5dcab4c="">
     <table aria-rowcount={rozieAttr(gridAriaRowCount())} aria-colcount={rozieAttr(gridAriaColCount())} aria-busy={(local.loading ? 'true' : null) ?? undefined} class={"rozie-data-table" + " " + rozieClass({ 'rdt-sticky': local.stickyHeader, 'rdt-col-windowed': colsWindowed(), 'rdt-column-lines': local.columnLines })} role={rozieAttr(tableRole())} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridKeyDown($event); }} onFocusIn={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { syncActiveFromEvent($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridFocusOut($event); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridMouseDown($event); }} onDblClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridDblClick($event); }} onClick={($event: MouseEvent & { currentTarget: HTMLTableElement; target: Element }) => { onGridClick($event); }} data-rozie-s-d5dcab4c="">
       <thead class={"rdt-thead"} role="rowgroup" data-rozie-s-d5dcab4c="">
         <Key each={headerGroups() as readonly any[]} by={(hg) => hg.id}>{(hg, hgLevel) => <tr class={"rdt-tr"} role="row" aria-rowindex={rozieAttr(hgLevel() + 1)} data-rozie-s-d5dcab4c="">
           
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}<Key each={windowedHeadersFor(hg(), hgLevel()) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(wh().header.column.id), 'rdt-expander-th': isExpanderColumn(wh().header.column.id), 'rdt-pinned': columnPinSide(wh().header.column.id) !== '', 'rdt-th-resizing': columnIsResizing(wh().header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), wh().header), hgLevel()) })} role="columnheader" data-col={rozieAttr(wh().header.column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(wh().span > 1 ? wh().span : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), wh().header))} aria-colindex={rozieAttr(headerLeafStart(hg(), wh().header) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), wh().header), hgLevel()))} aria-sort={rozieAttr(ariaSortFor(wh().header.column.id))} style={parseInlineStyle(thStyle(wh().header, wh().width))} data-rozie-s-d5dcab4c="">
-            {<Show when={isSelectColumn(wh().header.column.id)} fallback={<Show when={isExpanderColumn(wh().header.column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+          <Key each={windowedHeadersFor(hg(), hgLevel()) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-th" + " " + rozieClass({ 'rdt-select-th': isSelectColumn(wh().header.column.id), 'rdt-expander-th': isExpanderColumn(wh().header.column.id), 'rdt-pinned': headerPinSide(wh().header) !== '', 'rdt-th-resizing': columnIsResizing(wh().header.column.id), 'rdt-cell-active': isActiveCell('__header', headerColIndexOf(hg(), wh().header), hgLevel()) })} role="columnheader" data-col={rozieAttr(wh().header.column.id)} data-grid-cell="" data-row="__header" data-header-level={rozieAttr(hgLevel())} colSpan={rozieAttr(wh().span > 1 ? wh().span : null)} data-col-index={rozieAttr(headerColIndexOf(hg(), wh().header))} aria-colindex={rozieAttr(headerLeafStart(hg(), wh().header) + 1)} tabIndex={rozieAttr(cellTabindex('__header', headerColIndexOf(hg(), wh().header), hgLevel()))} aria-sort={rozieAttr(wh().header.isPlaceholder ? null : ariaSortFor(wh().header.column.id))} style={parseInlineStyle(thStyle(wh().header, wh().width))} data-rozie-s-d5dcab4c="">
+            
+            {<Show when={wh().header.isPlaceholder} fallback={<Show when={isSelectColumn(wh().header.column.id)} fallback={<Show when={isExpanderColumn(wh().header.column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {<Show when={wh().header.column.getCanSort && wh().header.column.getCanSort()} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
                 <span class={"rdt-header-label"} data-rozie-s-d5dcab4c="">
                   {_props.slots?.[`colHeader-${wh().header.column.id}`]?.({ get columnId() { return wh().header.column.id; }, get column() { return wh().header.column; }, get label() { return headerLabel(wh().header.column.id); } }) ?? (_props.colHeaderSlot ?? _props.slots?.['colHeader'])?.({ get columnId() { return wh().header.column.id; }, get column() { return wh().header.column; }, get label() { return headerLabel(wh().header.column.id); } }) ?? rozieDisplay(headerLabel(wh().header.column.id))}
@@ -10140,22 +11842,38 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
                   {_props.slots?.[`colHeader-${wh().header.column.id}`]?.({ get columnId() { return wh().header.column.id; }, get column() { return wh().header.column; }, get label() { return headerLabel(wh().header.column.id); } }) ?? (_props.colHeaderSlot ?? _props.slots?.['colHeader'])?.({ get columnId() { return wh().header.column.id; }, get column() { return wh().header.column; }, get label() { return headerLabel(wh().header.column.id); } }) ?? rozieDisplay(headerLabel(wh().header.column.id))}
                 </span>
                 <span class={"rdt-sort-ind"} aria-hidden="true" data-rozie-s-d5dcab4c="">{rozieDisplay(sortIndicator(wh().header.column.id))}</span>
-              </button></Show>}{<Show when={columnHasMenu(wh().header.column.id)}><Popover trigger="click" placement="bottom-end" strategy="fixed" offset={4} data-rozie-s-d5dcab4c="" anchorSlot={() => (<>
+              </button></Show>}
+              
+              {<Show when={columnHasMenu(wh().header.column.id)}><Popover trigger="click" placement="bottom-end" strategy="fixed" offset={4} data-rozie-s-d5dcab4c="" anchorSlot={() => (<>
                   <button type="button" class={"rdt-col-menu-trigger"} aria-label={rozieAttr(labelsFor().columnOptions(headerLabel(wh().header.column.id)))} data-rozie-s-d5dcab4c="">⋯</button>
                 </>)}><div class={"rdt-col-menu"} role="menu" data-rozie-s-d5dcab4c="">
-                  {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(wh().header.column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}{<Show when={columnCanPin(wh().header.column.id) && columnCanHide(wh().header.column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}{<Show when={columnCanHide(wh().header.column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}</div></Popover></Show>}{<Show when={columnCanResize(wh().header.column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(wh().header.column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+                  {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'start'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'start', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinStart)}</button></Show>}
+                  {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={columnPinSide(wh().header.column.id) === 'end'} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, 'end', $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().pinEnd)}</button></Show>}
+                  {<Show when={columnCanPin(wh().header.column.id)}><button type="button" role="menuitem" aria-pressed={!columnPinSide(wh().header.column.id)} class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPinColumn(wh().header.column.id, false, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().unpin)}</button></Show>}
+                  {<Show when={columnCanPin(wh().header.column.id) && columnCanHide(wh().header.column.id)}><hr class={"rdt-col-menu-sep"} data-rozie-s-d5dcab4c="" /></Show>}
+                  {<Show when={columnCanHide(wh().header.column.id)}><button type="button" role="menuitem" class={"rdt-col-menu-item"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onHideColumn(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().hideColumn)}</button></Show>}
+                </div></Popover></Show>}
+              {<Show when={columnCanResize(wh().header.column.id)}><button type="button" aria-label={rozieAttr(labelsFor().resizeColumn(headerLabel(wh().header.column.id)))} class={"rdt-resize-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} onTouchStart={($event: TouchEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onResizeStart(wh().header.column.id, $event); }} data-rozie-s-d5dcab4c=""><span class={"rdt-resize-grip"} aria-hidden="true" data-rozie-s-d5dcab4c="" /></button></Show>}
+            </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectAllSlot ?? _props.slots?.['selectAll'])?.({ get checked() { return isAllRowsSelected(); }, get indeterminate() { return isSomeRowsSelected(); }, get toggle() { return onToggleAllRows; } }) ?? <Show when={local.selectionMode === 'multiple'}><input type="checkbox" aria-label={rozieAttr(labelsFor().selectAllRows)} class={"rdt-select-all"} checked={isAllRowsSelected()} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleAllRows($event); }} data-rozie-s-d5dcab4c="" /></Show>}
-            </span></Show>}</th>}</Key>
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}
+          </th>}</Key>
           
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}</tr>}</Key>
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+        </tr>}</Key>
         
         {<Show when={hasAnyFilterableColumn()}><tr class={"rdt-filter-row"} data-rozie-s-d5dcab4c="">
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}<Key each={windowedHeadersFor(headerGroups()[headerGroups().length - 1], headerGroups().length - 1) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-filter-cell" + " " + rozieClass({ 'rdt-pinned': columnPinSide(wh().header.column.id) !== '' })} role="presentation" data-col={rozieAttr(wh().header.column.id)} style={parseInlineStyle(pinStyle(wh().header.column.id))} data-rozie-s-d5dcab4c="">
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+          <Key each={windowedHeadersFor(headerGroups()[headerGroups().length - 1], headerGroups().length - 1) as readonly any[]} by={(wh) => wh.header.id}>{(wh) => <th class={"rdt-filter-cell" + " " + rozieClass({ 'rdt-pinned': columnPinSide(wh().header.column.id) !== '' })} role="presentation" data-col={rozieAttr(wh().header.column.id)} style={parseInlineStyle(pinStyle(wh().header.column.id))} data-rozie-s-d5dcab4c="">
             {<Show when={isSelectColumn(wh().header.column.id)} fallback={<Show when={isExpanderColumn(wh().header.column.id)} fallback={<span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {<Show when={columnIsFilterable(wh().header.column.id)}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`filter-${wh().header.column.id}`]?.({ get columnId() { return wh().header.column.id; }, get value() { return columnFilterValue(wh().header.column.id); }, get uniqueValues() { return getFacetedUniqueValues(wh().header.column.id); }, get minMax() { return getFacetedMinMaxValues(wh().header.column.id); }, get columnLabel() { return headerLabel(wh().header.column.id); }, get setFilter() { return setColumnFilter; }, get labels() { return labelsFor(); } }) ?? (_props.filterSlot ?? _props.slots?.['filter'])?.({ get columnId() { return wh().header.column.id; }, get value() { return columnFilterValue(wh().header.column.id); }, get uniqueValues() { return getFacetedUniqueValues(wh().header.column.id); }, get minMax() { return getFacetedMinMaxValues(wh().header.column.id); }, get columnLabel() { return headerLabel(wh().header.column.id); }, get setFilter() { return setColumnFilter; }, get labels() { return labelsFor(); } }) ?? <input type="text" aria-label={rozieAttr(labelsFor().filterColumn(headerLabel(wh().header.column.id)))} class={"rdt-col-filter"} value={columnFilterValue(wh().header.column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onColumnFilterInput(wh().header.column.id, $event); }} onClick={($event: MouseEvent & { currentTarget: HTMLInputElement; target: Element }) => { stopEvent($event); }} data-rozie-s-d5dcab4c="" />}
-              </span></Show>}</span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}</th>}</Key>
-          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}</tr></Show>}</thead>
+              </span></Show>}
+            </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}
+          </th>}</Key>
+          {<Show when={colsWindowed()}><th class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+        </tr></Show>}
+      </thead>
 
       <tbody class={"rdt-tbody"} role="rowgroup" data-rozie-s-d5dcab4c="">
         
@@ -10166,17 +11884,19 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         <Key each={windowedRows() as readonly any[]} by={(wr) => wr.row.id}>{(wr) => <>
         <tr class={"rdt-tr" + " " + rozieClass([{ 'rdt-group-header': rowIsGrouped(wr().row), 'rdt-row-pinned': wr().pinned, 'rdt-placeholder-row': rowIsLazyPlaceholder(wr().row) }, rowClassFor(wr().row, wr().vi.index)])} role="row" data-row={rozieAttr(wr().vi.index)} aria-rowindex={rozieAttr(headerRowCount() + wr().vi.index + 1)} data-index={rozieAttr(wr().vi.index)} data-pinned={rozieAttr(wr().pinned ? 'true' : null)} data-depth={rozieAttr(wr().row.depth)} data-group-header={rozieAttr(rowIsGrouped(wr().row) ? wr().row.id : null)} data-group-leaf={rozieAttr(groupingActive() && !rowIsGrouped(wr().row) ? wr().row.id : null)} aria-expanded={(rowIsGrouped(wr().row) ? !!rowIsExpanded(wr().row) : null) ?? undefined} aria-selected={(local.selectionMode !== 'none' ? !!rowIsSelected(wr().row) : null) ?? undefined} aria-level={rozieAttr(groupingActive() ? wr().row.depth + 1 : null)} aria-busy={(rowIsLazyPlaceholder(wr().row) ? 'true' : null) ?? undefined} data-rozie-s-d5dcab4c="">
           
-          {<Show when={colsWindowed()}><td class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}<Key each={windowedCells(wr().row) as readonly any[]} by={(cell) => cell.id}>{(cell) => <td class={"rdt-td" + " " + rozieClass({ 'rdt-select-td': isSelectColumn(cell().column.id), 'rdt-expander-td': isExpanderColumn(cell().column.id), 'rdt-pinned': columnPinSide(cell().column.id) !== '', 'rdt-in-range': inRange(wr().vi.index, colIndexOf(wr().row, cell())), 'rdt-cell-active': isActiveCell(String(wr().vi.index), colIndexOf(wr().row, cell())) })} role={rozieAttr(cellRole())} data-col={rozieAttr(cell().column.id)} data-grid-cell="" data-row={rozieAttr(wr().vi.index)} data-col-index={rozieAttr(colIndexOf(wr().row, cell()))} tabIndex={rozieAttr(cellTabindex(String(wr().vi.index), colIndexOf(wr().row, cell())))} style={parseInlineStyle(bodyCellStyle(wr().row, cell().column.id))} aria-invalid={rozieAttr(cellAriaInvalid(wr().vi.index, colIndexOf(wr().row, cell())))} aria-colindex={rozieAttr(colIndexOf(wr().row, cell()) + 1)} aria-selected={(inRange(wr().vi.index, colIndexOf(wr().row, cell())) ? 'true' : null) ?? undefined} data-in-range={rozieAttr(inRange(wr().vi.index, colIndexOf(wr().row, cell())) ? 'true' : null)} data-agg-cell={rozieAttr(cellIsAggregated(cell()) ? cell().column.id : null)} data-rozie-s-d5dcab4c="">
+          {<Show when={colsWindowed()}><td class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadLeft() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+          <Key each={windowedCells(wr().row) as readonly any[]} by={(cell) => cell.id}>{(cell) => <td class={"rdt-td" + " " + rozieClass({ 'rdt-select-td': isSelectColumn(cell().column.id), 'rdt-expander-td': isExpanderColumn(cell().column.id), 'rdt-pinned': columnPinSide(cell().column.id) !== '', 'rdt-in-range': inRange(wr().vi.index, colIndexOf(wr().row, cell())), 'rdt-cell-active': isActiveCell(String(wr().vi.index), colIndexOf(wr().row, cell())) })} role={rozieAttr(cellRole())} data-col={rozieAttr(cell().column.id)} data-grid-cell="" data-row={rozieAttr(wr().vi.index)} data-col-index={rozieAttr(colIndexOf(wr().row, cell()))} tabIndex={rozieAttr(cellTabindex(String(wr().vi.index), colIndexOf(wr().row, cell())))} style={parseInlineStyle(bodyCellStyle(wr().row, cell().column.id))} aria-invalid={rozieAttr(cellAriaInvalid(wr().vi.index, colIndexOf(wr().row, cell())))} aria-colindex={rozieAttr(colIndexOf(wr().row, cell()) + 1)} aria-selected={(inRange(wr().vi.index, colIndexOf(wr().row, cell())) ? 'true' : null) ?? undefined} data-in-range={rozieAttr(inRange(wr().vi.index, colIndexOf(wr().row, cell())) ? 'true' : null)} data-agg-cell={rozieAttr(cellIsAggregated(cell()) ? cell().column.id : null)} data-rozie-s-d5dcab4c="">
             
             
             {<Show when={rowIsLazyPlaceholder(wr().row) && isSelectColumn(cell().column.id)} fallback={<Show when={rowIsLazyPlaceholder(wr().row) && isExpanderColumn(cell().column.id)} fallback={<Show when={rowIsLazyPlaceholder(wr().row)} fallback={<Show when={isExpanderColumn(cell().column.id)} fallback={<Show when={isSelectColumn(cell().column.id)} fallback={<Show when={cellIsGrouped(cell())} fallback={<Show when={isEditing(wr().vi.index, colIndexOf(wr().row, cell()))} fallback={<Show when={cellIsPlaceholder(cell())} fallback={<span class={"rdt-cell-value"} data-rozie-s-d5dcab4c="">
               {_props.slots?.[`cell-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return cell().getValue(); } }) ?? (_props.cellSlot ?? _props.slots?.['cell'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return cell().getValue(); } }) ?? rozieDisplay(cell().getValue())}
             </span>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {<Show when={editorTypeOf(cell().column.id) === 'number'} fallback={<Show when={editorTypeOf(cell().column.id) === 'select'} fallback={<Show when={editorTypeOf(cell().column.id) === 'checkbox'} fallback={<Show when={editorTypeOf(cell().column.id) === 'date'} fallback={<Show when={editorTypeOf(cell().column.id) === 'custom'} fallback={<input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}><span style={{ display: "contents" }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onEditorDropinKeyDown($event); }} data-rozie-s-d5dcab4c="">
+              {<Show when={editorTypeOf(cell().column.id) === 'number'} fallback={<Show when={editorTypeOf(cell().column.id) === 'select'} fallback={<Show when={editorTypeOf(cell().column.id) === 'checkbox'} fallback={<Show when={editorTypeOf(cell().column.id) === 'date'} fallback={<Show when={editorTypeOf(cell().column.id) === 'custom'} fallback={<input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}><span style={{ display: "contents" }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onEditorDropinKeyDown($event); }} onFocusOut={($event: FocusEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onEditorDropinFocusOut($event); }} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`editor-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return editorValueFor(cell().column.id); }, get commit() { return editorCommitFor(cell().column.id); }, get cancel() { return editorCancelFor(); }, get columnLabel() { return headerLabel(cell().column.id); }, get autofocus() { return editorAutofocusFor(cell().column.id, wr().vi.index); }, get rangeSize() { return inRowEdit() ? 1 : rangeSize(); }, get labels() { return labelsFor(); } }) ?? (_props.editorSlot ?? _props.slots?.['editor'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return editorValueFor(cell().column.id); }, get commit() { return editorCommitFor(cell().column.id); }, get cancel() { return editorCancelFor(); }, get columnLabel() { return headerLabel(cell().column.id); }, get autofocus() { return editorAutofocusFor(cell().column.id, wr().vi.index); }, get rangeSize() { return inRowEdit() ? 1 : rangeSize(); }, get labels() { return labelsFor(); } }) ?? <input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}
-              </span></Show>}><input type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorDateValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><input type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} checked={editorCheckedFor(cell().column.id)} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorCheckbox(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><select data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} ref={(el) => { rozieSelectValue(el as HTMLSelectElement, () => (editorValueFor(cell().column.id))); }} onChange={($event: Event & { currentTarget: HTMLSelectElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
+              </span></Show>}><input type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorDateValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><input type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} checked={editorCheckedFor(cell().column.id)} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorCheckbox(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}><select data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} ref={(el) => { rozieSelectValue(el as HTMLSelectElement, () => (selectEditorValueFor(cell().column.id))); }} onChange={($event: Event & { currentTarget: HTMLSelectElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLSelectElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
                 <Key each={editorOptionsOf(cell().column.id) as readonly any[]} by={(opt) => opt.value}>{(opt) => <option value={rozieAttr(opt().value)} data-rozie-s-d5dcab4c="">{rozieDisplay(opt().label)}</option>}</Key>
-              </select></Show>}><input type="number" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}</span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+              </select></Show>}><input type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg() ? 'true' : null)} class={"rdt-cell-editor"} value={editorValueFor(cell().column.id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onCellEditorInput(cell().column.id, $event); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorKeyDown($event); }} onBlur={($event: FocusEvent & { currentTarget: HTMLInputElement; target: Element }) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /></Show>}
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               <button type="button" data-expander="" aria-expanded={!!rowIsExpanded(wr().row)} aria-label={rozieAttr(rowIsExpanded(wr().row) ? labelsFor().collapseGroup : labelsFor().expandGroup)} class={"rdt-expander rdt-group-toggle"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(wr().row, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(wr().row) ? '▾' : '▸')}</button>
               <span class={"rdt-group-value"} data-rozie-s-d5dcab4c="">
                 {_props.slots?.[`cell-${cell().column.id}`]?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return cell().getValue(); } }) ?? (_props.cellSlot ?? _props.slots?.['cell'])?.({ get columnId() { return cell().column.id; }, get column() { return cell().column; }, get row() { return cellSlotRow(wr().row); }, get value() { return cell().getValue(); } }) ?? rozieDisplay(cell().getValue())}
@@ -10185,31 +11905,43 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.selectCellSlot ?? _props.slots?.['selectCell'])?.({ get row() { return cellSlotRow(wr().row); }, get checked() { return rowIsSelected(wr().row); }, toggle: e => onToggleRow(wr().row, e) }) ?? <input type="checkbox" aria-label={rozieAttr(labelsFor().selectRow)} class={"rdt-select-row"} checked={rowIsSelected(wr().row)} onChange={($event: Event & { currentTarget: HTMLInputElement; target: Element }) => { onToggleRow(wr().row, $event); }} data-rozie-s-d5dcab4c="" />}
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {<Show when={rowCanExpand(wr().row)}><button type="button" data-expander="" aria-expanded={!!rowIsExpanded(wr().row)} aria-label={rozieAttr(rowIsExpanded(wr().row) ? labelsFor().collapseRow : labelsFor().expandRow)} class={"rdt-expander"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(wr().row, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(wr().row) ? '▾' : '▸')}</button></Show>}</span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
+              {<Show when={rowCanExpand(wr().row)}><button type="button" data-expander="" aria-expanded={!!rowIsExpanded(wr().row)} aria-label={rozieAttr(rowIsExpanded(wr().row) ? labelsFor().collapseRow : labelsFor().expandRow)} class={"rdt-expander"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onToggleExpand(wr().row, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(wr().row) ? '▾' : '▸')}</button></Show>}
+            </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(_props.placeholderSlot ?? _props.slots?.['placeholder'])?.({ get index() { return wr().vi.index; }, get columnId() { return cell().column.id; } }) ?? <span class={"rdt-skeleton"} aria-hidden="true" data-rozie-s-d5dcab4c="">&#8203;</span>}
             </span></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /></Show>}><span style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               
               <input class={"rdt-select-placeholder"} type="checkbox" disabled={true} tabIndex={-1} aria-hidden="true" style={{ visibility: "hidden" }} data-rozie-s-d5dcab4c="" />
-            </span></Show>}{<Show when={isFillHandleCell(wr().vi.index, colIndexOf(wr().row, cell()))}><span data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" class={"rdt-fill-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onFillHandlePointerDown($event); }} data-rozie-s-d5dcab4c="" /></Show>}</td>}</Key>
+            </span></Show>}
+            
+            {<Show when={isFillHandleCell(wr().vi.index, colIndexOf(wr().row, cell()))}><span data-fill-handle="" data-rdt-fill-handle="" aria-hidden="true" class={"rdt-fill-handle"} onPointerDown={($event: PointerEvent & { currentTarget: HTMLSpanElement; target: Element }) => { onFillHandlePointerDown($event); }} data-rozie-s-d5dcab4c="" /></Show>}
+          </td>}</Key>
           
-          {<Show when={colsWindowed()}><td class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}</tr>
+          {<Show when={colsWindowed()}><td class={"rdt-col-spacer"} aria-hidden="true" style={parseInlineStyle('width:' + colPadRight() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" /></Show>}
+        </tr>
         
         {<Show when={rowShowsDetail(wr().row)}><tr class={"rdt-detail-row"} role="row" data-detail-row={rozieAttr(wr().row.id)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-detail-cell"} colSpan={rozieAttr(windowedColSpan())} data-rozie-s-d5dcab4c="">
             {(_props.detailSlot ?? _props.slots?.['detail'])?.({ get row() { return wr().row.original; } })}
           </td>
-        </tr></Show>}</>}</Key>
+        </tr></Show>}
+        </>}</Key>
         
         {<Show when={emptyRowShown()}><tr class={"rdt-empty"} role="row" aria-rowindex={rozieAttr(headerRowCount() + 1)} data-rozie-s-d5dcab4c="">
           <td class={"rdt-empty-cell"} role={rozieAttr(cellRole())} colSpan={rozieAttr(windowedColSpan())} data-rozie-s-d5dcab4c="">
             {(_props.emptySlot ?? _props.slots?.['empty']?.({})) ?? rozieDisplay(labelsFor().empty)}
           </td>
-        </tr></Show>}<tr class={"rdt-spacer"} aria-hidden="true" data-rozie-s-d5dcab4c="">
+        </tr></Show>}
+        
+        <tr class={"rdt-spacer"} aria-hidden="true" data-rozie-s-d5dcab4c="">
           <td colSpan={rozieAttr(windowedColSpan())} style={parseInlineStyle('height:' + padBottom() + 'px;padding:0;border:0')} data-rozie-s-d5dcab4c="" />
         </tr>
       </tbody>
     </table>
-    </div></Show>}{<Show when={!local.disablePager && !rowsWindowed()}>{(_props.pagerSlot ?? _props.slots?.['pager'])?.({ get pageIndex() { return pageIndex(); }, get pageCount() { return displayPageCount(); }, get pageSize() { return pageSize(); }, get pageSizeOptions() { return pageSizeOptionsList(); }, get canPrev() { return canPrevPage(); }, get canNext() { return canNextPage(); }, get prev() { return onPrevPage; }, get next() { return onNextPage; }, setPage, get setPageSize() { return applyPageSize; } }) ?? <div class={"rdt-pagination"} role="group" aria-label={rozieAttr(labelsFor().pagination)} data-rozie-s-d5dcab4c="">
+    </div></Show>}
+
+
+
+    {<Show when={!local.disablePager && !rowsWindowed()}>{(_props.pagerSlot ?? _props.slots?.['pager'])?.({ get pageIndex() { return pageIndex(); }, get pageCount() { return displayPageCount(); }, get pageSize() { return pageSize(); }, get pageSizeOptions() { return pageSizeOptionsList(); }, get canPrev() { return canPrevPage(); }, get canNext() { return canNextPage(); }, get prev() { return onPrevPage; }, get next() { return onNextPage; }, setPage, get setPageSize() { return applyPageSize; } }) ?? <div class={"rdt-pagination"} role="group" aria-label={rozieAttr(labelsFor().pagination)} data-rozie-s-d5dcab4c="">
       <button type="button" class={"rdt-page-btn rdt-page-prev"} disabled={!canPrevPage()} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onPrevPage(); }} data-rozie-s-d5dcab4c="">{rozieDisplay(labelsFor().prev)}</button>
       <span class={"rdt-page-status"} aria-live="polite" data-rozie-s-d5dcab4c="">
         {rozieDisplay(labelsFor().pageStatus(pageIndex() + 1, displayPageCount()))}
@@ -10219,7 +11951,8 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         
         <Key each={pageSizeOptionsList() as readonly any[]} by={(n) => 'size-' + n}>{(n) => <option value={rozieAttr(n())} data-rozie-s-d5dcab4c="">{rozieDisplay(n())}</option>}</Key>
       </select>
-    </div>}</Show>}</div>
+    </div>}</Show>}
+    </div>
     </>
     </__ctx_data_table_columns.Provider>
   );

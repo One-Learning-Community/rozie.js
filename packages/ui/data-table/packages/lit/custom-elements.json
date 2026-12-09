@@ -1170,15 +1170,11 @@
               "description": "Scoped slot — props: checked, indeterminate, toggle."
             },
             {
-              "name": "",
+              "name": "colHeader-<id>",
               "description": "Scoped slot — props: columnId, column, label."
             },
             {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, label."
-            },
-            {
-              "name": "",
+              "name": "filter-<id>",
               "description": "Scoped slot — props: columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels."
             },
             {
@@ -1190,55 +1186,12 @@
               "description": "Scoped slot — props: row, checked, toggle."
             },
             {
-              "name": "",
+              "name": "cell-<id>",
               "description": "Scoped slot — props: columnId, column, row, value."
             },
             {
-              "name": "",
+              "name": "editor-<id>",
               "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, row, value."
-            },
-            {
-              "name": "detail",
-              "description": "Scoped slot — props: row."
-            },
-            {
-              "name": "empty"
-            },
-            {
-              "name": "selectAll",
-              "description": "Scoped slot — props: checked, indeterminate, toggle."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, label."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, label."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels."
-            },
-            {
-              "name": "selectCell",
-              "description": "Scoped slot — props: row, checked, toggle."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, row, value."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
-            },
-            {
-              "name": "",
-              "description": "Scoped slot — props: columnId, column, row, value."
             },
             {
               "name": "detail",
@@ -1908,7 +1861,7 @@
             {
               "kind": "field",
               "name": "commit",
-              "description": "`(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.",
+              "description": "`(value) => void` — commit the cell. The text draft is parsed at commit time: an empty/whitespace draft commits `null`, a number (`-5`, `.5`, `1e3`) commits that number, and text that is not a number cancels the edit instead (never `NaN`). Null-guarded at call sites.",
               "type": {
                 "text": "((...args: any[]) => any)"
               },
@@ -1985,7 +1938,7 @@
             },
             {
               "name": "commit",
-              "description": "`(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.",
+              "description": "`(value) => void` — commit the cell. The text draft is parsed at commit time: an empty/whitespace draft commits `null`, a number (`-5`, `.5`, `1e3`) commits that number, and text that is not a number cancels the edit instead (never `NaN`). Null-guarded at call sites.",
               "type": {
                 "text": "((...args: any[]) => any)"
               },
@@ -2593,7 +2546,7 @@
             {
               "kind": "field",
               "name": "setFilter",
-              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.",
+              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.",
               "type": {
                 "text": "((...args: any[]) => any)"
               },
@@ -2641,7 +2594,7 @@
             },
             {
               "name": "set-filter",
-              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.",
+              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.",
               "type": {
                 "text": "((...args: any[]) => any)"
               },

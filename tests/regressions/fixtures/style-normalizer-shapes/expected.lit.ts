@@ -29,13 +29,7 @@ export default class StyleNormShapes extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-  <div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-6d99ef35>
-    <span style=${styleMap({ color: 'red' })} data-rozie-s-6d99ef35>object literal</span>
-    <span style=${rozieStyle(this.s)} data-rozie-s-6d99ef35>string via prop</span>
-    <span style=${rozieStyle(this.obj)} data-rozie-s-6d99ef35>object via prop</span>
-  </div>
-`;
+    return html`<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-6d99ef35><span style=${styleMap({ color: 'red' })} data-rozie-s-6d99ef35>object literal</span><span style=${rozieStyle(this.s)} data-rozie-s-6d99ef35>string via prop</span><span style=${rozieStyle(this.obj)} data-rozie-s-6d99ef35>object via prop</span></div>`;
   }
 
   /**

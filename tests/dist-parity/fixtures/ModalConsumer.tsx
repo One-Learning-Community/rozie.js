@@ -36,13 +36,9 @@ export default function ModalConsumer(_props: ModalConsumerProps): JSX.Element {
         </>)} renderFooter={({ close }) => (<>
           <button onClick={close} data-rozie-s-5d081d3a="">Cancel</button>
           <button onClick={($event) => { onConfirm(); }} data-rozie-s-5d081d3a="">OK</button>
-        </>)} children={<>
-        Are you sure you want to proceed?
-        </>} />
+        </>)} children={<> Are you sure you want to proceed? </>} />
 
-      <Modal open={open2} onOpenChange={setOpen2} data-rozie-s-5d081d3a="" children={<>
-        Dynamic-name demo body
-      </>} slots={{ [slotName]: () => (<>
+      <Modal open={open2} onOpenChange={setOpen2} data-rozie-s-5d081d3a="" children={<> Dynamic-name demo body </>} slots={{ [slotName]: () => (<>
           <span className={"dynamic-fill"} data-rozie-s-5d081d3a="">Dynamic header via slotName</span>
         </>) }} />
 
@@ -50,9 +46,7 @@ export default function ModalConsumer(_props: ModalConsumerProps): JSX.Element {
           <h2 data-rozie-s-5d081d3a="">Re-projected brand</h2>
         </>)} renderActions={() => (<>
           <button data-rozie-s-5d081d3a="">Wrapper action</button>
-        </>)} children={<>
-        Body via wrapper's default slot
-        </>} />
+        </>)} children={<> Body via wrapper's default slot </>} />
     </div>
     </>
   );

@@ -44,7 +44,7 @@ import type {
   TemplateStaticTextIR,
 } from '@rozie/core';
 import { RozieErrorCode, renderHtmlAttrsBaseType } from '@rozie/core';
-import { jsxBoundaryText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
+import { jsxShownChildren, jsxStaticText, markVerbatimJsx } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type {
   ReactImportCollector,
   RuntimeReactImportCollector,
@@ -283,27 +283,25 @@ function emitStaticText(node: TemplateStaticTextIR, _ctx: EmitNodeCtx): string {
   // NOT rewrite whitespace. Cross-framework whitespace parity is applied one
   // level up in `emitChildren`, which alone has the sibling context needed to
   // decide boundary significance (260709-f7q).
-  return node.text;
+  // Gate A: <pre>/<textarea> text is emitted as a string literal (JSX would re-flow it).
+  return jsxStaticText(node);
 }
 
 /**
- * Emit a children array, concatenated (JSX has no separator), applying
- * `jsxBoundaryText` whitespace-parity to static-text children (260709-f7q).
- * Boundary significance is positional: a rendered sibling precedes when `i > 0`
- * and follows when `i < len - 1`. Non-text children keep the standard `emitNode`
- * path. Single-child fast-paths elsewhere intentionally bypass this — a lone
- * child has no sibling boundary, so its text is emitted verbatim.
+ * Emit a children array, concatenated (JSX has no separator). Static text arrives already
+ * condensed by core (Gate A, condenseWhitespace.ts): <pre>/<textarea> text is a string literal,
+ * formatting whitespace keeps only the line layout, and any other text has no line break left,
+ * so JSX keeps it verbatim.
  */
 function emitChildren(
   children: readonly TemplateNode[],
   ctx: EmitNodeCtx,
   ctxFor?: (child: TemplateNode) => EmitNodeCtx,
 ): string {
-  const len = children.length;
   return children
-    .map((c, i) =>
+    .map((c) =>
       c.type === 'TemplateStaticText'
-        ? jsxBoundaryText(c.text, i > 0, i < len - 1)
+        ? jsxStaticText(c)
         : emitNode(c, ctxFor ? ctxFor(c) : ctx),
     )
     .join('');
@@ -402,7 +400,9 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
     loopKeys: [...(ctx.loopKeys ?? []), keyCode ?? node.itemAlias],
   };
   let bodyJsx: string;
-  if (node.body.length === 1) {
+  // A lone text child (or a body of formatting only) takes the fragment path below.
+  const shownBody = jsxShownChildren(node.body);
+  if (shownBody.length === 1 && shownBody[0]!.type !== 'TemplateStaticText') {
     // quick 261019-ti9 (RK-1) — single-root twin of the 9g1 multi-root comment
     // below. A conditional (r-if chain) or hostless r-match ALWAYS emits as a `{…}`
     // mustache, which the 260711-cy1 branch below wraps in a keyed
@@ -411,7 +411,7 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
     // the key re-tests the discriminant the branch narrows, was a strict-tsc
     // TS2367. A host-element r-match keeps `childCtx`: its HOST is the array item
     // and consumes the key (its ladder withholds it, see delegateMatchToConditional).
-    const only = node.body[0]!;
+    const only = shownBody[0]!;
     const ladderChild =
       keyCode !== null &&
       (only.type === 'TemplateConditional' ||
@@ -1492,11 +1492,11 @@ function delegateMatchToConditional(node: TemplateMatchIR, ctx: EmitNodeCtx): st
   if (node.hostElement === undefined) {
     return ladder;
   }
-  const verbatim: TemplateStaticTextIR = {
+  const verbatim: TemplateStaticTextIR = markVerbatimJsx({
     type: 'TemplateStaticText',
     text: ladder,
     sourceLoc: node.hostElement.sourceLoc,
-  };
+  });
   const hostWithLadder: TemplateElementIR = {
     ...node.hostElement,
     children: [verbatim],

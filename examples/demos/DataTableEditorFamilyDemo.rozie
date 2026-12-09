@@ -50,12 +50,23 @@
 }
 </data>
 
+<script lang="ts">
+// commitEditing() on the nofill table from a button that keeps focus where it is (its mousedown is
+// cancelled): the `notes` column's fallback text editor holds the host's own draft.
+const keepFocus = (e: MouseEvent): void => { e.preventDefault() }
+const commitNofill = (): void => {
+  const api = $refs.dtNofill
+  if (api && api.commitEditing) api.commitEditing()
+}
+</script>
+
 <template>
 <div class="dt-editor-family-demo">
   <h3>DataTable — editor-owns-focus contract (built-in / drop-in / no-fill)</h3>
 
   <div data-dt-instance="mixed">
     <h4>mixed: name (built-in) / status (drop-in) / qty (built-in)</h4>
+    <pre class="model" data-testid="mixed-model">{{ JSON.stringify($data.mixedRows) }}</pre>
     <DataTable interactionMode="grid" r-model:data="$data.mixedRows">
       <Column field="name"   header="Name"   :editable="true" editor="text"   />
       <Column field="status" header="Status" :editable="true" editor="custom" />
@@ -87,7 +98,9 @@
 
   <div data-dt-instance="nofill">
     <h4>nofill: name (built-in) / notes (custom, no fill anywhere)</h4>
-    <DataTable interactionMode="grid" r-model:data="$data.nofillRows">
+    <button type="button" data-testid="nofill-commit-editing" @mousedown="keepFocus($event)" @click="commitNofill">commitEditing()</button>
+    <pre class="model" data-testid="nofill-model">{{ JSON.stringify($data.nofillRows) }}</pre>
+    <DataTable ref="dtNofill" interactionMode="grid" r-model:data="$data.nofillRows">
       <Column field="name"  header="Name"  :editable="true" editor="text"   />
       <Column field="notes" header="Notes" :editable="true" editor="custom" />
 

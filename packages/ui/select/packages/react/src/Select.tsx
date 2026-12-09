@@ -2096,9 +2096,13 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
           <div className={"rozie-select-control"} ref={controlEl} onClick={($event) => { onControlClick($event); }} data-rozie-s-6e3ebfa6="">
             {!!(props.multiple) && (chipRows().map((row, idx) => <span key={row.key} className={"rozie-select-chip"} data-rozie-s-6e3ebfa6="">
               {(props.renderChip ?? props.slots?.['chip']) ? ((props.renderChip ?? props.slots?.['chip']) as Function)({ option: row.option, remove: () => onChipRemove(row), index: idx }) : <><span className={"rozie-select-chip__label"} data-rozie-s-6e3ebfa6="">{rozieDisplay(row.label)}</span><button type="button" className={"rozie-select-chip__remove"} tabIndex={-1} disabled={!!props.disabled} aria-label={rozieAttr(chipRemoveLabel(row))} onMouseDown={($event) => { $event.preventDefault(); noop(); }} onClick={($event) => { onChipRemove(row); }} data-rozie-s-6e3ebfa6="">×</button></>}
-            </span>))}<div ref={triggerEl} className={"rozie-select-trigger"} role="combobox" aria-haspopup="listbox" tabIndex={triggerTabindex()} aria-hidden={(nativeActive() ? true : undefined) ?? undefined} aria-expanded={!!popupVisible()} aria-controls={rozieAttr(idRoot() + '-list')} aria-activedescendant={rozieAttr(popupVisible() && activeIndex < visibleOptions().length ? activeDescendant : undefined)} aria-label={rozieAttr(props.ariaLabel)} aria-disabled={!!props.disabled} onKeyDown={($event) => { onTriggerKeyDown($event); }} data-rozie-s-6e3ebfa6="">
-              {!!(!props.multiple) && ((props.renderSelected ?? props.slots?.['selected']) ? ((props.renderSelected ?? props.slots?.['selected']) as Function)({ selected: selectedLabel(), value }) : ((selectedLabel()) ? <span key={"rozie-if-2-0"} className={"rozie-select-selected"} data-rozie-s-6e3ebfa6="">{rozieDisplay(selectedLabel())}</span> : <span key={"rozie-if-2-1"} className={"rozie-select-placeholder"} data-rozie-s-6e3ebfa6="">{props.placeholder}</span>))}{!!(props.multiple && selectedValues().length === 0) && <span className={"rozie-select-placeholder"} data-rozie-s-6e3ebfa6="">{props.placeholder}</span>}</div>
-            {!!(props.clearable && hasValue() && !props.disabled) && <button type="button" className={"rozie-select-clear"} tabIndex={-1} aria-label={props.clearLabel} onMouseDown={($event) => { $event.preventDefault(); noop(); }} onClick={($event) => { onClearClick(); }} data-rozie-s-6e3ebfa6="">×</button>}<span className={"rozie-select-arrow"} aria-hidden="true" data-rozie-s-6e3ebfa6="">▾</span>
+            </span>))}
+            <div ref={triggerEl} className={"rozie-select-trigger"} role="combobox" aria-haspopup="listbox" tabIndex={triggerTabindex()} aria-hidden={(nativeActive() ? true : undefined) ?? undefined} aria-expanded={!!popupVisible()} aria-controls={rozieAttr(idRoot() + '-list')} aria-activedescendant={rozieAttr(popupVisible() && activeIndex < visibleOptions().length ? activeDescendant : undefined)} aria-label={rozieAttr(props.ariaLabel)} aria-disabled={!!props.disabled} onKeyDown={($event) => { onTriggerKeyDown($event); }} data-rozie-s-6e3ebfa6="">
+              {!!(!props.multiple) && ((props.renderSelected ?? props.slots?.['selected']) ? ((props.renderSelected ?? props.slots?.['selected']) as Function)({ selected: selectedLabel(), value }) : ((selectedLabel()) ? <span key={"rozie-if-2-0"} className={"rozie-select-selected"} data-rozie-s-6e3ebfa6="">{rozieDisplay(selectedLabel())}</span> : <span key={"rozie-if-2-1"} className={"rozie-select-placeholder"} data-rozie-s-6e3ebfa6="">{props.placeholder}</span>))}
+              {!!(props.multiple && selectedValues().length === 0) && <span className={"rozie-select-placeholder"} data-rozie-s-6e3ebfa6="">{props.placeholder}</span>}
+            </div>
+            {!!(props.clearable && hasValue() && !props.disabled) && <button type="button" className={"rozie-select-clear"} tabIndex={-1} aria-label={props.clearLabel} onMouseDown={($event) => { $event.preventDefault(); noop(); }} onClick={($event) => { onClearClick(); }} data-rozie-s-6e3ebfa6="">×</button>}
+            <span className={"rozie-select-arrow"} aria-hidden="true" data-rozie-s-6e3ebfa6="">▾</span>
             
             {!!(nativeActive()) && <select className={"rozie-select-native"} disabled={!!props.disabled} aria-label={rozieAttr(props.ariaLabel ? props.ariaLabel : undefined)} onChange={($event) => { onNativeChange($event); }} data-rozie-s-6e3ebfa6="">
               <option value="" disabled={!!nativePlaceholderDisabled()} data-rozie-s-6e3ebfa6="">{props.placeholder}</option>
@@ -2106,7 +2110,8 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
               {nativeRows().grouped.map((blk) => <optgroup key={'ng-' + blk.group.id} label={rozieAttr(blk.group.label)} data-rozie-s-6e3ebfa6="">
                 {blk.items.map((row) => <option key={'n-' + row.index} value={rozieAttr(row.index)} disabled={!!disabledOf(row.opt)} data-rozie-s-6e3ebfa6="">{rozieDisplay(labelOf(row.opt))}</option>)}
               </optgroup>)}
-            </select>}</div>
+            </select>}
+          </div>
         </>)} children={<>
           
           {!!(popupVisible() && !props.virtual && !isGrouped()) && <div ref={listEl} className={"rozie-select-list"} role="listbox" id={rozieAttr(idRoot() + '-list')} aria-label={rozieAttr(props.ariaLabel)} aria-multiselectable={props.multiple} onMouseDown={($event) => { onListMouseDown($event); }} onWheel={($event) => { cancelReveal(); }} onTouchMove={($event) => { cancelReveal(); }} data-rozie-s-6e3ebfa6="">
@@ -2116,17 +2121,26 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
 
             {!!(visibleOptions().length === 0) && <div className={"rozie-select-empty"} role="presentation" data-rozie-s-6e3ebfa6="">
               {(props.renderEmpty ?? props.slots?.['empty']) ? ((props.renderEmpty ?? props.slots?.['empty']) as Function)({ query }) : "No options"}
-            </div>}</div>}{!!(popupVisible() && !props.virtual && isGrouped()) && <div ref={listEl} className={"rozie-select-list"} role="listbox" id={rozieAttr(idRoot() + '-list')} aria-label={rozieAttr(props.ariaLabel)} aria-multiselectable={props.multiple} onMouseDown={($event) => { onListMouseDown($event); }} onWheel={($event) => { cancelReveal(); }} onTouchMove={($event) => { cancelReveal(); }} data-rozie-s-6e3ebfa6="">
+            </div>}
+          </div>}
+
+          
+          {!!(popupVisible() && !props.virtual && isGrouped()) && <div ref={listEl} className={"rozie-select-list"} role="listbox" id={rozieAttr(idRoot() + '-list')} aria-label={rozieAttr(props.ariaLabel)} aria-multiselectable={props.multiple} onMouseDown={($event) => { onListMouseDown($event); }} onWheel={($event) => { cancelReveal(); }} onTouchMove={($event) => { cancelReveal(); }} data-rozie-s-6e3ebfa6="">
             {groupedRows().map((blk) => <div key={blk.key} className={"rozie-select-group"} role="group" aria-label={rozieAttr(blk.group ? blk.group.label : undefined)} data-rozie-s-6e3ebfa6="">
               {!!(blk.group) && <div className={"rozie-select-group-heading"} role="presentation" data-rozie-s-6e3ebfa6="">
                 {(props.renderGroupHeading ?? props.slots?.['groupHeading']) ? ((props.renderGroupHeading ?? props.slots?.['groupHeading']) as Function)({ group: blk.group }) : (rozieDisplay(blk.group.label))}
-              </div>}{blk.items.map((row) => <div key={optionId(row.index)} id={rozieAttr(optionId(row.index))} className={clsx("rozie-select-option", { "is-active": activeIndex === row.index, "is-selected": row.selected, "is-disabled": disabledOf(row.opt) })} role="option" aria-selected={!!row.selected} aria-disabled={!!disabledOf(row.opt)} onClick={($event) => { select(row.opt); }} onMouseMove={($event) => { onOptionPointerMove(row.index); }} data-rozie-s-6e3ebfa6="">
+              </div>}
+              {blk.items.map((row) => <div key={optionId(row.index)} id={rozieAttr(optionId(row.index))} className={clsx("rozie-select-option", { "is-active": activeIndex === row.index, "is-selected": row.selected, "is-disabled": disabledOf(row.opt) })} role="option" aria-selected={!!row.selected} aria-disabled={!!disabledOf(row.opt)} onClick={($event) => { select(row.opt); }} onMouseMove={($event) => { onOptionPointerMove(row.index); }} data-rozie-s-6e3ebfa6="">
                 {(props.renderOption ?? props.slots?.['option']) ? ((props.renderOption ?? props.slots?.['option']) as Function)({ option: row.opt, index: row.index, active: activeIndex === row.index, selected: row.selected, disabled: disabledOf(row.opt) }) : (rozieDisplay(labelOf(row.opt)))}
               </div>)}
             </div>)}
             {!!(visibleOptions().length === 0) && <div className={"rozie-select-empty"} role="presentation" data-rozie-s-6e3ebfa6="">
               {(props.renderEmpty ?? props.slots?.['empty']) ? ((props.renderEmpty ?? props.slots?.['empty']) as Function)({ query }) : "No options"}
-            </div>}</div>}{!!(props.virtual) && <div ref={listEl} className={"rozie-select-list rozie-select-list--virtual"} role="listbox" id={rozieAttr(idRoot() + '-list')} aria-label={rozieAttr(props.ariaLabel)} aria-multiselectable={props.multiple} style={parseInlineStyle((popupVisible() ? '' : 'display:none;') + (props.maxHeight ? 'height:' + props.maxHeight + ';max-height:' + props.maxHeight + ';overflow-y:auto;--rozie-select-list-max-height:' + props.maxHeight : 'overflow-y:auto'))} onMouseDown={($event) => { onListMouseDown($event); }} onWheel={($event) => { cancelReveal(); }} onTouchMove={($event) => { cancelReveal(); }} data-rozie-s-6e3ebfa6="">
+            </div>}
+          </div>}
+
+          
+          {!!(props.virtual) && <div ref={listEl} className={"rozie-select-list rozie-select-list--virtual"} role="listbox" id={rozieAttr(idRoot() + '-list')} aria-label={rozieAttr(props.ariaLabel)} aria-multiselectable={props.multiple} style={parseInlineStyle((popupVisible() ? '' : 'display:none;') + (props.maxHeight ? 'height:' + props.maxHeight + ';max-height:' + props.maxHeight + ';overflow-y:auto;--rozie-select-list-max-height:' + props.maxHeight : 'overflow-y:auto'))} onMouseDown={($event) => { onListMouseDown($event); }} onWheel={($event) => { cancelReveal(); }} onTouchMove={($event) => { cancelReveal(); }} data-rozie-s-6e3ebfa6="">
             <div className={"rozie-select-spacer"} aria-hidden="true" style={parseInlineStyle('height:' + padTop() + 'px')} data-rozie-s-6e3ebfa6="" />
 
             {windowedRows().map((wr) => <div key={wr.row.id} id={rozieAttr(optionId(wr.vi.index))} data-index={rozieAttr(wr.vi.index)} className={clsx("rozie-select-option", { "is-active": activeIndex === wr.vi.index, "is-selected": isSelected(rowOption(wr)), "is-disabled": disabledOf(rowOption(wr)) })} role="option" aria-selected={!!isSelected(rowOption(wr))} aria-disabled={!!disabledOf(rowOption(wr))} onClick={($event) => { select(rowOption(wr)); }} onMouseMove={($event) => { onOptionPointerMove(wr.vi.index); }} data-rozie-s-6e3ebfa6="">
@@ -2137,7 +2151,9 @@ const Select = forwardRef<SelectHandle, SelectProps>(function Select(_props: Sel
 
             {!!(windowSource().length === 0) && <div className={"rozie-select-empty"} role="presentation" data-rozie-s-6e3ebfa6="">
               {(props.renderEmpty ?? props.slots?.['empty']) ? ((props.renderEmpty ?? props.slots?.['empty']) as Function)({ query }) : "No options"}
-            </div>}</div>}</>} />
+            </div>}
+          </div>}
+        </>} />
     </div>
     </>
   );

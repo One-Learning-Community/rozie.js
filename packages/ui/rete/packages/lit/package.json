@@ -1,6 +1,6 @@
 {
   "name": "@rozie-ui/rete-lit",
-  "version": "0.3.13",
+  "version": "0.3.14",
   "type": "module",
   "private": false,
   "license": "MIT",
@@ -106,7 +106,9 @@
   },
   "sideEffects": [
     "./dist/index.mjs",
-    "./dist/index.cjs"
+    "./dist/index.cjs",
+    "*.css",
+    "**/*.css"
   ],
   "customElements": "custom-elements.json"
 }

@@ -53,12 +53,7 @@ export default class Spike012R5C3 extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d6f96745>
-  <button @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this._q.value = this._n.value > 0 ? 'a' : 'b'; }} data-rozie-s-d6f96745>go</button>
-  <input @input=${this._tw0} data-rozie-s-d6f96745 />
-</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d6f96745><button @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this._q.value = this._n.value > 0 ? 'a' : 'b'; }} data-rozie-s-d6f96745>go</button><input @input=${this._tw0} data-rozie-s-d6f96745 /></div>`;
   }
 
   noop(): void {}

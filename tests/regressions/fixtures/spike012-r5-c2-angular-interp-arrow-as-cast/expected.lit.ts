@@ -27,9 +27,7 @@ export default class InterpArrowAsCast extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-8efa13ea>${this._items.value.filter(x => x as number > 1).length}</div>
-`;
+    return html`<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-8efa13ea>${this._items.value.filter(x => x as number > 1).length}</div>`;
   }
 
   noop(): void {}

@@ -13,12 +13,11 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
       <input #inputEl type="search" [placeholder]="placeholder()" [ngModel]="query()" (ngModelChange)="query.set($event)" [ngModelOptions]="{standalone: true}" (input)="debouncedOnSearch_2()" (keydown)="_merged_keydown_3($event)" />
 
       @if (query().length > 0) {
-    <button class="clear-btn" aria-label="Clear" (click)="_clear()">
-        ×
-      </button>
+    <button class="clear-btn" aria-label="Clear" (click)="_clear()"> × </button>
     } @else {
     <span class="hint">{{ minLength() }}+ chars</span>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

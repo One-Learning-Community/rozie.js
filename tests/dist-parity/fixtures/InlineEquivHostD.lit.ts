@@ -28,11 +28,7 @@ export default class InlineEquivHostD extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-bf28abea>
-  <span class="echo" data-rozie-s-bf28abea>${rozieDisplay(this.outer)}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-bf28abea><span class="echo" data-rozie-s-bf28abea>${rozieDisplay(this.outer)}</span></div>`;
   }
 
   get inner() { return rozieMemo(this, 'inner', [this.base], () => (this.base + 10)); }

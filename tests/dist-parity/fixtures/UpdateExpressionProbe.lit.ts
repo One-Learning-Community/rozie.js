@@ -37,16 +37,7 @@ button[data-rozie-s-0fceff7a] { padding: 0.25rem 0.5rem; }
   }
 
   render() {
-    return html`
-<div class="probe" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-0fceff7a>
-  <button aria-label="Decrement count" @click=${this.decCount} data-rozie-s-0fceff7a>−</button>
-  <span class="count" data-rozie-s-0fceff7a>${this._count.value}</span>
-  <button aria-label="Increment count" @click=${this.incCount} data-rozie-s-0fceff7a>+</button>
-  <button aria-label="Decrement value" @click=${this.decValue} data-rozie-s-0fceff7a>−</button>
-  <span class="value" data-rozie-s-0fceff7a>${this.value}</span>
-  <button aria-label="Increment value" @click=${this.incValue} data-rozie-s-0fceff7a>+</button>
-</div>
-`;
+    return html`<div class="probe" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-0fceff7a><button aria-label="Decrement count" @click=${this.decCount} data-rozie-s-0fceff7a>−</button><span class="count" data-rozie-s-0fceff7a>${this._count.value}</span><button aria-label="Increment count" @click=${this.incCount} data-rozie-s-0fceff7a>+</button><button aria-label="Decrement value" @click=${this.decValue} data-rozie-s-0fceff7a>−</button><span class="value" data-rozie-s-0fceff7a>${this.value}</span><button aria-label="Increment value" @click=${this.incValue} data-rozie-s-0fceff7a>+</button></div>`;
   }
 
   incCount = () => {

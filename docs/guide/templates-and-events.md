@@ -138,6 +138,8 @@ Document-level and window-level listeners belong outside the markup, so Rozie gi
 
 ## `r-match` / `r-case` / `r-default` — switch-style conditionals
 
+A `<template r-if>`, `<template r-else-if>` or `<template r-else>` is a non-rendering group, as in Vue: its children render in its place, with no element around them (a `<template>` that carries any other attribute stays an element).
+
 A ladder of `r-if`/`r-else-if`/`r-else` that re-tests the same value on every rung gets noisy fast. `r-match` is the switch-flavored alternative: name the discriminant once on the host, then list `r-case` branches. Exactly one branch renders, selected by strict `===` equality:
 
 ```rozie
@@ -248,6 +250,17 @@ Precedence is **envelope attribute › global option › default (on)** — a si
 ### Bare `$props` / `$data` / `$refs` / `$slots` is a compile error (ROZ978)
 
 A *bare, whole-object* sigil — <span v-pre>`{{ $data }}`</span> or `$props` used alone, as opposed to a member access like <span v-pre>`{{ $data.columns }}`</span> — has no portable representation in v1 and leaked the literal identifier into emitted output (rendering on Vue, empty on Angular, runtime "not defined" on React/Solid/Lit, a hard build error on Svelte). Rozie now rejects it uniformly with **ROZ978** in any template, `<script>`, or `<listeners>` expression, and the hint points you at a specific member (which now renders as JSON automatically). This diagnostic is **always on** — it is independent of `safeInterpolation`. Member access is unaffected, and `$attrs` / `$listeners` (legitimate whole-object fallthrough) are explicitly exempt.
+
+## Whitespace in templates
+
+Template whitespace renders the same on all six targets, following Vue's `condense` rules:
+
+- A line break between text or an interpolation and an element renders as one space: <span v-pre>`{{ n }}`</span>, a line break, then `<b>items</b>` renders "3 items".
+- A line break between two elements renders nothing; it only lays out the source.
+- Whitespace on one line renders as one space, including between two elements (`<b>a</b> <i>b</i>` renders "a b").
+- Inside text, any run of spaces and line breaks renders as one space, also at the start or end of an element (a `<span>` whose text `Close` sits on its own indented line renders " Close ").
+- A child that is only whitespace renders nothing when it is the first or last child of an element.
+- `<pre>` and `<textarea>` keep their whitespace as written (one line break right after the opening tag is dropped, as in HTML).
 
 ## Smaller wins
 

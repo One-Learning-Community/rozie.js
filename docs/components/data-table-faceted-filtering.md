@@ -35,9 +35,9 @@ Each drop-in takes the `#filter` slot scope as its props — `{ columnId, value,
 
 | Component | Renders | Writes | Extra scope read |
 | --- | --- | --- | --- |
-| `FilterText` | `<input type="text">` | `setFilter(columnId, draft)` (Enter / blur; Escape clears) | — |
-| `FilterNumberRange` | two `<input type="number">` | `setFilter(columnId, [min, max])` (`inNumberRange` shape; both empty clears) | `minMax` |
-| `FilterSelect` | `<select>` | `setFilter(columnId, value)` (leading "All" option clears) | `uniqueValues` |
+| `FilterText` | `<input type="text">` | `setFilter(columnId, draft)` (Enter / blur; Escape clears; only when the value changed) | — |
+| `FilterNumberRange` | two `<input type="number">` | `setFilter(columnId, [min, max])` (`inNumberRange` shape; an empty side is an open bound and the other side stays; both empty clears; only when the range changed) | `minMax` |
+| `FilterSelect` | `<select>` | `setFilter(columnId, value)` with the chosen facet key as it is, so a number stays a number and filters as an exact match (leading "All" option clears) | `uniqueValues` |
 
 ## Per-framework code
 

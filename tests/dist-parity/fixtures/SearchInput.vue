@@ -4,9 +4,8 @@
   
   <input ref="inputElRef" type="search" :placeholder="props.placeholder" v-model="query" @input="debouncedOnSearch" @keydown.enter="onSearch" @keydown.esc="clear" />
 
-  <button v-if="query.length > 0" class="clear-btn" aria-label="Clear" @click="clear">
-    ×
-  </button><span v-else class="hint">{{ props.minLength }}+ chars</span></div>
+  <button v-if="query.length > 0" class="clear-btn" aria-label="Clear" @click="clear"> × </button><span v-else class="hint">{{ props.minLength }}+ chars</span>
+</div>
 
 </template>
 

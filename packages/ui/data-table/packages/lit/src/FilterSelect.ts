@@ -64,12 +64,7 @@ export default class FilterSelect extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<select class="rdt-col-filter" part="col-filter" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.selectValue()} @change=${($event: Event & { currentTarget: HTMLSelectElement; target: HTMLSelectElement }) => { this.onChange($event); }} data-rozie-s-d75b42b2>
-  <option value="" data-rozie-s-d75b42b2>${rozieDisplay(this.L().filterAll)}</option>
-  ${repeat<any>(this.uniqueValues, (opt, _idx) => opt, (opt, _idx) => html`<option value=${rozieAttr(opt)} ?selected=${opt === this.selectValue()} data-rozie-s-d75b42b2>${rozieDisplay(opt)}</option>`)}
-</select>
-`;
+    return html`<select class="rdt-col-filter" part="col-filter" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.selectValue()} @change=${($event: Event & { currentTarget: HTMLSelectElement; target: HTMLSelectElement }) => { this.onChange($event); }} data-rozie-s-d75b42b2><option value="" data-rozie-s-d75b42b2>${rozieDisplay(this.L().filterAll)}</option>${repeat<any>(this.uniqueValues, (opt, _idx) => opt, (opt, _idx) => html`<option value=${rozieAttr(opt)} ?selected=${opt === this.selectValue()} data-rozie-s-d75b42b2>${rozieDisplay(opt)}</option>`)}</select>`;
   }
 
   resolveLabelsProp = createLabelsResolver();
@@ -84,12 +79,23 @@ export default class FilterSelect extends SignalWatcher(LitElement) {
 
   // Immediate-apply-on-change: read the selected value the global-filter way. An
   // empty value (the leading "All" option) clears the column filter.
+  // Fix round 1: the <select> reads back TEXT, so on a numeric column choosing `1` used to filter by
+  // the string '1' — a text match that also kept 10..19 and 21. The chosen option is mapped back to
+  // its raw `uniqueValues` key, and a number filter value is an exact match.
+  rawKeyFor = (text: any) => {
+  const keys = Array.isArray(this.uniqueValues) ? this.uniqueValues : [];
+  for (let i = 0; i < keys.length; i++) {
+    if (String(keys[i]) === text) return keys[i];
+  }
+  return text;
+};
+
   onChange = (e: any) => {
   const v = e && e.target ? e.target.value : '';
   if (v === '') {
     this.setFilter && this.setFilter(this.columnId, '');
   } else {
-    this.setFilter && this.setFilter(this.columnId, v);
+    this.setFilter && this.setFilter(this.columnId, this.rawKeyFor(v));
   }
 };
 

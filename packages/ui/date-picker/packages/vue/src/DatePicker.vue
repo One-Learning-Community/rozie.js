@@ -5,7 +5,8 @@
   <slot name="header" :label="monthHeading()" :prev="goPrevMonth" :next="goNextMonth" :disabled="!!props.disabled" :openMonths="enterMonthsView" :openYears="enterYearsView" :closeDrill="exitToDaysView" :viewMode="viewMode">
     <div class="rozie-datepicker-header">
       <button type="button" class="rozie-datepicker-nav rozie-datepicker-prev" :disabled="!!props.disabled" :aria-disabled="!!props.disabled" :aria-label="(labelFor('previousMonth')) ?? undefined" @click="goPrevMonth">‹</button>
-      <button v-if="props.monthYearNav" type="button" class="rozie-datepicker-heading rozie-datepicker-heading-button" :disabled="!!props.disabled" :aria-disabled="!!props.disabled" :aria-label="(labelFor('changeMonthYear')) ?? undefined" aria-live="polite" @click="enterMonthsView">{{ monthHeading() }}</button><span v-else class="rozie-datepicker-heading" aria-live="polite">{{ monthHeading() }}</span><button type="button" class="rozie-datepicker-nav rozie-datepicker-next" :disabled="!!props.disabled" :aria-disabled="!!props.disabled" :aria-label="(labelFor('nextMonth')) ?? undefined" @click="goNextMonth">›</button>
+      <button v-if="props.monthYearNav" type="button" class="rozie-datepicker-heading rozie-datepicker-heading-button" :disabled="!!props.disabled" :aria-disabled="!!props.disabled" :aria-label="(labelFor('changeMonthYear')) ?? undefined" aria-live="polite" @click="enterMonthsView">{{ monthHeading() }}</button><span v-else class="rozie-datepicker-heading" aria-live="polite">{{ monthHeading() }}</span>
+      <button type="button" class="rozie-datepicker-nav rozie-datepicker-next" :disabled="!!props.disabled" :aria-disabled="!!props.disabled" :aria-label="(labelFor('nextMonth')) ?? undefined" @click="goNextMonth">›</button>
     </div>
   </slot>
 
@@ -33,24 +34,32 @@
     <div class="rozie-datepicker-drill-grid" role="grid" :aria-label="(labelFor('chooseMonth')) ?? undefined" ref="__rozieKeynavRootRef1">
       <button v-for="(cell, __rozieKeynavIndex) in monthList().months" :key="cell.iso" type="button" :class="['rozie-datepicker-month', { 'is-selected': cell.selected, 'is-current': cell.current }]" role="gridcell" :data-month="cell.iso" :aria-disabled="!!cell.disabled" :aria-selected="!!cell.selected" @click="selectMonth(cell.iso)" @keydown="onMonthCellKeydown(cell.iso, $event)" :id="`${__rozieKeynavGroupId1}-item-${__rozieKeynavIndex}`" :data-rozie-keynav-item="__rozieKeynavIndex" :data-rozie-keynav-active="activeMonth === __rozieKeynavIndex ? '' : undefined" :tabindex="activeMonth === __rozieKeynavIndex ? 0 : -1">{{ cell.label }}</button>
     </div>
-  </div><div v-if="showsYearsView()" class="rozie-datepicker-years">
+  </div>
+
+  
+  <div v-if="showsYearsView()" class="rozie-datepicker-years">
     <div class="rozie-datepicker-drill-header">
       <span class="rozie-datepicker-drill-label" aria-live="polite">{{ yearRangeLabel() }}</span>
     </div>
     <div class="rozie-datepicker-drill-grid" role="grid" :aria-label="(labelFor('chooseYear')) ?? undefined" ref="__rozieKeynavRootRef2">
       <button v-for="(cell, __rozieKeynavIndex) in yearGrid().years" :key="cell.iso" type="button" :class="['rozie-datepicker-year', { 'is-selected': cell.selected, 'is-current': cell.current }]" role="gridcell" :data-year="cell.iso" :aria-disabled="!!cell.disabled" :aria-selected="!!cell.selected" @click="selectYear(cell.iso)" @keydown="onYearCellKeydown(cell.iso, $event)" :id="`${__rozieKeynavGroupId2}-item-${__rozieKeynavIndex}`" :data-rozie-keynav-item="__rozieKeynavIndex" :data-rozie-keynav-active="activeYear === __rozieKeynavIndex ? '' : undefined" :tabindex="activeYear === __rozieKeynavIndex ? 0 : -1">{{ cell.year }}</button>
     </div>
-  </div><slot name="footer" :today="selectToday" :clear="clear" :todayIso="todayIso()">
+  </div>
+
+  
+  <slot name="footer" :today="selectToday" :clear="clear" :todayIso="todayIso()">
     <div v-if="showsFooter()" class="rozie-datepicker-footer">
       <button type="button" class="rozie-datepicker-footer-btn rozie-datepicker-today" :disabled="!!props.disabled" :aria-disabled="!!props.disabled" @click="selectToday">{{ labelFor('today') }}</button>
       <button type="button" class="rozie-datepicker-footer-btn rozie-datepicker-clear" :disabled="!!props.disabled" :aria-disabled="!!props.disabled" @click="clear">{{ labelFor('clear') }}</button>
-    </div></slot>
+    </div>
+  </slot>
 
   
   <slot name="presets" :presets="resolvedPresets()" :apply="applyPreset">
     <div v-if="hasPresets()" class="rozie-datepicker-presets" role="group" :aria-label="(labelFor('presets')) ?? undefined">
       <button v-for="p in resolvedPresets()" :key="p.label" type="button" :class="['rozie-datepicker-preset', { 'is-active': isPresetActive(p.range) }]" :aria-pressed="!!isPresetActive(p.range)" :disabled="!!props.disabled" @click="applyPreset(p.range)">{{ p.label }}</button>
-    </div></slot>
+    </div>
+  </slot>
 </div>
 
 </template>

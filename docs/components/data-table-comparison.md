@@ -50,7 +50,7 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | Expandable rows / master-detail | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ `expandable` + `#detail` / `getSubRows` |
 | Grouping + aggregation | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ `grouping` + `aggregationFn` |
 | Faceted filtering | ✅ | ✅ | ✅ | ✅ | ✅ (AG) | ❌ | ✅ headless `#filter` + drop-ins |
-| Inline editing (cell + full-row) | ⚠️ assemble | ⚠️ (PrimeVue ✅) | ⚠️ assemble | ⚠️ assemble | ✅ (AG) | ❌ | ✅ four built-in editors + custom slot + validation |
+| Inline editing (cell + full-row) | ⚠️ assemble | ⚠️ (PrimeVue ✅) | ⚠️ assemble | ⚠️ assemble | ✅ (AG) | ❌ | ✅ five built-in editors + custom slot + validation |
 | Cell range selection + clipboard (grid mode) | ❌ | ❌ | ❌ | ❌ | ✅ (AG) | ❌ | ✅ `Shift+Arrow` / `Shift+Click` + `Ctrl+C` / `Ctrl+X` / `Ctrl+V` (range-tiling paste) + `Ctrl/Cmd+Enter` range fill from any editor |
 | CSV / Excel **file** export | ❌ | ⚠️ (PrimeVue `exportCSV` ✅) | ❌ | ❌ | ✅ (AG: CSV community, Excel enterprise) | ❌ | ⚠️ clipboard TSV only — no file download |
 | APG grid keyboard navigation (`role="grid"`) | ❌ | ⚠️ (PrimeVue) | ❌ | ❌ | ✅ (AG) | ❌ | ✅ `interactionMode="grid"` |
@@ -60,7 +60,7 @@ Cell legend: **✅** = documented out-of-the-box · **❌** = not supported / no
 | Server-side (manual) mode | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ `manual` |
 | No per-framework adapter | ❌ | ❌ | ❌ | ❌ | ❌ | — | ✅ single `table-core` |
 | Idiomatic two-way state binding | ⚠️ state+onChange | ✅ `v-model` | ⚠️ stores | ⚠️ signal | ⚠️ | — | ✅ twelve `r-model` slices |
-| Zero-config styling, re-skinnable | ⚠️ unstyled | ⚠️ themed | ⚠️ | ⚠️ | styled-only | — | ✅ 19 CSS-var tokens + shadcn/Material/Bootstrap bridges |
+| Zero-config styling, re-skinnable | ⚠️ unstyled | ⚠️ themed | ⚠️ | ⚠️ | styled-only | — | ✅ 20 CSS-var tokens + shadcn/Material/Bootstrap bridges |
 | Translatable built-in text | — (renders no text) | — / ✅ (PrimeVue locale) | — | — | ✅ (AG `localeText`, Material `MatPaginatorIntl`) | — | ✅ `labels` prop (partial object over English defaults) |
 | Same API on all 6 frameworks | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 

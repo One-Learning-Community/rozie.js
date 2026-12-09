@@ -67,6 +67,17 @@ export class FilterSelect {
   selectValue = () => this.value() != null ? String(this.value()) : '';
   // Immediate-apply-on-change: read the selected value the global-filter way. An
   // empty value (the leading "All" option) clears the column filter.
+  // Fix round 1: the <select> reads back TEXT, so on a numeric column choosing `1` used to filter by
+  // the string '1' — a text match that also kept 10..19 and 21. The chosen option is mapped back to
+  // its raw `uniqueValues` key, and a number filter value is an exact match.
+  rawKeyFor = (text: any) => {
+    const __uniqueValues = this.uniqueValues();
+    const keys = Array.isArray(__uniqueValues) ? __uniqueValues : [];
+    for (let i = 0; i < keys.length; i++) {
+      if (String(keys[i]) === text) return keys[i];
+    }
+    return text;
+  };
   onChange = (e: any) => {
     const __setFilter = this.setFilter();
     const __columnId = this.columnId();
@@ -74,7 +85,7 @@ export class FilterSelect {
     if (v === '') {
       __setFilter && __setFilter(__columnId, '');
     } else {
-      __setFilter && __setFilter(__columnId, v);
+      __setFilter && __setFilter(__columnId, this.rawKeyFor(v));
     }
   };
   // C-11 — the accessible name must be the column's HUMAN header, not its internal id.

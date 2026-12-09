@@ -16,12 +16,10 @@ interface InnerCtx {}
       @if ((wrapperTpl ?? __rozieFillMap()['wrapper'] ?? templates()?.['wrapper'])) {
     <ng-container *ngTemplateOutlet="(wrapperTpl ?? __rozieFillMap()['wrapper'] ?? templates()?.['wrapper'])" />
     } @else {
-
         <div class="wrapper-fallback">
           <ng-container *ngTemplateOutlet="(innerTpl ?? __rozieFillMap()['inner'] ?? templates()?.['inner'])" />
         </div>
-      
-    }
+      }
     </div>
 
   `,

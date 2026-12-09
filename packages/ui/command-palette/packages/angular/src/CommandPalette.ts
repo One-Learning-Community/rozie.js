@@ -176,31 +176,33 @@ interface TrailingCtx {
           @if ((breadcrumbTpl ?? __rozieFillMap()['breadcrumb'] ?? templates()?.['breadcrumb'])) {
     <ng-container *ngTemplateOutlet="(breadcrumbTpl ?? __rozieFillMap()['breadcrumb'] ?? templates()?.['breadcrumb']); context: { $implicit: { stack: breadcrumbStack(), back: goBack }, stack: breadcrumbStack(), back: goBack }" />
     } @else {
-
             <button type="button" class="rozie-command-palette-back" aria-label="Back" data-testid="command-palette-back" (click)="goBack()">‹</button>
             <nav class="rozie-command-palette-breadcrumb-trail" data-testid="command-palette-breadcrumb-trail" aria-label="Breadcrumb">
               @for (entry of breadcrumbStack(); track ei; let ei = $index) {
     <span class="rozie-command-palette-breadcrumb-item">
                 @if (Number(ei) > 0) {
     <span class="rozie-command-palette-breadcrumb-separator" aria-hidden="true">›</span>
-    }@if (Number(ei) < breadcrumbStack().length - 1) {
+    }
+                @if (Number(ei) < breadcrumbStack().length - 1) {
     <button type="button" class="rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--link" [attr.aria-label]="rozieAttr('Back to ' + entry.title)" data-testid="command-palette-breadcrumb-jump" (click)="jumpToLevel(Number(ei))">{{ rozieDisplay(entry.title) }}</button>
     } @else {
     <span class="rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--current" data-testid="command-palette-title">{{ rozieDisplay(entry.title) }}</span>
-    }</span>
+    }
+              </span>
     }
             </nav>
-          
-    }
+          }
         </div>
-    }<div class="rozie-command-palette-list-region" [ngClass]="{ 'rozie-command-palette-list-region--inert': activeSurface() === 'args' }" [attr.aria-hidden]="!!(activeSurface() === 'args')">
+    }
+
+        
+        <div class="rozie-command-palette-list-region" [ngClass]="{ 'rozie-command-palette-list-region--inert': activeSurface() === 'args' }" [attr.aria-hidden]="!!(activeSurface() === 'args')">
         
         <rozie-combobox #combobox [inline]="true" [disableFilter]="true" [closeOnSelect]="false" [options]="orderedItems()" [groups]="commandGroups()" [groupCap]="groupCap()" [virtual]="currentVirtual()" [maxHeight]="currentVirtualMaxHeight()" [estimateRowHeight]="currentVirtualEstimateRowHeight()" [optionValue]="commandValue" [optionDisabled]="commandDisabled" [placeholder]="currentPlaceholder()" [ariaLabel]="ariaLabel()" [idBase]="idBase()" [value]="activeValue()" (valueChange)="activeValue.set($event)" (change)="onComboboxChange($event)" (search)="onComboboxSearch($event)"><ng-template #option let-option="option" let-index="index" let-active="active" let-selected="selected" let-disabled="disabled">
             <span class="rozie-command-palette-option-anchor" [attr.data-cp-index]="rozieAttr(cpAnchorIndex(option))" [attr.data-cp-value]="rozieAttr(commandValue(option))">
             @if ((optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option'])) {
     <ng-container *ngTemplateOutlet="(optionTpl ?? __rozieFillMap()['option'] ?? templates()?.['option']); context: { $implicit: { option: option, index: index, active: active, selected: selected, disabled: disabled, matches: itemHighlight(option, query()) }, option: option, index: index, active: active, selected: selected, disabled: disabled, matches: itemHighlight(option, query()) }" />
     } @else {
-
               <div class="rozie-command-palette-option">
                 @if ((iconTpl ?? __rozieFillMap()['icon'] ?? templates()?.['icon'])) {
     <span class="rozie-command-palette-option-icon">
@@ -208,7 +210,8 @@ interface TrailingCtx {
     <ng-container *ngTemplateOutlet="(iconTpl ?? __rozieFillMap()['icon'] ?? templates()?.['icon']); context: { $implicit: { option: option }, option: option }" />
     }
                 </span>
-    }<span class="rozie-command-palette-option-main">
+    }
+                <span class="rozie-command-palette-option-main">
                   <span class="rozie-command-palette-option-label">
                     @for (segment of labelSegments(option); track si; let si = $index) {
     <span [class]="{ 'rozie-command-palette-option-label-match': segment.match }">{{ rozieDisplay(segment.text) }}</span>
@@ -216,45 +219,45 @@ interface TrailingCtx {
                   </span>
                   @if (groupText(option) && !grouped()) {
     <span class="rozie-command-palette-option-group">{{ rozieDisplay(groupText(option)) }}</span>
-    }</span>
+    }
+                </span>
                 
                 @if (hotKeyOf(option)) {
     <span class="rozie-command-palette-option-hotkey" aria-hidden="true">{{ rozieDisplay(formatKeyToken(hotKeyOf(option), platformIsApple())) }}</span>
-    }@if ((actionsTpl ?? __rozieFillMap()['actions'] ?? templates()?.['actions']) || actionsList(option).length > 0) {
+    }
+                
+                @if ((actionsTpl ?? __rozieFillMap()['actions'] ?? templates()?.['actions']) || actionsList(option).length > 0) {
     <span class="rozie-command-palette-option-actions" data-testid="command-palette-actions-affordance" (mousedown)="$event.stopPropagation(); openActionMenu(option)">
                   @if ((actionsTpl ?? __rozieFillMap()['actions'] ?? templates()?.['actions'])) {
     <ng-container *ngTemplateOutlet="(actionsTpl ?? __rozieFillMap()['actions'] ?? templates()?.['actions']); context: { $implicit: { option: option, actions: actionsList(option) }, option: option, actions: actionsList(option) }" />
     } @else {
-
                     @if (actionsList(option).length > 0) {
     <span class="rozie-command-palette-option-actions-hint" aria-hidden="true">{{ rozieDisplay(actionKeyHint()) }}</span>
     }
-    }
+                  }
                 </span>
-    }@if ((trailingTpl ?? __rozieFillMap()['trailing'] ?? templates()?.['trailing'])) {
+    }
+                @if ((trailingTpl ?? __rozieFillMap()['trailing'] ?? templates()?.['trailing'])) {
     <span class="rozie-command-palette-option-trailing">
                   @if ((trailingTpl ?? __rozieFillMap()['trailing'] ?? templates()?.['trailing'])) {
     <ng-container *ngTemplateOutlet="(trailingTpl ?? __rozieFillMap()['trailing'] ?? templates()?.['trailing']); context: { $implicit: { option: option }, option: option }" />
     }
                 </span>
-    }</div>
-            
     }
+              </div>
+            }
             </span>
           </ng-template><ng-template #groupHeading let-group="group">
             @if ((groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading'])) {
     <ng-container *ngTemplateOutlet="(groupHeadingTpl ?? __rozieFillMap()['groupHeading'] ?? templates()?.['groupHeading']); context: { $implicit: { group: group }, group: group }" />
-    } @else {
-    {{ rozieDisplay(groupLabel(group)) }}
-    }
+    } @else {{{ rozieDisplay(groupLabel(group)) }}}
           </ng-template><ng-template #empty let-query="query">
             @if (currentStatus() === 'ready') {
     @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty']); context: { $implicit: { query: query() }, query: query() }" />
-    } @else {
-    {{ emptyText() }}
+    } @else {{{ emptyText() }}}
     }
-    }</ng-template></rozie-combobox>
+          </ng-template></rozie-combobox>
         </div>
 
         
@@ -266,32 +269,35 @@ interface TrailingCtx {
             @if ((argsFieldTpl ?? __rozieFillMap()['argsField'] ?? templates()?.['argsField'])) {
     <ng-container *ngTemplateOutlet="(argsFieldTpl ?? __rozieFillMap()['argsField'] ?? templates()?.['argsField']); context: { $implicit: { item: argsState() ? argsState().item : null, arg: arg, value: argsState() ? argsState().values[arg.id] : '', setValue: setArgValueFor(arg.id) }, item: argsState() ? argsState().item : null, arg: arg, value: argsState() ? argsState().values[arg.id] : '', setValue: setArgValueFor(arg.id) }" />
     } @else {
-
               <input type="text" class="rozie-command-palette-args-input" data-testid="command-palette-args-input" [value]="argsState() ? argsState().values[arg.id] : ''" [attr.placeholder]="rozieAttr(arg.placeholder || arg.id)" [attr.aria-label]="rozieAttr(arg.placeholder || arg.id)" (input)="onArgFieldInput(arg.id, $event)" />
-            
-    }
+            }
           </span>
     }
         </div>
-    }@if (currentStatus() === 'loading') {
+    }
+
+        
+        @if (currentStatus() === 'loading') {
     <div class="rozie-command-palette-loading">
           @if ((loadingTpl ?? __rozieFillMap()['loading'] ?? templates()?.['loading'])) {
     <ng-container *ngTemplateOutlet="(loadingTpl ?? __rozieFillMap()['loading'] ?? templates()?.['loading']); context: { $implicit: { query: query() }, query: query() }" />
-    } @else {
-    Loading…
-    }
+    } @else {Loading…}
         </div>
     } @else if (currentStatus() === 'error') {
     <div class="rozie-command-palette-error">
           <ng-container *ngTemplateOutlet="(errorTpl ?? __rozieFillMap()['error'] ?? templates()?.['error']); context: { $implicit: { query: query(), error: currentError(), retry: retryCurrentLevel }, query: query(), error: currentError(), retry: retryCurrentLevel }" />
         </div>
-    }@if ((footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer'])) {
+    }
+
+        
+        @if ((footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer'])) {
     <div class="rozie-command-palette-footer">
           @if ((footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer'])) {
     <ng-container *ngTemplateOutlet="(footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer'])" />
     }
         </div>
-    }</div>
+    }
+      </div>
 
       
       @if (atActions()) {
@@ -301,20 +307,22 @@ interface TrailingCtx {
           @if ((actionItemTpl ?? __rozieFillMap()['actionItem'] ?? templates()?.['actionItem'])) {
     <ng-container *ngTemplateOutlet="(actionItemTpl ?? __rozieFillMap()['actionItem'] ?? templates()?.['actionItem']); context: { $implicit: { action: action, item: actionAnchor() ? actionAnchor().item : null, active: ai === actionIndex(), disabled: !!action.disabled }, action: action, item: actionAnchor() ? actionAnchor().item : null, active: ai === actionIndex(), disabled: !!action.disabled }" />
     } @else {
-
             @if (actionIcon(action)) {
     <span class="rozie-command-palette-actions-menu-item-icon">{{ rozieDisplay(actionIcon(action)) }}</span>
-    }<span class="rozie-command-palette-actions-menu-item-label">{{ rozieDisplay(actionLabel(action)) }}</span>
+    }
+            <span class="rozie-command-palette-actions-menu-item-label">{{ rozieDisplay(actionLabel(action)) }}</span>
             @if (actionShortcut(action)) {
     <span class="rozie-command-palette-actions-menu-item-shortcut">{{ rozieDisplay(actionShortcut(action)) }}</span>
     }
-    }
+          }
         </div>
     }
       </div>
-    }</div>
+    }
+    </div>
     </div>
     }
+
   `,
   styles: [`
     :host(rozie-command-palette) { display: contents; }

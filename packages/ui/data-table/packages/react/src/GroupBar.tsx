@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { clsx, rozieAttr, rozieDisplay } from '@rozie/runtime-react';
 import './GroupBar.css';
 import { createLabelsResolver } from './helpers/labels';
@@ -45,10 +45,12 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
     clearGrouping: _props.clearGrouping ?? null,
     labels: _props.labels ?? null,
   };
+  const barRoot = useRef<any>(null);
   const [draggingId, setDraggingId] = useState('');
   const [isOver, setIsOver] = useState(false);
   const [dragKind, setDragKind] = useState('');
   const [dropKey, setDropKey] = useState('');
+  const barEl = useRef<HTMLDivElement | null>(null);
 
   const { applyGrouping: _rozieProp_applyGrouping } = props;
   // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
@@ -134,9 +136,51 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
     const next = props.grouping.concat([id]);
     _rozieProp_applyGrouping && _rozieProp_applyGrouping(next);
   }, [_rozieProp_applyGrouping, dragKind, draggingId, dropKey, props.grouping, resetDrag]);
+  // C-18a: removing a token (Delete/Backspace, its × button) or pressing Clear unmounts the focused
+  // element, and focus fell to <body>. When focus was inside the bar, it moves — after the bar
+  // re-renders — to the token now in the removed one's place, else the one before it, else the
+  // removed column's palette chip (Clear: the first palette chip). barRoot is captured in $onMount.
+  function focusInBar() {
+    if (!barRoot.current || !barRoot.current.getRootNode) return false;
+    const ae = barRoot.current.getRootNode().activeElement;
+    return !!ae && barRoot.current.contains(ae);
+  }
+  function refocusAfterRemoval(index: any, key: any) {
+    let tries = 0;
+    const tryFocus = () => {
+      if (!barRoot.current) return;
+      const root = barRoot.current.getRootNode ? barRoot.current.getRootNode() : null;
+      const ae = root ? root.activeElement : null;
+      // Focus is still on a live element (the bar has not re-rendered yet, or the user moved on):
+      // only a focus that fell to <body> (null inside a shadow root) is recovered.
+      if (ae && ae.isConnected && ae.tagName !== 'BODY') return;
+      const tokens = barRoot.current.querySelectorAll('[data-group-token]');
+      let target: any = null;
+      if (index >= 0 && tokens.length) target = tokens[Math.min(index, tokens.length - 1)];
+      if (!target) {
+        const chips = barRoot.current.querySelectorAll('.rdt-group-token-add');
+        for (let i = 0; i < chips.length && !target; i++) {
+          if (key == null || chips[i].getAttribute('data-group-chip') === key) target = chips[i];
+        }
+        if (!target && chips.length) target = chips[0];
+      }
+      if (target && target.focus) {
+        target.focus();
+        return;
+      }
+      tries = tries + 1;
+      if (tries < 10) {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 0);
+  }
   const removeKey = useCallback((key: any) => {
+    const hadFocus = focusInBar();
+    const index = props.grouping.indexOf(key);
     _rozieProp_applyGrouping && _rozieProp_applyGrouping(props.grouping.filter((k: any) => k !== key));
-  }, [_rozieProp_applyGrouping, props.grouping]);
+    if (hadFocus) refocusAfterRemoval(index, key);
+  }, [_rozieProp_applyGrouping, focusInBar, props.grouping, refocusAfterRemoval]);
   // ── C-04: the keyboard half of the group bar ────────────────────────────────────────────
   // DECLARED AFTER removeKey ON PURPOSE: toggleKey and onTokenKeydown call it, and the React
   // emitter lowers each to a useCallback whose dependency array is evaluated EAGERLY — declared
@@ -179,7 +223,7 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
     props.applyGrouping && props.applyGrouping(next);
   }
   const onTokenKeydown = useCallback((e: any, gk: any) => {
-    if (!e) return;
+    if (!e || e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229) return;
     const key = e.key;
     if (key === 'Delete' || key === 'Backspace') {
       e.preventDefault();
@@ -197,8 +241,10 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
   }, [moveKey, removeKey]);
   const { clearGrouping: _rozieProp_clearGrouping } = props;
     const clearAll = useCallback(() => {
+    const hadFocus = focusInBar();
     _rozieProp_clearGrouping && _rozieProp_clearGrouping();
-  }, [_rozieProp_clearGrouping]);
+    if (hadFocus) refocusAfterRemoval(-1, null);
+  }, [_rozieProp_clearGrouping, focusInBar, refocusAfterRemoval]);
   // Resolve a grouping key to its column's friendly label (falls back to the raw
   // key). Used for both the token text and the remove button's aria-label so the
   // bar reads in human terms, not internal column ids. Untyped like the handlers.
@@ -207,23 +253,29 @@ export default function GroupBar(_props: GroupBarProps): JSX.Element {
     return col && col.label || key;
   }
 
+  useEffect(() => {
+    barRoot.current = barEl.current || null;
+  }, []);
+
   return (
     <>
-    <div className={"rdt-group-bar"} data-rozie-s-546c469a="">
+    <div className={"rdt-group-bar"} ref={barEl} data-rozie-s-546c469a="">
       
-      {props.groupableColumns.map((col) => <button key={col.id} type="button" className={"rdt-group-token rdt-group-token-add"} part="group-token" draggable="true" aria-pressed={rozieAttr(props.grouping.indexOf(col.id) !== -1 ? 'true' : 'false')} aria-label={rozieAttr(L().groupBy(col.label))} onDragStart={($event) => { onChipDragStart($event, col.id); }} onDragEnd={($event) => { onDragEnd(); }} onClick={($event) => { toggleKey(col.id); }} data-rozie-s-546c469a="">{rozieDisplay(col.label)}</button>)}
+      {props.groupableColumns.map((col) => <button key={col.id} type="button" className={"rdt-group-token rdt-group-token-add"} part="group-token" draggable="true" aria-pressed={rozieAttr(props.grouping.indexOf(col.id) !== -1 ? 'true' : 'false')} aria-label={rozieAttr(L().groupBy(col.label))} data-group-chip={rozieAttr(col.id)} onDragStart={($event) => { onChipDragStart($event, col.id); }} onDragEnd={($event) => { onDragEnd(); }} onClick={($event) => { toggleKey(col.id); }} data-rozie-s-546c469a="">{rozieDisplay(col.label)}</button>)}
 
       
       <span className={clsx("rdt-group-drop-zone", { "is-over": isOver })} data-group-drop-zone="" role="list" aria-label={rozieAttr(L().activeGrouping)} onDragOver={($event) => { onDragOver($event); }} onDragLeave={($event) => { onDragLeave($event); }} onDrop={($event) => { onDrop($event); }} data-rozie-s-546c469a="">
         
-        {!!(!props.grouping.length) && <span className={"rdt-group-drop-hint"} data-rozie-s-546c469a="">{rozieDisplay(L().groupDropHint)}</span>}{props.grouping.map((gk) => <span key={gk} className={clsx("rdt-group-token", { "is-drop-target": dragKind === 'token' && dropKey === gk && draggingId !== gk })} part="group-token" data-group-token="" draggable="true" role="listitem" tabIndex={0} aria-label={rozieAttr(L().groupToken(labelFor(gk), props.grouping.indexOf(gk) + 1, props.grouping.length))} onDragStart={($event) => { onTokenDragStart($event, gk); }} onDragOver={($event) => { onTokenDragOver($event, gk); }} onDragEnd={($event) => { onDragEnd(); }} onKeyDown={($event) => { onTokenKeydown($event, gk); }} data-rozie-s-546c469a="">
-          {rozieDisplay(labelFor(gk))}
-          <button type="button" className={"rdt-group-token-remove"} aria-label={rozieAttr(L().removeGrouping(labelFor(gk)))} onClick={($event) => { removeKey(gk); }} data-rozie-s-546c469a="">×</button>
+        {!!(!props.grouping.length) && <span className={"rdt-group-drop-hint"} data-rozie-s-546c469a="">{rozieDisplay(L().groupDropHint)}</span>}
+        
+        {props.grouping.map((gk) => <span key={gk} className={clsx("rdt-group-token", { "is-drop-target": dragKind === 'token' && dropKey === gk && draggingId !== gk })} part="group-token" data-group-token="" draggable="true" role="listitem" tabIndex={0} aria-label={rozieAttr(L().groupToken(labelFor(gk), props.grouping.indexOf(gk) + 1, props.grouping.length))} onDragStart={($event) => { onTokenDragStart($event, gk); }} onDragOver={($event) => { onTokenDragOver($event, gk); }} onDragEnd={($event) => { onDragEnd(); }} onKeyDown={($event) => { onTokenKeydown($event, gk); }} data-rozie-s-546c469a="">
+          {rozieDisplay(labelFor(gk))} <button type="button" className={"rdt-group-token-remove"} aria-label={rozieAttr(L().removeGrouping(labelFor(gk)))} onClick={($event) => { removeKey(gk); }} data-rozie-s-546c469a="">×</button>
         </span>)}
       </span>
 
       
-      {!!(props.grouping.length) && <button type="button" className={"rdt-group-clear"} onClick={($event) => { clearAll(); }} data-rozie-s-546c469a="">{rozieDisplay(L().clearGrouping)}</button>}</div>
+      {!!(props.grouping.length) && <button type="button" className={"rdt-group-clear"} onClick={($event) => { clearAll(); }} data-rozie-s-546c469a="">{rozieDisplay(L().clearGrouping)}</button>}
+    </div>
     </>
   );
 }

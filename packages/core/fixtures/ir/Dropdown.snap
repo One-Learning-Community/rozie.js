@@ -3142,7 +3142,8 @@
         "sourceLoc": {
           "start": 3192,
           "end": 3193
-        }
+        },
+        "formatting": true
       },
       {
         "type": "TemplateElement",
@@ -3192,7 +3193,8 @@
             "sourceLoc": {
               "start": 3215,
               "end": 3218
-            }
+            },
+            "formatting": true
           },
           {
             "type": "TemplateElement",
@@ -3215,7 +3217,8 @@
                 "sourceLoc": {
                   "start": 3266,
                   "end": 3271
-                }
+                },
+                "formatting": true
               },
               {
                 "type": "TemplateSlotInvocation",
@@ -3318,7 +3321,8 @@
                 "sourceLoc": {
                   "start": 3331,
                   "end": 3334
-                }
+                },
+                "formatting": true
               }
             ],
             "sourceLoc": {
@@ -3333,7 +3337,8 @@
             "sourceLoc": {
               "start": 3340,
               "end": 3344
-            }
+            },
+            "formatting": true
           },
           {
             "type": "TemplateConditional",
@@ -3432,7 +3437,8 @@
                         "sourceLoc": {
                           "start": 3417,
                           "end": 3422
-                        }
+                        },
+                        "formatting": true
                       },
                       {
                         "type": "TemplateSlotInvocation",
@@ -3477,7 +3483,8 @@
                         "sourceLoc": {
                           "start": 3445,
                           "end": 3448
-                        }
+                        },
+                        "formatting": true
                       }
                     ],
                     "sourceLoc": {
@@ -3489,6 +3496,15 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "TemplateStaticText",
+            "text": "\n",
+            "sourceLoc": {
+              "start": 3454,
+              "end": 3455
+            },
+            "formatting": true
           }
         ],
         "sourceLoc": {
@@ -3503,7 +3519,8 @@
         "sourceLoc": {
           "start": 3461,
           "end": 3462
-        }
+        },
+        "formatting": true
       }
     ],
     "sourceLoc": {

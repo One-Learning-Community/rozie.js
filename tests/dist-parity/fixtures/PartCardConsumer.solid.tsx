@@ -16,9 +16,7 @@ export default function PartCardConsumer(_props: PartCardConsumerProps): JSX.Ele
   return (
     <>
     <div {...attrs} class={"part-card-consumer" + (((attrs as unknown as Record<string, unknown>).class as string | undefined) ? " " + ((attrs as unknown as Record<string, unknown>).class as string | undefined) : "")} data-rozie-s-7f4fb92a="">
-      <PartCard title={'Hello'} data-rozie-s-7f4fb92a="">
-        Cross-shadow styled body content.
-      </PartCard>
+      <PartCard title={'Hello'} data-rozie-s-7f4fb92a=""> Cross-shadow styled body content. </PartCard>
     </div>
     </>
   );

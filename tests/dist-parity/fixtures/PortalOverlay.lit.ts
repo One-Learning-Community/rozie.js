@@ -78,12 +78,7 @@ export default class PortalOverlay extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-${this.open ? html`<span data-rozie-portal-anchor="__roziePortal0" hidden></span><div class="rozie-portal-overlay-backdrop" data-rozie-portal-ref="__roziePortal0" data-rozie-s-56b9c1c8>
-  <div class="rozie-portal-overlay-box" data-rozie-s-56b9c1c8>
-    <slot>Portalled content</slot>
-  </div>
-</div>` : nothing}`;
+    return html`${this.open ? html`<span data-rozie-portal-anchor="__roziePortal0" hidden></span><div class="rozie-portal-overlay-backdrop" data-rozie-portal-ref="__roziePortal0" data-rozie-s-56b9c1c8><div class="rozie-portal-overlay-box" data-rozie-s-56b9c1c8><slot>Portalled content</slot></div></div>` : nothing}`;
   }
 
   resolveTo(to: any) {

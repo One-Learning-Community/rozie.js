@@ -1,0 +1,9 @@
+<!--
+  WhitespaceSlotChild.rozie — a child for WhitespaceParityDemo's default-slot cases: it renders
+  whatever the parent passes as its default slot, or "fb" when the parent passes nothing.
+-->
+<rozie name="WhitespaceSlotChild">
+<template>
+<span class="ws-child"><slot>fb</slot></span>
+</template>
+</rozie>

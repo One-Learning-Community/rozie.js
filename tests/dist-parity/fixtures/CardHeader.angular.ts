@@ -10,7 +10,8 @@ import { createRozieAttrApplier, createRozieHostAttrsReader } from '@rozie/runti
       <h3 class="card-header__title">{{ title() }}</h3>
       @if (onClose()) {
     <button class="card-header__close" (click)="(onClose())($event)">×</button>
-    }</header>
+    }
+    </header>
 
   `,
   styles: [`

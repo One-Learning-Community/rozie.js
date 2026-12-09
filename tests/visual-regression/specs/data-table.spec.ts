@@ -175,7 +175,8 @@ for (const target of TARGETS) {
     await expect(page.getByTestId('rozie-mount')).toBeVisible();
 
     const mount = page.getByTestId('rozie-mount');
-    await expect(mount.locator('table')).toBeVisible({ timeout: 15_000 });
+    // The demo's FIRST table (it also holds the S-7 tables, after this one).
+    await expect(mount.locator('table').first()).toBeVisible({ timeout: 15_000 });
 
     const readout = page.getByTestId('readout-sorting');
     await expect(readout).toHaveText('[]');

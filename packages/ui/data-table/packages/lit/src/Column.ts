@@ -1,5 +1,5 @@
 import { LitElement, css, html } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, query } from 'lit/decorators.js';
 import { SignalWatcher } from '@lit-labs/preact-signals';
 import { rozieNumberOrStringAttr } from '@rozie/runtime-lit';
 import { ContextConsumer, createContext } from '@lit/context';
@@ -102,6 +102,7 @@ export default class Column extends SignalWatcher(LitElement) {
    * Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.
    */
   @property({ type: Function }) validate: DataTableValidate | null = null;
+  @query('[data-rozie-ref="anchor"]') private _refAnchor!: HTMLElement;
 private __rozieFirstUpdateDone = false;
 private __rozieCtxConsumer_data_table_columns = new ContextConsumer(this, { context: __rozieCtx_data_table_columns, subscribe: true });
 private get registry() { return this.__rozieCtxConsumer_data_table_columns.value; }
@@ -123,15 +124,23 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     this.reg = this.registry;
 
     this._disconnectCleanups.push((() => {
-      if (this.reg) this.reg.unregisterColumn(this.colId());
+      if (this.reg && this.lastId != null) this.reg.unregisterColumn(this.lastId);
+      // The cleanup also runs when React replays effects with the SAME refs (StrictMode in dev,
+      // <Activity> in production) and when a Lit element is detached and re-appended: the latch
+      // must drop with the registration or the replayed mount skips registerColumn and the
+      // column never comes back.
+      this.registered = false;
+      this.lastId = null;
     }));
 
+    this.anchorEl = this._refAnchor;
     // register this column's spec. On Lit the injected registry may still be undefined
     // here (REQ-30 async context); the $onUpdate below performs the registration once
     // the value arrives.
     if (this.reg && !this.registered) {
       this.registered = true;
-      this.reg.registerColumn(this.colId(), this.buildSpec());
+      this.lastId = this.colId();
+      this.reg.registerColumn(this.lastId, this.buildSpec(), this.anchorEl);
     }
   }
 
@@ -139,7 +148,15 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     if (this.__rozieFirstUpdateDone && (changedProperties.has('id') || changedProperties.has('field') || changedProperties.has('header') || changedProperties.has('sortable') || changedProperties.has('filterable') || changedProperties.has('pinned') || changedProperties.has('width') || changedProperties.has('align') || changedProperties.has('minWidth') || changedProperties.has('maxWidth') || changedProperties.has('disableResize') || changedProperties.has('disableHiding') || changedProperties.has('disablePinning') || changedProperties.has('disableGrouping') || changedProperties.has('aggregationFn') || changedProperties.has('filterFn') || changedProperties.has('sortingFn') || changedProperties.has('editable') || changedProperties.has('editor') || changedProperties.has('editorOptions') || changedProperties.has('validate'))) { const __watchVal = (() => [this.id, this.field, this.header, this.sortable, this.filterable, this.pinned, this.width, this.align, this.minWidth, this.maxWidth, this.disableResize, this.disableHiding, this.disablePinning, this.disableGrouping, this.aggregationFn, this.filterFn, this.sortingFn, this.editable, this.editor, this.editorOptions, this.validate])(); (() => {
       this.latestFilterFn = this.filterFn;
       this.latestSortingFn = this.sortingFn;
-      if (this.reg) this.reg.registerColumn(this.colId(), this.buildSpec());
+      this.latestValidate = this.validate;
+      this.latestAggregationFn = this.aggregationFn;
+      if (this.reg) {
+        const nextId = this.colId();
+        // A changed id leaves the old registration behind: drop it before registering the new one.
+        if (this.lastId != null && this.lastId !== nextId) this.reg.unregisterColumn(this.lastId);
+        this.lastId = nextId;
+        this.reg.registerColumn(nextId, this.buildSpec(), this.anchorEl);
+      }
     })(); }
     this.__rozieFirstUpdateDone = true;
 
@@ -149,7 +166,8 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
       if (live == null) return;
       this.reg = live;
       this.registered = true;
-      this.reg.registerColumn(this.colId(), this.buildSpec());
+      this.lastId = this.colId();
+      this.reg.registerColumn(this.lastId, this.buildSpec(), this.anchorEl);
     })();
   }
 
@@ -164,10 +182,7 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
   }
 
   render() {
-    return html`
-
-<div class="rozie-data-table-column" style="display:none" data-rozie-s-289f2d72></div>
-`;
+    return html`<div class="rozie-data-table-column" style="display:none" data-rozie-ref="anchor" data-rozie-s-289f2d72></div>`;
   }
 
   // $inject is typed `unknown` (Phase 36 D-4: no rich type synthesis yet), which the
@@ -182,6 +197,19 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
   // idempotency flag so a reactive late-context registration (Lit async first paint,
   // REQ-30) and the $onMount registration never double-register the column.
   registered = false;
+
+  // The id this column is CURRENTLY registered under (null while unregistered). A runtime
+  // change of `id`/`field` re-registers under the new id; the previous id must be unregistered
+  // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
+  // colId() has already moved on by then.
+  lastId: any = null;
+
+  // X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+  // every registration. The parent orders <Column> children by where these sit in the document,
+  // not by when they registered: registration order is mount order, which is not template order
+  // for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+  // an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
+  anchorEl: any = null;
 
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
@@ -202,6 +230,18 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
 
   sortingTrampoline = (...args: any[]) => typeof this.latestSortingFn === 'function' ? this.latestSortingFn(...args) : 0;
 
+  // S-6: `validate` and a custom `aggregationFn` get the same trampoline. A validator that closes
+  // over consumer state (a `max` held in data) is re-created when that state changes; the registry
+  // compares functions by source, sees no change and kept the FIRST closure, so a raised limit was
+  // never seen. The trampoline always calls the latest function.
+  latestValidate: any = null;
+
+  latestAggregationFn: any = null;
+
+  validateTrampoline = (...args: any[]) => typeof this.latestValidate === 'function' ? this.latestValidate(...args) : true;
+
+  aggregationTrampoline = (...args: any[]) => typeof this.latestAggregationFn === 'function' ? this.latestAggregationFn(...args) : undefined;
+
   // the column SPEC builder — shared by the $onMount register and the late-context
   // $onUpdate below. Carries METADATA ONLY (no cell/header render callbacks — D-A moved
   // per-cell rendering to the parent's #cell/#header scoped slot, dispatched by columnId).
@@ -211,6 +251,8 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
   // Seed the trampolines' targets at first registration (Lit props may not exist earlier).
   this.latestFilterFn = this.filterFn;
   this.latestSortingFn = this.sortingFn;
+  this.latestValidate = this.validate;
+  this.latestAggregationFn = this.aggregationFn;
   return {
     id: this.colId(),
     field: this.field !== '' ? this.field : this.colId(),
@@ -231,7 +273,7 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
     // custom fn) and filters groupableColumns by `disableGrouping`.
     disableGrouping: this.disableGrouping,
-    aggregationFn: this.aggregationFn,
+    aggregationFn: typeof this.aggregationFn === 'function' ? this.aggregationTrampoline : this.aggregationFn,
     filterFn: typeof this.filterFn === 'function' ? this.filterTrampoline : this.filterFn,
     sortingFn: typeof this.sortingFn === 'function' ? this.sortingTrampoline : this.sortingFn,
     // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
@@ -240,12 +282,13 @@ private get registry() { return this.__rozieCtxConsumer_data_table_columns.value
     // parent folds these into its column signature (ruleSignature) and re-runs the stages.
     filterFnSource: typeof this.filterFn === 'function' ? String(this.filterFn) : '',
     sortingFnSource: typeof this.sortingFn === 'function' ? String(this.sortingFn) : '',
+    aggregationFnSource: typeof this.aggregationFn === 'function' ? String(this.aggregationFn) : '',
     // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
     // registry (the existing per-column metadata path; NO parallel registry).
     editable: this.editable,
     editor: this.editor,
     editorOptions: this.editorOptions,
-    validate: this.validate
+    validate: typeof this.validate === 'function' ? this.validateTrampoline : this.validate
   };
 };
 }

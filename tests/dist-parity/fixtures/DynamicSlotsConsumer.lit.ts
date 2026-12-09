@@ -32,21 +32,7 @@ export default class DynamicSlotsConsumer extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="dynamic-slots-consumer" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-e638f506>
-  <rozie-dynamic-slots .columns=${this._rozieLit0} .row=${this._rozieLit1} .total=${7} data-rozie-s-e638f506 .headerCell=${(scope: { title: any }) => html`
-      <h2 data-rozie-s-e638f506>${rozieDisplay(scope.title)}</h2>
-    `} .rozieSlots=${{ 'cell-status': (scope: { row: any; value: any }) => html`
-      <span class="status" data-rozie-s-e638f506>${rozieDisplay(scope.value)}</span>
-    `, 'cell-score': (scope: { row: any; value: any }) => html`
-      <span class="score" data-rozie-s-e638f506>${rozieDisplay(scope.value)}</span>
-    `, 'cell-total': (scope: { value: any }) => html`
-      <strong data-rozie-s-e638f506>${rozieDisplay(scope.value)}</strong>
-    `, [this._dynamicFillKey.value]: (scope: { label: any }) => html`
-      <em data-rozie-s-e638f506>${rozieDisplay(scope.label)}</em>
-    ` }} ${ref((el: Element | undefined) => el && adoptConsumerStyles(el, (this.constructor as { styles?: unknown }).styles))}></rozie-dynamic-slots>
-</div>
-`;
+    return html`<div class="dynamic-slots-consumer" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-e638f506><rozie-dynamic-slots .columns=${this._rozieLit0} .row=${this._rozieLit1} .total=${7} data-rozie-s-e638f506 .headerCell=${(scope: { title: any }) => html`<h2 data-rozie-s-e638f506>${rozieDisplay(scope.title)}</h2>`} .rozieSlots=${{ 'cell-status': (scope: { row: any; value: any }) => html`<span class="status" data-rozie-s-e638f506>${rozieDisplay(scope.value)}</span>`, 'cell-score': (scope: { row: any; value: any }) => html`<span class="score" data-rozie-s-e638f506>${rozieDisplay(scope.value)}</span>`, 'cell-total': (scope: { value: any }) => html`<strong data-rozie-s-e638f506>${rozieDisplay(scope.value)}</strong>`, [this._dynamicFillKey.value]: (scope: { label: any }) => html`<em data-rozie-s-e638f506>${rozieDisplay(scope.label)}</em>` }} ${ref((el: Element | undefined) => el && adoptConsumerStyles(el, (this.constructor as { styles?: unknown }).styles))}></rozie-dynamic-slots></div>`;
   }
 
   /**

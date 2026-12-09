@@ -40,12 +40,7 @@ export default class InlineEquivHostH extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-a125a3da>
-  <span class="echo" data-rozie-s-a125a3da>${rozieDisplay(this.editTransitionH)}</span>
-  <span class="echo" data-rozie-s-a125a3da>${rozieDisplay(this.editorBindingsH(1))}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-a125a3da><span class="echo" data-rozie-s-a125a3da>${rozieDisplay(this.editTransitionH)}</span><span class="echo" data-rozie-s-a125a3da>${rozieDisplay(this.editorBindingsH(1))}</span></div>`;
   }
 
   editTransitionH = 1;

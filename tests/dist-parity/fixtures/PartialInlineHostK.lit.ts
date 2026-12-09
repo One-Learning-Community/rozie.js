@@ -27,12 +27,7 @@ export default class PartialInlineHostK extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-8263a79a>
-  <span class="echo" data-rozie-s-8263a79a>${rozieDisplay(this.ariaSortK(1))}</span>
-  <span class="echo" data-rozie-s-8263a79a>${rozieDisplay(this.sortIndicatorK(1))}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-8263a79a><span class="echo" data-rozie-s-8263a79a>${rozieDisplay(this.ariaSortK(1))}</span><span class="echo" data-rozie-s-8263a79a>${rozieDisplay(this.sortIndicatorK(1))}</span></div>`;
   }
 
   tickK = () => this.base * 2;

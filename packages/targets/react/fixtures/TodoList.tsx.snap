@@ -92,7 +92,8 @@ export default function TodoList(_props: TodoListProps): JSX.Element {
         </li>)}
       </ul> : <p className={"empty"} data-rozie-s-52bec3de="">
         {(props.renderEmpty ?? props.slots?.['empty']) ? ((props.renderEmpty ?? props.slots?.['empty']) as Function)() : "Nothing to do. ✨"}
-      </p>}</div>
+      </p>}
+    </div>
     </>
   );
 }

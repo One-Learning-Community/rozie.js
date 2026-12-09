@@ -39,7 +39,8 @@
         "sourceLoc": {
           "start": 87,
           "end": 90
-        }
+        },
+        "formatting": true
       },
       {
         "type": "TemplateElement",
@@ -89,7 +90,8 @@
             "sourceLoc": {
               "start": 109,
               "end": 114
-            }
+            },
+            "formatting": true
           },
           {
             "type": "TemplateElement",
@@ -119,7 +121,8 @@
             "sourceLoc": {
               "start": 125,
               "end": 128
-            }
+            },
+            "formatting": true
           }
         ],
         "sourceLoc": {
@@ -134,7 +137,8 @@
         "sourceLoc": {
           "start": 134,
           "end": 135
-        }
+        },
+        "formatting": true
       }
     ],
     "sourceLoc": {

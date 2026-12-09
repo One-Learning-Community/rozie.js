@@ -60,6 +60,9 @@ const currency = (v) => '$' + (Number(v) || 0).toLocaleString('en-US')
 // quick 261205-m0z (D-02): unmount TWO <Column>s in ONE state change. Both unregister from
 // the DataTable's column registry in the same commit; the header must lose BOTH.
 const dropTwoColumns = () => { $data.showStatus = false; $data.showAmount = false }
+// X-1 (data-table 0.10 patch): turn ONE conditional <Column> off and on again. It remounts
+// after its siblings, so it registers last; the header must still show it in template order.
+const toggleStatusColumn = () => { $data.showStatus = !$data.showStatus }
 </script>
 
 <template>
@@ -96,6 +99,7 @@ const dropTwoColumns = () => { $data.showStatus = false; $data.showAmount = fals
   <section data-testid="drop-two-table">
     <h4>&lt;Column&gt; drop two</h4>
     <button type="button" data-testid="drop-two-columns" @click="dropTwoColumns">drop-two-columns</button>
+    <button type="button" data-testid="toggle-status-column" @click="toggleStatusColumn">toggle-status-column</button>
     <DataTable :data="$data.rows">
       <template #default>
         <Column field="name" header="Name" />

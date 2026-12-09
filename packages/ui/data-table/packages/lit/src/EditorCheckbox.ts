@@ -79,18 +79,30 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`
-<input class="rdt-cell-editor" type="checkbox" data-editing-cell="" aria-label=${rozieAttr(this.a11yLabel())} ?checked=${!!this.value} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onChange($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} data-rozie-ref="inputEl" data-rozie-s-3d792482 />
-`;
+    return html`<input class="rdt-cell-editor" type="checkbox" data-editing-cell="" aria-label=${rozieAttr(this.a11yLabel())} .checked=${!!this.value} @change=${($event: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onChange($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur($event); }} data-rozie-ref="inputEl" data-rozie-s-3d792482 />`;
   }
 
   // Immediate-commit-on-change: read .checked the global-filter way, coerce to a
-  // real boolean, and commit it directly.
+  // real boolean, and commit it directly. A blur commits too (below).
   onChange = (e: any) => {
   this.commit && this.commit(!!(e && e.target ? e.target.checked : false));
 };
 
+  // C-02: commit on blur like the other drop-ins. A checkbox commits on change already, so a blur
+  // usually has nothing new — but without it a click-away from an untouched checkbox left the
+  // editor open and the grid keymap dead. An unchanged value is a no-op commit that just closes.
+  // A5: "unchanged" is judged on the box the user sees: when the stored value shows as the same
+  // state (null/undefined shows unchecked, a truthy non-boolean shows checked), the stored value is
+  // committed as it is, so a blur never rewrites null as false or "yes" as true.
+  onBlur = (e: any) => {
+  if (!this.commit) return;
+  const c = !!(e && e.target ? e.target.checked : this.value);
+  this.commit(c === !!this.value ? this.value : c);
+};
+
   onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Escape') {
     e.preventDefault();
     this.cancel && this.cancel();

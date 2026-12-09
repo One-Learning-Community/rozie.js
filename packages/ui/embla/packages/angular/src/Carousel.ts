@@ -34,16 +34,15 @@ interface ThumbCtx {
       <div class="rozie-embla__stage">
         @if (arrows()) {
     <button type="button" class="rozie-embla__arrow rozie-embla__arrow--prev" [disabled]="!canPrev()" aria-label="Previous slide" (click)="scrollPrev()">‹</button>
-    }<div class="rozie-embla__viewport" #viewportEl>
+    }
+        <div class="rozie-embla__viewport" #viewportEl>
           <div class="rozie-embla__container">
             
             @for (slide of slides(); track keyFor(slide, i); let i = $index) {
     <div class="rozie-embla__slide">
               @if ((slideTpl ?? __rozieFillMap()['slide'] ?? templates()?.['slide'])) {
     <ng-container *ngTemplateOutlet="(slideTpl ?? __rozieFillMap()['slide'] ?? templates()?.['slide']); context: { $implicit: { slide: slide, index: i }, slide: slide, index: i }" />
-    } @else {
-    {{ rozieDisplay(slide) }}
-    }
+    } @else {{{ rozieDisplay(slide) }}}
             </div>
     }
             
@@ -52,7 +51,8 @@ interface ThumbCtx {
         </div>
         @if (arrows()) {
     <button type="button" class="rozie-embla__arrow rozie-embla__arrow--next" [disabled]="!canNext()" aria-label="Next slide" (click)="scrollNext()">›</button>
-    }</div>
+    }
+      </div>
 
       
       @if (dots()) {
@@ -61,7 +61,10 @@ interface ThumbCtx {
     <button type="button" class="rozie-embla__dot" [ngClass]="{ 'is-selected': di === selected() }" [attr.aria-label]="rozieAttr('Go to slide ' + (di + 1))" (click)="scrollToIndex(di)"></button>
     }
       </div>
-    }@if (thumbnails()) {
+    }
+
+      
+      @if (thumbnails()) {
     <div class="rozie-embla__thumbs">
         <div class="rozie-embla__thumbs-viewport" #thumbsViewportEl>
           <div class="rozie-embla__thumbs-container">
@@ -69,15 +72,14 @@ interface ThumbCtx {
     <div class="rozie-embla__thumb" [ngClass]="{ 'is-selected': i === selected() }" (click)="selectThumb(i)">
               @if ((thumbTpl ?? __rozieFillMap()['thumb'] ?? templates()?.['thumb'])) {
     <ng-container *ngTemplateOutlet="(thumbTpl ?? __rozieFillMap()['thumb'] ?? templates()?.['thumb']); context: { $implicit: { slide: item, index: i }, slide: item, index: i }" />
-    } @else {
-    {{ rozieDisplay(item) }}
-    }
+    } @else {{{ rozieDisplay(item) }}}
             </div>
     }
           </div>
         </div>
       </div>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

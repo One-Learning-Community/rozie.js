@@ -59,7 +59,10 @@
     {
       id: 't1', name: 'Engineering', region: 'North', score: 80,
       children: [
-        { id: 't1a', name: 'Frontend', region: 'North', score: 70 },
+        // S-8 (0.10.x patch): one grandchild, so a depth-2 row exists for the indent check.
+        { id: 't1a', name: 'Frontend', region: 'North', score: 70, children: [
+          { id: 't1a1', name: 'Web', region: 'North', score: 72 },
+        ] },
         { id: 't1b', name: 'Backend',  region: 'North', score: 90 },
       ],
     },
@@ -83,6 +86,15 @@
   expandedChangeCount: 0,
   // getExpandedRows() verb readout (proves the $expose handle), surfaced on demand.
   expandedRowsReadout: '',
+  // D-09: data ids that collide with table-core's index row ids (no getRowId). Record id 1 sits at
+  // index 2; index 1 holds record id 3.
+  collideRows: [
+    { id: 5, name: 'Five' },
+    { id: 3, name: 'Three' },
+    { id: 1, name: 'One' },
+    { id: 4, name: 'Four' },
+    { id: 2, name: 'Two' },
+  ],
 }
 </data>
 
@@ -134,6 +146,12 @@ const callGetExpandedRows = (): void => {
 // getSubRows accessor (req-2 pattern b): the component pulls child rows from each row's
 // `children` field, building the nested sub-row tree (indented by depth).
 const getSubRows = (row: { children?: unknown[] }): unknown[] | undefined => row.children
+
+// D-09: toggleRowExpanded(1) addresses the record whose data id is 1.
+const toggleCollide1 = (): void => {
+  const api = $refs.collide
+  if (api && api.toggleRowExpanded) api.toggleRowExpanded(1)
+}
 </script>
 
 <template>
@@ -195,6 +213,17 @@ const getSubRows = (row: { children?: unknown[] }): unknown[] | undefined => row
 
       <template #cell="{ value }">
         <span data-testid="subrow-cell-display">{{ value }}</span>
+      </template>
+    </DataTable>
+  </div>
+
+  <!-- (c) D-09: data ids [5,3,1,4,2] collide with the index row ids. -->
+  <button type="button" data-testid="toggle-collide-1" @click="toggleCollide1()">toggleRowExpanded(1)</button>
+  <div data-testid="collide-table">
+    <DataTable ref="collide" :expandable="true" :data="$data.collideRows">
+      <Column field="name" header="Name" />
+      <template #detail="{ row }">
+        <div class="dt-detail-panel" data-testid="collide-detail">Detail {{ row.id }}</div>
       </template>
     </DataTable>
   </div>

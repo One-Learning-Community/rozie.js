@@ -30,7 +30,8 @@ export default function TreeNode(_props: TreeNodeProps): JSX.Element {
         {props.node.children.map((child, childIndex) => <li key={child.id} data-index={rozieAttr(childIndex)} data-rozie-s-a7176a6e="">
           <TreeNode node={child} data-rozie-s-a7176a6e="" />
         </li>)}
-      </ul>}</div>
+      </ul>}
+    </div>
     </>
   );
 }

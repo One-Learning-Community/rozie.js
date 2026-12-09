@@ -66,7 +66,9 @@ const ruleParts = (spec: any): string[] => {
   if (!spec) return ['', '', '']
   const filterTag = spec.filterFnSource ? 'f:' + spec.filterFnSource : ruleTag(spec.filterFn)
   const sortingTag = spec.sortingFnSource ? 'f:' + spec.sortingFnSource : ruleTag(spec.sortingFn)
-  return [ruleTag(spec.aggregationFn), filterTag, sortingTag]
+  // S-6: a custom aggregationFn is registered as a trampoline too, so its source rides along.
+  const aggTag = spec.aggregationFnSource ? 'f:' + spec.aggregationFnSource : ruleTag(spec.aggregationFn)
+  return [aggTag, filterTag, sortingTag]
 }
 const ruleSignature = (spec: any): string => {
   if (!spec) return ''
@@ -252,7 +254,55 @@ const columnSpecsEquivalent = (a: any, b: any, depth?: number): boolean => {
   return true
 }
 
-export { isSafeKey, wrapAggregationFn, ruleSignature, ruleParts, ruleSwapIsViewChange, collectNestedDefs, indexDefsById, collectGroupableLeafDefs, EDITOR_KINDS, editorKindWarning, columnSpecsEquivalent }
+// ── X-1: order registered <Column> children by where they sit in the document ────────────
+// Each <Column> hands the registry its own hidden element. Two such elements may live in
+// different trees: on Lit each one is inside its own <Column> element's shadow root. A node is
+// lifted through shadow hosts (node, its root's host, that host's root's host, …) until both
+// chains reach a common tree; the INNERMOST common tree is the one that decides, so columns
+// nested together inside some other component's shadow root still compare by their own place.
+// Nodes that share no tree (or are the same node) compare equal.
+const DOCUMENT_POSITION_PRECEDING = 2
+const DOCUMENT_POSITION_FOLLOWING = 4
+const hostChain = (node: any): any[] => {
+  const chain: any[] = []
+  let cur = node
+  while (cur && chain.length < 64) {
+    chain.push(cur)
+    const root = typeof cur.getRootNode === 'function' ? cur.getRootNode() : null
+    cur = root && root !== cur && root.host ? root.host : null
+  }
+  return chain
+}
+const compareDocumentPosition = (a: any, b: any): number => {
+  if (!a || !b || a === b) return 0
+  const ca = hostChain(a)
+  const cb = hostChain(b)
+  for (const x of ca) {
+    const rx = x.getRootNode()
+    for (const y of cb) {
+      if (y.getRootNode() !== rx) continue
+      if (x === y || typeof x.compareDocumentPosition !== 'function') return 0
+      const pos = x.compareDocumentPosition(y)
+      if (pos & DOCUMENT_POSITION_FOLLOWING) return -1
+      if (pos & DOCUMENT_POSITION_PRECEDING) return 1
+      return 0
+    }
+  }
+  return 0
+}
+// `ids` sorted by the document position of `anchors[id]`. Stable, so ids that compare equal (no
+// anchor, or no common tree) keep their incoming (registration) order. Ids without an anchor go
+// last. Returns the input array itself when there is nothing to reorder.
+const orderByDocumentPosition = (ids: string[], anchors: any): string[] => {
+  if (ids.length < 2) return ids
+  const placed: string[] = []
+  const unplaced: string[] = []
+  for (const id of ids) (anchors && anchors[id] ? placed : unplaced).push(id)
+  placed.sort((p, q) => compareDocumentPosition(anchors[p], anchors[q]))
+  return placed.concat(unplaced)
+}
+
+export { isSafeKey, wrapAggregationFn, ruleSignature, ruleParts, ruleSwapIsViewChange, collectNestedDefs, indexDefsById, collectGroupableLeafDefs, EDITOR_KINDS, editorKindWarning, columnSpecsEquivalent, orderByDocumentPosition }
 
 
 // ── Surface freeze §7: unknown-key guard for a column config entry / <Column> spec ───────

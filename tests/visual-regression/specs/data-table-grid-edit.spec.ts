@@ -446,6 +446,63 @@ for (const target of TARGETS) {
   });
 
   // ════════════════════════════════════════════════════════════════════════════════
+  // X-7 / X-8 / C-03 / C-10 — negative, decimal and exponent numbers. The built-in number
+  //   editor was an `<input type="number">`, which reads back '' for the partial input on the
+  //   way to a number: type-to-edit `-5` committed 5 and `.5` committed 5 on all six, an open
+  //   editor could not take `-` or `1e3` on lit/angular/solid, and `-` + Enter cleared the
+  //   cell. The draft is text now and is parsed at commit; text that is not a number cancels.
+  // ════════════════════════════════════════════════════════════════════════════════
+  runnerFor(target)(`data-table-grid-edit [${target}]: X-7 type-to-edit takes -5 and .5 in a number cell`, async ({ page }) => {
+    await gotoGrid(page, target);
+    const typeToEdit = async (row: number, text: string) => {
+      await focusBodyCellStable(page, row, 1);
+      await page.keyboard.press(text[0]);
+      await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
+      await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+      await page.keyboard.type(text.slice(1));
+      await expect.poll(async () => (await openEditor(page))?.value, { timeout: 10_000 }).toBe(text);
+      await page.keyboard.press('Enter');
+      await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    };
+    await typeToEdit(0, '-5');
+    await expect.poll(async () => (await modelRows(page))[0]?.qty, { timeout: 10_000 }).toBe(-5);
+    await typeToEdit(1, '.5');
+    await expect.poll(async () => (await modelRows(page))[1]?.qty, { timeout: 10_000 }).toBe(0.5);
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: X-8 an open number editor takes -5 and 1e3`, async ({ page }) => {
+    await gotoGrid(page, target);
+    const typeIntoOpen = async (row: number, text: string) => {
+      await enterEditAt(page, row, 1);
+      await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type(text);
+      await expect.poll(async () => (await openEditor(page))?.value, { timeout: 10_000 }).toBe(text);
+      await page.keyboard.press('Enter');
+      await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    };
+    await typeIntoOpen(2, '1e3');
+    await expect.poll(async () => (await modelRows(page))[2]?.qty, { timeout: 10_000 }).toBe(1000);
+    await typeIntoOpen(1, '-5');
+    await expect.poll(async () => (await modelRows(page))[1]?.qty, { timeout: 10_000 }).toBe(-5);
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: C-03 "-" + Enter in a number cell cancels the edit`, async ({ page }) => {
+    await gotoGrid(page, target);
+    const before = await commitCount(page);
+    await focusBodyCellStable(page, 3, 1);
+    await page.keyboard.press('-');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
+    await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+    await expect.poll(async () => (await openEditor(page))?.value, { timeout: 10_000 }).toBe('-');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    // The previous value stays and nothing committed.
+    expect((await modelRows(page))[3]?.qty).toBe(5);
+    expect(await commitCount(page)).toBe(before);
+  });
+
+  // ════════════════════════════════════════════════════════════════════════════════
   // B4 — Shift+Tab inside an editor moves the active cell BACKWARD. Pre-fix: the Tab
   //   handler always advances FORWARD (nextEditableCell), ignoring shiftKey.
   // ════════════════════════════════════════════════════════════════════════════════
@@ -797,5 +854,248 @@ for (const target of TARGETS) {
       .poll(async () => (await modelRows(page))[0]?.active, { timeout: 10_000 })
       .toBe(false);
     expect(typeof (await modelRows(page))[0]?.active).toBe('boolean');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// Task 8 — the editor host channel (spec "Calls" §1) for the BUILT-IN editors.
+//   G-02 — a click from an open editor onto a focusable control OUTSIDE the grid commits and
+//          leaves focus on that control (it was pulled back into the grid a frame later).
+//   G-06 — a double-click (or, with singleClickEdit, a click) INSIDE an open editor keeps the
+//          draft; in a row edit it keeps the other fields' drafts (it re-opened a single-cell
+//          editor and threw the row away).
+//   C-17 — a keydown that is part of an IME composition neither moves, opens, nor commits.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+async function settleFrames(page: Page, n = 2): Promise<void> {
+  await page.evaluate(
+    (count) =>
+      new Promise<void>((r) => {
+        let left = count;
+        const step = () => (--left <= 0 ? r() : requestAnimationFrame(step));
+        requestAnimationFrame(step);
+      }),
+    n,
+  );
+}
+
+/** Dispatch a composing keydown (an IME candidate key) on the deepest focused element. */
+async function composingKey(page: Page, key: string): Promise<void> {
+  await page.evaluate((k) => {
+    let a: Element | null = document.activeElement;
+    while (a && (a as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+      a = (a as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+    }
+    a?.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true, isComposing: true }));
+  }, key);
+}
+
+const rowEditorAt = (page: Page, row: number, col: number) =>
+  page.getByTestId('rozie-mount').locator(`[data-grid-cell][data-row="${row}"][data-col-index="${col}"] [data-editing-cell]`);
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-edit [${target}]: G-02 a click onto a focusable control outside the grid commits and keeps focus there`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await enterEditAt(page, 0, 0);
+    await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+    await mount.locator('[data-editing-cell]').fill('G02');
+    const outside = page.getByTestId('outside');
+    await outside.click();
+    await expect.poll(async () => (await modelRows(page))[0]?.name, { timeout: 10_000 }).toBe('G02');
+    await expect(outside).toBeFocused();
+    // Still there about 100ms later — nothing pulls focus back into the grid.
+    await settleFrames(page, 6);
+    await expect(outside).toBeFocused();
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: G-06 a double-click inside an open editor keeps the draft (cell and row edit)`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await enterEditAt(page, 0, 0);
+    const ed = mount.locator('[data-editing-cell]');
+    await ed.fill('hello world');
+    await ed.dblclick();
+    await settleFrames(page);
+    expect((await openEditor(page))?.value).toBe('hello world');
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+
+    // Row edit: a double-click inside one field keeps every other field's draft.
+    await focusBodyCellStable(page, 0, 0);
+    await page.keyboard.press('Shift+F2');
+    await expect(rowEditorAt(page, 0, 1)).toBeVisible({ timeout: 10_000 });
+    await rowEditorAt(page, 0, 1).fill('9');
+    await rowEditorAt(page, 0, 0).fill('hello world');
+    await rowEditorAt(page, 0, 0).dblclick();
+    await settleFrames(page);
+    await expect(rowEditorAt(page, 0, 1)).toHaveValue('9');
+    await expect(rowEditorAt(page, 0, 0)).toHaveValue('hello world');
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: G-06 with singleClickEdit, a click into another field of a row edit keeps the row`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await page.getByTestId('toggle-single-click-edit').click();
+    await expect.poll(async () => readoutText(page, 'single-click-edit-state'), { timeout: 10_000 }).toBe('on');
+    await focusBodyCellStable(page, 0, 0);
+    await page.keyboard.press('Shift+F2');
+    await expect(rowEditorAt(page, 0, 1)).toBeVisible({ timeout: 10_000 });
+    await rowEditorAt(page, 0, 1).fill('9');
+    await rowEditorAt(page, 0, 0).click();
+    await settleFrames(page);
+    await expect(rowEditorAt(page, 0, 1)).toHaveValue('9');
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: C-17 a composing Enter or ArrowDown neither moves, opens nor commits`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await focusBodyCellStable(page, 0, 0);
+    await composingKey(page, 'ArrowDown');
+    await composingKey(page, 'Enter');
+    await settleFrames(page);
+    expect((await activeCellCoords(page))?.row).toBe('0');
+    expect(await openEditor(page)).toBeNull();
+
+    await enterEditAt(page, 0, 0);
+    await expect.poll(async () => focusedTag(page), { timeout: 10_000 }).toBe('input');
+    await mount.locator('[data-editing-cell]').fill('ime');
+    const before = await commitCount(page);
+    await composingKey(page, 'Enter');
+    await composingKey(page, 'ArrowDown');
+    await settleFrames(page);
+    expect((await openEditor(page))?.value).toBe('ime');
+    expect(await commitCount(page)).toBe(before);
+  });
+}
+
+// Fix round 1: G-06 for a SINGLE click inside an open single-cell editor (singleClickEdit on) —
+// the click places the caret; it must not re-open the editor and re-seed the draft.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-edit [${target}]: G-06 with singleClickEdit, a click inside an open cell editor keeps the draft`, async ({ page }) => {
+    const mount = await gotoGrid(page, target);
+    await page.getByTestId('toggle-single-click-edit').click();
+    await expect.poll(async () => readoutText(page, 'single-click-edit-state'), { timeout: 10_000 }).toBe('on');
+    await enterEditAt(page, 0, 0);
+    const ed = mount.locator('[data-editing-cell]');
+    await ed.fill('hello world');
+    await ed.click();
+    await settleFrames(page);
+    expect((await openEditor(page))?.value).toBe('hello world');
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════════
+// TA — type-ahead while a type-to-edit editor is opening. The first printable key opens the
+//   editor, and focus only moves into it on a later frame. Keys that arrive before then (a fast
+//   typist, a barcode scanner) land on the grid cell. Pre-fix they were lost: "99⏎" committed 9
+//   or nothing, and on React the stale handler reopened the editor with a fresh seed. Each case
+//   fires its whole key burst as keydown events on the focused cell in ONE task, so no frame
+//   runs between the keys.
+// ════════════════════════════════════════════════════════════════════════════════
+async function keyBurst(page: Page, keys: string[]): Promise<void> {
+  await page.evaluate((ks) => {
+    let active: Element | null = document.activeElement;
+    while (active && (active as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+      active = (active as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+    }
+    if (!active) throw new Error('nothing focused');
+    for (const k of ks) {
+      const [key, shift] = k === 'Shift+Tab' ? ['Tab', true] : [k, false];
+      active.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: shift, bubbles: true, cancelable: true, composed: true }));
+    }
+  }, keys);
+}
+
+async function shownCellText(page: Page, row: number, col: number): Promise<string | null> {
+  return page.evaluate(({ r, c }) => {
+    const findGridTable = (root: Document | ShadowRoot): Element | null => {
+      const direct = root.querySelector('table[role="grid"]');
+      if (direct) return direct;
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+        if (sr) {
+          const inner = findGridTable(sr);
+          if (inner) return inner;
+        }
+      }
+      return null;
+    };
+    const cell = findGridTable(document)?.querySelector(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+    return cell ? (cell.textContent || '').trim() : null;
+  }, { r: row, c: col });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-1 "9","9",Enter in one task commits 99`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 0, 1);
+    await keyBurst(page, ['9', '9', 'Enter']);
+    await expect.poll(async () => (await modelRows(page))[0]?.qty, { timeout: 10_000 }).toBe(99);
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-2 a typed string and Enter in one task commit the whole string`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 1, 0);
+    await keyBurst(page, [...'Scanned 0042-X', 'Enter']);
+    await expect.poll(async () => (await modelRows(page))[1]?.name, { timeout: 10_000 }).toBe('Scanned 0042-X');
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-3 Escape inside the opening window leaves the cell unchanged`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 2, 1);
+    await keyBurst(page, ['4', '2', 'Escape']);
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    await expect.poll(async () => (await modelRows(page))[2]?.qty, { timeout: 10_000 }).toBe(1);
+    await expect.poll(async () => shownCellText(page, 2, 1), { timeout: 10_000 }).toBe('1');
+    // No late commit or reopen once things settle.
+    await page.waitForTimeout(300);
+    expect((await modelRows(page))[2]?.qty).toBe(1);
+    expect(await openEditor(page)).toBeNull();
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-4 Tab inside the opening window commits the text and advances`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 3, 0);
+    await keyBurst(page, ['Q', 'r', 'Tab']);
+    await expect.poll(async () => (await modelRows(page))[3]?.name, { timeout: 10_000 }).toBe('Qr');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
+  });
+}
+
+// Final fix wave R2: keys typed after the closing key are not lost. After a Tab they seed the
+// editor that opens next ("A b Tab 4 2 Tab" commits "Ab" AND 42); after an Escape (or an Enter,
+// which opens no editor) they act on the grid as they normally would.
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-5 a two-cell burst commits both values`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 0, 0);
+    await keyBurst(page, ['A', 'b', 'Tab', '4', '2', 'Tab']);
+    await expect.poll(async () => (await modelRows(page))[0]?.name, { timeout: 10_000 }).toBe('Ab');
+    await expect.poll(async () => (await modelRows(page))[0]?.qty, { timeout: 10_000 }).toBe(42);
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-6 a key after Escape acts on the grid`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 1, 1);
+    await keyBurst(page, ['9', 'Escape', 'ArrowDown']);
+    await expect.poll(async () => (await activeCellCoords(page))?.row, { timeout: 10_000 }).toBe('2');
+    expect(await openEditor(page)).toBeNull();
+    expect((await modelRows(page))[1]?.qty).toBe(7);
+  });
+  // Closing patch, item 4: a burst that crosses into a built-in date editor. The date input
+  // cannot take typed text (the browser sanitises '42' to ''), so the queued printable keys are
+  // dropped there and only the closing Tab applies: the date is committed untouched, i.e. not at
+  // all. Before, '' was committed over the stored date.
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-7 a burst into a date editor leaves the date alone`, async ({ page }) => {
+    await page.goto(`/?example=DataTableDateEditor&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const table = mount.getByTestId('date-edit-table');
+    const cell = table.locator('[data-grid-cell][data-row="0"][data-col-index="0"]');
+    await expect(cell).toBeVisible({ timeout: 15_000 });
+    await cell.click();
+    await expect.poll(async () => (await activeCellCoords(page))?.row, { timeout: 10_000 }).toBe('0');
+    await keyBurst(page, ['Z', 'Tab', '4', '2', 'Tab']);
+    await expect.poll(async () => mount.getByTestId('commit-readout').textContent(), { timeout: 10_000 }).toBe('name=Z');
+    await page.evaluate(() => new Promise<void>((r) => { let n = 0; const f = () => (++n >= 20 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }));
+    expect(await mount.getByTestId('commit-count').textContent()).toBe('1');
+    expect(await mount.getByTestId('commit-readout').textContent()).toBe('name=Z');
   });
 }

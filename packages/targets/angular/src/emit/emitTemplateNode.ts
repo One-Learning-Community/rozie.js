@@ -46,7 +46,7 @@ import {
   rewriteTemplateExpression,
 } from '../rewrite/rewriteTemplateExpression.js';
 import { sanitizeEventName } from '../rewrite/sanitizeEventName.js';
-import { emitConditional } from './emitConditional.js';
+import { bodyHasInlineEdge, emitConditional } from './emitConditional.js';
 import { toKebabCase } from './emitDecorator.js';
 // Phase 71 Plan 09 (r-keynav, Angular — highest blast radius), extended
 // Phase 77 Plan 05 (multi-root) — inline controller emitter wiring (see
@@ -246,7 +246,86 @@ export interface EmitNodeCtx {
   keynavItemIndexAlias?: string | null;
 }
 
+/**
+ * Formatting nodes that would fold into a neighbouring text node. Angular keeps one text node for
+ * a run of text and interpolations, and collapses its whitespace to a single space instead of
+ * dropping it, so an edge line break next to `{{ x }}` (`<button>⏎  {{ label }}⏎</button>`)
+ * renders as a space on Angular but as nothing on Vue. Core only marks a whitespace-only node
+ * `formatting` at the edge of its parent or between two elements, so the only folding case is an
+ * edge node whose one sibling is text or an interpolation. Those are emitted as ''.
+ */
+const foldingFormatting = new WeakSet<object>();
+
+/**
+ * Text right after a control-flow block (`@if`, `@for`, `@switch`). Angular drops a
+ * whitespace-only text node that follows a block, `&ngsp;` included, so a space core decided must
+ * render there (`<b r-if>a</b> <i>b</i>`) is written inside an `<ng-container>`, which Angular
+ * keeps and which renders no element of its own.
+ */
+const afterBlockText = new WeakSet<object>();
+
+function emitsBlock(node: unknown): boolean {
+  if (!node || typeof node !== 'object') return false;
+  const n = node as { type?: string; remountKeyExpression?: unknown };
+  return (
+    n.type === 'TemplateConditional' ||
+    n.type === 'TemplateLoop' ||
+    n.type === 'TemplateMatch' ||
+    (n.type === 'TemplateElement' && n.remountKeyExpression !== undefined && n.remountKeyExpression !== null)
+  );
+}
+
+function rendersInline(node: unknown): boolean {
+  if (!node || typeof node !== 'object') return false;
+  const n = node as { type?: string; formatting?: boolean };
+  return n.type === 'TemplateInterpolation' || (n.type === 'TemplateStaticText' && n.formatting !== true);
+}
+
+export function markFoldingFormatting(root: unknown): void {
+  const seen = new WeakSet<object>();
+  const walk = (value: unknown): void => {
+    if (!value || typeof value !== 'object' || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => {
+        const n = item as { type?: string; formatting?: boolean } | null;
+        if (n && n.type === 'TemplateStaticText' && n.formatting === true && (rendersInline(value[i - 1]) || rendersInline(value[i + 1]))) {
+          foldingFormatting.add(n);
+        }
+        if (n && n.type === 'TemplateStaticText' && n.formatting !== true && emitsBlock(value[i - 1])) {
+          afterBlockText.add(n);
+        }
+        walk(item);
+      });
+      return;
+    }
+    for (const child of Object.values(value)) walk(child);
+  };
+  walk(root);
+}
+
 function emitStaticText(node: TemplateStaticTextIR): string {
+  // Gate A (data-table 0.10.x patch). Core already applied Vue's condense rules, so:
+  //  - <pre>/<textarea> text is authored whitespace. Its line breaks are written as `&#10;` so
+  //    the template's re-indent (it lives in an indented template literal) cannot add spaces
+  //    after them; Angular decodes the entity and keeps the text verbatim inside <pre>.
+  //  - a `formatting` node renders nothing; Angular drops every whitespace-only node, so it is
+  //    printed as is and keeps the template's line layout.
+  //  - any other whitespace-only node is a ' ' core decided must render (next to text or an
+  //    interpolation, or between two elements on one line). Angular's default
+  //    `preserveWhitespaces: false` would delete it, so it is written as `&ngsp;`, which Angular
+  //    renders as one space.
+  if (node.preserveWhitespace) {
+    // HTML drops one line break right after <pre>/<textarea>; written as `&#10;` Angular keeps it,
+    // so drop it here (core keeps and flags it, final fix wave B6).
+    const text = node.preLeadingNewline ? node.text.replace(/^\r?\n/, '') : node.text;
+    return text.replace(/\r?\n/g, '&#10;');
+  }
+  if (node.formatting) return foldingFormatting.has(node) ? '' : node.text;
+  // HTML whitespace only (Vue's condense set): a no-break space is text, not whitespace.
+  if (node.text !== '' && /^[\t\r\n\f ]+$/.test(node.text)) {
+    return afterBlockText.has(node) ? '<ng-container>&ngsp;</ng-container>' : '&ngsp;';
+  }
   return node.text;
 }
 
@@ -401,7 +480,10 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
   const innerNodes = node.body.map(stripKey);
   const inner = innerNodes.map((c) => emitNode(c, childCtx)).join('');
 
-  return `@for (${loopVarDecl}) {\n${inner}\n}`;
+  // Final fix wave B5: a body that starts or ends with text gets no newline padding of ours,
+  // which Angular folded into that text as a space (`x@for{⏎{{it}}⏎}y` rendered "x 1  2 y").
+  const sep = bodyHasInlineEdge(innerNodes) ? '' : '\n';
+  return `@for (${loopVarDecl}) {${sep}${inner}${sep}}`;
 }
 
 /**
@@ -647,7 +729,8 @@ function emitEvents(
  */
 function isMeaningfulChild(node: TemplateNode): boolean {
   if (node.type === 'TemplateStaticText') {
-    return node.text.trim().length > 0;
+    // HTML whitespace only: a no-break space is content (final fix wave B10).
+    return !/^[\t\r\n\f ]*$/.test(node.text);
   }
   if (node.type === 'TemplateFragment') {
     return node.children.some(isMeaningfulChild);

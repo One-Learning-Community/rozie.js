@@ -7,13 +7,13 @@
       @if ((headerTpl ?? __rozieFillMap()['header'] ?? templates()?.['header'])) {
 <ng-container *ngTemplateOutlet="(headerTpl ?? __rozieFillMap()['header'] ?? templates()?.['header']); context: { $implicit: { close: close }, close: close }" />
 } @else {
-
         <h2>{{ title() }}</h2>
-      
-}
+      }
       <button class="close-btn" aria-label="Close" (click)="close($event)">×</button>
     </header>
-}<div class="modal-body">
+}
+
+    <div class="modal-body">
       <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot']); context: { $implicit: { close: close }, close: close }" />
     </div>
 
@@ -23,6 +23,7 @@
 <ng-container *ngTemplateOutlet="(footerTpl ?? __rozieFillMap()['footer'] ?? templates()?.['footer']); context: { $implicit: { close: close }, close: close }" />
 }
     </footer>
-}</div>
+}
+  </div>
 </div>
 }

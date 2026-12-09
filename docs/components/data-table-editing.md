@@ -24,11 +24,13 @@ A cell enters edit mode on **double-click**, on `F2` / `Enter` (which seeds the 
 
 A printable keypress also opens the editor, but what it does with the typed character depends on the editor type: on `text` / `number` it seeds the editor with that character (replacing the current value); on `select` / `custom` it opens with the current value instead, exactly like `F2` / `Enter` (a typed character is not a valid option or custom value, so it is not used to seed). A `checkbox` cell is different again — `Space`, `Enter`, and `F2` toggle and commit it **instantly, with no editor opening at all**; no other printable key does anything on a checkbox cell.
 
-**Built-in editor types** (the `editor` Column prop): `'text'` (default `<input type="text">`), `'number'`, `'select'` (populate `editorOptions` with `[{ value, label }]`), `'checkbox'`, `'date'` (a native `<input type="date">` committing an ISO `YYYY-MM-DD` string), and `'custom'` (no built-in editor — the `#editor` slot drives it).
+Committing an editor you did not change (a bare `Enter`, `Tab` or click-away) writes nothing: the cell keeps its value exactly as stored, even when the editor would have shown it as text. The one exception is a select editor opened on a value that is not among its options: it shows the first option, and `Enter` writes that option. `Tab`, a click away or a blur still write nothing.
 
-**Validation.** The `validate` Column prop runs synchronously on commit: return `true`/falsy to accept, or a string to reject — the editor stays open and the message is announced via an aria-live region, and `cell-edit-commit` does **not** fire. Validators are defensively wrapped (a thrown error coerces to a generic message).
+**Built-in editor types** (the `editor` Column prop): `'text'` (default `<input type="text">`), `'number'` (also a text input, with no spinner and no `inputmode`: it accepts `-5`, `.5` and `1e3` and cancels on text that is not a number, such as `1,5`), `'select'` (populate `editorOptions` with `[{ value, label }]`), `'checkbox'`, `'date'` (a native `<input type="date">` committing an ISO `YYYY-MM-DD` string), and `'custom'` (no built-in editor — the `#editor` slot drives it).
 
-**Full-row edit.** `Shift+F2` on a row (or the [`editRow(rowIndex)`](/components/data-table-api#imperative-handle) verb) opens every editable cell in the row at once; `Tab`/`Shift+Tab` move between editors. `Enter` commits the whole row in one `r-model:data` write + one `row-edit-commit` (validated together — one failure blocks the commit); `Escape` reverts the row as a unit. Like every other pointer/keyboard edit-entry path, `Shift+F2` is gated on `interactionMode="grid"`; the imperative `editRow` verb is not.
+**Validation.** The `validate` Column prop runs synchronously on commit: return `true` (or nothing) to accept, or a string to reject (any other value, such as `false`, rejects with a generic message) — the editor stays open and the message is announced via an aria-live region, and `cell-edit-commit` does **not** fire. Validators are defensively wrapped (a thrown error coerces to a generic message).
+
+**Full-row edit.** `Shift+F2` on a row (or the [`editRow(rowIndex)`](/components/data-table-api#imperative-handle) verb) opens every editable cell in the row at once; `Tab`/`Shift+Tab` move between editors. `Enter` commits the whole row in one `r-model:data` write + one `row-edit-commit` (validated together — one failure blocks the commit); `Escape` reverts the row as a unit. Clicking outside the row commits it, the same as `Enter`. Like every other pointer/keyboard edit-entry path, `Shift+F2` is gated on `interactionMode="grid"`; the imperative `editRow` verb is not.
 
 **The `#editor` scoped slot** (scope `{ columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize }`) replaces the built-in editor for a column — dispatch by `columnId`. `commit(newValue)` validates + commits (firing `cell-edit-commit`); `cancel()` closes without saving; `autofocus` tells the editor whether the host wants it to take initial focus — drive your input's focus from it.
 
@@ -67,15 +69,18 @@ commit funnel coerces by the column's `editor` type:
 
 | `editor` | An emptied cell commits |
 | --- | --- |
-| `number` | `null` — there is no empty number, and `Number('')` is `0`, which would silently write a real zero |
+| `number` | `null` — there is no empty number, and `Number('')` is `0`, which would silently write a real zero. An editor holding text that is not a number (`-`, `.`, `1e`) cancels the edit instead: nothing is written. A paste or fill of text that is not a number (`1,5`, `abc`) leaves the cell unchanged and counts as invalid in the announcement, like a value your validator rejects |
 | `text` (and the `r-else` fallback) | `''` |
-| `select` | `''` — a select's model type *is* the option string, so a string is already correct; an out-of-range option is a validation question, not a coercion one, and nothing is coerced here |
+| `select` | `''`. A value that matches an option is written as that option's own `value`, so a numeric option stays a number. A select editor whose cell value is not among the options shows the first option; `Enter` writes that option, and leaving with `Tab`, a click away or a blur writes nothing; a value outside the options that arrives without the editor (a paste) is left to your validator |
 | `checkbox` | `false` |
-| `custom` | whatever your `#editor` fill passes to `commit(...)`; nothing is coerced |
+| `date` | `''`. The value is written as it arrives, so a paste writes its text unchanged; check the format in your validator if you need to |
+| `custom` | whatever your `#editor` fill passes to `commit(...)`; nothing is coerced. An untouched editor that commits `null` over a field that is missing (`undefined`) counts as no change: nothing is written and no event fires |
 
-A `checkbox` column coerces on the way in as well, because every path that writes without
-opening the built-in control — paste, `Cut`, `Delete` over a range, a fill-drag — arrives as a
-plain TSV **string**. `true` / `1` / `yes` / `y` / `on` (any case, any surrounding whitespace)
+A `checkbox` column coerces on the way in as well, because paste, `Cut` and `Delete` over a
+range write without opening the built-in control and arrive as a plain TSV **string**. (A
+fill-drag is different: it copies each source cell's stored value, not its text, so it writes
+whatever type the source holds; the target column's type rule still applies, as on a number
+column.) `true` / `1` / `yes` / `y` / `on` (any case, any surrounding whitespace)
 and a non-zero number commit `true`; everything else, including `''` and unrecognised text,
 commits `false`. That is lossy on purpose: the alternative is letting the literal text
 `"maybe"` land in a field your model declares boolean.
@@ -102,10 +107,12 @@ Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column
 | Component | Renders | Extra props |
 | --- | --- | --- |
 | `EditorText` | `<input type="text">` | — |
-| `EditorNumber` | `<input type="number">` | — |
+| `EditorNumber` | `<input type="text">` | — |
 | `EditorSelect` | `<select>` | `options: [{ value, label }]` |
 | `EditorCheckbox` | `<input type="checkbox">` | — |
 | `EditorDate` | `<input type="date">` | — |
+
+**Clicking away from a custom editor.** When the user clicks outside an open `#editor` editor, or your code calls `commitEditing()`, the table blurs the focused control inside the editor so that its own blur handler can commit. A single-cell editor that is still open a frame later is cancelled only in two cases: the user pressed another cell of the same grid, or the blur came from `commitEditing()` (focus then returns to the editor's cell). A press outside the grid, or focus moving elsewhere, such as into the editor's own popup, leaves it open, and a later `commit(value)` or `cancel()` from it still works. Focus then returns to the editor's cell once it has nowhere else to be, for example when your popup is removed and focus falls to the page. The table waits up to 5 seconds for a popup that still holds focus to close. If the user has moved focus to another control outside the grid, it stays there. A row edit commits on a click outside the editing row. If your `commit` call is rejected by the column's `validate`, the editor stays open and focus goes back into it. Keys that belong to an IME composition (`isComposing`) never commit, move or open an editor.
 
 ## Per-framework code
 

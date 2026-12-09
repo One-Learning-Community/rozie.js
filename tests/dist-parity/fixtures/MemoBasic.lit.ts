@@ -33,14 +33,7 @@ export default class MemoBasic extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="probe" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-fcb74b54>
-  <input .value=${this._query.value} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this._query.value = $event.target.value; }} data-rozie-s-fcb74b54 />
-  <ul data-rozie-s-fcb74b54>
-    ${repeat<any>(this.filtered(), (item, _idx) => item, (item, _idx) => html`<li data-rozie-s-fcb74b54>${rozieDisplay(item)}</li>`)}
-  </ul>
-</div>
-`;
+    return html`<div class="probe" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-fcb74b54><input .value=${this._query.value} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this._query.value = $event.target.value; }} data-rozie-s-fcb74b54 /><ul data-rozie-s-fcb74b54>${repeat<any>(this.filtered(), (item, _idx) => item, (item, _idx) => html`<li data-rozie-s-fcb74b54>${rozieDisplay(item)}</li>`)}</ul></div>`;
   }
 
   filteredCache = {

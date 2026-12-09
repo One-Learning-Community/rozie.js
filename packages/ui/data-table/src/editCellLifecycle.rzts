@@ -9,7 +9,9 @@
 // module below — pure, sigil-free, no cross-partial host-symbol calls (runValidator and
 // coerceCellValue stay HERE — both call cross-partial host symbols editMetaOf/editorTypeOf).
 // Re-exported unchanged from this partial's trailing export list.
-import { replaceRowValue, indexOfRowIn } from './helpers/rowValueUtils'
+import { replaceRowValue, indexOfRowIn, shallowEqualRecord } from './helpers/rowValueUtils'
+import { matchOption, selectCommitValue } from './helpers/selectOption'
+import { parseNumberDraft, numberSourceInvalid } from './helpers/numberDraft'
 
 // The column id at the active cell (the active row's visible cell list @ activeColIndex).
 // Null when out of range (no body rows, or active cell is a header / select column).
@@ -77,8 +79,8 @@ const isEditing = (rowIndex, colIndex) => {
 const cellAriaInvalid = (rowIndex, colIndex): 'true' | null => (isEditing(rowIndex, colIndex) && !!$data.invalidMsg ? 'true' : null)
 
 // runValidator: the sync per-column validator (req-5). Reads col.meta.validate; not a
-// function → valid (true). Calls it (defensively wrapped — a thrown/non-true/non-string
-// return coerces to a generic message so a misbehaving validator can never wedge the
+// function → valid (true). Calls it (defensively wrapped — a thrown error or a return that is
+// not true / nothing / a string coerces to a generic message so a misbehaving validator can never wedge the
 // keymap, Security V5 DoS). A string return is the error message (commit rejected, D-01).
 const runValidator = (colId, value, row) => {
   const m = editMetaOf(colId)
@@ -90,14 +92,21 @@ const runValidator = (colId, value, row) => {
   } catch (err) {
     return labelsFor().invalidValue
   }
-  if (r === true) return true
+  // C-20: a validator that returns nothing (undefined / null) accepts, as the docs always said;
+  // a string rejects with that message; any other value (false, 0) rejects with the generic one.
+  if (r === true || r == null) return true
   if (typeof r === 'string') return r
   return labelsFor().invalidValue
 }
 
 // setInvalid: record the current validation error (drives the aria-live region +
 // :aria-invalid wired in Task 3). Empty string clears it.
-const setInvalid = (msg) => { $data.invalidMsg = msg != null ? msg : '' }
+// editRejectedSession mirrors "this editor is showing a validation error" synchronously, for the
+// host's click-away check (G-09: a rejected editor is refocused, not cancelled).
+const setInvalid = (msg) => {
+  editRejectedSession = msg ? editSession : -1
+  $data.invalidMsg = msg != null ? msg : ''
+}
 
 // Map a visible-model body-row index ($data.rows index) to its underlying currentData()
 // index via the row's original object identity (sorting/filtering/pagination may reorder
@@ -126,11 +135,11 @@ const recordRowDepth = () => {
   const known = new Set(table.getAllFlatColumns().map((c) => c.id))
   return ids.filter((id) => known.has(id)).length
 }
-const sourceIndexOfRow = (visibleRowIndex) => {
-  const rowList = $data.rows || []
-  const row = rowList[visibleRowIndex]
+const sourceIndexOfRow = (visibleRowIndex) => sourceIndexIn(($data.rows || [])[visibleRowIndex], currentData() || [])
+// sourceIndexIn(row, data): the same lookup for a row object against a given data array (the
+// write funnel resolves each row once against the data array it builds its write over).
+const sourceIndexIn = (row, data) => {
   if (!row) return -1
-  const data = currentData() || []
   const idx = data.indexOf(row.original)
   if (idx >= 0) return idx
   if (rowIsLazyPlaceholder(row)) return -1
@@ -308,6 +317,8 @@ const beginEdit = (rowIndex, colIndex, seed) => {
   // A new edit session starts — reset the sync idempotency latch so THIS session's eventual
   // commit is not silently no-op'd by a PRIOR session's already-set latch.
   committedThisSession = false
+  editSession = editSession + 1
+  editOpenSession = editOpenSession + 1
   // A pointerdown OUTSIDE the grid that happened BEFORE this editor opened (a toolbar button
   // that calls the editCell verb) is not a click-away from it. Left set, onEditorBlur would
   // consume it on the first null-relatedTarget blur of this editor — e.g. the blur Solid/Lit
@@ -323,6 +334,7 @@ const beginEdit = (rowIndex, colIndex, seed) => {
   $data.editingRow = rowIndex
   $data.editingCol = colIndex
   $data.draftValue = seed != null ? seed : cellValueAt(rowIndex, colIndex)
+  takeEditSnapshot('cell', rowIndex, colId)
   $data.activeInControl = true
   $data.editVer = $data.editVer + 1
   // Editor-owns-focus contract (quick 260711-i5m): THIS cell's column is the current
@@ -336,17 +348,270 @@ const beginEdit = (rowIndex, colIndex, seed) => {
   focusEditorWhenReady(rowIndex, colIndex, seed == null)
 }
 
+// ── Type-ahead while a type-to-edit editor opens ─────────────────────────────────────────
+// beginEdit mounts the editor, but focus only moves into it on a later frame
+// (focusEditorWhenReady). Keys a fast typist or a barcode scanner sends in between land on the
+// grid cell. Without this they were lost: "99⏎" committed "9" or the old value, and on React the
+// stale onGridKeyDown (it still sees editingRow -1) reopened the editor with a fresh seed.
+// armTypeAhead starts the window right after a seeded beginEdit. typeAheadKey (first thing
+// onGridKeyDown does after the IME check) appends printable keys to the draft in order, and keeps
+// an Enter/Tab/Escape to replay on the editor once it holds focus, so it commits, advances or
+// cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
+// and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
+// custom #editor column opens with its stored value and no seed, as before.
+// R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
+// has been replayed, they go where they would have gone with no delay: after a Tab, into the
+// editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
+// other editor), to the grid, which handles them as it always does.
+const armTypeAhead = (seed) => {
+  typeAhead = { session: editSession, text: String(seed), terminal: null, after: [] }
+  flushTypeAheadWhenReady()
+}
+const typeAheadKey = (e) => {
+  const ta = typeAhead
+  if (!ta) return false
+  if (ta.session !== editSession) { typeAhead = null; return false }
+  // A key from inside an editor is that editor's (focus already arrived there).
+  const t = e.target
+  if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false
+  const key = e.key
+  // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
+  // handler now, which on React is stale and would act on the editor that is still opening.
+  if (ta.terminal) {
+    e.preventDefault()
+    ta.after.push({ key: key, shiftKey: !!e.shiftKey })
+    return true
+  }
+  if (key === 'Enter' || key === 'Tab' || key === 'Escape') {
+    e.preventDefault()
+    ta.terminal = { key: key, shiftKey: !!e.shiftKey }
+    return true
+  }
+  if (key === 'Backspace') {
+    e.preventDefault()
+    ta.text = ta.text.slice(0, -1)
+    $data.draftValue = ta.text
+    return true
+  }
+  if (typeof key === 'string' && key.length === 1) {
+    e.preventDefault()
+    ta.text = ta.text + key
+    $data.draftValue = ta.text
+    return true
+  }
+  return false
+}
+// Polls (after focusEditorWhenReady's own poll, in the same frame) until focus sits in the open
+// editor, built-in or drop-in, then ends the window and replays the closing key there. Gives up
+// with the editor gone (session changed) or after 60 frames.
+const flushTypeAheadWhenReady = () => {
+  let attempts = 0
+  const tick = () => {
+    const ta = typeAhead
+    if (!ta) return
+    if (ta.session !== editSession) { typeAhead = null; return }
+    let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
+    while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
+    if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
+      typeAhead = null
+      replayTerminal(ae, ta)
+      return
+    }
+    attempts = attempts + 1
+    if (attempts >= 60) {
+      // R3: the editor never took focus. Release the window and apply the closing key to the
+      // edit anyway, on the editor element itself (its own keydown handler commits, advances or
+      // cancels, and reads fresh state on every target).
+      typeAhead = null
+      const ed = gridRoot && gridRoot.querySelector ? gridRoot.querySelector('[data-editing-cell]') : null
+      if (ed) replayTerminal(ed, ta)
+      return
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick)
+    else setTimeout(tick, 16)
+  }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick)
+  else setTimeout(tick, 16)
+}
+
+const typeAheadFrame = (fn) => {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fn)
+  else setTimeout(fn, 16)
+}
+const keydownOn = (el, k) => {
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: k.key, shiftKey: k.shiftKey, bubbles: true, cancelable: true, composed: true }))
+}
+// Replay the window's closing key on the editor, then hand on the keys queued after it (R2).
+const replayTerminal = (editorEl, ta) => {
+  if (!ta.terminal) return
+  const session = editSession
+  keydownOn(editorEl, ta.terminal)
+  if (ta.after && ta.after.length) replayQueuedKeys(ta.after, session)
+}
+const deepActiveElement = () => {
+  let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
+  while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
+  return ae
+}
+// R2: wait (bounded) until the replayed closing key has taken effect, then deliver the queued
+// keys: into the editor a Tab opened (a new session holding focus), or to the grid cell focus
+// returned to once no editor is open. Everything read here is the DOM or a top-level `let`, so it
+// is fresh on React too; the keys reach handlers that the re-render has bound.
+const replayQueuedKeys = (keys, fromSession) => {
+  let attempts = 0
+  const tick = () => {
+    if (!gridRoot) return
+    const ae = deepActiveElement()
+    const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'))
+    if (inEditor && editSession !== fromSession) { typeIntoEditor(ae, keys); return }
+    const editorOpen = !!(gridRoot.querySelector && gridRoot.querySelector('[data-editing-cell]'))
+    if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+      for (let i = 0; i < keys.length; i++) {
+        const target = deepActiveElement() || ae
+        keydownOn(target, keys[i])
+      }
+      return
+    }
+    attempts = attempts + 1
+    if (attempts >= 60) return
+    typeAheadFrame(tick)
+  }
+  typeAheadFrame(tick)
+}
+// Type queued keys into an editor that just opened with its stored value selected: printable keys
+// replace it (as typing over the selection does), Backspace deletes, and the next closing key is
+// replayed one frame later, once the typed draft has rendered, with any keys after it queued again.
+const typeIntoEditor = (el, keys) => {
+  let text = ''
+  let typed = false
+  let i = 0
+  for (; i < keys.length; i++) {
+    const k = keys[i].key
+    if (k === 'Enter' || k === 'Tab' || k === 'Escape') break
+    if (k === 'Backspace') { text = text.slice(0, -1); typed = true }
+    else if (typeof k === 'string' && k.length === 1) { text = text + k; typed = true }
+  }
+  // Only a text-like control takes typed keys (the number editor is a text input). Any other input
+  // (a built-in date editor, say) would sanitise the text to '' and the closing key would commit
+  // that over the stored value, so its queued printable keys are dropped; the closing key still
+  // applies.
+  const TEXT_LIKE = ['text', 'search', 'tel', 'url', 'email', 'password']
+  const textual = (el.tagName === 'INPUT' && TEXT_LIKE.indexOf(String(el.type || 'text').toLowerCase()) >= 0) || el.tagName === 'TEXTAREA'
+  if (typed && textual) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    const desc = Object.getOwnPropertyDescriptor(proto, 'value')
+    if (desc && desc.set) desc.set.call(el, text)
+    else el.value = text
+    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+  }
+  if (i >= keys.length) return
+  const closing = keys[i]
+  const rest = keys.slice(i + 1)
+  typeAheadFrame(() => {
+    if (!el.isConnected) return
+    replayTerminal(el, { terminal: closing, after: rest })
+  })
+}
+
+// focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
+// it is made programmatically focusable (tabindex="-1") for that moment only — the attribute is
+// removed again when focus leaves it.
+const focusCellItself = (el) => {
+  if (!el || !el.focus) return
+  if (!el.hasAttribute || el.hasAttribute('tabindex') || !el.setAttribute || !el.addEventListener) { el.focus(); return }
+  el.setAttribute('tabindex', '-1')
+  const drop = () => { el.removeEventListener('blur', drop); el.removeAttribute('tabindex') }
+  el.addEventListener('blur', drop)
+  el.focus()
+}
+// focusCellEl(el): focus a body cell. A grid-mode cell carries a roving tabindex and takes focus
+// itself; a table-mode cell passes focus to its first focusable control, else to itself
+// (focusCellItself).
+const focusCellEl = (el) => {
+  if (!el || !el.focus) return
+  if (el.hasAttribute && el.hasAttribute('tabindex')) { el.focus(); return }
+  const inner = focusables(el)[0]
+  if (inner && inner.focus) { inner.focus(); return }
+  focusCellItself(el)
+}
+
 // Return focus to a body cell AFTER the editor unmounts (commit/cancel). The display↔
 // editor re-render must commit before the <td> is focusable with its roving tabindex —
 // on React/Solid/Lit that commit is async, so a synchronous focusActiveCell can run while
 // the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
 // the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
 // on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
-const focusCellWhenReady = (row, col) => {
+// onlyIfLost: a custom #editor's own commit()/cancel() after a press outside the grid (its
+// body-portaled popup). Focus goes back to the cell only once it is LOST — on <body>, null, or a
+// node that is no longer connected (the popup that held it was removed). While a live element
+// outside the grid holds it (a real click-away to a search box, or the popup still closing),
+// the poll waits; if that element keeps focus for the whole window, it is left there.
+const focusLostToPage = () => {
+  if (typeof document === 'undefined') return false
+  const dae = document.activeElement
+  return !dae || dae === document.body || dae.isConnected === false
+}
+// stopFocusWatch(): end the focus-return watch, if one is armed (timer + listeners), and make any
+// poll still in flight for it stand down.
+const stopFocusWatch = () => {
+  focusWatchGen = focusWatchGen + 1
+  if (focusWatchStop) {
+    const stop = focusWatchStop
+    focusWatchStop = null
+    stop()
+  }
+}
+// With onlyIfLost, while a live element OUTSIDE the grid holds focus once the cell is ready, the
+// poll turns into a watch on that element (a popup whose close animation outlasts the 30 frames):
+// a one-shot focusout listener plus a light timer, for at most FOCUS_WATCH_MS. When the element
+// blurs or is disconnected, the same rule applies once: focus lost to the page → the cell; any
+// other live element → left alone. The watch ends on a key or pointer press outside that element,
+// on a new edit session, on the next focus return and on unmount.
+const FOCUS_WATCH_MS = 5000
+const focusCellWhenReady = (row, col, onlyIfLost = false) => {
   if (!gridRoot) return
+  stopFocusWatch()
+  const myGen = focusWatchGen
   let attempts = 0
+  let holder = null
+  let deadline = 0
+  const armWatch = (el) => {
+    holder = el
+    deadline = Date.now() + FOCUS_WATCH_MS
+    const recheck = () => {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus)
+      else setTimeout(tryFocus, 16)
+    }
+    const pressedElsewhere = (ev) => {
+      const path = ev && typeof ev.composedPath === 'function' ? ev.composedPath() : null
+      const inside = path ? path.indexOf(holder) !== -1 : !!(ev && ev.target && holder.contains && holder.contains(ev.target))
+      if (!inside) stopFocusWatch()
+    }
+    const timer = setInterval(tryFocus, 50)
+    holder.addEventListener('focusout', recheck)
+    document.addEventListener('pointerdown', pressedElsewhere, true)
+    document.addEventListener('keydown', pressedElsewhere, true)
+    focusWatchStop = () => {
+      clearInterval(timer)
+      if (holder) holder.removeEventListener('focusout', recheck)
+      document.removeEventListener('pointerdown', pressedElsewhere, true)
+      document.removeEventListener('keydown', pressedElsewhere, true)
+    }
+  }
+  // A new editor opened after this poll was armed (Escape, then F2 or a type-to-edit on the same
+  // cell before the cell came back): that editor owns focus, so stand down. Without this the poll
+  // moved focus from the new editor to its cell, and the click-away check cancelled the new edit.
+  const myOpenSession = editOpenSession
   const tryFocus = () => {
-    const el = resolveCellEl(String(row), col)
+    // Only an onlyIfLost poll is tied to the watch generation; a plain focus return keeps running
+    // as before even if a later call starts.
+    if (onlyIfLost === true && focusWatchGen !== myGen) return
+    if (editOpenSession !== myOpenSession) { if (holder != null) stopFocusWatch(); return }
+    let el = resolveCellEl(String(row), col)
+    // A table-mode cell (no tabindex) still holding the closing editor is mid-swap: its first
+    // focusable is that editor, about to unmount. Wait for the display branch.
+    if (el && el.hasAttribute && !el.hasAttribute('tabindex') && el.querySelector && el.querySelector('[data-editing-cell]')) el = null
     if (el) {
       // B-05 / F-07: do NOT stomp focus a later interaction has already placed on a DIFFERENT
       // grid cell. This poll runs up to 30 frames after commit/cancel, so without this guard a
@@ -359,11 +624,19 @@ const focusCellWhenReady = (row, col) => {
       // theft; this is its missing twin. Compare the OWNING CELL (not node identity) so a
       // node-replacing re-render on Solid still resolves a genuinely dropped focus as recoverable.
       const ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
-      if (ae && ae !== el && gridRoot.contains && gridRoot.contains(ae) && ae.closest) {
+      const aeInGrid = !!(ae && gridRoot.contains && gridRoot.contains(ae))
+      if (ae && ae !== el && aeInGrid && ae.closest) {
         const aeCell = ae.closest('[data-grid-cell]')
-        if (aeCell && aeCell !== el) return
+        if (aeCell && aeCell !== el) { if (onlyIfLost === true) stopFocusWatch(); return }
       }
-      el.focus(); return
+      if (onlyIfLost !== true || aeInGrid || focusLostToPage()) { if (onlyIfLost === true) stopFocusWatch(); focusCellEl(el); return }
+      // A live element outside the grid holds focus. Watch it (once) until it lets go.
+      const dae = typeof document !== 'undefined' ? document.activeElement : null
+      if (holder == null) { if (dae) armWatch(dae); return }
+      // It let go to another live element outside the grid (a real click-away): leave focus there.
+      if (dae !== holder) { stopFocusWatch(); return }
+      if (Date.now() > deadline) stopFocusWatch()
+      return
     }
     attempts = attempts + 1
     if (attempts >= 30) return
@@ -378,6 +651,8 @@ const focusCellWhenReady = (row, col) => {
 // draft + invalid state and returns to navigation mode. Does NOT move focus (callers
 // decide where focus lands — commit/cancel return it to the owning cell).
 const endEdit = () => {
+  editSession = editSession + 1
+  editSnapshot = null
   $data.editingRow = -1
   $data.editingCol = -1
   $data.draftValue = null
@@ -391,6 +666,8 @@ const endEdit = () => {
 // index + the per-cell drafts + invalid state and returns to navigation mode. Does NOT
 // move focus (callers return it to the active cell). Mirrors endEdit for the row mode.
 const endRowEdit = () => {
+  editSession = editSession + 1
+  editSnapshot = null
   $data.editingRowIndex = null
   $data.rowDraft = {}
   rowDraftSync = {}
@@ -429,9 +706,9 @@ const coerceCellValue = (colId, raw) => {
   // the built-in control — paste, Cut, Delete/Backspace over a range, a fill-drag — arrives
   // here with a plain TSV STRING, so a `checkbox` column took `''` from a Delete and the
   // literal text `'true'` from a paste, straight into a field the consumer declared boolean.
-  // `select` is deliberately NOT coerced: its model type IS the option string, so a string is
-  // already correct there, and an out-of-range option is a validation question (C-03's class),
-  // not a type one.
+  // `select`: a value matching an option (by value, else by its string — a paste, the DOM's
+  // read-back) becomes that option's OWN value, so a numeric option stays a number (C-11). An
+  // out-of-range value passes through: that is a validation question, not a type one.
   //
   // Recognised spellings both ways; ANYTHING else — including '' and unrecognised text —
   // becomes `false`. That is lossy by construction and deterministic by design: the
@@ -443,13 +720,94 @@ const coerceCellValue = (colId, raw) => {
     if (typeof raw === 'number') return raw !== 0
     return /^\s*(true|1|yes|y|on)\s*$/i.test(String(raw))
   }
+  if (kind === 'select') {
+    const m = matchOption(editorOptionsOf(colId), raw)
+    return m ? m.value : raw
+  }
   if (kind !== 'number') return raw
   if (raw == null) return null
   if (typeof raw === 'number') return Number.isNaN(raw) ? null : raw
-  const s = String(raw).trim()
-  if (s === '') return null
-  const n = Number(s)
-  return Number.isNaN(n) ? null : n
+  // X-7/C-03: one parser for every text that reaches a number column (the editor's text draft,
+  // a paste, a fill). Every caller checks numberDraftRejected first: an editor commit cancels and
+  // a paste or fill skips the cell (writeCellTargets), so the null below is only a fallback.
+  const parsed = parseNumberDraft(String(raw))
+  return parsed.ok ? parsed.value : null
+}
+
+// X-7, X-8, C-03, C-10: a number editor holds its draft as TEXT (a number input reads back '' for
+// the partial input on the way to a number, so '-5' committed 5 and '-' + Enter cleared the cell).
+// True when an editor's text draft for a number column is not a number ('-', '.', '1e', 'abc'):
+// the edit is cancelled — no write, no cell-edit-commit — rather than clearing the cell.
+const numberDraftRejected = (colId, raw) =>
+  typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok
+
+// A paste or fill SOURCE value for a number column. A fill carries the source cell's raw value
+// (B-03), so besides text it can be a boolean, a Date or an object. A finite number passes (NaN and
+// ±Infinity are rejected), null and ''
+// are a clear (null); text must parse as a number; anything else is rejected — the cell keeps its
+// value and counts as invalid. Before, coercion turned a boolean or object into null and wiped it.
+const numberSourceRejected = (colId, raw) => editorTypeOf(colId) === 'number' && numberSourceInvalid(raw)
+
+// G-14 / C-13: remember what an edit was opened on. kind 'cell' carries the column id too (C-13:
+// a column hidden, moved or pinned under an open editor shifts the index it is addressed by, and
+// the commit then wrote the draft into whichever column now sat there).
+const takeEditSnapshot = (kind, rowIndex, colId) => {
+  const data = currentData() || []
+  const srcIndex = sourceIndexOfRow(rowIndex)
+  editSnapshot = { kind, colId, srcIndex, record: srcIndex >= 0 ? data[srcIndex] : null, length: data.length }
+}
+// Re-read the snapshot's record and length from data the table itself just wrote (see the call
+// in refreshRowModel). The source index stays: our writes replace records in place.
+const refreshEditSnapshot = (data) => {
+  if (!editSnapshot) return
+  const list = data || []
+  editSnapshot = {
+    kind: editSnapshot.kind,
+    colId: editSnapshot.colId,
+    srcIndex: editSnapshot.srcIndex,
+    record: editSnapshot.srcIndex >= 0 ? list[editSnapshot.srcIndex] : null,
+    length: list.length,
+  }
+}
+// True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
+const swapInvalidatesEdit = (data) => {
+  if (!editSnapshot) return false
+  const list = data || []
+  if (list.length !== editSnapshot.length) return true
+  if (editSnapshot.srcIndex < 0) return true
+  return !shallowEqualRecord(list[editSnapshot.srcIndex], editSnapshot.record)
+}
+// Close the open edit without writing (latched, so its unmount blur cannot commit the draft).
+const cancelEditForSwap = () => {
+  const kind = editSnapshot ? editSnapshot.kind : null
+  committedThisSession = true
+  if (kind === 'row') cancelRow()
+  else cancelEdit()
+}
+
+// sameAsStored(colId, value, stored): is a commit of `value` no change? A5 / C-08: a custom
+// #editor (a drop-in) is handed a stored `undefined` through a `value` prop that defaults to null
+// on some targets, so its untouched commit sends back null — for a custom editor, null over
+// undefined is no change (no write, no event), not a rewrite of the field.
+const sameAsStored = (colId, value, stored) =>
+  Object.is(value, stored) || (value === null && stored === undefined && editorTypeOf(colId) === 'custom')
+
+// editorCommitValue(colId, raw, oldValue): the value a built-in editor commits.
+// C-08: an UNTOUCHED editor (its draft still IS the stored value) commits the stored value as it
+// is — no coercion, so a numeric string or an undefined is not rewritten by a bare Enter or blur.
+// G-12: a select whose draft is not among its options shows the first option, and commits it.
+// keepUntouched: an untouched field keeps its stored value even for a select. OD-1: the first
+// option is written over an untouched value only on an explicit Enter (single-cell: commitEdit's
+// explicitEnter; row edit: stageShownSelectOption stages it as a draft first), so every other
+// commit passes keepUntouched.
+const editorCommitValue = (colId, raw, oldValue, keepUntouched = false) => {
+  const isSelect = editorTypeOf(colId) === 'select'
+  if (Object.is(raw, oldValue)) {
+    if (!isSelect || keepUntouched === true) return oldValue
+    const opts = editorOptionsOf(colId)
+    return opts.length === 0 || matchOption(opts, oldValue) ? oldValue : selectCommitValue(opts, oldValue)
+  }
+  return coerceCellValue(colId, isSelect ? selectCommitValue(editorOptionsOf(colId), raw) : raw)
 }
 
 // commitEdit: validate the draft (req-5); on success replace one row in a fresh array,
@@ -462,7 +820,7 @@ const coerceCellValue = (colId, raw) => {
 // validation failure kept the editor OPEN (D-01). Callers MUST use this return value, not
 // a synchronous re-read of $data.editingRow — React's endEdit setState is async, so an
 // immediate re-read of editingRow still shows the OLD value (the ROZ138 stale-read class).
-const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
+const commitEdit = (overrideValue: any = undefined, skipFocusReturn: boolean | 'ifLost' = false, explicitEnter = false) => {
   if ($data.editingRow < 0) return false
   // Sync idempotency latch (drop-in double cell-edit-commit fix): a second commitEdit call
   // within the SAME edit session — the deferred drop-in's unmount-blur re-entry, which on
@@ -471,6 +829,13 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   if (committedThisSession) return false
   const colId = editingColumnId()
   if (colId == null) { endEdit(); return false }
+  // C-13: the column under the editor is no longer the one it was opened on — never write the
+  // draft into another field. Close it as a cancel.
+  if (editSnapshot && editSnapshot.kind === 'cell' && editSnapshot.colId != null && colId !== editSnapshot.colId) {
+    committedThisSession = true
+    cancelEdit(skipFocusReturn)
+    return true
+  }
   const field = editingColumnField()
   const oldValue = editingCellValue()
   const rowOriginal = editingRowOriginal()
@@ -478,8 +843,13 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // B3: coerce by the column's editor type BEFORE validation + write so the validator
   // and the model both see the typed value (number/null), not the raw draft string.
   const rawValue = overrideValue !== undefined ? overrideValue : $data.draftValue
-  const newValue = coerceCellValue(colId, rawValue)
-  const err = runValidator(colId, newValue, rowOriginal)
+  // A number draft that is not a number cancels: it takes the no-op path below (unchanged value →
+  // no write, no event, editor closed), and the validator is not asked about text it never sees.
+  const rejected = numberDraftRejected(colId, rawValue)
+  // OD-1: only an explicit Enter writes the first option over an untouched select whose value is
+  // not among its options; any other commit (Tab, blur, click-away, commitEditing()) keeps it.
+  const newValue = rejected ? oldValue : editorCommitValue(colId, rawValue, oldValue, explicitEnter !== true)
+  const err = rejected ? true : runValidator(colId, newValue, rowOriginal)
   if (err !== true) {
     // D-01: reject — keep the editor open, announce, re-trap focus, NEVER write the model.
     // $data.editingRow/editingCol are STABLE here (set by a prior beginEdit call, not this
@@ -494,7 +864,7 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
   // recordSnapshot UNCONDITIONALLY clears the redo stack and mints a fresh row identity, so an
   // unconditional write on a no-op would destroy redo + spuriously re-render + emit a no-op
   // cell-edit-commit. Compute `changed` and gate the write/emit on it; ALWAYS close the editor.
-  const changed = !Object.is(newValue, oldValue)
+  const changed = !sameAsStored(colId, newValue, oldValue)
   // Snapshot the EDITING cell to return focus to BEFORE endEdit clears editing state.
   const focusRow = $data.editingRow
   const focusCol = $data.editingCol
@@ -530,13 +900,13 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false) => {
     // fresh model (React-stale-safe) and focuses THAT cell; the @focusin sync then re-seats the
     // active-cell state so it and DOM focus stay coherent. With no sort/filter the row keeps its
     // index → byte-behaviorally identical to before.
-    if (skipFocusReturn !== true) pendingEditFollow = { rowOriginal, rowId, col: focusCol }
+    if (skipFocusReturn !== true) pendingEditFollow = { rowOriginal, rowId, col: focusCol, onlyIfLost: skipFocusReturn === 'ifLost' }
   } else if (skipFocusReturn !== true) {
     // #5 no-op path: nothing was written, so refreshRowModel never runs and would never consume
     // a pendingEditFollow — focus would drop to <body>. Return focus DIRECTLY. The row does NOT
     // relocate (no write), so the B23 relocation hazard that forces the pendingEditFollow path on
     // a real commit does not apply here: the fixed (focusRow, focusCol) is correct and safe.
-    focusCellWhenReady(focusRow, focusCol)
+    focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost')
   }
   return true
 }
@@ -552,7 +922,10 @@ const commitEditToRange = (overrideValue = undefined) => {
   if (committedThisSession) return false
   const colId = editingColumnId()
   if (colId == null) { endEdit(); return false }
-  const rawValue = overrideValue !== undefined ? overrideValue : $data.draftValue
+  const typed = overrideValue !== undefined ? overrideValue : $data.draftValue
+  // G-12 / C-11: a select commits the option it shows, as that option's own value.
+  const rawValue = editorTypeOf(colId) === 'select' ? selectCommitValue(editorOptionsOf(colId), typed) : typed
+  if (numberDraftRejected(colId, rawValue)) { cancelEdit(); return true }
   const err = runValidator(colId, coerceCellValue(colId, rawValue), editingRowOriginal())
   if (err !== true) {
     setInvalid(err)
@@ -650,7 +1023,10 @@ const toggleActiveBooleanCell = () => {
 
 // cancelEdit: discard the draft (D-05 — revert to the pre-edit value, no model write) and
 // return focus to the owning cell.
-const cancelEdit = () => {
+// skipFocusReturn: the host's click-away check (scheduleEditorCheck) cancels an editor the user
+// already clicked away from — focus belongs to the click destination, not the cancelled cell.
+// 'ifLost' (commitEdit too): return focus only if it ends up lost to the page (focusCellWhenReady).
+const cancelEdit = (skipFocusReturn: boolean | 'ifLost' = false) => {
   if ($data.editingRow < 0) return
   // CR-01: capture from the EDITING pair (authoritative), NOT the active-cell indices — a
   // Tab-advance writes activeRow/activeColIndex to the NEXT cell BEFORE opening its editor, so
@@ -661,7 +1037,7 @@ const cancelEdit = () => {
   editTransition = true
   endEdit()
   editTransition = false
-  focusCellWhenReady(focusRow, focusCol)
+  if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost')
 }
 
-export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, commitEdit, toggleActiveBooleanCell, cancelEdit }

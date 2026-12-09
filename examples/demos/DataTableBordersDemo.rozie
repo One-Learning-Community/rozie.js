@@ -94,7 +94,7 @@ const onRangeChange = (payload: { anchor: { rowIndex: number; colIndex: number }
       <Column field="c" header="C" />
       <Column field="d" header="D" />
       <Column field="e" header="E" />
-      <Column field="f" header="F" />
+      <Column field="f" header="F" pinned="end" />
     </DataTable>
   </div>
 </div>

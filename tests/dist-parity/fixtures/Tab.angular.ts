@@ -8,9 +8,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   imports: [NgClass],
   template: `
 
-    <button class="tab" [ngClass]="{ 'is-active': tabs && tabs.active === index() }" data-tab="" type="button" role="tab" [attr.data-active]="rozieAttr(tabs && tabs.active === index())" #rozieSpread_0 (click)="tabs && tabs.setActive(index())" #rozieListenersTarget_1>
-      {{ label() }}
-    </button>
+    <button class="tab" [ngClass]="{ 'is-active': tabs && tabs.active === index() }" data-tab="" type="button" role="tab" [attr.data-active]="rozieAttr(tabs && tabs.active === index())" #rozieSpread_0 (click)="tabs && tabs.setActive(index())" #rozieListenersTarget_1>{{ label() }}</button>
 
   `,
   styles: [`

@@ -34,9 +34,7 @@ export default class PolymorphicModelGuardNarrow extends SignalWatcher(LitElemen
   }
 
   render() {
-    return html`
-<div class="selected" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-afea58c3>${rozieDisplay(this.selected())}</div>
-`;
+    return html`<div class="selected" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-afea58c3>${rozieDisplay(this.selected())}</div>`;
   }
 
   // project_solid_polymorphic_model_typeof_narrow_gap / emitter-hardening

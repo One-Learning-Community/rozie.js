@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rozieAttr, rozieDisplay } from '@rozie/runtime-react';
+import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
+
+// Seed the draft once from the incoming value (setup-once). Normalize null/undefined
+// to '' so the <select> binds to a string.
+// ── N-04: the draft is DERIVED, not seeded setup-once ───────────────────────────────────
+// A top-level `$data.draft = <read of $props.x>` is setup-once, and on ANGULAR the emitter
+// places setup-once statements in the CONSTRUCTOR, where an `input()` signal still returns its
+// DEFAULT — Angular sets inputs after construction. Measured on the sibling EditorDate: it
+// opened EMPTY on angular for every row while vue and lit seeded correctly. Reading the prop
+// through a derived function is correct on all six by construction, with no flash of an empty
+// control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
+// already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
+// `touched` keeps the live prop read from overwriting the user once they start typing.
+// G-12: the control shows the option the value matches, else the first option.
 
 interface EditorSelectProps {
   /**
@@ -72,8 +86,9 @@ export default function EditorSelect(_props: EditorSelectProps): JSX.Element {
   // control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
   // already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
   // `touched` keeps the live prop read from overwriting the user once they start typing.
+  // G-12: the control shows the option the value matches, else the first option.
   function draftValue() {
-    return touched ? draft : props.value != null ? String(props.value) : '';
+    return selectShownValue(props.options, touched ? draft : props.value);
   }
 
   // Picking/arrow-cycling an option updates the draft only — no commit.
@@ -82,23 +97,36 @@ export default function EditorSelect(_props: EditorSelectProps): JSX.Element {
     setTouched(true);
   }, []);
   // commit/cancel are Function props (default null) — guard before calling.
-  function doCommit() {
-    props.commit && props.commit(draftValue());
+  // G-12 / C-11 / C-08: commit the option the control shows, as that option's OWN value (a numeric
+  // option stays a number). Untouched, a value that matches an option is committed as it is.
+  // OD-1: an untouched control over a value that is not among the options shows the first option,
+  // and writes it only on an explicit Enter (`explicit`). Leaving by blur or Tab commits the stored
+  // value as it is — no write, no commit event.
+  function doCommit(explicit = false) {
+    if (!props.commit) return;
+    const opts = props.options;
+    if (!touched && (explicit !== true || !Array.isArray(opts) || opts.length === 0 || matchOption(opts, props.value))) {
+      props.commit(props.value);
+      return;
+    }
+    props.commit(selectCommitValue(opts, touched ? draft : props.value));
   }
   function doCancel() {
     props.cancel && props.cancel();
   }
   const onKeydown = useCallback((e: any) => {
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Enter') {
       e.preventDefault();
-      doCommit();
+      doCommit(true);
     } else if (e && e.key === 'Escape') {
       e.preventDefault();
       doCancel();
     }
   }, [doCancel, doCommit]);
   const onBlur = useCallback(() => {
-    doCommit();
+    doCommit(false);
   }, [doCommit]);
   // C-11 — the accessible name must be the column's HUMAN header, not its internal id.
   // `columnId` is a lookup key (`unit_price`, `col_3`); a screen reader announcing it is

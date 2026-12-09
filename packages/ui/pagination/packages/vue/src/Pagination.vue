@@ -10,11 +10,13 @@
   <template v-for="(item, index) in model().pages" :key="item === 'ellipsis' ? 'ellipsis-' + index : item">
     <span v-if="item === 'ellipsis'" class="rozie-pagination-ellipsis" aria-hidden="true">
       <slot name="ellipsis" :index="index">…</slot>
-    </span><span v-if="item !== 'ellipsis'" class="rozie-pagination-item">
+    </span>
+    <span v-if="item !== 'ellipsis'" class="rozie-pagination-item">
       <slot name="item" :page="item" :selected="isActive(item)" :goto="() => goToPage(item)">
         <button type="button" :class="['rozie-pagination-page', { 'is-active': isActive(item) }]" data-page-control="" :tabindex="(tabIndexFor(isActive(item))) ?? undefined" :disabled="!!props.disabled" :aria-disabled="!!props.disabled" :aria-current="isActive(item) ? 'page' : undefined" :aria-label="'Go to page ' + item" @click="goToPage(item)">{{ item }}</button>
       </slot>
-    </span></template>
+    </span>
+  </template>
 
   
   <slot name="nextControl" :disabled="!canNext() || props.disabled" :goto="goNext" :page="currentPage() + 1">

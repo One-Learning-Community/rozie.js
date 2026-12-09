@@ -229,12 +229,7 @@ private get canvas() { return this.__rozieCtxConsumer_rete_canvas.value; }
   }
 
   render() {
-    return html`
-
-<slot name="body"></slot>
-
-<div class="rozie-node-type-children" style="display:none" data-rozie-s-372f9492><slot></slot></div>
-`;
+    return html`<slot name="body"></slot><div class="rozie-node-type-children" style="display:none" data-rozie-s-372f9492><slot></slot></div>`;
   }
 
   // $inject is typed `unknown` (Phase 36 D-4: no rich type synthesis yet), which the

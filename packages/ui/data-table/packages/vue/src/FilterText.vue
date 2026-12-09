@@ -24,7 +24,7 @@ const props = withDefaults(
      */
     value?: Record<string, any> | null;
     /**
-     * `(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.
+     * `(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.
      */
     setFilter?: ((...args: any[]) => any) | null;
     /**
@@ -64,15 +64,24 @@ const onInput = (e: any) => {
   touched.value = true;
 };
 // setFilter is a Function prop (default null) — guard before calling.
+// C-07: apply only a real change. Blur used to re-apply the unchanged text every time, which
+// fired column-search-change with an equal payload and sent a paginated table back to page 1
+// (and released a held view) when the user had only clicked into the box and out again.
+const appliedText = () => props.value != null ? String(props.value) : '';
 const applyFilter = () => {
-  props.setFilter && props.setFilter(props.columnId, draftValue());
+  const next = draftValue();
+  if (next === appliedText()) return;
+  props.setFilter && props.setFilter(props.columnId, next);
 };
 const clearFilter = () => {
   draft.value = '';
   touched.value = false;
+  if (appliedText() === '') return;
   props.setFilter && props.setFilter(props.columnId, '');
 };
 const onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') {
     e.preventDefault();
     applyFilter();

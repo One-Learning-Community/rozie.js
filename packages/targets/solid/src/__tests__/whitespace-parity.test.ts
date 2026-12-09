@@ -26,7 +26,9 @@ describe('Solid JSX whitespace parity (260709-f7q)', () => {
   <select></select></label>
 </template>
 </rozie>`);
-    expect(code).toContain('mode{" "}');
+    expect(code).toContain('mode <select');
+    // Gate A: core condenses the "mode⏎  " text to "mode " (Vue's rule), and a space with no
+    // line break survives JSX as written — the {" "} boundary child is no longer needed.
   });
 
   it('restores the significant space between text and a following interpolation', () => {
@@ -37,7 +39,8 @@ describe('Solid JSX whitespace parity (260709-f7q)', () => {
 {{ $props.name }}</p>
 </template>
 </rozie>`);
-    expect(code).toContain('hello{" "}');
+    expect(code).toMatch(/hello \{/);
+    // Gate A: core condenses "hello⏎" to "hello " (Vue's rule); JSX keeps that space.
   });
 
   it('does NOT introduce a space at a whitespace-only element↔element newline boundary (parity with Vue/Angular/Svelte drop rule)', () => {

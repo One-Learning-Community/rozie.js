@@ -10,9 +10,7 @@ import { PartCard } from './PartCard';
   template: `
 
     <div class="part-card-consumer" #rozieSpread_0 #rozieListenersTarget_1>
-      <rozie-part-card [title]="'Hello'"><ng-template #defaultSlot>
-        Cross-shadow styled body content.
-      </ng-template></rozie-part-card>
+      <rozie-part-card [title]="'Hello'"><ng-template #defaultSlot> Cross-shadow styled body content. </ng-template></rozie-part-card>
     </div>
 
   `,

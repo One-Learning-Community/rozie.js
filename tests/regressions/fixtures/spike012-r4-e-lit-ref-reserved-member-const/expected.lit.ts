@@ -40,11 +40,7 @@ export default class RefReservedMemberConst extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-2d369a20>
-  <div data-rozie-ref="title" data-rozie-s-2d369a20>x</div>
-</div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-2d369a20><div data-rozie-ref="title" data-rozie-s-2d369a20>x</div></div>`;
   }
 
   title$local = 'hi';

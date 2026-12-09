@@ -1,6 +1,6 @@
 # @rozie-ui/data-table-vue
 
-Idiomatic **vue** `DataTable` — a headless, fully-accessible (WAI-ARIA) data table (sorting, global + per-column filtering, pagination, row selection, column visibility / resize / pinning (plus a programmatic `columnOrder` slice, no drag affordance), sticky header) compiled from one [Rozie](https://github.com/One-Learning-Community/rozie.js) source. The state engine is `@tanstack/table-core` — the SAME framework-agnostic core behind TanStack Table, wired to this framework's reactivity with NO per-framework adapter. The table's primary surfaces are themed through 18 `--rozie-data-table-*` custom properties, so it re-skins to any design system. This package is generated; do not edit `src/` by hand.
+Idiomatic **vue** `DataTable` — a headless, fully-accessible (WAI-ARIA) data table (sorting, global + per-column filtering, pagination, row selection, column visibility / resize / pinning (plus a programmatic `columnOrder` slice, no drag affordance), sticky header) compiled from one [Rozie](https://github.com/One-Learning-Community/rozie.js) source. The state engine is `@tanstack/table-core` — the SAME framework-agnostic core behind TanStack Table, wired to this framework's reactivity with NO per-framework adapter. The table's primary surfaces are themed through 20 `--rozie-data-table-*` custom properties, so it re-skins to any design system. This package is generated; do not edit `src/` by hand.
 
 ## Install
 
@@ -114,8 +114,8 @@ import DataTable, { Column } from '@rozie-ui/data-table-vue';
 
 // The component OWNS edit state — bind ONE model (v-model:data) + listen for commits.
 const rows = ref([
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ]);
 const statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -150,7 +150,7 @@ const validateQty = (value: unknown) => Number(value) >= 0 || 'must be >= 0';
 </template>
 ```
 
-### Expandable rows (`#detail` slot + nested sub-rows)
+### Expandable rows: nested sub-rows (`getSubRows`)
 
 ```vue
 <script setup lang="ts">
@@ -164,16 +164,39 @@ const rows = [
     ] },
     { id: 2, name: 'Sales', headcount: 8 },
   ];
-const expanded = ref<Record<string, boolean>>({});
+const expanded = ref<Record<string, boolean> | true>({});
 const getSubRows = (row: { children?: unknown[] }) => row.children;
 </script>
 
 <template>
   <!-- expandable opts in; v-model:expanded keeps MULTIPLE rows open; getSubRows yields
-       depth-indented child rows; the #detail scoped slot renders a panel under each open row. -->
+       depth-indented child rows. -->
   <DataTable :data="rows" :expandable="true" v-model:expanded="expanded" :getSubRows="getSubRows">
     <Column field="name" header="Name" />
     <Column field="headcount" header="Headcount" />
+  </DataTable>
+</template>
+```
+
+### Expandable rows: a detail panel (`#detail`)
+
+```vue
+<script setup lang="ts">
+import DataTable, { Column } from '@rozie-ui/data-table-vue';
+
+const rows = [
+    { id: 1, name: 'Ada Lovelace',   email: 'ada@analytical.engine',  status: 'active' },
+    { id: 2, name: 'Alan Turing',    email: 'alan@bletchley.park',    status: 'active' },
+    { id: 3, name: 'Grace Hopper',   email: 'grace@navy.mil',         status: 'away'   },
+  ];
+</script>
+
+<template>
+  <!-- The #detail scoped slot renders a panel under each open row (no sub-rows: a row with
+       children would expand into its children instead). -->
+  <DataTable :data="rows" :expandable="true">
+    <Column field="name" header="Name" />
+    <Column field="email" header="Email" />
 
     <template #detail="{ row }">
       <aside class="detail">More about {{ row.name }}</aside>
@@ -273,8 +296,8 @@ import DataTable, {
 // to each drop-in ({ columnId, column, row, value, commit, cancel, autofocus }); EditorSelect
 // also takes :options. Use them as-is, or fork one as a template.
 const rows = ref([
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ]);
 const statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -293,7 +316,7 @@ const statusOptions = [
     <Column field="qty" header="Qty" :editable="true" editor="custom" />
     <Column field="status" header="Status" :editable="true" editor="custom" />
     <Column field="active" header="Active" :editable="true" editor="custom" />
-    <Column field="score" header="Score" :editable="true" editor="custom" />
+    <Column field="due" header="Due" :editable="true" editor="custom" />
 
     <!-- One #editor slot, dispatched by columnId, wiring the drop-in editors. -->
     <template #editor="scope">
@@ -301,7 +324,7 @@ const statusOptions = [
       <EditorNumber v-else-if="scope.columnId === 'qty'" v-bind="scope" />
       <EditorSelect v-else-if="scope.columnId === 'status'" v-bind="scope" :options="statusOptions" />
       <EditorCheckbox v-else-if="scope.columnId === 'active'" v-bind="scope" />
-      <EditorDate v-else-if="scope.columnId === 'score'" v-bind="scope" />
+      <EditorDate v-else-if="scope.columnId === 'due'" v-bind="scope" />
     </template>
   </DataTable>
 </template>
@@ -365,7 +388,7 @@ const rows = ref([
     { id: 4, region: 'South', category: 'Hardware', units: 7, score: 60 },
   ]);
 const grouping = ref<string[]>([]);
-const expanded = ref<Record<string, boolean>>({});
+const expanded = ref<Record<string, boolean> | true>({});
 </script>
 
 <template>
@@ -429,7 +452,7 @@ const rows = [
 
 ## Theming
 
-The table's primary surfaces are themed through 18 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope. Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
+The table's primary surfaces are themed through 20 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope. Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
 
 ```ts
 import '@rozie-ui/data-table-vue/themes/base.css';

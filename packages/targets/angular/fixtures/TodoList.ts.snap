@@ -29,11 +29,9 @@ interface EmptyCtx {}
         @if ((headerTpl ?? __rozieFillMap()['header'] ?? templates()?.['header'])) {
     <ng-container *ngTemplateOutlet="(headerTpl ?? __rozieFillMap()['header'] ?? templates()?.['header']); context: { $implicit: { remaining: remaining(), total: items().length }, remaining: remaining(), total: items().length }" />
     } @else {
-
           
           <h3>{{ title() }} ({{ rozieDisplay(remaining()) }} remaining)</h3>
-        
-    }
+        }
       </header>
 
       <form (submit)="$event.preventDefault(); _add()">
@@ -49,11 +47,9 @@ interface EmptyCtx {}
           @if ((defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot'])) {
     <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot']); context: _defaultSlot_ctx_2(item)" />
     } @else {
-
             <label><input type="checkbox" [checked]="item.done" (change)="_toggle(item.id)" /><span>{{ rozieDisplay(item.text) }}</span></label>
             <button aria-label="Remove" (click)="removeItem(item.id)">×</button>
-          
-    }
+          }
         </li>
     }
       </ul>
@@ -61,11 +57,10 @@ interface EmptyCtx {}
     <p class="empty">
         @if ((emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])) {
     <ng-container *ngTemplateOutlet="(emptyTpl ?? __rozieFillMap()['empty'] ?? templates()?.['empty'])" />
-    } @else {
-    Nothing to do. ✨
-    }
+    } @else {Nothing to do. ✨}
       </p>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

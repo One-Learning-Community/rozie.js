@@ -79,6 +79,14 @@
   // escapes and could not have proven anything. OFF by default — every other case in
   // data-table-grid-clipboard.spec.ts is unaffected.
   throwOnCommit: false,
+  // C2 vehicle: when true the cost column's validator rejects a cost below the row's qty. OFF
+  // by default, so every other case is unaffected.
+  crossField: false,
+  // G-15: switch the table to interactionMode="table" (the cut() verb is grid-only).
+  tableMode: false,
+  // Undo after a deferred Cut: turns on `undoable`. OFF by default so the other cases record
+  // no history.
+  undoable: false,
 }
 </data>
 
@@ -97,6 +105,26 @@ const onCellEditCommit = (payload: { rowId: unknown; columnId: string; oldValue:
   $data.commitCount = $data.commitCount + 1
   // A-08 vehicle (opt-in, off by default) — see $data.throwOnCommit.
   if ($data.throwOnCommit) throw new Error('cell-edit-commit listener blew up')
+}
+
+// G-15: switch between grid and table interaction modes.
+const toggleTableMode = (): void => {
+  $data.tableMode = !$data.tableMode
+}
+
+// Turn on `undoable` (the undo-after-a-deferred-cut case).
+const toggleUndoable = (): void => {
+  $data.undoable = !$data.undoable
+}
+
+// C2: the cross-field validator on cost — cost must not be below the row's qty. The row it
+// sees on a paste is the row as staged by that paste, so a pasted qty counts.
+const validateCost = (value: unknown, row: { qty?: unknown }): boolean => {
+  if (!$data.crossField) return true
+  return value == null || row == null || Number(value) >= Number(row.qty)
+}
+const toggleCrossField = (): void => {
+  $data.crossField = !$data.crossField
 }
 
 // A-08: the opt-in throwing commit listener toggle.
@@ -120,6 +148,15 @@ const callGetSelectedRange = (): void => {
 // Apply an ascending sort on qty (an ACTIVE sort B8 can shrink/re-derive under).
 const sortByQtyAsc = (): void => {
   $data.sorting = [{ id: 'qty', desc: false }]
+}
+
+// Fix round 1 (deferred Cut): a sort that reorders the rows, and a parent data refresh that drops
+// Beta (id 2), between Ctrl+X and the clipboard write settling.
+const sortByQtyDesc = (): void => {
+  $data.sorting = [{ id: 'qty', desc: true }]
+}
+const dropBeta = (): void => {
+  $data.rows = $data.rows.filter((r: any) => r.id !== 2)
 }
 
 // B8 (clamp proof, moved here by the 2026-11-06 design Part 3): shrink the page to 2 rows via the
@@ -146,11 +183,19 @@ const callCut = (): void => {
 
   <div class="controls">
     <button type="button" data-testid="sort-qty" @click="sortByQtyAsc">sort qty ↑</button>
+    <button type="button" data-testid="sort-qty-desc" @click="sortByQtyDesc">sort qty ↓</button>
+    <button type="button" data-testid="drop-beta" @click="dropBeta">drop Beta</button>
     <button type="button" data-testid="get-range" @click="callGetSelectedRange">getSelectedRange()</button>
     <button type="button" data-testid="cut-btn" @click="callCut">cut()</button>
     <button type="button" data-testid="rows-per-page-2" @click="callRowsPerPage2">setPageSize(2)</button>
     <button type="button" data-testid="toggle-throw-commit" @click="toggleThrowOnCommit">toggle throwing commit listener</button>
+    <button type="button" data-testid="toggle-cross-field" @click="toggleCrossField">toggle cost-vs-qty validator</button>
+    <span class="readout" data-testid="cross-field-state">{{ $data.crossField ? 'on' : 'off' }}</span>
     <span class="readout" data-testid="throw-commit-state">{{ $data.throwOnCommit ? 'on' : 'off' }}</span>
+    <button type="button" data-testid="toggle-table-mode" @click="toggleTableMode">toggle table mode</button>
+    <span class="readout" data-testid="mode-state">{{ $data.tableMode ? 'table' : 'grid' }}</span>
+    <button type="button" data-testid="toggle-undoable" @click="toggleUndoable">toggle undoable</button>
+    <span class="readout" data-testid="undoable-state">{{ $data.undoable ? 'on' : 'off' }}</span>
     <input
       class="gf"
       type="text"
@@ -175,7 +220,8 @@ const callCut = (): void => {
   <div data-testid="grid-table">
     <DataTable
       ref="dt"
-      interactionMode="grid"
+      :interactionMode="$data.tableMode ? 'table' : 'grid'"
+      :undoable="$data.undoable"
       r-model:data="$data.rows"
       r-model:sorting="$data.sorting"
       r-model:globalFilter="$data.globalFilter"
@@ -184,7 +230,7 @@ const callCut = (): void => {
     >
       <Column field="label" header="Label" sortable :editable="true" editor="text" />
       <Column field="qty"   header="Qty"   sortable :editable="true" editor="number" />
-      <Column field="cost"  header="Cost"  sortable :editable="true" editor="number" />
+      <Column field="cost"  header="Cost"  sortable :editable="true" editor="number" :validate="validateCost" />
       <Column field="city"  header="City"  sortable :editable="true" editor="text" />
 
       <!-- Read-only display slot. -->

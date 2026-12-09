@@ -357,9 +357,7 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`
-<input class="rozie-flatpickr" type="text" name=${this.name} placeholder=${this.placeholder} ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="inputEl" data-rozie-s-159070d4 />
-`;
+    return html`<input class="rozie-flatpickr" type="text" name=${this.name} placeholder=${this.placeholder} ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="inputEl" data-rozie-s-159070d4 />`;
   }
 
   instance: any = null;

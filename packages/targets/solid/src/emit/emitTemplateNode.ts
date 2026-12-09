@@ -42,7 +42,7 @@ import type {
   TemplateStaticTextIR,
 } from '@rozie/core';
 import { RozieErrorCode } from '@rozie/core';
-import { jsxBoundaryText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
+import { jsxShownChildren, jsxStaticText, markVerbatimJsx } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type {
   RuntimeSolidImport,
   RuntimeSolidImportCollector,
@@ -223,24 +223,25 @@ export interface EmitNodeCtx {
   elementPortalImport?: { needed: boolean };
 }
 
+/** Solid's JSX transform inlines a constant string child into its template HTML. */
+const SOLID_TEXT = { stringChildParsedAsHtml: true } as const;
+
 function emitStaticText(node: TemplateStaticTextIR, _ctx: EmitNodeCtx): string {
-  return node.text;
+  // Gate A: <pre>/<textarea> text is emitted as a string literal (JSX would re-flow it).
+  return jsxStaticText(node, SOLID_TEXT);
 }
 
 /**
- * Emit a children array, concatenated (JSX has no separator), applying
- * `jsxBoundaryText` whitespace-parity to static-text children (260709-f7q).
- * Boundary significance is positional: a rendered sibling precedes when `i > 0`
- * and follows when `i < len - 1`. Non-text children keep the standard
- * `emitNode` path. Single-child fast-paths elsewhere intentionally bypass this —
- * a lone child has no sibling boundary, so its text is emitted verbatim.
+ * Emit a children array, concatenated (JSX has no separator). Static text arrives already
+ * condensed by core (Gate A, condenseWhitespace.ts): <pre>/<textarea> text is a string literal,
+ * formatting whitespace keeps only the line layout, and any other text has no line break left,
+ * so JSX keeps it verbatim.
  */
 function emitChildren(children: readonly TemplateNode[], ctx: EmitNodeCtx): string {
-  const len = children.length;
   return children
-    .map((c, i) =>
+    .map((c) =>
       c.type === 'TemplateStaticText'
-        ? jsxBoundaryText(c.text, i > 0, i < len - 1)
+        ? jsxStaticText(c, SOLID_TEXT)
         : emitNode(c, ctx),
     )
     .join('');
@@ -428,8 +429,10 @@ function emitLoop(node: TemplateLoopIR, ctx: EmitNodeCtx): string {
         };
 
   let bodyJsx: string;
-  if (node.body.length === 1) {
-    bodyJsx = emitNode(node.body[0]!, childCtx);
+  // A lone text child (or a body of formatting only) takes the fragment path below.
+  const shownBody = jsxShownChildren(node.body);
+  if (shownBody.length === 1 && shownBody[0]!.type !== 'TemplateStaticText') {
+    bodyJsx = emitNode(shownBody[0]!, childCtx);
     // R11-1 fix (260711-ad5) — loop twin of R10-1's `buildShow` fallback fix.
     // A single-child body that emits as a bare `{...}` mustache (a `<slot>`,
     // a lone interpolation, or a nested conditional-slot) splices directly
@@ -1372,11 +1375,11 @@ function emitMatchNode(node: TemplateMatchIR, ctx: EmitNodeCtx): string {
     });
     const hoisted = `{(() => { const ${node.tempName} = ${discriminantCode}; return ${inner}; })()}`;
     if (node.hostElement !== undefined) {
-      const verbatim: TemplateStaticTextIR = {
+      const verbatim: TemplateStaticTextIR = markVerbatimJsx({
         type: 'TemplateStaticText',
         text: hoisted,
         sourceLoc: node.hostElement.sourceLoc,
-      };
+      });
       const wrapper: TemplateElementIR = {
         ...node.hostElement,
         children: [verbatim],

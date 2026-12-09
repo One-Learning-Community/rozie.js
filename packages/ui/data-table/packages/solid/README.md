@@ -1,6 +1,6 @@
 # @rozie-ui/data-table-solid
 
-Idiomatic **solid** `DataTable` — a headless, fully-accessible (WAI-ARIA) data table (sorting, global + per-column filtering, pagination, row selection, column visibility / resize / pinning (plus a programmatic `columnOrder` slice, no drag affordance), sticky header) compiled from one [Rozie](https://github.com/One-Learning-Community/rozie.js) source. The state engine is `@tanstack/table-core` — the SAME framework-agnostic core behind TanStack Table, wired to this framework's reactivity with NO per-framework adapter. The table's primary surfaces are themed through 18 `--rozie-data-table-*` custom properties, so it re-skins to any design system. This package is generated; do not edit `src/` by hand.
+Idiomatic **solid** `DataTable` — a headless, fully-accessible (WAI-ARIA) data table (sorting, global + per-column filtering, pagination, row selection, column visibility / resize / pinning (plus a programmatic `columnOrder` slice, no drag affordance), sticky header) compiled from one [Rozie](https://github.com/One-Learning-Community/rozie.js) source. The state engine is `@tanstack/table-core` — the SAME framework-agnostic core behind TanStack Table, wired to this framework's reactivity with NO per-framework adapter. The table's primary surfaces are themed through 20 `--rozie-data-table-*` custom properties, so it re-skins to any design system. This package is generated; do not edit `src/` by hand.
 
 ## Install
 
@@ -35,7 +35,7 @@ export function Demo() {
   ];
   const [sorting, setSorting] = createSignal<{ id: string; desc: boolean }[]>([]);
   return (
-    <DataTable data={rows} columns={columns} sorting={sorting()} onSortChange={setSorting} selectionMode="multiple" stickyHeader />
+    <DataTable data={rows} columns={columns} sorting={sorting()} onSortingChange={setSorting} selectionMode="multiple" stickyHeader />
   );
 }
 ```
@@ -57,7 +57,7 @@ export function Demo() {
     <DataTable
       data={rows}
       sorting={sorting()}
-      onSortChange={setSorting}
+      onSortingChange={setSorting}
       selectionMode="multiple"
       stickyHeader
       cellSlot={({ columnId, value }) =>
@@ -112,8 +112,8 @@ import { DataTable, Column } from '@rozie-ui/data-table-solid';
 export function Demo() {
   // The component OWNS edit state — bind ONE model ('data') + listen for commits.
   const [rows, setRows] = createSignal([
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ]);
   const statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -149,15 +149,16 @@ export function Demo() {
 }
 ```
 
-### Expandable rows (`#detail` slot + nested sub-rows)
+### Expandable rows: nested sub-rows (`getSubRows`)
 
 ```tsx
 import { createSignal } from 'solid-js';
+import type { ExpandedState } from '@tanstack/table-core';
 import { DataTable, Column } from '@rozie-ui/data-table-solid';
 
 export function Demo() {
-  // expandable opts in; the two-way `expanded` set keeps MULTIPLE rows open; getSubRows
-  // yields depth-indented child rows; the #detail slot renders a panel under any open row.
+  // expandable opts in; the two-way `expanded` state keeps MULTIPLE rows open; getSubRows
+  // yields depth-indented child rows.
   const rows = [
     { id: 1, name: 'Engineering', headcount: 12, children: [
       { id: 11, name: 'Frontend', headcount: 5 },
@@ -165,19 +166,43 @@ export function Demo() {
     ] },
     { id: 2, name: 'Sales', headcount: 8 },
   ];
-  const [expanded, setExpanded] = createSignal<Record<string, boolean>>({});
+  const [expanded, setExpanded] = createSignal<ExpandedState>({});
   return (
     <DataTable
       data={rows}
       expandable
       expanded={expanded()}
-      onExpandChange={setExpanded}             // the event is `expand-change` → onExpandChange
-      getSubRows={(row) => row.children}       // depth-indented nested rows
-      // The #detail scoped slot is a render prop on Solid (the documented edge).
-      detailSlot={({ row }) => <aside class="detail">More about {row.name}</aside>}
+      onExpandedChange={setExpanded}
+      getSubRows={(row) => row.children}
     >
       <Column field="name" header="Name" />
       <Column field="headcount" header="Headcount" />
+    </DataTable>
+  );
+}
+```
+
+### Expandable rows: a detail panel (`#detail`)
+
+```tsx
+import { DataTable, Column } from '@rozie-ui/data-table-solid';
+
+export function Demo() {
+  // The #detail scoped slot renders a panel under any open row (no sub-rows: a row with
+  // children would expand into its children instead). It is a render prop on Solid.
+  const rows = [
+    { id: 1, name: 'Ada Lovelace',   email: 'ada@analytical.engine',  status: 'active' },
+    { id: 2, name: 'Alan Turing',    email: 'alan@bletchley.park',    status: 'active' },
+    { id: 3, name: 'Grace Hopper',   email: 'grace@navy.mil',         status: 'away'   },
+  ];
+  return (
+    <DataTable
+      data={rows}
+      expandable
+      detailSlot={({ row }) => <aside class="detail">More about {row.name}</aside>}
+    >
+      <Column field="name" header="Name" />
+      <Column field="email" header="Email" />
     </DataTable>
   );
 }
@@ -208,7 +233,7 @@ export function Demo() {
       data={rows}
       groupable
       grouping={grouping()}
-      onGroupChange={setGrouping}              // the event is `group-change` → onGroupChange
+      onGroupingChange={setGrouping}
       // The #groupBar scoped slot is a render prop on Solid (the documented edge).
       groupBarSlot={({ grouping, groupableColumns, applyGrouping, clearGrouping }) => (
         <div>
@@ -247,9 +272,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onColumnSearchChange={(...args: unknown[]) => {
-        setColumnFilters(args[0] as { id: string; value: unknown }[]);
-      }}
+      onColumnFiltersChange={setColumnFilters}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={({ columnId, uniqueValues, minMax }) =>
         columnId === 'category' ? (
@@ -284,8 +307,8 @@ export function Demo() {
   // each drop-in ({ columnId, column, row, value, commit, cancel, autofocus }); EditorSelect
   // also takes `options`. Use them as-is, or fork one as a template.
   const [rows, setRows] = createSignal([
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ]);
   const statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -305,7 +328,7 @@ export function Demo() {
           <Match when={scope.columnId === 'qty'}><EditorNumber {...scope} /></Match>
           <Match when={scope.columnId === 'status'}><EditorSelect {...scope} options={statusOptions} /></Match>
           <Match when={scope.columnId === 'active'}><EditorCheckbox {...scope} /></Match>
-          <Match when={scope.columnId === 'score'}><EditorDate {...scope} /></Match>
+          <Match when={scope.columnId === 'due'}><EditorDate {...scope} /></Match>
         </Switch>
       )}
     >
@@ -313,7 +336,7 @@ export function Demo() {
       <Column field="qty" header="Qty" editable editor="custom" />
       <Column field="status" header="Status" editable editor="custom" />
       <Column field="active" header="Active" editable editor="custom" />
-      <Column field="score" header="Score" editable editor="custom" />
+      <Column field="due" header="Due" editable editor="custom" />
     </DataTable>
   );
 }
@@ -344,9 +367,7 @@ export function Demo() {
     <DataTable
       data={rows}
       columnFilters={columnFilters()}
-      onColumnSearchChange={(...args: unknown[]) => {
-        setColumnFilters(args[0] as { id: string; value: unknown }[]);
-      }}
+      onColumnFiltersChange={setColumnFilters}
       // The #filter scoped slot is a render prop on Solid (the documented edge).
       filterSlot={(scope) => (
         <Switch>
@@ -368,6 +389,7 @@ export function Demo() {
 
 ```tsx
 import { createSignal } from 'solid-js';
+import type { ExpandedState } from '@tanstack/table-core';
 import {
   DataTable, Column, GroupBar, DetailPanel,
 } from '@rozie-ui/data-table-solid';
@@ -384,16 +406,16 @@ export function Demo() {
     { id: 4, region: 'South', category: 'Hardware', units: 7, score: 60 },
   ];
   const [grouping, setGrouping] = createSignal<string[]>([]);
-  const [expanded, setExpanded] = createSignal<Record<string, boolean>>({});
+  const [expanded, setExpanded] = createSignal<ExpandedState>({});
   return (
     <DataTable
       data={rows}
       groupable
       expandable
       grouping={grouping()}
-      onGroupChange={setGrouping}
+      onGroupingChange={setGrouping}
       expanded={expanded()}
-      onExpandChange={setExpanded}
+      onExpandedChange={setExpanded}
       // The #groupBar / #detail scoped slots are render props on Solid (the documented edge).
       groupBarSlot={(scope) => <GroupBar {...scope} />}
       detailSlot={(scope) => <DetailPanel {...scope} />}
@@ -449,7 +471,7 @@ export function Demo() {
 
 ## Theming
 
-The table's primary surfaces are themed through 18 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope. Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
+The table's primary surfaces are themed through 20 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope. Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
 
 ```tsx
 import '@rozie-ui/data-table-solid/themes/base.css';

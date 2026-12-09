@@ -39,10 +39,14 @@
   columnSizing: {},
   columnOrder: [],
   columnPinning: { start: [], end: [] },
+  // The second column's field + header are reactive so `rename-city` can swap them at runtime
+  // (column lifecycle: the old registration must go, exactly one new one must appear).
+  cityField: 'city',
+  cityHeader: 'City',
   rows: [
-    { id: 1, name: 'Alpha', city: 'Paris',  score: 41 },
-    { id: 2, name: 'Beta',  city: 'Berlin', score: 92 },
-    { id: 3, name: 'Gamma', city: 'Tokyo',  score: 67 },
+    { id: 1, name: 'Alpha', city: 'Paris',  country: 'France',  score: 41 },
+    { id: 2, name: 'Beta',  city: 'Berlin', country: 'Germany', score: 92 },
+    { id: 3, name: 'Gamma', city: 'Tokyo',  country: 'Japan',   score: 67 },
   ],
 }
 </data>
@@ -56,6 +60,7 @@
 const hideCity = () => { const api = $refs.dt; if (api && api.toggleColumnVisibility) api.toggleColumnVisibility('city') }
 const reorderCols = () => { const api = $refs.dt; if (api && api.applyColumnOrder) api.applyColumnOrder(['score', 'name', 'city']) }
 const pinName = () => { const api = $refs.dt; if (api && api.pinColumn) api.pinColumn('name', 'start') }
+const renameCity = () => { $data.cityField = 'country'; $data.cityHeader = 'Country' }
 const resetSizing = () => { const api = $refs.dt; if (api && api.resetColumnSizing) api.resetColumnSizing() }
 </script>
 
@@ -67,6 +72,7 @@ const resetSizing = () => { const api = $refs.dt; if (api && api.resetColumnSizi
     <button type="button" data-testid="hide-city" @click="hideCity">Toggle City</button>
     <button type="button" data-testid="reorder" @click="reorderCols">Score first</button>
     <button type="button" data-testid="pin-name" @click="pinName">Pin Name left</button>
+    <button type="button" data-testid="rename-city" @click="renameCity">Rename City</button>
     <button type="button" data-testid="reset-sizing" @click="resetSizing">Reset sizing</button>
   </div>
 
@@ -79,7 +85,7 @@ const resetSizing = () => { const api = $refs.dt; if (api && api.resetColumnSizi
     r-model:columnPinning="$data.columnPinning"
   >
     <Column field="name" header="Name" :sortable="true" />
-    <Column field="city" header="City" :sortable="true" />
+    <Column :field="$data.cityField" :header="$data.cityHeader" :sortable="true" />
     <Column field="score" header="Score" :sortable="true" />
   </DataTable>
 </div>

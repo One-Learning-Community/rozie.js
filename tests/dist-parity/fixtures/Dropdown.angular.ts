@@ -29,7 +29,8 @@ interface DefaultCtx {
     <div #panelEl class="dropdown-panel" role="menu">
         <ng-container *ngTemplateOutlet="(defaultTpl ?? __rozieFillMap()['defaultSlot'] ?? templates()?.['defaultSlot']); context: { $implicit: { close: close }, close: close }" />
       </div>
-    }</div>
+    }
+    </div>
 
   `,
   styles: [`

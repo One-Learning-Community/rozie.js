@@ -17,8 +17,7 @@ export default function BareAttrChild(_props: BareAttrChildProps): JSX.Element {
 
   return (
     <>
-    <div data-combobox={props.combobox} {...attrs} className={clsx("bare-attr-child", (attrs.className as string | undefined))} data-rozie-s-f0cdfe8a="">
-      combobox = {props.combobox}
+    <div data-combobox={props.combobox} {...attrs} className={clsx("bare-attr-child", (attrs.className as string | undefined))} data-rozie-s-f0cdfe8a=""> combobox = {props.combobox}
     </div>
     </>
   );

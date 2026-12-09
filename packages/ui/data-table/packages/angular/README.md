@@ -1,6 +1,6 @@
 # @rozie-ui/data-table-angular
 
-Idiomatic **angular** `DataTable` — a headless, fully-accessible (WAI-ARIA) data table (sorting, global + per-column filtering, pagination, row selection, column visibility / resize / pinning (plus a programmatic `columnOrder` slice, no drag affordance), sticky header) compiled from one [Rozie](https://github.com/One-Learning-Community/rozie.js) source. The state engine is `@tanstack/table-core` — the SAME framework-agnostic core behind TanStack Table, wired to this framework's reactivity with NO per-framework adapter. The table's primary surfaces are themed through 18 `--rozie-data-table-*` custom properties, so it re-skins to any design system. This package is generated; do not edit `src/` by hand.
+Idiomatic **angular** `DataTable` — a headless, fully-accessible (WAI-ARIA) data table (sorting, global + per-column filtering, pagination, row selection, column visibility / resize / pinning (plus a programmatic `columnOrder` slice, no drag affordance), sticky header) compiled from one [Rozie](https://github.com/One-Learning-Community/rozie.js) source. The state engine is `@tanstack/table-core` — the SAME framework-agnostic core behind TanStack Table, wired to this framework's reactivity with NO per-framework adapter. The table's primary surfaces are themed through 20 `--rozie-data-table-*` custom properties, so it re-skins to any design system. This package is generated; do not edit `src/` by hand.
 
 ## Install
 
@@ -155,8 +155,8 @@ import { DataTable, Column } from '@rozie-ui/data-table-angular';
 })
 export class DemoComponent {
   rows = [
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ];
   statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -169,7 +169,7 @@ export class DemoComponent {
 }
 ```
 
-### Expandable rows (`#detail` slot + nested sub-rows)
+### Expandable rows: nested sub-rows (`getSubRows`)
 
 ```ts
 import { Component } from '@angular/core';
@@ -184,11 +184,6 @@ import { DataTable, Column } from '@rozie-ui/data-table-angular';
     <rozie-data-table [data]="rows" [expandable]="true" [(expanded)]="expanded" [getSubRows]="getSubRows">
       <rozie-column field="name" header="Name" />
       <rozie-column field="headcount" header="Headcount" />
-
-      <!-- The #detail scoped slot is an ng-template receiving { row }. -->
-      <ng-template #detail let-row="row">
-        <aside class="detail">More about {{ row.name }}</aside>
-      </ng-template>
     </rozie-data-table>
   `,
 })
@@ -200,8 +195,40 @@ export class DemoComponent {
     ] },
     { id: 2, name: 'Sales', headcount: 8 },
   ];
-  expanded: Record<string, boolean> = {};
+  expanded: Record<string, boolean> | true = {};
   getSubRows = (row: { children?: unknown[] }) => row.children;
+}
+```
+
+### Expandable rows: a detail panel (`#detail`)
+
+```ts
+import { Component } from '@angular/core';
+import { DataTable, Column } from '@rozie-ui/data-table-angular';
+
+@Component({
+  selector: 'app-demo',
+  standalone: true,
+  imports: [DataTable, Column],
+  template: `
+    <!-- The #detail scoped slot is an ng-template receiving { row }; it renders under each open
+         row (no sub-rows: a row with children would expand into its children instead). -->
+    <rozie-data-table [data]="rows" [expandable]="true">
+      <rozie-column field="name" header="Name" />
+      <rozie-column field="email" header="Email" />
+
+      <ng-template #detail let-row="row">
+        <aside class="detail">More about {{ row.name }}</aside>
+      </ng-template>
+    </rozie-data-table>
+  `,
+})
+export class DemoComponent {
+  rows = [
+    { id: 1, name: 'Ada Lovelace',   email: 'ada@analytical.engine',  status: 'active' },
+    { id: 2, name: 'Alan Turing',    email: 'alan@bletchley.park',    status: 'active' },
+    { id: 3, name: 'Grace Hopper',   email: 'grace@navy.mil',         status: 'away'   },
+  ];
 }
 ```
 
@@ -319,7 +346,7 @@ import {
       <rozie-column field="qty" header="Qty" [editable]="true" editor="custom" />
       <rozie-column field="status" header="Status" [editable]="true" editor="custom" />
       <rozie-column field="active" header="Active" [editable]="true" editor="custom" />
-      <rozie-column field="score" header="Score" [editable]="true" editor="custom" />
+      <rozie-column field="due" header="Due" [editable]="true" editor="custom" />
 
       <ng-template #editor let-columnId="columnId" let-columnLabel="columnLabel" let-column="column" let-row="row" let-value="value" let-commit="commit" let-cancel="cancel" let-autofocus="autofocus">
         @switch (columnId) {
@@ -335,7 +362,7 @@ import {
           @case ('active') {
             <rozie-editor-checkbox [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" />
           }
-          @case ('score') {
+          @case ('due') {
             <rozie-editor-date [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" />
           }
         }
@@ -345,8 +372,8 @@ import {
 })
 export class DemoComponent {
   rows = [
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ];
   statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -453,7 +480,7 @@ export class DemoComponent {
     { id: 4, region: 'South', category: 'Hardware', units: 7, score: 60 },
   ];
   grouping: string[] = [];
-  expanded: Record<string, boolean> = {};
+  expanded: Record<string, boolean> | true = {};
 }
 ```
 
@@ -506,7 +533,7 @@ export class DemoComponent {
 
 ## Theming
 
-The table's primary surfaces are themed through 18 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope. Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
+The table's primary surfaces are themed through 20 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope. Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
 
 ```ts
 import '@rozie-ui/data-table-angular/themes/base.css';

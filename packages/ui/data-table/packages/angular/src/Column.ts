@@ -1,4 +1,4 @@
-import { Component, DestroyRef, NgZone, ViewEncapsulation, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, ViewEncapsulation, effect, inject, input, untracked, viewChild } from '@angular/core';
 import { rozieToken } from '@rozie/runtime-angular';
 
 // The public column types, shared with DataTable (which re-exports them). Imported, not
@@ -11,7 +11,7 @@ import type { DataTableColumnPinInput, DataTableEditorType, DataTableColumnAlign
   template: `
 
 
-    <div class="rozie-data-table-column" style="display:none"></div>
+    <div #anchor class="rozie-data-table-column" style="display:none"></div>
 
   `,
   styles: [`
@@ -106,6 +106,7 @@ export class Column {
    * Synchronous per-column validator `(value, row) => true | string`. A string return is the error message (the editor stays open and the aria-live region announces it). Null → no validation. The parent wraps it defensively against a thrown/non-bool/non-string return.
    */
   validate: import('@angular/core').InputSignal<DataTableValidate | null> = input<DataTableValidate | null>(null);
+  anchor = viewChild<ElementRef<HTMLDivElement>>('anchor');
   registry = inject(rozieToken('data-table:columns'));
   private __rozieDestroyRef = inject(DestroyRef);
   private __rozieWatchInitial_0 = true;
@@ -115,21 +116,40 @@ export class Column {
     effect(() => { const __watchVal = (() => [this.id(), this.field(), this.header(), this.sortable(), this.filterable(), this.pinned(), this.width(), this.align(), this.minWidth(), this.maxWidth(), this.disableResize(), this.disableHiding(), this.disablePinning(), this.disableGrouping(), this.aggregationFn(), this.filterFn(), this.sortingFn(), this.editable(), this.editor(), this.editorOptions(), this.validate()])(); untracked(() => { if (this.__rozieWatchInitial_0) { this.__rozieWatchInitial_0 = false; return; } this.__rozieNgZone.runOutsideAngular(() => (() => {
       this.latestFilterFn = this.filterFn();
       this.latestSortingFn = this.sortingFn();
-      if (this.reg) this.reg.registerColumn(this.colId(), this.buildSpec());
+      this.latestValidate = this.validate();
+      this.latestAggregationFn = this.aggregationFn();
+      if (this.reg) {
+        const nextId = this.colId();
+        // A changed id leaves the old registration behind: drop it before registering the new one.
+        if (this.lastId != null && this.lastId !== nextId) this.reg.unregisterColumn(this.lastId);
+        this.lastId = nextId;
+        this.reg.registerColumn(nextId, this.buildSpec(), this.anchorEl);
+      }
     })()); }); });
   }
 
   ngAfterViewInit() {
     this.__rozieNgZone.runOutsideAngular(() => {
+      this.anchorEl = this.anchor()?.nativeElement;
+      // register this column's spec. On Lit the injected registry may still be undefined
+      // here (REQ-30 async context); the $onUpdate below performs the registration once
+      // the value arrives.
       // register this column's spec. On Lit the injected registry may still be undefined
       // here (REQ-30 async context); the $onUpdate below performs the registration once
       // the value arrives.
       if (this.reg && !this.registered) {
         this.registered = true;
-        this.reg.registerColumn(this.colId(), this.buildSpec());
+        this.lastId = this.colId();
+        this.reg.registerColumn(this.lastId, this.buildSpec(), this.anchorEl);
       }
       this.__rozieDestroyRef.onDestroy(() => {
-        if (this.reg) this.reg.unregisterColumn(this.colId());
+        if (this.reg && this.lastId != null) this.reg.unregisterColumn(this.lastId);
+        // The cleanup also runs when React replays effects with the SAME refs (StrictMode in dev,
+        // <Activity> in production) and when a Lit element is detached and re-appended: the latch
+        // must drop with the registration or the replayed mount skips registerColumn and the
+        // column never comes back.
+        this.registered = false;
+        this.lastId = null;
       });
     });
   }
@@ -141,7 +161,8 @@ export class Column {
       if (live == null) return;
       this.reg = live;
       this.registered = true;
-      this.reg.registerColumn(this.colId(), this.buildSpec());
+      this.lastId = this.colId();
+      this.reg.registerColumn(this.lastId, this.buildSpec(), this.anchorEl);
     })();
   }
 
@@ -156,6 +177,17 @@ export class Column {
   // idempotency flag so a reactive late-context registration (Lit async first paint,
   // REQ-30) and the $onMount registration never double-register the column.
   registered = false;
+  // The id this column is CURRENTLY registered under (null while unregistered). A runtime
+  // change of `id`/`field` re-registers under the new id; the previous id must be unregistered
+  // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
+  // colId() has already moved on by then.
+  lastId: any = null;
+  // X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+  // every registration. The parent orders <Column> children by where these sit in the document,
+  // not by when they registered: registration order is mount order, which is not template order
+  // for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+  // an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
+  anchorEl: any = null;
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
   // (a function compares by source, but table-core would hold a stale closure). The spec holds
@@ -171,6 +203,14 @@ export class Column {
     resolveFilterValue: (value: any) => typeof this.latestFilterFn === 'function' && typeof this.latestFilterFn.resolveFilterValue === 'function' ? this.latestFilterFn.resolveFilterValue(value) : value
   });
   sortingTrampoline = (...args: any[]) => typeof this.latestSortingFn === 'function' ? this.latestSortingFn(...args) : 0;
+  // S-6: `validate` and a custom `aggregationFn` get the same trampoline. A validator that closes
+  // over consumer state (a `max` held in data) is re-created when that state changes; the registry
+  // compares functions by source, sees no change and kept the FIRST closure, so a raised limit was
+  // never seen. The trampoline always calls the latest function.
+  latestValidate: any = null;
+  latestAggregationFn: any = null;
+  validateTrampoline = (...args: any[]) => typeof this.latestValidate === 'function' ? this.latestValidate(...args) : true;
+  aggregationTrampoline = (...args: any[]) => typeof this.latestAggregationFn === 'function' ? this.latestAggregationFn(...args) : undefined;
   // the column SPEC builder — shared by the $onMount register and the late-context
   // $onUpdate below. Carries METADATA ONLY (no cell/header render callbacks — D-A moved
   // per-cell rendering to the parent's #cell/#header scoped slot, dispatched by columnId).
@@ -178,10 +218,14 @@ export class Column {
   buildSpec = () => {
     const __filterFn = this.filterFn();
     const __sortingFn = this.sortingFn();
+    const __validate = this.validate();
+    const __aggregationFn = this.aggregationFn();
     const __field = this.field();
     // Seed the trampolines' targets at first registration (Lit props may not exist earlier).
     this.latestFilterFn = __filterFn;
     this.latestSortingFn = __sortingFn;
+    this.latestValidate = __validate;
+    this.latestAggregationFn = __aggregationFn;
     return {
       id: this.colId(),
       field: __field !== '' ? __field : this.colId(),
@@ -202,7 +246,7 @@ export class Column {
       // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
       // custom fn) and filters groupableColumns by `disableGrouping`.
       disableGrouping: this.disableGrouping(),
-      aggregationFn: this.aggregationFn(),
+      aggregationFn: typeof __aggregationFn === 'function' ? this.aggregationTrampoline : __aggregationFn,
       filterFn: typeof __filterFn === 'function' ? this.filterTrampoline : __filterFn,
       sortingFn: typeof __sortingFn === 'function' ? this.sortingTrampoline : __sortingFn,
       // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
@@ -211,12 +255,13 @@ export class Column {
       // parent folds these into its column signature (ruleSignature) and re-runs the stages.
       filterFnSource: typeof __filterFn === 'function' ? String(__filterFn) : '',
       sortingFnSource: typeof __sortingFn === 'function' ? String(__sortingFn) : '',
+      aggregationFnSource: typeof __aggregationFn === 'function' ? String(__aggregationFn) : '',
       // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
       // registry (the existing per-column metadata path; NO parallel registry).
       editable: this.editable(),
       editor: this.editor(),
       editorOptions: this.editorOptions(),
-      validate: this.validate()
+      validate: typeof __validate === 'function' ? this.validateTrampoline : __validate
     };
   };
 }

@@ -34,9 +34,7 @@ export default class ControllableModeFlip extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<button class="bump" ${rozieSpread(this.$attrs)} @click=${this.bump} ${rozieListeners(this.$listeners)} data-rozie-s-bfc3e9cf>${this.value}</button>
-`;
+    return html`<button class="bump" ${rozieSpread(this.$attrs)} @click=${this.bump} ${rozieListeners(this.$listeners)} data-rozie-s-bfc3e9cf>${this.value}</button>`;
   }
 
   // 06.4 walkthrough bug: createLitControllableProperty treated the INITIAL

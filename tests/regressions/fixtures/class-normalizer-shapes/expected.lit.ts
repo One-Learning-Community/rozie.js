@@ -30,17 +30,7 @@ export default class ClassNormShapes extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-  <div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-8915b51f>
-    <span class="static-a static-b ${('lit-a lit-b')}" data-rozie-s-8915b51f>string literal</span>
-    <span class="${(this.variant)}" data-rozie-s-8915b51f>string-typed prop</span>
-    <span class="${(rozieClass(['arr-a', this.variant]))}" data-rozie-s-8915b51f>array literal</span>
-    <span class="${Object.entries({ active: this._cond.value }).filter(([, v]) => v).map(([k]) => k).join(' ')}" data-rozie-s-8915b51f>object literal</span>
-    <span class="${(rozieClass(this.arr))}" data-rozie-s-8915b51f>array via prop</span>
-    <span class="${(rozieClass(this.flags))}" data-rozie-s-8915b51f>object via prop</span>
-    <span class="base ${(rozieClass(this.arr))}" data-rozie-s-8915b51f>static + dynamic merge</span>
-  </div>
-`;
+    return html`<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-8915b51f><span class="static-a static-b ${('lit-a lit-b')}" data-rozie-s-8915b51f>string literal</span><span class="${(this.variant)}" data-rozie-s-8915b51f>string-typed prop</span><span class="${(rozieClass(['arr-a', this.variant]))}" data-rozie-s-8915b51f>array literal</span><span class="${Object.entries({ active: this._cond.value }).filter(([, v]) => v).map(([k]) => k).join(' ')}" data-rozie-s-8915b51f>object literal</span><span class="${(rozieClass(this.arr))}" data-rozie-s-8915b51f>array via prop</span><span class="${(rozieClass(this.flags))}" data-rozie-s-8915b51f>object via prop</span><span class="base ${(rozieClass(this.arr))}" data-rozie-s-8915b51f>static + dynamic merge</span></div>`;
   }
 
   /**

@@ -2,7 +2,8 @@
 
 <div class="panel" :data-handle="'.panel'" :data-grip="gripSelector" v-bind="$attrs">
   <span class="grip" aria-hidden="true">⋮⋮</span>
-  <span v-if="ready">ready</span></div>
+  <span v-if="ready">ready</span>
+</div>
 
 </template>
 

@@ -103,21 +103,37 @@ export default function Column(_props: ColumnProps): JSX.Element {
   createEffect(on(() => (() => [local.id, local.field, local.header, local.sortable, local.filterable, local.pinned, local.width, local.align, local.minWidth, local.maxWidth, local.disableResize, local.disableHiding, local.disablePinning, local.disableGrouping, local.aggregationFn, local.filterFn, local.sortingFn, local.editable, local.editor, local.editorOptions, local.validate])(), (v) => untrack(() => (() => {
     latestFilterFn = local.filterFn;
     latestSortingFn = local.sortingFn;
-    if (reg) reg.registerColumn(colId(), buildSpec());
+    latestValidate = local.validate;
+    latestAggregationFn = local.aggregationFn;
+    if (reg) {
+      const nextId = colId();
+      // A changed id leaves the old registration behind: drop it before registering the new one.
+      if (lastId != null && lastId !== nextId) reg.unregisterColumn(lastId);
+      lastId = nextId;
+      reg.registerColumn(nextId, buildSpec(), anchorEl);
+    }
   })()), { defer: true }));
   onMount(() => {
     const _cleanup = (() => {
+    anchorEl = anchorRef;
     // register this column's spec. On Lit the injected registry may still be undefined
     // here (REQ-30 async context); the $onUpdate below performs the registration once
     // the value arrives.
     if (reg && !registered) {
       registered = true;
-      reg.registerColumn(colId(), buildSpec());
+      lastId = colId();
+      reg.registerColumn(lastId, buildSpec(), anchorEl);
     }
   })() as unknown;
     if (_cleanup) onCleanup(_cleanup as () => void);
     onCleanup(() => {
-    if (reg) reg.unregisterColumn(colId());
+    if (reg && lastId != null) reg.unregisterColumn(lastId);
+    // The cleanup also runs when React replays effects with the SAME refs (StrictMode in dev,
+    // <Activity> in production) and when a Lit element is detached and re-appended: the latch
+    // must drop with the registration or the replayed mount skips registerColumn and the
+    // column never comes back.
+    registered = false;
+    lastId = null;
   });
   });
   createEffect(() => {
@@ -126,8 +142,10 @@ export default function Column(_props: ColumnProps): JSX.Element {
     if (live == null) return;
     reg = live;
     registered = true;
-    reg.registerColumn(colId(), buildSpec());
+    lastId = colId();
+    reg.registerColumn(lastId, buildSpec(), anchorEl);
   });
+  let anchorRef: HTMLElement | null = null;
 
   // $inject is typed `unknown` (Phase 36 D-4: no rich type synthesis yet), which the
   // STRICT BUNDLED-LEAF tsc rejects on `.registerColumn(...)` (TS2339). The .rozie-native
@@ -142,6 +160,19 @@ export default function Column(_props: ColumnProps): JSX.Element {
   // idempotency flag so a reactive late-context registration (Lit async first paint,
   // REQ-30) and the $onMount registration never double-register the column.
   let registered = false;
+
+  // The id this column is CURRENTLY registered under (null while unregistered). A runtime
+  // change of `id`/`field` re-registers under the new id; the previous id must be unregistered
+  // first or the registry keeps a ghost column. Also what the unmount cleanup unregisters:
+  // colId() has already moved on by then.
+  let lastId: any = null;
+
+  // X-1: this column's own (hidden) element, captured in $onMount and handed to the registry with
+  // every registration. The parent orders <Column> children by where these sit in the document,
+  // not by when they registered: registration order is mount order, which is not template order
+  // for a column under r-if that turns on later (all targets) or, on Angular, for any column inside
+  // an @if block at first paint (its ngAfterViewInit runs before an earlier unconditional sibling's).
+  let anchorEl: any = null;
 
   // Stable trampolines for custom filterFn/sortingFn. An inline arrow is a new identity every
   // consumer render; registering it directly would defeat the registerColumn equivalence guard
@@ -160,6 +191,18 @@ export default function Column(_props: ColumnProps): JSX.Element {
   function sortingTrampoline(...args: any[]) {
     return typeof latestSortingFn === 'function' ? latestSortingFn(...args) : 0;
   }
+  // S-6: `validate` and a custom `aggregationFn` get the same trampoline. A validator that closes
+  // over consumer state (a `max` held in data) is re-created when that state changes; the registry
+  // compares functions by source, sees no change and kept the FIRST closure, so a raised limit was
+  // never seen. The trampoline always calls the latest function.
+  let latestValidate: any = null;
+  let latestAggregationFn: any = null;
+  function validateTrampoline(...args: any[]) {
+    return typeof latestValidate === 'function' ? latestValidate(...args) : true;
+  }
+  function aggregationTrampoline(...args: any[]) {
+    return typeof latestAggregationFn === 'function' ? latestAggregationFn(...args) : undefined;
+  }
 
   // the column SPEC builder — shared by the $onMount register and the late-context
   // $onUpdate below. Carries METADATA ONLY (no cell/header render callbacks — D-A moved
@@ -171,6 +214,8 @@ export default function Column(_props: ColumnProps): JSX.Element {
     // Seed the trampolines' targets at first registration (Lit props may not exist earlier).
     latestFilterFn = local.filterFn;
     latestSortingFn = local.sortingFn;
+    latestValidate = local.validate;
+    latestAggregationFn = local.aggregationFn;
     return {
       id: colId(),
       field: local.field !== '' ? local.field : colId(),
@@ -191,7 +236,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
       // registry; the parent resolves aggregationFn onto the ColumnDef (defensive-wrapping a
       // custom fn) and filters groupableColumns by `disableGrouping`.
       disableGrouping: local.disableGrouping,
-      aggregationFn: local.aggregationFn,
+      aggregationFn: typeof local.aggregationFn === 'function' ? aggregationTrampoline : local.aggregationFn,
       filterFn: typeof local.filterFn === 'function' ? filterTrampoline : local.filterFn,
       sortingFn: typeof local.sortingFn === 'function' ? sortingTrampoline : local.sortingFn,
       // The source text of a custom filterFn/sortingFn. The trampolines above are the same function
@@ -200,19 +245,20 @@ export default function Column(_props: ColumnProps): JSX.Element {
       // parent folds these into its column signature (ruleSignature) and re-runs the stages.
       filterFnSource: typeof local.filterFn === 'function' ? String(local.filterFn) : '',
       sortingFnSource: typeof local.sortingFn === 'function' ? String(local.sortingFn) : '',
+      aggregationFnSource: typeof local.aggregationFn === 'function' ? String(local.aggregationFn) : '',
       // Editable-cell config (Phase 51) — carried into ColumnDef.meta via the parent
       // registry (the existing per-column metadata path; NO parallel registry).
       editable: local.editable,
       editor: local.editor,
       editorOptions: local.editorOptions,
-      validate: local.validate
+      validate: typeof local.validate === 'function' ? validateTrampoline : local.validate
     };
   }
 
   return (
     <>
 
-    <div class={"rozie-data-table-column"} style={{ display: "none" }} data-rozie-s-289f2d72="" />
+    <div ref={(el) => { anchorRef = el as HTMLElement; }} class={"rozie-data-table-column"} style={{ display: "none" }} data-rozie-s-289f2d72="" />
     </>
   );
 }

@@ -1975,31 +1975,43 @@ export default function CommandPalette(_props: CommandPaletteProps): JSX.Element
         {<Show when={atDepth()}><div class={"rozie-command-palette-header"} data-rozie-s-768cad96="">
           {(_props.breadcrumbSlot ?? _props.slots?.['breadcrumb'])?.({ get stack() { return breadcrumbStack(); }, get back() { return goBack; } }) ?? <><button type="button" aria-label="Back" data-testid="command-palette-back" class={"rozie-command-palette-back"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { goBack(); }} data-rozie-s-768cad96="">‹</button><nav class={"rozie-command-palette-breadcrumb-trail"} data-testid="command-palette-breadcrumb-trail" aria-label="Breadcrumb" data-rozie-s-768cad96="">
               <For each={breadcrumbStack()}>{(entry, ei) => <span class={"rozie-command-palette-breadcrumb-item"} data-rozie-s-768cad96="">
-                {<Show when={Number(ei()) > 0}><span class={"rozie-command-palette-breadcrumb-separator"} aria-hidden="true" data-rozie-s-768cad96="">›</span></Show>}{<Show when={Number(ei()) < breadcrumbStack().length - 1} fallback={<span class={"rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--current"} data-testid="command-palette-title" data-rozie-s-768cad96="">{rozieDisplay(entry.title)}</span>}><button type="button" aria-label={rozieAttr('Back to ' + entry.title)} data-testid="command-palette-breadcrumb-jump" class={"rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--link"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { jumpToLevel(Number(ei())); }} data-rozie-s-768cad96="">{rozieDisplay(entry.title)}</button></Show>}</span>}</For>
+                {<Show when={Number(ei()) > 0}><span class={"rozie-command-palette-breadcrumb-separator"} aria-hidden="true" data-rozie-s-768cad96="">›</span></Show>}
+                {<Show when={Number(ei()) < breadcrumbStack().length - 1} fallback={<span class={"rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--current"} data-testid="command-palette-title" data-rozie-s-768cad96="">{rozieDisplay(entry.title)}</span>}><button type="button" aria-label={rozieAttr('Back to ' + entry.title)} data-testid="command-palette-breadcrumb-jump" class={"rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--link"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { jumpToLevel(Number(ei())); }} data-rozie-s-768cad96="">{rozieDisplay(entry.title)}</button></Show>}
+              </span>}</For>
             </nav></>}
-        </div></Show>}<div class={"rozie-command-palette-list-region" + " " + rozieClass({ 'rozie-command-palette-list-region--inert': activeSurface() === 'args' })} aria-hidden={!!(activeSurface() === 'args')} data-rozie-s-768cad96="">
+        </div></Show>}
+
+        
+        <div class={"rozie-command-palette-list-region" + " " + rozieClass({ 'rozie-command-palette-list-region--inert': activeSurface() === 'args' })} aria-hidden={!!(activeSurface() === 'args')} data-rozie-s-768cad96="">
         
         <Combobox ref={(el) => { comboboxRef = el as ComboboxHandle; }} inline={true} disableFilter={true} closeOnSelect={false} options={orderedItems()} groups={commandGroups()} groupCap={local.groupCap} virtual={currentVirtual()} maxHeight={currentVirtualMaxHeight()} estimateRowHeight={currentVirtualEstimateRowHeight()} optionValue={commandValue} optionDisabled={commandDisabled} placeholder={currentPlaceholder()} ariaLabel={local.ariaLabel} idBase={local.idBase} value={activeValue()} onValueChange={setActiveValue} onChange={($event) => { onComboboxChange($event); }} onSearch={($event) => { onComboboxSearch($event); }} data-rozie-s-768cad96="" optionSlot={(_rozieSlot) => (<>
             <span class={"rozie-command-palette-option-anchor"} data-cp-index={rozieAttr(cpAnchorIndex(_rozieSlot.option))} data-cp-value={rozieAttr(commandValue(_rozieSlot.option))} data-rozie-s-768cad96="">
             {(_props.optionSlot ?? _props.slots?.['option'])?.({ get option() { return _rozieSlot.option; }, get index() { return _rozieSlot.index; }, get active() { return _rozieSlot.active; }, get selected() { return _rozieSlot.selected; }, get disabled() { return _rozieSlot.disabled; }, get matches() { return itemHighlight(_rozieSlot.option, query()); } }) ?? <div class={"rozie-command-palette-option"} data-rozie-s-768cad96="">
                 {<Show when={(_props.iconSlot ?? _props.slots?.['icon'])}><span class={"rozie-command-palette-option-icon"} data-rozie-s-768cad96="">
                   {(_props.iconSlot ?? _props.slots?.['icon'])?.({ get option() { return _rozieSlot.option; } })}
-                </span></Show>}<span class={"rozie-command-palette-option-main"} data-rozie-s-768cad96="">
+                </span></Show>}
+                <span class={"rozie-command-palette-option-main"} data-rozie-s-768cad96="">
                   <span class={"rozie-command-palette-option-label"} data-rozie-s-768cad96="">
                     <For each={labelSegments(_rozieSlot.option)}>{(segment, si) => <span class={rozieClass({ 'rozie-command-palette-option-label-match': segment.match })} data-rozie-s-768cad96="">{rozieDisplay(segment.text)}</span>}</For>
                   </span>
-                  {<Show when={groupText(_rozieSlot.option) && !grouped()}><span class={"rozie-command-palette-option-group"} data-rozie-s-768cad96="">{rozieDisplay(groupText(_rozieSlot.option))}</span></Show>}</span>
+                  {<Show when={groupText(_rozieSlot.option) && !grouped()}><span class={"rozie-command-palette-option-group"} data-rozie-s-768cad96="">{rozieDisplay(groupText(_rozieSlot.option))}</span></Show>}
+                </span>
                 
-                {<Show when={hotKeyOf(_rozieSlot.option)}><span class={"rozie-command-palette-option-hotkey"} aria-hidden="true" data-rozie-s-768cad96="">{rozieDisplay(formatKeyToken(hotKeyOf(_rozieSlot.option), platformIsApple()))}</span></Show>}{<Show when={(_props.actionsSlot ?? _props.slots?.['actions']) || actionsList(_rozieSlot.option).length > 0}><span data-testid="command-palette-actions-affordance" class={"rozie-command-palette-option-actions"} onMouseDown={($event: MouseEvent & { currentTarget: HTMLSpanElement; target: Element }) => { $event.stopPropagation(); openActionMenu(_rozieSlot.option); }} data-rozie-s-768cad96="">
+                {<Show when={hotKeyOf(_rozieSlot.option)}><span class={"rozie-command-palette-option-hotkey"} aria-hidden="true" data-rozie-s-768cad96="">{rozieDisplay(formatKeyToken(hotKeyOf(_rozieSlot.option), platformIsApple()))}</span></Show>}
+                
+                {<Show when={(_props.actionsSlot ?? _props.slots?.['actions']) || actionsList(_rozieSlot.option).length > 0}><span data-testid="command-palette-actions-affordance" class={"rozie-command-palette-option-actions"} onMouseDown={($event: MouseEvent & { currentTarget: HTMLSpanElement; target: Element }) => { $event.stopPropagation(); openActionMenu(_rozieSlot.option); }} data-rozie-s-768cad96="">
                   {(_props.actionsSlot ?? _props.slots?.['actions'])?.({ get option() { return _rozieSlot.option; }, get actions() { return actionsList(_rozieSlot.option); } }) ?? <Show when={actionsList(_rozieSlot.option).length > 0}><span class={"rozie-command-palette-option-actions-hint"} aria-hidden="true" data-rozie-s-768cad96="">{rozieDisplay(actionKeyHint())}</span></Show>}
-                </span></Show>}{<Show when={(_props.trailingSlot ?? _props.slots?.['trailing'])}><span class={"rozie-command-palette-option-trailing"} data-rozie-s-768cad96="">
+                </span></Show>}
+                {<Show when={(_props.trailingSlot ?? _props.slots?.['trailing'])}><span class={"rozie-command-palette-option-trailing"} data-rozie-s-768cad96="">
                   {(_props.trailingSlot ?? _props.slots?.['trailing'])?.({ get option() { return _rozieSlot.option; } })}
-                </span></Show>}</div>}
+                </span></Show>}
+              </div>}
             </span>
           </>)} groupHeadingSlot={(_rozieSlot) => (<>
             {(_props.groupHeadingSlot ?? _props.slots?.['groupHeading'])?.({ get group() { return _rozieSlot.group; } }) ?? rozieDisplay(groupLabel(_rozieSlot.group))}
           </>)} emptySlot={(_rozieSlot) => (<>
-            {<Show when={currentStatus() === 'ready'}>{(_props.emptySlot ?? _props.slots?.['empty'])?.({ get query() { return _rozieSlot.query; } }) ?? local.emptyText}</Show>}</>)} />
+            {<Show when={currentStatus() === 'ready'}>{(_props.emptySlot ?? _props.slots?.['empty'])?.({ get query() { return _rozieSlot.query; } }) ?? local.emptyText}</Show>}
+          </>)} />
         </div>
 
         
@@ -2008,20 +2020,28 @@ export default function CommandPalette(_props: CommandPaletteProps): JSX.Element
           <Key each={(argsState() ? argsState().argList : []) as readonly any[]} by={(arg) => arg.id}>{(arg, argIdx) => <span class={"rozie-command-palette-args-field"} data-rozie-s-768cad96="">
             {(_props.argsFieldSlot ?? _props.slots?.['argsField'])?.({ get item() { return argsState() ? argsState().item : null; }, get arg() { return arg(); }, get value() { return argsState() ? argsState().values[arg().id] : ''; }, get setValue() { return setArgValueFor(arg().id); } }) ?? <input type="text" data-testid="command-palette-args-input" aria-label={rozieAttr(arg().placeholder || arg().id)} class={"rozie-command-palette-args-input"} value={argsState() ? argsState().values[arg().id] : ''} placeholder={rozieAttr(arg().placeholder || arg().id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onArgFieldInput(arg().id, $event); }} data-rozie-s-768cad96="" />}
           </span>}</Key>
-        </div></Show>}{<Show when={currentStatus() === 'loading'} fallback={<Show when={currentStatus() === 'error'}><div class={"rozie-command-palette-error"} data-rozie-s-768cad96="">
+        </div></Show>}
+
+        
+        {<Show when={currentStatus() === 'loading'} fallback={<Show when={currentStatus() === 'error'}><div class={"rozie-command-palette-error"} data-rozie-s-768cad96="">
           {(_props.errorSlot ?? _props.slots?.['error'])?.({ get query() { return query(); }, get error() { return currentError(); }, get retry() { return retryCurrentLevel; } })}
         </div></Show>}><div class={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
           {(_props.loadingSlot ?? _props.slots?.['loading'])?.({ get query() { return query(); } }) ?? "Loading…"}
-        </div></Show>}{<Show when={(_props.footerSlot ?? _props.slots?.['footer'])}><div class={"rozie-command-palette-footer"} data-rozie-s-768cad96="">
+        </div></Show>}
+
+        
+        {<Show when={(_props.footerSlot ?? _props.slots?.['footer'])}><div class={"rozie-command-palette-footer"} data-rozie-s-768cad96="">
           {(_props.footerSlot ?? _props.slots?.['footer']?.({}))}
-        </div></Show>}</div>
+        </div></Show>}
+      </div>
 
       
       {<Show when={atActions()}><div data-command-palette-menu="" data-testid="command-palette-actions-menu" role="menu" aria-label={rozieAttr(actionAnchor() ? labelText(actionAnchor().item) : null)} class={"rozie-command-palette-actions-menu"} style={parseInlineStyle('top:' + actionMenuTop() + 'px')} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLDivElement; target: Element }) => { onActionMenuKeydown($event); }} data-rozie-s-768cad96="">
         <Key each={(actionAnchor() ? actionAnchor().actions : []) as readonly any[]} by={(action) => action.id}>{(action, ai) => <div role="menuitem" data-testid="command-palette-action-item" aria-disabled={!!action().disabled} class={"rozie-command-palette-actions-menu-item" + " " + rozieClass({ 'rozie-command-palette-actions-menu-item--active': ai() === actionIndex(), 'rozie-command-palette-actions-menu-item--disabled': !!action().disabled })} tabIndex={-1} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { setActionIndex(Number(ai())); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { $event.preventDefault(); selectAction(action()); }} data-rozie-s-768cad96="">
           {(_props.actionItemSlot ?? _props.slots?.['actionItem'])?.({ get action() { return action(); }, get item() { return actionAnchor() ? actionAnchor().item : null; }, get active() { return ai() === actionIndex(); }, get disabled() { return !!action().disabled; } }) ?? <>{<Show when={actionIcon(action())}><span class={"rozie-command-palette-actions-menu-item-icon"} data-rozie-s-768cad96="">{rozieDisplay(actionIcon(action()))}</span></Show>}<span class={"rozie-command-palette-actions-menu-item-label"} data-rozie-s-768cad96="">{rozieDisplay(actionLabel(action()))}</span>{<Show when={actionShortcut(action())}><span class={"rozie-command-palette-actions-menu-item-shortcut"} data-rozie-s-768cad96="">{rozieDisplay(actionShortcut(action()))}</span></Show>}</>}
         </div>}</Key>
-      </div></Show>}</div>
+      </div></Show>}
+    </div>
     </div>}><Portal mount={(typeof document === 'undefined' ? null : (resolveAppendTo(local.appendTo)))}><div class={"rozie-command-palette"} onClick={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { onBackdropClick($event); }} data-rozie-s-768cad96="">
       
       <div data-testid="command-palette-frame" ref={(el) => { frameRef = el as HTMLElement; }} tabIndex={-1} class={"rozie-command-palette-frame"} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLDivElement; target: Element }) => { onPanelKeydown($event); }} data-rozie-s-768cad96="">
@@ -2030,31 +2050,43 @@ export default function CommandPalette(_props: CommandPaletteProps): JSX.Element
         {<Show when={atDepth()}><div class={"rozie-command-palette-header"} data-rozie-s-768cad96="">
           {(_props.breadcrumbSlot ?? _props.slots?.['breadcrumb'])?.({ get stack() { return breadcrumbStack(); }, get back() { return goBack; } }) ?? <><button type="button" aria-label="Back" data-testid="command-palette-back" class={"rozie-command-palette-back"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { goBack(); }} data-rozie-s-768cad96="">‹</button><nav class={"rozie-command-palette-breadcrumb-trail"} data-testid="command-palette-breadcrumb-trail" aria-label="Breadcrumb" data-rozie-s-768cad96="">
               <For each={breadcrumbStack()}>{(entry, ei) => <span class={"rozie-command-palette-breadcrumb-item"} data-rozie-s-768cad96="">
-                {<Show when={Number(ei()) > 0}><span class={"rozie-command-palette-breadcrumb-separator"} aria-hidden="true" data-rozie-s-768cad96="">›</span></Show>}{<Show when={Number(ei()) < breadcrumbStack().length - 1} fallback={<span class={"rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--current"} data-testid="command-palette-title" data-rozie-s-768cad96="">{rozieDisplay(entry.title)}</span>}><button type="button" aria-label={rozieAttr('Back to ' + entry.title)} data-testid="command-palette-breadcrumb-jump" class={"rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--link"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { jumpToLevel(Number(ei())); }} data-rozie-s-768cad96="">{rozieDisplay(entry.title)}</button></Show>}</span>}</For>
+                {<Show when={Number(ei()) > 0}><span class={"rozie-command-palette-breadcrumb-separator"} aria-hidden="true" data-rozie-s-768cad96="">›</span></Show>}
+                {<Show when={Number(ei()) < breadcrumbStack().length - 1} fallback={<span class={"rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--current"} data-testid="command-palette-title" data-rozie-s-768cad96="">{rozieDisplay(entry.title)}</span>}><button type="button" aria-label={rozieAttr('Back to ' + entry.title)} data-testid="command-palette-breadcrumb-jump" class={"rozie-command-palette-breadcrumb-segment rozie-command-palette-breadcrumb-segment--link"} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { jumpToLevel(Number(ei())); }} data-rozie-s-768cad96="">{rozieDisplay(entry.title)}</button></Show>}
+              </span>}</For>
             </nav></>}
-        </div></Show>}<div class={"rozie-command-palette-list-region" + " " + rozieClass({ 'rozie-command-palette-list-region--inert': activeSurface() === 'args' })} aria-hidden={!!(activeSurface() === 'args')} data-rozie-s-768cad96="">
+        </div></Show>}
+
+        
+        <div class={"rozie-command-palette-list-region" + " " + rozieClass({ 'rozie-command-palette-list-region--inert': activeSurface() === 'args' })} aria-hidden={!!(activeSurface() === 'args')} data-rozie-s-768cad96="">
         
         <Combobox ref={(el) => { comboboxRef = el as ComboboxHandle; }} inline={true} disableFilter={true} closeOnSelect={false} options={orderedItems()} groups={commandGroups()} groupCap={local.groupCap} virtual={currentVirtual()} maxHeight={currentVirtualMaxHeight()} estimateRowHeight={currentVirtualEstimateRowHeight()} optionValue={commandValue} optionDisabled={commandDisabled} placeholder={currentPlaceholder()} ariaLabel={local.ariaLabel} idBase={local.idBase} value={activeValue()} onValueChange={setActiveValue} onChange={($event) => { onComboboxChange($event); }} onSearch={($event) => { onComboboxSearch($event); }} data-rozie-s-768cad96="" optionSlot={(_rozieSlot) => (<>
             <span class={"rozie-command-palette-option-anchor"} data-cp-index={rozieAttr(cpAnchorIndex(_rozieSlot.option))} data-cp-value={rozieAttr(commandValue(_rozieSlot.option))} data-rozie-s-768cad96="">
             {(_props.optionSlot ?? _props.slots?.['option'])?.({ get option() { return _rozieSlot.option; }, get index() { return _rozieSlot.index; }, get active() { return _rozieSlot.active; }, get selected() { return _rozieSlot.selected; }, get disabled() { return _rozieSlot.disabled; }, get matches() { return itemHighlight(_rozieSlot.option, query()); } }) ?? <div class={"rozie-command-palette-option"} data-rozie-s-768cad96="">
                 {<Show when={(_props.iconSlot ?? _props.slots?.['icon'])}><span class={"rozie-command-palette-option-icon"} data-rozie-s-768cad96="">
                   {(_props.iconSlot ?? _props.slots?.['icon'])?.({ get option() { return _rozieSlot.option; } })}
-                </span></Show>}<span class={"rozie-command-palette-option-main"} data-rozie-s-768cad96="">
+                </span></Show>}
+                <span class={"rozie-command-palette-option-main"} data-rozie-s-768cad96="">
                   <span class={"rozie-command-palette-option-label"} data-rozie-s-768cad96="">
                     <For each={labelSegments(_rozieSlot.option)}>{(segment, si) => <span class={rozieClass({ 'rozie-command-palette-option-label-match': segment.match })} data-rozie-s-768cad96="">{rozieDisplay(segment.text)}</span>}</For>
                   </span>
-                  {<Show when={groupText(_rozieSlot.option) && !grouped()}><span class={"rozie-command-palette-option-group"} data-rozie-s-768cad96="">{rozieDisplay(groupText(_rozieSlot.option))}</span></Show>}</span>
+                  {<Show when={groupText(_rozieSlot.option) && !grouped()}><span class={"rozie-command-palette-option-group"} data-rozie-s-768cad96="">{rozieDisplay(groupText(_rozieSlot.option))}</span></Show>}
+                </span>
                 
-                {<Show when={hotKeyOf(_rozieSlot.option)}><span class={"rozie-command-palette-option-hotkey"} aria-hidden="true" data-rozie-s-768cad96="">{rozieDisplay(formatKeyToken(hotKeyOf(_rozieSlot.option), platformIsApple()))}</span></Show>}{<Show when={(_props.actionsSlot ?? _props.slots?.['actions']) || actionsList(_rozieSlot.option).length > 0}><span data-testid="command-palette-actions-affordance" class={"rozie-command-palette-option-actions"} onMouseDown={($event: MouseEvent & { currentTarget: HTMLSpanElement; target: Element }) => { $event.stopPropagation(); openActionMenu(_rozieSlot.option); }} data-rozie-s-768cad96="">
+                {<Show when={hotKeyOf(_rozieSlot.option)}><span class={"rozie-command-palette-option-hotkey"} aria-hidden="true" data-rozie-s-768cad96="">{rozieDisplay(formatKeyToken(hotKeyOf(_rozieSlot.option), platformIsApple()))}</span></Show>}
+                
+                {<Show when={(_props.actionsSlot ?? _props.slots?.['actions']) || actionsList(_rozieSlot.option).length > 0}><span data-testid="command-palette-actions-affordance" class={"rozie-command-palette-option-actions"} onMouseDown={($event: MouseEvent & { currentTarget: HTMLSpanElement; target: Element }) => { $event.stopPropagation(); openActionMenu(_rozieSlot.option); }} data-rozie-s-768cad96="">
                   {(_props.actionsSlot ?? _props.slots?.['actions'])?.({ get option() { return _rozieSlot.option; }, get actions() { return actionsList(_rozieSlot.option); } }) ?? <Show when={actionsList(_rozieSlot.option).length > 0}><span class={"rozie-command-palette-option-actions-hint"} aria-hidden="true" data-rozie-s-768cad96="">{rozieDisplay(actionKeyHint())}</span></Show>}
-                </span></Show>}{<Show when={(_props.trailingSlot ?? _props.slots?.['trailing'])}><span class={"rozie-command-palette-option-trailing"} data-rozie-s-768cad96="">
+                </span></Show>}
+                {<Show when={(_props.trailingSlot ?? _props.slots?.['trailing'])}><span class={"rozie-command-palette-option-trailing"} data-rozie-s-768cad96="">
                   {(_props.trailingSlot ?? _props.slots?.['trailing'])?.({ get option() { return _rozieSlot.option; } })}
-                </span></Show>}</div>}
+                </span></Show>}
+              </div>}
             </span>
           </>)} groupHeadingSlot={(_rozieSlot) => (<>
             {(_props.groupHeadingSlot ?? _props.slots?.['groupHeading'])?.({ get group() { return _rozieSlot.group; } }) ?? rozieDisplay(groupLabel(_rozieSlot.group))}
           </>)} emptySlot={(_rozieSlot) => (<>
-            {<Show when={currentStatus() === 'ready'}>{(_props.emptySlot ?? _props.slots?.['empty'])?.({ get query() { return _rozieSlot.query; } }) ?? local.emptyText}</Show>}</>)} />
+            {<Show when={currentStatus() === 'ready'}>{(_props.emptySlot ?? _props.slots?.['empty'])?.({ get query() { return _rozieSlot.query; } }) ?? local.emptyText}</Show>}
+          </>)} />
         </div>
 
         
@@ -2063,20 +2095,29 @@ export default function CommandPalette(_props: CommandPaletteProps): JSX.Element
           <Key each={(argsState() ? argsState().argList : []) as readonly any[]} by={(arg) => arg.id}>{(arg, argIdx) => <span class={"rozie-command-palette-args-field"} data-rozie-s-768cad96="">
             {(_props.argsFieldSlot ?? _props.slots?.['argsField'])?.({ get item() { return argsState() ? argsState().item : null; }, get arg() { return arg(); }, get value() { return argsState() ? argsState().values[arg().id] : ''; }, get setValue() { return setArgValueFor(arg().id); } }) ?? <input type="text" data-testid="command-palette-args-input" aria-label={rozieAttr(arg().placeholder || arg().id)} class={"rozie-command-palette-args-input"} value={argsState() ? argsState().values[arg().id] : ''} placeholder={rozieAttr(arg().placeholder || arg().id)} onInput={($event: InputEvent & { currentTarget: HTMLInputElement; target: Element }) => { onArgFieldInput(arg().id, $event); }} data-rozie-s-768cad96="" />}
           </span>}</Key>
-        </div></Show>}{<Show when={currentStatus() === 'loading'} fallback={<Show when={currentStatus() === 'error'}><div class={"rozie-command-palette-error"} data-rozie-s-768cad96="">
+        </div></Show>}
+
+        
+        {<Show when={currentStatus() === 'loading'} fallback={<Show when={currentStatus() === 'error'}><div class={"rozie-command-palette-error"} data-rozie-s-768cad96="">
           {(_props.errorSlot ?? _props.slots?.['error'])?.({ get query() { return query(); }, get error() { return currentError(); }, get retry() { return retryCurrentLevel; } })}
         </div></Show>}><div class={"rozie-command-palette-loading"} data-rozie-s-768cad96="">
           {(_props.loadingSlot ?? _props.slots?.['loading'])?.({ get query() { return query(); } }) ?? "Loading…"}
-        </div></Show>}{<Show when={(_props.footerSlot ?? _props.slots?.['footer'])}><div class={"rozie-command-palette-footer"} data-rozie-s-768cad96="">
+        </div></Show>}
+
+        
+        {<Show when={(_props.footerSlot ?? _props.slots?.['footer'])}><div class={"rozie-command-palette-footer"} data-rozie-s-768cad96="">
           {(_props.footerSlot ?? _props.slots?.['footer']?.({}))}
-        </div></Show>}</div>
+        </div></Show>}
+      </div>
 
       
       {<Show when={atActions()}><div data-command-palette-menu="" data-testid="command-palette-actions-menu" role="menu" aria-label={rozieAttr(actionAnchor() ? labelText(actionAnchor().item) : null)} class={"rozie-command-palette-actions-menu"} style={parseInlineStyle('top:' + actionMenuTop() + 'px')} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLDivElement; target: Element }) => { onActionMenuKeydown($event); }} data-rozie-s-768cad96="">
         <Key each={(actionAnchor() ? actionAnchor().actions : []) as readonly any[]} by={(action) => action.id}>{(action, ai) => <div role="menuitem" data-testid="command-palette-action-item" aria-disabled={!!action().disabled} class={"rozie-command-palette-actions-menu-item" + " " + rozieClass({ 'rozie-command-palette-actions-menu-item--active': ai() === actionIndex(), 'rozie-command-palette-actions-menu-item--disabled': !!action().disabled })} tabIndex={-1} onMouseEnter={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { setActionIndex(Number(ai())); }} onMouseDown={($event: MouseEvent & { currentTarget: HTMLDivElement; target: Element }) => { $event.preventDefault(); selectAction(action()); }} data-rozie-s-768cad96="">
           {(_props.actionItemSlot ?? _props.slots?.['actionItem'])?.({ get action() { return action(); }, get item() { return actionAnchor() ? actionAnchor().item : null; }, get active() { return ai() === actionIndex(); }, get disabled() { return !!action().disabled; } }) ?? <>{<Show when={actionIcon(action())}><span class={"rozie-command-palette-actions-menu-item-icon"} data-rozie-s-768cad96="">{rozieDisplay(actionIcon(action()))}</span></Show>}<span class={"rozie-command-palette-actions-menu-item-label"} data-rozie-s-768cad96="">{rozieDisplay(actionLabel(action()))}</span>{<Show when={actionShortcut(action())}><span class={"rozie-command-palette-actions-menu-item-shortcut"} data-rozie-s-768cad96="">{rozieDisplay(actionShortcut(action()))}</span></Show>}</>}
         </div>}</Key>
-      </div></Show>}</div>
-    </div></Portal></Show></Show>}</>
+      </div></Show>}
+    </div>
+    </div></Portal></Show></Show>}
+    </>
   );
 }

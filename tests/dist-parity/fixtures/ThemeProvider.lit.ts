@@ -76,11 +76,7 @@ private __rozieCtxProvider_theme = new ContextProvider(this, { context: __rozieC
   }
 
   render() {
-    return html`
-<div class="theme-provider" data-theme-provider="" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-00821bac>
-  <slot></slot>
-</div>
-`;
+    return html`<div class="theme-provider" data-theme-provider="" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-00821bac><slot></slot></div>`;
   }
 
   // The cycle order. A plain module constant — never reassigned.

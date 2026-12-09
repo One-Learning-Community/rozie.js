@@ -28,13 +28,7 @@ export default class ArrayStyleMerge extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-  <div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-c967fd9e>
-    <span style=${rozieStyle([{ color: 'red' }, { color: 'blue' }])} data-rozie-s-c967fd9e>object+object override (later wins → blue)</span>
-    <span style=${rozieStyle([this.s, { fontSize: '12px' }])} data-rozie-s-c967fd9e>string+object</span>
-    <span style=${rozieStyle([this.base, this.s])} data-rozie-s-c967fd9e>dynamic+dynamic</span>
-  </div>
-`;
+    return html`<div ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-c967fd9e><span style=${rozieStyle([{ color: 'red' }, { color: 'blue' }])} data-rozie-s-c967fd9e>object+object override (later wins → blue)</span><span style=${rozieStyle([this.s, { fontSize: '12px' }])} data-rozie-s-c967fd9e>string+object</span><span style=${rozieStyle([this.base, this.s])} data-rozie-s-c967fd9e>dynamic+dynamic</span></div>`;
   }
 
   /**

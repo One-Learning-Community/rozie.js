@@ -8,7 +8,7 @@
 // D-22 (Phase 87 plan 87-01): replaceRowValues moved to the colocated plain-TS module below —
 // pure, sigil-free, no cross-partial host-symbol calls. Re-exported unchanged from this
 // partial's trailing export list.
-import { replaceRowValues } from './helpers/rowValueUtils'
+import { replaceRowValues, getDeep } from './helpers/rowValueUtils'
 
 // The editable [columnId, field] pairs for a body row at the given visible-model index,
 // in visible-cell order. field is the column's accessorKey (the row-object key to write).
@@ -93,6 +93,11 @@ const beginRowEdit = (row) => {
   if (editable.length === 0) return
   // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
   committedThisSession = false
+  editSession = editSession + 1
+  editOpenSession = editOpenSession + 1
+  // A pointerdown outside the grid BEFORE this row edit opened (the toolbar button that called
+  // editRow) is not a click-away from it — see the same reset in beginEdit (C-12).
+  outsidePointerDown = false
   // Clear any single-cell editor first (mutual exclusivity).
   $data.editingRow = -1
   $data.editingCol = -1
@@ -105,10 +110,11 @@ const beginRowEdit = (row) => {
   const orig = r ? r.original : null
   for (let i = 0; i < editable.length; i++) {
     const ec = editable[i]
-    draft[ec.colId] = orig ? orig[ec.field] : null
+    draft[ec.colId] = orig ? getDeep(orig, ec.field) : null
   }
   $data.rowDraft = draft
   rowDraftSync = draft
+  takeEditSnapshot('row', rowIndex, null)
   $data.editingRowIndex = rowIndex
   $data.activeInControl = true
   $data.editVer = $data.editVer + 1
@@ -146,7 +152,9 @@ const commitRow = () => {
   // see the typed value, identical to the single-cell funnel.
   for (let i = 0; i < editable.length; i++) {
     const ec = editable[i]
-    const err = runValidator(ec.colId, coerceCellValue(ec.colId, draft[ec.colId]), rowOriginal)
+    // X-7/C-03: a number draft that is not a number keeps the field's value (see below).
+    if (numberDraftRejected(ec.colId, draft[ec.colId])) continue
+    const err = runValidator(ec.colId, editorCommitValue(ec.colId, draft[ec.colId], rowOriginal ? getDeep(rowOriginal, ec.field) : null, true), rowOriginal)
     if (err !== true) {
       setInvalid(err)
       // Editor-owns-focus contract (quick 260711-i5m): the OFFENDING column becomes the new
@@ -174,8 +182,13 @@ const commitRow = () => {
     const ec = editable[i]
     // B3 (Rule 1): commit the TYPE-COERCED value (number editor → Number/null), not the raw draft
     // string — matches the single-cell commitEdit funnel so a row column never holds a stray string.
-    const newValue = coerceCellValue(ec.colId, draft[ec.colId])
-    const oldValue = rowOriginal ? rowOriginal[ec.field] : null
+    const oldValue = rowOriginal ? getDeep(rowOriginal, ec.field) : null
+    // X-7/C-03: a number draft that is not a number ('-', '1e') leaves that field unchanged.
+    // C-08 / G-12 / C-11: editorCommitValue — an untouched field keeps its stored value as is,
+    // and a select commits the option it shows as that option's own value.
+    const committed = numberDraftRejected(ec.colId, draft[ec.colId]) ? oldValue : editorCommitValue(ec.colId, draft[ec.colId], oldValue, true)
+    // A5: a drop-in's untouched null over a stored undefined is no change (sameAsStored).
+    const newValue = sameAsStored(ec.colId, committed, oldValue) ? oldValue : committed
     fieldValues[ec.field] = newValue
     if (oldValue !== newValue) changes.push({ columnId: ec.colId, oldValue, newValue })
   }
@@ -235,6 +248,12 @@ const cancelRow = () => {
   focusCellWhenReady(focusRow, focusCol)
 }
 
+// C-09: a row an editor can never open on — a group header, a lazy placeholder, a getSubRows child
+// (beginEdit declines all three). Tab skips over them instead of landing on one, which opened
+// nothing and dropped focus to <body>.
+const rowTakesNoEditor = (rowIndex) =>
+  rowIndexIsGrouped(rowIndex) || rowIsLazyPlaceholder(($data.rows || [])[rowIndex]) || rowIndexIsUnlocatable(rowIndex)
+
 // Compute the next editable cell for Tab-advance (req-3, RESEARCH Open-Q3 deterministic
 // rule): skip non-editable columns within the row; wrap to the NEXT row's first editable
 // cell at the row's end; stop (return null) at grid end. Pure index math over the visible
@@ -247,7 +266,7 @@ const nextEditableCell = (fromRow, fromCol) => {
   let c = fromCol + 1
   while (r < rowCount) {
     const row = rowList[r]
-    const cells = row ? visibleCellsFor(row) : []
+    const cells = row && !rowTakesNoEditor(r) ? visibleCellsFor(row) : []
     while (c < cells.length) {
       const cell = cells[c]
       const cid = cell && cell.column ? cell.column.id : null
@@ -272,7 +291,7 @@ const prevEditableCell = (fromRow, fromCol) => {
   let c = fromCol - 1
   while (r >= 0) {
     const row = rowList[r]
-    const cells = row ? visibleCellsFor(row) : []
+    const cells = row && !rowTakesNoEditor(r) ? visibleCellsFor(row) : []
     while (c >= 0) {
       const cell = cells[c]
       const cid = cell && cell.column ? cell.column.id : null

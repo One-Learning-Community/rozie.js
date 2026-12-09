@@ -74,9 +74,7 @@ export default class EngineDomEscape extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="rozie-engine-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="__rozieRoot" data-rozie-s-701c687a></div>
-`;
+    return html`<div class="rozie-engine-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-ref="__rozieRoot" data-rozie-s-701c687a></div>`;
   }
 
   instance: any = null;

@@ -734,6 +734,9 @@ export const EXAMPLES = [
   // the bound value selects its option at mount, on change, and as options change.
   // Behavioral-only (native-select-value.spec.ts).
   'NativeSelectValue',
+  // Template whitespace parity (loader → examples/demos/WhitespaceParityDemo.rozie): drives
+  // whitespace-parity.spec.ts. DOM assertions only.
+  'WhitespaceParity',
   // @rozie-ui/select value identity (loader → examples/demos/SelectIdentityDemo.rozie): object option
   // values read back through reactive state, a consumer that keeps the old value, and a multi-select
   // model holding a value twice. Behavioral-only (select-identity.spec.ts).
@@ -1098,6 +1101,9 @@ export const EXAMPLES = [
   // already cover it, importing the data-table source pkg already registered for Angular
   // cross-tree AOT in phase 48).
   'DataTableGridClipboard',
+  // 0.10.x Fix round 2 — the deferred Cut with `getRowId` (examples/demos/DataTableGridCutIdsDemo.rozie):
+  // the id-matching branch of the cut clear. Behavioral-only, like DataTableGridClipboard.
+  'DataTableGridCutIds',
   // Quick 260709-8ct (grid-wide Undo/Redo) — the RED-first behavioral fixture (loader →
   // examples/demos/DataTableGridUndoDemo.rozie, importing
   // ../../packages/ui/data-table/src/{DataTable,Column}.rozie). TWO grid-mode DataTable
@@ -1817,6 +1823,7 @@ export const LIT_TAGS: Record<Example, string> = {
   SelectOpenState: 'rozie-select-open-state',
   // 'rozie-native-select-value-demo' = kebab of NativeSelectValueDemo.
   NativeSelectValue: 'rozie-native-select-value',
+  WhitespaceParity: 'rozie-whitespace-parity',
   // 'rozie-select-identity-demo' = kebab of SelectIdentityDemo.
   SelectIdentity: 'rozie-select-identity',
   // 'rozie-select-screenshot-demo' = kebab of SelectScreenshotDemo.
@@ -1945,6 +1952,7 @@ export const LIT_TAGS: Record<Example, string> = {
   // Phase 63 grid-mode clipboard/fill — '-demo' appended on Lit →
   // 'rozie-data-table-grid-clipboard-demo' = kebab of DataTableGridClipboardDemo.
   DataTableGridClipboard: 'rozie-data-table-grid-clipboard',
+  DataTableGridCutIds: 'rozie-data-table-grid-cut-ids',
   // Quick 260709-8ct grid-wide undo/redo — '-demo' appended on Lit →
   // 'rozie-data-table-grid-undo-demo' = kebab of DataTableGridUndoDemo.
   DataTableGridUndo: 'rozie-data-table-grid-undo',
@@ -2432,6 +2440,8 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   SelectOpenState: {},
   // NativeSelectValueDemo is self-contained. No parent props.
   NativeSelectValue: {},
+  // WhitespaceParityDemo is self-contained. No parent props.
+  WhitespaceParity: {},
   // SelectIdentityDemo is self-contained (own options + internal models). No parent props.
   SelectIdentity: {},
   // SelectScreenshotDemo is self-contained (own options + internal r-models). No parent props.

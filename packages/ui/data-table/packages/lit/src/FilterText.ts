@@ -22,7 +22,7 @@ export default class FilterText extends SignalWatcher(LitElement) {
    */
   @property({ type: Object }) value: unknown = null;
   /**
-   * `(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.
+   * `(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.
    */
   @property({ type: Function, attribute: 'set-filter' }) setFilter: ((...args: any[]) => any) | null = null;
   /**
@@ -56,9 +56,7 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`
-<input class="rdt-col-filter" part="col-filter" type="text" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.draftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-18cbb44e />
-`;
+    return html`<input class="rdt-col-filter" part="col-filter" type="text" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.draftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-s-18cbb44e />`;
   }
 
   // ── C-08 + N-04: the draft is DERIVED from `$props.value`, with a `touched` latch ────────
@@ -89,17 +87,27 @@ private __rozieFirstUpdateDone = false;
 };
 
   // setFilter is a Function prop (default null) — guard before calling.
+  // C-07: apply only a real change. Blur used to re-apply the unchanged text every time, which
+  // fired column-search-change with an equal payload and sent a paginated table back to page 1
+  // (and released a held view) when the user had only clicked into the box and out again.
+  appliedText = () => this.value != null ? String(this.value) : '';
+
   applyFilter = () => {
-  this.setFilter && this.setFilter(this.columnId, this.draftValue());
+  const next = this.draftValue();
+  if (next === this.appliedText()) return;
+  this.setFilter && this.setFilter(this.columnId, next);
 };
 
   clearFilter = () => {
   this._draft.value = '';
   this._touched.value = false;
+  if (this.appliedText() === '') return;
   this.setFilter && this.setFilter(this.columnId, '');
 };
 
   onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') {
     e.preventDefault();
     this.applyFilter();

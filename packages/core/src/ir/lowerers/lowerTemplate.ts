@@ -1772,6 +1772,9 @@ function lowerNodeList(
         type: 'TemplateStaticText',
         text: node.text,
         sourceLoc: node.loc,
+        ...(node.preserveWhitespace ? { preserveWhitespace: true as const } : {}),
+        ...(node.preLeadingNewline ? { preLeadingNewline: true as const } : {}),
+        ...(node.formatting ? { formatting: true as const } : {}),
       };
       out.push(t1);
       continue;
@@ -2117,24 +2120,49 @@ function lowerNodeList(
       const branches: TemplateConditionalIR['branches'] = [];
       const ifExpr = cond.expr ? tryParseExpression(cond.expr) : null;
       const ifDeps = ifExpr ? computeExpressionDeps(ifExpr, bindings) : [];
-      const ifBody = [
-        lowerElement(
-          node,
-          bindings,
-          depGraph,
-          registry,
-          diagnostics,
-          templateListeners,
-          pathPrefix,
-          i,
-          outerName,
-          componentsTable,
-          declaredNames,
-          usedNames,
-          lowerInFillBody,
-          matchCounter,
-        ),
-      ];
+      // A `<template r-if>` (or r-else-if / r-else) whose only attribute is that directive is a
+      // non-rendering group, as on Vue: its children are the branch body. Lowered as an element
+      // it became a literal, inert <template> on the five non-Vue targets, so its content never
+      // showed. Mirrors the `<template r-for>` and `<template r-case>` host unwraps.
+      const branchBody = (el: ASTTemplateElement, idx: number): IRTemplateNode[] => {
+        if (el.tagName === 'template' && el.attributes.length === 1) {
+          const lifted = lowerNodeList(
+            el.children,
+            bindings,
+            depGraph,
+            registry,
+            diagnostics,
+            templateListeners,
+            pathPrefix,
+            outerName,
+            componentsTable,
+            declaredNames,
+            usedNames,
+            lowerInFillBody,
+            matchCounter,
+          );
+          if (lifted.length > 0) return lifted;
+        }
+        return [
+          lowerElement(
+            el,
+            bindings,
+            depGraph,
+            registry,
+            diagnostics,
+            templateListeners,
+            pathPrefix,
+            idx,
+            outerName,
+            componentsTable,
+            declaredNames,
+            usedNames,
+            lowerInFillBody,
+            matchCounter,
+          ),
+        ];
+      };
+      const ifBody = branchBody(node, i);
       branches.push({
         test: ifExpr,
         deps: ifDeps,
@@ -2145,6 +2173,10 @@ function lowerNodeList(
       // Look ahead for else-if / else siblings (skipping pure-whitespace
       // TemplateText separators).
       let j = i + 1;
+      // The last node this conditional consumed. Whitespace between two branches belongs to the
+      // chain (Vue drops it too); whitespace AFTER the last branch does not, and is lowered as the
+      // next sibling (final fix wave B3: `<b r-if>Total</b>⏎{{ n }}` rendered "Total3").
+      let lastConsumed = i;
       while (j < nodes.length) {
         const sib = nodes[j]!;
         if (sib.type === 'TemplateText' && sib.text.trim() === '') {
@@ -2158,26 +2190,10 @@ function lowerNodeList(
         branches.push({
           test: expr,
           deps: expr ? computeExpressionDeps(expr, bindings) : [],
-          body: [
-            lowerElement(
-              sib,
-              bindings,
-              depGraph,
-              registry,
-              diagnostics,
-              templateListeners,
-              pathPrefix,
-              j,
-              outerName,
-              componentsTable,
-              declaredNames,
-              usedNames,
-              lowerInFillBody,
-              matchCounter,
-            ),
-          ],
+          body: branchBody(sib, j),
           sourceLoc: sib.loc,
         });
+        lastConsumed = j;
         j += 1;
       }
 
@@ -2186,7 +2202,7 @@ function lowerNodeList(
         branches,
         sourceLoc: node.loc,
       });
-      i = j - 1; // continue from after the consumed siblings
+      i = lastConsumed; // continue after the last consumed branch
       continue;
     }
 

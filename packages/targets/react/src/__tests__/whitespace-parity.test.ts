@@ -46,7 +46,9 @@ describe('React JSX whitespace parity (260709-f7q)', () => {
 `);
     // "mode" then a newline+indent then <select>: HTML renders "mode <select>".
     // JSX would strip the newline-ws, so the emitter restores it as {" "}.
-    expect(jsx).toContain('mode{" "}');
+    expect(jsx).toContain('mode <select');
+    // Gate A: core condenses the "mode⏎  " text to "mode " (Vue's rule), and a space with no
+    // line break survives JSX as written — the {" "} boundary child is no longer needed.
   });
 
   it('restores the significant space between text and a following interpolation', () => {
@@ -61,7 +63,8 @@ describe('React JSX whitespace parity (260709-f7q)', () => {
 `);
     // Content text "hello" then newline then {{ name }}: the other targets condense
     // the trailing whitespace of the content node to one space → "hello <name>".
-    expect(jsx).toContain('hello{" "}');
+    expect(jsx).toMatch(/hello \{/);
+    // Gate A: core condenses "hello⏎" to "hello " (Vue's rule); JSX keeps that space.
   });
 
   it('does NOT introduce a space at a whitespace-only element↔element newline boundary (parity with Vue/Angular/Svelte drop rule)', () => {

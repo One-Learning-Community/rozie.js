@@ -35,7 +35,7 @@ For checkbox lists / range sliders built on a column's cross-filtered distinct v
 
 ## Custom filter and sort rules {#custom-filter-and-sort-rules}
 
-By default each column filters and sorts with table-core's `'auto'` rule, which picks a rule from the column's value type. Set `filterFn` and/or `sortingFn` on a `<Column>` (or on a `:columns` config entry) to choose the rule yourself. Each takes either a built-in name or a function.
+By default each column filters and sorts with table-core's `'auto'` rule, which picks a rule from the column's value type. On a numeric column the default filter treats a `[min, max]` array as a number range, a number as an exact match (so choosing `1` in a `FilterSelect` shows only the rows whose value is 1), and any other value as text to find in the value as text (`String(value)`, not your `#cell` output), so typing `12` in the filter box matches 12, 112 and 120. An explicit `filterFn: 'inNumberRange'` given a value that is not an array behaves the same way. The type of the filter value decides: a value restored as a numeric string (`"1"` read back from a URL, say) is a contains match, while the number `1` is exact. Set `filterFn` and/or `sortingFn` on a `<Column>` (or on a `:columns` config entry) to choose the rule yourself. Each takes either a built-in name or a function.
 
 **Built-in names.** Filters: `includesString`, `includesStringSensitive`, `equalsString`, `equalsStringSensitive`, `startsWith`, `endsWith`, `arrIncludes`, `arrIncludesAll`, `arrIncludesSome`, `arrHas`, `equals`, `weakEquals`, `empty`, `notEmpty`, `inNumberRange`, `inDateRange`, `between`, `betweenInclusive`. Sorting: `alphanumeric`, `alphanumericCaseSensitive`, `text`, `textCaseSensitive`, `datetime`, `basic`. An unknown name falls back to `'auto'` and logs one console warning for that column and name.
 
@@ -78,6 +78,8 @@ Things to know:
 ## Pagination
 
 `r-model:pagination` is `{ pageIndex, pageSize }` (default `{ pageIndex: 0, pageSize: 10 }`); it feeds the built-in prev/next + page-size chrome and surfaces through `page-change`. Drive it with the `setPage(index)` / `setPageSize(size)` handle verbs.
+
+A `pageIndex` past the last page is pulled back to the last page. With client pagination this waits until `data` has rows, so a saved page bound before your fetch resolves survives the empty table and applies once the rows arrive. Under `manual`, a server total of zero returns to the first page.
 
 The rows-per-page select offers `pageSizeOptions` (default `[10, 25, 50, 100]`); if the current page size is not in the list it is added, and the list is shown in ascending order. `disablePager` hides the pager controls but keeps pagination, so the body still shows one page of `pageSize` rows — set a `pageSize` at least as large as the data to show every row.
 

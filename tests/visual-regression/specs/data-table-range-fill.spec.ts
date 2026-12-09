@@ -25,8 +25,17 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *   R11 — Space on a checkbox range sets every cell to the opposite of the active cell.
  *   R12 — under a sort on the filled column, focus follows the active cell's record.
  *   R13 — moving to another cell right after a fill collapses the range (no stale range).
+ *   F1  — a fill-handle drag keeps a number a number, writes only the new cells (one commit
+ *         each, none for the source) and leaves the source + filled cells selected (B-03).
+ *   F2  — a fill-handle drag across number / boolean / Date / object columns keeps each type.
+ *   F3  — an UP drag from a two-row source: the painted range is source + filled cells and
+ *         the source cells get no commit (B-03, G-16).
+ *   F4  — a fill of an object, a boolean or a Date into a number column leaves the cell
+ *         unchanged and counts it as invalid (it used to write null and wipe the cell).
  *
- * Column indices: 0 label, 1 qty, 2 city, 3 tags, 4 defer, 5 done. Row 3 is locked.
+ * Column indices: 0 label, 1 qty, 2 city, 3 tags, 4 defer, 5 done, 6 n, 7 flag, 8 when, 9 obj,
+ * 10 m (number editor, no validator).
+ * Row 3 is locked (qty only).
  */
 
 const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
@@ -39,7 +48,7 @@ function runnerFor(target: Target) {
   return !built || KNOWN_FAILING.has(target) ? test.fixme : test;
 }
 
-interface Row { id: number; label: string; qty: unknown; city: string; tags: unknown; defer: string; done: boolean; locked: boolean }
+interface Row { id: number; label: string; qty: unknown; city: string; tags: unknown; defer: string; done: boolean; locked: boolean; n: unknown; flag: unknown; when: unknown; obj: unknown; m: unknown }
 
 /** Shared in-page helper source: finds the grid table, piercing shadow roots. */
 const FIND_GRID = `
@@ -150,6 +159,54 @@ async function chooseInSelect(page: Page, value: string): Promise<void> {
     return a ? a.tagName.toLowerCase() : '';
   `), { timeout: 5_000 }).toBe('select');
   await page.locator('select.rdt-cell-editor').selectOption(value);
+}
+
+/** The "r,c" of the cell holding the fill handle, '' when none. */
+async function fillHandleCell(page: Page): Promise<string> {
+  return inGrid<string>(page, `
+    const h = grid && grid.querySelector('[data-fill-handle]');
+    const td = h ? h.closest('[data-grid-cell]') : null;
+    return td ? td.getAttribute('data-row') + ',' + td.getAttribute('data-col-index') : '';
+  `);
+}
+
+/** Select from (row,col) with Shift+<dir> presses; waits for the range to paint and the fill
+ *  handle to sit on its bottom-right cell (so the handle's handler reads the range fresh). */
+async function selectRange(page: Page, row: number, col: number, keys: string[], focusAt: string, handleAt: string, cells: number): Promise<void> {
+  await focusCell(page, row, col);
+  for (const k of keys) await page.keyboard.press(k);
+  await expect.poll(async () => readout(page, 'range-readout'), { timeout: 10_000 }).toBe(focusAt);
+  await expect.poll(async () => inRangeCount(page), { timeout: 5_000 }).toBe(cells);
+  await expect.poll(async () => fillHandleCell(page), { timeout: 5_000 }).toBe(handleAt);
+}
+
+/** Drag the fill handle to (row,col): pointerdown on the handle, pointermove to the cell,
+ *  wait for the range to reach it, then pointerup. */
+async function dragFillHandle(page: Page, row: number, col: number): Promise<void> {
+  await inGrid(page, `
+    const handle = grid && grid.querySelector('[data-fill-handle]');
+    const target = grid && grid.querySelector('[data-grid-cell][data-row="' + arg.r + '"][data-col-index="' + arg.c + '"]');
+    if (!handle || !target) throw new Error('no fill handle or target');
+    const hr = handle.getBoundingClientRect();
+    const tr = target.getBoundingClientRect();
+    handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, button: 0, buttons: 1, clientX: hr.left + hr.width / 2, clientY: hr.top + hr.height / 2 }));
+    document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: tr.left + tr.width / 2, clientY: tr.top + tr.height / 2 }));
+  `, { r: row, c: col });
+  await expect.poll(async () => readout(page, 'range-readout'), { timeout: 10_000 }).toBe(`${row},${col}`);
+  await inGrid(page, `
+    const target = grid.querySelector('[data-grid-cell][data-row="' + arg.r + '"][data-col-index="' + arg.c + '"]');
+    const tr = target.getBoundingClientRect();
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: tr.left + tr.width / 2, clientY: tr.top + tr.height / 2 }));
+  `, { r: row, c: col });
+}
+
+/** The painted range cells as "r,c" in DOM order. */
+async function rangeCellList(page: Page): Promise<string> {
+  return inGrid<string>(page, `
+    if (!grid) return '';
+    return Array.from(grid.querySelectorAll('td.rdt-in-range'))
+      .map((td) => td.getAttribute('data-row') + ',' + td.getAttribute('data-col-index')).join(' ');
+  `);
 }
 
 async function gotoFill(page: Page, target: Target) {
@@ -340,5 +397,64 @@ for (const target of TARGETS) {
     await page.waitForTimeout(300);
     expect(await activeCell(page)).toBe('5,0');
     expect(await inRangeCount(page)).toBe(0);
+  });
+
+  runnerFor(target)(`data-table-range-fill [${target}]: F1 a fill-handle drag keeps a number and skips its source`, async ({ page }) => {
+    await gotoFill(page, target);
+    // A 1x1 range on n(0) = 5: Shift+ArrowRight then Shift+ArrowLeft leaves the range on (0,6).
+    await selectRange(page, 0, 6, ['Shift+ArrowRight', 'Shift+ArrowLeft'], '0,6', '0,6', 1);
+    await dragFillHandle(page, 3, 6);
+    await expect.poll(async () => JSON.stringify(await rows(page, 'n')), { timeout: 10_000 }).toBe(JSON.stringify([5, 5, 5, 5, 9, 10]));
+    expect((await readout(page, 'type-readout')).split(' | ').map((t) => t.split(',')[0])).toEqual(['number', 'number', 'number', 'number', 'number', 'number']);
+    expect(await readout(page, 'commit-count')).toBe('3');
+    await expect.poll(async () => rangeCellList(page), { timeout: 5_000 }).toBe('0,6 1,6 2,6 3,6');
+  });
+
+  runnerFor(target)(`data-table-range-fill [${target}]: F2 a fill-handle drag keeps number, boolean, Date and object values`, async ({ page }) => {
+    await gotoFill(page, target);
+    await selectRange(page, 0, 6, ['Shift+ArrowRight', 'Shift+ArrowRight', 'Shift+ArrowRight'], '0,9', '0,9', 4);
+    await dragFillHandle(page, 2, 9);
+    await expect.poll(async () => JSON.stringify((await modelRows(page)).slice(0, 4).map((r) => [r.n, r.flag, r.when, r.obj])), { timeout: 10_000 }).toBe(JSON.stringify([
+      [5, false, '2024-01-01T00:00:00.000Z', { k: 1 }],
+      [5, false, '2024-01-01T00:00:00.000Z', { k: 1 }],
+      [5, false, '2024-01-01T00:00:00.000Z', { k: 1 }],
+      [8, true, '2024-01-04T00:00:00.000Z', { k: 4 }],
+    ]));
+    expect((await readout(page, 'type-readout')).split(' | ').slice(0, 3)).toEqual([
+      'number,boolean,date,object',
+      'number,boolean,date,object',
+      'number,boolean,date,object',
+    ]);
+    expect(await readout(page, 'commit-count')).toBe('8');
+  });
+
+  runnerFor(target)(`data-table-range-fill [${target}]: F3 an up drag from a two-row source keeps the source selected and uncommitted`, async ({ page }) => {
+    await gotoFill(page, target);
+    // Source n(3..4) = 8, 9; drag the handle up to row 1.
+    await selectRange(page, 3, 6, ['Shift+ArrowDown'], '4,6', '4,6', 2);
+    await dragFillHandle(page, 1, 6);
+    await expect.poll(async () => JSON.stringify(await rows(page, 'n')), { timeout: 10_000 }).toBe(JSON.stringify([5, 8, 9, 8, 9, 10]));
+    expect(await readout(page, 'commit-count')).toBe('2');
+    await expect.poll(async () => rangeCellList(page), { timeout: 5_000 }).toBe('1,6 2,6 3,6 4,6');
+  });
+
+  runnerFor(target)(`data-table-range-fill [${target}]: F4 a fill of an object, boolean or Date into a number column leaves it unchanged`, async ({ page }) => {
+    // Each source is dragged right one column into m (10). A multi-column source tiles, so m
+    // takes the FIRST source column: obj (an object), flag (true), when (a Date).
+    const fills: Array<{ row: number; col: number; keys: string[]; cells: number }> = [
+      { row: 0, col: 9, keys: ['Shift+ArrowRight', 'Shift+ArrowLeft'], cells: 1 },
+      { row: 1, col: 7, keys: ['Shift+ArrowRight', 'Shift+ArrowRight'], cells: 3 },
+      { row: 2, col: 8, keys: ['Shift+ArrowRight'], cells: 2 },
+    ];
+    for (const f of fills) {
+      await gotoFill(page, target);
+      await selectRange(page, f.row, f.col, f.keys, `${f.row},9`, `${f.row},9`, f.cells);
+      await dragFillHandle(page, f.row, 10);
+      await expect
+        .poll(async () => announcement(page), { timeout: 10_000 })
+        .toContain('No cells filled — 1 cell was invalid or read-only');
+      expect(await rows(page, 'm')).toEqual([100, 101, 102, 103, 104, 105]);
+      expect(await readout(page, 'commit-count')).toBe('0');
+    }
   });
 }

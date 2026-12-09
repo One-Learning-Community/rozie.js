@@ -67,13 +67,7 @@ export default class BadgeGridStyledScss extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="badge-grid" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-44801268>
-  ${repeat<any>(this.badges, (badge, _idx) => badge, (badge, _idx) => html`<span class="badge badge--neutral" data-rozie-s-44801268>
-    ${rozieDisplay(badge)}
-  </span>`)}
-</div>
-`;
+    return html`<div class="badge-grid" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-44801268>${repeat<any>(this.badges, (badge, _idx) => badge, (badge, _idx) => html`<span class="badge badge--neutral" data-rozie-s-44801268>${rozieDisplay(badge)}</span>`)}</div>`;
   }
 
   /**

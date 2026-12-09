@@ -38,6 +38,23 @@
   lastExpanded: '',
   // Count of expanded-change emits.
   expandedChangeCount: 0,
+  // ── G-07: a grid-mode DataTable nested inside another grid's #detail panel ──────────────
+  // Row 0 starts expanded so the inner table is on screen. The counters are the OUTER table's
+  // active-cell-change / row-activate emits (a key or click in the inner table must not reach
+  // them) and the INNER table's active-cell-change emits.
+  nestedRows: [
+    { id: 1, order: 'SO-1', customer: 'Acme' },
+    { id: 2, order: 'SO-2', customer: 'Globex' },
+  ],
+  nestedExpanded: { '0': true },
+  lineItems: [
+    { sku: 'A1', qty: 1 },
+    { sku: 'B2', qty: 2 },
+    { sku: 'C3', qty: 3 },
+  ],
+  outerActiveCount: 0,
+  outerRowActivateCount: 0,
+  innerActiveCount: 0,
 }
 </data>
 
@@ -56,6 +73,10 @@ const onExpandedChange = (payload: Record<string, boolean> | boolean): void => {
   }
   $data.expandedChangeCount = $data.expandedChangeCount + 1
 }
+
+const onOuterActive = (): void => { $data.outerActiveCount = $data.outerActiveCount + 1 }
+const onOuterRowActivate = (): void => { $data.outerRowActivateCount = $data.outerRowActivateCount + 1 }
+const onInnerActive = (): void => { $data.innerActiveCount = $data.innerActiveCount + 1 }
 </script>
 
 <template>
@@ -89,6 +110,41 @@ const onExpandedChange = (payload: Record<string, boolean> | boolean): void => {
            { row } — the React render-prop edge (documented divergence). -->
       <template #detail="{ row }">
         <DetailPanel :row="row" />
+      </template>
+    </DataTable>
+  </div>
+
+  <!-- G-07: orders → line items, both grids. -->
+  <div class="controls">
+    <span class="label">outer active-cell-change:</span>
+    <span class="readout" data-testid="outer-active-count">{{ $data.outerActiveCount }}</span>
+    <span class="label">outer row-activate:</span>
+    <span class="readout" data-testid="outer-row-activate-count">{{ $data.outerRowActivateCount }}</span>
+    <span class="label">inner active-cell-change:</span>
+    <span class="readout" data-testid="inner-active-count">{{ $data.innerActiveCount }}</span>
+  </div>
+  <div data-testid="nested-outer">
+    <DataTable
+      interactionMode="grid"
+      :expandable="true"
+      :data="$data.nestedRows"
+      r-model:expanded="$data.nestedExpanded"
+      @active-cell-change="onOuterActive()"
+      @row-activate="onOuterRowActivate()"
+    >
+      <Column field="order"    header="Order" />
+      <Column field="customer" header="Customer" />
+      <template #detail="{ row }">
+        <div data-testid="inner-table">
+          <DataTable
+            interactionMode="grid"
+            :data="$data.lineItems"
+            @active-cell-change="onInnerActive()"
+          >
+            <Column field="sku" header="SKU" />
+            <Column field="qty" header="Qty" />
+          </DataTable>
+        </div>
       </template>
     </DataTable>
   </div>

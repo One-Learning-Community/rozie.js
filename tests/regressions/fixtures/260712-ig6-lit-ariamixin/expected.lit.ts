@@ -29,10 +29,7 @@ export default class LitAriaMixin extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="lit-ariamixin" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-1cf1c129>
-  ${this.ariaLabel ? html`<p data-rozie-s-1cf1c129>${this.ariaLabel}</p>` : nothing}${this.label ? html`<p data-rozie-s-1cf1c129>${this.label}</p>` : nothing}</div>
-`;
+    return html`<div class="lit-ariamixin" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-1cf1c129>${this.ariaLabel ? html`<p data-rozie-s-1cf1c129>${this.ariaLabel}</p>` : nothing}${this.label ? html`<p data-rozie-s-1cf1c129>${this.label}</p>` : nothing}</div>`;
   }
 
   /**

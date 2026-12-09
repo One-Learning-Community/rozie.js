@@ -27,9 +27,7 @@ export default class EventParamMerge extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-9690701e><button @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { (($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { $event.stopPropagation(); this.bump(); })($event); (($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.other(); })($event); }} data-rozie-s-9690701e>go</button></div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-9690701e><button @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { (($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { $event.stopPropagation(); this.bump(); })($event); (($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.other(); })($event); }} data-rozie-s-9690701e>go</button></div>`;
   }
 
   bump(): void {

@@ -48,6 +48,9 @@ describe('resolveLabels', () => {
     expect(l.sorted('Price', true)).toBe('Sorted by Price, descending')
     expect(l.sorted('Price', false)).toBe('Sorted by Price, ascending')
     expect(l.filterResults(7)).toBe('7 results')
+    // S-14 (0.10.x patch): singular for one.
+    expect(l.filterResults(1)).toBe('1 result')
+    expect(l.filterResults(2)).toBe('2 results')
     expect(l.cellsChanged(3, 4, 'paste')).toBe('3 of 4 cells pasted')
     expect(l.cellsChanged(3, 4, 'cut')).toBe('3 of 4 cells cut')
     expect(l.cellsChanged(3, 4, 'fill')).toBe('3 of 4 cells filled')
@@ -55,6 +58,8 @@ describe('resolveLabels', () => {
     expect(l.cellsChanged(3, 4, 'update')).toBe('3 of 4 cells updated')
     expect(l.noCellsChanged(4, 'paste')).toBe('No cells pasted — 4 cells were invalid or read-only')
     expect(l.noCellsChanged(2, 'fill')).toBe('No cells filled — 2 cells were invalid or read-only')
+    expect(l.noCellsChanged(1, 'fill')).toBe('No cells filled — 1 cell was invalid or read-only')
+    expect(l.noCellsChanged(1, 'paste')).toBe('No cells pasted — 1 cell was invalid or read-only')
     expect(l.rangeSelected(1, 1)).toBe('1 cell selected')
     expect(l.rangeSelected(2, 3)).toBe('2 rows by 3 columns selected, 6 cells')
     expect(l.rangeSelected(1, 3)).toBe('1 row by 3 columns selected, 3 cells')

@@ -41,6 +41,7 @@ import {
   tableFeatures,
 } from '@tanstack/table-core'
 import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings'
+import { textOrNumberRange } from './columnRuleUtils'
 
 // A row-model factory: `(table) => () => RowModel`. The held wrappers keep this shape.
 export type RowModelFactory = (table: any) => () => any
@@ -73,7 +74,9 @@ export const buildTableFeatures = (held: { filtered: RowModelFactory; sorted: Ro
     facetedRowModel: createFacetedRowModel(),
     facetedUniqueValues: createFacetedUniqueValues(),
     facetedMinMaxValues: createFacetedMinMaxValues(),
-    filterFns,
+    // V-NEW-1 / C-05: 'auto' picks inNumberRange for a numeric column. A number filter value is an
+    // exact match and a text value matches the value as text; only an array is a [min, max] range.
+    filterFns: { ...filterFns, inNumberRange: textOrNumberRange(filterFns.inNumberRange) },
     sortFns,
     aggregationFns,
   })

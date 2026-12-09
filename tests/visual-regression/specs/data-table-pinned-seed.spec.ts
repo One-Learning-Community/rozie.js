@@ -139,6 +139,100 @@ for (const target of TARGETS) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
+// Several declared pins on one table. Lit registers `<Column>` children one at a time, and the
+// seed used to latch after the FIRST declared pin, so on Lit only `status` was pinned. Every
+// declared pin is applied, in declaration order within each rail, with the right offsets; the
+// seed fires no pin-change; an unpin through the header menu is kept and nothing is re-pinned.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+async function startOffsets(page: Page, testid: string): Promise<Record<string, number>> {
+  return page.evaluate((id) => {
+    const deepAll = (root: Document | ShadowRoot | Element, sel: string): Element[] => {
+      const out: Element[] = [...root.querySelectorAll(sel)];
+      for (const el of root.querySelectorAll('*')) {
+        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+        if (sr) out.push(...deepAll(sr, sel));
+      }
+      return out;
+    };
+    const host = deepAll(document, `[data-testid="${id}"]`)[0];
+    const out: Record<string, number> = {};
+    if (!host) return out;
+    for (const th of deepAll(host, 'thead th[data-col]')) {
+      const m = /inset-inline-start:\s*([\d.]+)px/.exec(th.getAttribute('style') || '');
+      if (m) out[th.getAttribute('data-col') || ''] = Number(m[1]);
+      out['w:' + th.getAttribute('data-col')] = (th as HTMLElement).getBoundingClientRect().width;
+    }
+    return out;
+  }, testid);
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-pinned-seed [${target}]: two declared start pins and one end pin all apply, in declared order`, async ({
+    page,
+  }) => {
+    await gotoDemo(page, target);
+    const multi = page.getByTestId('seed-multi');
+    // Declared: name, status (start), id (start), amount (end). Pinned, `id` moves ahead of
+    // `name` (start rail in declared order: status, id) and only `status` sits at offset 0.
+    await expect
+      .poll(async () => (await columnsOf(page, 'seed-multi')).join(' '), { timeout: 15_000 })
+      .toBe('status:S id:- name:- amount:E');
+    const off = await startOffsets(page, 'seed-multi');
+    expect(off.status).toBe(0);
+    expect(Math.abs(off.id - off['w:status'])).toBeLessThanOrEqual(1);
+    expect(off.name).toBeUndefined();
+    // Seeding from declarations is initial state, not a user action: no pin-change.
+    expect((await multi.getByTestId('multi-pin-changes').textContent())?.trim()).toBe('0');
+
+    // Unpin `status` through its header menu: it goes back to the centre in declared order,
+    // `id` moves to offset 0, and the declaration does not pin it again.
+    await multi.getByRole('button', { name: 'Column options for Status', exact: true }).click();
+    const menu = page.locator('[role="menu"].rdt-col-menu:visible');
+    await menu.getByRole('menuitem', { name: 'Unpin' }).click();
+    if (await menu.count()) await page.keyboard.press('Escape');
+    await expect
+      .poll(async () => (await columnsOf(page, 'seed-multi')).join(' '), { timeout: 15_000 })
+      .toBe('id:S name:- status:- amount:E');
+    expect((await multi.getByTestId('multi-pin-changes').textContent())?.trim()).toBe('1');
+    await page.waitForTimeout(500);
+    expect((await columnsOf(page, 'seed-multi')).join(' ')).toBe('id:S name:- status:- amount:E');
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-pinned-seed [${target}]: the seed follows a removed declared-pinned column, and a column added after an unpin stays unpinned`, async ({
+    page,
+  }) => {
+    await gotoDemo(page, target);
+    const multi = page.getByTestId('seed-multi');
+    await expect
+      .poll(async () => (await columnsOf(page, 'seed-multi')).join(' '), { timeout: 15_000 })
+      .toBe('status:S id:- name:- amount:E');
+    // Nobody has changed pinning yet: removing `id` leaves the seed's other pins as they were.
+    await multi.getByTestId('multi-remove-id').click();
+    await expect
+      .poll(async () => (await columnsOf(page, 'seed-multi')).join(' '), { timeout: 15_000 })
+      .toBe('status:S name:- amount:E');
+    // The user unpins `amount`; a column declared `pinned` that arrives afterwards is not pinned,
+    // and nothing that was unpinned comes back.
+    await multi.getByRole('button', { name: 'Column options for Amount', exact: true }).click();
+    const menu = page.locator('[role="menu"].rdt-col-menu:visible');
+    await menu.getByRole('menuitem', { name: 'Unpin' }).click();
+    if (await menu.count()) await page.keyboard.press('Escape');
+    await expect
+      .poll(async () => (await columnsOf(page, 'seed-multi')).join(' '), { timeout: 15_000 })
+      .toBe('status:S name:- amount:-');
+    await multi.getByTestId('multi-add-note').click();
+    await expect
+      .poll(async () => (await columnsOf(page, 'seed-multi')).join(' '), { timeout: 15_000 })
+      .toBe('status:S name:- amount:- note:-');
+    await page.waitForTimeout(500);
+    expect((await columnsOf(page, 'seed-multi')).join(' ')).toBe('status:S name:- amount:- note:-');
+    expect((await multi.getByTestId('multi-pin-changes').textContent())?.trim()).toBe('1');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
 // `:columns` `pinned: 'start'` — the config-array form ($onMount call site). Proven by the
 // REORDER: `amount` is declared third and must render FIRST once genuinely pinned.
 // ═══════════════════════════════════════════════════════════════════════════════════════

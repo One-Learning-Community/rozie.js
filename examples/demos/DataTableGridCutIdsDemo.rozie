@@ -1,0 +1,118 @@
+<!--
+  DataTableGridCutIdsDemo.rozie — 0.10.x patch, Batch C fix round 2.
+
+  "parent ignores writes" swaps in the same table with one-way `:data` (no r-model): a controlled
+  parent that rejects every write. The cut must build on the parent's data, not on the rejected
+  write; `last-commit` shows the cut's oldValue.
+
+  Also: "unmount table" removes the table while a cut is pending; the late clipboard settle must
+  write nothing.
+
+  The deferred Cut with `getRowId`: a grid-mode table keyed by record id, so the cut clear finds
+  its records by id. data-table-grid-clipboard.spec.ts cuts rows, then (before the stubbed
+  clipboard write settles) sorts the table and replaces every record object from outside, and
+  checks the cut records are still the ones cleared.
+-->
+
+<rozie name="DataTableGridCutIdsDemo">
+
+<components>
+{
+  DataTable: '../../packages/ui/data-table/src/DataTable.rozie',
+  Column: '../../packages/ui/data-table/src/Column.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [
+    { id: 1, label: 'Alpha', qty: 10 },
+    { id: 2, label: 'Beta',  qty: 11 },
+    { id: 3, label: 'Gamma', qty: 12 },
+    { id: 4, label: 'Delta', qty: 13 },
+    { id: 5, label: 'Echo',  qty: 14 },
+  ],
+  sorting: [],
+  commitCount: 0,
+  rangeReadout: '',
+  // Fix round 2: unmount the table while a cut is pending.
+  showTable: true,
+  // Fix round 3: a parent that never echoes the table's writes (one-way `:data`, no r-model).
+  oneWay: false,
+  lastCommit: '',
+}
+</data>
+
+<script lang="ts">
+const rowIdOf = (r: any): string => String(r.id)
+const onCellEditCommit = (payload: any): void => {
+  $data.commitCount = $data.commitCount + 1
+  $data.lastCommit = payload ? payload.columnId + ':' + String(payload.oldValue) + '->' + String(payload.newValue) : ''
+}
+const useOneWay = (): void => {
+  $data.oneWay = true
+}
+// @range-change -> "r,c" of the focus corner (the spec's range helper waits on it).
+const onRangeChange = (payload: any): void => {
+  const f = payload ? payload.focus : null
+  $data.rangeReadout = f ? f.rowIndex + ',' + f.colIndex : ''
+}
+const hideTable = (): void => {
+  $data.showTable = false
+}
+const sortByQtyDesc = (): void => {
+  $data.sorting = [{ id: 'qty', desc: true }]
+}
+// A parent refresh: the same values in new record objects.
+const refreshRecords = (): void => {
+  $data.rows = $data.rows.map((r: any) => ({ ...r }))
+}
+</script>
+
+<template>
+<div class="dt-cut-ids-demo">
+  <div class="controls">
+    <button type="button" data-testid="sort-qty-desc" @click="sortByQtyDesc">sort qty ↓</button>
+    <button type="button" data-testid="refresh-records" @click="refreshRecords">refresh records</button>
+    <button type="button" data-testid="hide-table" @click="hideTable">unmount table</button>
+    <button type="button" data-testid="one-way" @click="useOneWay">parent ignores writes</button>
+    <span data-testid="last-commit">{{ $data.lastCommit }}</span>
+    <span data-testid="commit-count">{{ $data.commitCount }}</span>
+    <span data-testid="range-readout">{{ $data.rangeReadout }}</span>
+  </div>
+  <pre class="model" data-testid="model-readout">{{ JSON.stringify($data.rows) }}</pre>
+  <div r-if="$data.showTable" data-testid="grid-table">
+    <DataTable
+      r-if="!$data.oneWay"
+      interactionMode="grid"
+      :getRowId="rowIdOf"
+      r-model:data="$data.rows"
+      r-model:sorting="$data.sorting"
+      @cell-edit-commit="onCellEditCommit($event)"
+      @range-change="onRangeChange($event)"
+    >
+      <Column field="label" header="Label" sortable :editable="true" editor="text" />
+      <Column field="qty"   header="Qty"   sortable :editable="true" editor="number" />
+    </DataTable>
+    <DataTable
+      r-else
+      interactionMode="grid"
+      :getRowId="rowIdOf"
+      :data="$data.rows"
+      @cell-edit-commit="onCellEditCommit($event)"
+      @range-change="onRangeChange($event)"
+    >
+      <Column field="label" header="Label" :editable="true" editor="text" />
+      <Column field="qty"   header="Qty"   :editable="true" editor="number" />
+    </DataTable>
+  </div>
+</div>
+</template>
+
+<style>
+.dt-cut-ids-demo { font-family: system-ui, sans-serif; padding: 1rem; width: 480px; }
+.controls { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; font-size: 0.8125rem; }
+.model { font-size: 0.6875rem; font-family: ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+
+</rozie>

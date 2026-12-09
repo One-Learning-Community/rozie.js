@@ -19,6 +19,7 @@ export type FilterNumberRangeLabels = { [K in 'rangeMin' | 'rangeMax']?: DataTab
 import { ref, watch } from 'vue';
 
 import { createLabelsResolver } from './helpers/labels';
+import { parseNumberDraft } from './helpers/numberDraft';
 
 defineOptions({ inheritAttrs: false });
 
@@ -58,7 +59,8 @@ const props = withDefaults(
 
 const minDraft = ref('');
 const maxDraft = ref('');
-const touched = ref(false);
+const minTouched = ref(false);
+const maxTouched = ref(false);
 
 // The text this drop-in renders: the `labels` prop merged over the English defaults. Reads the
 // prop and each key on every call, so an in-place change to a reactive object shows up.
@@ -83,8 +85,12 @@ const L = () => resolveLabelsProp(props.labels);
 // is a joined STRING rather than an array — an array-returning watch getter is compared by
 // identity on Lit, so a fresh array every read means it can never report "unchanged" (measured:
 // the range half of the C-08 case stayed red on lit alone with an array key).
-const minDraftValue = () => touched.value ? minDraft.value : Array.isArray(props.value) && props.value[0] != null ? String(props.value[0]) : '';
-const maxDraftValue = () => touched.value ? maxDraft.value : Array.isArray(props.value) && props.value[1] != null ? String(props.value[1]) : '';
+// C-06: each side reads its OWN latch. One shared `touched` made the side the user had not
+// typed in read its stale local draft ('' on a fresh mount), so with [20, 60] applied, typing a
+// new max and leaving applied [undefined, max] and the min bound was lost.
+const appliedSide = (i: any) => Array.isArray(props.value) && props.value[i] != null ? String(props.value[i]) : '';
+const minDraftValue = () => minTouched.value ? minDraft.value : appliedSide(0);
+const maxDraftValue = () => maxTouched.value ? maxDraft.value : appliedSide(1);
 // Untyped handler params neutralize to `any` (the global-filter idiom).
 // C-01 — the range used to commit from `@change`, which is NOT the same event across
 // targets for a text/number input: React maps `onChange` onto the native `input`
@@ -100,16 +106,18 @@ const maxDraftValue = () => touched.value ? maxDraft.value : Array.isArray(props
 // tick. That combination is target-independent rather than a React special case.
 const onMinInput = (e: any) => {
   minDraft.value = e && e.target ? e.target.value : '';
-  touched.value = true;
+  minTouched.value = true;
 };
 const onMaxInput = (e: any) => {
   maxDraft.value = e && e.target ? e.target.value : '';
-  touched.value = true;
+  maxTouched.value = true;
 };
 // Commit the range on Enter or blur — the same commit-on-commit contract FilterText
 // uses, NOT per keystroke. Both read the drafts in a tick where nothing has just
 // written them, so every target reads the settled value.
 const onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') applyRange(minDraftValue(), maxDraftValue());
 };
 const onBlur = () => {
@@ -124,9 +132,23 @@ const maxPlaceholder = () => Array.isArray(props.minMax) && props.minMax[1] != n
 // Takes both drafts as ARGUMENTS — never re-reads $data — so it is correct on all six
 // targets regardless of when in the tick it runs. Callers that have just written a
 // draft pass the value they wrote.
+// The same number parser the number editors use: '' (and text that is not a number) is an
+// open bound.
+const boundOf = (draft: any) => {
+  const parsed = parseNumberDraft(draft);
+  return parsed.ok && parsed.value != null ? parsed.value : undefined;
+};
+// C-07: an apply that would not change the filter does nothing. Blur used to re-apply the same
+// range every time, which fired column-search-change with an equal payload and sent a paginated
+// table back to page 1 (and released a held view) when the user had only clicked into the input.
+const sameBound = (a: any, b: any) => a == null && b == null || a === b;
 const applyRange = (minDraft: any, maxDraft: any) => {
-  const minNum = minDraft === '' ? undefined : Number(minDraft);
-  const maxNum = maxDraft === '' ? undefined : Number(maxDraft);
+  const minNum = boundOf(minDraft);
+  const maxNum = boundOf(maxDraft);
+  const cur = Array.isArray(props.value) ? props.value : null;
+  const curMin = cur && cur[0] != null && cur[0] !== '' ? Number(cur[0]) : undefined;
+  const curMax = cur && cur[1] != null && cur[1] !== '' ? Number(cur[1]) : undefined;
+  if (sameBound(minNum, curMin) && sameBound(maxNum, curMax)) return;
   if (minNum === undefined && maxNum === undefined) {
     props.setFilter && props.setFilter(props.columnId, '');
   } else {
@@ -145,6 +167,7 @@ const a11yLabel = () => {
 };
 
 watch(() => Array.isArray(props.value) ? String(props.value[0]) + '\u0000' + String(props.value[1]) : '', () => {
-  touched.value = false;
+  minTouched.value = false;
+  maxTouched.value = false;
 }, { flush: 'post' });
 </script>

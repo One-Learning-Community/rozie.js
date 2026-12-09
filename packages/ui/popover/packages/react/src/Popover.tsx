@@ -794,8 +794,11 @@ const Popover = forwardRef<PopoverHandle, PopoverProps>(function Popover(_props:
 
       
       {!!((open || props.keepMounted) && !props.disabled) && <div className={clsx("rozie-popover-floating", { "rozie-popover-floating--static": props.disablePositioning, "rozie-popover-floating--bare": props.bare, "rozie-popover-floating--hidden": !open })} ref={floatingEl} id={rozieAttr(panelId())} role={rozieAttr(floatingRole())} aria-modal={(floatingRole() === 'dialog' ? 'true' : undefined) ?? undefined} data-rozie-s-c6cf02ea="">
-        {!!(props.arrow) && <div className={"rozie-popover-arrow"} ref={arrowEl} data-rozie-s-c6cf02ea="" />}{(typeof (props.children ?? props.slots?.['']) === 'function' ? ((props.children ?? props.slots?.['']) as Function)() : (props.children ?? props.slots?.['']))}
-      </div>}</div>
+        {!!(props.arrow) && <div className={"rozie-popover-arrow"} ref={arrowEl} data-rozie-s-c6cf02ea="" />}
+        {(typeof (props.children ?? props.slots?.['']) === 'function' ? ((props.children ?? props.slots?.['']) as Function)() : (props.children ?? props.slots?.['']))}
+      </div>}
+
+    </div>
     </>
   );
 });

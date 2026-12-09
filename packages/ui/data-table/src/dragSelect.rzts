@@ -13,7 +13,10 @@
 const teardownRangeDrag = () => {
   if (typeof document !== 'undefined') {
     if (rangeDragMove) document.removeEventListener('pointermove', rangeDragMove)
-    if (rangeDragUp) document.removeEventListener('pointerup', rangeDragUp)
+    if (rangeDragUp) {
+      document.removeEventListener('pointerup', rangeDragUp)
+      document.removeEventListener('pointercancel', rangeDragUp)
+    }
   }
   rangeDragMove = null
   rangeDragUp = null
@@ -40,6 +43,9 @@ const beginRangeDrag = (anchorR, anchorC) => {
   // teardownRangeDrag is idempotent (no-op when nothing is attached) and does NOT touch
   // rangeDragMoved, which is reset per-gesture immediately below.
   teardownRangeDrag()
+  // B-04: a new drag starts a new range. The focusin that follows the press clears the old range
+  // too, but not when the press lands on the cell that already holds focus (no focusin fires).
+  clearRange()
   rangeDragging = true
   rangeDragMoved = false
   let lastCell = { r: anchorR, c: anchorC }
@@ -52,8 +58,9 @@ const beginRangeDrag = (anchorR, anchorC) => {
       setRangeFocus(cell.r, cell.c, anchorR, anchorC)
     }
   }
+  // `up` also ends the drag on a pointercancel (B-05: touch pans, a lost pointer).
   const up = () => {
-    // teardownRangeDrag clears rangeDragging + removes both listeners (the fill-drag CR-04 path).
+    // teardownRangeDrag clears rangeDragging + removes the listeners (the fill-drag CR-04 path).
     teardownRangeDrag()
   }
   // Track the live handlers so $onUnmount can remove them on a mid-drag unmount (CR-04).
@@ -62,6 +69,7 @@ const beginRangeDrag = (anchorR, anchorC) => {
   if (typeof document !== 'undefined') {
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', up)
+    document.addEventListener('pointercancel', up)
   }
 }
 

@@ -7,7 +7,8 @@
 
   <div v-if="open" ref="panelElRef" class="dropdown-panel" role="menu">
     <slot :close="close"></slot>
-  </div></div>
+  </div>
+</div>
 
 </template>
 

@@ -83,15 +83,19 @@ export class EditorText {
     this.touched.set(true);
   };
   // commit/cancel are Function props (default null) — guard before calling.
+  // C-08: an untouched editor commits the stored value as it is (a number 5 or a null stays
+  // itself; the text draft would have committed "5" / ""), which the host sees as no change.
   doCommit = () => {
     const __commit = this.commit();
-    __commit && __commit(this.draftValue());
+    __commit && __commit(this.touched() ? this.draft() : this.value());
   };
   doCancel = () => {
     const __cancel = this.cancel();
     __cancel && __cancel();
   };
   onKeydown = (e: any) => {
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Enter') {
       e.preventDefault();
       this.doCommit();

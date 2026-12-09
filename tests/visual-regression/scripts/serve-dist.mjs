@@ -40,7 +40,7 @@
  */
 import cluster from 'node:cluster';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { availableParallelism, cpus } from 'node:os';
 import { dirname, extname, join, normalize, relative, resolve } from 'node:path';
@@ -52,8 +52,15 @@ const gzip = promisify(gzipCb);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..', 'dist');
-const GZ_CACHE = resolve(__dirname, '..', '.preview-gz');
+// Under node_modules/ on purpose: the Rozie plugin walks this package's root for
+// `.rozie` files at every build start and skips `node_modules`. The cache used
+// to live at `<root>/.preview-gz`, was never pruned, and grew to 470k files of
+// stale content-hashed assets — each of the six target builds spent ~30s
+// lstat-ing it.
+const GZ_CACHE = resolve(__dirname, '..', 'node_modules', '.cache', 'rozie-vr-preview-gz');
 const PORT = Number(process.env.VR_PREVIEW_PORT ?? 4180);
+/** Worker exit code meaning "could not bind the port" — never restart on it. */
+const PORT_IN_USE_EXIT = 98;
 
 /**
  * `availableParallelism()` reflects the cgroup CPU budget the container was
@@ -119,12 +126,15 @@ async function walk(dir) {
 }
 
 /**
- * Pre-compress every compressible asset into `.preview-gz/`, mirroring the
+ * Pre-compress every compressible asset into the gzip cache, mirroring the
  * dist/ layout. Runs ONCE in the primary before any worker starts listening, so
  * no request ever pays compression. Cache lives outside dist/ so it cannot
  * pollute build output or be mistaken for an emitted artifact.
  */
 async function precompress() {
+  // Asset names are content-hashed, so every rebuild orphans the previous set.
+  // Start from empty rather than let the cache grow without bound.
+  await rm(GZ_CACHE, { recursive: true, force: true });
   const files = await walk(ROOT);
   let count = 0;
   let rawBytes = 0;
@@ -216,6 +226,20 @@ if (cluster.isPrimary) {
     process.exit(1);
   }
 
+  // Fail before touching the gzip cache: the server already on this port is
+  // reading from it.
+  await new Promise((ok) => {
+    const probe = createServer();
+    probe.once('error', (err) => {
+      if (err.code !== 'EADDRINUSE') throw err;
+      console.error(
+        `[vr-preview] port ${PORT} is already in use — another preview server is running. Exiting.`,
+      );
+      process.exit(1);
+    });
+    probe.listen(PORT, () => probe.close(ok));
+  });
+
   // Must be set before the first threadpool task is queued — Node reads it when
   // the pool is lazily created, and mutating it afterwards is a no-op.
   process.env.UV_THREADPOOL_SIZE ||= String(PARALLELISM);
@@ -232,8 +256,30 @@ if (cluster.isPrimary) {
 
   // A worker that dies mid-suite would silently shrink capacity and could hang
   // in-flight navigations; replace it rather than limping.
+  //
+  // But a worker that cannot START must not be replaced. With the port already
+  // taken (a second `pnpm preview` beside a running one), every worker exits at
+  // once with PORT_IN_USE_EXIT and an unconditional restart forks forever: four
+  // such servers were found six hours into a session, respawning ~70 node
+  // processes in a loop and holding the machine's load average above 300.
+  // So: exit on that code, and give up if workers keep dying quickly.
+  let recentDeaths = 0;
   cluster.on('exit', (worker, code, signal) => {
     if (signal === 'SIGTERM' || signal === 'SIGINT') return;
+    if (code === PORT_IN_USE_EXIT) {
+      console.error(
+        `[vr-preview] port ${PORT} is already in use — another preview server is running. Exiting.`,
+      );
+      process.exit(1);
+    }
+    recentDeaths += 1;
+    setTimeout(() => {
+      recentDeaths -= 1;
+    }, 10_000).unref();
+    if (recentDeaths > WORKERS * 2) {
+      console.error('[vr-preview] workers keep dying; giving up rather than restart-looping.');
+      process.exit(1);
+    }
     console.error(`[vr-preview] worker ${worker.process.pid} died (${signal ?? code}); restarting`);
     cluster.fork();
   });
@@ -242,5 +288,10 @@ if (cluster.isPrimary) {
   // first worker is up; Playwright's `webServer.port` probe gates on that.
   console.log(`[vr-preview] serving ${ROOT} on http://localhost:${PORT} with ${WORKERS} workers`);
 } else {
-  createServer(handle).listen(PORT);
+  const server = createServer(handle);
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') process.exit(PORT_IN_USE_EXIT);
+    throw err;
+  });
+  server.listen(PORT);
 }

@@ -426,3 +426,105 @@ for (const target of TARGETS) {
       .toBe(3);
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+// data-table 0.10.x patch, Task 5.
+//   S-2 — grouping's expand-all default must not open `#detail` rows. DataTableGroupDemo's
+//         #detail-plain (no `expandable`) never renders one; #detail-expandable renders none
+//         at mount and one after a record row is expanded.
+//   S-7 — DataTableSortDemo: an inline `sorting` literal (a new array with the same contents
+//         on every parent render) must not reset the page, fire page-change or re-announce;
+//         sorting and pagination set together after mount both apply.
+// ═══════════════════════════════════════════════════════════════════════════════════
+const twoFrames = (page: Page) =>
+  page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-roundout detail [${target}]: S-2 grouping default opens no #detail row; expandable opens one on request`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableGroup&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const plain = mount.getByTestId('detail-plain');
+    const exp = mount.getByTestId('detail-expandable');
+    // Groups auto-expand: all six record rows are visible in both tables.
+    await expect(plain.locator('[data-group-leaf]')).toHaveCount(6, { timeout: 15_000 });
+    await expect(exp.locator('[data-group-leaf]')).toHaveCount(6, { timeout: 15_000 });
+    await twoFrames(page);
+    expect(await plain.locator('.rdt-detail-row').count()).toBe(0);
+    expect(await exp.locator('.rdt-detail-row').count()).toBe(0);
+
+    // Expand one record row's detail.
+    await exp.locator('[data-group-leaf] [data-expander]').first().click();
+    await expect(exp.locator('.rdt-detail-row')).toHaveCount(1, { timeout: 10_000 });
+    await expect(exp.getByTestId('detail-panel')).toHaveCount(1);
+    // The groups stay open.
+    await expect(exp.locator('[data-group-leaf]')).toHaveCount(6);
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-roundout sort [${target}]: S-7 an inline sorting literal survives a parent re-render`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableSort&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const inline = mount.getByTestId('inline-sort');
+    const status = inline.locator('.rdt-page-status');
+    await expect(status).toHaveText('Page 1 of 3', { timeout: 15_000 });
+    await inline.locator('.rdt-page-next').click();
+    await expect(status).toHaveText('Page 2 of 3');
+    await inline.locator('.rdt-page-next').click();
+    await expect(status).toHaveText('Page 3 of 3');
+    await twoFrames(page);
+    const pageChanges = await mount.getByTestId('inline-page-count').textContent();
+    const live = async () => ((await inline.locator('.rdt-sr-sortfilter').allTextContents()).join('|'));
+    const liveBefore = await live();
+
+    await mount.getByTestId('rerender-parent').click();
+    await expect(mount.getByTestId('render-tick')).toHaveText('1');
+    await mount.getByTestId('rerender-parent').click();
+    await expect(mount.getByTestId('render-tick')).toHaveText('2');
+    await twoFrames(page);
+    await twoFrames(page);
+    await expect(status).toHaveText('Page 3 of 3');
+    expect(await mount.getByTestId('inline-page-count').textContent()).toBe(pageChanges);
+    expect(await live()).toBe(liveBefore);
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-roundout sort [${target}]: S-7 sorting and pagination restored together both apply`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableSort&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const restore = mount.getByTestId('restore-sort');
+    const status = restore.locator('.rdt-page-status');
+    await expect(status).toHaveText('Page 1 of 3', { timeout: 15_000 });
+    await mount.getByTestId('restore-view').click();
+    await expect(status).toHaveText('Page 3 of 3', { timeout: 10_000 });
+    // Name descending, page 3 = Row 10 .. Row 01.
+    await expect(restore.locator('tbody tr').first()).toContainText('Row 10', { timeout: 10_000 });
+    await twoFrames(page);
+    await expect(status).toHaveText('Page 3 of 3');
+  });
+}
+
+// D-09 (fix round 1): without getRowId the table-core row ids are indices, which collide with the
+// data ids [5,3,1,4,2]. toggleRowExpanded(1) must open the record whose data id is 1 (index 2),
+// not index 1 (data id 3).
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-roundout expand [${target}]: D-09 toggleRowExpanded addresses the data id when ids collide`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=DataTableExpand&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const table = mount.getByTestId('collide-table');
+    await expect(table.locator('tbody tr').first()).toBeVisible({ timeout: 15_000 });
+    await mount.getByTestId('toggle-collide-1').click();
+    await expect(table.getByTestId('collide-detail')).toHaveCount(1, { timeout: 10_000 });
+    await expect(table.getByTestId('collide-detail')).toHaveText('Detail 1');
+  });
+}

@@ -51,12 +51,7 @@ export default class DiscriminatedModelNarrow extends SignalWatcher(LitElement) 
   }
 
   render() {
-    return html`
-<div class="sel" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-e171bcde>
-  ${rozieDisplay(this.label())} ${rozieDisplay(this.count())} ${rozieDisplay(this.first())} ${rozieDisplay(this.both())}
-  <button @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.reset(); }} data-rozie-s-e171bcde>reset</button>
-</div>
-`;
+    return html`<div class="sel" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-e171bcde>${rozieDisplay(this.label())} ${rozieDisplay(this.count())} ${rozieDisplay(this.first())} ${rozieDisplay(this.both())} <button @click=${($event: MouseEvent & { currentTarget: HTMLButtonElement; target: HTMLButtonElement }) => { this.reset(); }} data-rozie-s-e171bcde>reset</button></div>`;
   }
 
   label = (): string => this.sel.kind === 'one' ? this.sel.id : '';

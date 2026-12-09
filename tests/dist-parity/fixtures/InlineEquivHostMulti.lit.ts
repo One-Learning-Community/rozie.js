@@ -41,14 +41,7 @@ export default class InlineEquivHostMulti extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-f6996e0e>
-  <span class="echo" data-rozie-s-f6996e0e>${rozieDisplay(this.editTransitionM)}</span>
-  <span class="echo" data-rozie-s-f6996e0e>${rozieDisplay(this.hostTailM(1))}</span>
-  <span class="echo" data-rozie-s-f6996e0e>${rozieDisplay(this.columnChromeM(1))}</span>
-  <span class="echo" data-rozie-s-f6996e0e>${rozieDisplay(this.outerM)}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-f6996e0e><span class="echo" data-rozie-s-f6996e0e>${rozieDisplay(this.editTransitionM)}</span><span class="echo" data-rozie-s-f6996e0e>${rozieDisplay(this.hostTailM(1))}</span><span class="echo" data-rozie-s-f6996e0e>${rozieDisplay(this.columnChromeM(1))}</span><span class="echo" data-rozie-s-f6996e0e>${rozieDisplay(this.outerM)}</span></div>`;
   }
 
   headM = (n: number): number => n + 1;

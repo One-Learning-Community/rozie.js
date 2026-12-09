@@ -30,11 +30,7 @@ export default class PartialInlineHostC extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d770543a>
-  <span class="echo" data-rozie-s-d770543a>${rozieDisplay(this.usedName)}</span>
-</div>
-`;
+    return html`<div class="partial-inline-host" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-d770543a><span class="echo" data-rozie-s-d770543a>${rozieDisplay(this.usedName)}</span></div>`;
   }
 
   double = (n: number): number => n * 2;

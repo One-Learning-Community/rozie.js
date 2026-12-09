@@ -43,6 +43,7 @@ import {
   synthesizeAttrsFallthrough,
   synthesizeListenersFallthrough,
 } from './lowerers/lowerTemplate.js';
+import { condenseTemplateWhitespace } from './lowerers/condenseWhitespace.js';
 import { lowerComponents } from './lowerers/lowerComponents.js';
 import { lowerSlots } from './lowerers/lowerSlots.js';
 import { lowerStyles } from './lowerers/lowerStyles.js';
@@ -221,7 +222,11 @@ export function lowerToIR(ast: RozieAST, opts: LowerOptions): LowerResult {
     });
   }
 
-  const slots = ast.template ? lowerSlots(ast.template, diagnostics) : [];
+  // Gate A (data-table 0.10.x patch) — template whitespace is normalised ONCE here, with Vue's
+  // condense rules, so every lowerer and every emitter sees the same text nodes.
+  const template = ast.template ? condenseTemplateWhitespace(ast.template) : null;
+
+  const slots = template ? lowerSlots(template, diagnostics) : [];
 
   const listenersFromBlock = ast.listeners
     ? lowerListeners(ast.listeners, bindings, depGraph, opts.modifierRegistry, diagnostics)
@@ -231,9 +236,9 @@ export function lowerToIR(ast: RozieAST, opts: LowerOptions): LowerResult {
   // so lowerTemplate can annotate tagKind in a single pass.
   const componentsTable = lowerComponents(ast.components, diagnostics);
 
-  const templateResult = ast.template
+  const templateResult = template
     ? lowerTemplate(
-        ast.template,
+        template,
         bindings,
         depGraph,
         opts.modifierRegistry,

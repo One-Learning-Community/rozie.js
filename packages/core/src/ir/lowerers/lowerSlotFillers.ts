@@ -335,14 +335,19 @@ export function extractSlotFillers(
   // R3 default-shorthand: filter out pure-whitespace static text and synthesize
   // a single { name: '' } SlotFillerDecl wrapping the meaningful loose
   // children. Mixing loose + explicit default → ROZ940.
-  const meaningfulLoose = looseChildren.filter((c) => {
-    if (c.type === 'TemplateStaticText') {
-      return c.text.trim().length > 0;
-    }
-    return true;
-  });
+  // Final fix wave B4: only whitespace core marked `formatting` (renders nothing under Vue's rules)
+  // is dropped from the filler body. A condensed space between two children is content:
+  // `<P>{{ n }}⏎<b>items</b></P>` rendered "3items" when every whitespace-only text was dropped.
+  // A filler is still synthesized only when some child is more than HTML whitespace (a lone
+  // no-break space counts as content).
+  const meaningfulLoose = looseChildren.filter(
+    (c) => !(c.type === 'TemplateStaticText' && c.formatting === true),
+  );
+  const hasContent = meaningfulLoose.some(
+    (c) => c.type !== 'TemplateStaticText' || !/^[\t\r\n\f ]*$/.test(c.text),
+  );
 
-  if (meaningfulLoose.length > 0) {
+  if (hasContent) {
     if (explicitDefaultLoc !== null) {
       diagnostics.push({
         code: RozieErrorCode.DUPLICATE_DEFAULT_FILL,

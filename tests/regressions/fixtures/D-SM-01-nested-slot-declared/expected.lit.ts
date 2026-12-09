@@ -70,16 +70,7 @@ export default class NestedSlotDeclared extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="outer" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-3bc5be6c>
-  
-  <slot name="wrapper">
-    <div class="wrapper-fallback" data-rozie-s-3bc5be6c>
-      <slot name="inner"></slot>
-    </div>
-  </slot>
-</div>
-`;
+    return html`<div class="outer" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-3bc5be6c><slot name="wrapper"><div class="wrapper-fallback" data-rozie-s-3bc5be6c><slot name="inner"></slot></div></slot></div>`;
   }
 
   /**

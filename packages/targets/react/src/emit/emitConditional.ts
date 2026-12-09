@@ -18,6 +18,7 @@ import type { TemplateConditionalIR, IRTemplateNode as TemplateNode } from '@roz
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
 import type { EmitNodeCtx } from './emitTemplateNode.js';
 import { stripBalancedMustache } from './unwrapMustache.js';
+import { jsxShownChildren } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 
 /**
  * Render a branch's body as a single JSX expression. Multiple children
@@ -54,9 +55,11 @@ function renderBranchBody(
   emitNodeFn: (n: TemplateNode, ctx: EmitNodeCtx) => string,
   branchKey: string | null = null,
 ): string {
-  if (body.length === 0) return 'null';
-  if (body.length === 1) {
-    const only = body[0]!;
+  const shown = jsxShownChildren(body);
+  if (shown.length === 0) return 'null';
+  // A lone text child takes the fragment path below: bare text is not an expression.
+  if (shown.length === 1 && shown[0]!.type !== 'TemplateStaticText') {
+    const only = shown[0]!;
     const rendered = emitNodeFn(
       only,
       branchKey !== null && only.type === 'TemplateElement'

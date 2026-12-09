@@ -2,7 +2,8 @@
 
 <div class="probe" v-bind="$attrs">
   <span class="count">count: {{ state.count }}</span>
-  <span v-if="cloned" class="cloned">cloned</span></div>
+  <span v-if="cloned" class="cloned">cloned</span>
+</div>
 
 </template>
 

@@ -52,11 +52,24 @@ let {
 let inputEl = $state<HTMLInputElement | undefined>(undefined);
 
 // Immediate-commit-on-change: read .checked the global-filter way, coerce to a
-// real boolean, and commit it directly.
+// real boolean, and commit it directly. A blur commits too (below).
 const onChange = (e: any) => {
   commit && commit(!!(e && e.target ? e.target.checked : false));
 };
+// C-02: commit on blur like the other drop-ins. A checkbox commits on change already, so a blur
+// usually has nothing new — but without it a click-away from an untouched checkbox left the
+// editor open and the grid keymap dead. An unchanged value is a no-op commit that just closes.
+// A5: "unchanged" is judged on the box the user sees: when the stored value shows as the same
+// state (null/undefined shows unchecked, a truthy non-boolean shows checked), the stored value is
+// committed as it is, so a blur never rewrites null as false or "yes" as true.
+const onBlur = (e: any) => {
+  if (!commit) return;
+  const c = !!(e && e.target ? e.target.checked : value);
+  commit(c === !!value ? value : c);
+};
 const onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Escape') {
     e.preventDefault();
     cancel && cancel();
@@ -89,4 +102,4 @@ onMount(() => {
 });
 </script>
 
-<input bind:this={inputEl} class="rdt-cell-editor" type="checkbox" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} checked={!!value} onchange={($event) => { onChange($event); }} onkeydown={($event) => { onKeydown($event); }} data-rozie-s-3d792482 />
+<input bind:this={inputEl} class="rdt-cell-editor" type="checkbox" data-editing-cell="" aria-label={rozieAttr(a11yLabel())} checked={!!value} onchange={($event) => { onChange($event); }} onkeydown={($event) => { onKeydown($event); }} onblur={($event) => { onBlur($event); }} data-rozie-s-3d792482 />

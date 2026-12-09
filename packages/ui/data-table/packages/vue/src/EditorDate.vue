@@ -78,8 +78,9 @@ const onInput = (e: any) => {
   touched.value = true;
 };
 const doCommit = () => {
-  // commit the ISO date string the native control already produced.
-  props.commit && props.commit(draftValue());
+  // commit the ISO date string the native control already produced. C-08: untouched, commit the
+  // stored value as it is (a Date, an ISO timestamp or a null stays itself — no change).
+  props.commit && props.commit(touched.value ? draftValue() : props.value);
 };
 const doCancel = () => {
   props.cancel && props.cancel();
@@ -89,6 +90,8 @@ const onChange = (e: any) => {
   touched.value = true;
 };
 const onKeydown = (e: any) => {
+  // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+  if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
   if (e && e.key === 'Enter') {
     e.preventDefault();
     doCommit();

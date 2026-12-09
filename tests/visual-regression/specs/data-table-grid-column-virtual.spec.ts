@@ -1455,8 +1455,12 @@ for (const target of TARGETS) {
 // that A-03 is about — so a failure here is a spacer/geometry fault, not a header-span fault.
 // ═══════════════════════════════════════════════════════════════════════════════════════
 const F08_COL_COUNT = 60;
-const F08_COL_W = 150; // table-core's default; this demo sets no per-column size (see A-01)
-const F08_EXPECTED_TOTAL = F08_COL_COUNT * F08_COL_W; // 9000
+const F08_COL_W = 150; // table-core's default, for every column but two (see A-01)
+// D-01 / X-9: the demo gives Col 3 260px and Col 6 90px, so the pin test can tell a column sized
+// as its neighbour. Col 3 is in the window at scrollLeft 0, so it is the widest cell there.
+const F08_COL3_W = 260;
+const F08_COL6_W = 90;
+const F08_EXPECTED_TOTAL = (F08_COL_COUNT - 2) * F08_COL_W + F08_COL3_W + F08_COL6_W; // 9050
 
 async function columnAxisRowGeometry(
   page: Page,
@@ -1507,8 +1511,8 @@ for (const target of TARGETS) {
     const probe0 = await columnAxisRowGeometry(page);
     expect(probe0, 'F-08 probe must resolve a body row').not.toBeNull();
     expect(
-      Math.abs((probe0 as NonNullable<typeof probe0>).widest - F08_COL_W),
-      `F-08 assumes ${F08_COL_W}px data columns; demo now renders ${(probe0 as NonNullable<typeof probe0>).widest}px`,
+      Math.abs((probe0 as NonNullable<typeof probe0>).widest - F08_COL3_W),
+      `F-08 assumes a ${F08_COL3_W}px Col 3 and ${F08_COL_W}px data columns; demo now renders a ${(probe0 as NonNullable<typeof probe0>).widest}px widest cell`,
     ).toBeLessThanOrEqual(1);
 
     for (const left of [0, 3000, 6000]) {
@@ -1610,5 +1614,93 @@ for (const target of TARGETS) {
     await page.waitForTimeout(200);
     const scrollWidthBack = await stableScrollWidthOf(page);
     expect(Math.abs(scrollWidthBack - scrollWidthAfter)).toBeLessThanOrEqual(4);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+// D-01 / X-9 (data-table 0.10.x patch, Task 6): the column window indexes RENDER order.
+// Pinning moves a column out of its leaf position (start-pinned leaves render first, end-pinned
+// last), and the rendered cells follow that order. The column virtualizer used to size and force
+// columns by table-core's leaf order instead, so a pinned column was sized as its neighbour,
+// forced as the wrong index, and dropped out when the window scrolled away from its old slot.
+// With Col 3 pinned to the start and Col 6 to the end: at scrollLeft 0, mid and max, Col 3 hugs
+// the container's left edge, Col 6 its right edge, every rendered body cell lines up with its
+// header, and every rendered column is its declared width (Col 3 260px, Col 6 90px, others 150px).
+// ═══════════════════════════════════════════════════════════════════════════════════
+type ColGeom = {
+  container: { left: number; right: number };
+  ths: { id: string; left: number; right: number; width: number }[];
+  tds: { id: string; left: number; right: number }[];
+};
+async function pinnedGeometry(page: Page): Promise<ColGeom> {
+  return page.evaluate(() => {
+    const w = window as unknown as {
+      __findWithinGridTable: (s: string) => Element | null;
+      __findAllWithinGridTable: (s: string) => Element[];
+    };
+    const sc = w.__findWithinGridTable('.rdt-scroll') as HTMLElement;
+    const cr = sc.getBoundingClientRect();
+    // The leaf header row is the LAST row of .rdt-th cells (the filter row uses .rdt-filter-cell).
+    const headRows = w.__findAllWithinGridTable('thead tr');
+    let leafRow: Element | null = null;
+    for (const tr of headRows) if (tr.querySelector('th.rdt-th[data-col]')) leafRow = tr;
+    const ths = leafRow
+      ? Array.from(leafRow.querySelectorAll('th.rdt-th[data-col]')).map((th) => {
+          const r = th.getBoundingClientRect();
+          return { id: th.getAttribute('data-col') || '', left: r.left, right: r.right, width: r.width };
+        })
+      : [];
+    const firstRow = w.__findAllWithinGridTable('tbody tr').find((tr) => tr.querySelector('td[data-grid-cell]')) || null;
+    const tds = firstRow
+      ? Array.from(firstRow.querySelectorAll('td[data-grid-cell]')).map((td) => {
+          const r = td.getBoundingClientRect();
+          return { id: td.getAttribute('data-col') || '', left: r.left, right: r.right };
+        })
+      : [];
+    // The scroll container's visible box, inside any vertical scrollbar.
+    return { container: { left: cr.left + sc.clientLeft, right: cr.left + sc.clientLeft + sc.clientWidth }, ths, tds };
+  });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`D-01 pinned columns stay pinned under column windowing [${target}]`, async ({ page }) => {
+    await gotoDemo(page, target);
+    await page.getByTestId('pin-col3-start').click();
+    await page.getByTestId('pin-col6-end').click();
+
+    const settle = () =>
+      page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    const maxLeft = await page.evaluate(() => {
+      const el = (window as unknown as { __findWithinGridTable: (s: string) => Element | null }).__findWithinGridTable('.rdt-scroll') as HTMLElement;
+      return el.scrollWidth - el.clientWidth;
+    });
+    expect(maxLeft).toBeGreaterThan(0);
+
+    for (const left of [0, Math.round(maxLeft / 2), maxLeft]) {
+      await scrollGridTo(page, left);
+      await settle();
+      await expect
+        .poll(async () => {
+          await settle();
+          const g = await pinnedGeometry(page);
+          const problems: string[] = [];
+          const c3 = g.ths.find((t) => t.id === 'col3');
+          const c6 = g.ths.find((t) => t.id === 'col6');
+          if (!c3) problems.push('col3 header missing');
+          else if (Math.abs(c3.left - g.container.left) > 1) problems.push(`col3 left ${c3.left} vs ${g.container.left}`);
+          if (!c6) problems.push('col6 header missing');
+          else if (Math.abs(c6.right - g.container.right) > 1) problems.push(`col6 right ${c6.right} vs ${g.container.right}`);
+          for (const td of g.tds) {
+            const th = g.ths.find((t) => t.id === td.id);
+            if (!th) { problems.push(`td ${td.id} has no header`); continue; }
+            if (Math.abs(th.left - td.left) > 1 || Math.abs(th.right - td.right) > 1) problems.push(`td ${td.id} misaligned`);
+          }
+          // Each rendered column is its declared width: Col 3 260px, Col 6 90px, the rest 150px.
+          const declared = (id: string) => (id === 'col3' ? 260 : id === 'col6' ? 90 : 150);
+          for (const th of g.ths) if (Math.abs(th.width - declared(th.id)) > 1) problems.push(`${th.id} width ${th.width}`);
+          return problems.join('; ');
+        }, { timeout: 10_000, message: `geometry at scrollLeft ${left}` })
+        .toBe('');
+    }
   });
 }

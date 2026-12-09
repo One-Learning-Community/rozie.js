@@ -40,9 +40,7 @@ export default class RefConstShadow extends SignalWatcher(LitElement) {
   }
 
   render() {
-    return html`
-<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-477c96a9><div data-rozie-ref="box" data-rozie-s-477c96a9>x</div></div>
-`;
+    return html`<div class="r" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-477c96a9><div data-rozie-ref="box" data-rozie-s-477c96a9>x</div></div>`;
   }
 
   box = 0;

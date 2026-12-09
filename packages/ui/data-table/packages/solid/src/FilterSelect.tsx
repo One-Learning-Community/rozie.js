@@ -64,12 +64,22 @@ export default function FilterSelect(_props: FilterSelectProps): JSX.Element {
 
   // Immediate-apply-on-change: read the selected value the global-filter way. An
   // empty value (the leading "All" option) clears the column filter.
+  // Fix round 1: the <select> reads back TEXT, so on a numeric column choosing `1` used to filter by
+  // the string '1' — a text match that also kept 10..19 and 21. The chosen option is mapped back to
+  // its raw `uniqueValues` key, and a number filter value is an exact match.
+  function rawKeyFor(text: any) {
+    const keys = Array.isArray(local.uniqueValues) ? local.uniqueValues : [];
+    for (let i = 0; i < keys.length; i++) {
+      if (String(keys[i]) === text) return keys[i];
+    }
+    return text;
+  }
   function onChange(e: any) {
     const v = e && e.target ? e.target.value : '';
     if (v === '') {
       local.setFilter && local.setFilter(local.columnId, '');
     } else {
-      local.setFilter && local.setFilter(local.columnId, v);
+      local.setFilter && local.setFilter(local.columnId, rawKeyFor(v));
     }
   }
 

@@ -47,3 +47,8 @@ export const allRowsSelectedIn = (rows: any[], sel: Record<string, unknown> | nu
 // from lingering after a clear-all while table-core's atom catches up.
 export const someRowsSelectedIn = (sel: Record<string, unknown> | null | undefined): boolean =>
   !!sel && Object.keys(sel).length > 0
+
+// D-07: select-all (the header box, the #selectAll toggle, the toggleAllRows verb) in `single`
+// selection mode may only clear: selecting every row is not a single selection. `value`
+// undefined means "toggle", which can select, so it is refused too.
+export const selectAllAllowed = (mode: unknown, value: unknown): boolean => mode !== 'single' || value === false

@@ -16,11 +16,9 @@ export default function ExpensiveDiscriminant(props: ExpensiveDiscriminantProps)
 
   return (
     <>
-    {(() => { const __rozieMatch_0 = classify(); return (__rozieMatch_0 === 'pass') ? <>
-        <div className={"passed"} data-rozie-s-bb543ee0="">
+    {(() => { const __rozieMatch_0 = classify(); return (__rozieMatch_0 === 'pass') ? <div className={"passed"} data-rozie-s-bb543ee0="">
           {(() => { const __rozieMatch_1 = subClassify(); return (__rozieMatch_1 === 'distinction') ? <strong data-rozie-s-bb543ee0="">passed with distinction</strong> : (__rozieMatch_1 === 'merit') ? <span key={"rozie-if-1-1"} data-rozie-s-bb543ee0="">passed with merit</span> : <span key={"rozie-if-1-2"} data-rozie-s-bb543ee0="">passed</span>; })()}
-        </div>
-      </> : (__rozieMatch_0 === 'fail') ? <span key={"rozie-if-0-1"} className={"failed"} data-rozie-s-bb543ee0="">did not pass</span> : <span key={"rozie-if-0-2"} className={"unknown"} data-rozie-s-bb543ee0="">ungraded</span>; })()}
+        </div> : (__rozieMatch_0 === 'fail') ? <span key={"rozie-if-0-1"} className={"failed"} data-rozie-s-bb543ee0="">did not pass</span> : <span key={"rozie-if-0-2"} className={"unknown"} data-rozie-s-bb543ee0="">ungraded</span>; })()}
     </>
   );
 }

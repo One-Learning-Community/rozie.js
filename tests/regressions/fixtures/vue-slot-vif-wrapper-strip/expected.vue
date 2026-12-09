@@ -4,7 +4,8 @@
   <header v-if="$slots.header || props.title">
     
     <slot name="header">{{ props.title }}</slot>
-  </header><div class="body">
+  </header>
+  <div class="body">
     <slot></slot>
   </div>
 </section>

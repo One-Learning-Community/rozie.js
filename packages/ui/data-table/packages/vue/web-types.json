@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/JetBrains/web-types/master/schema/web-types.json",
   "name": "@rozie-ui/data-table-vue",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description-markup": "markdown",
   "framework": "vue",
   "contributions": {
@@ -145,7 +145,7 @@
               "description": "Replaces the text the table renders on its own: the search box and Columns menu, header menu items and button names, checkbox and expander names, the pager, and the screen-reader announcements. Pass any subset of `DataTableLabels` (typed `DataTableLabelsInput`); keys you leave out keep the English default. Text with a number or a name is a function (`pageStatus: (page, pageCount) => …`), so a translation can change the word order. Binding a new object updates the text in place, without a remount; on Vue, Svelte and Solid a key changed in place on a reactive object also updates it, while React, Angular and Lit need a new object. Text inside your own slots is yours. Define the object in your script and bind it (Angular templates reject inline arrow functions).",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
-                "datatablelabelsinput"
+                "DataTableLabelsInput"
               ],
               "default": "null"
             },
@@ -163,7 +163,7 @@
               "description": "Extra classes for each record row's `<tr>`: `(row, index) => string | string[] | Record<string, boolean> | undefined`, where `row` is the original data object and `index` its absolute display-order index: the row's position after sorting, filtering, grouping and expansion, before pagination (the same index `row-activate` reports). Group header rows and lazy placeholder rows never get it. Returning `undefined` adds nothing; a function that throws adds nothing (with one console warning outside production). Define the function in your script and bind it (Angular templates reject inline arrow functions).",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
-                "datatablerowclass"
+                "DataTableRowClass"
               ],
               "default": "null"
             },
@@ -540,17 +540,12 @@
               "type": "{ checked: any; indeterminate: any; toggle: any }"
             },
             {
-              "name": "default",
+              "name": "colHeader-<id>",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": "{ columnId: any; column: any; label: any }"
             },
             {
-              "name": "default",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; label: any }"
-            },
-            {
-              "name": "default",
+              "name": "filter-<id>",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": "{ columnId: any; value: any; uniqueValues: any; minMax: any; columnLabel: any; setFilter: any; labels: any }"
             },
@@ -565,68 +560,14 @@
               "type": "{ row: any; checked: any; toggle: any }"
             },
             {
-              "name": "default",
+              "name": "cell-<id>",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": "{ columnId: any; column: any; row: any; value: any }"
             },
             {
-              "name": "default",
+              "name": "editor-<id>",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; rangeSize: any; labels: any }"
-            },
-            {
-              "name": "default",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; row: any; value: any }"
-            },
-            {
-              "name": "detail",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ row: any }"
-            },
-            {
-              "name": "empty",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme"
-            },
-            {
-              "name": "selectAll",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ checked: any; indeterminate: any; toggle: any }"
-            },
-            {
-              "name": "default",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; label: any }"
-            },
-            {
-              "name": "default",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; label: any }"
-            },
-            {
-              "name": "default",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; value: any; uniqueValues: any; minMax: any; columnLabel: any; setFilter: any; labels: any }"
-            },
-            {
-              "name": "selectCell",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ row: any; checked: any; toggle: any }"
-            },
-            {
-              "name": "default",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; row: any; value: any }"
-            },
-            {
-              "name": "default",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; rangeSize: any; labels: any }"
-            },
-            {
-              "name": "default",
-              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; row: any; value: any }"
             },
             {
               "name": "detail",
@@ -1003,7 +944,7 @@
             },
             {
               "name": "commit",
-              "description": "`(value) => void` — commit the cell. The draft is coerced with `Number()` at commit time; an empty/whitespace or non-numeric draft commits `null` (never `NaN`). Null-guarded at call sites.",
+              "description": "`(value) => void` — commit the cell. The text draft is parsed at commit time: an empty/whitespace draft commits `null`, a number (`-5`, `.5`, `1e3`) commits that number, and text that is not a number cancels the edit instead (never `NaN`). Null-guarded at call sites.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
                 "function"
@@ -1351,7 +1292,7 @@
             },
             {
               "name": "set-filter",
-              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies, Escape clears). Null-guarded at call sites.",
+              "description": "`(columnId, value) => void` — apply the column filter (Enter / blur applies a changed value, Escape clears). Null-guarded at call sites.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
                 "function"
@@ -1441,7 +1382,7 @@
               "description": "The text this drop-in renders (`rangeMin`, `rangeMax`), as a `FilterNumberRangeLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
-                "filternumberrangelabels"
+                "FilterNumberRangeLabels"
               ],
               "default": "null"
             }
@@ -1519,7 +1460,7 @@
               "description": "The text this drop-in renders (`filterAll`), as a `FilterSelectLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#filter` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
-                "filterselectlabels"
+                "FilterSelectLabels"
               ],
               "default": "null"
             }
@@ -1579,7 +1520,7 @@
               "description": "The text this drop-in renders (`groupBy`, `activeGrouping`, `groupDropHint`, `groupToken`, `removeGrouping`, `clearGrouping`), as a `GroupBarLabels` (those keys of `DataTableLabels`; any subset). Forward the `labels` key of the `#groupBar` slot scope and it follows the table's own `labels` prop; keys left out, `null` or `undefined` keep the English default.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
-                "groupbarlabels"
+                "GroupBarLabels"
               ],
               "default": "null"
             }

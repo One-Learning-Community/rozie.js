@@ -259,14 +259,7 @@ private portals = {
   }
 
   render() {
-    return html`
-<div class="rozie-chart" style=${styleMap({ height: this.height + 'px', width: this.width ? this.width + 'px' : undefined })} data-rozie-s-d3ac8fdc>
-  
-  <canvas role="img" aria-label=${this.ariaLabel} data-rozie-ref="canvasEl" data-rozie-s-d3ac8fdc><slot name="fallback"></slot></canvas>
-</div>
-
-<slot name="tooltip"></slot>
-`;
+    return html`<div class="rozie-chart" style=${styleMap({ height: this.height + 'px', width: this.width ? this.width + 'px' : undefined })} data-rozie-s-d3ac8fdc><canvas role="img" aria-label=${this.ariaLabel} data-rozie-ref="canvasEl" data-rozie-s-d3ac8fdc><slot name="fallback"></slot></canvas></div><slot name="tooltip"></slot>`;
   }
 
   // Chart.js v3+ ships with no controllers/elements/scales pre-registered. The

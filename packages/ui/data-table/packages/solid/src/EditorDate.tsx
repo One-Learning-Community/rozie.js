@@ -94,8 +94,9 @@ export default function EditorDate(_props: EditorDateProps): JSX.Element {
     setTouched(true);
   }
   function doCommit() {
-    // commit the ISO date string the native control already produced.
-    local.commit && local.commit(draftValue());
+    // commit the ISO date string the native control already produced. C-08: untouched, commit the
+    // stored value as it is (a Date, an ISO timestamp or a null stays itself — no change).
+    local.commit && local.commit(touched() ? draftValue() : local.value);
   }
   function doCancel() {
     local.cancel && local.cancel();
@@ -105,6 +106,8 @@ export default function EditorDate(_props: EditorDateProps): JSX.Element {
     setTouched(true);
   }
   function onKeydown(e: any) {
+    // C-17: a key that is part of an IME composition (the Enter that confirms a candidate) is the IME's.
+    if (e && (e.isComposing || e.nativeEvent && e.nativeEvent.isComposing || e.keyCode === 229)) return;
     if (e && e.key === 'Enter') {
       e.preventDefault();
       doCommit();

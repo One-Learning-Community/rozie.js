@@ -14,7 +14,8 @@ export default function PresenceCheckFixture(_props: PresenceCheckFixtureProps):
     <div {...attrs} class={"presence-check-fixture" + (((attrs as unknown as Record<string, unknown>).class as string | undefined) ? " " + ((attrs as unknown as Record<string, unknown>).class as string | undefined) : "")} data-rozie-s-313bf282="">
       {<Show when={(_props.asideSlot ?? _props.slots?.['aside'])}><aside data-rozie-s-313bf282="">
         {(_props.asideSlot ?? _props.slots?.['aside']?.({}))}
-      </aside></Show>}</div>
+      </aside></Show>}
+    </div>
     </>
   );
 }

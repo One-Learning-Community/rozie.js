@@ -23,7 +23,8 @@
     </li>
   </ul><p v-else class="empty">
     <slot name="empty">Nothing to do. ✨</slot>
-  </p></div>
+  </p>
+</div>
 
 </template>
 

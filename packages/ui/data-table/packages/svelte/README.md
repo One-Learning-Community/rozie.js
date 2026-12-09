@@ -1,6 +1,6 @@
 # @rozie-ui/data-table-svelte
 
-Idiomatic **svelte** `DataTable` — a headless, fully-accessible (WAI-ARIA) data table (sorting, global + per-column filtering, pagination, row selection, column visibility / resize / pinning (plus a programmatic `columnOrder` slice, no drag affordance), sticky header) compiled from one [Rozie](https://github.com/One-Learning-Community/rozie.js) source. The state engine is `@tanstack/table-core` — the SAME framework-agnostic core behind TanStack Table, wired to this framework's reactivity with NO per-framework adapter. The table's primary surfaces are themed through 18 `--rozie-data-table-*` custom properties, so it re-skins to any design system. This package is generated; do not edit `src/` by hand.
+Idiomatic **svelte** `DataTable` — a headless, fully-accessible (WAI-ARIA) data table (sorting, global + per-column filtering, pagination, row selection, column visibility / resize / pinning (plus a programmatic `columnOrder` slice, no drag affordance), sticky header) compiled from one [Rozie](https://github.com/One-Learning-Community/rozie.js) source. The state engine is `@tanstack/table-core` — the SAME framework-agnostic core behind TanStack Table, wired to this framework's reactivity with NO per-framework adapter. The table's primary surfaces are themed through 20 `--rozie-data-table-*` custom properties, so it re-skins to any design system. This package is generated; do not edit `src/` by hand.
 
 ## Install
 
@@ -103,8 +103,8 @@ Columns may be declared as a `columns` config array **or** as `<Column>` childre
 
   // The component OWNS edit state — bind ONE model (bind:data) + listen for commits.
   let rows = $state([
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ]);
   const statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -139,7 +139,7 @@ Columns may be declared as a `columns` config array **or** as `<Column>` childre
 </DataTable>
 ```
 
-### Expandable rows (`#detail` slot + nested sub-rows)
+### Expandable rows: nested sub-rows (`getSubRows`)
 
 ```svelte
 <script lang="ts">
@@ -153,15 +153,35 @@ Columns may be declared as a `columns` config array **or** as `<Column>` childre
     { id: 2, name: 'Sales', headcount: 8 },
   ];
   // bind:expanded keeps MULTIPLE rows open; getSubRows yields depth-indented child rows.
-  let expanded = $state<Record<string, boolean>>({});
+  let expanded = $state<Record<string, boolean> | true>({});
   const getSubRows = (row: { children?: unknown[] }) => row.children;
 </script>
 
 <DataTable data={rows} expandable bind:expanded {getSubRows}>
   <Column field="name" header="Name" />
   <Column field="headcount" header="Headcount" />
+</DataTable>
+```
 
-  <!-- The #detail scoped slot is a snippet on Svelte; it renders under each open row. -->
+### Expandable rows: a detail panel (`#detail`)
+
+```svelte
+<script lang="ts">
+  import DataTable, { Column } from '@rozie-ui/data-table-svelte';
+
+  const rows = [
+    { id: 1, name: 'Ada Lovelace',   email: 'ada@analytical.engine',  status: 'active' },
+    { id: 2, name: 'Alan Turing',    email: 'alan@bletchley.park',    status: 'active' },
+    { id: 3, name: 'Grace Hopper',   email: 'grace@navy.mil',         status: 'away'   },
+  ];
+</script>
+
+<DataTable data={rows} expandable>
+  <Column field="name" header="Name" />
+  <Column field="email" header="Email" />
+
+  <!-- The #detail scoped slot is a snippet on Svelte; it renders under each open row
+       (no sub-rows: a row with children would expand into its children instead). -->
   {#snippet detail({ row })}
     <aside class="detail">More about {row.name}</aside>
   {/snippet}
@@ -253,8 +273,8 @@ Columns may be declared as a `columns` config array **or** as `<Column>` childre
   // through to each drop-in ({ columnId, column, row, value, commit, cancel, autofocus });
   // EditorSelect also takes `options`. Use them as-is, or fork one as a template.
   let rows = $state([
-    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41 },
-    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92 },
+    { id: 1, name: 'Alpha', qty: 3, status: 'active',   active: true,  score: 41, due: '2027-01-15' },
+    { id: 2, name: 'Beta',  qty: 7, status: 'archived', active: false, score: 92, due: '2027-02-01' },
   ]);
   const statusOptions = [
     { value: 'active',   label: 'Active' },
@@ -272,7 +292,7 @@ Columns may be declared as a `columns` config array **or** as `<Column>` childre
   <Column field="qty" header="Qty" editable editor="custom" />
   <Column field="status" header="Status" editable editor="custom" />
   <Column field="active" header="Active" editable editor="custom" />
-  <Column field="score" header="Score" editable editor="custom" />
+  <Column field="due" header="Due" editable editor="custom" />
 
   <!-- One #editor snippet, dispatched by columnId, wiring the drop-in editors. -->
   {#snippet editor(scope)}
@@ -284,7 +304,7 @@ Columns may be declared as a `columns` config array **or** as `<Column>` childre
       <EditorSelect {...scope} options={statusOptions} />
     {:else if scope.columnId === 'active'}
       <EditorCheckbox {...scope} />
-    {:else if scope.columnId === 'score'}
+    {:else if scope.columnId === 'due'}
       <EditorDate {...scope} />
     {/if}
   {/snippet}
@@ -349,7 +369,7 @@ Columns may be declared as a `columns` config array **or** as `<Column>` childre
     { id: 4, region: 'South', category: 'Hardware', units: 7, score: 60 },
   ]);
   let grouping = $state<string[]>([]);
-  let expanded = $state<Record<string, boolean>>({});
+  let expanded = $state<Record<string, boolean> | true>({});
 </script>
 
 <DataTable data={rows} groupable expandable bind:grouping bind:expanded>
@@ -407,7 +427,7 @@ Columns may be declared as a `columns` config array **or** as `<Column>` childre
 
 ## Theming
 
-The table's primary surfaces are themed through 18 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope. Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
+The table's primary surfaces are themed through 20 `--rozie-data-table-*` CSS custom properties — override any of them at any ancestor scope. Some internal details (the grid active-cell ring, range highlight, fill handle, the per-header column ⋯ menu, and most of the pagination bar beyond its control border/radius/disabled-opacity) are not yet part of the public token surface. Ready-made design-system bridges ship in the package (import `base.css` first, then a bridge):
 
 ```svelte
 <script>

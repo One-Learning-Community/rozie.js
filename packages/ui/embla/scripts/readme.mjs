@@ -195,7 +195,7 @@ const FRAMEWORK_PEER_LABEL = {
   react: 'react + react-dom',
   vue: 'vue',
   svelte: 'svelte',
-  angular: '@angular/core + @angular/common',
+  angular: '@angular/core + @angular/common + @angular/forms',
   solid: 'solid-js',
   lit: 'lit + @lit-labs/preact-signals + @preact/signals-core',
 };

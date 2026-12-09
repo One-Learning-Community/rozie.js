@@ -36,12 +36,7 @@ input[data-rozie-s-a2873aa8] { padding: 0.25rem 0.5rem; }
   }
 
   render() {
-    return html`
-<div class="cva-off-state" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-a2873aa8>
-  <input type="text" .value=${this.value} placeholder="Type a value" @input=${this.onInput} data-rozie-s-a2873aa8 />
-  <span class="echo" data-rozie-s-a2873aa8>${this.value}</span>
-</div>
-`;
+    return html`<div class="cva-off-state" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-a2873aa8><input type="text" .value=${this.value} placeholder="Type a value" @input=${this.onInput} data-rozie-s-a2873aa8 /><span class="echo" data-rozie-s-a2873aa8>${this.value}</span></div>`;
   }
 
   // Producer-side write to the `value` model prop: writing `$model.value`

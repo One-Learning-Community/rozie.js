@@ -306,9 +306,11 @@ export default function Pagination(_props: PaginationProps): JSX.Element {
       <For each={model().pages}>{(item, index) => <>
         <>{(item === 'ellipsis') ? <span class={"rozie-pagination-ellipsis"} aria-hidden="true" data-rozie-s-de247ae2="">
           {(_props.ellipsisSlot ?? _props.slots?.['ellipsis'])?.({ get index() { return index(); } }) ?? "…"}
-        </span> : null}</><>{(item !== 'ellipsis') ? <span class={"rozie-pagination-item"} data-rozie-s-de247ae2="">
+        </span> : null}</>
+        <>{(item !== 'ellipsis') ? <span class={"rozie-pagination-item"} data-rozie-s-de247ae2="">
           {(_props.itemSlot ?? _props.slots?.['item'])?.({ get page() { return item; }, get selected() { return isActive(item); }, goto: () => goToPage(item) }) ?? <button type="button" data-page-control="" aria-disabled={!!local.disabled} aria-current={rozieAttr(isActive(item) ? 'page' : null)} aria-label={rozieAttr('Go to page ' + item)} class={"rozie-pagination-page" + " " + rozieClass({ 'is-active': isActive(item) })} tabIndex={rozieAttr(tabIndexFor(isActive(item)))} disabled={!!local.disabled} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { goToPage(item); }} data-rozie-s-de247ae2="">{rozieDisplay(item)}</button>}
-        </span> : null}</></>}</For>
+        </span> : null}</>
+      </>}</For>
 
       
       {(_props.nextControlSlot ?? _props.slots?.['nextControl'])?.({ get disabled() { return !canNext() || local.disabled; }, get goto() { return goNext; }, get page() { return currentPage() + 1; } }) ?? <button type="button" data-page-control="" aria-disabled={!!(!canNext() || local.disabled)} aria-label="Next page" class={"rozie-pagination-control rozie-pagination-next"} tabIndex={rozieAttr(tabIndexFor(true))} disabled={!canNext() || local.disabled} onClick={goNext} data-rozie-s-de247ae2="">›</button>}

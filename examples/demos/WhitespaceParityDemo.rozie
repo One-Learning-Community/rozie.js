@@ -1,0 +1,97 @@
+<!--
+  WhitespaceParityDemo.rozie — BEHAVIORAL fixture for template whitespace
+  (whitespace-parity.spec.ts). Each case span holds one shape; the spec asserts
+  its textContent exactly on all six targets. Vue's `condense` rules are the
+  reference:
+    - a whitespace-only node with a line break between text or an interpolation
+      and an element (either side) renders as ONE space;
+    - a whitespace-only node with a line break between two elements is dropped;
+    - same-line whitespace renders as one space;
+    - whitespace inside <pre> and <textarea> is untouched, and so is an attribute value;
+    - a no-break space (&nbsp; or the character itself) is text, not whitespace.
+  Each case's content starts right after its opening tag and ends right before
+  its closing tag, so only the node in the middle is under test.
+-->
+<rozie name="WhitespaceParityDemo">
+<components>
+{
+  WhitespaceSlotChild: './WhitespaceSlotChild.rozie',
+}
+</components>
+<data>{ n: 3, list: [1, 2] }</data>
+<template>
+<div class="ws">
+  <span data-testid="interp-nl-el">{{ $data.n }}
+    <b>items</b></span>
+  <span data-testid="el-nl-interp"><b>items</b>
+    {{ $data.n }}</span>
+  <span data-testid="text-nl-el">Total
+    <b>items</b></span>
+  <span data-testid="el-nl-text"><b>items</b>
+    left</span>
+  <span data-testid="el-nl-el"><b>a</b>
+    <i>b</i></span>
+  <span data-testid="text-nl-text">one
+    two</span>
+  <span data-testid="interp-sp-el">{{ $data.n }} <b>items</b></span>
+  <span data-testid="el-sp-interp"><b>items</b> {{ $data.n }}</span>
+  <span data-testid="text-sp-el">Total <b>items</b></span>
+  <span data-testid="el-sp-text"><b>items</b> left</span>
+  <span data-testid="el-sp-el"><b>a</b> <i>b</i></span>
+  <pre data-testid="pre">a  b
+  c </pre>
+  <span data-testid="edge-text">x<span>
+    Close
+  </span>y</span>
+  <span data-testid="edge-space-el"> <b>x</b> </span>
+  <span data-testid="slot-fb-sp"><slot name="fb"><b>a</b> <i>b</i></slot></span>
+  <span data-testid="slot-fb-nl"><slot name="fb2">{{ $data.n }}
+    <b>items</b></slot></span>
+  <span data-testid="slot-fb-text">x<slot name="fb3"> Close </slot>y</span>
+  <span data-testid="rif-nl">{{ $data.n }}
+    <b r-if="$data.n > 0">items</b></span>
+  <span data-testid="edge-interp">x<span>
+    {{ $data.n }}
+  </span>y</span>
+  <span data-testid="edge-interp-text">x<span>
+    {{ $data.n }} left
+  </span>y</span>
+  <span data-testid="rif-edge-interp">x<b r-if="$data.n > 0">
+    {{ $data.n }}
+  </b>y</span>
+  <span data-testid="rfor-nl"><b r-for="x in $data.list" :key="x">{{ x }}</b>
+    left</span>
+  <span data-testid="interp-nl-interp">{{ $data.n }}
+    {{ $data.n }}</span>
+  <span data-testid="el-nbsp-el"><b>a</b>&nbsp;<i>b</i></span>
+  <span data-testid="el-nbsp-lit-el"><b>a</b> <i>b</i></span>
+  <textarea data-testid="textarea">
+a  b
+  c </textarea>
+  <span data-testid="tpl-rif-edge">x<template r-if="$data.n > 0"> {{ $data.n }} </template>y</span>
+  <span data-testid="attr-ws" title="  a
+    b  ">z</span>
+  <span data-testid="tpl-rif-text">x<template r-if="$data.n > 5">big</template><template r-else-if="$data.n > 1">mid</template><template r-else>small</template>y</span>
+  <span data-testid="tpl-relse-text">x<template r-if="$data.n > 5">big</template><template r-else>small</template>y</span>
+  <span data-testid="tpl-rif-ws">x<template r-if="$data.n > 0">  </template><template r-else> </template>y</span>
+  <span data-testid="tpl-case-text">x<template r-match="$data.n"><template r-case="3">three</template><template r-default>other</template></template>y</span>
+  <span data-testid="tpl-for-text">x<template r-for="x in $data.list" :key="x">r</template>y</span>
+  <span data-testid="rfor-interp">x<template r-for="x in $data.list" :key="x">
+    {{ x }}
+  </template>y</span>
+  <pre data-testid="pre-entity">&lt;b&gt; a &amp; b</pre>
+  <span data-testid="rif-nl-interp"><b r-if="$data.n > 0">Total</b>
+    {{ $data.n }}</span>
+  <span data-testid="rif-sp-el"><b r-if="$data.n > 0">a</b> <i>b</i></span>
+  <span data-testid="slot-child-nl"><WhitespaceSlotChild>{{ $data.n }}
+    <b>items</b></WhitespaceSlotChild></span>
+  <span data-testid="slot-child-nbsp"><WhitespaceSlotChild>&nbsp;</WhitespaceSlotChild></span>
+  <pre data-testid="pre-blank">
+
+x</pre>
+  <span data-testid="slot-fb-nbsp"><slot name="fb4">a b</slot></span>
+  <span data-testid="attr-interp" title="a {{ $data.n }}
+    b">z</span>
+</div>
+</template>
+</rozie>

@@ -115,6 +115,8 @@ function hasThemingDocs(slug) {
   return /^#{2,3}\s+Theming\b/m.test(readFileSync(page, 'utf8'));
 }
 
+const OVERVIEW_PLUS_API = new Set(['data-table']);
+
 function relatedLinks(slug, name) {
   const extras = [];
   if (hasThemingDocs(slug)) extras.push('theming');
@@ -125,9 +127,18 @@ function relatedLinks(slug, name) {
       : extras.length === 1
         ? `, and ${extras[0]}`
         : `, ${extras[0]}, and ${extras[1]}`;
-  const links = [
-    `- [${name} — showcase & API](/components/${slug}) — the full prop / event / slot / handle reference${tail}.`,
-  ];
+  // data-table's `<slug>` page is an overview and its reference lives on `<slug>-api` (P-17). Other
+  // families with an `-api` page still keep reference tables on `<slug>`, so they keep one link.
+  // The API page of an overview + API family carries no theming section: theming has its own
+  // `<slug>-theming` link below, so its tail names accessibility only.
+  const apiExtras = extras.filter((e) => e !== 'theming');
+  const apiTail = apiExtras.length === 0 ? '' : `, and ${apiExtras.join(', and ')}`;
+  const links = OVERVIEW_PLUS_API.has(slug)
+    ? [
+        `- [${name} overview](/components/${slug}) — what the component does and where each feature is documented.`,
+        `- [${name} API reference](/components/${slug}-api) — the full prop / event / slot / handle reference${apiTail}.`,
+      ]
+    : [`- [${name} — showcase & API](/components/${slug}) — the full prop / event / slot / handle reference${tail}.`];
   if (existsSync(resolve(COMPONENTS_DIR, `${slug}-theming.md`))) {
     links.push(`- [${name} theming](/components/${slug}-theming) — the complete customizable-token table.`);
   }

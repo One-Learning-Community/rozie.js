@@ -17,23 +17,17 @@ import { WrapperModal } from './WrapperModal';
         </ng-template><ng-template #footer let-close="close">
           <button (click)="close($event)">Cancel</button>
           <button (click)="onConfirm()">OK</button>
-        </ng-template><ng-template #defaultSlot>
-        Are you sure you want to proceed?
-        </ng-template></rozie-modal>
+        </ng-template><ng-template #defaultSlot> Are you sure you want to proceed? </ng-template></rozie-modal>
 
       <rozie-modal [open]="open2()" (openChange)="open2.set($event)"><ng-template [rozieSlot]="slotName()">
           <span class="dynamic-fill">Dynamic header via slotName</span>
-        </ng-template><ng-template #defaultSlot>
-        Dynamic-name demo body
-      </ng-template></rozie-modal>
+        </ng-template><ng-template #defaultSlot> Dynamic-name demo body </ng-template></rozie-modal>
 
       <rozie-wrapper-modal [open]="open3()" (openChange)="open3.set($event)" [title]="title()"><ng-template #brand>
           <h2>Re-projected brand</h2>
         </ng-template><ng-template #actions>
           <button>Wrapper action</button>
-        </ng-template><ng-template #defaultSlot>
-        Body via wrapper's default slot
-        </ng-template></rozie-wrapper-modal>
+        </ng-template><ng-template #defaultSlot> Body via wrapper's default slot </ng-template></rozie-wrapper-modal>
     </div>
 
   `,

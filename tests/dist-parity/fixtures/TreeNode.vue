@@ -6,7 +6,8 @@
     <li v-for="(child, childIndex) in props.node.children" :key="child.id" :data-index="childIndex">
       <TreeNode :node="child"></TreeNode>
     </li>
-  </ul></div>
+  </ul>
+</div>
 
 </template>
 

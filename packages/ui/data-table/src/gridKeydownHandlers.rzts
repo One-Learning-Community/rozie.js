@@ -7,9 +7,15 @@ import { resolveFollow, sameIdSequence } from './helpers/activeFollow'
 // SAME locals feed BOTH focusActiveCell AND the active-cell-change emit (no $data re-read).
 const onGridKeyDown = (e) => {
   if (!isGrid() || !e) return
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // G-07: a key in a nested table (a DataTable inside #detail) is that table's, not ours.
+  if (foreignTableEvent(e)) return
+  // C-17 / B-09c: a key that is part of an IME composition belongs to the IME.
+  if (isComposingKey(e)) return
+  // A type-to-edit editor is opening and focus has not reached it yet: the key belongs to it.
+  if (typeAheadKey(e)) return
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
-  pendingEditOpen = null
+  clearPendingAbsTarget()
   pointerCellPending = null
   const key = e.key
   // Editing mode (phase 51, Pitfall 5): an OPEN editor owns Tab/Enter/Escape (+ caret keys)
@@ -241,7 +247,9 @@ const onGridKeyDown = (e) => {
     e.preventDefault()
     const editType = editorTypeOf(activeCellColumnId())
     const seed = (editType === 'text' || editType === 'number') ? key : null
-    beginEdit($data.activeRow, $data.activeColIndex, seed); return
+    beginEdit($data.activeRow, $data.activeColIndex, seed)
+    if (seed != null) armTypeAhead(seed)
+    return
   }
   // ── C2 (phase 63 wave-8): Enter on a GROUP-HEADER cell toggles that group's collapse/
   // expand (APG treegrid). C1 (quick 260906-cvo) CORRECTION: the comment here used to claim
@@ -326,11 +334,14 @@ const onGridKeyDown = (e) => {
 // paths emit for themselves or are not a move.
 const syncActiveFromEvent = (e) => {
   if (!isGrid() || !e) return
+  if (foreignTableEvent(e)) return
   const tgt = e.target
   if (!tgt || !tgt.closest) { pointerCellPending = null; return }
   const cellEl = tgt.closest('[data-grid-cell]')
   // 1.0 §2: every early return still consumes the click marker (it belongs to THIS focusin).
   if (!cellEl) { pointerCellPending = null; return }
+  // G-05: was focus ever in this grid before this focusin? (read before it is set below)
+  const wasEngaged = activeCellEngaged
   activeCellEngaged = true
   const rowAttr = cellEl.getAttribute('data-row')
   const colAttr = cellEl.getAttribute('data-col-index')
@@ -418,7 +429,9 @@ const syncActiveFromEvent = (e) => {
   pointerCellPending = null
   const rel = e.relatedTarget
   const gridEl = cellEl.closest('table')
-  const fromOutside = !!rel && !!gridEl && !gridEl.contains(rel)
+  // G-05: a null relatedTarget is a Tab-in too when focus was never in the grid before (Tab from
+  // the page with nothing focused). Afterwards it stays "focus recovered after a node removal".
+  const fromOutside = rel ? (!!gridEl && !gridEl.contains(rel)) : !wasEngaged
   const intoOwnEditor = !isHeader && tgt !== cellEl &&
     (($data.editingRow === movedRow && $data.editingCol === col) || $data.editingRowIndex === movedRow)
   // `editorReentry`: focus moved from elsewhere in the grid INTO this cell's open editor — a
@@ -445,10 +458,21 @@ const syncActiveFromEvent = (e) => {
 // its own @pointerdown drag (it stops propagation), so a plain mousedown originating inside it is
 // skipped. Do NOT preventDefault — native focus must still land (focusin sync + roving tabindex).
 const onGridMouseDown = (e) => {
+  // C-02 / spec "Calls" §1: a press outside the open editor is a click-away from it — in either
+  // interaction mode (table mode edits through editCell/editRow). flushOpenEditor makes a drop-in
+  // commit (or, one frame later, cancels an editor that did not).
+  if (e && !eventInOpenEditor(e)) {
+    // OD-2: a press on another cell of this grid is what cancels a custom editor that did not
+    // commit (scheduleEditorCheck).
+    if (eventOnGridCell(e)) cellPressSession = editSession
+    flushOpenEditor('click-away')
+  }
   if (!isGrid() || !e) return
-  // 1.0 §1: a user/consumer intent cancels a parked cross-page editCell/editRow (internal focus
+  // G-07: a press inside a nested table (a DataTable in #detail) is that table's.
+  if (foreignTableEvent(e)) return
+  // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
-  pendingEditOpen = null
+  clearPendingAbsTarget()
   const tgt = e.target
   if (!tgt || !tgt.closest) return
   // 1.0 §2: mark the cell this press landed on so its follow-up focusin reports as a click.
@@ -459,6 +483,10 @@ const onGridMouseDown = (e) => {
   // §6: a plain mousedown inside the fill handle is owned by the handle's own pointerdown drag —
   // never begin a range paint from it (the shift path never lands on the 8px handle).
   if (!e.shiftKey && tgt.closest('[data-fill-handle]')) return
+  // B-05: only the primary button selects. A middle or right press used to start a drag-select
+  // (and Shift+right-press moved the range corner); on macOS a right press opens the context menu
+  // and the page never sees its release, so the next pointer movement painted a range.
+  if (e.button != null && e.button !== 0) return
   const cellEl = tgt.closest('[data-grid-cell]')
   if (!cellEl) return
   const rowAttr = cellEl.getAttribute('data-row')
@@ -503,6 +531,10 @@ const onGridMouseDown = (e) => {
 // no new edit or expand machinery. isGrid()-gated so 'table' mode never runs it.
 const onGridDblClick = (e) => {
   if (!isGrid() || !e) return
+  if (foreignTableEvent(e)) return
+  // G-06: a double-click INSIDE the open editor selects a word — it must not re-open the editor
+  // (which re-seeded the draft from the stored value, and in a row edit threw the row away).
+  if (eventInOpenEditor(e)) return
   const tgt = e.target
   if (!tgt || !tgt.closest) return
   const cellEl = tgt.closest('[data-grid-cell]')
@@ -571,6 +603,11 @@ const ROW_ACTIVATE_CONTROLS =
 const maybeActivateRowFromClick = (e) => {
   if (!e || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
   if (rangeDragMoved) return
+  // G-07: a click on a nested table's row activates THAT table's row, never ours.
+  if (foreignTableEvent(e)) return
+  // G-11: a click inside the open editor never activates the row. On Lit a drop-in's control is
+  // in its own shadow root, so the target is the drop-in host, which matches no control selector.
+  if (eventInOpenEditor(e)) return
   const tgt = e.target
   if (!tgt || !tgt.closest) return
   const cellEl = tgt.closest('[data-row]')
@@ -595,6 +632,7 @@ const onGridClick = (e) => {
   pointerCellPending = null
   maybeActivateRowFromClick(e)
   if (!isGrid() || !e) return
+  if (foreignTableEvent(e)) return
   if (!$props.singleClickEdit) return
   if (e.shiftKey) return
   // §6 (260709-3qt): a drag-select that MOVED must never open the editor — the editor opens only
@@ -611,8 +649,9 @@ const onGridClick = (e) => {
   const row = parseInt(rowAttr, 10)
   const col = parseInt(colAttr, 10)
   if (!Number.isFinite(row) || !Number.isFinite(col)) return
-  // Already editing THIS exact cell → no-op (a click inside an open editor must not re-open it).
-  if ($data.editingRow === row && $data.editingCol === col) return
+  // A click inside the open editor must not re-open it (G-06: in a row edit, a click into another
+  // field of the editing row re-opened a single-cell editor and threw the row draft away).
+  if (eventInOpenEditor(e)) return
   const colId = columnIdAt(row, col)
   if (colId != null && columnEditable(colId)) beginEdit(row, col, null)
 }
@@ -627,6 +666,7 @@ const onGridClick = (e) => {
 // the cell (interaction mode) keeps relatedTarget inside cellEl → no reset.
 const onGridFocusOut = (e) => {
   if (!isGrid() || !$data.activeInControl) return
+  if (foreignTableEvent(e)) return
   const next = e ? e.relatedTarget : null
   const cellEl = currentCellEl()
   if (!cellEl || !next || !cellEl.contains(next)) $data.activeInControl = false
@@ -653,7 +693,7 @@ const recoverGridFocus = (rowKey, col, level, guardMoved = false) => {
     if (guardMoved) {
       const ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
       const aeCell = ae && ae.closest ? ae.closest('[data-grid-cell]') : null
-      if (aeCell && gridRoot.contains(aeCell)) {
+      if (aeCell && ownedByGrid(aeCell)) {
         const aeRow = aeCell.getAttribute('data-row')
         if (aeRow != null && aeRow !== rowKey) return
       }
@@ -753,6 +793,30 @@ const followActiveCell = (prevIds, nextIds, viewChangeOrWrite, rowCount, colCoun
   if (viewChangeOrWrite && !sameIdSequence(prevIds, nextIds)) clearRange()
 }
 
+// G-08: a plain page turn (no view change, no table write). The active cell and the range are held
+// PAGE-RELATIVE, so after the turn they address other absolute rows; report that rather than
+// change silently. The range is dropped (its rows are no longer on screen) with one range-change;
+// the active cell keeps its page-relative place (clamped to the new page, as clampActiveCell did)
+// and its new absolute position is reported once — unless it is the cell last reported (focusCell
+// already moved and reported it before turning the page). Only once the grid was engaged (before
+// that the active cell is the entry cell, not a position anyone was told about); not in virtual
+// mode (no pages) and not for a header cell (no row). Called from refreshRowModel.
+const announcePageTurn = (rowCount) => {
+  if (!isGrid() || rowsWindowed()) return
+  clearRange()
+  // G-01: a page turn made to reach a parked absolute target (focusCell / editCell / editRow under
+  // `manual`) reports nothing here — the rows on screen are still the old page's, and the target's
+  // landing (landFocusAtAbs) reports the cell once its rows arrive. Dropping the target (a key,
+  // a click) reports through that input instead.
+  if (pendingAbsTarget != null) return
+  if (!activeCellEngaged || $data.activeIsHeader || rowCount <= 0) return
+  const row = clamp($data.activeRow, 0, rowCount - 1)
+  const col = $data.activeColIndex
+  const absRow = toAbsRow(row)
+  if (activeCellKey(false, absRow, col) === reportedActiveCell) return
+  emitActiveCellChange(false, absRow, col)
+}
+
 // D-05 (now the FALLBACK of the Part 3 follow — see followActiveCell above): clamp the active
 // cell to bounds on an underlying-data change whose record could not be followed for a
 // navigation / reset reason (paging, page size, expand/collapse, an external data swap), and
@@ -792,7 +856,7 @@ const clampActiveCell = (rowCount, colCount, follow: any = null, editFollowPendi
     const rootNode = gridRoot.getRootNode ? gridRoot.getRootNode() : null
     const focusedEl = rootNode ? rootNode.activeElement : null
     const focusedCell = focusedEl && focusedEl.closest ? focusedEl.closest('[data-grid-cell]') : null
-    if (focusedCell && gridRoot.contains(focusedCell)) {
+    if (focusedCell && ownedByGrid(focusedCell)) {
       const fRowAttr = focusedCell.getAttribute('data-row')
       const fColAttr = focusedCell.getAttribute('data-col-index')
       if (fRowAttr != null && fRowAttr !== '__header') {
@@ -894,4 +958,4 @@ const clampActiveCell = (rowCount, colCount, follow: any = null, editFollowPendi
   }
 }
 
-export { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, rowIdInModel, modelIndexOfRowId }
+export { onGridKeyDown, syncActiveFromEvent, onGridMouseDown, onGridDblClick, onGridClick, onGridFocusOut, clampActiveCell, followActiveCell, announcePageTurn, rowIdInModel, modelIndexOfRowId }
