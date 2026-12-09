@@ -209,7 +209,12 @@ describe('the family README counts match the source', () => {
     expect(num(/themed through (\d+) `--rozie-data-table-\*`/)).toBe(tokens.size);
     for (const page of ['data-table.md', 'data-table-comparison.md']) {
       const text = readFileSync(resolve(ROOT, '..', '..', '..', 'docs', 'components', page), 'utf8');
-      const counts = [...text.matchAll(/themed through (\d+) `--rozie-data-table-\*`/g)].map((m) => Number(m[1]));
+      // Both phrasings: "themed through N `--rozie-data-table-*` …" and "N CSS-var tokens" (the
+      // comparison table) — C7: the table said 19 while the prose said 20.
+      const counts = [
+        ...text.matchAll(/themed through (\d+) `--rozie-data-table-\*`/g),
+        ...text.matchAll(/(\d+) CSS-var tokens/g),
+      ].map((m) => Number(m[1]));
       expect(counts.length, page).toBeGreaterThan(0);
       expect(counts, page).toEqual(counts.map(() => tokens.size));
     }

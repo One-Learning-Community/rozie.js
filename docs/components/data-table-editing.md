@@ -24,7 +24,7 @@ A cell enters edit mode on **double-click**, on `F2` / `Enter` (which seeds the 
 
 A printable keypress also opens the editor, but what it does with the typed character depends on the editor type: on `text` / `number` it seeds the editor with that character (replacing the current value); on `select` / `custom` it opens with the current value instead, exactly like `F2` / `Enter` (a typed character is not a valid option or custom value, so it is not used to seed). A `checkbox` cell is different again — `Space`, `Enter`, and `F2` toggle and commit it **instantly, with no editor opening at all**; no other printable key does anything on a checkbox cell.
 
-Committing an editor you did not change (a bare `Enter`, `Tab` or click-away) writes nothing: the cell keeps its value exactly as stored, even when the editor would have shown it as text.
+Committing an editor you did not change (a bare `Enter`, `Tab` or click-away) writes nothing: the cell keeps its value exactly as stored, even when the editor would have shown it as text. The one exception is a select editor opened on a value that is not among its options: it shows the first option, and `Enter` writes that option. `Tab`, a click away or a blur still write nothing.
 
 **Built-in editor types** (the `editor` Column prop): `'text'` (default `<input type="text">`), `'number'` (also a text input, with no spinner and no `inputmode`: it accepts `-5`, `.5` and `1e3` and cancels on text that is not a number, such as `1,5`), `'select'` (populate `editorOptions` with `[{ value, label }]`), `'checkbox'`, `'date'` (a native `<input type="date">` committing an ISO `YYYY-MM-DD` string), and `'custom'` (no built-in editor — the `#editor` slot drives it).
 
@@ -71,15 +71,16 @@ commit funnel coerces by the column's `editor` type:
 | --- | --- |
 | `number` | `null` — there is no empty number, and `Number('')` is `0`, which would silently write a real zero. An editor holding text that is not a number (`-`, `.`, `1e`) cancels the edit instead: nothing is written. A paste or fill of text that is not a number (`1,5`, `abc`) leaves the cell unchanged and counts as invalid in the announcement, like a value your validator rejects |
 | `text` (and the `r-else` fallback) | `''` |
-| `select` | `''`. A value that matches an option is written as that option's own `value`, so a numeric option stays a number. A select editor whose cell value is not among the options shows the first option, and committing writes that option; a value outside the options that arrives without the editor (a paste) is left to your validator |
+| `select` | `''`. A value that matches an option is written as that option's own `value`, so a numeric option stays a number. A select editor whose cell value is not among the options shows the first option; `Enter` writes that option, and leaving with `Tab`, a click away or a blur writes nothing; a value outside the options that arrives without the editor (a paste) is left to your validator |
 | `checkbox` | `false` |
 | `date` | `''`. The value is written as it arrives, so a paste writes its text unchanged; check the format in your validator if you need to |
 | `custom` | whatever your `#editor` fill passes to `commit(...)`; nothing is coerced |
 
 A `checkbox` column coerces on the way in as well, because paste, `Cut` and `Delete` over a
 range write without opening the built-in control and arrive as a plain TSV **string**. (A
-fill-drag is different: it copies each source cell's own value, so it writes whatever type the
-source holds.) `true` / `1` / `yes` / `y` / `on` (any case, any surrounding whitespace)
+fill-drag is different: it copies each source cell's stored value, not its text, so it writes
+whatever type the source holds; the target column's type rule still applies, as on a number
+column.) `true` / `1` / `yes` / `y` / `on` (any case, any surrounding whitespace)
 and a non-zero number commit `true`; everything else, including `''` and unrecognised text,
 commits `false`. That is lossy on purpose: the alternative is letting the literal text
 `"maybe"` land in a field your model declares boolean.

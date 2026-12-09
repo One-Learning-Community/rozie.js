@@ -2737,7 +2737,7 @@ if (el) {
 ## See also
 
 - [DataTable overview](/components/data-table) — what the component does and where each feature is documented.
-- [DataTable API reference](/components/data-table-api) — the full prop / event / slot / handle reference, and theming.
+- [DataTable API reference](/components/data-table-api) — the full prop / event / slot / handle reference.
 - [DataTable theming](/components/data-table-theming) — the complete customizable-token table.
 - [DataTable comparison](/components/data-table-comparison) — how it stacks up against the per-framework libraries.
 - [DataTable — live demo](/components/data-table-demo) — the real package running in the page, plus the one `.rozie` source and all six generated outputs.

@@ -5,16 +5,26 @@ Set `expandable` to opt into expandable rows: a leading chevron expander column 
 - **Detail panel** — with no `getSubRows`, an open row reveals a full-width `#detail` panel (scope `{ row }`) below it; render arbitrary content.
 - **Nested sub-rows** — supply `getSubRows(originalRow, index) => TData[]` and table-core flattens the hierarchy into depth-indented child rows. Child rows are read-only: [editing](/components/data-table-editing) works on the top-level rows only.
 
+A detail panel (no `getSubRows`):
+
+```rozie
+<DataTable :data="$data.rows" expandable r-model:expanded="$data.expanded">
+  <Column field="name" header="Name" />
+  <Column field="headcount" header="Headcount" />
+
+  <template #detail="{ row }">
+    <aside class="detail">More about {{ row.name }}</aside>
+  </template>
+</DataTable>
+```
+
+Nested sub-rows (`getSubRows`; a `#detail` panel is not used in this mode):
+
 ```rozie
 <DataTable :data="$data.rows" expandable r-model:expanded="$data.expanded"
   :getSubRows="(row) => row.children">
   <Column field="name" header="Name" />
   <Column field="headcount" header="Headcount" />
-
-  <!-- #detail is used only when getSubRows is absent -->
-  <template #detail="{ row }">
-    <aside class="detail">More about {{ row.name }}</aside>
-  </template>
 </DataTable>
 ```
 

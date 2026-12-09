@@ -138,6 +138,8 @@ Document-level and window-level listeners belong outside the markup, so Rozie gi
 
 ## `r-match` / `r-case` / `r-default` — switch-style conditionals
 
+A `<template r-if>`, `<template r-else-if>` or `<template r-else>` is a non-rendering group, as in Vue: its children render in its place, with no element around them (a `<template>` that carries any other attribute stays an element).
+
 A ladder of `r-if`/`r-else-if`/`r-else` that re-tests the same value on every rung gets noisy fast. `r-match` is the switch-flavored alternative: name the discriminant once on the host, then list `r-case` branches. Exactly one branch renders, selected by strict `===` equality:
 
 ```rozie

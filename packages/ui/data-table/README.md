@@ -28,9 +28,9 @@ Each leaf ships its own README with framework-idiomatic usage snippets for every
 import { useState } from 'react';
 import { DataTable, Column } from '@rozie-ui/data-table-react';
 
-const [sorting, setSorting] = useState([]);
+const [sorting, setSorting] = useState<{ id: string; desc: boolean }[]>([]);
 
-<DataTable data={rows} sorting={sorting} onSortChange={setSorting} selectionMode="multiple" stickyHeader>
+<DataTable data={rows} sorting={sorting} onSortingChange={setSorting} selectionMode="multiple" stickyHeader>
   <Column field="name"   header="Name"   sortable filterable />
   <Column field="email"  header="Email" />
   <Column field="status" header="Status" sortable />
