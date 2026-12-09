@@ -1,14 +1,5 @@
 # @rozie/cli
 
-## 0.12.0
-
-### Patch Changes
-
-- Updated dependencies [9ec3d8f]
-- Updated dependencies [631ac5b]
-- Updated dependencies [46a067f]
-  - @rozie/core@0.12.0
-
 ## 0.11.2
 
 ### Patch Changes

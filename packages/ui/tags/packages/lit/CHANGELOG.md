@@ -1,11 +1,5 @@
 # @rozie-ui/tags-lit
 
-## 0.1.19
-
-### Patch Changes
-
-- 46a067f: Regenerated with the template whitespace fix. Line breaks between tags in the source no longer reach the rendered DOM on Lit, and Angular keeps slot fallback content and the spaces around it as Vue renders them, so text no longer gains or loses a space next to an element. In `@rozie-ui/select-angular`, the option labels no longer render with a space before and after the label. No API change.
-
 ## 0.1.18
 
 ### Patch Changes
