@@ -1,0 +1,98 @@
+---
+"@rozie-ui/data-table-vue": patch
+"@rozie-ui/data-table-react": patch
+"@rozie-ui/data-table-svelte": patch
+"@rozie-ui/data-table-angular": patch
+"@rozie-ui/data-table-solid": patch
+"@rozie-ui/data-table-lit": patch
+---
+
+Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, type, CSS class or default appearance changed.
+
+### Fixed
+
+**Columns and structure**
+
+- Columns register again after React StrictMode replays effects, after `<Activity>` hides and shows the table, and after a Lit element is removed and re-inserted. The table used to render rows with no columns.
+- Row measurement in a virtual table works after a StrictMode remount and a Lit reconnect.
+- Changing a `<Column>`'s `id` or `field` removes the old column.
+- On Angular, a conditional `<Column r-if>` takes its place in template order instead of moving to the end.
+- When grouped and ungrouped columns are mixed, the empty header cells above an ungrouped column are blank: one label and one select-all checkbox, not two.
+- `pinned` on a column inside a group is honoured, and a group header over pinned columns is only as wide as those columns.
+- Lit and Angular no longer add stray spaces inside header labels and group counts.
+
+**Pages, row indexes and state**
+
+- With `manual` pagination, `focusCell`, `editCell` and `editRow` take the same absolute row index that `getActiveCell`, `active-cell-change` and `row-activate` report. A row on another server page changes the page and is focused when that page's rows arrive.
+- An out-of-range page (`setPage(999)`) goes to the last page on every target, once rows exist.
+- `page-change` fires only when the page actually changed.
+- A verb called from inside a change handler runs once after the change instead of being dropped.
+- A sorting, filter or grouping value that is a new object with the same contents no longer resets the page or repeats the announcement. Sort and page can be restored together after mount.
+- Setting `expanded` to `{}` collapses all groups.
+- With column windowing, pinned columns stay at their edge and keep their widths, and the column index counts start-pinned, centre and end-pinned columns in the order they are shown.
+- `toggleAllRows(true)` does nothing in `single` selection mode, and switching to `single` keeps one selected row.
+
+**Editors and editing**
+
+- Typing into a number column keeps `-`, `.`, `+` and `e`: `-5` then Enter commits -5, `.5` commits 0.5, and `-` then Enter leaves the cell unchanged instead of clearing it. `-5` and `1e3` work on Lit, Angular and Solid as on the other targets.
+- Clicking away from a drop-in or custom editor commits it (or cancels it if the value is invalid), so `EditorCheckbox` no longer leaves the keyboard stuck. After a click-away commit, focus stays on what you clicked when that is outside the grid body.
+- Clicks inside an open editor no longer restart the edit, so a row edit keeps what you typed.
+- An editor opened on a cell right after the previous one closed (Escape, then F2) stays open. On a slow device, the focus return from the closed editor could pull focus out of the new one, which then cancelled it.
+- A drop-in whose commit is rejected keeps focus. In `interactionMode="table"`, Tab from a drop-in commits into its own cell.
+- On Lit, a click inside an open drop-in editor no longer fires `row-activate`.
+- `commitEditing()` commits what a drop-in currently holds.
+- Keys pressed in a table nested inside a `#detail` panel no longer act on the outer table.
+- A dotted `field` (`address.city`) is written back to the nested object, without changing the original.
+- No grid or editor key handling runs while an IME is composing text.
+- A column's `validate` and `aggregationFn` always use the latest function you passed.
+
+**Range, clipboard and fill**
+
+- Fill copies each source value with its type and no longer rewrites its own source cells or emits `cell-edit-commit` for cells that did not change.
+- On React, a drag-select over an existing range starts a new range. Only the primary mouse button starts a drag, and a cancelled pointer ends it without writing.
+- An empty cell, and a range ending in an empty column, round-trip through copy and paste.
+- `cut()` does nothing outside grid mode.
+- A paste or fill of something that is not a number into a number column (text such as `1,5`, or a boolean, date or object from a fill) leaves the cell unchanged and is announced as invalid. Before, the cell was cleared.
+- A shift+arrow range at the grid edge no longer leaves a stale range that Delete or Cut then used.
+- A paste cut off at the table edge announces the full count ("2 of 3 cells pasted") and does not count the cells past the edge as invalid.
+- Paste and fill validators see the row's other pasted values.
+
+**Rendering**
+
+- React no longer logs a false "no bounded height" warning on a bounded virtual table, and a virtual table with no bounded height gets the warning on all six targets. A table with a fixed height taller than its rows does not warn.
+- Opening a detail panel in a virtual table no longer makes the scroll position jump.
+- Tree rows are indented once per level.
+- The filter announcement says "1 result" instead of "1 results".
+
+**Packaging, docs and samples**
+
+- The Vue package imports the `@rozie-ui/popover-vue` peer instead of bundling its own copy of the popover and floating-ui.
+- The Lit package marks its CSS files as side effects, so bundlers keep the theme imports.
+- All six packages accept the same popover peer range.
+- The Lit usage samples use the attribute names the element observes (`selection-mode`, `sticky-header`, `interaction-mode`, `estimate-row-height`), and the editing samples write the edit back.
+- The expandable-rows sample is split into a nested sub-rows sample and a detail-panel sample, because `getSubRows` and a detail panel do not combine.
+- React and Solid samples bind state through the model events and type-check under strict TypeScript.
+- The README's counts of props, events, handle methods, slots and theme tokens are generated from the source.
+- The Vue web-types and the Lit custom-elements manifest list each slot once, name the per-column slot families, and keep the case of named prop types.
+- The docs list five built-in editors, say that `aria-colcount` and `aria-colindex` are emitted, count 20 theme tokens, document the editor, filter and group-bar slot params and the `getActiveCell` shape, and say what copy, cut and paste do without the Clipboard API.
+- Whitespace between text or an interpolation and an element on the next line now renders as one space on every target, as on Vue (for example the group-bar token label and its remove button).
+
+### Changed
+
+Behaviour that an app could have relied on:
+
+- Detail rows no longer open under grouped rows by default. `expandAll` still opens every detail panel.
+- A page change clears the cell range and emits `range-change` and `active-cell-change` when the active cell or range moves to other rows.
+- Typing in the filter box of a numeric column matches the value as text (`12` finds 12, 112 and 120) instead of being read as a number range. A number filter value is an exact match, so choosing `1` in a `FilterSelect` shows only the rows whose value is 1, and `FilterSelect` reports the raw number in `column-search-change`.
+- A sorting or filter value equal to the current one no longer returns the table to page 1.
+- A custom `#editor` that does not commit on blur is cancelled on click-away; before, it stayed open. A row edit commits on click-away; a single-cell edit with an invalid value cancels.
+- A `data` replacement without `getRowId` that changes the record being edited cancels the edit.
+- Verbs called from change handlers now run once after the change.
+- Number editors are text inputs, without the native spinner and without `inputmode`. Text that is not a valid number (`1,5`, `abc`) is rejected when typed, pasted or filled; a typed one cancels the edit.
+- A select editor opened on a value that is not among its options shows and commits the first option. An untouched editor commit keeps the stored type, and a numeric select option is stored as a number.
+- A fill writes the raw source value: null stays null, and objects and Dates are shared by reference with the source. A fill drag leaves the source plus the filled cells selected; a cancelled fill puts the selection back on the source.
+- Cut clears cells only after the clipboard write succeeds, does nothing when the Clipboard API is unavailable or the write fails, and one cut waits at a time: a second cut while the first write is pending does nothing. A cut clears the records that were cut even if they moved in the meantime, and never re-sends a write the controlled parent did not take.
+- An out-of-range page is clamped to the last page once rows exist; a saved page index survives while the data is still loading.
+- A validator that returns `true` or nothing (`undefined`/`null`) accepts; any other value rejects.
+- `FilterText` and `FilterNumberRange` apply only when the value changed, so focusing and leaving them no longer fires `column-search-change` or returns the table to page 1. `FilterNumberRange` keeps the other bound when one side changes.
+- The Angular package no longer lists `@angular/forms` as a peer dependency.
