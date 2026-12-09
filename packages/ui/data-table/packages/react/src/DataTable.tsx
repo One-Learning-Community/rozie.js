@@ -626,6 +626,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const editTransition = useRef(false);
   const editSession = useRef(0);
   const rowDraftSync = useRef<Record<string, any>>({});
+  const editOpenSession = useRef(0);
   const activeCellEngaged = useRef(false);
   const gridEmptyFallback = useRef(false);
   const rangeActive = useRef(false);
@@ -8252,6 +8253,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // commit is not silently no-op'd by a PRIOR session's already-set latch.
     committedThisSession.current = false;
     editSession.current = editSession.current + 1;
+    editOpenSession.current = editOpenSession.current + 1;
     // A pointerdown OUTSIDE the grid that happened BEFORE this editor opened (a toolbar button
     // that calls the editCell verb) is not a click-away from it. Left set, onEditorBlur would
     // consume it on the first null-relatedTarget blur of this editor — e.g. the blur Solid/Lit
@@ -8324,7 +8326,12 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const focusCellWhenReady = useCallback((row: any, col: any) => {
     if (!gridRoot.current) return;
     let attempts = 0;
+    // A new editor opened after this poll was armed (Escape, then F2 or a type-to-edit on the same
+    // cell before the cell came back): that editor owns focus, so stand down. Without this the poll
+    // moved focus from the new editor to its cell, and the click-away check cancelled the new edit.
+    const myOpenSession = editOpenSession.current;
     const tryFocus = () => {
+      if (editOpenSession.current !== myOpenSession) return;
       let el = resolveCellEl(String(row), col);
       // A table-mode cell (no tabindex) still holding the closing editor is mid-swap: its first
       // focusable is that editor, about to unmount. Wait for the display branch.
@@ -8871,6 +8878,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
     committedThisSession.current = false;
     editSession.current = editSession.current + 1;
+    editOpenSession.current = editOpenSession.current + 1;
     // A pointerdown outside the grid BEFORE this row edit opened (the toolbar button that called
     // editRow) is not a click-away from it — see the same reset in beginEdit (C-12).
     outsidePointerDown.current = false;
@@ -9164,6 +9172,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // session that already has a check queued (one per session).
   // Top-level `let`s — read and written synchronously, so they are fresh on React too, where an
   // rAF callback's `$data` reads are those of the render that scheduled it.
+
+  // editOpenSession: bumped only when an editor OPENS (beginEdit / beginRowEdit). A focus-return poll
+  // armed when an editor closed stands down once it changes: the new editor owns focus. (editSession
+  // cannot serve: a redundant close on React bumps it too, and the poll must still run then.)
 
   // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
   // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.

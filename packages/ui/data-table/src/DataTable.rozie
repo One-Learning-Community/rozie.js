@@ -2690,6 +2690,10 @@ let rangeCommitIntent = false
 // Top-level `let`s — read and written synchronously, so they are fresh on React too, where an
 // rAF callback's `$data` reads are those of the render that scheduled it.
 let editSession = 0
+// editOpenSession: bumped only when an editor OPENS (beginEdit / beginRowEdit). A focus-return poll
+// armed when an editor closed stands down once it changes: the new editor owns focus. (editSession
+// cannot serve: a redundant close on React bumps it too, and the poll must still run then.)
+let editOpenSession = 0
 let editRejectedSession = -1
 let editorCheckSession = -1
 // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,

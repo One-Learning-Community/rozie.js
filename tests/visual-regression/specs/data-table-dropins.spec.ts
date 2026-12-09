@@ -881,7 +881,13 @@ async function typeIntoQtyDropin(page: Page, row: number, text: string): Promise
   await openCustomEditor(page, QTY_DROPIN, row, 3);
   const ed = page.getByTestId('rozie-mount').locator(QTY_DROPIN);
   await expect(ed).toBeFocused({ timeout: 10_000 });
+  // Select-all only once the editor shows the stored value: a select-all that runs before the
+  // value is written selects nothing, and the typed text is then appended to it.
+  await expect(ed).toHaveValue(String(await dropinQty(page, row)), { timeout: 10_000 });
   await page.keyboard.press('ControlOrMeta+a');
+  await expect
+    .poll(async () => ed.evaluate((el: HTMLInputElement) => el.selectionStart === 0 && el.selectionEnd === el.value.length), { timeout: 10_000 })
+    .toBe(true);
   await page.keyboard.type(text);
   await expect(ed).toHaveValue(text, { timeout: 10_000 });
   await page.keyboard.press('Enter');

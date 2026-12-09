@@ -8044,6 +8044,7 @@ const beginEdit = (rowIndex: any, colIndex: any, seed: any) => {
   // commit is not silently no-op'd by a PRIOR session's already-set latch.
   committedThisSession = false;
   editSession = editSession + 1;
+  editOpenSession = editOpenSession + 1;
   // A pointerdown OUTSIDE the grid that happened BEFORE this editor opened (a toolbar button
   // that calls the editCell verb) is not a click-away from it. Left set, onEditorBlur would
   // consume it on the first null-relatedTarget blur of this editor — e.g. the blur Solid/Lit
@@ -8114,7 +8115,12 @@ const focusCellEl = (el: any) => {
 const focusCellWhenReady = (row: any, col: any) => {
   if (!gridRoot) return;
   let attempts = 0;
+  // A new editor opened after this poll was armed (Escape, then F2 or a type-to-edit on the same
+  // cell before the cell came back): that editor owns focus, so stand down. Without this the poll
+  // moved focus from the new editor to its cell, and the click-away check cancelled the new edit.
+  const myOpenSession = editOpenSession;
   const tryFocus = () => {
+    if (editOpenSession !== myOpenSession) return;
     let el = resolveCellEl(String(row), col);
     // A table-mode cell (no tabindex) still holding the closing editor is mid-swap: its first
     // focusable is that editor, about to unmount. Wait for the display branch.
@@ -8647,6 +8653,7 @@ const beginRowEdit = (row: any) => {
   // A new edit session starts — reset the sync idempotency latch (see editCellLifecycle.rzts).
   committedThisSession = false;
   editSession = editSession + 1;
+  editOpenSession = editOpenSession + 1;
   // A pointerdown outside the grid BEFORE this row edit opened (the toolbar button that called
   // editRow) is not a click-away from it — see the same reset in beginEdit (C-12).
   outsidePointerDown = false;
@@ -8937,6 +8944,10 @@ let rangeCommitIntent = false;
 // Top-level `let`s — read and written synchronously, so they are fresh on React too, where an
 // rAF callback's `$data` reads are those of the render that scheduled it.
 let editSession = 0;
+// editOpenSession: bumped only when an editor OPENS (beginEdit / beginRowEdit). A focus-return poll
+// armed when an editor closed stands down once it changes: the new editor owns focus. (editSession
+// cannot serve: a redundant close on React bumps it too, and the poll must still run then.)
+let editOpenSession = 0;
 let editRejectedSession = -1;
 let editorCheckSession = -1;
 // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
