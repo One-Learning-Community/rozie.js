@@ -116,7 +116,7 @@ const pickFromPopup = (): void => {
 // Consumer test (focus after a popup commit): a custom #editor that opens its OWN dialog,
 // appended to <body> (outside the grid, outside any shadow root). Each option button removes the
 // dialog and commits or cancels, in the three orders a real dialog uses: close then commit,
-// commit then close a frame later, close then cancel.
+// commit then close a frame later, close then cancel, and commit then close 1,200 ms later.
 const openTagPopup = (commit: (v: unknown) => void, cancel: () => void): void => {
   if (typeof document === 'undefined' || document.querySelector('[data-testid="tag-popup"]')) return
   const pop = document.createElement('div')
@@ -139,6 +139,11 @@ const openTagPopup = (commit: (v: unknown) => void, cancel: () => void): void =>
     requestAnimationFrame(close)
   })
   add('tag-popup-cancel', () => { close(); cancel() })
+  // A dialog with a long close animation: removed 1,200 ms after the commit.
+  add('tag-popup-slow', () => {
+    commit('slow')
+    setTimeout(close, 1200)
+  })
   document.body.appendChild(pop)
 }
 

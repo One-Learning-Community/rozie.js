@@ -1390,6 +1390,18 @@ for (const target of TARGETS) {
       expect(await mount.getByTestId('commit-readout').textContent()).toBe('tag=' + value);
     });
   }
+  // Follow-up: a dialog whose close outlasts the 30-frame focus-return poll (removed 1,200 ms
+  // after commit()). Focus still ends on the cell once the dialog is gone.
+  runnerFor(target)(`data-table-dropins editor [${target}]: a custom editor committing from a dialog that closes 1,200 ms later returns focus to the cell`, async ({
+    page,
+  }) => {
+    const mount = await openTagEditor(page);
+    await page.getByTestId('tag-popup-slow').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.tag, { timeout: 10_000 }).toBe('slow');
+    await expect(page.getByTestId('tag-popup')).toHaveCount(0, { timeout: 5_000 });
+    await expectCellFocusedThenArrowMoves(page);
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(1);
+  });
   runnerFor(target)(`data-table-dropins editor [${target}]: a custom editor cancelling from its own body dialog returns focus to the cell`, async ({
     page,
   }) => {

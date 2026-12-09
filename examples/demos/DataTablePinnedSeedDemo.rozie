@@ -79,6 +79,11 @@
   // Legacy CONTROLLED value (pre-1.0 physical keys) and the last pin-change payload.
   legacyCtlPinning: { left: ['name'], right: [] },
   legacyPinChange: '',
+  // Several declared pins on one table (two start, one end), and how many pin-change events fired.
+  multiPinChanges: 0,
+  // Remove a declared-pinned column, or add one, at runtime.
+  multiShowId: true,
+  multiShowNote: false,
   legacyConfigColumns: [
     { field: 'name',   header: 'Name'   },
     { field: 'status', header: 'Status' },
@@ -99,6 +104,9 @@ const unpinAmount = () => {
 const updateLegacyCtl = () => {
   $data.legacyCtlPinning = { left: ['status'], right: [] }
 }
+const onMultiPinChange = () => {
+  $data.multiPinChanges = $data.multiPinChanges + 1
+}
 const onLegacyPinChange = (payload) => {
   $data.legacyPinChange = JSON.stringify(payload)
 }
@@ -116,6 +124,21 @@ const onLegacyPinChange = (payload) => {
       <Column field="status" header="Status" />
       <Column field="amount" header="Amount" pinned="end" />
     </DataTable>
+  </section>
+
+  <!-- ─── several <Column pinned> on one table: two start, one end ─── -->
+  <section data-testid="seed-multi" class="dt-max-content">
+    <h4>two pinned="start", one pinned="end"</h4>
+    <DataTable :data="$data.rows" @pin-change="onMultiPinChange()">
+      <Column field="name"   header="Name" />
+      <Column field="status" header="Status" pinned="start" />
+      <Column r-if="$data.multiShowId" field="id" header="ID" pinned="start" />
+      <Column field="amount" header="Amount" pinned="end" />
+      <Column r-if="$data.multiShowNote" field="note" header="Note" pinned="start" />
+    </DataTable>
+    <button type="button" data-testid="multi-remove-id" @click="$data.multiShowId = false">Remove ID</button>
+    <button type="button" data-testid="multi-add-note" @click="$data.multiShowNote = true">Add Note</button>
+    <code data-testid="multi-pin-changes">{{ $data.multiPinChanges }}</code>
   </section>
 
   <!-- ─── :columns config array with pinned:'start' + the one-shot unpin probe ─── -->

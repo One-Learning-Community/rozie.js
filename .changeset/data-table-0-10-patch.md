@@ -18,6 +18,7 @@ Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, 
 - Changing a `<Column>`'s `id` or `field` removes the old column.
 - On Angular, a conditional `<Column r-if>` takes its place in template order instead of moving to the end.
 - When grouped and ungrouped columns are mixed, the empty header cells above an ungrouped column are blank: one label and one select-all checkbox, not two.
+- On Lit, every `<Column pinned>` takes effect. Only the first declared pin used to apply, because Lit registers the columns one at a time. Declared pins keep their declaration order within each rail, and they stop applying once the app or the user sets pinning.
 - `pinned` on a leaf inside a `columns` group entry is honoured. When only some of a group's leaves are pinned, the group header is split: the pinned part sticks and is exactly as wide as the pinned leaves, and the rest scrolls with the body.
 - Lit and Angular no longer add stray spaces inside header labels and group counts.
 
@@ -44,7 +45,7 @@ Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, 
 - A drop-in whose commit is rejected keeps focus. In `interactionMode="table"`, Tab from a drop-in commits into its own cell.
 - On Lit, a click inside an open drop-in editor no longer fires `row-activate`.
 - `commitEditing()` commits what a drop-in currently holds. A custom `#editor` that does not commit on blur is cancelled by it, as before, and focus returns to its cell.
-- A custom `#editor` that commits or cancels from its own popup rendered outside the grid (a dialog portaled to `<body>`) returns focus to its cell once that popup is gone, so the grid keyboard works again. Before, focus was left on the page. If the user had clicked into another control outside the grid, focus stays there.
+- A custom `#editor` that commits or cancels from its own popup rendered outside the grid (a dialog portaled to `<body>`) returns focus to its cell once that popup is gone, so the grid keyboard works again. Before, focus was left on the page. This holds for a popup that takes a while to close: the table waits for it for up to 5 seconds. If the user had clicked into another control outside the grid, focus stays there.
 - Keys pressed in a table nested inside a `#detail` panel no longer act on the outer table.
 - A dotted `field` (`address.city`) is written back to the nested object, without changing the original.
 - No grid or editor key handling runs while an IME is composing text.

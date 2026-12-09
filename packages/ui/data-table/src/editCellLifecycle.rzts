@@ -552,15 +552,62 @@ const focusLostToPage = () => {
   const dae = document.activeElement
   return !dae || dae === document.body || dae.isConnected === false
 }
+// stopFocusWatch(): end the focus-return watch, if one is armed (timer + listeners), and make any
+// poll still in flight for it stand down.
+const stopFocusWatch = () => {
+  focusWatchGen = focusWatchGen + 1
+  if (focusWatchStop) {
+    const stop = focusWatchStop
+    focusWatchStop = null
+    stop()
+  }
+}
+// With onlyIfLost, while a live element OUTSIDE the grid holds focus once the cell is ready, the
+// poll turns into a watch on that element (a popup whose close animation outlasts the 30 frames):
+// a one-shot focusout listener plus a light timer, for at most FOCUS_WATCH_MS. When the element
+// blurs or is disconnected, the same rule applies once: focus lost to the page → the cell; any
+// other live element → left alone. The watch ends on a key or pointer press outside that element,
+// on a new edit session, on the next focus return and on unmount.
+const FOCUS_WATCH_MS = 5000
 const focusCellWhenReady = (row, col, onlyIfLost = false) => {
   if (!gridRoot) return
+  stopFocusWatch()
+  const myGen = focusWatchGen
   let attempts = 0
+  let holder = null
+  let deadline = 0
+  const armWatch = (el) => {
+    holder = el
+    deadline = Date.now() + FOCUS_WATCH_MS
+    const recheck = () => {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus)
+      else setTimeout(tryFocus, 16)
+    }
+    const pressedElsewhere = (ev) => {
+      const path = ev && typeof ev.composedPath === 'function' ? ev.composedPath() : null
+      const inside = path ? path.indexOf(holder) !== -1 : !!(ev && ev.target && holder.contains && holder.contains(ev.target))
+      if (!inside) stopFocusWatch()
+    }
+    const timer = setInterval(tryFocus, 50)
+    holder.addEventListener('focusout', recheck)
+    document.addEventListener('pointerdown', pressedElsewhere, true)
+    document.addEventListener('keydown', pressedElsewhere, true)
+    focusWatchStop = () => {
+      clearInterval(timer)
+      if (holder) holder.removeEventListener('focusout', recheck)
+      document.removeEventListener('pointerdown', pressedElsewhere, true)
+      document.removeEventListener('keydown', pressedElsewhere, true)
+    }
+  }
   // A new editor opened after this poll was armed (Escape, then F2 or a type-to-edit on the same
   // cell before the cell came back): that editor owns focus, so stand down. Without this the poll
   // moved focus from the new editor to its cell, and the click-away check cancelled the new edit.
   const myOpenSession = editOpenSession
   const tryFocus = () => {
-    if (editOpenSession !== myOpenSession) return
+    // Only an onlyIfLost poll is tied to the watch generation; a plain focus return keeps running
+    // as before even if a later call starts.
+    if (onlyIfLost === true && focusWatchGen !== myGen) return
+    if (editOpenSession !== myOpenSession) { if (holder != null) stopFocusWatch(); return }
     let el = resolveCellEl(String(row), col)
     // A table-mode cell (no tabindex) still holding the closing editor is mid-swap: its first
     // focusable is that editor, about to unmount. Wait for the display branch.
@@ -580,9 +627,16 @@ const focusCellWhenReady = (row, col, onlyIfLost = false) => {
       const aeInGrid = !!(ae && gridRoot.contains && gridRoot.contains(ae))
       if (ae && ae !== el && aeInGrid && ae.closest) {
         const aeCell = ae.closest('[data-grid-cell]')
-        if (aeCell && aeCell !== el) return
+        if (aeCell && aeCell !== el) { if (onlyIfLost === true) stopFocusWatch(); return }
       }
-      if (onlyIfLost !== true || aeInGrid || focusLostToPage()) { focusCellEl(el); return }
+      if (onlyIfLost !== true || aeInGrid || focusLostToPage()) { if (onlyIfLost === true) stopFocusWatch(); focusCellEl(el); return }
+      // A live element outside the grid holds focus. Watch it (once) until it lets go.
+      const dae = typeof document !== 'undefined' ? document.activeElement : null
+      if (holder == null) { if (dae) armWatch(dae); return }
+      // It let go to another live element outside the grid (a real click-away): leave focus there.
+      if (dae !== holder) { stopFocusWatch(); return }
+      if (Date.now() > deadline) stopFocusWatch()
+      return
     }
     attempts = attempts + 1
     if (attempts >= 30) return
@@ -986,4 +1040,4 @@ const cancelEdit = (skipFocusReturn: boolean | 'ifLost' = false) => {
   if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost')
 }
 
-export { sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, commitEdit, toggleActiveBooleanCell, cancelEdit }

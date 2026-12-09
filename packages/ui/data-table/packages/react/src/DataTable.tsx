@@ -600,7 +600,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const virtualizerCleanup = useRef<any>(null);
   const colVirtualizer = useRef<any>(null);
   const colVirtualizerCleanup = useRef<any>(null);
-  const pinSeedApplied = useRef(false);
+  const pinSeedDone = useRef(false);
+  const pinSeedLast = useRef<string | null>(null);
   const columnDefsCache = useRef<any[] | null>(null);
   const columnDefsCacheColumnsRef = useRef<any>(undefined);
   const columnDefsCacheColRegRef = useRef<any>(undefined);
@@ -628,6 +629,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const editTransition = useRef(false);
   const editSession = useRef(0);
   const rowDraftSync = useRef<Record<string, any>>({});
+  const focusWatchGen = useRef(0);
+  const focusWatchStop = useRef<any>(null);
   const editOpenSession = useRef(0);
   const activeCellEngaged = useRef(false);
   const gridEmptyFallback = useRef(false);
@@ -1256,7 +1259,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // seedColumnPinning(): apply the per-column `pinned` declaration ('start' | 'end'; the legacy
   // 'left' | 'right' map to them with the deprecation warning) — from the
   // `:columns` config array or a `<Column pinned="...">` child — as the INITIAL columnPinning
-  // state, exactly once.
+  // state, until the consumer or the user sets pinning.
   //
   // Until now that field was carried onto every ColumnDef by columnBuilders.rzts and then read by
   // nobody: `column.getIsPinned()` returned false for a column declared `pinned`, so the
@@ -1271,9 +1274,12 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   //      register INCREMENTALLY there, one re-feed per child, so the first call sees only
   //      `name` — no pins declared yet — and a run-once latch would disable the seed
   //      permanently before `amount pinned="end"` ever registered. The other five targets
-  //      batch all children into a single flush, which hid the race entirely. Once a seed HAS
-  //      been applied the latch holds, so a subsequent interactive UNPIN is never re-seeded —
-  //      which is the whole reason this is not folded into effectiveColumnPinning().
+  //      batch all children into a single flush, which hid the race entirely. After a seed, the
+  //      seed keeps following the declarations only while the live pinning still equals the
+  //      value it seeded last (so on Lit every `pinned` child is applied as it registers, and a
+  //      removed declared-pinned column leaves the seeded value). The first time the live value
+  //      is anything else, it stops for good, so a subsequent interactive UNPIN is never
+  //      re-seeded — which is the whole reason this is not folded into effectiveColumnPinning().
   //   2. ONLY WHEN NOTHING IS PINNED YET. Note this is NOT an `$props.columnPinning == null`
   //      check: the prop carries `default: () => ({ start: [], end: [] })`, so it is never null
   //      and a bound-vs-unbound test is impossible here. The meaningful question is whether the
@@ -1294,34 +1300,63 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // `:columns` swap that arrives before any pin interaction). The `!defs.length` bail is what
   // makes the mount call harmless when columns are not known yet — the latch stays down and the
   // next re-feed seeds instead.
+  // The seed's state. `pinSeedDone` stops it for good. `pinSeedLast` is the key of the last value
+  // this table itself seeded (null until it seeds once). While the live pinning still equals that
+  // value, nobody else has set pinning, so the seed keeps following the declarations: on Lit the
+  // `<Column>` children register one at a time, and a seed that stopped after the first declared
+  // pin left every later `pinned` column unpinned. Once the live pinning is anything else (the
+  // consumer's prop or two-way model, the header menu, a verb), the consumer owns it and the seed
+  // stops.
+  function pinKey(p: any): string {
+    return JSON.stringify({
+      start: p.start,
+      end: p.end
+    });
+  }
   const seedColumnPinning = useCallback((): void => {
-    if (pinSeedApplied.current) return;
-    // Invariant 2: bail if the consumer already pinned something (either an initial bound value
-    // or an interaction that beat us here). Read the same source order effectiveColumnPinning()
-    // does, minus the chrome rail it injects on read — the rail is structural, not a consumer pin.
+    if (pinSeedDone.current) return;
+    // Invariant 2: read the same source order effectiveColumnPinning() does, minus the chrome rail
+    // it injects on read — the rail is structural, not a consumer pin.
     const live = pinningInput();
     const isRealPin = (id: string) => id !== SELECT_COL_ID && id !== EXPANDER_COL_ID;
-    const pinnedAlready = live.start.filter(isRealPin).length > 0 || live.end.filter(isRealPin).length > 0;
-    if (pinnedAlready) {
-      pinSeedApplied.current = true;
+    const liveReal = {
+      start: live.start.filter(isRealPin),
+      end: live.end.filter(isRealPin)
+    };
+    if (pinSeedLast.current == null) {
+      // Not seeded yet: any pin already present is the consumer's (an initial bound value or an
+      // interaction that beat us here), and it wins over the declarations from the start.
+      if (liveReal.start.length > 0 || liveReal.end.length > 0) {
+        pinSeedDone.current = true;
+        return;
+      }
+    } else if (pinKey(liveReal) !== pinSeedLast.current) {
+      // Something other than the seed changed pinning since the last seed: stop for good.
+      pinSeedDone.current = true;
       return;
     }
     const defs = columnDefs();
     if (!defs.length) return;
     // Walks group defs too (S-12): a leaf's `pinned` inside a group entry is a declared pin.
+    // Declaration order is kept within each rail.
     const declared = collectDeclaredPins(defs, pinLegacyWarn);
     const start: string[] = declared.start;
     const end: string[] = declared.end;
     // Invariant 1: no declared pins in the column set we can currently SEE is not evidence there
-    // are none — on Lit the set is still filling in. Leave the latch down and try again on the
-    // next re-feed; the only exits are "seeded" (below) and "consumer already pinned" (above).
-    if (!start.length && !end.length) return;
-    pinSeedApplied.current = true;
-    // Nothing was pinned (invariant 2 above), so this is a plain assignment, not a merge — the
-    // only ids that could be in `live` are the structural chrome rail, which must never be
-    // persisted (invariant 3). Writes the uncontrolled holder AND the two-way model so both
-    // binding modes observe the pinning that is actually in effect; deliberately does NOT route
-    // through writeColumnPinning(), whose job is to emit `pin-change` for real user actions.
+    // are none — on Lit the set is still filling in. Before the first seed, wait for the next
+    // re-feed. After it, an empty set means the declared-pinned columns were removed, and the
+    // seeded value follows them.
+    if (pinSeedLast.current == null && !start.length && !end.length) return;
+    const key = pinKey({
+      start,
+      end
+    });
+    if (key === pinSeedLast.current) return;
+    pinSeedLast.current = key;
+    // Writes the uncontrolled holder AND the two-way model so both binding modes observe the
+    // pinning that is actually in effect; deliberately does NOT route through
+    // writeColumnPinning(), whose job is to emit `pin-change` for real user actions — seeding
+    // never fires `pin-change`, on any target. Invariant 3: only real column ids are seeded.
     // Annotated `any` for the same reason currentState() is (see its comment below): the
     // uncontrolled holder's initial value is the empty literal `{ start: [], end: [] }`, so the
     // emitted per-target state holder infers `{ start: never[]; end: never[] }` and a genuinely
@@ -1329,15 +1364,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // bundled-leaf tsc (react TS2345 on setColumnPinningDefault, solid TS2769, lit TS2322 — one
     // per target, all the same never[] inference). The runtime shape is correct; this is the
     // established idiom here rather than widening three per-leaf strict baselines for it.
-    // writeColumnPinning() never hits this because its payload flows through `strip()`, which
-    // returns `any[]`.
     const seeded: any = {
       start,
       end
     };
     setColumnPinningDefault(seeded);
     setColumnPinning(seeded);
-  }, [columnDefs, pinningInput, setColumnPinning]);
+  }, [columnDefs, pinKey, pinningInput, setColumnPinning]);
   // Assemble the live state object from bound r-model slices (?? uncontrolled fallback).
   // All NINE slices are wired (each ?? its own $data.<slice>Default). table-core reads
   // this whole object as `state`. Return type annotated `any`: the inferred object-literal
@@ -8571,15 +8604,64 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     const dae = document.activeElement;
     return !dae || dae === document.body || dae.isConnected === false;
   }
+  // stopFocusWatch(): end the focus-return watch, if one is armed (timer + listeners), and make any
+  // poll still in flight for it stand down.
+  const stopFocusWatch = useCallback(() => {
+    focusWatchGen.current = focusWatchGen.current + 1;
+    if (focusWatchStop.current) {
+      const stop = focusWatchStop.current;
+      focusWatchStop.current = null;
+      stop();
+    }
+  }, []);
+  // With onlyIfLost, while a live element OUTSIDE the grid holds focus once the cell is ready, the
+  // poll turns into a watch on that element (a popup whose close animation outlasts the 30 frames):
+  // a one-shot focusout listener plus a light timer, for at most FOCUS_WATCH_MS. When the element
+  // blurs or is disconnected, the same rule applies once: focus lost to the page → the cell; any
+  // other live element → left alone. The watch ends on a key or pointer press outside that element,
+  // on a new edit session, on the next focus return and on unmount.
+  const FOCUS_WATCH_MS = 5000;
   const focusCellWhenReady = useCallback((row: any, col: any, onlyIfLost = false) => {
     if (!gridRoot.current) return;
+    stopFocusWatch();
+    const myGen = focusWatchGen.current;
     let attempts = 0;
+    let holder: any = null;
+    let deadline = 0;
+    const armWatch = (el: any) => {
+      holder = el;
+      deadline = Date.now() + FOCUS_WATCH_MS;
+      const recheck = () => {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
+      };
+      const pressedElsewhere = (ev: any) => {
+        const path = ev && typeof ev.composedPath === 'function' ? ev.composedPath() : null;
+        const inside = path ? path.indexOf(holder) !== -1 : !!(ev && ev.target && holder.contains && holder.contains(ev.target));
+        if (!inside) stopFocusWatch();
+      };
+      const timer = setInterval(tryFocus, 50);
+      holder.addEventListener('focusout', recheck);
+      document.addEventListener('pointerdown', pressedElsewhere, true);
+      document.addEventListener('keydown', pressedElsewhere, true);
+      focusWatchStop.current = () => {
+        clearInterval(timer);
+        if (holder) holder.removeEventListener('focusout', recheck);
+        document.removeEventListener('pointerdown', pressedElsewhere, true);
+        document.removeEventListener('keydown', pressedElsewhere, true);
+      };
+    };
     // A new editor opened after this poll was armed (Escape, then F2 or a type-to-edit on the same
     // cell before the cell came back): that editor owns focus, so stand down. Without this the poll
     // moved focus from the new editor to its cell, and the click-away check cancelled the new edit.
     const myOpenSession = editOpenSession.current;
     const tryFocus = () => {
-      if (editOpenSession.current !== myOpenSession) return;
+      // Only an onlyIfLost poll is tied to the watch generation; a plain focus return keeps running
+      // as before even if a later call starts.
+      if (onlyIfLost === true && focusWatchGen.current !== myGen) return;
+      if (editOpenSession.current !== myOpenSession) {
+        if (holder != null) stopFocusWatch();
+        return;
+      }
       let el = resolveCellEl(String(row), col);
       // A table-mode cell (no tabindex) still holding the closing editor is mid-swap: its first
       // focusable is that editor, about to unmount. Wait for the display branch.
@@ -8599,19 +8681,36 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         const aeInGrid = !!(ae && gridRoot.current.contains && gridRoot.current.contains(ae));
         if (ae && ae !== el && aeInGrid && ae.closest) {
           const aeCell = ae.closest('[data-grid-cell]');
-          if (aeCell && aeCell !== el) return;
+          if (aeCell && aeCell !== el) {
+            if (onlyIfLost === true) stopFocusWatch();
+            return;
+          }
         }
         if (onlyIfLost !== true || aeInGrid || focusLostToPage()) {
+          if (onlyIfLost === true) stopFocusWatch();
           focusCellEl(el);
           return;
         }
+        // A live element outside the grid holds focus. Watch it (once) until it lets go.
+        const dae = typeof document !== 'undefined' ? document.activeElement : null;
+        if (holder == null) {
+          if (dae) armWatch(dae);
+          return;
+        }
+        // It let go to another live element outside the grid (a real click-away): leave focus there.
+        if (dae !== holder) {
+          stopFocusWatch();
+          return;
+        }
+        if (Date.now() > deadline) stopFocusWatch();
+        return;
       }
       attempts = attempts + 1;
       if (attempts >= 30) return;
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 0);
-  }, [focusCellEl, focusLostToPage, resolveCellEl]);
+  }, [focusCellEl, focusLostToPage, resolveCellEl, stopFocusWatch]);
   // endEdit: tear down the editor (shared by commit/cancel). Clears the editing pair +
   // draft + invalid state and returns to navigation mode. Does NOT move focus (callers
   // decide where focus lands — commit/cancel return it to the owning cell).
@@ -9442,6 +9541,11 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // editOpenSession: bumped only when an editor OPENS (beginEdit / beginRowEdit). A focus-return poll
   // armed when an editor closed stands down once it changes: the new editor owns focus. (editSession
   // cannot serve: a redundant close on React bumps it too, and the poll must still run then.)
+
+  // The focus-return watch armed by focusCellWhenReady(…, onlyIfLost) while a live element outside
+  // the grid (a custom editor's own popup, say) holds focus: its cleanup function, or null. Plain
+  // top-level lets (React hoists them to refs) so a later call, a new edit session or the unmount
+  // can stop it.
 
   // OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
   // A single-cell custom #editor is cancelled by the click-away check only then.
@@ -11178,6 +11282,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         document.removeEventListener('pointerdown', docPointerDown.current, true);
         docPointerDown.current = null;
       }
+      // Stop a pending focus-return watch (its timer and listeners).
+      stopFocusWatch();
       if (gridRoot.current) gridRoot.current.removeEventListener('keydown', onEditorDropinKeyDownCapture, true);
       if (virtualizerCleanup.current) virtualizerCleanup.current();
       // Phase 87 87-04: tear down the column virtualizer's scroll-element ResizeObserver too.

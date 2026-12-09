@@ -1974,6 +1974,8 @@ $onUnmount(() => {
     document.removeEventListener('pointerdown', docPointerDown, true)
     docPointerDown = null
   }
+  // Stop a pending focus-return watch (its timer and listeners).
+  stopFocusWatch()
   if (gridRoot) gridRoot.removeEventListener('keydown', onEditorDropinKeyDownCapture, true)
   if (virtualizerCleanup) virtualizerCleanup()
   // Phase 87 87-04: tear down the column virtualizer's scroll-element ResizeObserver too.
@@ -2640,7 +2642,7 @@ let rangeDragUp = null
 let rangeDragMoved = false
 import { teardownRangeDrag, beginRangeDrag } from './dragSelect.rzts'
 
-import { sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
+import { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
 
 import { editableColumnsForRow, focusRowEditorAt, beginRowEdit, commitRow, cancelRow, replaceRowValues, nextEditableCell, prevEditableCell } from './editRowLifecycle.rzts'
 
@@ -2718,6 +2720,13 @@ let editSession = 0
 // armed when an editor closed stands down once it changes: the new editor owns focus. (editSession
 // cannot serve: a redundant close on React bumps it too, and the poll must still run then.)
 let editOpenSession = 0
+
+// The focus-return watch armed by focusCellWhenReady(…, onlyIfLost) while a live element outside
+// the grid (a custom editor's own popup, say) holds focus: its cleanup function, or null. Plain
+// top-level lets (React hoists them to refs) so a later call, a new edit session or the unmount
+// can stop it.
+let focusWatchStop = null
+let focusWatchGen = 0
 let editRejectedSession = -1
 let editorCheckSession = -1
 // OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
