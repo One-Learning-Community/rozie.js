@@ -188,12 +188,14 @@ const editorCommitFor = (colId) => (value, options) => {
     return
   }
   // G-02: a drop-in committing because the user pressed outside the grid (its blur-commit) leaves
-  // focus where the user put it.
-  commitEdit(value, outsidePointerDown)
+  // focus where the user put it — but only while it is really there. A custom editor that commits
+  // from its own body-portaled popup was also "pressed outside", and once that popup is removed
+  // focus falls to <body>: 'ifLost' returns it to the cell then (focusCellWhenReady).
+  commitEdit(value, outsidePointerDown ? 'ifLost' : false)
 }
 const editorCancelFor = () => () => {
   if (inRowEdit()) { cancelRow(); return }
-  cancelEdit()
+  cancelEdit(outsidePointerDown ? 'ifLost' : false)
 }
 
 // Editor input handlers (the global-filter `evt.target.value` idiom — an untyped param

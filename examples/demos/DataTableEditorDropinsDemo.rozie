@@ -41,13 +41,13 @@
   // coercion. Row 3 is the OFF-BY-ONE shape specifically (midnight UTC), which renders as the
   // previous day if the date is re-derived from local parts instead of read as written.
   rows: [
-    { id: 1, name: 'Alpha', status: 'active',   orderedAt: '2026-01-01', qty: 12, done: false, memo: 'm1' },
-    { id: 2, name: 'Beta',  status: 'archived', orderedAt: '2026-02-01', qty: 7, done: true, memo: 'm2' },
-    { id: 3, name: 'Gamma', status: 'active',   orderedAt: 'March 1, 2026', qty: '1', done: false, memo: 'm3' },
-    { id: 4, name: 'Delta', status: 'pending',  orderedAt: '2026-04-01T00:00:00.000Z', qty: 5, done: true, memo: 'm4' },
+    { id: 1, name: 'Alpha', status: 'active',   orderedAt: '2026-01-01', qty: 12, done: false, memo: 'm1', tag: 't1' },
+    { id: 2, name: 'Beta',  status: 'archived', orderedAt: '2026-02-01', qty: 7, done: true, memo: 'm2', tag: 't2' },
+    { id: 3, name: 'Gamma', status: 'active',   orderedAt: 'March 1, 2026', qty: '1', done: false, memo: 'm3', tag: 't3' },
+    { id: 4, name: 'Delta', status: 'pending',  orderedAt: '2026-04-01T00:00:00.000Z', qty: 5, done: true, memo: 'm4', tag: 't4' },
     // Final fix wave: a status that is not among the select options (OD-1), and no `done` at all
     // (A5: a checkbox opened on undefined).
-    { id: 5, name: 'Epsilon', status: 'retired', orderedAt: '2026-05-01', qty: 3, memo: 'm5' },
+    { id: 5, name: 'Epsilon', status: 'retired', orderedAt: '2026-05-01', qty: 3, memo: 'm5', tag: 't5' },
   ],
   // Select-editor options for the `status` column.
   statusOptions: [
@@ -113,6 +113,35 @@ const pickFromPopup = (): void => {
   if (c) c('picked')
 }
 
+// Consumer test (focus after a popup commit): a custom #editor that opens its OWN dialog,
+// appended to <body> (outside the grid, outside any shadow root). Each option button removes the
+// dialog and commits or cancels, in the three orders a real dialog uses: close then commit,
+// commit then close a frame later, close then cancel.
+const openTagPopup = (commit: (v: unknown) => void, cancel: () => void): void => {
+  if (typeof document === 'undefined' || document.querySelector('[data-testid="tag-popup"]')) return
+  const pop = document.createElement('div')
+  pop.setAttribute('data-testid', 'tag-popup')
+  pop.style.cssText = 'position:fixed;left:8px;bottom:8px;padding:4px;background:#fff;border:1px solid #888;z-index:10'
+  const close = (): void => {
+    if (pop.parentNode) pop.parentNode.removeChild(pop)
+  }
+  const add = (id: string, run: () => void): void => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.setAttribute('data-testid', id)
+    b.textContent = id
+    b.addEventListener('click', run)
+    pop.appendChild(b)
+  }
+  add('tag-popup-before', () => { close(); commit('before') })
+  add('tag-popup-later', () => {
+    commit('later')
+    requestAnimationFrame(close)
+  })
+  add('tag-popup-cancel', () => { close(); cancel() })
+  document.body.appendChild(pop)
+}
+
 const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: string; newValue: unknown }> }): void => {
   $data.lastRowCommit = payload && payload.changes
     ? payload.changes.map((c) => c.columnId + '=' + String(c.newValue)).join(',')
@@ -165,6 +194,8 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
       <Column field="done"      header="Done"    :editable="true" editor="custom" />
       <!-- A consumer-written #editor with no blur handling (bare-editor below). -->
       <Column field="memo"      header="Memo"    :editable="true" editor="custom" />
+      <!-- Consumer test: a custom editor that commits from its own body-portaled dialog. -->
+      <Column field="tag"       header="Tag"     :editable="true" editor="custom" />
 
       <!-- The default #cell display slot (read-only display path). -->
       <template #cell="{ value }">
@@ -237,6 +268,12 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
           @keydown="onBareKeydown($event, commit)"
           @focus="holdMemoCommit(commit)"
         />
+        <button
+          r-else-if="columnId === 'tag'"
+          type="button"
+          data-testid="tag-open-popup"
+          @click="openTagPopup(commit, cancel)"
+        >{{ value }}</button>
         <EditorNumber
           r-else-if="columnId === 'qty'"
           :columnId="columnId"
@@ -253,6 +290,8 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
   </div>
   <!-- G-02: a focusable control outside the table. -->
   <button type="button" id="outside" data-testid="outside">outside</button>
+  <!-- Consumer test: a focusable text field outside the grid (a real click-away). -->
+  <input type="text" data-testid="outside-input" aria-label="outside input" />
   <!-- OD-2: the memo editor's popup, outside the grid. -->
   <button type="button" data-testid="memo-popup-pick" @click="pickFromPopup">pick</button>
 </div>

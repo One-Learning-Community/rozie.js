@@ -231,8 +231,9 @@ const alignStyle = (colId) => {
 // z-index:1000 relative to Popover's OWN local stacking context — capped by the pinned
 // header <th>'s z-index, since a `position:fixed` descendant does not escape an ancestor's
 // stacking context, only its layout containing block) whenever that SAME column is both
-// pinned and filterable. thStyle() (the header caller) passes zIndex=2 so the header layer
-// always wins ties against the filter-row/body layers, which keep the default of 1.
+// pinned and filterable. thStyle() (the header caller) passes a z-index one above the sticky
+// header layer (PINNED_HEADER_Z) so the header layer always wins against the filter-row/body
+// layers, which keep the default of 1, and against the unpinned sticky header cells.
 const pinStyle = (colId, zIndex = 1) => {
   if (tick() < 0 || !table) return ''
   const col = table.getColumn(colId)
@@ -284,7 +285,7 @@ const headerPinSide = (header) => {
   }
   return side
 }
-const headerPinStyle = (header, zIndex = 1) => {
+const headerPinStyle = (header, zIndex: number | string = 1) => {
   const side = headerPinSide(header)
   if (!side) return ''
   const cols = headerLeafColumns(header)
@@ -323,7 +324,7 @@ const headerGroupsForRender = () => {
 }
 
 // Combined inline style for a <th> (width + pin). Plain string concat — uniform on all 6, no
-// bound-object trap. zIndex=2 (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
+// bound-object trap. PINNED_HEADER_Z (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
 // floating content — always stacks above the pinned filter-row cell for the same column
 // (zIndex=1, its own default). Takes the HEADER object (not a bare colId) so headerWidth() can
 // read header.getSize() — the group-aware size (see headerWidth's own comment). The sticky part
@@ -337,11 +338,17 @@ const headerGroupsForRender = () => {
 // `widthPx` carries an EXPLICIT `= null` default for the same reason setRangeFocus's anchor
 // params do: the emitted signature types a declared param as required, and the non-windowed
 // header body calls `thStyle(header)` with one argument — TS2554 on the strict leaf typecheck.
+// A pinned header cell sits one layer above the sticky header layer (`--rdt-sticky-z`, 2 by
+// default), so the unpinned sticky header cells that scroll under it on a horizontal scroll paint
+// beneath it instead of over it (at 2 each, the later unpinned cells won on DOM order). Derived
+// from the token, so a consumer override of `--rdt-sticky-z` keeps the order. Without a sticky
+// header the value (3) still sits above the pinned body and filter-row cells (1).
+const PINNED_HEADER_Z = 'calc(var(--rdt-sticky-z, 2) + 1)'
 const thStyle = (header, widthPx = null) => {
   let s = ''
   const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : headerWidth(header)
   if (w) s += 'width:' + w + ';'
-  s += headerPinStyle(header, 2)
+  s += headerPinStyle(header, PINNED_HEADER_Z)
   s += alignStyle(header && header.column ? header.column.id : null)
   return s
 }

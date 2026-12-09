@@ -1761,7 +1761,7 @@ $onMount(() => {
       const follow = pendingEditFollow
       pendingEditFollow = null
       const followIdx = indexOfRowIn(nextRows, follow.rowOriginal, follow.rowId)
-      if (followIdx >= 0) focusCellWhenReady(followIdx, follow.col)
+      if (followIdx >= 0) focusCellWhenReady(followIdx, follow.col, follow.onlyIfLost === true)
     }
     // keep the select-all checkbox's `indeterminate` DOM property in lockstep with the
     // selection state (bound :indeterminate is inert on 5/6 targets). The box persists

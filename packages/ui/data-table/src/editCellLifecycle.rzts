@@ -542,7 +542,17 @@ const focusCellEl = (el) => {
 // the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
 // the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
 // on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
-const focusCellWhenReady = (row, col) => {
+// onlyIfLost: a custom #editor's own commit()/cancel() after a press outside the grid (its
+// body-portaled popup). Focus goes back to the cell only once it is LOST — on <body>, null, or a
+// node that is no longer connected (the popup that held it was removed). While a live element
+// outside the grid holds it (a real click-away to a search box, or the popup still closing),
+// the poll waits; if that element keeps focus for the whole window, it is left there.
+const focusLostToPage = () => {
+  if (typeof document === 'undefined') return false
+  const dae = document.activeElement
+  return !dae || dae === document.body || dae.isConnected === false
+}
+const focusCellWhenReady = (row, col, onlyIfLost = false) => {
   if (!gridRoot) return
   let attempts = 0
   // A new editor opened after this poll was armed (Escape, then F2 or a type-to-edit on the same
@@ -567,11 +577,12 @@ const focusCellWhenReady = (row, col) => {
       // theft; this is its missing twin. Compare the OWNING CELL (not node identity) so a
       // node-replacing re-render on Solid still resolves a genuinely dropped focus as recoverable.
       const ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
-      if (ae && ae !== el && gridRoot.contains && gridRoot.contains(ae) && ae.closest) {
+      const aeInGrid = !!(ae && gridRoot.contains && gridRoot.contains(ae))
+      if (ae && ae !== el && aeInGrid && ae.closest) {
         const aeCell = ae.closest('[data-grid-cell]')
         if (aeCell && aeCell !== el) return
       }
-      focusCellEl(el); return
+      if (onlyIfLost !== true || aeInGrid || focusLostToPage()) { focusCellEl(el); return }
     }
     attempts = attempts + 1
     if (attempts >= 30) return
@@ -755,7 +766,7 @@ const editorCommitValue = (colId, raw, oldValue, keepUntouched = false) => {
 // validation failure kept the editor OPEN (D-01). Callers MUST use this return value, not
 // a synchronous re-read of $data.editingRow — React's endEdit setState is async, so an
 // immediate re-read of editingRow still shows the OLD value (the ROZ138 stale-read class).
-const commitEdit = (overrideValue = undefined, skipFocusReturn = false, explicitEnter = false) => {
+const commitEdit = (overrideValue: any = undefined, skipFocusReturn: boolean | 'ifLost' = false, explicitEnter = false) => {
   if ($data.editingRow < 0) return false
   // Sync idempotency latch (drop-in double cell-edit-commit fix): a second commitEdit call
   // within the SAME edit session — the deferred drop-in's unmount-blur re-entry, which on
@@ -835,13 +846,13 @@ const commitEdit = (overrideValue = undefined, skipFocusReturn = false, explicit
     // fresh model (React-stale-safe) and focuses THAT cell; the @focusin sync then re-seats the
     // active-cell state so it and DOM focus stay coherent. With no sort/filter the row keeps its
     // index → byte-behaviorally identical to before.
-    if (skipFocusReturn !== true) pendingEditFollow = { rowOriginal, rowId, col: focusCol }
+    if (skipFocusReturn !== true) pendingEditFollow = { rowOriginal, rowId, col: focusCol, onlyIfLost: skipFocusReturn === 'ifLost' }
   } else if (skipFocusReturn !== true) {
     // #5 no-op path: nothing was written, so refreshRowModel never runs and would never consume
     // a pendingEditFollow — focus would drop to <body>. Return focus DIRECTLY. The row does NOT
     // relocate (no write), so the B23 relocation hazard that forces the pendingEditFollow path on
     // a real commit does not apply here: the fixed (focusRow, focusCol) is correct and safe.
-    focusCellWhenReady(focusRow, focusCol)
+    focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost')
   }
   return true
 }
@@ -960,7 +971,8 @@ const toggleActiveBooleanCell = () => {
 // return focus to the owning cell.
 // skipFocusReturn: the host's click-away check (scheduleEditorCheck) cancels an editor the user
 // already clicked away from — focus belongs to the click destination, not the cancelled cell.
-const cancelEdit = (skipFocusReturn = false) => {
+// 'ifLost' (commitEdit too): return focus only if it ends up lost to the page (focusCellWhenReady).
+const cancelEdit = (skipFocusReturn: boolean | 'ifLost' = false) => {
   if ($data.editingRow < 0) return
   // CR-01: capture from the EDITING pair (authoritative), NOT the active-cell indices — a
   // Tab-advance writes activeRow/activeColIndex to the NEXT cell BEFORE opening its editor, so
@@ -971,7 +983,7 @@ const cancelEdit = (skipFocusReturn = false) => {
   editTransition = true
   endEdit()
   editTransition = false
-  if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol)
+  if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost')
 }
 
 export { sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, commitEdit, toggleActiveBooleanCell, cancelEdit }

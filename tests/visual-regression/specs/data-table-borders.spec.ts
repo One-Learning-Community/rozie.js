@@ -169,4 +169,59 @@ for (const target of TARGETS) {
     const first = await cellStyle(page, PINNED_TD);
     expect([first?.bl, first?.br]).toEqual(['1px', '1px']);
   });
+
+  // Consumer-test fix 2: with a sticky header, a pinned header cell paints above the unpinned
+  // sticky header cells that scroll under it (both used to resolve to z-index 2, so the later
+  // unpinned headers won). Checked by hit-testing the centre of each pinned header after a
+  // horizontal scroll, for the start-pinned and the end-pinned column.
+  runnerFor(target)(`data-table-borders [${target}]: B9 a pinned sticky header paints above the unpinned headers`, async ({ page }) => {
+    const mount = await gotoBorders(page, target, false);
+    // The end-pinned column is pinned through its header menu (the demo declares only the
+    // start pin; on Lit a second declared `pinned` is not applied — reported separately).
+    await page.getByRole('button', { name: 'Column options for F', exact: true }).click();
+    const menu = page.locator('[role="menu"].rdt-col-menu:visible');
+    await menu.getByRole('menuitem', { name: 'Pin right' }).click();
+    if (await menu.count()) await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect.poll(async () => mount.locator('thead th[role="columnheader"].rdt-pinned').count(), { timeout: 10_000 }).toBe(2);
+    await mount.getByTestId('scroll-box').evaluate((el) => { el.scrollLeft = 150; });
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    const probe = await page.evaluate(() => {
+      const findGridTable = (root: Document | ShadowRoot): Element | null => {
+        const direct = root.querySelector('table[role="grid"]');
+        if (direct) return direct;
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) { const inner = findGridTable(sr); if (inner) return inner; }
+        }
+        return null;
+      };
+      const grid = findGridTable(document);
+      if (!grid) return null;
+      const root = grid.getRootNode() as Document | ShadowRoot;
+      const heads = Array.from(grid.querySelectorAll('thead th[role="columnheader"]')) as HTMLElement[];
+      const hit = (th: HTMLElement | undefined) => {
+        if (!th) return 'missing';
+        const r = th.getBoundingClientRect();
+        const at = root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return at && (at === th || th.contains(at)) ? 'self' : (at ? at.tagName + ':' + (at.textContent || '').trim().slice(0, 12) : 'null');
+      };
+      const z = (th: HTMLElement | undefined) => (th ? Number(getComputedStyle(th).zIndex) : NaN);
+      const pinned = heads.filter((h) => h.classList.contains('rdt-pinned'));
+      const unpinned = heads.filter((h) => !h.classList.contains('rdt-pinned'));
+      return {
+        pinnedCount: pinned.length,
+        start: hit(pinned[0]),
+        end: hit(pinned[pinned.length - 1]),
+        zPinned: z(pinned[0]),
+        zPinnedEnd: z(pinned[pinned.length - 1]),
+        zUnpinned: z(unpinned[0]),
+      };
+    });
+    expect(probe?.pinnedCount).toBe(2);
+    expect(probe?.start).toBe('self');
+    expect(probe?.end).toBe('self');
+    expect(probe!.zPinned).toBeGreaterThan(probe!.zUnpinned);
+    expect(probe!.zPinnedEnd).toBeGreaterThan(probe!.zUnpinned);
+  });
 }

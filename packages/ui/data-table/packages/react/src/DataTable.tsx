@@ -4000,8 +4000,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // z-index:1000 relative to Popover's OWN local stacking context — capped by the pinned
   // header <th>'s z-index, since a `position:fixed` descendant does not escape an ancestor's
   // stacking context, only its layout containing block) whenever that SAME column is both
-  // pinned and filterable. thStyle() (the header caller) passes zIndex=2 so the header layer
-  // always wins ties against the filter-row/body layers, which keep the default of 1.
+  // pinned and filterable. thStyle() (the header caller) passes a z-index one above the sticky
+  // header layer (PINNED_HEADER_Z) so the header layer always wins against the filter-row/body
+  // layers, which keep the default of 1, and against the unpinned sticky header cells.
   function pinStyle(colId: any, zIndex = 1) {
     if (tick() < 0 || !table.current) return '';
     const col = table.current.getColumn(colId);
@@ -4052,7 +4053,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     }
     return side;
   }
-  function headerPinStyle(header: any, zIndex = 1) {
+  function headerPinStyle(header: any, zIndex: number | string = 1) {
     const side = headerPinSide(header);
     if (!side) return '';
     const cols = headerLeafColumns(header);
@@ -4094,7 +4095,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     return out;
   }, []);
   // Combined inline style for a <th> (width + pin). Plain string concat — uniform on all 6, no
-  // bound-object trap. zIndex=2 (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
+  // bound-object trap. PINNED_HEADER_Z (see pinStyle) so a pinned header cell — which hosts the ⋯ menu's
   // floating content — always stacks above the pinned filter-row cell for the same column
   // (zIndex=1, its own default). Takes the HEADER object (not a bare colId) so headerWidth() can
   // read header.getSize() — the group-aware size (see headerWidth's own comment). The sticky part
@@ -4108,11 +4109,17 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // `widthPx` carries an EXPLICIT `= null` default for the same reason setRangeFocus's anchor
   // params do: the emitted signature types a declared param as required, and the non-windowed
   // header body calls `thStyle(header)` with one argument — TS2554 on the strict leaf typecheck.
+  // A pinned header cell sits one layer above the sticky header layer (`--rdt-sticky-z`, 2 by
+  // default), so the unpinned sticky header cells that scroll under it on a horizontal scroll paint
+  // beneath it instead of over it (at 2 each, the later unpinned cells won on DOM order). Derived
+  // from the token, so a consumer override of `--rdt-sticky-z` keeps the order. Without a sticky
+  // header the value (3) still sits above the pinned body and filter-row cells (1).
+  const PINNED_HEADER_Z = 'calc(var(--rdt-sticky-z, 2) + 1)';
   function thStyle(header: any, widthPx = null) {
     let s = '';
     const w = widthPx != null && widthPx > 0 ? widthPx + 'px' : headerWidth(header);
     if (w) s += 'width:' + w + ';';
-    s += headerPinStyle(header, 2);
+    s += headerPinStyle(header, PINNED_HEADER_Z);
     s += alignStyle(header && header.column ? header.column.id : null);
     return s;
   }
@@ -8554,7 +8561,17 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // the cell is still the editor (or mid-swap) and focus is lost. Bounded rAF-poll resolves
   // the [data-row][data-col-index] cell off gridRoot for ~30 frames (the fast targets land
   // on attempt 1; React/Solid retry across the async commit). Mirrors focusEditorWhenReady.
-  const focusCellWhenReady = useCallback((row: any, col: any) => {
+  // onlyIfLost: a custom #editor's own commit()/cancel() after a press outside the grid (its
+  // body-portaled popup). Focus goes back to the cell only once it is LOST — on <body>, null, or a
+  // node that is no longer connected (the popup that held it was removed). While a live element
+  // outside the grid holds it (a real click-away to a search box, or the popup still closing),
+  // the poll waits; if that element keeps focus for the whole window, it is left there.
+  function focusLostToPage() {
+    if (typeof document === 'undefined') return false;
+    const dae = document.activeElement;
+    return !dae || dae === document.body || dae.isConnected === false;
+  }
+  const focusCellWhenReady = useCallback((row: any, col: any, onlyIfLost = false) => {
     if (!gridRoot.current) return;
     let attempts = 0;
     // A new editor opened after this poll was armed (Escape, then F2 or a type-to-edit on the same
@@ -8579,19 +8596,22 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         // theft; this is its missing twin. Compare the OWNING CELL (not node identity) so a
         // node-replacing re-render on Solid still resolves a genuinely dropped focus as recoverable.
         const ae = gridRoot.current && gridRoot.current.getRootNode ? gridRoot.current.getRootNode().activeElement : null;
-        if (ae && ae !== el && gridRoot.current.contains && gridRoot.current.contains(ae) && ae.closest) {
+        const aeInGrid = !!(ae && gridRoot.current.contains && gridRoot.current.contains(ae));
+        if (ae && ae !== el && aeInGrid && ae.closest) {
           const aeCell = ae.closest('[data-grid-cell]');
           if (aeCell && aeCell !== el) return;
         }
-        focusCellEl(el);
-        return;
+        if (onlyIfLost !== true || aeInGrid || focusLostToPage()) {
+          focusCellEl(el);
+          return;
+        }
       }
       attempts = attempts + 1;
       if (attempts >= 30) return;
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 16);
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tryFocus);else setTimeout(tryFocus, 0);
-  }, [focusCellEl, resolveCellEl]);
+  }, [focusCellEl, focusLostToPage, resolveCellEl]);
   // endEdit: tear down the editor (shared by commit/cancel). Clears the editing pair +
   // draft + invalid state and returns to navigation mode. Does NOT move focus (callers
   // decide where focus lands — commit/cancel return it to the owning cell).
@@ -8773,7 +8793,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // validation failure kept the editor OPEN (D-01). Callers MUST use this return value, not
   // a synchronous re-read of $data.editingRow — React's endEdit setState is async, so an
   // immediate re-read of editingRow still shows the OLD value (the ROZ138 stale-read class).
-  function commitEdit(overrideValue = undefined, skipFocusReturn = false, explicitEnter = false) {
+  function commitEdit(overrideValue: any = undefined, skipFocusReturn: boolean | 'ifLost' = false, explicitEnter = false) {
     if (editingRow < 0) return false;
     // Sync idempotency latch (drop-in double cell-edit-commit fix): a second commitEdit call
     // within the SAME edit session — the deferred drop-in's unmount-blur re-entry, which on
@@ -8864,14 +8884,15 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       if (skipFocusReturn !== true) pendingEditFollow.current = {
         rowOriginal,
         rowId,
-        col: focusCol
+        col: focusCol,
+        onlyIfLost: skipFocusReturn === 'ifLost'
       };
     } else if (skipFocusReturn !== true) {
       // #5 no-op path: nothing was written, so refreshRowModel never runs and would never consume
       // a pendingEditFollow — focus would drop to <body>. Return focus DIRECTLY. The row does NOT
       // relocate (no write), so the B23 relocation hazard that forces the pendingEditFollow path on
       // a real commit does not apply here: the fixed (focusRow, focusCol) is correct and safe.
-      focusCellWhenReady(focusRow, focusCol);
+      focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost');
     }
     return true;
   }
@@ -9013,7 +9034,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // return focus to the owning cell.
   // skipFocusReturn: the host's click-away check (scheduleEditorCheck) cancels an editor the user
   // already clicked away from — focus belongs to the click destination, not the cancelled cell.
-  function cancelEdit(skipFocusReturn = false) {
+  // 'ifLost' (commitEdit too): return focus only if it ends up lost to the page (focusCellWhenReady).
+  function cancelEdit(skipFocusReturn: boolean | 'ifLost' = false) {
     if (editingRow < 0) return;
     // CR-01: capture from the EDITING pair (authoritative), NOT the active-cell indices — a
     // Tab-advance writes activeRow/activeColIndex to the NEXT cell BEFORE opening its editor, so
@@ -9024,7 +9046,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     editTransition.current = true;
     endEdit();
     editTransition.current = false;
-    if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol);
+    if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost');
   }
   // The editable [columnId, field] pairs for a body row at the given visible-model index,
   // in visible-cell order. field is the column's accessorKey (the row-object key to write).
@@ -9656,8 +9678,10 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         return;
       }
       // G-02: a drop-in committing because the user pressed outside the grid (its blur-commit) leaves
-      // focus where the user put it.
-      commitEdit(value, outsidePointerDown.current);
+      // focus where the user put it — but only while it is really there. A custom editor that commits
+      // from its own body-portaled popup was also "pressed outside", and once that popup is removed
+      // focus falls to <body>: 'ifLost' returns it to the cell then (focusCellWhenReady).
+      commitEdit(value, outsidePointerDown.current ? 'ifLost' : false);
     };
   }
   function editorCancelFor() {
@@ -9666,7 +9690,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         cancelRow();
         return;
       }
-      cancelEdit();
+      cancelEdit(outsidePointerDown.current ? 'ifLost' : false);
     };
   }
 
@@ -10944,7 +10968,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         const follow = pendingEditFollow.current;
         pendingEditFollow.current = null;
         const followIdx = indexOfRowIn(nextRows, follow.rowOriginal, follow.rowId);
-        if (followIdx >= 0) _focusCellWhenReadyRef.current(followIdx, follow.col);
+        if (followIdx >= 0) _focusCellWhenReadyRef.current(followIdx, follow.col, follow.onlyIfLost === true);
       }
       // keep the select-all checkbox's `indeterminate` DOM property in lockstep with the
       // selection state (bound :indeterminate is inert on 5/6 targets). The box persists

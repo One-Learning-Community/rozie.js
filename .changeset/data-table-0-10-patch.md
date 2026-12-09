@@ -44,6 +44,7 @@ Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, 
 - A drop-in whose commit is rejected keeps focus. In `interactionMode="table"`, Tab from a drop-in commits into its own cell.
 - On Lit, a click inside an open drop-in editor no longer fires `row-activate`.
 - `commitEditing()` commits what a drop-in currently holds. A custom `#editor` that does not commit on blur is cancelled by it, as before, and focus returns to its cell.
+- A custom `#editor` that commits or cancels from its own popup rendered outside the grid (a dialog portaled to `<body>`) returns focus to its cell once that popup is gone, so the grid keyboard works again. Before, focus was left on the page. If the user had clicked into another control outside the grid, focus stays there.
 - Keys pressed in a table nested inside a `#detail` panel no longer act on the outer table.
 - A dotted `field` (`address.city`) is written back to the nested object, without changing the original.
 - No grid or editor key handling runs while an IME is composing text.
@@ -71,6 +72,7 @@ Bug fixes from the 0.10.x review of the data table. No prop, event, verb, slot, 
 - React no longer logs a false "no bounded height" warning on a bounded virtual table, and a virtual table with no bounded height gets the warning on all six targets. A table with a fixed height taller than its rows does not warn.
 - Opening a detail panel in a virtual table no longer makes the scroll position jump.
 - Tree rows are indented once per level.
+- With `stickyHeader`, a pinned header cell paints above the unpinned header cells that scroll under it. Its z-index is one above `--rdt-sticky-z`, so an override of that token keeps the order.
 - The filter announcement says "1 result" instead of "1 results", and a paste or fill that changed nothing says "1 cell was invalid or read-only" instead of "1 cells were".
 
 **Packaging, docs and samples**

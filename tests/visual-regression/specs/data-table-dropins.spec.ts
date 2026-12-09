@@ -1355,4 +1355,68 @@ for (const target of TARGETS) {
     expect((await dropinModel(page))[0]?.memo).toBe('m1');
     expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
   });
+
+  // Consumer-test fix 1: a custom #editor that commits (or cancels) from its own dialog, rendered
+  // on <body> outside the grid. The press in the dialog is a press outside the grid, but the
+  // editor's own later commit is not a click-away: once the dialog is gone and focus has fallen
+  // to <body>, focus returns to the cell and the grid keyboard works again.
+  const openTagEditor = async (page: Page) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, '[data-testid="tag-open-popup"]', 0, 6);
+    await mount.getByTestId('tag-open-popup').click();
+    await expect(page.getByTestId('tag-popup')).toHaveCount(1);
+    return mount;
+  };
+  const expectCellFocusedThenArrowMoves = async (page: Page) => {
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,6');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('1,6');
+  };
+  for (const [order, button, value] of [
+    ['the dialog closes before commit()', 'tag-popup-before', 'before'],
+    ['the dialog closes a frame after commit()', 'tag-popup-later', 'later'],
+  ] as const) {
+    runnerFor(target)(`data-table-dropins editor [${target}]: a custom editor committing from its own body dialog returns focus to the cell (${order})`, async ({
+      page,
+    }) => {
+      const mount = await openTagEditor(page);
+      await page.getByTestId(button).click();
+      await expect.poll(async () => (await dropinModel(page))[0]?.tag, { timeout: 10_000 }).toBe(value);
+      await expect(page.getByTestId('tag-popup')).toHaveCount(0);
+      expect(await anyEditorOpen(page)).toBe(false);
+      await expectCellFocusedThenArrowMoves(page);
+      await settleFramesD(page, 4);
+      expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(1);
+      expect(await mount.getByTestId('commit-readout').textContent()).toBe('tag=' + value);
+    });
+  }
+  runnerFor(target)(`data-table-dropins editor [${target}]: a custom editor cancelling from its own body dialog returns focus to the cell`, async ({
+    page,
+  }) => {
+    const mount = await openTagEditor(page);
+    await page.getByTestId('tag-popup-cancel').click();
+    await expect(page.getByTestId('tag-popup')).toHaveCount(0);
+    await expect.poll(async () => anyEditorOpen(page), { timeout: 10_000 }).toBe(false);
+    await expectCellFocusedThenArrowMoves(page);
+    expect((await dropinModel(page))[0]?.tag).toBe('t1');
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
+  // Negative: a real click-away into a text field outside the grid. The drop-in commits on blur
+  // and focus stays in that field.
+  runnerFor(target)(`data-table-dropins editor [${target}]: a drop-in committing on blur after a click into an outside input leaves focus there`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    await openCustomEditor(page, NAME_DROPIN, 0, 0);
+    const name = mount.locator(NAME_DROPIN);
+    await expect(name).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Zed');
+    await mount.getByTestId('outside-input').click();
+    await expect.poll(async () => (await dropinModel(page))[0]?.name, { timeout: 10_000 }).toBe('Zed');
+    await settleFramesD(page, 40);
+    await expect(mount.getByTestId('outside-input')).toBeFocused();
+    expect(await focusedGridCell(page)).toBe(null);
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(1);
+  });
 }
