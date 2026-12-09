@@ -770,14 +770,16 @@ function emitAttribute(
       return `.${propName}=\${${expr}}`;
     }
 
+    // Property bindings: .prop = ${expr} for form-input value/checked. Before the boolean
+    // attribute rule: `?checked` sets the attribute, which a checkbox stops following once
+    // the user has clicked it, so a later false left the box ticked. Vue sets the property.
+    if ((attr.name === 'value' || attr.name === 'checked') && FORM_INPUT_TAGS.has(tagName)) {
+      return `.${attr.name}=\${${expr}}`;
+    }
+
     // Boolean attribute prefix.
     if (BOOLEAN_ATTRS.has(attr.name)) {
       return `?${attr.name}=\${${expr}}`;
-    }
-
-    // Property bindings: .prop = ${expr} for form-input value/checked etc.
-    if ((attr.name === 'value' || attr.name === 'checked') && FORM_INPUT_TAGS.has(tagName)) {
-      return `.${attr.name}=\${${expr}}`;
     }
 
     // Default: attribute binding (Lit auto-coerces values to string).
