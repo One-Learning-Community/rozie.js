@@ -20,7 +20,7 @@
 import type { Diagnostic, IRComponent, ModifierRegistry } from '@rozie/core';
 import type { KeynavEmitPlan } from './emitKeynav.js';
 import type { AngularScriptInjection } from './emitTemplateEvent.js';
-import { type EmitNodeCtx, emitNode } from './emitTemplateNode.js';
+import { type EmitNodeCtx, emitNode, markFoldingFormatting } from './emitTemplateNode.js';
 
 export interface EmitTemplateOpts {
   /** Collision-renames from rewriteScript (e.g., `close` → `_close`). */
@@ -309,6 +309,7 @@ export function emitTemplate(
     keynav: opts.keynavPlans ?? [],
   };
 
+  markFoldingFormatting(ir.template);
   const template = emitNode(ir.template, ctx);
 
   return {

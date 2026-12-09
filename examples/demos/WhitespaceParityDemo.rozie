@@ -44,6 +44,15 @@
   <span data-testid="slot-fb-text">x<slot name="fb3"> Close </slot>y</span>
   <span data-testid="rif-nl">{{ $data.n }}
     <b r-if="$data.n > 0">items</b></span>
+  <span data-testid="edge-interp">x<span>
+    {{ $data.n }}
+  </span>y</span>
+  <span data-testid="edge-interp-text">x<span>
+    {{ $data.n }} left
+  </span>y</span>
+  <span data-testid="rif-edge-interp">x<b r-if="$data.n > 0">
+    {{ $data.n }}
+  </b>y</span>
   <span data-testid="rfor-nl"><b r-for="x in $data.list" :key="x">{{ x }}</b>
     left</span>
 </div>

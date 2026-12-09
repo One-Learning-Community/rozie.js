@@ -38,6 +38,9 @@ const CASES: ReadonlyArray<readonly [string, string]> = [
   ['slot-fb-text', 'x Close y'],
   ['rif-nl', '3 items'],
   ['rfor-nl', '12 left'],
+  ['edge-interp', 'x3y'],
+  ['edge-interp-text', 'x3 left y'],
+  ['rif-edge-interp', 'x3y'],
 ];
 
 for (const target of TARGETS) {

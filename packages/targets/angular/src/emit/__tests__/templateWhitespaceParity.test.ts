@@ -35,6 +35,7 @@ function renderedTextsByClass(template: string): Record<string, string[]> {
       if (typeof n.value === 'string' && n.constructor.name === 'Text') into.push(n.value);
       else if (n.value && n.value.ast && Array.isArray(n.value.ast.strings)) into.push(n.value.ast.strings.join('{}'));
       if (Array.isArray(n.children)) collect(n.children, into);
+      if (Array.isArray(n.branches)) collect(n.branches, into);
     }
   };
   const walk = (nodes: any[]): void => {
@@ -70,6 +71,15 @@ const SRC = `<rozie name="WsParity">
   c </pre>
   <pre class="h"><b>a</b>
 <i>b</i></pre>
+  <button class="i">
+    {{ $data.n }}
+  </button>
+  <span class="j">
+    {{ $data.n }} left
+  </span>
+  <span class="k"><b r-if="$data.n">
+    {{ $data.n }}
+  </b></span>
 </div>
 </template>
 </rozie>`;
@@ -85,6 +95,11 @@ describe('Angular template whitespace parity (Gate A)', () => {
       f: ['a', ' ', 'b'],
       g: ['a  b\n  c '],
       h: ['a', '\n', 'b'],
+      // An interpolation alone between line breaks: the edge line breaks render nothing on Vue,
+      // so they must not fold into Angular's text node (which would render " 3 ").
+      i: ['{}'],
+      j: ['{} left '],
+      k: ['{}'],
     });
   });
 });

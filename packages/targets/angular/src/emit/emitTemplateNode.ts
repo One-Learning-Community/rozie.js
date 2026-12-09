@@ -246,6 +246,42 @@ export interface EmitNodeCtx {
   keynavItemIndexAlias?: string | null;
 }
 
+/**
+ * Formatting nodes that would fold into a neighbouring text node. Angular keeps one text node for
+ * a run of text and interpolations, and collapses its whitespace to a single space instead of
+ * dropping it, so an edge line break next to `{{ x }}` (`<button>⏎  {{ label }}⏎</button>`)
+ * renders as a space on Angular but as nothing on Vue. Core only marks a whitespace-only node
+ * `formatting` at the edge of its parent or between two elements, so the only folding case is an
+ * edge node whose one sibling is text or an interpolation. Those are emitted as ''.
+ */
+const foldingFormatting = new WeakSet<object>();
+
+function rendersInline(node: unknown): boolean {
+  if (!node || typeof node !== 'object') return false;
+  const n = node as { type?: string; formatting?: boolean };
+  return n.type === 'TemplateInterpolation' || (n.type === 'TemplateStaticText' && n.formatting !== true);
+}
+
+export function markFoldingFormatting(root: unknown): void {
+  const seen = new WeakSet<object>();
+  const walk = (value: unknown): void => {
+    if (!value || typeof value !== 'object' || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => {
+        const n = item as { type?: string; formatting?: boolean } | null;
+        if (n && n.type === 'TemplateStaticText' && n.formatting === true && (rendersInline(value[i - 1]) || rendersInline(value[i + 1]))) {
+          foldingFormatting.add(n);
+        }
+        walk(item);
+      });
+      return;
+    }
+    for (const child of Object.values(value)) walk(child);
+  };
+  walk(root);
+}
+
 function emitStaticText(node: TemplateStaticTextIR): string {
   // Gate A (data-table 0.10.x patch). Core already applied Vue's condense rules, so:
   //  - <pre>/<textarea> text is authored whitespace. Its line breaks are written as `&#10;` so
@@ -258,7 +294,7 @@ function emitStaticText(node: TemplateStaticTextIR): string {
   //    `preserveWhitespaces: false` would delete it, so it is written as `&ngsp;`, which Angular
   //    renders as one space.
   if (node.preserveWhitespace) return node.text.replace(/\r?\n/g, '&#10;');
-  if (node.formatting) return node.text;
+  if (node.formatting) return foldingFormatting.has(node) ? '' : node.text;
   if (node.text !== '' && node.text.trim() === '') return '&ngsp;';
   return node.text;
 }
