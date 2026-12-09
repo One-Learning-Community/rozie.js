@@ -127,6 +127,19 @@ async function focusBodyCell(page: Page, row: number, col: number): Promise<void
 }
 
 /** Focus (row, col) and KEEP it until the active cell settles there AND holds. */
+/** Type-to-edit the focused cell and commit with Enter. The first key opens the built-in editor
+ *  seeded with it; the rest is typed only once that editor holds focus, and Enter goes to it.
+ *  Without the wait, keys after the first and the Enter are lost under container load (the
+ *  same race data-table-grid-edit.spec.ts guards against). */
+async function typeToEditAndCommit(page: Page, text: string): Promise<void> {
+  await page.keyboard.press(text[0]!);
+  const ed = page.getByTestId('rozie-mount').locator('[data-editing-cell]');
+  await expect(ed).toBeFocused({ timeout: 10_000 });
+  if (text.length > 1) await page.keyboard.type(text.slice(1));
+  await expect(ed).toHaveValue(text, { timeout: 10_000 });
+  await ed.press('Enter');
+}
+
 async function focusBodyCellStable(page: Page, row: number, col: number): Promise<void> {
   await focusBodyCell(page, row, col);
   let stableHits = 0;
@@ -869,8 +882,7 @@ for (const target of TARGETS) {
     await cutBetaGammaQtyDeferred(page);
     // Edit Echo's label: type-to-edit, Enter commits.
     await focusBodyCellStable(page, 4, 0);
-    await page.keyboard.type('Z');
-    await page.keyboard.press('Enter');
+    await typeToEditAndCommit(page, 'Z');
     await expect.poll(async () => (await modelRows(page))[4]?.label, { timeout: 10_000 }).toBe('Z');
     await settleClipboard(page);
     await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
@@ -919,8 +931,7 @@ for (const target of TARGETS) {
     await cutBetaGammaQtyDeferred(page);
     // Edit Beta's label (a cut row, a column that was not cut).
     await focusBodyCellStable(page, 1, 0);
-    await page.keyboard.type('Z');
-    await page.keyboard.press('Enter');
+    await typeToEditAndCommit(page, 'Z');
     await expect.poll(async () => (await modelRows(page))[1]?.label, { timeout: 10_000 }).toBe('Z');
     await settleClipboard(page);
     await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
@@ -962,8 +973,7 @@ for (const target of TARGETS) {
     await expect(mount.getByTestId('grid-table').locator('table[role="grid"]')).toBeVisible({ timeout: 15_000 });
     // Edit Beta's qty to 99. The parent does not take it (its rows keep 11).
     await focusBodyCellStable(page, 1, 1);
-    await page.keyboard.type('99');
-    await page.keyboard.press('Enter');
+    await typeToEditAndCommit(page, '99');
     await expect(mount.getByTestId('last-commit')).toHaveText('qty:11->99');
     expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, 11, 12, 13, 14]);
     // The cut is built on the data the table holds and shows, never on a write that was not taken.
@@ -971,9 +981,10 @@ for (const target of TARGETS) {
     // assign an unbound prop locally, so there the table's own write stands and it shows 99:
     // that is the table's data on Svelte, and the cut must agree with it.
     const qtyCell = page.getByTestId('grid-table').locator('[data-grid-cell][data-row="1"][data-col-index="1"]');
-    const shown = ((await qtyCell.textContent()) ?? '').trim();
-    // Svelte 5 lets a component assign an unbound one-way prop, so only Svelte shows the 99.
-    expect(shown).toBe(target === 'svelte' ? '99' : '11');
+    // Svelte 5 lets a component assign an unbound one-way prop, so only Svelte shows the 99. The
+    // other targets can show the rejected 99 for a moment before the parent's 11 comes back.
+    const shown = target === 'svelte' ? '99' : '11';
+    await expect.poll(async () => ((await qtyCell.textContent()) ?? '').trim(), { timeout: 10_000 }).toBe(shown);
     await stubClipboard(page, 'deferred');
     await focusBodyCellStable(page, 1, 1);
     await page.keyboard.press('Control+x');
@@ -1071,8 +1082,7 @@ for (const target of TARGETS) {
     await cutBetaGammaQtyDeferred(page);
     // An edit in the gap: it is its own undo step and must survive undoing the cut.
     await focusBodyCellStable(page, 4, 0);
-    await page.keyboard.type('Z');
-    await page.keyboard.press('Enter');
+    await typeToEditAndCommit(page, 'Z');
     await expect.poll(async () => (await modelRows(page))[4]?.label, { timeout: 10_000 }).toBe('Z');
     await settleClipboard(page);
     await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
