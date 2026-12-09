@@ -8,9 +8,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieClass as __roz
   imports: [NgClass],
   template: `
 
-    <button class="btn" [ngClass]="rozieClass(variant())" [style]="{ '--btn-bg': '#3b82f6', '--btn-fg': '#ffffff' }" #rozieSpread_0 #rozieListenersTarget_1>
-      {{ label() }}
-    </button>
+    <button class="btn" [ngClass]="rozieClass(variant())" [style]="{ '--btn-bg': '#3b82f6', '--btn-fg': '#ffffff' }" #rozieSpread_0 #rozieListenersTarget_1>{{ label() }}</button>
 
   `,
   styles: [`

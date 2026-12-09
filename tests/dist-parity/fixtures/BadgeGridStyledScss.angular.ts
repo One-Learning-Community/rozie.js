@@ -8,9 +8,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
 
     <div class="badge-grid" #rozieSpread_0 #rozieListenersTarget_1>
       @for (badge of badges(); track badge) {
-    <span class="badge badge--neutral">
-        {{ rozieDisplay(badge) }}
-      </span>
+    <span class="badge badge--neutral">{{ rozieDisplay(badge) }}</span>
     }
     </div>
 

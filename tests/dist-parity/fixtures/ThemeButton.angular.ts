@@ -6,9 +6,7 @@ import { createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozi
   standalone: true,
   template: `
 
-    <button class="theme-button" data-theme-button="" type="button" #rozieSpread_0 (click)="theme && theme.cycle()" #rozieListenersTarget_1>
-      {{ rozieDisplay(theme && theme.color) }}
-    </button>
+    <button class="theme-button" data-theme-button="" type="button" #rozieSpread_0 (click)="theme && theme.cycle()" #rozieListenersTarget_1>{{ rozieDisplay(theme && theme.color) }}</button>
 
   `,
   styles: [`
