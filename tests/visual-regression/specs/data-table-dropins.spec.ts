@@ -1338,4 +1338,21 @@ for (const target of TARGETS) {
     await expect.poll(async () => (await dropinModel(page))[0]?.memo, { timeout: 10_000 }).toBe('picked');
     await expect.poll(async () => bare.count(), { timeout: 10_000 }).toBe(0);
   });
+  // Closing patch, item 3: commitEditing() on a custom editor that does not commit on blur
+  // cancels it as before (OD-2 is about user presses and focus moves, not the verb): the editor
+  // closes, nothing is written, and focus returns to the cell.
+  runnerFor(target)(`data-table-dropins editor [${target}]: commitEditing() cancels a custom editor that does not commit on blur`, async ({
+    page,
+  }) => {
+    const mount = await gotoDropins(page, target);
+    const bare = mount.getByTestId('bare-editor');
+    await openCustomEditor(page, '[data-testid="bare-editor"]', 0, 5);
+    await bare.click();
+    await page.keyboard.type('zz');
+    await mount.getByTestId('call-commit-editing').click();
+    await expect.poll(async () => bare.count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => focusedGridCell(page), { timeout: 10_000 }).toBe('0,5');
+    expect((await dropinModel(page))[0]?.memo).toBe('m1');
+    expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(0);
+  });
 }

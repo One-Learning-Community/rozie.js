@@ -9451,7 +9451,12 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
         typed = true;
       }
     }
-    const textual = el.tagName === 'INPUT' && el.type !== 'checkbox' || el.tagName === 'TEXTAREA';
+    // Only a text-like control takes typed keys (the number editor is a text input). Any other input
+    // (a built-in date editor, say) would sanitise the text to '' and the closing key would commit
+    // that over the stored value, so its queued printable keys are dropped; the closing key still
+    // applies.
+    const TEXT_LIKE = ['text', 'search', 'tel', 'url', 'email', 'password'];
+    const textual = el.tagName === 'INPUT' && TEXT_LIKE.indexOf(String(el.type || 'text').toLowerCase()) >= 0 || el.tagName === 'TEXTAREA';
     if (typed && textual) {
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       const desc = Object.getOwnPropertyDescriptor(proto, 'value');
@@ -10399,6 +10404,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
   // A single-cell custom #editor is cancelled by the click-away check only then.
   let cellPressSession = -1;
+  // The edit session commitEditing() flushed. The verb is not a user press or focus move, so OD-2
+  // does not keep the editor open: the click-away check cancels a custom #editor that did not
+  // commit, and returns focus to its cell (the main behaviour).
+  let verbFlushSession = -1;
   // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
   // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
   let editSnapshot: any = null;
@@ -10536,8 +10545,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
       // OD-2: a single-cell custom editor is cancelled only when the user pressed another cell of
       // this grid. Focus moving elsewhere — the editor's own portaled popup, a control outside the
       // grid — leaves it open; it still owns its commit.
-      if (cellPressSession !== session) return;
-      cancelEdit(true);
+      // commitEditing() (verbFlushSession) cancels too, and returns focus to the cell.
+      const byVerb = verbFlushSession === session;
+      if (cellPressSession !== session && !byVerb) return;
+      cancelEdit(!byVerb);
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);else setTimeout(check, 16);
   }
@@ -10556,7 +10567,10 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
     // commitEditing() keeps the focus return: a press outside whose mousedown was cancelled (the
     // button that called the verb) left outsidePointerDown set, and the drop-in's blur-commit would
     // otherwise skip the focus return and leave focus on <body>.
-    if (reason === 'verb') outsidePointerDown = false;
+    if (reason === 'verb') {
+      outsidePointerDown = false;
+      verbFlushSession = editSession;
+    }
     if (focused && !builtin && focused.blur) focused.blur();
     if (reason === 'verb' && inRowEdit()) return;
     scheduleEditorCheck();
@@ -11160,7 +11174,9 @@ export default function DataTable(_props: DataTableProps): JSX.Element {
   // commitRow() first so a programmatic commit of a row editor is not a silent no-op.
   // G-13: a drop-in owns its draft — the host's draft still holds the value the editor opened with
   // — so the drop-in is flushed first (blurred: it commits what was typed). A consumer #editor that
-  // does not commit on blur is cancelled one frame later. A full-row edit flushes its focused
+  // does not commit on blur is cancelled one frame later and focus returns to its cell: OD-2 keeps
+  // such an editor open on a press outside the grid or a focus move, but not on this verb
+  // (verbFlushSession). A full-row edit flushes its focused
   // drop-in (which stages its value) and then commits the row.
   function commitEditing() {
     if (inRowEdit()) {

@@ -218,5 +218,14 @@ describe('the family README counts match the source', () => {
       expect(counts.length, page).toBeGreaterThan(0);
       expect(counts, page).toEqual(counts.map(() => tokens.size));
     }
+ 
+    // Closing patch, item 7: the six generated leaf READMEs (the intro said 18 while the theming
+    // section said 20).
+    for (const t of ['vue', 'react', 'svelte', 'angular', 'solid', 'lit']) {
+      const text = readFileSync(resolve(ROOT, 'packages', t, 'README.md'), 'utf8');
+      const counts = [...text.matchAll(/themed through (\d+) `--rozie-data-table-\*`/g)].map((m) => Number(m[1]));
+      expect(counts.length, t).toBeGreaterThan(1);
+      expect(counts, t).toEqual(counts.map(() => tokens.size));
+    }
   });
 });

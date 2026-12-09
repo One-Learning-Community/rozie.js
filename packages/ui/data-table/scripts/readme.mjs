@@ -2621,7 +2621,7 @@ export function renderReadme(target, ir, eventManifest, pkgName, handleManifest 
       `[Rozie](https://github.com/One-Learning-Community/rozie.js) source. ` +
       `The state engine is \`@tanstack/table-core\` — the SAME framework-agnostic core ` +
       `behind TanStack Table, wired to this framework's reactivity with NO per-framework ` +
-      `adapter. The table's primary surfaces are themed through 18 ` +
+      `adapter. The table's primary surfaces are themed through ${THEME_TOKEN_COUNT} ` +
       `\`--rozie-data-table-*\` custom properties, so it re-skins to any design ` +
       `system. This package is generated; do not edit \`src/\` by hand.`,
   );

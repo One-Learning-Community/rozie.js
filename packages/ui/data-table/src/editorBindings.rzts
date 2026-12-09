@@ -110,8 +110,10 @@ const scheduleEditorCheck = () => {
     // OD-2: a single-cell custom editor is cancelled only when the user pressed another cell of
     // this grid. Focus moving elsewhere — the editor's own portaled popup, a control outside the
     // grid — leaves it open; it still owns its commit.
-    if (cellPressSession !== session) return
-    cancelEdit(true)
+    // commitEditing() (verbFlushSession) cancels too, and returns focus to the cell.
+    const byVerb = verbFlushSession === session
+    if (cellPressSession !== session && !byVerb) return
+    cancelEdit(!byVerb)
   }
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check)
   else setTimeout(check, 16)
@@ -131,7 +133,7 @@ const flushOpenEditor = (reason) => {
   // commitEditing() keeps the focus return: a press outside whose mousedown was cancelled (the
   // button that called the verb) left outsidePointerDown set, and the drop-in's blur-commit would
   // otherwise skip the focus return and leave focus on <body>.
-  if (reason === 'verb') outsidePointerDown = false
+  if (reason === 'verb') { outsidePointerDown = false; verbFlushSession = editSession }
   if (focused && !builtin && focused.blur) focused.blur()
   if (reason === 'verb' && inRowEdit()) return
   scheduleEditorCheck()
@@ -677,7 +679,9 @@ const consumePendingAbsTarget = () => {
 // commitRow() first so a programmatic commit of a row editor is not a silent no-op.
 // G-13: a drop-in owns its draft — the host's draft still holds the value the editor opened with
 // — so the drop-in is flushed first (blurred: it commits what was typed). A consumer #editor that
-// does not commit on blur is cancelled one frame later. A full-row edit flushes its focused
+// does not commit on blur is cancelled one frame later and focus returns to its cell: OD-2 keeps
+// such an editor open on a press outside the grid or a focus move, but not on this verb
+// (verbFlushSession). A full-row edit flushes its focused
 // drop-in (which stages its value) and then commits the row.
 const commitEditing = () => {
   if (inRowEdit()) { flushOpenEditor('verb'); commitRow(); return }

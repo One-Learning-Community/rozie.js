@@ -74,7 +74,7 @@ commit funnel coerces by the column's `editor` type:
 | `select` | `''`. A value that matches an option is written as that option's own `value`, so a numeric option stays a number. A select editor whose cell value is not among the options shows the first option; `Enter` writes that option, and leaving with `Tab`, a click away or a blur writes nothing; a value outside the options that arrives without the editor (a paste) is left to your validator |
 | `checkbox` | `false` |
 | `date` | `''`. The value is written as it arrives, so a paste writes its text unchanged; check the format in your validator if you need to |
-| `custom` | whatever your `#editor` fill passes to `commit(...)`; nothing is coerced |
+| `custom` | whatever your `#editor` fill passes to `commit(...)`; nothing is coerced. An untouched editor that commits `null` over a field that is missing (`undefined`) counts as no change: nothing is written and no event fires |
 
 A `checkbox` column coerces on the way in as well, because paste, `Cut` and `Delete` over a
 range write without opening the built-in control and arrive as a plain TSV **string**. (A
@@ -112,7 +112,7 @@ Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column
 | `EditorCheckbox` | `<input type="checkbox">` | — |
 | `EditorDate` | `<input type="date">` | — |
 
-**Clicking away from a custom editor.** When the user clicks outside an open `#editor` editor, or your code calls `commitEditing()`, the table blurs the focused control inside the editor so that its own blur handler can commit. If the same editor is still open a frame later, the table cancels it, so an editor that ignores blur never leaves the grid stuck. If your `commit` call is rejected by the column's `validate`, the editor stays open and focus goes back into it. Keys that belong to an IME composition (`isComposing`) never commit, move or open an editor.
+**Clicking away from a custom editor.** When the user clicks outside an open `#editor` editor, or your code calls `commitEditing()`, the table blurs the focused control inside the editor so that its own blur handler can commit. A single-cell editor that is still open a frame later is cancelled only in two cases: the user pressed another cell of the same grid, or the blur came from `commitEditing()` (focus then returns to the editor's cell). A press outside the grid, or focus moving elsewhere, such as into the editor's own popup, leaves it open, and a later `commit(value)` from it still writes. A row edit commits on a click outside the editing row. If your `commit` call is rejected by the column's `validate`, the editor stays open and focus goes back into it. Keys that belong to an IME composition (`isComposing`) never commit, move or open an editor.
 
 ## Per-framework code
 

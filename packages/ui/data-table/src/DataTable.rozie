@@ -2723,6 +2723,10 @@ let editorCheckSession = -1
 // OD-2: the edit session in which the user pressed ANOTHER cell of this grid (onGridMouseDown).
 // A single-cell custom #editor is cancelled by the click-away check only then.
 let cellPressSession = -1
+// The edit session commitEditing() flushed. The verb is not a user press or focus move, so OD-2
+// does not keep the editor open: the click-away check cancels a custom #editor that did not
+// commit, and returns focus to its cell (the main behaviour).
+let verbFlushSession = -1
 // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
 // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
 let editSnapshot = null

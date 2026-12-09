@@ -1080,4 +1080,22 @@ for (const target of TARGETS) {
     expect(await openEditor(page)).toBeNull();
     expect((await modelRows(page))[1]?.qty).toBe(7);
   });
+  // Closing patch, item 4: a burst that crosses into a built-in date editor. The date input
+  // cannot take typed text (the browser sanitises '42' to ''), so the queued printable keys are
+  // dropped there and only the closing Tab applies: the date is committed untouched, i.e. not at
+  // all. Before, '' was committed over the stored date.
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-7 a burst into a date editor leaves the date alone`, async ({ page }) => {
+    await page.goto(`/?example=DataTableDateEditor&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const table = mount.getByTestId('date-edit-table');
+    const cell = table.locator('[data-grid-cell][data-row="0"][data-col-index="0"]');
+    await expect(cell).toBeVisible({ timeout: 15_000 });
+    await cell.click();
+    await expect.poll(async () => (await activeCellCoords(page))?.row, { timeout: 10_000 }).toBe('0');
+    await keyBurst(page, ['Z', 'Tab', '4', '2', 'Tab']);
+    await expect.poll(async () => mount.getByTestId('commit-readout').textContent(), { timeout: 10_000 }).toBe('name=Z');
+    await page.evaluate(() => new Promise<void>((r) => { let n = 0; const f = () => (++n >= 20 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }));
+    expect(await mount.getByTestId('commit-count').textContent()).toBe('1');
+    expect(await mount.getByTestId('commit-readout').textContent()).toBe('name=Z');
+  });
 }
