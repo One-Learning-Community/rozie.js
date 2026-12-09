@@ -473,18 +473,10 @@ function emitInterpolation(
   return `\${${code}}`;
 }
 
-function emitStaticText(node: TemplateStaticTextIR, opts: EmitTemplateOpts): string {
-  // X-2 — formatting whitespace between tags on separate source lines (whitespace-only AND
-  // containing a newline) is dropped, the same rule Svelte applies
-  // (`isInsignificantWhitespaceText`, svelte emitTemplateNode.ts) and the JSX rule React/Solid
-  // get from Babel; Vue's compiler condenses it away too. Kept verbatim it became a real text
-  // node that renders as a space between inline siblings. Whitespace without a newline
-  // (`<b>a</b> <i>b</i>`, `Hi {{ x }}`) is deliberate spacing and stays, and so does anything
-  // inside `<pre>` / `<textarea>`.
+function emitStaticText(node: TemplateStaticTextIR, _opts: EmitTemplateOpts): string {
   // Gate A: a whitespace-only node core marked `formatting` renders nothing under Vue's rules; a
   // lit-html template would render it, so it is omitted.
   if (node.formatting) return '';
-  if (!opts.preserveWhitespace && node.text.includes('\n') && node.text.trim() === '') return '';
   // Static text — lit-html escapes interpolated values but leaves raw HTML
   // characters in static segments alone. Preserve byte-for-byte.
   return node.text;

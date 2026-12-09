@@ -7,7 +7,8 @@
       and an element (either side) renders as ONE space;
     - a whitespace-only node with a line break between two elements is dropped;
     - same-line whitespace renders as one space;
-    - whitespace inside <pre> is untouched.
+    - whitespace inside <pre> and <textarea> is untouched, and so is an attribute value;
+    - a no-break space (&nbsp; or the character itself) is text, not whitespace.
   Each case's content starts right after its opening tag and ends right before
   its closing tag, so only the node in the middle is under test.
 -->
@@ -55,6 +56,16 @@
   </b>y</span>
   <span data-testid="rfor-nl"><b r-for="x in $data.list" :key="x">{{ x }}</b>
     left</span>
+  <span data-testid="interp-nl-interp">{{ $data.n }}
+    {{ $data.n }}</span>
+  <span data-testid="el-nbsp-el"><b>a</b>&nbsp;<i>b</i></span>
+  <span data-testid="el-nbsp-lit-el"><b>a</b> <i>b</i></span>
+  <textarea data-testid="textarea">
+a  b
+  c </textarea>
+  <span data-testid="tpl-rif-edge">x<template r-if="$data.n > 0"> {{ $data.n }} </template>y</span>
+  <span data-testid="attr-ws" title="  a
+    b  ">z</span>
 </div>
 </template>
 </rozie>

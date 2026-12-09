@@ -80,6 +80,9 @@ const SRC = `<rozie name="WsParity">
   <span class="k"><b r-if="$data.n">
     {{ $data.n }}
   </b></span>
+  <span class="l"><b>a</b> <i>b</i></span>
+  <span class="m"><b>a</b>&nbsp;<i>b</i></span>
+  <span class="n">x<template r-if="$data.n"> {{ $data.n }} </template>y</span>
 </div>
 </template>
 </rozie>`;
@@ -100,6 +103,13 @@ describe('Angular template whitespace parity (Gate A)', () => {
       i: ['{}'],
       j: ['{} left '],
       k: ['{}'],
+      // A no-break space is not whitespace to HTML or to Vue's condense: it renders as itself, and
+      // must not become Angular's \`&ngsp;\` (an ordinary space).
+      l: ['a', '\u00a0', 'b'],
+      m: ['a', '\u00a0', 'b'],
+      // <template r-if> is a non-rendering group: its edge spaces are first/last-child
+      // whitespace, which renders nothing.
+      n: ['x', '{}', 'y'],
     });
   });
 });

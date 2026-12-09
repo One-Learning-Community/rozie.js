@@ -295,7 +295,8 @@ function emitStaticText(node: TemplateStaticTextIR): string {
   //    renders as one space.
   if (node.preserveWhitespace) return node.text.replace(/\r?\n/g, '&#10;');
   if (node.formatting) return foldingFormatting.has(node) ? '' : node.text;
-  if (node.text !== '' && node.text.trim() === '') return '&ngsp;';
+  // HTML whitespace only (Vue's condense set): a no-break space is text, not whitespace.
+  if (node.text !== '' && /^[\t\r\n\f ]+$/.test(node.text)) return '&ngsp;';
   return node.text;
 }
 

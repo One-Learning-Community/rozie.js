@@ -465,8 +465,10 @@ function colonPropToJsxName(
  * JSX accepts string literals in the same shape as HTML. We escape `"` and
  * backslashes; other characters pass through.
  */
+// A line break in a static attribute value is written as `&#10;` (JSX decodes it): kept as a
+// real line break, the output's re-indent added spaces after it, inside the value.
 function escapeJsxAttrLiteral(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '&#10;');
 }
 
 /**

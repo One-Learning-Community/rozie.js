@@ -58,6 +58,18 @@ function renderBranchBody(
   return body.map((c) => emitNodeFn(c, ctx)).join('');
 }
 
+// A branch body that starts or ends with text or an interpolation (a `<template r-if>` group):
+// Angular puts our own newline around the block body in the same text node as that content and
+// collapses it to a space, so `@if (x) {\n{{ n }}\n}` rendered " 3 " where Vue renders "3". Such a
+// conditional is written with no newlines of ours (`@if (x) {{{ n }}}` parses as block plus
+// interpolation), as the slot fallback already is (emitSlotInvocation.ts).
+function bodyHasInlineEdge(body: readonly TemplateNode[]): boolean {
+  const shown = body.filter((n) => !(n.type === 'TemplateStaticText' && n.formatting === true));
+  const inline = (n: TemplateNode | undefined): boolean =>
+    !!n && (n.type === 'TemplateInterpolation' || n.type === 'TemplateStaticText');
+  return inline(shown[0]) || inline(shown[shown.length - 1]);
+}
+
 export function emitConditional(
   node: TemplateConditionalIR,
   ctx: EmitNodeCtx,
@@ -65,6 +77,7 @@ export function emitConditional(
 ): string {
   const branches = node.branches;
   if (branches.length === 0) return '';
+  const sep = branches.some((b) => bodyHasInlineEdge(b.body)) ? '' : '\n';
 
   const parts: string[] = [];
   for (let i = 0; i < branches.length; i++) {
@@ -103,5 +116,5 @@ export function emitConditional(
     }
   }
   parts.push(`}`);
-  return parts.join('\n');
+  return parts.join(sep);
 }

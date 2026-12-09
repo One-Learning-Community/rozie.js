@@ -44,7 +44,7 @@ import type {
   TemplateStaticTextIR,
 } from '@rozie/core';
 import { RozieErrorCode, renderHtmlAttrsBaseType } from '@rozie/core';
-import { jsxBoundaryText, jsxFormattingText, jsxPreservedText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
+import { jsxFormattingText, jsxPreservedText, jsxText } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type {
   ReactImportCollector,
   RuntimeReactImportCollector,
@@ -286,31 +286,28 @@ function emitStaticText(node: TemplateStaticTextIR, _ctx: EmitNodeCtx): string {
   // Gate A: <pre>/<textarea> text is emitted as a string literal (JSX would re-flow it).
   if (node.preserveWhitespace) return jsxPreservedText(node.text);
   if (node.formatting) return jsxFormattingText(node.text);
-  return node.text;
+  return jsxText(node.text);
 }
 
 /**
- * Emit a children array, concatenated (JSX has no separator), applying
- * `jsxBoundaryText` whitespace-parity to static-text children (260709-f7q).
- * Boundary significance is positional: a rendered sibling precedes when `i > 0`
- * and follows when `i < len - 1`. Non-text children keep the standard `emitNode`
- * path. Single-child fast-paths elsewhere intentionally bypass this — a lone
- * child has no sibling boundary, so its text is emitted verbatim.
+ * Emit a children array, concatenated (JSX has no separator). Static text arrives already
+ * condensed by core (Gate A, condenseWhitespace.ts): <pre>/<textarea> text is a string literal,
+ * formatting whitespace keeps only the line layout, and any other text has no line break left,
+ * so JSX keeps it verbatim.
  */
 function emitChildren(
   children: readonly TemplateNode[],
   ctx: EmitNodeCtx,
   ctxFor?: (child: TemplateNode) => EmitNodeCtx,
 ): string {
-  const len = children.length;
   return children
-    .map((c, i) =>
+    .map((c) =>
       c.type === 'TemplateStaticText'
         ? c.preserveWhitespace
           ? jsxPreservedText(c.text)
           : c.formatting
             ? jsxFormattingText(c.text)
-            : jsxBoundaryText(c.text, i > 0, i < len - 1)
+            : jsxText(c.text)
         : emitNode(c, ctxFor ? ctxFor(c) : ctx),
     )
     .join('');

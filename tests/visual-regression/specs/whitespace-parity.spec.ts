@@ -41,6 +41,11 @@ const CASES: ReadonlyArray<readonly [string, string]> = [
   ['edge-interp', 'x3y'],
   ['edge-interp-text', 'x3 left y'],
   ['rif-edge-interp', 'x3y'],
+  ['interp-nl-interp', '3 3'],
+  ['el-nbsp-el', 'a\u00a0b'],
+  ['el-nbsp-lit-el', 'a\u00a0b'],
+  ['tpl-rif-edge', 'x3y'],
+  ['attr-ws', 'z'],
 ];
 
 for (const target of TARGETS) {
@@ -53,5 +58,12 @@ for (const target of TARGETS) {
     const actual: Record<string, string> = {};
     for (const [id] of CASES) actual[id] = (await page.getByTestId(id).textContent()) ?? '<missing>';
     expect(actual).toEqual(Object.fromEntries(CASES));
+    // <template r-if> is a non-rendering group, not a literal (inert, never shown) <template>.
+    expect(await page.getByTestId('tpl-rif-edge').locator('template').count()).toBe(0);
+    expect(await page.getByTestId('tpl-rif-edge').evaluate((el) => (el as HTMLElement).innerText)).toBe('x3y');
+    // <textarea> keeps its text as the control's value (HTML drops the one line break right after
+    // the opening tag), and an attribute value keeps its whitespace as written.
+    expect(await page.getByTestId('textarea').inputValue()).toBe('a  b\n  c ');
+    expect(await page.getByTestId('attr-ws').getAttribute('title')).toBe('  a\n    b  ');
   });
 }

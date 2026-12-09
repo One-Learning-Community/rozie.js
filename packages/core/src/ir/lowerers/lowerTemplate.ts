@@ -2119,24 +2119,49 @@ function lowerNodeList(
       const branches: TemplateConditionalIR['branches'] = [];
       const ifExpr = cond.expr ? tryParseExpression(cond.expr) : null;
       const ifDeps = ifExpr ? computeExpressionDeps(ifExpr, bindings) : [];
-      const ifBody = [
-        lowerElement(
-          node,
-          bindings,
-          depGraph,
-          registry,
-          diagnostics,
-          templateListeners,
-          pathPrefix,
-          i,
-          outerName,
-          componentsTable,
-          declaredNames,
-          usedNames,
-          lowerInFillBody,
-          matchCounter,
-        ),
-      ];
+      // A `<template r-if>` (or r-else-if / r-else) whose only attribute is that directive is a
+      // non-rendering group, as on Vue: its children are the branch body. Lowered as an element
+      // it became a literal, inert <template> on the five non-Vue targets, so its content never
+      // showed. Mirrors the `<template r-for>` and `<template r-case>` host unwraps.
+      const branchBody = (el: ASTTemplateElement, idx: number): IRTemplateNode[] => {
+        if (el.tagName === 'template' && el.attributes.length === 1) {
+          const lifted = lowerNodeList(
+            el.children,
+            bindings,
+            depGraph,
+            registry,
+            diagnostics,
+            templateListeners,
+            pathPrefix,
+            outerName,
+            componentsTable,
+            declaredNames,
+            usedNames,
+            lowerInFillBody,
+            matchCounter,
+          );
+          if (lifted.length > 0) return lifted;
+        }
+        return [
+          lowerElement(
+            el,
+            bindings,
+            depGraph,
+            registry,
+            diagnostics,
+            templateListeners,
+            pathPrefix,
+            idx,
+            outerName,
+            componentsTable,
+            declaredNames,
+            usedNames,
+            lowerInFillBody,
+            matchCounter,
+          ),
+        ];
+      };
+      const ifBody = branchBody(node, i);
       branches.push({
         test: ifExpr,
         deps: ifDeps,
@@ -2160,24 +2185,7 @@ function lowerNodeList(
         branches.push({
           test: expr,
           deps: expr ? computeExpressionDeps(expr, bindings) : [],
-          body: [
-            lowerElement(
-              sib,
-              bindings,
-              depGraph,
-              registry,
-              diagnostics,
-              templateListeners,
-              pathPrefix,
-              j,
-              outerName,
-              componentsTable,
-              declaredNames,
-              usedNames,
-              lowerInFillBody,
-              matchCounter,
-            ),
-          ],
+          body: branchBody(sib, j),
           sourceLoc: sib.loc,
         });
         j += 1;
