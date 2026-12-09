@@ -486,7 +486,7 @@ for (const target of TARGETS) {
       );
       await expect
         .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
-        .toBe('No cells pasted — 1 cells were invalid or read-only');
+        .toBe('No cells pasted — 1 cell was invalid or read-only');
     }
 
     // (b) A range spanning the 3 North leaf rows AND the South group-header row
@@ -551,7 +551,7 @@ for (const target of TARGETS) {
       await fillDragTo(page, 4, PRODUCT_COL); // drag DOWN across the South group-header row
       await expect
         .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 5_000 })
-        .toBe('No cells filled — 1 cells were invalid or read-only');
+        .toBe('No cells filled — 1 cell was invalid or read-only');
       // ...and nothing was committed: the source is not a target and the group row was skipped.
       await expect(mount.getByTestId('commit-count')).toHaveText('0', { timeout: 5_000 });
     }

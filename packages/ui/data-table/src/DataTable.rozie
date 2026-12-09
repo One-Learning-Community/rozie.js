@@ -2616,7 +2616,7 @@ let rangeDragUp = null
 let rangeDragMoved = false
 import { teardownRangeDrag, beginRangeDrag } from './dragSelect.rzts'
 
-import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
+import { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
 
 import { editableColumnsForRow, focusRowEditorAt, beginRowEdit, commitRow, cancelRow, replaceRowValues, nextEditableCell, prevEditableCell } from './editRowLifecycle.rzts'
 
@@ -2699,6 +2699,13 @@ let editorCheckSession = -1
 // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
 // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
 let editSnapshot = null
+// Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal }.
+// The first printable key opens the editor, but focus only reaches it a frame or more later;
+// keys landing on the grid cell meanwhile are appended to `text` (the draft), and an
+// Enter/Tab/Escape among them is kept as `terminal` and replayed on the editor once it holds
+// focus (armTypeAhead / typeAheadKey / flushTypeAheadWhenReady, editCellLifecycle.rzts).
+// Null when no editor is opening. A top-level `let`, so it is fresh on React too.
+let typeAhead = null
 
 // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
 // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode

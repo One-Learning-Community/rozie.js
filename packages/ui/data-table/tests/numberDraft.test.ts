@@ -7,7 +7,7 @@
  * number and the edit is cancelled (no write).
  */
 import { describe, it, expect } from 'vitest';
-import { parseNumberDraft } from '../src/helpers/numberDraft';
+import { parseNumberDraft, numberSourceInvalid } from '../src/helpers/numberDraft';
 
 describe('parseNumberDraft', () => {
   it('an empty draft clears the cell', () => {
@@ -30,6 +30,26 @@ describe('parseNumberDraft', () => {
   it('partial or non-numeric text is not a number', () => {
     for (const s of ['-', '.', 'e', '1e', 'abc', '5-', '-.', '1e+', '0x10', 'Infinity', '1,5', '1 2']) {
       expect(parseNumberDraft(s)).toEqual({ ok: false });
+    }
+  });
+});
+
+describe('numberSourceInvalid (a paste or fill source for a number column)', () => {
+  it('a finite number, empty text, number text and null are accepted', () => {
+    for (const v of [0, -5, 0.5, 1e3, '', '  ', '42', '-0.25', null, undefined]) {
+      expect(numberSourceInvalid(v)).toBe(false);
+    }
+  });
+
+  it('NaN and the infinities are invalid, like the other rejected sources', () => {
+    for (const v of [NaN, Infinity, -Infinity]) {
+      expect(numberSourceInvalid(v)).toBe(true);
+    }
+  });
+
+  it('booleans, Dates, objects and non-number text are invalid', () => {
+    for (const v of [true, false, new Date(0), { a: 1 }, [1], 'abc', 'NaN', 'Infinity']) {
+      expect(numberSourceInvalid(v)).toBe(true);
     }
   });
 });

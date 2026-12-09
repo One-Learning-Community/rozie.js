@@ -979,3 +979,83 @@ for (const target of TARGETS) {
     expect((await openEditor(page))?.value).toBe('hello world');
   });
 }
+
+// ════════════════════════════════════════════════════════════════════════════════
+// TA — type-ahead while a type-to-edit editor is opening. The first printable key opens the
+//   editor, and focus only moves into it on a later frame. Keys that arrive before then (a fast
+//   typist, a barcode scanner) land on the grid cell. Pre-fix they were lost: "99⏎" committed 9
+//   or nothing, and on React the stale handler reopened the editor with a fresh seed. Each case
+//   fires its whole key burst as keydown events on the focused cell in ONE task, so no frame
+//   runs between the keys.
+// ════════════════════════════════════════════════════════════════════════════════
+async function keyBurst(page: Page, keys: string[]): Promise<void> {
+  await page.evaluate((ks) => {
+    let active: Element | null = document.activeElement;
+    while (active && (active as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+      active = (active as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+    }
+    if (!active) throw new Error('nothing focused');
+    for (const k of ks) {
+      const [key, shift] = k === 'Shift+Tab' ? ['Tab', true] : [k, false];
+      active.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: shift, bubbles: true, cancelable: true, composed: true }));
+    }
+  }, keys);
+}
+
+async function shownCellText(page: Page, row: number, col: number): Promise<string | null> {
+  return page.evaluate(({ r, c }) => {
+    const findGridTable = (root: Document | ShadowRoot): Element | null => {
+      const direct = root.querySelector('table[role="grid"]');
+      if (direct) return direct;
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+        if (sr) {
+          const inner = findGridTable(sr);
+          if (inner) return inner;
+        }
+      }
+      return null;
+    };
+    const cell = findGridTable(document)?.querySelector(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+    return cell ? (cell.textContent || '').trim() : null;
+  }, { r: row, c: col });
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-1 "9","9",Enter in one task commits 99`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 0, 1);
+    await keyBurst(page, ['9', '9', 'Enter']);
+    await expect.poll(async () => (await modelRows(page))[0]?.qty, { timeout: 10_000 }).toBe(99);
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-2 a typed string and Enter in one task commit the whole string`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 1, 0);
+    await keyBurst(page, [...'Scanned 0042-X', 'Enter']);
+    await expect.poll(async () => (await modelRows(page))[1]?.name, { timeout: 10_000 }).toBe('Scanned 0042-X');
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-3 Escape inside the opening window leaves the cell unchanged`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 2, 1);
+    await keyBurst(page, ['4', '2', 'Escape']);
+    await expect.poll(async () => openEditor(page), { timeout: 10_000 }).toBeNull();
+    await expect.poll(async () => (await modelRows(page))[2]?.qty, { timeout: 10_000 }).toBe(1);
+    await expect.poll(async () => shownCellText(page, 2, 1), { timeout: 10_000 }).toBe('1');
+    // No late commit or reopen once things settle.
+    await page.waitForTimeout(300);
+    expect((await modelRows(page))[2]?.qty).toBe(1);
+    expect(await openEditor(page)).toBeNull();
+  });
+
+  runnerFor(target)(`data-table-grid-edit [${target}]: TA-4 Tab inside the opening window commits the text and advances`, async ({ page }) => {
+    await gotoGrid(page, target);
+    await focusBodyCellStable(page, 3, 0);
+    await keyBurst(page, ['Q', 'r', 'Tab']);
+    await expect.poll(async () => (await modelRows(page))[3]?.name, { timeout: 10_000 }).toBe('Qr');
+    await expect.poll(async () => (await openEditor(page))?.col, { timeout: 10_000 }).toBe('1');
+  });
+}

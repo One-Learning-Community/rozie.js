@@ -11,6 +11,8 @@ const onGridKeyDown = (e) => {
   if (foreignTableEvent(e)) return
   // C-17 / B-09c: a key that is part of an IME composition belongs to the IME.
   if (isComposingKey(e)) return
+  // A type-to-edit editor is opening and focus has not reached it yet: the key belongs to it.
+  if (typeAheadKey(e)) return
   // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
   // re-seats do NOT — they never reach here).
   clearPendingAbsTarget()
@@ -245,7 +247,9 @@ const onGridKeyDown = (e) => {
     e.preventDefault()
     const editType = editorTypeOf(activeCellColumnId())
     const seed = (editType === 'text' || editType === 'number') ? key : null
-    beginEdit($data.activeRow, $data.activeColIndex, seed); return
+    beginEdit($data.activeRow, $data.activeColIndex, seed)
+    if (seed != null) armTypeAhead(seed)
+    return
   }
   // ── C2 (phase 63 wave-8): Enter on a GROUP-HEADER cell toggles that group's collapse/
   // expand (APG treegrid). C1 (quick 260906-cvo) CORRECTION: the comment here used to claim

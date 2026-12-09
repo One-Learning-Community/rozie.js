@@ -11,7 +11,7 @@
 // Re-exported unchanged from this partial's trailing export list.
 import { replaceRowValue, indexOfRowIn, shallowEqualRecord } from './helpers/rowValueUtils'
 import { matchOption, selectCommitValue } from './helpers/selectOption'
-import { parseNumberDraft } from './helpers/numberDraft'
+import { parseNumberDraft, numberSourceInvalid } from './helpers/numberDraft'
 
 // The column id at the active cell (the active row's visible cell list @ activeColIndex).
 // Null when out of range (no body rows, or active cell is a header / select column).
@@ -348,6 +348,79 @@ const beginEdit = (rowIndex, colIndex, seed) => {
   focusEditorWhenReady(rowIndex, colIndex, seed == null)
 }
 
+// ── Type-ahead while a type-to-edit editor opens ─────────────────────────────────────────
+// beginEdit mounts the editor, but focus only moves into it on a later frame
+// (focusEditorWhenReady). Keys a fast typist or a barcode scanner sends in between land on the
+// grid cell. Without this they were lost: "99⏎" committed "9" or the old value, and on React the
+// stale onGridKeyDown (it still sees editingRow -1) reopened the editor with a fresh seed.
+// armTypeAhead starts the window right after a seeded beginEdit. typeAheadKey (first thing
+// onGridKeyDown does after the IME check) appends printable keys to the draft in order, and keeps
+// an Enter/Tab/Escape to replay on the editor once it holds focus, so it commits, advances or
+// cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
+// and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
+// custom #editor column opens with its stored value and no seed, as before.
+const armTypeAhead = (seed) => {
+  typeAhead = { session: editSession, text: String(seed), terminal: null }
+  flushTypeAheadWhenReady()
+}
+const typeAheadKey = (e) => {
+  const ta = typeAhead
+  if (!ta) return false
+  if (ta.session !== editSession) { typeAhead = null; return false }
+  // A key from inside an editor is that editor's (focus already arrived there).
+  const t = e.target
+  if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false
+  const key = e.key
+  // After the closing key nothing more is buffered: swallow the rest until the replay, so a
+  // stale handler cannot act on them either.
+  if (ta.terminal) { e.preventDefault(); return true }
+  if (key === 'Enter' || key === 'Tab' || key === 'Escape') {
+    e.preventDefault()
+    ta.terminal = { key: key, shiftKey: !!e.shiftKey }
+    return true
+  }
+  if (key === 'Backspace') {
+    e.preventDefault()
+    ta.text = ta.text.slice(0, -1)
+    $data.draftValue = ta.text
+    return true
+  }
+  if (typeof key === 'string' && key.length === 1) {
+    e.preventDefault()
+    ta.text = ta.text + key
+    $data.draftValue = ta.text
+    return true
+  }
+  return false
+}
+// Polls (after focusEditorWhenReady's own poll, in the same frame) until focus sits in the open
+// editor, built-in or drop-in, then ends the window and replays the closing key there. Gives up
+// with the editor gone (session changed) or after 60 frames.
+const flushTypeAheadWhenReady = () => {
+  let attempts = 0
+  const tick = () => {
+    const ta = typeAhead
+    if (!ta) return
+    if (ta.session !== editSession) { typeAhead = null; return }
+    let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
+    while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
+    if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
+      typeAhead = null
+      if (ta.terminal) {
+        ae.dispatchEvent(new KeyboardEvent('keydown', { key: ta.terminal.key, shiftKey: ta.terminal.shiftKey, bubbles: true, cancelable: true, composed: true }))
+      }
+      return
+    }
+    attempts = attempts + 1
+    if (attempts >= 60) { typeAhead = null; return }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick)
+    else setTimeout(tick, 16)
+  }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick)
+  else setTimeout(tick, 16)
+}
+
 // focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
 // it is made programmatically focusable (tabindex="-1") for that moment only — the attribute is
 // removed again when focus leaves it.
@@ -511,13 +584,11 @@ const numberDraftRejected = (colId, raw) =>
   typeof raw === 'string' && editorTypeOf(colId) === 'number' && !parseNumberDraft(raw).ok
 
 // A paste or fill SOURCE value for a number column. A fill carries the source cell's raw value
-// (B-03), so besides text it can be a boolean, a Date or an object. A number passes, null and ''
+// (B-03), so besides text it can be a boolean, a Date or an object. A finite number passes (NaN and
+// ±Infinity are rejected), null and ''
 // are a clear (null); text must parse as a number; anything else is rejected — the cell keeps its
 // value and counts as invalid. Before, coercion turned a boolean or object into null and wiped it.
-const numberSourceRejected = (colId, raw) => {
-  if (raw == null || typeof raw === 'number' || editorTypeOf(colId) !== 'number') return false
-  return typeof raw === 'string' ? !parseNumberDraft(raw).ok : true
-}
+const numberSourceRejected = (colId, raw) => editorTypeOf(colId) === 'number' && numberSourceInvalid(raw)
 
 // G-14 / C-13: remember what an edit was opened on. kind 'cell' carries the column id too (C-13:
 // a column hidden, moved or pinned under an open editor shifts the index it is addressed by, and
@@ -800,4 +871,4 @@ const cancelEdit = (skipFocusReturn = false) => {
   if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol)
 }
 
-export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, commitEdit, toggleActiveBooleanCell, cancelEdit }

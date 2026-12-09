@@ -24,3 +24,13 @@ export const parseNumberDraft = (text: string): NumberDraft => {
   const n = Number(s)
   return Number.isFinite(n) ? { ok: true, value: n } : { ok: false }
 }
+
+// A paste or fill SOURCE value bound for a number column. A fill carries the source cell's raw
+// value, so besides text it can be a number, a boolean, a Date or an object. null and '' are a
+// clear; text must parse (parseNumberDraft); a finite number passes (NaN and ±Infinity do not); anything else is invalid, and the
+// cell keeps its value.
+export const numberSourceInvalid = (raw: unknown): boolean => {
+  if (raw == null) return false
+  if (typeof raw === 'number') return !Number.isFinite(raw)
+  return typeof raw === 'string' ? !parseNumberDraft(raw).ok : true
+}

@@ -17,7 +17,7 @@ import { escapeTsvField, serializeTsv, parseTsv, tileGridToBox, tileIndex } from
 import { rangeFillTargets, fillPlan, fillDragCorners } from './helpers/rangeFill';
 import { getDeep, replaceRowValue, indexOfRowIn, shallowEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
 import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
-import { parseNumberDraft } from './helpers/numberDraft';
+import { parseNumberDraft, numberSourceInvalid } from './helpers/numberDraft';
 import { toIsoDateString } from './helpers/dateValue';
 // table-core 9: constructTable + an opt-in feature set. buildTableFeatures (helpers/
 // tableFeatures.ts) registers every feature DataTable uses, the row models (the held
@@ -663,6 +663,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     committed: boolean;
   } | null>(null);
   const rangeClickPending = useRef<any>(null);
+  const typeAhead = useRef<any>(null);
   const rangeTransition = useRef(false);
   const rangeDragMoved = useRef(false);
   const [data, setData] = useControllableState({
@@ -5460,6 +5461,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (foreignTableEvent(e)) return;
     // C-17 / B-09c: a key that is part of an IME composition belongs to the IME.
     if (isComposingKey(e)) return;
+    // A type-to-edit editor is opening and focus has not reached it yet: the key belongs to it.
+    if (typeAheadKey(e)) return;
     // 1.0 §1: a user/consumer intent cancels a parked cross-page focusCell/editCell/editRow (internal focus
     // re-seats do NOT — they never reach here).
     clearPendingAbsTarget();
@@ -5779,6 +5782,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       const editType = editorTypeOf(activeCellColumnId());
       const seed = editType === 'text' || editType === 'number' ? key : null;
       beginEdit(activeRow, activeColIndex, seed);
+      if (seed != null) armTypeAhead(seed);
       return;
     }
     // ── C2 (phase 63 wave-8): Enter on a GROUP-HEADER cell toggles that group's collapse/
@@ -5851,7 +5855,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // syncActiveFromEvent never fires for it — no pre-emit needed. Do not "harmonize" the two.
       emitActiveCellChange(nextIsHeader, nextIsHeader ? null : toAbsRow(nextRow), nextCol, nextLevel);
     }
-  }, [activateRowAt, activeCellColumnId, activeCellHasControls, activeColIndex, activeHeaderLevel, activeInControl, activeIsHeader, activeRow, beginEdit, beginRowEdit, bodyRowCount, clearActiveRange, clearPendingAbsTarget, clearRange, clipboardActiveAllowed, clipboardReadAvailable, clipboardWriteAvailable, copyRange, currentCellEl, cutRange, cycleWithinCell, editingRow, editingRowIndex, editorTypeOf, emitActiveCellChange, enterControl, extendRange, focusActiveCell, foreignTableEvent, gotoColEdge, gotoEnd, gotoRowEdge, gotoStart, isActiveCellEditable, isComposingKey, isGrid, moveCol, moveRow, onToggleExpand, pasteRange, props.selectionMode, props.undoable, rangeAnchor, rangeFocusCol, rangeFocusRow, recoverGridFocus, redo, rowIsGrouped, rowIsSelected, rows, selectActiveColumn, selectAllBody, toAbsRow, toggleActiveBooleanCell, undo, visibleColCount]);
+  }, [activateRowAt, activeCellColumnId, activeCellHasControls, activeColIndex, activeHeaderLevel, activeInControl, activeIsHeader, activeRow, armTypeAhead, beginEdit, beginRowEdit, bodyRowCount, clearActiveRange, clearPendingAbsTarget, clearRange, clipboardActiveAllowed, clipboardReadAvailable, clipboardWriteAvailable, copyRange, currentCellEl, cutRange, cycleWithinCell, editingRow, editingRowIndex, editorTypeOf, emitActiveCellChange, enterControl, extendRange, focusActiveCell, foreignTableEvent, gotoColEdge, gotoEnd, gotoRowEdge, gotoStart, isActiveCellEditable, isComposingKey, isGrid, moveCol, moveRow, onToggleExpand, pasteRange, props.selectionMode, props.undoable, rangeAnchor, rangeFocusCol, rangeFocusRow, recoverGridFocus, redo, rowIsGrouped, rowIsSelected, rows, selectActiveColumn, selectAllBody, toAbsRow, toggleActiveBooleanCell, typeAheadKey, undo, visibleColCount]);
   // WR-03: integrate mouse-click + programmatic focus with the roving model. A click on a
   // tabindex="-1" cell (or focus arriving any way other than the keyboard nav path) moves
   // DOM focus there but does NOT run onGridKeyDown — so activeRow/activeColIndex would stay
@@ -8283,6 +8287,102 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     focusEditorWhenReady(rowIndex, colIndex, seed == null);
   }
 
+  // ── Type-ahead while a type-to-edit editor opens ─────────────────────────────────────────
+  // beginEdit mounts the editor, but focus only moves into it on a later frame
+  // (focusEditorWhenReady). Keys a fast typist or a barcode scanner sends in between land on the
+  // grid cell. Without this they were lost: "99⏎" committed "9" or the old value, and on React the
+  // stale onGridKeyDown (it still sees editingRow -1) reopened the editor with a fresh seed.
+  // armTypeAhead starts the window right after a seeded beginEdit. typeAheadKey (first thing
+  // onGridKeyDown does after the IME check) appends printable keys to the draft in order, and keeps
+  // an Enter/Tab/Escape to replay on the editor once it holds focus, so it commits, advances or
+  // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
+  // and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
+  // custom #editor column opens with its stored value and no seed, as before.
+  function armTypeAhead(seed: any) {
+    typeAhead.current = {
+      session: editSession.current,
+      text: String(seed),
+      terminal: null
+    };
+    flushTypeAheadWhenReady();
+  }
+  function typeAheadKey(e: any) {
+    const ta = typeAhead.current;
+    if (!ta) return false;
+    if (ta.session !== editSession.current) {
+      typeAhead.current = null;
+      return false;
+    }
+    // A key from inside an editor is that editor's (focus already arrived there).
+    const t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false;
+    const key = e.key;
+    // After the closing key nothing more is buffered: swallow the rest until the replay, so a
+    // stale handler cannot act on them either.
+    if (ta.terminal) {
+      e.preventDefault();
+      return true;
+    }
+    if (key === 'Enter' || key === 'Tab' || key === 'Escape') {
+      e.preventDefault();
+      ta.terminal = {
+        key: key,
+        shiftKey: !!e.shiftKey
+      };
+      return true;
+    }
+    if (key === 'Backspace') {
+      e.preventDefault();
+      ta.text = ta.text.slice(0, -1);
+      setDraftValue(ta.text);
+      return true;
+    }
+    if (typeof key === 'string' && key.length === 1) {
+      e.preventDefault();
+      ta.text = ta.text + key;
+      setDraftValue(ta.text);
+      return true;
+    }
+    return false;
+  }
+  // Polls (after focusEditorWhenReady's own poll, in the same frame) until focus sits in the open
+  // editor, built-in or drop-in, then ends the window and replays the closing key there. Gives up
+  // with the editor gone (session changed) or after 60 frames.
+  function flushTypeAheadWhenReady() {
+    let attempts = 0;
+    const tick = () => {
+      const ta = typeAhead.current;
+      if (!ta) return;
+      if (ta.session !== editSession.current) {
+        typeAhead.current = null;
+        return;
+      }
+      let ae = gridRoot.current && gridRoot.current.getRootNode ? gridRoot.current.getRootNode().activeElement : null;
+      while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
+      if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
+        typeAhead.current = null;
+        if (ta.terminal) {
+          ae.dispatchEvent(new KeyboardEvent('keydown', {
+            key: ta.terminal.key,
+            shiftKey: ta.terminal.shiftKey,
+            bubbles: true,
+            cancelable: true,
+            composed: true
+          }));
+        }
+        return;
+      }
+      attempts = attempts + 1;
+      if (attempts >= 60) {
+        typeAhead.current = null;
+        return;
+      }
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);else setTimeout(tick, 16);
+  }
+
   // focusCellItself(el): focus the cell element itself. A table-mode cell has no tabindex (G-10), so
   // it is made programmatically focusable (tabindex="-1") for that moment only — the attribute is
   // removed again when focus leaves it.
@@ -8457,12 +8557,12 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   }
 
   // A paste or fill SOURCE value for a number column. A fill carries the source cell's raw value
-  // (B-03), so besides text it can be a boolean, a Date or an object. A number passes, null and ''
+  // (B-03), so besides text it can be a boolean, a Date or an object. A finite number passes (NaN and
+  // ±Infinity are rejected), null and ''
   // are a clear (null); text must parse as a number; anything else is rejected — the cell keeps its
   // value and counts as invalid. Before, coercion turned a boolean or object into null and wiped it.
   function numberSourceRejected(colId: any, raw: any) {
-    if (raw == null || typeof raw === 'number' || editorTypeOf(colId) !== 'number') return false;
-    return typeof raw === 'string' ? !parseNumberDraft(raw).ok : true;
+    return editorTypeOf(colId) === 'number' && numberSourceInvalid(raw);
   }
 
   // G-14 / C-13: remember what an edit was opened on. kind 'cell' carries the column id too (C-13:
@@ -9179,6 +9279,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
 
   // G-14 / C-13: what the open edit was opened on — { kind: 'cell' | 'row', colId, srcIndex,
   // record, length } (takeEditSnapshot, editCellLifecycle.rzts). Null when nothing is open.
+
+  // Type-ahead for a type-to-edit editor that is still opening: { session, text, terminal }.
+  // The first printable key opens the editor, but focus only reaches it a frame or more later;
+  // keys landing on the grid cell meanwhile are appended to `text` (the draft), and an
+  // Enter/Tab/Escape among them is kept as `terminal` and replayed on the editor once it holds
+  // focus (armTypeAhead / typeAheadKey / flushTypeAheadWhenReady, editCellLifecycle.rzts).
+  // Null when no editor is opening. A top-level `let`, so it is fresh on React too.
   // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
   // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
   // (editingRowIndex != null) each editable cell owns its OWN draft keyed by columnId in

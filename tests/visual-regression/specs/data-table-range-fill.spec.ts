@@ -452,7 +452,7 @@ for (const target of TARGETS) {
       await dragFillHandle(page, f.row, 10);
       await expect
         .poll(async () => announcement(page), { timeout: 10_000 })
-        .toContain('No cells filled — 1 cells were invalid or read-only');
+        .toContain('No cells filled — 1 cell was invalid or read-only');
       expect(await rows(page, 'm')).toEqual([100, 101, 102, 103, 104, 105]);
       expect(await readout(page, 'commit-count')).toBe('0');
     }

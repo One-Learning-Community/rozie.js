@@ -137,9 +137,11 @@ describe('ROZ138 corpus precision (quick task 260829-8w1)', () => {
         // ce1881ee0 and 4f8fae9f7, all inserting above clampActiveCell; same 3 statements.
         // data-table 0.10 patch: +55 (877/880/881 → 932/935/936) from the batch A-D edits
         // above clampActiveCell; same 3 statements, verified line-for-line against main.
-        'packages/ui/data-table/src/gridKeydownHandlers.rzts:932',
-        'packages/ui/data-table/src/gridKeydownHandlers.rzts:935',
+        // data-table 0.10 fix round 1: +4 (932/935/936 → 936/939/940) from the type-ahead hook
+        // in onGridKeyDown; same 3 statements.
         'packages/ui/data-table/src/gridKeydownHandlers.rzts:936',
+        'packages/ui/data-table/src/gridKeydownHandlers.rzts:939',
+        'packages/ui/data-table/src/gridKeydownHandlers.rzts:940',
       ].sort(),
     );
   });

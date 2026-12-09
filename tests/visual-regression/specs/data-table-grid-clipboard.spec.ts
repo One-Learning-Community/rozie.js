@@ -127,19 +127,6 @@ async function focusBodyCell(page: Page, row: number, col: number): Promise<void
 }
 
 /** Focus (row, col) and KEEP it until the active cell settles there AND holds. */
-/** Type-to-edit the focused cell and commit with Enter. The first key opens the built-in editor
- *  seeded with it; the rest is typed only once that editor holds focus, and Enter goes to it.
- *  Without the wait, keys after the first and the Enter are lost under container load (the
- *  same race data-table-grid-edit.spec.ts guards against). */
-async function typeToEditAndCommit(page: Page, text: string): Promise<void> {
-  await page.keyboard.press(text[0]!);
-  const ed = page.getByTestId('rozie-mount').locator('[data-editing-cell]');
-  await expect(ed).toBeFocused({ timeout: 10_000 });
-  if (text.length > 1) await page.keyboard.type(text.slice(1));
-  await expect(ed).toHaveValue(text, { timeout: 10_000 });
-  await ed.press('Enter');
-}
-
 async function focusBodyCellStable(page: Page, row: number, col: number): Promise<void> {
   await focusBodyCell(page, row, col);
   let stableHits = 0;
@@ -882,7 +869,8 @@ for (const target of TARGETS) {
     await cutBetaGammaQtyDeferred(page);
     // Edit Echo's label: type-to-edit, Enter commits.
     await focusBodyCellStable(page, 4, 0);
-    await typeToEditAndCommit(page, 'Z');
+    await page.keyboard.type('Z');
+    await page.keyboard.press('Enter');
     await expect.poll(async () => (await modelRows(page))[4]?.label, { timeout: 10_000 }).toBe('Z');
     await settleClipboard(page);
     await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
@@ -931,7 +919,8 @@ for (const target of TARGETS) {
     await cutBetaGammaQtyDeferred(page);
     // Edit Beta's label (a cut row, a column that was not cut).
     await focusBodyCellStable(page, 1, 0);
-    await typeToEditAndCommit(page, 'Z');
+    await page.keyboard.type('Z');
+    await page.keyboard.press('Enter');
     await expect.poll(async () => (await modelRows(page))[1]?.label, { timeout: 10_000 }).toBe('Z');
     await settleClipboard(page);
     await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
@@ -973,7 +962,8 @@ for (const target of TARGETS) {
     await expect(mount.getByTestId('grid-table').locator('table[role="grid"]')).toBeVisible({ timeout: 15_000 });
     // Edit Beta's qty to 99. The parent does not take it (its rows keep 11).
     await focusBodyCellStable(page, 1, 1);
-    await typeToEditAndCommit(page, '99');
+    await page.keyboard.type('99');
+    await page.keyboard.press('Enter');
     await expect(mount.getByTestId('last-commit')).toHaveText('qty:11->99');
     expect((await modelRows(page)).map((r) => r.qty)).toEqual([10, 11, 12, 13, 14]);
     // The cut is built on the data the table holds and shows, never on a write that was not taken.
@@ -1082,7 +1072,8 @@ for (const target of TARGETS) {
     await cutBetaGammaQtyDeferred(page);
     // An edit in the gap: it is its own undo step and must survive undoing the cut.
     await focusBodyCellStable(page, 4, 0);
-    await typeToEditAndCommit(page, 'Z');
+    await page.keyboard.type('Z');
+    await page.keyboard.press('Enter');
     await expect.poll(async () => (await modelRows(page))[4]?.label, { timeout: 10_000 }).toBe('Z');
     await settleClipboard(page);
     await expect.poll(async () => JSON.stringify((await modelRows(page)).map((r) => r.qty)), { timeout: 10_000 })
@@ -1124,7 +1115,7 @@ for (const target of TARGETS) {
     await page.keyboard.press('Control+v');
     await expect
       .poll(async () => readoutBySelector(page, '[data-rdt-paste-announce]'), { timeout: 10_000 })
-      .toBe('No cells pasted — 1 cells were invalid or read-only');
+      .toBe('No cells pasted — 1 cell was invalid or read-only');
     m = await modelRows(page);
     expect(m[1]?.qty).toBe(11);
 
