@@ -1,5 +1,14 @@
 # @rozie-ui/select-vue
 
+## 0.1.5
+
+### Patch Changes
+
+- 46a067f: Packaging fixes. No component code changed.
+  - `combobox-vue` imports `@rozie-ui/popover-vue` and `@tanstack/virtual-core` from your install instead of bundling its own copies. `select-vue` does the same for `@tanstack/virtual-core`.
+  - `embla-lit`, `popover-lit` and `rete-lit` mark their CSS files as side effects, so bundlers keep the theme imports.
+  - The Angular packages of codemirror, cropper, embla, flatpickr, pdf and popover import `@angular/forms`, and now list it as a peer dependency.
+
 ## 0.1.4
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @rozie-ui/popover-vue
 
+## 0.3.6
+
+### Patch Changes
+
+- 9ce9adb: Regenerated with the compiler's whitespace fixes. The generated source keeps a line break after an `r-if` element, which the framework drops when it renders, so the rendered output is unchanged. No API change.
+
 ## 0.3.5
 
 ### Patch Changes
