@@ -121,6 +121,7 @@ function buildSetterCall(stateName: string, operator: string, rhs: t.Expression)
  */
 export interface ScopeParamBinding {
   ident: string;
+  /** The scope property the local reads; `''` for a whole-scope binding (`#row="scope"`). */
   prop: string;
   invoke: boolean;
 }
@@ -531,12 +532,12 @@ export function rewriteTemplateExpression(
               t.isObjectProperty(parentNode) &&
               parentNode.key === path.node &&
               !parentNode.computed;
-            const scopeRead = t.memberExpression(
-              binding.invoke
-                ? t.callExpression(t.identifier(binding.ident), [])
-                : t.identifier(binding.ident),
-              t.identifier(binding.prop),
-            );
+            const scopeBase = binding.invoke
+              ? t.callExpression(t.identifier(binding.ident), [])
+              : t.identifier(binding.ident);
+            // An empty `prop` is a whole-scope binding (`#row="scope"`): the scope itself.
+            const scopeRead =
+              binding.prop === '' ? scopeBase : t.memberExpression(scopeBase, t.identifier(binding.prop));
             // `{ label }` — a SHORTHAND property whose key and value are the same
             // identifier: keep the key, rewrite the value (`label: ctx.label`).
             if (

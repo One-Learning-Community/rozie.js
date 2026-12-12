@@ -8,15 +8,15 @@
  * the author's `ref`, a bound `:ref`, or the native-listener ref — is forwarded, since an element
  * takes a single `ref`.
  */
-import type { RozieForwardRef } from './rozieNativeListeners.js';
+import { rozieForwarder, type RozieForwardRef } from './rozieNativeListeners.js';
 
 export function rozieIndeterminate<T extends HTMLInputElement = HTMLInputElement>(
   value: unknown,
   forward?: RozieForwardRef<T>,
 ): (el: T | null) => void {
+  const forwardEl = rozieForwarder(forward);
   return (el: T | null): void => {
     if (el !== null) el.indeterminate = !!value;
-    if (typeof forward === 'function') forward(el);
-    else if (forward) forward.current = el;
+    forwardEl(el);
   };
 }

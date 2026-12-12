@@ -17,6 +17,8 @@
  *
  * Mustache `{{ ... }}` interpolation:
  *   - In TEXT children: split into alternating TemplateText / TemplateInterpolation nodes.
+ *   - Except inside `<style>` / `<script>`: HTML raw text, so `{{ }}` there is literal text
+ *     and the run stays one TemplateText node.
  *   - In ATTRIBUTE values: preserved verbatim in `value` (Phase 2 lowers them).
  *   PROJECT.md "Specific Ideas": mustache in attribute values is permitted in Rozie
  *   (Vue forbids it).
@@ -75,6 +77,8 @@ interface PendingElement {
 }
 
 const MUSTACHE_RE = /\{\{([^}]*?)\}\}/g;
+// HTML raw-text elements (see `condenseWhitespace.ts`): their content is not markup.
+const RAW_TEXT_TAGS = new Set(['style', 'script']);
 
 export function parseTemplate(
   content: string,
@@ -384,7 +388,11 @@ export function parseTemplate(
         if (text.length === 0) return;
         const absStart = baseOffset + start;
         const absEnd = baseOffset + endIndex;
-        const nodes = splitTextWithMustache(text, absStart, absEnd);
+        const parent = stack[stack.length - 1];
+        const nodes: TemplateNode[] =
+          parent !== undefined && RAW_TEXT_TAGS.has(parent.tagName.toLowerCase())
+            ? [{ type: 'TemplateText', text, loc: { start: absStart, end: absEnd } }]
+            : splitTextWithMustache(text, absStart, absEnd);
         const sink = topChildrenSink();
         for (const n of nodes) sink.push(n);
       },

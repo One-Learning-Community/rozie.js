@@ -56,7 +56,11 @@ function consumerSource(paramsExpr: string): string {
  */
 function lowerFiller(
   source: string,
-): { params: SlotFillerDecl['params']; diagnostics: ReturnType<typeof lowerToIR>['diagnostics'] } {
+): {
+  params: SlotFillerDecl['params'];
+  diagnostics: ReturnType<typeof lowerToIR>['diagnostics'];
+  filler: SlotFillerDecl;
+} {
   const { ast, diagnostics: parseDiags } = parse(source);
   expect(ast, JSON.stringify(parseDiags)).not.toBeNull();
   const { ir, diagnostics } = lowerToIR(ast!, {
@@ -71,7 +75,7 @@ function lowerFiller(
     if (cur.type === 'TemplateElement') {
       const el = cur as TemplateElementIR;
       if (el.slotFillers && el.slotFillers.length > 0) {
-        return { params: el.slotFillers[0]!.params, diagnostics };
+        return { params: el.slotFillers[0]!.params, diagnostics, filler: el.slotFillers[0]! };
       }
       stack.push(...el.children);
     } else if (cur.type === 'TemplateFragment') {
@@ -136,5 +140,18 @@ describe('parseScopedParams — slot-scope-param rename (quick 260526-ljo)', () 
         d.severity === 'warning',
     );
     expect(warn, 'expected a ROZ948 warning for nested destructure').toBeDefined();
+  });
+});
+
+describe('whole-scope binding `#name="scope"` (round 4, C1)', () => {
+  it('a bare identifier is scopeAs, with no params and no diagnostics', () => {
+    const { params, diagnostics, filler } = lowerFiller(consumerSource('scope'));
+    expect(filler.scopeAs).toBe('scope');
+    expect(params).toEqual([]);
+    expect(diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+  });
+
+  it('a destructure leaves scopeAs absent', () => {
+    expect('scopeAs' in lowerFiller(consumerSource('{ item }')).filler).toBe(false);
   });
 });

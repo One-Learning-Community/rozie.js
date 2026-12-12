@@ -35,9 +35,9 @@ const SRC = `<rozie name="OptProbe">
 describe('Svelte :selected on an <option>', () => {
   const code = compile(SRC);
 
-  it('is the rozieSelected action, not the selected attribute', () => {
+  it('is the rozieSelected action, with the selected attribute kept for server rendering (round 4, C3)', () => {
     expect(code).toContain(`use:rozieSelected={pick === 'a'}`);
-    expect(code).not.toMatch(/<option[^>]* selected=\{/);
+    expect(code).toMatch(/<option[^>]* selected=\{pick === 'a'\}/);
     expect(code).toMatch(/import \{[^}]*rozieSelected[^}]*\} from '@rozie\/runtime-svelte'/);
     expect(() => svelteParse(code, { modern: true })).not.toThrow();
   });

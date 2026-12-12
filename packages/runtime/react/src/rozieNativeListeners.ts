@@ -47,7 +47,33 @@ export type RozieNativeListeners<T extends Element, Ks extends readonly string[]
   readonly [I in keyof Ks]: RozieNativeListener<T, Ks[I]>;
 };
 
-export type RozieForwardRef<T> = { current: T | null } | ((el: T | null) => void) | null | undefined;
+export type RozieForwardRef<T> =
+  | { current: T | null }
+  | ((el: T | null) => void | (() => void))
+  | null
+  | undefined;
+
+/**
+ * A ref callback that passes the element on to `forward`. React 19 lets a
+ * callback ref return a cleanup function, which React then calls on detach in
+ * place of calling the ref with `null`; the forwarder keeps that contract for
+ * the forwarded ref, since React only sees the wrapping callback.
+ */
+export function rozieForwarder<T>(forward: RozieForwardRef<T>): (el: T | null) => void {
+  let cleanup: (() => void) | null = null;
+  return (el: T | null): void => {
+    if (typeof forward === 'function') {
+      if (el === null && cleanup !== null) {
+        const run = cleanup;
+        cleanup = null;
+        run();
+        return;
+      }
+      const result = forward(el);
+      cleanup = typeof result === 'function' ? result : null;
+    } else if (forward) forward.current = el;
+  };
+}
 
 /** Listener slots (`<index>:<type>`) whose `.once` listener already fired. */
 const firedOnce = new WeakMap<Element, Set<string>>();
@@ -79,6 +105,7 @@ export function rozieNativeListeners<
     };
     return { type, listener, domOptions };
   });
+  const forwardEl = rozieForwarder(forward);
   return (el: T | null): void => {
     if (attached !== null) {
       for (const { type, listener, domOptions } of wrapped) {
@@ -91,7 +118,6 @@ export function rozieNativeListeners<
         el.addEventListener(type, listener, domOptions);
       }
     }
-    if (typeof forward === 'function') forward(el);
-    else if (forward) forward.current = el;
+    forwardEl(el);
   };
 }

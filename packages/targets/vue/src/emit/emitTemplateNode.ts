@@ -590,7 +590,7 @@ function emitSlotFiller(filler: SlotFillerDecl, ctx: EmitNodeCtx): string {
   // the wrapper there loses the scope-parameter binding entirely (Vue's
   // template compiler then treats `item` as a top-level instance reference
   // and renders `_ctx.item.label`, which is undefined).
-  if (!filler.isDynamic && filler.name === '' && filler.params.length === 0) {
+  if (!filler.isDynamic && filler.name === '' && filler.params.length === 0 && filler.scopeAs === undefined) {
     return bodyText;
   }
 
@@ -598,10 +598,13 @@ function emitSlotFiller(filler: SlotFillerDecl, ctx: EmitNodeCtx): string {
   // Rename support (quick 260526-ljo): `{ item: column }` emits as
   // `<template #default="{ item: column }">` — Vue's template parser accepts
   // identifier-rename inside the destructure pattern natively.
+  // Whole scope `#row="scope"` passes through (round 4, C1).
   const paramsAttr =
-    filler.params.length > 0
-      ? `="{ ${filler.params.map((p) => (p.bindAs ? `${p.name}: ${p.bindAs}` : p.name)).join(', ')} }"`
-      : '';
+    filler.scopeAs !== undefined
+      ? `="${filler.scopeAs}"`
+      : filler.params.length > 0
+        ? `="{ ${filler.params.map((p) => (p.bindAs ? `${p.name}: ${p.bindAs}` : p.name)).join(', ')} }"`
+        : '';
 
   // Dynamic-name form `<template #[expr]>`. Vue's compiler-sfc handles the
   // bracketed-name form natively (Vue 3.4+).

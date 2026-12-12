@@ -33,6 +33,20 @@ describe('rozieIndeterminate', () => {
     expect(fwd.mock.calls).toEqual([[el], [null]]);
   });
 
+  it('a forwarded callback ref that returns a cleanup gets the cleanup on detach, not null (React 19)', () => {
+    const el = checkbox();
+    const cleanup = vi.fn();
+    const fwd = vi.fn((_el: HTMLInputElement | null) => cleanup);
+    const cb = rozieIndeterminate(true, fwd);
+    cb(el);
+    cb(null);
+    expect(fwd.mock.calls).toEqual([[el]]);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    // Detaching again does not run the cleanup twice.
+    cb(null);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
   it('forwards to an object ref, null on detach', () => {
     const el = checkbox();
     const fwd = { current: null as HTMLInputElement | null };

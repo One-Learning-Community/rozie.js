@@ -80,8 +80,10 @@ function propFieldName(slotName: string): string {
  *   - [{name:'a'},{name:'b'}]            → '{ a, b }'
  *   - [{name:'item', bindAs:'column'}]   → '{ item: column }'  (rename)
  *   - mixed shorthand + rename           → '{ item: column, index }'
+ *   - whole scope `#row="scope"`         → 'scope'
  */
 function paramsDestructure(filler: SlotFillerDecl): string {
+  if (filler.scopeAs !== undefined) return filler.scopeAs;
   if (filler.params.length === 0) return '';
   return `{ ${filler.params.map((p) => (p.bindAs ? `${p.name}: ${p.bindAs}` : p.name)).join(', ')} }`;
 }
@@ -135,7 +137,7 @@ export function emitSlotFiller(
   // Default-shorthand `children` with no scoped params: pass the JSX
   // fragment as the prop value directly (no arrow wrapping). This matches
   // the producer-side dual-shape's "raw ReactNode" branch.
-  if (filler.name === '' && filler.params.length === 0) {
+  if (filler.name === '' && filler.params.length === 0 && filler.scopeAs === undefined) {
     return `${fieldName}={${bodyJsx}}`;
   }
 

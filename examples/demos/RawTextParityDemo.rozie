@@ -13,14 +13,16 @@
   stays as written, also next to a `{{ }}`), static text with HTML text rules, a value or text
   that decodes to `{{ x }}` stays literal, `&#96;` and `&#36;{x}` next to a `{{ }}` are characters,
   and a static string prop reaches a child component decoded.
+
+  Round 4 (C4): a `{{ }}` inside the `<style>` / `<script>` is raw text too, kept as written.
 -->
 <rozie name="RawTextParityDemo">
 <components>{ RawTextParityChild: './RawTextParityChild.rozie' }</components>
 <data>{ c: 'c', hi: 'hi', id: '7' }</data>
 <template>
 <div class="rt-root">
-  <style>.rt-probe { color: rgb(1, 2, 3) } .rt-probe > b { color: rgb(4, 5, 6) } @media (min-width: 1px) { .rt-probe i { color: rgb(7, 8, 9) } } .rt-probe::after { content: '{x} `$` @y' }</style>
-  <script type="application/json" class="rt-json">{ "k": [1, 2], "s": "a<b & c > d", "t": "@if {y}" }</script>
+  <style>.rt-probe { color: rgb(1, 2, 3) } .rt-probe > b { color: rgb(4, 5, 6) } @media (min-width: 1px) { .rt-probe i { color: rgb(7, 8, 9) } } .rt-probe::after { content: '{x} `$` @y {{ $data.c }}' }</style>
+  <script type="application/json" class="rt-json">{ "k": [1, 2], "s": "a<b & c > d", "t": "@if {y}", "m": "{{ $data.c }}" }</script>
   <p class="rt-probe">p<b>b</b><i>i</i></p>
   <input class="rt-attr" pattern="\d{3}" title="a `t` ${y} \z {w} @if" />
   <span class="rt-ent" data-amp="a &amp; b" data-bare="a & b" data-quote='say "hi"' data-apos="it's" data-lt="1 &lt; 2" data-num="&#123;x&#125;" data-q-ref="&quot;q&quot;" data-mix="a &amp; b {{ $data.c }} &lt;d" data-mix-q='say "{{ $data.hi }}"'>a &amp; b &lt; c &#123;d&#125; e & f &quot;g&quot;</span>

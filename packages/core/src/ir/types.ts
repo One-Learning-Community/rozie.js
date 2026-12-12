@@ -544,6 +544,12 @@ export interface SlotFillerDecl {
   name: string;
   /** Scoped destructure params from `<template #name="{ a, b }">`; empty when no scope-arg. */
   params: ParamDecl[];
+  /**
+   * Whole-scope binding from `<template #name="scope">` (a bare identifier, no destructure):
+   * the identifier is bound to the slot's whole params object. `params` is empty then.
+   * Absent otherwise.
+   */
+  scopeAs?: string;
   /** Threaded from producer SlotDecl.paramTypes via IR cache; undefined when unresolved. */
   paramTypes?: TSType[];
   /**

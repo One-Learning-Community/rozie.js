@@ -129,7 +129,7 @@ function isReactivePortalFill(filler: SlotFillerDecl): boolean {
   return (
     filler.isPortal === true &&
     filler.isReactive === true &&
-    filler.params.length > 0
+    (filler.params.length > 0 || filler.scopeAs !== undefined)
   );
 }
 
@@ -161,6 +161,8 @@ function buildScopeAccessorParams(
   for (const p of filler.params) {
     params.set(p.bindAs ?? p.name, { ident, prop: p.name, invoke: reactivePortal });
   }
+  // A whole-scope reactive portal fill reads the accessor itself: `scope` → `_rozieScope()`.
+  if (filler.scopeAs !== undefined) params.set(filler.scopeAs, { ident, prop: '', invoke: true });
   return { ident, params };
 }
 
@@ -182,7 +184,21 @@ function renderFillerBody(
   const emitNodeFn = _emitTemplateNodeModule.emitNode;
   let bodyCtx: EmitNodeCtx = ctx;
   let argList: string;
-  if (usesLazyScope(filler)) {
+  if (filler.scopeAs !== undefined && !isReactivePortalFill(filler)) {
+    // Whole scope `#row="scope"` (round 4, C1): the arrow binds the scope object itself, whose
+    // properties the producer keeps live (getters), so reads through it stay tracked. It
+    // shadows an outer lazily-bound slot param of the same name.
+    argList = `(${filler.scopeAs})`;
+    if (ctx.scopeAccessorParams?.has(filler.scopeAs)) {
+      const params = new Map(ctx.scopeAccessorParams);
+      params.delete(filler.scopeAs);
+      bodyCtx = { ...ctx, scopeAccessorParams: params };
+    }
+  } else if (filler.scopeAs !== undefined) {
+    const built = buildScopeAccessorParams(filler, ctx.scopeAccessorParams);
+    bodyCtx = { ...ctx, scopeAccessorParams: built.params };
+    argList = built.ident;
+  } else if (usesLazyScope(filler)) {
     const built = buildScopeAccessorParams(filler, ctx.scopeAccessorParams);
     bodyCtx = { ...ctx, scopeAccessorParams: built.params };
     argList = isReactivePortalFill(filler) ? built.ident : `(${built.ident})`;
@@ -205,7 +221,7 @@ function renderFillerBody(
       ? undefined
       : withoutNarrowedRoots(
           ctx.narrowedReads,
-          filler.params.map((p) => p.bindAs ?? p.name),
+          [...filler.params.map((p) => p.bindAs ?? p.name), ...(filler.scopeAs !== undefined ? [filler.scopeAs] : [])],
         );
   if (fillNarrowed !== bodyCtx.narrowedReads) {
     bodyCtx = { ...bodyCtx, narrowedReads: fillNarrowed };
@@ -266,7 +282,7 @@ export function emitSlotFiller(
   // Default-shorthand WITHOUT scoped params: emit as bare children of the
   // component tag. The producer's `children(() => local.children)` accessor
   // (shell.ts L169) reads them via `local.children`.
-  if (filler.name === '' && filler.params.length === 0) {
+  if (filler.name === '' && filler.params.length === 0 && filler.scopeAs === undefined) {
     // bodyJsx is wrapped in <> … </>; for the bare-children path we want to
     // emit just the inner content (the component tag itself is the wrapper).
     // Strip the outermost fragment wrap so the inner content sits naturally

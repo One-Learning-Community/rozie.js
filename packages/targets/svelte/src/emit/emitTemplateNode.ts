@@ -669,15 +669,17 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
 
   // Fix round 1 (F12): `:selected` on an `<option>`. Svelte sets `selected={x}` as the attribute,
   // which an option stops following once the user has picked another; the `rozieSelected` action
-  // (@rozie/runtime-svelte) sets the property instead, on mount and on every change.
+  // (@rozie/runtime-svelte) sets the property instead, on mount and on every change. The
+  // attribute binding stays too (round 4, C3): actions do not run on the server, so it is what
+  // puts the initial `selected` in server-rendered HTML. On the client the action has set the
+  // property, after which the attribute no longer moves the selection.
   let selectedAction: string | null = null;
-  let elementAttrs = node.attributes;
+  const elementAttrs = node.attributes;
   if (node.tagKind === 'html' && node.tagName.toLowerCase() === 'option') {
     const sel = node.attributes.find((a) => a.kind === 'binding' && a.name === 'selected');
     if (sel && sel.kind === 'binding') {
       ctx.runtimeImports.add('rozieSelected');
       selectedAction = `use:rozieSelected={${rewriteTemplateExpression(sel.expression, ctx.ir, ctxRenames(ctx))}}`;
-      elementAttrs = node.attributes.filter((a) => a !== sel);
     }
   }
 

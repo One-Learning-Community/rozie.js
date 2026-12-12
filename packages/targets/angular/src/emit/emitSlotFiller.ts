@@ -101,8 +101,12 @@ function templateRefName(slotName: string): string {
  *
  *   - [{name:'item'}]                    → ' let-item="item"'
  *   - [{name:'item', bindAs:'column'}]   → ' let-column="item"'
+ *   - whole scope `#row="scope"`         → ' let-scope'
  */
 function letBindings(filler: SlotFillerDecl): string {
+  // Whole scope `#row="scope"` (round 4, C1): a bare `let-scope` binds the context's
+  // `$implicit`, which every producer sets to the whole params object.
+  if (filler.scopeAs !== undefined) return ` let-${filler.scopeAs}`;
   if (filler.params.length === 0) return '';
   const parts = filler.params.map((p) => `let-${p.bindAs ?? p.name}="${p.name}"`);
   return ' ' + parts.join(' ');

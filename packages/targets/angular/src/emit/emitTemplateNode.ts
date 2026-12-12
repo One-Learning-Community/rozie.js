@@ -808,6 +808,17 @@ function isMeaningfulChild(node: TemplateNode): boolean {
  * regress Fix #3 (the imperative-handle repair).
  */
 function emitElement(origNode: TemplateElementIR, ctx: EmitNodeCtx): string {
+  // Angular's template compiler removes every `<script>` from a component template (a
+  // framework security rule), so parity is not reachable through the template: warn.
+  if (origNode.tagKind === 'html' && origNode.tagName.toLowerCase() === 'script') {
+    ctx.diagnostics.push({
+      code: RozieErrorCode.TARGET_ANGULAR_TEMPLATE_SCRIPT_REMOVED, // ROZ725
+      severity: 'warning',
+      message:
+        'Angular removes <script> elements from component templates; this one will not be rendered on the angular target',
+      loc: origNode.sourceLoc,
+    });
+  }
   const markup = emitElementInner(origNode, ctx);
 
   if (

@@ -9,7 +9,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /**
  * data-table 0.11.0 fix round 1 (F9): a `<style>` and a `<script>` written inside a template keep
  * their text verbatim (examples/demos/RawTextParityDemo.rozie). Their content is raw text — the
- * static-text escaping of `{ } < @` that ordinary text needs must not reach it. Behavioural only.
+ * static-text escaping of `{ } < @` that ordinary text needs must not reach it, and a `{{ }}` in
+ * it is text, not an interpolation (round 4, C4). Behavioural only.
  */
 const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
 
@@ -25,14 +26,14 @@ for (const target of TARGETS) {
     await expect.poll(() => probe.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(1, 2, 3)');
     expect(await probe.locator('b').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(4, 5, 6)');
     expect(await probe.locator('i').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(7, 8, 9)');
-    expect(await probe.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('"{x} `$` @y"');
+    expect(await probe.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('"{x} `$` @y {{ $data.c }}"');
     // Angular's template compiler removes every `<script>` element from a template (a framework
     // security rule, not an emitter choice), so there is no script element to read there.
     if (target === 'angular') {
       await expect(mount.locator('script.rt-json')).toHaveCount(0);
     } else {
       const json = await mount.locator('script.rt-json').evaluate((el) => el.textContent);
-      expect(JSON.parse(json || 'null')).toEqual({ k: [1, 2], s: 'a<b & c > d', t: '@if {y}' });
+      expect(JSON.parse(json || 'null')).toEqual({ k: [1, 2], s: 'a<b & c > d', t: '@if {y}', m: '{{ $data.c }}' });
     }
   });
 

@@ -43,6 +43,17 @@ describe('rozieNativeListeners', () => {
     expect(fn).toHaveBeenCalledWith(el);
   });
 
+  it('a forwarded callback ref that returns a cleanup gets the cleanup on detach, not null (React 19)', () => {
+    const el = document.createElement('input');
+    const cleanup = vi.fn();
+    const fwd = vi.fn((_el: HTMLInputElement | null) => cleanup);
+    const ref = rozieNativeListeners<HTMLInputElement>([['change', () => {}]], fwd);
+    ref(el);
+    ref(null);
+    expect(fwd.mock.calls).toEqual([[el]]);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
   it('honours the capture flag', () => {
     const parent = document.createElement('div');
     const el = document.createElement('input');

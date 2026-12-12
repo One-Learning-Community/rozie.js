@@ -203,6 +203,20 @@ function parseScopedParams(
 }
 
 /**
+ * `<template #name="scope">` — a bare identifier binds the slot's whole params object (the
+ * Vue form). Returns the identifier, or `null` for any other value.
+ */
+function parseWholeScope(rawValue: string | null): string | null {
+  if (rawValue === null) return null;
+  try {
+    const expr = parseExpression(rawValue.trim(), { sourceType: 'module' });
+    return t.isIdentifier(expr) ? expr.name : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Locate a fill-directive attribute on a `<template>` element. Returns the
  * first attribute whose `rawName` starts with `#`, or `null` if none.
  *
@@ -269,7 +283,9 @@ export function extractSlotFillers(
         // synthesize a SlotFillerDecl since the name is meaningless.
         if (directive.errored) continue;
 
-        const params = parseScopedParams(fillAttr.value, fillAttr.valueLoc, diagnostics);
+        const scopeAs = parseWholeScope(fillAttr.value);
+        const params =
+          scopeAs === null ? parseScopedParams(fillAttr.value, fillAttr.valueLoc, diagnostics) : [];
 
         // Track explicit-default vs named-duplicate per D-08:
         //   - ROZ940 — loose-children-with-explicit-default conflict
@@ -312,6 +328,7 @@ export function extractSlotFillers(
           type: 'SlotFillerDecl',
           name: directive.name,
           params,
+          ...(scopeAs !== null ? { scopeAs } : {}),
           body,
           sourceLoc: astChild.loc,
           ...(directive.isDynamic
