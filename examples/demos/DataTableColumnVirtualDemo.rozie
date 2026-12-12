@@ -228,6 +228,21 @@ const addSmall = (): void => {
   $data.smallRows = next
 }
 
+// (A)+(B): append 5 rows to the shared dataset (the row COUNT changes: a view held at the end of
+// (B) is let go — appended rows are not followed).
+const addRows = (): void => {
+  const next = $data.rows.slice()
+  const base = next.length
+  for (let k = 0; k < 5; k++) {
+    const row: Record<string, unknown> = { id: base + k }
+    for (let i = 0; i < 60; i++) row['col' + i] = 'r' + (base + k) + 'c' + i
+    row.tall = (base + k) % 5 === 0
+    next.push(row)
+  }
+  $data.rows = next
+  $data.rowCount = next.length
+}
+
 const editCol5 = (): void => {
   const api = $refs.dt
   if (api && api.editCell) api.editCell(0, 5)
@@ -249,6 +264,7 @@ const editCol5 = (): void => {
     <button type="button" data-testid="unpin-all" @click="unpinAll">unpin all</button>
     <button type="button" data-testid="small-grow" @click="growSmall">small: grow rows</button>
     <button type="button" data-testid="small-add" @click="addSmall">small: add rows</button>
+    <button type="button" data-testid="add-rows" @click="addRows">add 5 rows</button>
     <span class="label">cols:</span>
     <span class="readout" data-testid="col-count">{{ $data.colCount }}</span>
     <span class="label">rows:</span>

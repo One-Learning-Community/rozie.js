@@ -1029,6 +1029,14 @@ const elementScroll = (offset, options, instance) => {
     scrollEndReleasedFrom = null
   }
   virtualElementScroll(offset, options, instance)
+  // A correction that leaves the view on the maximum is not the user arriving at the end
+  // (rows above the view measured taller, rows below it had been over-estimated): recorded as
+  // the table's own offset, so noteScrollEnd() does not take it for a scroll to the end and hold
+  // it there (measured: a scroll that stopped 60px short of the end was held at the end). Any
+  // move the user made before it has been judged above.
+  if (gridScrollEl && gridScrollEl.scrollHeight - gridScrollEl.clientHeight - gridScrollEl.scrollTop <= 1) {
+    scrollEndPinnedTop = gridScrollEl.scrollTop
+  }
 }
 
 // table-core instance — top-level `let` referenced from hooks → React hoists to
@@ -1412,7 +1420,7 @@ let refreshRowModel = null
 
 import { onSortingChangeCb, onExpandedChangeCb, onGroupingChangeCb, onGlobalFilterChangeCb, onColumnFiltersChangeCb, onPaginationChangeCb, onRowSelectionChangeCb, onColumnVisibilityChangeCb, onColumnSizingChangeCb, onColumnOrderChangeCb, onColumnPinningChangeCb, onColumnSizingInfoChangeCb } from './stateChangeCallbacks.rzts'
 
-import { windowSource, noteScrollEnd, scrollEndHeld, holdScrollEnd, scheduleRemeasure, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement } from './virtualization.rzts'
+import { windowSource, noteScrollEnd, scrollEndHeld, syncScrollEndAnchoring, holdScrollEnd, scheduleRemeasure, watchRowCommits, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement } from './virtualization.rzts'
 import { virtualItemKey, virtualizerOptions, windowedRows, padTop, padBottom, pmIndexInWindow, rowIsOutsideWindow, columnVirtualizerOptions, windowedColIndices, colPadLeft, colPadRight, colIsOutsideWindow, refineRowEstimate, teardownColRtlWatch, bumpWindowVer } from '@rozie-ui/headless-core/windowing.rzts'
 
 // afterRowRemeasure (Phase 87 87-07, D-15): a mutable-`let` indirection so
@@ -1690,6 +1698,8 @@ $onMount(() => {
       migratePlaceholderSizeCache()
       virtualizer.setOptions(virtualizerOptions())
       virtualizer._willUpdate()
+      // D-19: a row count change ends a hold of the end; its overflow-anchor goes with it now.
+      syncScrollEndAnchoring()
       // S-9: a re-pull can open or close a #detail panel without any <tr data-index> resizing, so
       // no ResizeObserver entry arrives. Sweep the window so the row's size takes the panel in.
       if ($props.expandable === true) scheduleRemeasure()
@@ -1885,6 +1895,7 @@ $onMount(() => {
   if (rowsWindowed()) {
     virtualizer = new Virtualizer(virtualizerOptions())
     virtualizerCleanup = virtualizer._didMount()
+    watchRowCommits()
   }
   // Phase 87 87-04: construct the SECOND, horizontal Virtualizer instance when the COLUMN
   // axis is windowed — entirely inside its own colsWindowed() guard, byte-identical-off for
@@ -4982,6 +4993,15 @@ $expose({
 .rozie-data-table .rdt-select-row {
   cursor: pointer;
   accent-color: var(--rdt-select-accent, currentColor);
+}
+/* A row kept rendered outside the row window (the editing row, the active row in grid mode)
+   sits in flow next to the window, out of place in row order. The browser's scroll anchoring
+   could pick it as the node to hold still; rows then inserted between it and the view (the
+   window moving up on a scroll up) pushed the view up by their height, the window followed
+   the view, and it repeated: a scroll up of 300px ended 600–1,400px from the end, once at the
+   top. Never an anchor. */
+.rozie-data-table .rdt-row-pinned {
+  overflow-anchor: none;
 }
 </style>
 

@@ -237,7 +237,9 @@ const scrollEndHeld = () => scrollEndPinned && !!gridScrollEl && !remeasureDispo
 // other reason. Anchoring breaks that: when the content above the view grows it moves the
 // offset DOWN by the growth, in the same scroll event as a scroll up the user made just before,
 // and the sum is not a move up (measured: up 300, anchored down 806, read as growth, view put
-// back at the bottom). Anchoring is left alone whenever the end is not held.
+// back at the bottom). Anchoring is left alone whenever the end is not held. Called wherever the
+// hold can end: noteScrollEnd(), holdScrollEnd() (which finds it ended), the row-model re-feed
+// (a row count change ends it) and teardownRemeasure().
 const syncScrollEndAnchoring = () => {
   const off = scrollEndHeld()
   if (off === scrollEndAnchoringOff || !gridScrollEl) return
@@ -260,7 +262,13 @@ const noteScrollEnd = () => {
     // offset recorded at the step before), the pin stays latched, and the next sweep puts the
     // view back at the bottom.
     const movedUp = top < scrollEndPinnedTop
-    const pinned = atEnd || (scrollEndPinned && !movedUp && count === scrollEndPinnedCount)
+    const held = scrollEndPinned && count === scrollEndPinnedCount
+    // Arriving at the end is a move DOWN onto it. A move up that lands on the maximum is the
+    // browser clamping the offset because the content shrank under it: that keeps a view that
+    // is held, and does not make one that is not (measured: after rows were appended to a held
+    // table, its total converged lower, the clamp put the view on the new maximum, and it was
+    // held again — following the appended rows).
+    const pinned = (atEnd && (held || !movedUp)) || (held && !movedUp)
     // Let go. When this is judged before the scroll event for the move has reached virtual-core
     // (a correction issued in the same frame), its cached offset is still the one from before
     // the move; see the host's scrollToFn (DataTable.rozie) for what that offset must not do.
@@ -277,12 +285,21 @@ const noteScrollEnd = () => {
 // holdScrollEnd(): put a pinned view back at the container's maximum and record the offset as
 // the table's own, so noteScrollEnd() does not read it as a move.
 const holdScrollEnd = () => {
-  if (!scrollEndHeld()) return
+  if (!scrollEndHeld()) { syncScrollEndAnchoring(); return }
   const maxTop = gridScrollEl.scrollHeight - gridScrollEl.clientHeight
   if (maxTop - gridScrollEl.scrollTop > 1) gridScrollEl.scrollTop = maxTop
   scrollEndPinnedTop = gridScrollEl.scrollTop
   scrollEndSeenMax = maxTop
 }
+
+// See watchRowCommits(). rowCommitPass: the pass of the sweep that is waiting for the framework
+// to commit, while one is.
+let rowCommitObserver: any = null
+let rowCommitPass: any = null
+// See payRefeedRemainder(): the offset an estimate re-feed's clamped correction should have
+// reached, and the offset it left; null when nothing is owed.
+let refeedRemainderTop: number | null = null
+let refeedRemainderFrom: number = -1
 
 const scheduleRemeasure = () => {
   // 87-13: never arm a new sweep after teardown — an onChange can still fire from a
@@ -294,6 +311,7 @@ const scheduleRemeasure = () => {
   remeasurePending = true
   let ranMicro = false
   const microPass = () => { remeasureWindow() }
+  rowCommitPass = microPass
   // N-05 (quick 260923-rrr): the rAF pass keys on the OUTCOME, not on "a frame went by". React
   // and Angular commit the recycled window AFTER that first rAF, so a single pass measured the
   // OLD rows and the new ones were only handed to measureElement when virtual-core's 150ms
@@ -313,13 +331,74 @@ const scheduleRemeasure = () => {
       return
     }
     remeasurePending = false
+    rowCommitPass = null
+    refeedRemainderTop = null
   }
   if (typeof queueMicrotask !== 'undefined') { ranMicro = true; queueMicrotask(microPass) }
   // 87-13: retain the handle so teardownRemeasure() can cancel a pass that is still pending
   // at unmount. Without this the callback survives teardown and writes $data.windowVer.
   if (typeof requestAnimationFrame === 'function') remeasureRaf = requestAnimationFrame(rafPass)
-  else if (ranMicro) remeasurePending = false
+  else if (ranMicro) { remeasurePending = false; rowCommitPass = null }
   else remeasureRaf = setTimeout(rafPass, 0)
+}
+
+// watchRowCommits(): when the framework inserts rows while a sweep is waiting for it, run the
+// sweep in that microtask instead of a frame later, and measure the inserted rows there.
+// A row entering the window is rendered at its real height where virtual-core placed it at its
+// estimate. Two things correct the scroll position for the difference: the browser's scroll
+// anchoring, when it lays the rows out, and virtual-core, when it measures them — from the offset
+// it read at the last scroll event. Measured before the scroll event for the anchoring is
+// dispatched, virtual-core's correction starts from the offset before the anchoring and replaces
+// it: one correction. React commits in a task after a frame is painted, so its rows were measured
+// (by virtual-core's ResizeObserver) only after that scroll event, and the two corrections added
+// up (measured per wheel tick up: 24–36px with fixed 34px rows estimated at 40, up to 54 with
+// variable heights; the other targets 0, with an occasional tick of 3–16.6 that this removes too).
+// rowCommitPass (declared above scheduleRemeasure) is the waiting sweep's own pass, so the
+// observer, created once at mount, never runs a closure from an older render.
+const onRowsCommitted = (records) => {
+  const pass = rowCommitPass
+  if (!pass || remeasureDisposed || !virtualizer || virtualizer.scrollState) return
+  const added = []
+  for (const r of records) {
+    for (const n of r.addedNodes) {
+      if (n.nodeType === 1 && n.matches('tr[data-index]') && ownedByGrid(n)) added.push(n)
+    }
+  }
+  if (!added.length) return
+  // virtual-core measures a row synchronously only when no scroll is in progress; during one it
+  // waits for its ResizeObserver, which delivers after the next layout — after the scroll event
+  // for the anchoring when the rows were committed after a frame was painted (React). Measure
+  // the inserted rows now, judging the user's scroll first as every sweep does.
+  noteScrollEnd()
+  if (virtualizer.isScrolling) {
+    const measured = []
+    const ms = virtualizer.getMeasurements()
+    // virtual-core's own reference: the offset at the last scroll event plus the corrections it
+    // has made since (they add up until the next scroll event).
+    const from = virtualizer.scrollOffset + (virtualizer.scrollAdjustments || 0)
+    let shift = 0
+    for (const tr of added) {
+      const index = Number(tr.getAttribute('data-index'))
+      const size = measureElement(tr, null, virtualizer)
+      measured.push([index, size])
+      const m = ms ? ms[index] : null
+      if (m && m.start < from) shift = shift + size - m.size
+    }
+    // Only when the offset is where virtual-core thinks it is, or away from it by exactly the
+    // anchoring of these rows: virtual-core corrects from its own offset, so a scroll made since
+    // the last scroll event (by the user, in the same task as the commit) would be undone. Such a
+    // commit is left to the ResizeObserver, as before.
+    const top = gridScrollEl.scrollTop
+    if (Math.abs(top - from) <= 2 || Math.abs(top - from - shift) <= 2) {
+      for (const [index, size] of measured) virtualizer.resizeItem(index, size)
+    }
+  }
+  pass()
+}
+const watchRowCommits = () => {
+  if (rowCommitObserver || !gridScrollEl || !virtualizer || typeof MutationObserver === 'undefined') return
+  rowCommitObserver = new MutationObserver(onRowsCommitted)
+  rowCommitObserver.observe(gridScrollEl, { childList: true, subtree: true })
 }
 
 // 87-13 (CR-01): idempotent teardown for the deferred sweep — the same discipline
@@ -328,6 +407,14 @@ const scheduleRemeasure = () => {
 // in-flight onChange both bail instead of writing to a torn-down instance.
 const teardownRemeasure = () => {
   remeasureDisposed = true
+  // The hold ends with the instance; so does the inline overflow-anchor it set (a remount reuses
+  // the element: React StrictMode, a Lit element moved in the DOM).
+  syncScrollEndAnchoring()
+  rowCommitPass = null
+  if (rowCommitObserver) {
+    rowCommitObserver.disconnect()
+    rowCommitObserver = null
+  }
   if (remeasureRaf != null) {
     // Discriminate on requestAnimationFrame — the SAME predicate scheduleRemeasure() branched
     // on when it produced this handle. Testing cancelAnimationFrame instead would hand a
@@ -404,6 +491,7 @@ const remeasureWindow = () => {
   // D-19: judge a scroll the user made BEFORE measuring anything — the measuring below is what
   // makes the content taller than the maximum they scrolled to.
   noteScrollEnd()
+  payRefeedRemainder()
   const trs = gridRoot.querySelectorAll('tbody.rdt-tbody > tr[data-index]')
   const rendered = new Set()
   for (const tr of trs) {
@@ -443,12 +531,43 @@ const remeasureWindow = () => {
   //     user had scrolled 360px up from the end was pinned by this write and carried to the
   //     bottom).
   const topBeforeRefeed = gridScrollEl ? gridScrollEl.scrollTop : 0
+  // The re-feed keeps the first row of the window where it was: what it should move the offset
+  // by is how far that row's start moves (the shared engine's own anchor; see refineRowEstimate).
+  const anchorItem = items.length ? items[0] : null
   scrollEndHolding = true
   if (afterRowRemeasure) afterRowRemeasure()
   scrollEndHolding = false
   if (scrollEndHeld()) holdScrollEnd()
-  else if (gridScrollEl && gridScrollEl.scrollTop !== topBeforeRefeed) scrollEndPinnedTop = gridScrollEl.scrollTop
-  return covered
+  else if (gridScrollEl && gridScrollEl.scrollTop !== topBeforeRefeed) {
+    scrollEndPinnedTop = gridScrollEl.scrollTop
+    // The write is clamped to the maximum of this moment, before the framework has committed
+    // the taller spacer (measured: a view the user had scrolled 300px up from the end landed
+    // 1,202px from it). Keep what it could not move, for payRefeedRemainder().
+    const fresh = anchorItem ? virtualizer.getMeasurements()[anchorItem.index] : null
+    const want = fresh ? topBeforeRefeed + fresh.start - anchorItem.start : gridScrollEl.scrollTop
+    if (want - gridScrollEl.scrollTop > 1) {
+      refeedRemainderTop = want
+      refeedRemainderFrom = gridScrollEl.scrollTop
+    }
+  }
+  return covered && refeedRemainderTop === null
+}
+
+// payRefeedRemainder(): finish an estimate re-feed's correction that the container's maximum
+// clamped, once the taller spacer is committed — only while the offset is still the one the
+// clamped write left (anything that moved it since, the user or the browser's scroll anchoring
+// following the spacer, already decided where the view is) and the end is not held. Not onto
+// the maximum itself: that would read as the user scrolling to the end; it waits for a sweep
+// where the whole remainder fits. Dropped when the sweep that owes it ends (scheduleRemeasure).
+const payRefeedRemainder = () => {
+  if (refeedRemainderTop === null || !gridScrollEl) return
+  const top = gridScrollEl.scrollTop
+  if (top !== refeedRemainderFrom || scrollEndHeld()) { refeedRemainderTop = null; return }
+  const maxTop = gridScrollEl.scrollHeight - gridScrollEl.clientHeight
+  if (refeedRemainderTop > maxTop - 1) return
+  gridScrollEl.scrollTop = refeedRemainderTop
+  scrollEndPinnedTop = gridScrollEl.scrollTop
+  refeedRemainderTop = null
 }
 
 // D-04: this shell exports ONLY the impure, data-table-specific host pieces. The pure windowing
@@ -578,4 +697,4 @@ const scrollToRow = (index: number, options?: { align?: 'start' | 'center' | 'en
 // needed here beyond that natural null.
 const getScrollElement = (): any => gridScrollEl
 
-export { renderOrderLeafColumns, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, windowSource, noteScrollEnd, scrollEndHeld, holdScrollEnd, scheduleRemeasure, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement }
+export { renderOrderLeafColumns, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, windowSource, noteScrollEnd, scrollEndHeld, syncScrollEndAnchoring, holdScrollEnd, scheduleRemeasure, watchRowCommits, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement }

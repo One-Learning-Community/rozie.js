@@ -603,11 +603,11 @@ const EARLY_SCROLL_MOMENTS: readonly EarlyScrollMoment[] = ['scrollable', '+1', 
  *  after that frame, before the next scroll event. */
 type ScrollUpMoment = 'commit' | 'frame' | 'task';
 const SCROLL_UP_MOMENTS: readonly ScrollUpMoment[] = ['commit', 'frame', 'task'];
-type ScrollUpResult = { done: boolean; from: number; top: number; minDist: number; endDist: number };
+type ScrollUpResult = { done: boolean; from: number; fromDist: number; top: number; minDist: number; endDist: number };
 
-async function installEarlyScroll(page: Page, moment: EarlyScrollMoment | 'never', thenUp: ScrollUpMoment | null = null): Promise<void> {
-  await page.addInitScript(({ when, thenUp }) => {
-    const w = window as unknown as { __earlyScroll: { fired: boolean; top: number; max: number; log: string[]; up: { done: boolean; from: number; top: number; minDist: number; endDist: number } | null } };
+async function installEarlyScroll(page: Page, moment: EarlyScrollMoment | 'never', thenUp: ScrollUpMoment | null = null, shortBy = 0): Promise<void> {
+  await page.addInitScript(({ when, thenUp, shortBy }) => {
+    const w = window as unknown as { __earlyScroll: { fired: boolean; top: number; max: number; log: string[]; up: { done: boolean; from: number; fromDist: number; top: number; minDist: number; endDist: number } | null } };
     w.__earlyScroll = { fired: false, top: -1, max: -1, log: [], up: null };
     if (when === 'never') return;
     const walkFind = (root: Document | Element | ShadowRoot, inner: string): Element | null => {
@@ -628,7 +628,7 @@ async function installEarlyScroll(page: Page, moment: EarlyScrollMoment | 'never
       const sc = anchor ? (walkFind(anchor, '.rdt-scroll') as HTMLElement | null) : null;
       if (!sc || w.__earlyScroll.fired) return;
       w.__earlyScroll.fired = true;
-      sc.scrollTop = sc.scrollHeight;
+      sc.scrollTop = shortBy ? sc.scrollHeight - sc.clientHeight - shortBy : sc.scrollHeight;
       w.__earlyScroll.top = sc.scrollTop;
       w.__earlyScroll.max = sc.scrollHeight - sc.clientHeight;
     };
@@ -653,7 +653,7 @@ async function installEarlyScroll(page: Page, moment: EarlyScrollMoment | 'never
     // and the one it ends on.
     let upArmed = false;
     const scrollUp = (sc: HTMLElement): void => {
-      const up = { done: false, from: sc.scrollTop, top: -1, minDist: Infinity, endDist: -1 };
+      const up = { done: false, from: sc.scrollTop, fromDist: sc.scrollHeight - sc.scrollTop - sc.clientHeight, top: -1, minDist: Infinity, endDist: -1 };
       w.__earlyScroll.up = up;
       sc.scrollTop = sc.scrollTop - 300;
       up.top = sc.scrollTop;
@@ -705,7 +705,7 @@ async function installEarlyScroll(page: Page, moment: EarlyScrollMoment | 'never
       return sr;
     };
     mo.observe(document, opts);
-  }, { when: moment, thenUp });
+  }, { when: moment, thenUp, shortBy });
 }
 
 /** Watch `.rdt-scroll` for `frames` animation frames; report the extremes seen. */
@@ -801,6 +801,52 @@ for (const target of TARGETS) {
     });
   }
 
+  // Where a scroll up made as the end rows first measure ENDS: about as far from the end as it
+  // scrolled, added to the distance it started from (the rows below the view are measured by
+  // then: they were the end window). Two things moved it further:
+  //   - the grid's active row, kept rendered above the window, was the browser's scroll anchor:
+  //     each commit of the window moving up inserted rows below it, which pushed the view up by
+  //     their height, and the window followed (React: 670–9,120px from the end, i.e. up to the
+  //     top; Angular, 'task': 1,378);
+  //   - the estimate re-feed's correction for the rows above the view was clamped to the
+  //     maximum of the moment, before the taller spacer was committed (React, Linux: 1,202).
+  for (const upAt of SCROLL_UP_MOMENTS) {
+    runnerFor(target)(`data-table-auto-measure [${target}]: D-19 seed window (${upAt}) — a scroll up made as the end rows first measure ends as far from the end as it scrolled`, async ({ page }) => {
+      await installEarlyScroll(page, 'scrollable', upAt);
+      await gotoDemo(page, target);
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __earlyScroll: { up: ScrollUpResult | null } }).__earlyScroll.up?.done === true), { timeout: 10_000 }).toBe(true);
+      const up = await page.evaluate(() => (window as unknown as { __earlyScroll: { up: ScrollUpResult } }).__earlyScroll.up);
+      expect(up.from - up.top, JSON.stringify(up)).toBeGreaterThan(200);
+      // From where it was (the end, or the few px short of it the end rows' growth left it).
+      expect(Math.abs(up.endDist - (up.fromDist + up.from - up.top)), JSON.stringify(up)).toBeLessThanOrEqual(50);
+    });
+  }
+
+  // A scroll that stops 60px short of the end while the rows there are still estimates: it was
+  // never at the end, so the table must not hold it there. The rows above the view measure, and
+  // virtual-core's correction for them can land the view exactly on the maximum (the rows below
+  // it were over-estimated): that is geometry, not the user scrolling to the end, and must not
+  // latch the hold that would carry the view down as the content grows. The hold is visible as
+  // the `overflow-anchor: none` the table sets inline on its scroll container while it lasts.
+  runnerFor(target)(`data-table-auto-measure [${target}]: D-19 seed window — a scroll that stops 60px short of the end is not held at the end`, async ({ page }) => {
+    await installEarlyScroll(page, 'scrollable', null, 60);
+    await gotoDemo(page, target);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __earlyScroll: { fired: boolean } }).__earlyScroll.fired)).toBe(true);
+    const early = await page.evaluate(() => (window as unknown as { __earlyScroll: { top: number; max: number } }).__earlyScroll);
+    expect(early.max - early.top, JSON.stringify(early)).toBe(60);
+    // The rows there render, measure, and the estimate is re-fed, within these frames.
+    const held = await page.evaluate(async () => {
+      const sc = (window as unknown as { __findWithinGridTableBoth: (s: string) => Element | null }).__findWithinGridTableBoth('.rdt-scroll') as HTMLElement;
+      const frames: Array<{ dist: number; anchor: string }> = [];
+      for (let i = 0; i < 45; i++) {
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(() => r(null), 0)));
+        frames.push({ dist: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight), anchor: sc.style.getPropertyValue('overflow-anchor') });
+      }
+      return frames;
+    });
+    expect(held.filter((f) => f.anchor === 'none'), JSON.stringify({ early, held: held.slice(0, 12) })).toEqual([]);
+  });
+
   runnerFor(target)(`data-table-auto-measure [${target}]: D-19 control — a table nobody scrolled does not open at the bottom`, async ({ page }) => {
     await installEarlyScroll(page, 'never');
     await gotoDemo(page, target);
@@ -868,6 +914,41 @@ for (const target of TARGETS) {
     // Past virtual-core's 150ms scrolling-ended tick, which runs a sweep.
     const seen = await watchBoth(page, 40);
     expect(seen.minDist, JSON.stringify(seen)).toBeGreaterThanOrEqual(25);
+  });
+
+  // The hold ends when the row count changes (appended rows are not followed). The
+  // `overflow-anchor: none` the table sets inline while it holds the end goes with it, in the
+  // same commit — not at whatever later scroll or sweep happens to look again.
+  runnerFor(target)(`data-table-auto-measure [${target}]: D-19 control — adding rows ends the hold and its overflow-anchor at once`, async ({ page }) => {
+    await gotoDemo(page, target);
+    await waitBothScrollable(page);
+    await scrollBothToMax(page);
+    await expect.poll(() => distanceFromBottom(page), { timeout: 5_000 }).toBeLessThanOrEqual(1);
+    await expect.poll(async () => (await autoMeasureStats(page))?.lastRenderedIndex ?? -1, { timeout: 5_000 }).toBe(ROW_COUNT - 1);
+    await watchBoth(page, 20);
+    const anchorNow = (): Promise<string> => page.evaluate(() => ((window as unknown as { __findWithinGridTableBoth: (s: string) => Element | null }).__findWithinGridTableBoth('.rdt-scroll') as HTMLElement).style.getPropertyValue('overflow-anchor'));
+    expect(await anchorNow()).toBe('none');
+    // Watch every animation frame, and every mutation of the table, from the click on: the
+    // inline value seen once the new row count is in the DOM.
+    await page.evaluate(() => {
+      const find = (window as unknown as { __findWithinGridTableBoth: (s: string) => Element | null }).__findWithinGridTableBoth;
+      const sc = find('.rdt-scroll') as HTMLElement;
+      const table = sc.querySelector('table') as HTMLElement;
+      const seen: string[] = [];
+      const before = table.getAttribute('aria-rowcount');
+      const look = (): void => {
+        if (table.getAttribute('aria-rowcount') !== before) seen.push(sc.style.getPropertyValue('overflow-anchor') || 'auto');
+      };
+      new MutationObserver(look).observe(sc, { attributes: true, subtree: true, childList: true });
+      let n = 0;
+      const tick = (): void => { look(); if (++n < 30) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+      (window as unknown as { __anchorSeen: string[] }).__anchorSeen = seen;
+    });
+    await page.getByTestId('add-rows').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __anchorSeen: string[] }).__anchorSeen.length)).toBeGreaterThan(3);
+    const seen = await page.evaluate(() => (window as unknown as { __anchorSeen: string[] }).__anchorSeen);
+    expect(seen.filter((v) => v === 'none'), JSON.stringify(seen.slice(0, 10))).toEqual([]);
   });
 
   // Mount (C): five short rows in a 300px box — nothing to scroll, so no end to be at.
