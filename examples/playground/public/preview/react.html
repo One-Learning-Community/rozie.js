@@ -19,10 +19,13 @@
           "flatpickr": "https://esm.sh/flatpickr@4.6.13",
           "leaflet": "https://esm.sh/leaflet@1.9.4",
           "chart.js": "https://esm.sh/chart.js@4.5.1",
-          "@fullcalendar/core": "https://esm.sh/@fullcalendar/core@6.1.21",
-          "@fullcalendar/daygrid": "https://esm.sh/@fullcalendar/daygrid@6.1.21",
-          "@fullcalendar/timegrid": "https://esm.sh/@fullcalendar/timegrid@6.1.21",
-          "@fullcalendar/interaction": "https://esm.sh/@fullcalendar/interaction@6.1.21",
+          "fullcalendar": "https://esm.sh/fullcalendar@7.1.5",
+          "fullcalendar/daygrid": "https://esm.sh/fullcalendar@7.1.5/daygrid",
+          "fullcalendar/timegrid": "https://esm.sh/fullcalendar@7.1.5/timegrid",
+          "fullcalendar/interaction": "https://esm.sh/fullcalendar@7.1.5/interaction",
+          "fullcalendar/list": "https://esm.sh/fullcalendar@7.1.5/list",
+          "fullcalendar/themes/classic": "https://esm.sh/fullcalendar@7.1.5/themes/classic",
+          "temporal-polyfill": "https://esm.sh/temporal-polyfill@1.0.9",
           "@tiptap/core": "https://esm.sh/@tiptap/core@3.27.1",
           "@tiptap/starter-kit": "https://esm.sh/@tiptap/starter-kit@3.27.1",
           "@uppy/core": "https://esm.sh/@uppy/core@5.2.0",
@@ -44,6 +47,17 @@
         }
       }
     </script>
+    <!--
+      FullCalendar 7 injects no CSS; the wrapper imports these three sheets.
+      Linked statically (render-blocking, CORS-readable via crossorigin) so
+      they are loaded before any preview renders: the Lit wrapper's
+      adopt-document-styles copies only readable, already-loaded document
+      sheets into its shadow root. injectEngineCss skips an href already
+      linked here, so the wrapper's own CSS imports add no duplicates.
+    -->
+    <link rel="stylesheet" crossorigin="anonymous" href="https://esm.sh/fullcalendar@7.1.5/skeleton.css" />
+    <link rel="stylesheet" crossorigin="anonymous" href="https://esm.sh/fullcalendar@7.1.5/themes/classic/theme.css" />
+    <link rel="stylesheet" crossorigin="anonymous" href="https://esm.sh/fullcalendar@7.1.5/themes/classic/palette.css" />
     <style>
       html, body { margin: 0; height: 100%; font-family: system-ui; }
       #app { min-height: 100%; padding: 12px; }

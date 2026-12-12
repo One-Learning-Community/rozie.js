@@ -145,6 +145,8 @@ export function injectEngineCss(specifiers) {
     const href = imports[matchedKey] + spec.slice(matchedKey.length);
     if (injectedCssHrefs.has(href)) continue;
     injectedCssHrefs.add(href);
+    // Already linked statically by the harness page (FullCalendar's sheets).
+    if ([...document.querySelectorAll('link[rel="stylesheet"]')].some((l) => l.href === href)) continue;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
