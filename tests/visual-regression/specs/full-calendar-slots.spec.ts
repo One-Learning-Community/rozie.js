@@ -263,3 +263,100 @@ for (const target of TARGETS) {
     );
   });
 }
+
+// ---- LIVE-PORTAL LEAK: fills must be disposed when their cells go away ----
+// FullCalendarAllSlotsDemo renders a hidden PortalLifeProbe in every slot fill.
+// The probe counts live instances in globalThis.__rozieLivePortals[name]; the
+// DOM count is the probe nodes still attached. A portal whose DOM was removed
+// without unmounting its component leaves live > dom.
+const SLOT_NAMES = [
+  'event',
+  'dayCell',
+  'dayHeader',
+  'slotLabel',
+  'weekNumber',
+  'nowIndicatorContent',
+  'moreLink',
+  'allDayContent',
+  'slotLaneContent',
+  'noEventsContent',
+] as const;
+
+async function liveMatchesDom(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<{ live: number; dom: number }> {
+  const live = await page.evaluate(
+    (n) =>
+      ((globalThis as unknown as { __rozieLivePortals?: Record<string, number> })
+        .__rozieLivePortals?.[n] ?? 0),
+    name,
+  );
+  // Playwright CSS locators pierce open shadow roots (Lit).
+  const dom = await page.locator(`[data-portal-probe="${name}"]`).count();
+  return { live, dom };
+}
+
+for (const target of TARGETS) {
+  const built = existsSync(
+    resolve(__dirname, `../dist/${target}/host/entry.${target}.html`),
+  );
+  const runner = !built ? test.fixme : test;
+  runner(`full-calendar-slots [${target}]: portals are disposed when cells go away`, async ({
+    page,
+  }) => {
+    await page.goto(`/?example=FullCalendarAllSlots&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.locator('.fc')).toBeVisible({ timeout: 10_000 });
+    await expect(mount.getByTestId('slot-event')).not.toHaveCount(0, {
+      timeout: 10_000,
+    });
+    // Let the initial render settle.
+    await page.waitForTimeout(500);
+
+    // after mount
+    let r = await liveMatchesDom(page, 'event');
+    expect(r.live, `mount: live.event=${r.live} dom.event=${r.dom}`).toBeGreaterThan(0);
+    expect(r.live, `mount: live.event vs dom.event`).toBe(r.dom);
+
+    // after 3x next
+    for (let i = 0; i < 3; i++) {
+      await mount.locator('.fc-next-button').click();
+      await page.waitForTimeout(250);
+    }
+    await page.waitForTimeout(500);
+    r = await liveMatchesDom(page, 'event');
+    expect(r.live, `next x3: live.event=${r.live} dom.event=${r.dom}`).toBe(r.dom);
+    let d = await liveMatchesDom(page, 'dayCell');
+    expect(d.live, `next x3: live.dayCell=${d.live} dom.dayCell=${d.dom}`).toBe(d.dom);
+
+    // after view-week (dayCell hooks also run on timeGrid day lanes in v6, so
+    // compare against the DOM rather than expecting zero)
+    await mount.getByTestId('view-week').click();
+    await expect(mount.getByTestId('state-view')).toHaveText('timeGridWeek', {
+      timeout: 10_000,
+    });
+    await page.waitForTimeout(500);
+    r = await liveMatchesDom(page, 'event');
+    expect(r.live, `view-week: live.event=${r.live} dom.event=${r.dom}`).toBe(r.dom);
+    d = await liveMatchesDom(page, 'dayCell');
+    expect(d.live, `view-week: live.dayCell=${d.live} dom.dayCell=${d.dom}`).toBe(d.dom);
+
+    // after bump-events (new event objects, new titles)
+    await mount.getByTestId('bump-events').click();
+    await page.waitForTimeout(500);
+    r = await liveMatchesDom(page, 'event');
+    expect(r.live, `bump-events: live.event=${r.live} dom.event=${r.dom}`).toBe(r.dom);
+
+    // after teardown
+    await mount.getByTestId('teardown').click();
+    await expect(mount.getByTestId('torn-down')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+    const leaked: string[] = [];
+    for (const name of SLOT_NAMES) {
+      const t = await liveMatchesDom(page, name);
+      if (t.live !== 0) leaked.push(`${name}=${t.live}`);
+    }
+    expect(leaked, `teardown: live portals left: ${leaked.join(', ')}`).toEqual([]);
+  });
+}

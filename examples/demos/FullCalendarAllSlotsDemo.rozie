@@ -50,6 +50,7 @@
 <components>
 {
   FullCalendar: '../../packages/ui/fullcalendar/src/FullCalendar.rozie',
+  PortalLifeProbe: './PortalLifeProbe.rozie',
 }
 </components>
 
@@ -128,6 +129,11 @@ const showEmptyList = () => { $data.events = []; $data.view = 'listWeek' }
 
 // Teardown control — flips the r-if gate so the spec can assert every slot
 // marker DISPOSES (the portal dispose path fires across all 6 targets).
+// Replaces the events array with new objects whose titles all change, so the
+// engine re-renders every event cell (the live-portal spec asserts the old
+// event fills are disposed).
+const bumpEvents = () => { $data.events = $data.events.map((e) => ({ ...e, title: e.title + '+' })) }
+
 const teardown = () => { $data.calendarMounted = false }
 const remount  = () => { $data.calendarMounted = true }
 </script>
@@ -150,6 +156,7 @@ const remount  = () => { $data.calendarMounted = true }
     <span class="row-label">Mount</span>
     <button type="button" data-testid="teardown" @click="teardown">Tear down</button>
     <button type="button" data-testid="remount"  @click="remount">Re-mount</button>
+    <button type="button" data-testid="bump-events" @click="bumpEvents">Bump events</button>
   </div>
 
   <div class="calendar-wrap">
@@ -169,45 +176,45 @@ const remount  = () => { $data.calendarMounted = true }
     >
       <!-- event slot -->
       <template #event="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-event">{{ arg.event.title }}</span>
+        <span class="fc-slot-marker" data-testid="slot-event">{{ arg.event.title }}</span><PortalLifeProbe :name="'event'" />
       </template>
       <!-- dayCell slot -->
       <template #dayCell="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-dayCell">{{ arg.dayNumberText }}</span>
+        <span class="fc-slot-marker" data-testid="slot-dayCell">{{ arg.dayNumberText }}</span><PortalLifeProbe :name="'dayCell'" />
       </template>
       <!-- dayHeader slot -->
       <template #dayHeader="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-dayHeader">{{ arg.text }}</span>
+        <span class="fc-slot-marker" data-testid="slot-dayHeader">{{ arg.text }}</span><PortalLifeProbe :name="'dayHeader'" />
       </template>
       <!-- slotLabel slot (timeGridWeek) -->
       <template #slotLabel="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-slotLabel">{{ arg.text }}</span>
+        <span class="fc-slot-marker" data-testid="slot-slotLabel">{{ arg.text }}</span><PortalLifeProbe :name="'slotLabel'" />
       </template>
       <!-- weekNumber slot (weekNumbers: true) -->
       <template #weekNumber="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-weekNumber">W{{ arg.num }}</span>
+        <span class="fc-slot-marker" data-testid="slot-weekNumber">W{{ arg.num }}</span><PortalLifeProbe :name="'weekNumber'" />
       </template>
       <!-- nowIndicatorContent slot (timeGridWeek) -->
       <template #nowIndicatorContent="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-nowIndicatorContent">now</span>
+        <span class="fc-slot-marker" data-testid="slot-nowIndicatorContent">now</span><PortalLifeProbe :name="'nowIndicatorContent'" />
       </template>
       <!-- moreLink slot (dayMaxEvents overflow) -->
       <template #moreLink="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-moreLink">+{{ arg.num }}</span>
+        <span class="fc-slot-marker" data-testid="slot-moreLink">+{{ arg.num }}</span><PortalLifeProbe :name="'moreLink'" />
       </template>
       <!-- allDayContent slot (timeGridWeek all-day axis) -->
       <template #allDayContent="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-allDayContent">{{ arg.text }}</span>
+        <span class="fc-slot-marker" data-testid="slot-allDayContent">{{ arg.text }}</span><PortalLifeProbe :name="'allDayContent'" />
       </template>
       <!-- slotLaneContent slot (timeGridWeek time-slot lane) -->
       <template #slotLaneContent="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-slotLaneContent">lane</span>
+        <span class="fc-slot-marker" data-testid="slot-slotLaneContent">lane</span><PortalLifeProbe :name="'slotLaneContent'" />
       </template>
       <!-- noEventsContent slot (listWeek view + zero events) — surfaces ONLY
            because the consumer-supplied @fullcalendar/list plugin merged into
            the wrapper's baked-in defaults via :options.plugins -->
       <template #noEventsContent="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-noEventsContent">nothing scheduled</span>
+        <span class="fc-slot-marker" data-testid="slot-noEventsContent">nothing scheduled</span><PortalLifeProbe :name="'noEventsContent'" />
       </template>
     </FullCalendar>
     <p r-else class="torn-down" data-testid="torn-down">Calendar torn down.</p>

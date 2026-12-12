@@ -1,0 +1,46 @@
+<!--
+  PortalLifeProbe.rozie — invisible live-instance counter for portal-slot fills.
+
+  Rendered inside each FullCalendar portal-slot fill of FullCalendarAllSlotsDemo.
+  Every mounted instance bumps globalThis.__rozieLivePortals[name] and every
+  unmounted one decrements it, so full-calendar-slots.spec.ts can compare the
+  count of LIVE fill instances against the probe nodes still in the DOM. A fill
+  whose DOM was removed but whose component was never unmounted shows up as
+  live > dom. The probe is `hidden`, so it never moves a pixel baseline.
+-->
+
+<rozie name="PortalLifeProbe">
+
+<props>
+{
+  name: { type: String, default: '' },
+}
+</props>
+
+<script>
+const reg = () => {
+  globalThis.__rozieLivePortals ??= {}
+  return globalThis.__rozieLivePortals
+}
+
+// Capture the name at mount so the decrement hits the same bucket.
+let mountedName = ''
+
+$onMount(() => {
+  mountedName = $props.name
+  const r = reg()
+  r[mountedName] = (r[mountedName] ?? 0) + 1
+  return undefined
+})
+
+$onUnmount(() => {
+  const r = reg()
+  r[mountedName] = (r[mountedName] ?? 0) - 1
+})
+</script>
+
+<template>
+<i hidden :data-portal-probe="$props.name"></i>
+</template>
+
+</rozie>
