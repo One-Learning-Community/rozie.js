@@ -4028,9 +4028,12 @@ private __rozieCtxProvider_data_table_columns = new ContextProvider(this, { cont
     // view back at the bottom.
     const movedUp = top < this.scrollEndPinnedTop;
     const pinned = atEnd || this.scrollEndPinned && !movedUp && count === this.scrollEndPinnedCount;
-    // Let go: virtual-core still holds the offset from before this move until the next scroll
-    // event; see the host's scrollToFn (DataTable.rozie) for what that offset must not do.
-    this.scrollEndReleasedFrom = this.scrollEndPinned && !pinned ? this.virtualizer.scrollOffset : null;
+    // Let go. When this is judged before the scroll event for the move has reached virtual-core
+    // (a correction issued in the same frame), its cached offset is still the one from before
+    // the move; see the host's scrollToFn (DataTable.rozie) for what that offset must not do.
+    // Judged from the scroll event itself the cached offset is already the new position, and
+    // there is nothing stale to guard against: corrections must keep applying.
+    this.scrollEndReleasedFrom = this.scrollEndPinned && !pinned && this.virtualizer.scrollOffset !== top ? this.virtualizer.scrollOffset : null;
     this.scrollEndPinned = pinned;
     this.scrollEndPinnedTop = top;
     this.scrollEndPinnedCount = count;
