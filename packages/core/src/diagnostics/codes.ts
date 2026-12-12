@@ -225,7 +225,7 @@ export const RozieErrorCode = {
   ASYNC_ONMOUNT_RETURN: 'ROZ105', // warning — D-19 edge case: $onMount(async () => …) Promise return cannot be cleanup
   COMPUTED_MAGIC_ACCESS: 'ROZ106', // error — $props['foo'] / $portals[name] — magic accessors require static keys
   CONDITIONAL_CLEANUP_RETURN: 'ROZ107', // warning — $onMount(() => { return condition ? cleanA : cleanB }) — conditional cleanup shape
-  NON_FUNCTION_CLEANUP_RETURN: 'ROZ108', // warning — $onMount(() => { return nonFnValue }) — return value is not a function
+  NON_FUNCTION_CLEANUP_RETURN: 'ROZ108', // warning — $onMount(() => { return null / 42 / 'x' }) — the return value is statically not a function, so there is no cleanup (`return undefined` is the silent way to say so; a value that may be a function, like `return off`, is registered only when it is one)
   WATCH_INVALID_ARGS: 'ROZ109', // warning — $watch requires (getterFn, callbackFn); skipping malformed call. Plan quick-260515-u2b.
   UNKNOWN_MODIFIER: 'ROZ110', // error — .escspe (typo) — name not registered in ModifierRegistry
   MODIFIER_ARITY_MISMATCH: 'ROZ111', // error — .debounce() (missing required ms arg)

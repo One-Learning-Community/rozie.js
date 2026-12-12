@@ -80,6 +80,10 @@ export {
 // target adopts, and the top-level null-admission check.
 // @experimental — shape may change before v1.0
 export { renderPropStaticType, tsTypeAdmitsNull } from './codegen/renderPropStaticType.js';
+// Task 2b E2 — what a `$onMount` callback's trailing `return x` means for
+// teardown ('none' | 'function' | 'maybe'), shared by every target.
+// @experimental — shape may change before v1.0
+export { classifyCleanupReturn, type CleanupReturnKind } from './ir/cleanupReturn.js';
 // Typed public surface P1 (spec §4.2) — shared type seams consumed by every
 // target: the `<types>` prelude printer, and the `$expose` signature builders
 // (Svelte overload / Lit method overload / Angular + Svelte annotation).

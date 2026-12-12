@@ -61,7 +61,7 @@ export default function Modal(_props: ModalProps): JSX.Element {
   })(v)), { defer: true }));
   onMount(() => {
     const _cleanup = (lockScroll)() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(unlockScroll);
   });
   onMount(() => {

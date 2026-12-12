@@ -1,0 +1,70 @@
+/**
+ * Task 2b E2 — a non-function value returned from `$onMount` is not a cleanup.
+ *
+ * `return undefined` (and `return null`, a literal) used to be lowered as a
+ * cleanup, so teardown called `undefined()`; a returned value that may not be a
+ * function (`return off`) was registered unguarded. Now a statically
+ * non-function return emits no cleanup path, a maybe-function return is
+ * registered only when `typeof r === 'function'`, and `return () => {…}` is
+ * unchanged.
+ */
+import { createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
+import { describe, expect, it } from 'vitest';
+import { emitSvelte } from '../emitSvelte.js';
+
+function emit(script: string, props = ''): string {
+  const source = `<rozie name="Probe">\n${props}<script>\n${script}\n</script>\n<template><div /></template>\n</rozie>`;
+  const { ast } = parse(source, { filename: 'Probe.rozie' });
+  const registry = createDefaultRegistry();
+  const { ir } = lowerToIR(ast!, { modifierRegistry: registry });
+  return emitSvelte(ir!, { filename: 'Probe.rozie', source, modifierRegistry: registry }).code;
+}
+
+const count = (code: string, needle: string): number => code.split(needle).length - 1;
+
+// The PortalLifeProbe shape: `return undefined` followed by an `$onUnmount`.
+const RETURN_UNDEFINED = `let count = 0
+$onMount(() => {
+  count = count + 1
+  return undefined
+})
+$onUnmount(() => {
+  count = count - 1
+})`;
+
+// A bare `return;` in a branch, then a real cleanup over a setup local.
+const EARLY_RETURN_PROPS = '<props>\n{ on: { type: Boolean, default: false } }\n</props>\n';
+const EARLY_RETURN = `$onMount(() => {
+  if (!$props.on) return;
+  const timer = setInterval(() => {}, 1000)
+  return () => clearInterval(timer)
+})`;
+
+// The legitimate `return () => {…}` next to a maybe-function `return off`.
+const FN_AND_MAYBE = `$onMount(() => {
+  const timer = setInterval(() => {}, 1000)
+  return () => clearInterval(timer)
+})
+$onMount(() => {
+  const off = subscribe()
+  return off
+})`;
+
+describe('svelte — $onMount non-function return (Task 2b E2)', () => {
+  // Svelte 5's `onMount` registers the callback's return value only when it is a
+  // function, so the hooks pass through as authored.
+  it('`return undefined` stays inside onMount, and the $onUnmount runs once', () => {
+    const code = emit(RETURN_UNDEFINED);
+    expect(code).toMatch(/onMount\(\(\) => \{[^}]*return undefined;\s*\}\);/);
+    expect(count(code, '- 1')).toBe(1);
+  });
+
+  it('a bare `return;` in a branch and `return () => {…}` pass through', () => {
+    const code = emit(EARLY_RETURN, EARLY_RETURN_PROPS);
+    expect(code).toContain('return;');
+    expect(code).toContain('return () => clearInterval(timer);');
+    const code2 = emit(FN_AND_MAYBE);
+    expect(code2).toContain('return () => clearInterval(timer);');
+    expect(code2).toContain('return off;');
+  });
+});

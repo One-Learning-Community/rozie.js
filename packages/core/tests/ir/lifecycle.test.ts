@@ -201,3 +201,43 @@ $onMount(() => {
     expect(roz108[0]!.severity).toBe('warning');
   });
 });
+
+// Task 2b E2 — a non-function return from $onMount is not a cleanup.
+describe('LifecycleHook IR — non-function returns (E2)', () => {
+  function lowerSrc(script: string) {
+    const src = `<rozie name="E2">\n<script>\n${script}\n</script>\n<template><div /></template>\n</rozie>`;
+    const result = parse(src, { filename: 'E2.rozie' });
+    return lowerToIR(result.ast!, { modifierRegistry: createDefaultRegistry() });
+  }
+  const lastIsReturn = (setup: t.Node): boolean =>
+    t.isBlockStatement(setup) && setup.body.length > 0 && t.isReturnStatement(setup.body.at(-1));
+
+  it.each([
+    ['return undefined', false],
+    ['return void 0', false],
+    ['return null', true],
+    ['return 42', true],
+  ])('`%s` → no cleanup, the return is dropped (ROZ108: %s)', (ret, warns) => {
+    const { ir, diagnostics } = lowerSrc(`$onMount(() => {\n  console.log('x')\n  ${ret}\n})`);
+    const hook = ir!.lifecycle[0]!;
+    expect(hook.cleanup).toBeUndefined();
+    expect(lastIsReturn(hook.setup)).toBe(false);
+    expect(diagnostics.some((d) => d.code === 'ROZ108')).toBe(warns);
+  });
+
+  it('`return undefined` followed by $onUnmount keeps them as two hooks', () => {
+    const { ir } = lowerSrc(
+      `$onMount(() => {\n  console.log('a')\n  return undefined\n})\n$onUnmount(() => {\n  console.log('b')\n})`,
+    );
+    expect(ir!.lifecycle.map((h) => [h.phase, h.cleanup === undefined])).toEqual([
+      ['mount', true],
+      ['unmount', true],
+    ]);
+  });
+
+  it('a call result is a (maybe-function) cleanup, with no ROZ108', () => {
+    const { ir, diagnostics } = lowerSrc(`$onMount(() => {\n  return subscribe()\n})`);
+    expect(t.isCallExpression(ir!.lifecycle[0]!.cleanup)).toBe(true);
+    expect(diagnostics.some((d) => d.code === 'ROZ108')).toBe(false);
+  });
+});

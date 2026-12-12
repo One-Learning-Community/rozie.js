@@ -51,7 +51,8 @@ import type {
   PropDecl,
   PropTypeAnnotation,
 } from '@rozie/core';
-import { buildPropJsdoc, hasPropJsdoc, printTSType, renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
+import { buildPropJsdoc, classifyCleanupReturn, hasPropJsdoc, printTSType, renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
+import type { CleanupReturnKind } from '@rozie/core';
 import { buildVueModuleScript } from './moduleScript.js';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
@@ -1279,9 +1280,20 @@ function emitLifecycleHooks(
       let async = false;
       if (arg.async) async = true;
 
+      let cleanupKind: CleanupReturnKind = 'none';
       if (t.isBlockStatement(fnBody) && !async) {
         const lastStmt = fnBody.body[fnBody.body.length - 1];
         if (lastStmt && t.isReturnStatement(lastStmt) && lastStmt.argument) {
+          // Task 2b E2 — a statically non-function return (`return undefined`,
+          // `return null`, a literal) is no cleanup: drop the dead return and
+          // emit a plain onMounted. `_cleanup_N = 42` + `_cleanup_N?.()` threw
+          // at unmount.
+          cleanupKind = classifyCleanupReturn(lastStmt.argument);
+          if (cleanupKind === 'none') {
+            const stripped = t.blockStatement(fnBody.body.slice(0, -1));
+            lines.push(`onMounted(${genCode(t.arrowFunctionExpression(arg.params, stripped, false))});`);
+            continue;
+          }
           cleanupExpr = lastStmt.argument;
           // Strip the return statement from the setup body for emission.
           setupBody = t.blockStatement(fnBody.body.slice(0, -1));
@@ -1314,9 +1326,18 @@ function emitLifecycleHooks(
         );
         const newBlock = t.blockStatement([...setupBlock.body, assign]);
 
-        lines.push(`let _cleanup_${N}: (() => void) | undefined;`);
         lines.push(`onMounted(() => ${genCode(newBlock)});`);
-        lines.push(`onBeforeUnmount(() => { _cleanup_${N}?.(); });`);
+        if (cleanupKind === 'maybe') {
+          // Task 2b E2 — `return off` / `return subscribe()` may not be a
+          // function: call it at unmount only when it is one.
+          lines.splice(lines.length - 1, 0, `let _cleanup_${N}: unknown;`);
+          lines.push(
+            `onBeforeUnmount(() => { if (typeof _cleanup_${N} === 'function') _cleanup_${N}(); });`,
+          );
+        } else {
+          lines.splice(lines.length - 1, 0, `let _cleanup_${N}: (() => void) | undefined;`);
+          lines.push(`onBeforeUnmount(() => { _cleanup_${N}?.(); });`);
+        }
         continue;
       }
 

@@ -13,6 +13,7 @@
  * do with them.
  */
 import * as t from '@babel/types';
+import { classifyCleanupReturn, isExplicitNoCleanup } from '../ir/cleanupReturn.js';
 
 /**
  * Detect access pattern $props.foo / $data.foo / $refs.foo / $slots.foo /
@@ -117,29 +118,31 @@ export function extractCleanupReturn(
     return { setup: callback.body, cleanup: null, isAsync: false, warnings };
   }
 
-  // ReturnStatement with argument — must be a function or identifier resolving to one
+  // ReturnStatement with argument. classifyCleanupReturn decides what it means
+  // for teardown (Task 2b E2):
+  //   'none'     — statically not a function (`undefined`, `null`, a literal):
+  //                no cleanup, and the dead `return` is dropped from setup.
+  //   'function' — a function literal: the cleanup.
+  //   'maybe'    — anything else (`off`, `subscribe()`, `ok ? a : b`): the
+  //                cleanup, which every emitter registers only when
+  //                `typeof r === 'function'`.
   const arg = last.argument;
-  if (t.isFunctionExpression(arg) || t.isArrowFunctionExpression(arg)) {
-    const setupBody = t.blockStatement(body.slice(0, -1), callback.body.directives);
-    return { setup: setupBody, cleanup: arg, isAsync: false, warnings };
-  }
-  if (t.isIdentifier(arg)) {
-    const setupBody = t.blockStatement(body.slice(0, -1), callback.body.directives);
-    return { setup: setupBody, cleanup: arg, isAsync: false, warnings };
+  const setupBody = t.blockStatement(body.slice(0, -1), callback.body.directives);
+  const kind = classifyCleanupReturn(arg);
+  if (kind === 'none') {
+    if (!isExplicitNoCleanup(arg)) {
+      warnings.push({
+        message: '$onMount return value is not a function; ignoring as cleanup',
+        loc: arg.loc ?? null,
+      });
+    }
+    return { setup: setupBody, cleanup: null, isAsync: false, warnings };
   }
   if (t.isConditionalExpression(arg)) {
     warnings.push({
       message: 'conditional cleanup return — both branches must be cleanup functions',
       loc: arg.loc ?? null,
     });
-    const setupBody = t.blockStatement(body.slice(0, -1), callback.body.directives);
-    return { setup: setupBody, cleanup: arg, isAsync: false, warnings };
   }
-
-  // ReturnStatement returning a non-function — undefined cleanup; warn.
-  warnings.push({
-    message: '$onMount return value is not a function; ignoring as cleanup',
-    loc: arg.loc ?? null,
-  });
-  return { setup: callback.body, cleanup: null, isAsync: false, warnings };
+  return { setup: setupBody, cleanup: arg, isAsync: false, warnings };
 }

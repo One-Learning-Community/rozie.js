@@ -78,6 +78,7 @@ import type {
 } from '@rozie/core';
 import {
   buildPropJsdoc,
+  classifyCleanupReturn,
   exposeSignatureAnnotation,
   renderPropStaticType,
   renderTypesBlock,
@@ -546,6 +547,11 @@ interface LifecycleClonedBody {
    * registered as the cleanup.
    */
   registerReturned?: boolean;
+  /**
+   * Task 2b E2 — the cleanup is the setup's own trailing `return x` and `x` is not a function
+   * literal (`return off`, `return subscribe()`): register it only when it is a function.
+   */
+  cleanupMaybeNonFunction?: boolean;
 }
 
 /**
@@ -593,6 +599,7 @@ function pairClonedLifecycle(
       consumed.add(entry.idx);
       let setupCloned = entry.arg as t.Expression | t.BlockStatement;
       let cleanupCloned: t.Expression | null = null;
+      let cleanupMaybeNonFunction = false;
 
       // quick 261207-aqa — a mount hook whose callback RETURNS a cleanup (inline-return) already
       // owns its cleanup: the inline-return peel below extracts it. `lh.cleanup` is set for that
@@ -654,8 +661,19 @@ function pairClonedLifecycle(
             perHook.push({ setupCloned, cleanupCloned: null, phase: lh.phase, registerReturned: true });
             break;
           }
-          if (lastStmt && t.isReturnStatement(lastStmt) && lastStmt.argument) {
+          // Task 2b E2 — a statically non-function return (`return undefined`, `return null`, a
+          // literal) is no cleanup: drop it. `onDestroy(undefined)` threw at destroy.
+          const returnKind =
+            lastStmt && t.isReturnStatement(lastStmt) ? classifyCleanupReturn(lastStmt.argument) : 'none';
+          if (lastStmt && t.isReturnStatement(lastStmt) && returnKind === 'none') {
+            setupCloned = t.arrowFunctionExpression(
+              setupCloned.params,
+              t.blockStatement(fnBody.body.slice(0, -1)),
+              setupCloned.async,
+            );
+          } else if (lastStmt && t.isReturnStatement(lastStmt) && lastStmt.argument) {
             cleanupCloned = lastStmt.argument;
+            cleanupMaybeNonFunction = returnKind === 'maybe';
             const newBody = t.blockStatement(fnBody.body.slice(0, -1));
             // Phase 9 Plan 09-04 (RESEARCH Pitfall 3) — `returnType` is
             // intentionally NOT carried over: the `return` statement was just
@@ -675,7 +693,7 @@ function pairClonedLifecycle(
           }
         }
       }
-      perHook.push({ setupCloned, cleanupCloned, phase: lh.phase });
+      perHook.push({ setupCloned, cleanupCloned, phase: lh.phase, cleanupMaybeNonFunction });
       break;
     }
   }
@@ -733,7 +751,7 @@ function renderLifecycleHook(
   classMembers: ReadonlySet<string>,
   collisionRenames: ReadonlyMap<string, string>,
 ): RenderedLifecycleHook {
-  const { setupCloned, cleanupCloned, phase, registerReturned } = hook;
+  const { setupCloned, cleanupCloned, phase, registerReturned, cleanupMaybeNonFunction } = hook;
 
   if (phase === 'unmount') {
     return {
@@ -783,6 +801,18 @@ function renderLifecycleHook(
   }
 
   const cleanupRef = invokeOrPass(cleanupCloned, classMembers, collisionRenames);
+  if (cleanupMaybeNonFunction === true) {
+    // Task 2b E2 — evaluate the returned value where the return was; register it only when it is
+    // a function (the same guard as the early-return IIFE path above).
+    return {
+      kind: 'afterViewInit',
+      code: wrapOutsideAngularText(
+        `${setupInvocation.trim() === '' ? '' : `${setupInvocation}\n`}const __rozieCleanup = ${cleanupRef};\n` +
+          `if (typeof __rozieCleanup === 'function') this.__rozieDestroyRef.onDestroy(__rozieCleanup);`,
+      ),
+      needsDestroyRefField: true,
+    };
+  }
   return {
     kind: 'afterViewInit',
     code: wrapOutsideAngularText(

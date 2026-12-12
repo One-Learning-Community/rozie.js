@@ -16,7 +16,8 @@ import type { GeneratorOptions } from '@babel/generator';
 import _generate from '@babel/generator';
 import * as t from '@babel/types';
 import type { Diagnostic, IRComponent } from '@rozie/core';
-import { renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
+import { classifyCleanupReturn, renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
+import { blockHasOwnReturn } from '../../../../core/src/codegen/blockHasOwnReturn.js';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { isMutableLiteralFactoryDefault } from '../../../../core/src/codegen/propDefaultFactory.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
@@ -888,19 +889,50 @@ export function emitScript(
         // (the `else` below) is UNCHANGED so the existing corpus
         // (SearchInput, Modal, the 06.4 onMount-arrow-cleanup regression
         // fixture) stays byte-identical.
+        //
+        // Task 2b E2 — the same spliced shape is used when the setup returns early
+        // (`if (!x) return;`: the cleanup must not be registered then, and the
+        // IIFE form below registered it anyway) and when the returned value is
+        // not a function literal (`return off`, `return subscribe()`), which is
+        // registered only when `typeof r === 'function'`. An IR-paired
+        // `$onMount(setup) + $onUnmount(cleanup)` (Identifier setup) is the
+        // author's unmount callback, never guarded.
+        const maybeNonFunction =
+          !t.isIdentifier(lh.setup) && classifyCleanupReturn(lh.cleanup) === 'maybe';
         const sharesLocal =
-          t.isBlockStatement(lh.setup) && cleanupReferencesSetupLocal(lh.setup, lh.cleanup);
+          t.isBlockStatement(lh.setup) &&
+          (cleanupReferencesSetupLocal(lh.setup, lh.cleanup) ||
+            blockHasOwnReturn(lh.setup) ||
+            maybeNonFunction);
 
         if (sharesLocal) {
           const setupStatements = (rewrittenSetup as t.BlockStatement).body;
+          const register = maybeNonFunction
+            ? [
+                t.variableDeclaration('const', [
+                  t.variableDeclarator(t.identifier('_rozieCleanup'), rewrittenCleanup),
+                ]),
+                t.ifStatement(
+                  t.binaryExpression(
+                    '===',
+                    t.unaryExpression('typeof', t.identifier('_rozieCleanup')),
+                    Object.assign(t.stringLiteral('function'), {
+                      extra: { rawValue: 'function', raw: "'function'" },
+                    }),
+                  ),
+                  t.expressionStatement(
+                    t.callExpression(t.identifier('onCleanup'), [t.identifier('_rozieCleanup')]),
+                  ),
+                ),
+              ]
+            : [
+                t.expressionStatement(
+                  t.callExpression(t.identifier('onCleanup'), [rewrittenCleanup]),
+                ),
+              ];
           const onMountArrow = t.arrowFunctionExpression(
             [],
-            t.blockStatement([
-              ...setupStatements,
-              t.expressionStatement(
-                t.callExpression(t.identifier('onCleanup'), [rewrittenCleanup]),
-              ),
-            ]),
+            t.blockStatement([...setupStatements, ...register]),
           );
           hookLines.push(
             genCode(
@@ -916,7 +948,7 @@ export function emitScript(
           hookLines.push(
             `onMount(() => {\n` +
               `  const _cleanup = ${setupCall} as unknown;\n` +
-              `  if (_cleanup) onCleanup(_cleanup as () => void);\n` +
+              `  if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);\n` +
               `  onCleanup(${cleanupCode});\n` +
               `});`,
           );

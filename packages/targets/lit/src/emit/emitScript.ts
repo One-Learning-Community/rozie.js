@@ -28,6 +28,7 @@ import type {
 } from '@rozie/core';
 import {
   buildPropJsdoc,
+  classifyCleanupReturn,
   exposeSignatureAnnotation,
   exposeSignatureMethodOverload,
   exposedVerbSurface,
@@ -1615,12 +1616,66 @@ function lifecycleHookBody(
   ir: IRComponent,
   methodNames: Set<string>,
   runtime: RuntimeLitImportCollector,
+  hookIndex: number,
 ): { body: string; cleanup: string } {
-  let body = '';
-  if (t.isBlockStatement(hook.setup)) {
-    const wrapper = t.file(t.program([...hook.setup.body]));
+  // Task 2b E2 — a mount hook whose returned cleanup may not be a function
+  // (`return off`, `return subscribe()`), or whose setup returns early, runs as
+  // ONE IIFE that returns the cleanup; the result is pushed only when it is a
+  // function. The split form below pushed the cleanup BEFORE the setup ran, so
+  // `return off` read `off` in its TDZ (or its pre-mount value), a returned
+  // non-function was called at disconnect, and after an early `return` the
+  // cleanup was still pushed, outside the scope of the locals it closes over.
+  // An IR-paired `$onMount(setup) + $onUnmount(cleanup)` (Identifier setup) is
+  // the author's unmount callback and keeps the split form.
+  if (
+    hook.phase === 'mount' &&
+    hook.cleanup !== undefined &&
+    t.isBlockStatement(hook.setup) &&
+    (classifyCleanupReturn(hook.cleanup) === 'maybe' || blockHasOwnReturn(hook.setup))
+  ) {
+    const name = `__rozieCleanup${hookIndex}`;
+    const iife = t.callExpression(
+      t.arrowFunctionExpression(
+        [],
+        t.blockStatement([
+          ...hook.setup.body.map((st) => t.cloneNode(st, true, false)),
+          t.returnStatement(t.cloneNode(hook.cleanup, true, false)),
+        ]),
+      ),
+      [],
+    );
+    const wrapper = t.file(
+      t.program([t.variableDeclaration('const', [t.variableDeclarator(t.identifier(name), iife)])]),
+    );
     const rewritten = rewriteScript(wrapper, ir, { methodNamesOverride: methodNames, runtime });
-    body = renderSplicedBody(rewritten.file.program.body);
+    const decl = rewritten.file.program.body.map((st) => generate(st, GEN_OPTS).code).join('\n');
+    return {
+      body: `${decl}\nif (typeof ${name} === 'function') this._disconnectCleanups.push(${name});`,
+      cleanup: '',
+    };
+  }
+
+  let body = '';
+  // Task 2b E2 — rewrite the setup and its returned cleanup as ONE program, so
+  // a setup local that rewriteScript renames (`const id` → `id$local`, a
+  // reserved HTMLElement member) is renamed inside the cleanup too. Rewritten
+  // apart, the cleanup kept the old name and threw at disconnect.
+  let rewrittenCleanupExpr: t.Expression | null = null;
+  if (t.isBlockStatement(hook.setup)) {
+    const pairedCleanup =
+      hook.phase === 'mount' && hook.cleanup !== undefined
+        ? t.expressionStatement(t.cloneNode(hook.cleanup, true, false))
+        : null;
+    const wrapper = t.file(
+      t.program([...hook.setup.body, ...(pairedCleanup ? [pairedCleanup] : [])]),
+    );
+    const rewritten = rewriteScript(wrapper, ir, { methodNamesOverride: methodNames, runtime });
+    const stmts = [...rewritten.file.program.body];
+    if (pairedCleanup) {
+      const last = stmts.pop();
+      if (last && t.isExpressionStatement(last)) rewrittenCleanupExpr = last.expression;
+    }
+    body = renderSplicedBody(stmts);
   } else if (t.isExpression(hook.setup)) {
     // A bare callable reference (`$onMount(reset)` → Identifier;
     // `$onMount(obj.handler)` → MemberExpression) needs to be INVOKED, so wrap
@@ -1655,7 +1710,9 @@ function lifecycleHookBody(
   }
 
   let cleanup = '';
-  if (hook.cleanup) {
+  if (rewrittenCleanupExpr) {
+    cleanup = generate(rewrittenCleanupExpr, GEN_OPTS).code;
+  } else if (hook.cleanup) {
     // Preserve multi-line shape — rewriteTemplateExpression flattens newlines
     // which can swallow line-comments inside arrow bodies. Use rewriteScript
     // over a wrapper file + multi-line generator instead.
@@ -1894,8 +1951,8 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOpts): EmitScriptRes
   // in lifecycle hooks get rewritten to `this.X`.
   const methodNames = collectMethodNamesFromProgram(ir.setupBody.scriptProgram, ir);
   if (ir.lifecycle && ir.lifecycle.length > 0) {
-    for (const hook of ir.lifecycle) {
-      const { body, cleanup } = lifecycleHookBody(hook, ir, methodNames, opts.runtime);
+    for (const [hookIndex, hook] of ir.lifecycle.entries()) {
+      const { body, cleanup } = lifecycleHookBody(hook, ir, methodNames, opts.runtime, hookIndex);
       if (hook.phase === 'mount') {
         if (body.trim()) mountBodies.push(body);
         if (cleanup) {

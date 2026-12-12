@@ -1,0 +1,88 @@
+/**
+ * Task 2b E2 — a non-function value returned from `$onMount` is not a cleanup.
+ *
+ * `return undefined` (and `return null`, a literal) used to be lowered as a
+ * cleanup, so teardown called `undefined()`; a returned value that may not be a
+ * function (`return off`) was registered unguarded. Now a statically
+ * non-function return emits no cleanup path, a maybe-function return is
+ * registered only when `typeof r === 'function'`, and `return () => {…}` is
+ * unchanged.
+ */
+import { createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
+import { describe, expect, it } from 'vitest';
+import { emitLit } from '../emitLit.js';
+
+function emit(script: string, props = ''): string {
+  const source = `<rozie name="Probe">\n${props}<script>\n${script}\n</script>\n<template><div /></template>\n</rozie>`;
+  const { ast } = parse(source, { filename: 'Probe.rozie' });
+  const registry = createDefaultRegistry();
+  const { ir } = lowerToIR(ast!, { modifierRegistry: registry });
+  return emitLit(ir!, { filename: 'Probe.rozie', source, modifierRegistry: registry }).code;
+}
+
+const count = (code: string, needle: string): number => code.split(needle).length - 1;
+
+// The PortalLifeProbe shape: `return undefined` followed by an `$onUnmount`.
+const RETURN_UNDEFINED = `let count = 0
+$onMount(() => {
+  count = count + 1
+  return undefined
+})
+$onUnmount(() => {
+  count = count - 1
+})`;
+
+// A bare `return;` in a branch, then a real cleanup over a setup local.
+const EARLY_RETURN_PROPS = '<props>\n{ on: { type: Boolean, default: false } }\n</props>\n';
+const EARLY_RETURN = `$onMount(() => {
+  if (!$props.on) return;
+  const timer = setInterval(() => {}, 1000)
+  return () => clearInterval(timer)
+})`;
+
+// The legitimate `return () => {…}` next to a maybe-function `return off`.
+const FN_AND_MAYBE = `$onMount(() => {
+  const timer = setInterval(() => {}, 1000)
+  return () => clearInterval(timer)
+})
+$onMount(() => {
+  const off = subscribe()
+  return off
+})`;
+
+describe('lit — $onMount non-function return (Task 2b E2)', () => {
+  it('`return undefined` pushes no cleanup, and the $onUnmount runs once', () => {
+    const code = emit(RETURN_UNDEFINED);
+    expect(code).not.toContain('push((undefined))');
+    // (The emitted `$listeners` getter has its own `return undefined;`.)
+    expect(count(code, 'return undefined')).toBe(1);
+    expect(count(code, '- 1')).toBe(1);
+  });
+
+  it('a bare `return;` in a branch: one IIFE returns the cleanup, pushed only if a function', () => {
+    const code = emit(EARLY_RETURN, EARLY_RETURN_PROPS);
+    expect(code).not.toContain('push((() => clearInterval(timer)))');
+    expect(code).toMatch(
+      /const __rozieCleanup0 = \(\(\) => \{\s*if \(!this\.on\) return;\s*const timer = setInterval\(\(\) => \{\}, 1000\);\s*return \(\) => clearInterval\(timer\);\s*\}\)\(\);/,
+    );
+    expect(code).toContain("if (typeof __rozieCleanup0 === 'function') this._disconnectCleanups.push(__rozieCleanup0);");
+  });
+
+  it('`return () => {…}` is unchanged; `return off` is read after the setup and pushed only if a function', () => {
+    const code = emit(FN_AND_MAYBE);
+    expect(code).toContain('this._disconnectCleanups.push((() => clearInterval(timer)));');
+    expect(code).not.toContain('push((off))');
+    expect(code).toMatch(/const __rozieCleanup1 = \(\(\) => \{\s*const off = subscribe\(\);\s*return off;\s*\}\)\(\);/);
+    expect(code).toContain("if (typeof __rozieCleanup1 === 'function') this._disconnectCleanups.push(__rozieCleanup1);");
+  });
+
+  it('a setup local renamed for a reserved member (`id`) is renamed inside its cleanup too', () => {
+    const code = emit(`$onMount(() => {
+  const id = setInterval(() => {}, 1000)
+  return () => clearInterval(id)
+})`);
+    expect(code).toContain('const id$local = setInterval(');
+    expect(code).toContain('clearInterval(id$local)');
+    expect(code).not.toContain('clearInterval(id)');
+  });
+});

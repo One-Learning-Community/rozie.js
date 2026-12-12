@@ -42,7 +42,7 @@ import type {
   SignalRef,
   StateDecl,
 } from '@rozie/core';
-import { RozieErrorCode, renderPropStaticType } from '@rozie/core';
+import { RozieErrorCode, classifyCleanupReturn, renderPropStaticType } from '@rozie/core';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { isMutableLiteralFactoryDefault } from '../../../../core/src/codegen/propDefaultFactory.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
@@ -2086,6 +2086,12 @@ function findClonedComputedBodies(clonedProgram: t.File): {
 interface LifecycleClonedBody {
   setupCloned: t.Expression | t.BlockStatement;
   cleanupCloned: t.Expression | null;
+  /**
+   * Task 2b E2 — the cleanup is the setup's own trailing `return x` and `x` is
+   * not a function literal (`return off`, `return subscribe()`): it is
+   * evaluated where the return was and registered only when it is a function.
+   */
+  cleanupMaybeNonFunction?: boolean;
 }
 
 function pairClonedLifecycle(
@@ -2126,10 +2132,17 @@ function pairClonedLifecycle(
       consumed.add(entry.idx);
       let setupCloned = entry.arg as t.Expression | t.BlockStatement;
       let cleanupCloned: t.Expression | null = null;
+      let cleanupMaybeNonFunction = false;
       // If the IR LifecycleHook has cleanup, first try to pair with an
       // adjacent $onUnmount call (D-19 conservative pairing of two
       // top-level Identifier args, e.g. Modal's lockScroll/unlockScroll).
-      if (lh.cleanup) {
+      // Task 2b E2 — pair with the following `$onUnmount` only when the IR did:
+      // its pairing rule (T-2-05-05) leaves an Identifier setup carrying the
+      // unmount callback as `cleanup`. A setup that RETURNS its own cleanup also
+      // sets `lh.cleanup`; consuming the next `$onUnmount` for it emitted that
+      // unmount body twice (once unreachable after the returned cleanup, once as
+      // its own effect) and misaligned every later hook.
+      if (lh.cleanup && t.isIdentifier(lh.setup)) {
         if (cursor < lifecycleCallIndices.length) {
           const next = lifecycleCallIndices[cursor]!;
           if (next.calleeName === '$onUnmount') {
@@ -2154,18 +2167,15 @@ function pairClonedLifecycle(
         const fnBody = setupCloned.body;
         if (t.isBlockStatement(fnBody) && !setupCloned.async) {
           const lastStmt = fnBody.body[fnBody.body.length - 1];
-          // `return undefined` / `return null` / `return` are "no cleanup" —
-          // skip the lift so React's useEffect sees a plain mount-only effect
-          // (without this guard, the emit wraps the literal in a callable
+          // A statically non-function return (`return`, `return undefined`,
+          // `return null`, a literal — classifyCleanupReturn 'none') is "no
+          // cleanup": skip the lift so React's useEffect sees a plain mount-only
+          // effect (without this guard, the emit wraps the literal in a callable
           // `() => undefined()` → runtime TypeError when React fires cleanup).
           const isNoCleanupReturn =
             lastStmt &&
             t.isReturnStatement(lastStmt) &&
-            (lastStmt.argument === null ||
-              lastStmt.argument === undefined ||
-              (t.isIdentifier(lastStmt.argument) &&
-                (lastStmt.argument.name === 'undefined' || lastStmt.argument.name === 'null')) ||
-              t.isNullLiteral(lastStmt.argument));
+            classifyCleanupReturn(lastStmt.argument) === 'none';
           if (isNoCleanupReturn && lastStmt && t.isReturnStatement(lastStmt)) {
             // Strip the dead return so it doesn't show up in residual emit.
             // Phase 09 rebuild-site audit (Pattern 4): `setupCloned.params` is
@@ -2179,6 +2189,7 @@ function pairClonedLifecycle(
             );
           } else if (lastStmt && t.isReturnStatement(lastStmt) && lastStmt.argument) {
             cleanupCloned = lastStmt.argument;
+            cleanupMaybeNonFunction = classifyCleanupReturn(lastStmt.argument) === 'maybe';
             // Strip the return from the setup body.
             const newBody = t.blockStatement(fnBody.body.slice(0, -1));
             // Construct a new arrow with the trimmed body.
@@ -2191,7 +2202,7 @@ function pairClonedLifecycle(
           }
         }
       }
-      perHook.push({ setupCloned, cleanupCloned });
+      perHook.push({ setupCloned, cleanupCloned, cleanupMaybeNonFunction });
       break;
     }
   }
@@ -4415,7 +4426,25 @@ export function emitScript(
     }
 
     let cleanupInvocation = '';
-    if (cleanupCloned) {
+    // A returned top-level helper (`return cleanup3`) is statically a function
+    // and keeps the identifier path below, which calls its CURRENT instance at
+    // teardown (LC-01).
+    const returnsHelper =
+      paired?.cleanupCloned != null &&
+      t.isIdentifier(paired.cleanupCloned) &&
+      allHelperNames.has(paired.cleanupCloned.name);
+    if (cleanupCloned && paired?.cleanupMaybeNonFunction && !returnsHelper) {
+      // Task 2b E2 — `return off` / `return subscribe()`: evaluate the value
+      // where the return was (as the other five targets do) and call it at
+      // teardown only if it is a function. Wrapping it as `() => (x)()`
+      // re-evaluated `x` at teardown (a returned call ran again) and called a
+      // non-function.
+      setupInvocation += `\n  const _rozieCleanup = ${genCode(cleanupCloned)};`;
+      const guarded = `if (typeof _rozieCleanup === 'function') _rozieCleanup();`;
+      cleanupInvocation = attachPortalsDisposalHere
+        ? `\n  return () => {\n    ${portalsEmit.bulkDisposeBlock}\n    ${guarded}\n  };`
+        : `\n  return () => {\n    ${guarded}\n  };`;
+    } else if (cleanupCloned) {
       if (t.isIdentifier(cleanupCloned)) {
         // Quick 260806-w00 seam 4 (LC-01) — same treatment as the standalone
         // unmount builder above, for the PAIRED `$onMount(setup, H)` shape
