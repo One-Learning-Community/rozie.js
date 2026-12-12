@@ -7,11 +7,9 @@ import dayGridPlugin from 'fullcalendar/daygrid';
 import timeGridPlugin from 'fullcalendar/timegrid';
 import interactionPlugin from 'fullcalendar/interaction';
 import classicTheme from 'fullcalendar/themes/classic';
-// FullCalendar 7 injects no CSS. These stay external in every leaf so the
-// consumer's bundler resolves them (see the header comment).
-import 'fullcalendar/skeleton.css';
-import 'fullcalendar/themes/classic/theme.css';
-import 'fullcalendar/themes/classic/palette.css';
+// FullCalendar 7 injects no CSS. These stay external so the consumer's
+// bundler resolves them; the Angular leaf inlines them as component styles
+// (see the header comment).
 
 // The typed public surface (always TypeScript, whatever the script lang).
 // Payload interfaces describe what the wrapper ACTUALLY emits (normalized
@@ -163,13 +161,1430 @@ interface NoEventsContentCtx {
 
     <ng-container #rozie_portalAnchor></ng-container>
   `,
-  styles: [`
+  styles: [
+    `
+    ::ng-deep :root {
+      --fc-sticky-header-footer-z: 3;
+      --fc-popover-z: 4;
+    }
+
+    ::ng-deep .fc-5r {
+      z-index: 0 !important;
+    }
+
+    ::ng-deep .fc-de {
+      z-index: 1 !important;
+    }
+
+    ::ng-deep .fc-h9 {
+      z-index: 2 !important;
+    }
+
+    ::ng-deep .fc-Ox {
+      z-index: 3 !important;
+    }
+
+    ::ng-deep .fc-4g {
+      z-index: 4 !important;
+    }
+
+    ::ng-deep .fc-zk {
+      z-index: 5 !important;
+    }
+
+    ::ng-deep .fc-a0 {
+      z-index: 1000 !important;
+    }
+
+    ::ng-deep .fc-ql {
+      z-index: 9999 !important;
+    }
+
+    ::ng-deep .fc-RJ:focus-visible {
+      z-index: 2 !important;
+    }
+
+    ::ng-deep .fc-7k {
+      z-index: var(--fc-popover-z) !important;
+    }
+
+    ::ng-deep .fc-tX {
+      isolation: isolate !important;
+    }
+    ::ng-deep .fc-Wz,
+    ::ng-deep .fc-Wz *,
+    ::ng-deep .fc-Wz *:before,
+    ::ng-deep .fc-Wz *:after {
+      box-sizing: border-box !important;
+    }
+    ::ng-deep .fc-NA,
+    ::ng-deep .fc-NA * {
+      cursor: not-allowed !important;
+    }
+
+    ::ng-deep .fc-vt {
+      -ms-overflow-style: none !important;
+      scrollbar-width: none !important;
+    }
+    ::ng-deep .fc-vt::-webkit-scrollbar {
+      display: none !important;
+    }
+
+    ::ng-deep .fc-YA {
+      flex-shrink: 0 !important;
+    }
+
+    ::ng-deep .fc-uw .fc-De {
+      display: flex !important;
+      flex-direction: row !important;
+      flex-wrap: wrap !important;
+    }
+    ::ng-deep .fc-ZA .fc-De > * {
+      float: left !important;
+    }
+
+    ::ng-deep [dir=rtl] .fc-ZA .fc-De > *,
+    ::ng-deep .fc-ZA[dir=rtl] .fc-De > * {
+      float: right !important;
+    }
+
+    ::ng-deep .fc-ZA .fc-De::after {
+      content: "" !important;
+      display: block !important;
+      clear: both !important;
+    }
+
+    ::ng-deep .fc-jF {
+      cursor: pointer !important;
+    }
+
+    ::ng-deep .fc-TD {
+      cursor: n-resize !important;
+    }
+
+    ::ng-deep .fc-3Z {
+      cursor: s-resize !important;
+    }
+
+    ::ng-deep .fc-dx {
+      cursor: w-resize !important;
+    }
+
+    ::ng-deep [dir=rtl] .fc-dx {
+      cursor: e-resize !important;
+    }
+
+    ::ng-deep .fc-ec {
+      cursor: e-resize !important;
+    }
+
+    ::ng-deep [dir=rtl] .fc-ec {
+      cursor: w-resize !important;
+    }
+
+    ::ng-deep .fc-AA {
+      cursor: col-resize !important;
+    }
+
+    ::ng-deep .fc-ai,
+    ::ng-deep .fc-bx,
+    ::ng-deep .fc-i9 {
+      position: absolute !important;
+      box-sizing: content-box !important;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    ::ng-deep .fc-ai {
+      padding: 10px !important;
+      margin: -10px !important;
+    }
+
+    ::ng-deep .fc-bx {
+      padding-left: 10px !important;
+      padding-right: 10px !important;
+      margin-left: -10px !important;
+      margin-right: -10px !important;
+    }
+
+    ::ng-deep .fc-i9 {
+      padding-top: 10px !important;
+      padding-bottom: 10px !important;
+      margin-top: -10px !important;
+      margin-bottom: -10px !important;
+    }
+    ::ng-deep .fc-hx {
+      position: absolute !important;
+      top: 0 !important;
+      bottom: 0 !important;
+      left: -5px !important;
+      right: -5px !important;
+    }
+
+    ::ng-deep .fc-fg {
+      -webkit-user-select: none !important;
+         -moz-user-select: none !important;
+              user-select: none !important;
+    }
+
+    ::ng-deep .fc-4z {
+      border: 0 !important;
+    }
+
+    ::ng-deep .fc-ca {
+      border-left: 0 !important;
+      border-right: 0 !important;
+    }
+
+    ::ng-deep .fc-Zq {
+      border-top: 0 !important;
+      border-bottom: 0 !important;
+    }
+
+    ::ng-deep .fc-Im {
+      border-top: 0 !important;
+    }
+
+    ::ng-deep .fc-67 {
+      border-bottom: 0 !important;
+    }
+
+    ::ng-deep .fc-MR {
+      border-inline-start: 0 !important;
+    }
+
+    ::ng-deep .fc-Y4 {
+      border-inline-end: 0 !important;
+    }
+
+    ::ng-deep .fc-lJ {
+      display: flex !important;
+      flex-direction: row !important;
+    }
+
+    ::ng-deep .fc-Xt {
+      display: flex !important;
+      flex-direction: column !important;
+    }
+
+    ::ng-deep .fc-0U {
+      flex-grow: 1 !important;
+    }
+
+    ::ng-deep .fc-6W {
+      flex-grow: 1 !important;
+      flex-basis: 0 !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+    }
+
+    ::ng-deep .fc-jx {
+      min-height: 0 !important;
+    }
+    ::ng-deep .fc-p5 {
+      flex-grow: 1 !important;
+      flex-basis: 0 !important;
+      min-width: 0 !important;
+    }
+
+    ::ng-deep .fc-wU {
+      width: 100% !important;
+      table-layout: fixed !important;
+      border: 0 !important;
+      border-collapse: separate !important;
+      border-spacing: 0 !important;
+    }
+
+    ::ng-deep .fc-wU > thead {
+      -moz-column-break-inside: avoid !important;
+           break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    ::ng-deep .fc-wU > tbody {
+      background: transparent !important;
+    }
+
+    ::ng-deep .fc-wU > thead > tr > th,
+    ::ng-deep .fc-wU > tbody > tr > th,
+    ::ng-deep .fc-wU > tbody > tr > td {
+      vertical-align: top !important;
+      font-weight: inherit !important;
+      text-align: inherit !important;
+    }
+
+    ::ng-deep .fc-jj {
+      padding: 0 !important;
+    }
+
+    ::ng-deep .fc-jf {
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+    }
+
+    ::ng-deep .fc-Kp {
+      margin: 0 !important;
+    }
+
+    ::ng-deep .fc-G5 {
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+    }
+
+    ::ng-deep .fc-Ut {
+      margin-left: 0 !important;
+      margin-right: 0 !important;
+    }
+
+    ::ng-deep .fc-Eu {
+      white-space: nowrap !important;
+    }
+
+    ::ng-deep .fc-Ex {
+      white-space: pre !important;
+    }
+
+    ::ng-deep .fc-FS {
+      overflow-anchor: none !important;
+    }
+
+    ::ng-deep .fc-A2 {
+      pointer-events: none !important;
+    }
+
+    ::ng-deep .fc-ip {
+      overflow: hidden !important;
+    }
+    ::ng-deep .fc-i0 {
+      white-space: nowrap !important;
+      overflow: hidden !important;
+    }
+
+    ::ng-deep .fc-hC {
+      position: relative !important;
+    }
+
+    ::ng-deep .fc-My {
+      position: absolute !important;
+    }
+
+    ::ng-deep .fc-X7 {
+      inset-inline-start: 0 !important;
+    }
+
+    ::ng-deep .fc-WB {
+      inset-inline-end: 0 !important;
+    }
+
+    ::ng-deep .fc-YR {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+    }
+
+    ::ng-deep .fc-dz,
+    ::ng-deep .fc-Db {
+      position: absolute !important;
+      left: 0 !important;
+      right: 0 !important;
+    }
+
+    ::ng-deep .fc-QB,
+    ::ng-deep .fc-3q {
+      position: absolute !important;
+      top: 0 !important;
+      bottom: 0 !important;
+    }
+
+    ::ng-deep .fc-dz {
+      top: 0 !important;
+    }
+
+    ::ng-deep .fc-3q {
+      left: 0 !important;
+      right: 0 !important;
+      width: 0 !important;
+    }
+
+    @media not print {
+      ::ng-deep .fc-Jx {
+        position: sticky !important;
+      }
+
+      ::ng-deep .fc-Gm {
+        position: sticky !important;
+        top: 0 !important;
+      }
+      ::ng-deep .fc-HK {
+        position: sticky !important;
+        inset-inline-start: 0 !important;
+      }
+
+      ::ng-deep .fc-cF {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: var(--fc-sticky-header-footer-z) !important;
+      }
+    }
+    ::ng-deep .fc-KX {
+      box-sizing: content-box !important;
+    }
+    ::ng-deep .fc-Gb {
+      position: absolute !important;
+      left: -10000px !important;
+      visibility: hidden !important;
+    }
+    ::ng-deep .fc-8Z {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      overflow: hidden !important;
+      clip-path: inset(50%) !important;
+      white-space: nowrap !important;
+    }
+
+    ::ng-deep .fc-Id {
+      align-items: center !important;
+    }
+
+    ::ng-deep .fc-PS {
+      align-items: flex-start !important;
+    }
+
+    ::ng-deep .fc-Ot {
+      align-items: flex-end !important;
+    }
+
+    ::ng-deep .fc-Sm {
+      position: sticky !important;
+      bottom: 0 !important;
+      z-index: var(--fc-sticky-header-footer-z) !important;
+    }
+
+    ::ng-deep .fc-Rw > * {
+      margin-top: -1px !important;
+    }
+
+    ::ng-deep .fc-Rw > * > * {
+      height: 1px !important;
+    }
+
+    ::ng-deep .fc-AH {
+      -moz-column-break-inside: avoid !important;
+           break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    ::ng-deep .fc-Xq {
+      min-height: 4em !important;
+    }
+
+    ::ng-deep .fc-sr {
+      display: flow-root !important;
+    }
+
+    ::ng-deep .fc-Lg {}
+
+    ::ng-deep .fc-Bq {}
+    ::ng-deep .fc-Nb {}
+    ::ng-deep .fc-Wg {}
+    ::ng-deep .fc-nT {}
+    ::ng-deep .fc-sK {}
+    ::ng-deep .fc-LZ {}
+    ::ng-deep .fc-k1 {}
+    ::ng-deep .fc-CC {}
+
+    ::ng-deep .fc-Wh {}
+
+    ::ng-deep .fc-ju {}
+
+    ::ng-deep .fc-2b {}
+
+    ::ng-deep .fc-bK {}
+
+    ::ng-deep .fc-wB {}
+
+    ::ng-deep .fc-TW {}
+  `,
+    `
+    ::ng-deep .fc-classic-n5m {
+      font-size: 16px;
+      line-height: 1.5;
+      --fc-classic-border-style: solid;
+    }
+
+    ::ng-deep .fc-classic-Z9U {
+      appearance: button;
+      font: inherit;
+      font-feature-settings: inherit;
+      font-variation-settings: inherit;
+      letter-spacing: inherit;
+      color: inherit;
+      opacity: 1;
+      background-color: #0000;
+      border-radius: 0;
+      margin: 0;
+      border: 0;
+      padding: 0
+    }
+
+    ::ng-deep .fc-classic-JiE {
+      color: inherit;
+      text-decoration: inherit;
+    }
+
+    ::ng-deep .fc-classic-3Lc {
+      pointer-events: none
+    }
+
+    ::ng-deep .fc-classic-1EY {
+      position: absolute
+    }
+
+    ::ng-deep .fc-classic-eYX {
+      position: relative
+    }
+
+    ::ng-deep .fc-classic-OUe {
+      position: sticky
+    }
+
+    ::ng-deep .fc-classic-MaV {
+      inset-inline: 0
+    }
+
+    ::ng-deep .fc-classic-AWB {
+      inset-block: 0
+    }
+
+    ::ng-deep .fc-classic-11a {
+      inset-inline-start: -4px
+    }
+
+    ::ng-deep .fc-classic-rbS {
+      inset-inline-start: 0
+    }
+
+    ::ng-deep .fc-classic-bEw {
+      inset-inline-end: -4px
+    }
+
+    ::ng-deep .fc-classic-2w8 {
+      inset-inline-end: 2px
+    }
+
+    ::ng-deep .fc-classic-dnf {
+      inset-inline-end: -3px
+    }
+
+    ::ng-deep .fc-classic-YDC {
+      top: -4px
+    }
+
+    ::ng-deep .fc-classic-n9G {
+      top: 0
+    }
+
+    ::ng-deep .fc-classic-2ik {
+      top: 2px
+    }
+
+    ::ng-deep .fc-classic-ERR {
+      top: 50%
+    }
+
+    ::ng-deep .fc-classic-fJL {
+      bottom: -4px
+    }
+
+    ::ng-deep .fc-classic-jGI {
+      bottom: 0
+    }
+
+    ::ng-deep .fc-classic-1V6 {
+      left: 50%
+    }
+
+    ::ng-deep .fc-classic-88I {
+      order: -1
+    }
+
+    ::ng-deep .fc-classic-gMS {
+      margin: 4px
+    }
+
+    ::ng-deep .fc-classic-bvX {
+      margin: 8px
+    }
+
+    ::ng-deep .fc-classic-jD5 {
+      margin: 16px
+    }
+
+    ::ng-deep .fc-classic-J04 {
+      margin-inline: -5px
+    }
+
+    ::ng-deep .fc-classic-cKZ {
+      margin-inline: 2px
+    }
+
+    ::ng-deep .fc-classic-rVY {
+      margin-inline: 4px
+    }
+
+    ::ng-deep .fc-classic-fn8 {
+      margin-inline: 8px
+    }
+
+    ::ng-deep .fc-classic-148 {
+      margin-inline: 1px
+    }
+
+    ::ng-deep .fc-classic-cJ3 {
+      margin-block: 2px
+    }
+
+    ::ng-deep .fc-classic-V9v {
+      margin-block: 4px
+    }
+
+    ::ng-deep .fc-classic-2tF {
+      margin-block: 8px
+    }
+
+    ::ng-deep .fc-classic-Jzj {
+      margin-inline-start: 2px
+    }
+
+    ::ng-deep .fc-classic-Mde {
+      margin-inline-start: 8px
+    }
+
+    ::ng-deep .fc-classic-qvL {
+      margin-inline-start: 1px
+    }
+
+    ::ng-deep .fc-classic-kp0 {
+      margin-inline-end: -4px
+    }
+
+    ::ng-deep .fc-classic-3e1 {
+      margin-inline-end: 2px
+    }
+
+    ::ng-deep .fc-classic-B3G {
+      margin-inline-end: 2.5%
+    }
+
+    ::ng-deep .fc-classic-9hC {
+      margin-inline-end: 1px
+    }
+
+    ::ng-deep .fc-classic-Dq8 {
+      margin-top: -4px
+    }
+
+    ::ng-deep .fc-classic-a10 {
+      margin-top: -5px
+    }
+
+    ::ng-deep .fc-classic-Ika {
+      margin-bottom: 1px
+    }
+
+    ::ng-deep .fc-classic-nHS {
+      margin-bottom: -1px
+    }
+
+    ::ng-deep .fc-classic-F99 {
+      margin-left: -4px
+    }
+
+    ::ng-deep .fc-classic-eF2 {
+      display: contents
+    }
+
+    ::ng-deep .fc-classic-I48 {
+      display: block
+    }
+
+    ::ng-deep .fc-classic-dl1 {
+      display: flex
+    }
+
+    ::ng-deep .fc-classic-i3N {
+      display: grid
+    }
+
+    ::ng-deep .fc-classic-pps {
+      display: none
+    }
+
+    ::ng-deep .fc-classic-3wQ {
+      width: 8px;
+      height: 8px
+    }
+
+    ::ng-deep .fc-classic-vnf {
+      width: 16px;
+      height: 16px
+    }
+
+    ::ng-deep .fc-classic-XUJ {
+      width: 20px;
+      height: 20px
+    }
+
+    ::ng-deep .fc-classic-uuA {
+      height: 8px
+    }
+
+    ::ng-deep .fc-classic-zrJ {
+      height: 12px
+    }
+
+    ::ng-deep .fc-classic-84e {
+      min-height: 2px
+    }
+
+    ::ng-deep .fc-classic-mhE {
+      min-height: 12px
+    }
+
+    ::ng-deep .fc-classic-toR {
+      min-height: 1px
+    }
+
+    ::ng-deep .fc-classic-roZ {
+      width: 50%
+    }
+
+    ::ng-deep .fc-classic-hza {
+      width: 8px
+    }
+
+    ::ng-deep .fc-classic-4Tv {
+      width: 5px
+    }
+
+    ::ng-deep .fc-classic-kMV {
+      max-width: 200px
+    }
+
+    ::ng-deep .fc-classic-2KU {
+      min-width: 0
+    }
+
+    ::ng-deep .fc-classic-aNc {
+      min-width: 220px
+    }
+
+    ::ng-deep .fc-classic-yi0 {
+      flex-shrink: 0
+    }
+
+    ::ng-deep .fc-classic-1Zl {
+      flex-shrink: 1
+    }
+
+    ::ng-deep .fc-classic-OLq {
+      flex-shrink: 100
+    }
+
+    ::ng-deep .fc-classic-1El {
+      flex-grow: 1
+    }
+
+    ::ng-deep .fc-classic-jmT {
+      rotate: 180deg
+    }
+
+    ::ng-deep .fc-classic-sgX {
+      flex-direction: column
+    }
+
+    ::ng-deep .fc-classic-1sP {
+      flex-direction: row
+    }
+
+    ::ng-deep .fc-classic-dNl {
+      flex-wrap: wrap
+    }
+
+    ::ng-deep .fc-classic-XpK {
+      align-items: center
+    }
+
+    ::ng-deep .fc-classic-N2M {
+      justify-content: space-between
+    }
+
+    ::ng-deep .fc-classic-E9P {
+      justify-content: center
+    }
+
+    ::ng-deep .fc-classic-LMv {
+      justify-content: flex-end
+    }
+
+    ::ng-deep .fc-classic-aTF {
+      gap: 2px
+    }
+
+    ::ng-deep .fc-classic-NWN {
+      gap: 4px
+    }
+
+    ::ng-deep .fc-classic-wwb {
+      gap: 12px
+    }
+
+    ::ng-deep .fc-classic-yth {
+      gap: 20px
+    }
+
+    ::ng-deep .fc-classic-sI7 {
+      align-self: flex-start
+    }
+
+    ::ng-deep .fc-classic-pKG {
+      overflow: hidden
+    }
+
+    ::ng-deep .fc-classic-Ig4 {
+      border-radius: 4px
+    }
+
+    ::ng-deep .fc-classic-AAA {
+      border-radius: 3.40282e38px
+    }
+
+    ::ng-deep .fc-classic-Fvv {
+      border-radius: 4px
+    }
+
+    ::ng-deep .fc-classic-kmj {
+      border-start-start-radius: 4px;
+      border-end-start-radius: 4px
+    }
+
+    ::ng-deep .fc-classic-Skl {
+      border-start-end-radius: 4px;
+      border-end-end-radius: 4px
+    }
+
+    ::ng-deep .fc-classic-C2g {
+      border-end-end-radius: 4px
+    }
+
+    ::ng-deep .fc-classic-Z7Q {
+      border-top-left-radius: 4px;
+      border-top-right-radius: 4px
+    }
+
+    ::ng-deep .fc-classic-2qh {
+      border-bottom-right-radius: 4px;
+      border-bottom-left-radius: 4px
+    }
+
+    ::ng-deep .fc-classic-wsy {
+      border-style: var(--fc-classic-border-style);
+      border-width: 1px
+    }
+
+    ::ng-deep .fc-classic-5JF {
+      border-style: var(--fc-classic-border-style);
+      border-width: 4px
+    }
+
+    ::ng-deep .fc-classic-yDA {
+      border-style: var(--fc-classic-border-style);
+      border-width: 5px
+    }
+
+    ::ng-deep .fc-classic-Mjo {
+      border-style: var(--fc-classic-border-style);
+      border-width: calc(var(--fc-classic-small-dot-width) / 2)
+    }
+
+    ::ng-deep .fc-classic-GOm {
+      border-style: var(--fc-classic-border-style);
+      border-width: calc(var(--fc-classic-large-dot-width) / 2)
+    }
+
+    ::ng-deep .fc-classic-1Wx {
+      border-inline-style: var(--fc-classic-border-style);
+      border-inline-width: 1px
+    }
+
+    ::ng-deep .fc-classic-ybF {
+      border-inline-style: var(--fc-classic-border-style);
+      border-inline-width: 5px
+    }
+
+    ::ng-deep .fc-classic-JIC {
+      border-block-style: var(--fc-classic-border-style);
+      border-block-width: 1px
+    }
+
+    ::ng-deep .fc-classic-XM3 {
+      border-block-style: var(--fc-classic-border-style);
+      border-block-width: 5px
+    }
+
+    ::ng-deep .fc-classic-3J4 {
+      border-inline-start-style: var(--fc-classic-border-style);
+      border-inline-start-width: 1px
+    }
+
+    ::ng-deep .fc-classic-hhi {
+      border-inline-start-style: var(--fc-classic-border-style);
+      border-inline-start-width: 5px
+    }
+
+    ::ng-deep .fc-classic-jIH {
+      border-inline-start-style: var(--fc-classic-border-style);
+      border-inline-start-width: 6px
+    }
+
+    ::ng-deep .fc-classic-USt {
+      border-inline-end-style: var(--fc-classic-border-style);
+      border-inline-end-width: 1px
+    }
+
+    ::ng-deep .fc-classic-Bda {
+      border-inline-end-style: var(--fc-classic-border-style);
+      border-inline-end-width: 5px
+    }
+
+    ::ng-deep .fc-classic-ku3 {
+      border-top-style: var(--fc-classic-border-style);
+      border-top-width: 1px
+    }
+
+    ::ng-deep .fc-classic-bLA {
+      border-top-style: var(--fc-classic-border-style);
+      border-top-width: 6px
+    }
+
+    ::ng-deep .fc-classic-zi1 {
+      border-bottom-style: var(--fc-classic-border-style);
+      border-bottom-width: 1px
+    }
+
+    ::ng-deep .fc-classic-TN2 {
+      --fc-classic-border-style: dotted;
+      border-style: dotted
+    }
+
+    ::ng-deep .fc-classic-C1x {
+      border-color: var(--fc-classic-border)
+    }
+
+    ::ng-deep .fc-classic-sYT {
+      border-color: var(--fc-classic-now)
+    }
+
+    ::ng-deep .fc-classic-0Pr {
+      border-color: var(--fc-classic-primary)
+    }
+
+    ::ng-deep .fc-classic-vXO {
+      border-color: var(--fc-classic-button-border)
+    }
+
+    ::ng-deep .fc-classic-rQI {
+      border-color: var(--fc-classic-button-strong-border)
+    }
+
+    ::ng-deep .fc-classic-C0k {
+      border-color: var(--fc-classic-strong-border)
+    }
+
+    ::ng-deep .fc-classic-lNM {
+      border-color: var(--fc-event-color)
+    }
+
+    ::ng-deep .fc-classic-d0j {
+      border-color: #0000
+    }
+
+    ::ng-deep .fc-classic-Pqk {
+      border-inline-color: #0000
+    }
+
+    ::ng-deep .fc-classic-rif {
+      border-block-color: #0000
+    }
+
+    ::ng-deep .fc-classic-0qY {
+      border-inline-start-color: var(--fc-classic-now)
+    }
+
+    ::ng-deep .fc-classic-LaM {
+      border-inline-start-color: #000
+    }
+
+    ::ng-deep .fc-classic-5JV {
+      border-inline-end-color: #000
+    }
+
+    ::ng-deep .fc-classic-1Aa {
+      border-top-color: var(--fc-classic-now)
+    }
+
+    ::ng-deep .fc-classic-Jk3 {
+      background-color: var(--fc-classic-background)
+    }
+
+    ::ng-deep .fc-classic-iYS {
+      background-color: var(--fc-classic-faint)
+    }
+
+    ::ng-deep .fc-classic-hLU {
+      background-color: var(--fc-classic-highlight)
+    }
+
+    ::ng-deep .fc-classic-k3f {
+      background-color: var(--fc-classic-muted)
+    }
+
+    ::ng-deep .fc-classic-YjJ {
+      background-color: var(--fc-event-color)
+    }
+
+    @media not print {
+      @supports (color:color-mix(in lab, red, red)) {
+        ::ng-deep .fc-classic-hsC {
+          background-color: color-mix(in oklab, var(--fc-event-color) var(--fc-classic-background-event-opacity), transparent)
+        }
+      }
+      @supports not (color:color-mix(in lab, red, red)) {
+        ::ng-deep .fc-classic-hsC {
+          position: relative;
+          isolation: isolate
+        }
+        ::ng-deep .fc-classic-hsC:before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background-color: var(--fc-event-color);
+          opacity: var(--fc-classic-background-event-opacity);
+          z-index: -1
+        }
+      }
+    }
+
+    ::ng-deep .fc-classic-JWq {
+      background-color: var(--fc-classic-button)
+    }
+
+    ::ng-deep .fc-classic-Adi {
+      background-color: var(--fc-classic-button-strong)
+    }
+
+    ::ng-deep .fc-classic-KUX {
+      padding: 2px
+    }
+
+    ::ng-deep .fc-classic-XJa {
+      padding: 6px
+    }
+
+    ::ng-deep .fc-classic-3N5 {
+      padding: 8px
+    }
+
+    ::ng-deep .fc-classic-7A6 {
+      padding: 1px
+    }
+
+    ::ng-deep .fc-classic-oQ2 {
+      padding-inline: 2px
+    }
+
+    ::ng-deep .fc-classic-Eaq {
+      padding-inline: 10px
+    }
+
+    ::ng-deep .fc-classic-Apf {
+      padding-inline: 12px
+    }
+
+    ::ng-deep .fc-classic-F1o {
+      padding-inline: 1px
+    }
+
+    ::ng-deep .fc-classic-2rx {
+      padding-block: 2px
+    }
+
+    ::ng-deep .fc-classic-Jhn {
+      padding-block: 4px
+    }
+
+    ::ng-deep .fc-classic-End {
+      padding-block: 6px
+    }
+
+    ::ng-deep .fc-classic-dl6 {
+      padding-block: 8px
+    }
+
+    ::ng-deep .fc-classic-P9h {
+      padding-block: 60px
+    }
+
+    ::ng-deep .fc-classic-z5u {
+      padding-block: 1px
+    }
+
+    ::ng-deep .fc-classic-a7i {
+      padding-inline-start: 2px
+    }
+
+    ::ng-deep .fc-classic-166 {
+      padding-top: 2px
+    }
+
+    ::ng-deep .fc-classic-8ub {
+      padding-bottom: 2px
+    }
+
+    ::ng-deep .fc-classic-cM0 {
+      padding-bottom: 16px
+    }
+
+    ::ng-deep .fc-classic-HXA {
+      text-align: center
+    }
+
+    ::ng-deep .fc-classic-2HE {
+      text-align: end
+    }
+
+    ::ng-deep .fc-classic-AVD {
+      font-size: 24px;
+      line-height: calc(2/1.5)
+    }
+
+    ::ng-deep .fc-classic-vQz {
+      font-size: 11px;
+      line-height: 1.09091
+    }
+
+    ::ng-deep .fc-classic-1Po {
+      font-size: 16px;
+      line-height: calc(1.5/1)
+    }
+
+    ::ng-deep .fc-classic-9yp {
+      font-size: 14px;
+      line-height: calc(1.25/.875)
+    }
+
+    ::ng-deep .fc-classic-a3B {
+      font-size: 12px;
+      line-height: calc(1/.75)
+    }
+
+    ::ng-deep .fc-classic-DIS {
+      font-weight: 700
+    }
+
+    ::ng-deep .fc-classic-IPx {
+      text-overflow: ellipsis
+    }
+
+    ::ng-deep .fc-classic-TZ4 {
+      white-space: nowrap
+    }
+
+    ::ng-deep .fc-classic-jm6 {
+      white-space: pre
+    }
+
+    ::ng-deep .fc-classic-taq {
+      color: var(--fc-classic-faint-foreground)
+    }
+
+    ::ng-deep .fc-classic-m9h {
+      color: var(--fc-classic-muted-foreground)
+    }
+
+    ::ng-deep .fc-classic-GAX {
+      color: var(--fc-classic-foreground)
+    }
+
+    ::ng-deep .fc-classic-RnT {
+      color: var(--fc-classic-button-foreground)
+    }
+
+    ::ng-deep .fc-classic-i9F {
+      color: var(--fc-event-contrast-color)
+    }
+
+    ::ng-deep .fc-classic-L1Y {
+      font-style: italic
+    }
+
+    ::ng-deep .fc-classic-lMo {
+      opacity: .5
+    }
+
+    ::ng-deep .fc-classic-Q3Z {
+      opacity: .65
+    }
+
+    ::ng-deep .fc-classic-iTG {
+      opacity: .75
+    }
+
+    ::ng-deep .fc-classic-MGT {
+      opacity: var(--fc-classic-background-event-foreground-opacity)
+    }
+
+    ::ng-deep .fc-classic-1kP {
+      box-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a
+    }
+
+    ::ng-deep .fc-classic-tkw {
+      box-shadow: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a
+    }
+
+    ::ng-deep .fc-classic-qNs {
+      box-shadow: 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a
+    }
+
+    ::ng-deep .fc-classic-A3h {
+      box-shadow: 0 0 0 1px var(--fc-classic-ring-color, currentcolor)
+    }
+
+    ::ng-deep .fc-classic-yKG {
+      --fc-classic-ring-color: var(--fc-classic-background)
+    }
+
+    ::ng-deep .fc-classic-2R2 {
+      outline-style: solid;
+      outline-width: 1px
+    }
+
+    ::ng-deep .fc-classic-0Bj {
+      outline-style: solid;
+      outline-width: 2px
+    }
+
+    ::ng-deep .fc-classic-fFh {
+      outline-offset: -2px
+    }
+
+    ::ng-deep .fc-classic-3Xj {
+      outline-offset: 2px
+    }
+
+    ::ng-deep .fc-classic-lYz {
+      outline-color: var(--fc-classic-button-outline)
+    }
+
+    ::ng-deep .fc-classic-zIi {
+      outline-color: var(--fc-classic-primary)
+    }
+
+    ::ng-deep .fc-classic-SDU {
+      background: linear-gradient(var(--fc-classic-muted), var(--fc-classic-muted))var(--fc-classic-background)
+    }
+
+    ::ng-deep .fc-classic-BaR {
+      background: linear-gradient(var(--fc-classic-strong), var(--fc-classic-strong))var(--fc-classic-background)
+    }
+
+    ::ng-deep .fc-classic-mAY:not(:is(:where(.fc-classic-bCs):hover *)) {
+      opacity: .65
+    }
+
+    @media not all and (hover:hover) {
+      ::ng-deep .fc-classic-mAY {
+        opacity: .65
+      }
+    }
+
+    @media not print {
+      ::ng-deep .fc-classic-hbn {
+        background-color: var(--fc-classic-today)
+      }
+    }
+
+    @media (hover:hover) {
+      ::ng-deep .fc-classic-vs6:is(:where(.fc-classic-bCs):hover *) {
+        display: block
+      }
+
+      ::ng-deep .fc-classic-Ogp:is(:where(.fc-classic-bCs):hover *) {
+        text-decoration-line: underline
+      }
+    }
+
+    ::ng-deep .fc-classic-uk6:first-child {
+      border-start-start-radius: 4px;
+      border-end-start-radius: 4px
+    }
+
+    ::ng-deep .fc-classic-Tuc:last-child {
+      border-start-end-radius: 4px;
+      border-end-end-radius: 4px
+    }
+
+    @media (hover:hover) {
+      ::ng-deep .fc-classic-bqK:hover {
+        border-color: var(--fc-classic-button-strong-border)
+      }
+
+      ::ng-deep .fc-classic-9Rj:hover {
+        background-color: var(--fc-classic-button-strong)
+      }
+
+      ::ng-deep .fc-classic-Ubk:hover {
+        background-color: var(--fc-classic-faint)
+      }
+
+      ::ng-deep .fc-classic-4yP:hover {
+        background-color: var(--fc-classic-muted)
+      }
+
+      ::ng-deep .fc-classic-Eu0:hover {
+        text-decoration-line: underline
+      }
+    }
+
+    ::ng-deep .fc-classic-OIx:focus-visible {
+      background-color: var(--fc-classic-faint)
+    }
+
+    ::ng-deep .fc-classic-tCP:focus-visible {
+      background-color: var(--fc-classic-muted)
+    }
+
+    ::ng-deep .fc-classic-uqo:focus-visible {
+      outline-style: solid;
+      outline-width: 2px
+    }
+
+    ::ng-deep .fc-classic-sOR:focus-visible {
+      outline-style: solid;
+      outline-width: 3px
+    }
+
+    ::ng-deep .fc-classic-aIH:active {
+      border-color: var(--fc-classic-button-strong-border)
+    }
+
+    ::ng-deep .fc-classic-5ky:active {
+      background-color: var(--fc-classic-button-strong)
+    }
+
+    ::ng-deep .fc-classic-28F:active {
+      background-color: var(--fc-classic-muted)
+    }
+
+    ::ng-deep .fc-classic-8gz:active {
+      background-color: var(--fc-classic-strong)
+    }
+
+    @media print {
+      ::ng-deep .fc-classic-jsy {
+        border-width: 1px
+      }
+
+      ::ng-deep .fc-classic-nQ5 {
+        border-color: var(--fc-classic-button-strong-border)
+      }
+
+      ::ng-deep .fc-classic-DO7 {
+        border-color: var(--fc-event-color)
+      }
+
+      ::ng-deep .fc-classic-4MR {
+        border-color: #000
+      }
+
+      ::ng-deep .fc-classic-vwH {
+        background-color: #fff
+      }
+
+      ::ng-deep .fc-classic-cfp {
+        color: #000
+      }
+    }
+
+    ::ng-deep [dir=rtl] .fc-classic-jY6 {
+      rotate: none
+    }
+
+    ::ng-deep [dir=rtl] .fc-classic-asP {
+      rotate: 180deg
+    }
+  `,
+    `
+    ::ng-deep :root {
+      --fc-classic-button: #334155;
+      --fc-classic-button-border: #334155;
+      --fc-classic-button-strong: #1e293b;
+      --fc-classic-button-strong-border: #0f172a;
+      --fc-classic-button-outline: #47556980;
+      --fc-classic-button-foreground: #fff;
+      --fc-classic-primary: #3788d8;
+      --fc-classic-primary-foreground: #fff;
+      --fc-classic-event: var(--fc-classic-primary);
+      --fc-classic-event-contrast: var(--fc-classic-primary-foreground);
+      --fc-classic-background-event: #22c55e;
+      --fc-classic-background-event-opacity: 15%;
+      --fc-classic-background-event-foreground-opacity: 50%;
+      --fc-classic-highlight: #cffafe66;
+      --fc-classic-today: #facc1526;
+      --fc-classic-now: #ef4444;
+      --fc-classic-small-dot-width: 8px;
+      --fc-classic-large-dot-width: 10px;
+      --fc-classic-background: #ffffff;
+      --fc-classic-faint: #0000000A;
+      --fc-classic-muted: #00000014;
+      --fc-classic-strong: #00000024;
+      --fc-classic-foreground: #030712;
+      --fc-classic-faint-foreground: #9ca3af;
+      --fc-classic-muted-foreground: #6b7280;
+      --fc-classic-border: #ddd;
+      --fc-classic-strong-border: #9ca3af;
+    }
+
+    @media not print {
+      ::ng-deep [data-color-scheme=dark] {
+        --fc-classic-highlight: #3b82f633;
+        --fc-classic-today: #fef08a1A;
+        --fc-classic-background: #030712;
+        --fc-classic-faint: #ffffff0A;
+        --fc-classic-muted: #ffffff14;
+        --fc-classic-strong: #ffffff24;
+        --fc-classic-foreground: #fff;
+        --fc-classic-faint-foreground: #4b5563;
+        --fc-classic-muted-foreground: #9ca3af;
+        --fc-classic-border: #1f2937;
+        --fc-classic-strong-border: #374151;
+      }
+    }
+  `,
+    `
     :host(rozie-full-calendar) { display: contents; }
     .rozie-fullcalendar {
       width: 100%;
       font-size: 0.875rem;
     }
-  `],
+  `,
+  ],
 })
 export class FullCalendar {
   private __rozieNgZone = inject(NgZone);
