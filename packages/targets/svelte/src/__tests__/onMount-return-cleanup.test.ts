@@ -68,3 +68,21 @@ describe('svelte — $onMount non-function return (Task 2b E2)', () => {
     expect(code2).toContain('return off;');
   });
 });
+
+// Stage 1 fix wave item 1 — E2's 'maybe' extraction applies to $onMount only. A returned
+// call in $onUpdate is part of the update body (there is no update cleanup), so it must
+// still run on every update, as it did before E2.
+describe('svelte — $onUpdate keeps a returned call in the update body', () => {
+  it('`return track()` still runs in the update hook', () => {
+    const code = emit(`const track = () => { globalThis.__t = 1 }
+\$onUpdate(() => {
+  globalThis.__u = 2
+  return track()
+})`);
+    const at = code.indexOf('$effect(');
+    expect(at).toBeGreaterThanOrEqual(0);
+    const hook = code.slice(at, at + 400);
+    expect(hook).toContain('globalThis.__u = 2');
+    expect(hook).toMatch(/track\(\);/);
+  });
+});

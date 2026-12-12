@@ -23,6 +23,7 @@ import type {
 import type { Diagnostic } from '../../diagnostics/Diagnostic.js';
 import type { ReactiveDepGraph } from '../../reactivity/ReactiveDepGraph.js';
 import { extractCleanupReturn } from '../../semantic/visitors.js';
+import { classifyCleanupReturn } from '../cleanupReturn.js';
 import { RozieErrorCode } from '../../diagnostics/codes.js';
 import type {
   ComputedDecl,
@@ -90,6 +91,19 @@ function pairLifecycleHooks(
         const extraction = extractCleanupReturn(callback);
         setup = extraction.setup;
         cleanup = extraction.cleanup ?? undefined;
+
+        // A 'maybe' return (`return track()`, `return off`) is a cleanup only for
+        // $onMount. $onUpdate has no cleanup slot — the Solid and Lit update
+        // emitters render `setup` alone — so lifting the return out of setup
+        // would drop the call. Keep the update body intact (pre-E2 behavior).
+        if (
+          entry.phase === 'update' &&
+          extraction.cleanup !== null &&
+          classifyCleanupReturn(extraction.cleanup) === 'maybe'
+        ) {
+          setup = callback.body;
+          cleanup = undefined;
+        }
 
         // Async + cleanup attempt → ROZ105 warning, drop cleanup.
         if (extraction.isAsync && extraction.warnings.length > 0) {

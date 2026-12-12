@@ -241,3 +241,28 @@ describe('LifecycleHook IR — non-function returns (E2)', () => {
     expect(diagnostics.some((d) => d.code === 'ROZ108')).toBe(false);
   });
 });
+
+describe('LifecycleHook IR — $onUpdate keeps a maybe-function return in setup (fix wave item 1)', () => {
+  const lowerSrc = (script: string) => {
+    const source = `<rozie name="P">\n<script>\n${script}\n</script>\n<template><div /></template>\n</rozie>`;
+    const { ast } = parse(source, { filename: 'P.rozie' });
+    return lowerToIR(ast!, { modifierRegistry: createDefaultRegistry() });
+  };
+  const lastIsReturn = (setup: t.Node): boolean =>
+    t.isBlockStatement(setup) && t.isReturnStatement(setup.body[setup.body.length - 1]);
+
+  it.each(['return track()', 'return off'])('$onUpdate `%s` stays in setup, no cleanup', (ret) => {
+    const { ir } = lowerSrc(`$onUpdate(() => {\n  console.log('u')\n  ${ret}\n})`);
+    const hook = ir!.lifecycle[0]!;
+    expect(hook.phase).toBe('update');
+    expect(hook.cleanup).toBeUndefined();
+    expect(lastIsReturn(hook.setup)).toBe(true);
+  });
+
+  it('$onMount `return track()` is still lifted into cleanup', () => {
+    const { ir } = lowerSrc(`$onMount(() => {\n  console.log('m')\n  return track()\n})`);
+    const hook = ir!.lifecycle[0]!;
+    expect(t.isCallExpression(hook.cleanup)).toBe(true);
+    expect(lastIsReturn(hook.setup)).toBe(false);
+  });
+});
