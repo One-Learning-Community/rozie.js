@@ -696,8 +696,13 @@ export const RozieErrorCode = {
   // ROZ163 — a whole-scope slot binding `<template #name="scope">` must be a plain binding name:
   // `$`-prefixed names are Rozie's sigil namespace (`#row="$props"` would shadow the sigil) and a
   // reserved word (`let`, `await`, `arguments`, …) cannot name a parameter in the emitted code.
-  // ROZ164 is the next free code after ROZ163.
   SLOT_SCOPE_NAME_INVALID: 'ROZ163', // error — `<template #name="x">` where `x` starts with `$` or is a reserved word; it cannot be the whole-scope binding. Rename it.
+  // ROZ164 — `$onUpdate` has no cleanup (Vue's `onUpdated` model, Task 3b): a returned value is
+  // ignored on every target. React's `useEffect` and Svelte's `$effect` used to run a returned
+  // function as a cleanup while the other four dropped it. Warned only for a statically known
+  // function (a function literal); a returned call or identifier is evaluated and ignored, silently.
+  // ROZ165 is the next free code after ROZ164.
+  UPDATE_CLEANUP_RETURN: 'ROZ164', // warning — $onUpdate(() => { …; return () => teardown() }): $onUpdate does not support a cleanup return, so the function is never called. Return the cleanup from $onMount, or tear down in $onUnmount.
 
   // ---- Compile-time correctness errors (Phase 2 Plan 02) — ROZ200..ROZ299 ----
   WRITE_TO_NON_MODEL_PROP: 'ROZ200', // error — SEM-02: $props.foo = … where foo lacks model: true (Phase 2 success criterion 2)

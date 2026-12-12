@@ -114,3 +114,42 @@ const subscribe = () => () => { globalThis.__s = 1 }`;
     }
   });
 });
+
+// Task 3b bug 1 — `$onUpdate` has no cleanup (Vue's `onUpdated` model). A function it returns is
+// never registered or run as a cleanup; a returned call still runs on every update.
+// React's `useEffect` used to run a returned function as a cleanup; now nothing returned reaches it.
+describe('react — $onUpdate has no cleanup (Task 3b)', () => {
+  const HELPERS = `const tick = () => { globalThis.__t = 1 }
+const off = () => { globalThis.__o = 1 }
+const track = () => { globalThis.__k = 1 }`;
+  const NO_CLEANUP: string[] = ["return () => clearInterval", "return off", "return track()"];
+  const SHAPES: Array<[string, string]> = [
+    ['function literal', `$onUpdate(() => {\n  const id = setInterval(tick, 1000)\n  return () => clearInterval(id)\n})`],
+    ['identifier', `$onUpdate(() => {\n  globalThis.__u = 1\n  return off\n})`],
+    ['maybe call', `$onUpdate(() => {\n  globalThis.__u = 2\n  return track()\n})`],
+    ['early identifier return', `$onUpdate(() => {\n  if (globalThis.__u) return off\n  return track()\n})`],
+    ['concise identifier', `$onUpdate(() => off)`],
+    ['concise function literal', `$onUpdate(() => () => clearInterval(1))`],
+  ];
+
+  it.each(SHAPES)('%s: registers no cleanup', (_name, hook) => {
+    const code = emit(`${HELPERS}\n${hook}`);
+    for (const needle of NO_CLEANUP) expect(code).not.toContain(needle);
+  });
+
+  it('a returned call still runs on every update', () => {
+    const code = emit(`${HELPERS}\n$onUpdate(() => {\n  globalThis.__u = 2\n  return track()\n})`);
+    const at = code.indexOf("useEffect(");
+    expect(code.slice(at, at + 400)).toContain("track();");
+  });
+
+  it('a concise identifier return is neither a cleanup nor called', () => {
+    const code = emit(`${HELPERS}\n$onUpdate(() => off)`);
+    expect(code).not.toContain("return off");
+  });
+
+  it('`$onUpdate(tick)` still calls tick on every update', () => {
+    const code = emit(`${HELPERS}\n$onUpdate(tick)`);
+    expect(code).toContain("tick();");
+  });
+});

@@ -42,7 +42,9 @@ import type {
   PropTypeAnnotation,
 } from '@rozie/core';
 import {
+  blockBodiedLifecycleCallback,
   buildPropJsdoc,
+  discardReturnValues,
   exposeSignatureAnnotation,
   exposeSignatureOverload,
   renderEmitHandlerType,
@@ -1430,7 +1432,26 @@ function emitLifecycleHooks(clonedProgram: t.File): {
     if (calleeName === '$onUpdate') {
       // Update phase: re-run on every reactive change. Svelte's $effect
       // auto-tracks signal reads — a plain $effect(setup) IS update phase.
-      lines.push(`$effect(() => (${genCode(arg as t.Node)})());`);
+      //
+      // Task 3b — `$onUpdate` has no cleanup (Vue's `onUpdated` model), but
+      // `$effect` runs a returned function as its teardown. So no value may
+      // reach it: own-scope `return <arg>`s are emptied (a returned call still
+      // runs), and a callable reference (`$onUpdate(tick)`) is called as a
+      // statement so its result is dropped.
+      if (t.isArrowFunctionExpression(arg) || t.isFunctionExpression(arg)) {
+        let fn: t.ArrowFunctionExpression | t.FunctionExpression = arg;
+        if (!arg.async) {
+          const normalized = blockBodiedLifecycleCallback(arg);
+          const block = normalized.body as t.BlockStatement;
+          const discarded = discardReturnValues(block);
+          if (discarded !== block) {
+            fn = t.arrowFunctionExpression(normalized.params, discarded, false);
+          }
+        }
+        lines.push(`$effect(() => (${genCode(fn)})());`);
+      } else {
+        lines.push(`$effect(() => { (${genCode(arg as t.Node)})(); });`);
+      }
       continue;
     }
 

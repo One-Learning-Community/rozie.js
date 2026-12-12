@@ -95,3 +95,85 @@ export function blockBodiedLifecycleCallback<
     false,
   );
 }
+
+/**
+ * Task 3b — `$onUpdate` has no cleanup (Vue's `onUpdated` model): whatever its
+ * callback returns is ignored on every target. Targets whose update primitive
+ * DOES treat a return value as a cleanup (React `useEffect`, Svelte `$effect`)
+ * must therefore never see one.
+ *
+ * Returns a copy of `block` in which every `return <arg>` of the callback's own
+ * scope (nested functions and classes are left alone) returns nothing:
+ *   - a 'maybe' argument (`track()`, `off`) is still evaluated, as a statement
+ *     before a bare `return;` — a returned call keeps running on every update;
+ *   - a 'function' or 'none' argument has no side effects and is dropped.
+ * The trailing top-level `return` loses its now-redundant bare `return;`.
+ * A block with no such `return` is returned as-is (same node), so a plain
+ * update body keeps its identity and its emitted output.
+ *
+ * @experimental — shape may change before v1.0
+ */
+export function discardReturnValues(block: t.BlockStatement): t.BlockStatement {
+  if (!hasOwnValueReturn(block)) return block;
+  const out = t.cloneNode(block, true, false);
+
+  const replacement = (ret: t.ReturnStatement): t.Statement[] => {
+    if (!ret.argument || classifyCleanupReturn(ret.argument) !== 'maybe') {
+      return [t.returnStatement(null)];
+    }
+    return [t.expressionStatement(ret.argument), t.returnStatement(null)];
+  };
+  const needsRewrite = (n: unknown): n is t.ReturnStatement =>
+    t.isReturnStatement(n as t.Node) && (n as t.ReturnStatement).argument != null;
+
+  const visit = (node: t.Node): void => {
+    const keys = t.VISITOR_KEYS[node.type] ?? [];
+    for (const key of keys) {
+      const child = (node as unknown as Record<string, unknown>)[key];
+      if (Array.isArray(child)) {
+        for (let i = 0; i < child.length; i++) {
+          const c = child[i] as t.Node | null;
+          if (!c) continue;
+          if (needsRewrite(c)) {
+            const rep = replacement(c);
+            child.splice(i, 1, ...rep);
+            i += rep.length - 1;
+          } else if (!t.isFunction(c) && !t.isClass(c)) {
+            visit(c);
+          }
+        }
+      } else if (child && typeof child === 'object' && 'type' in child) {
+        const c = child as t.Node;
+        if (needsRewrite(c)) {
+          (node as unknown as Record<string, unknown>)[key] = t.blockStatement(replacement(c));
+        } else if (!t.isFunction(c) && !t.isClass(c)) {
+          visit(c);
+        }
+      }
+    }
+  };
+  visit(out);
+
+  // `…; track(); return;` at the very end → `…; track();`
+  const last = out.body[out.body.length - 1];
+  if (last && t.isReturnStatement(last) && !last.argument && block.body.length > 0) {
+    const origLast = block.body[block.body.length - 1];
+    if (origLast && t.isReturnStatement(origLast) && origLast.argument) out.body.pop();
+  }
+  return out;
+}
+
+/** True when `node` contains a `return <arg>` of its own scope (not in a nested function/class). */
+function hasOwnValueReturn(node: t.Node): boolean {
+  if (t.isReturnStatement(node)) return node.argument != null;
+  for (const key of t.VISITOR_KEYS[node.type] ?? []) {
+    const child = (node as unknown as Record<string, unknown>)[key];
+    const kids = Array.isArray(child) ? child : [child];
+    for (const c of kids) {
+      if (!c || typeof c !== 'object' || !('type' in c)) continue;
+      if (t.isFunction(c as t.Node) || t.isClass(c as t.Node)) continue;
+      if (hasOwnValueReturn(c as t.Node)) return true;
+    }
+  }
+  return false;
+}

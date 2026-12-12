@@ -23,7 +23,11 @@ import type {
 import type { Diagnostic } from '../../diagnostics/Diagnostic.js';
 import type { ReactiveDepGraph } from '../../reactivity/ReactiveDepGraph.js';
 import { extractCleanupReturn } from '../../semantic/visitors.js';
-import { classifyCleanupReturn } from '../cleanupReturn.js';
+import {
+  blockBodiedLifecycleCallback,
+  classifyCleanupReturn,
+  discardReturnValues,
+} from '../cleanupReturn.js';
 import { RozieErrorCode } from '../../diagnostics/codes.js';
 import type {
   ComputedDecl,
@@ -92,17 +96,33 @@ function pairLifecycleHooks(
         setup = extraction.setup;
         cleanup = extraction.cleanup ?? undefined;
 
-        // A 'maybe' return (`return track()`, `return off`) is a cleanup only for
-        // $onMount. $onUpdate has no cleanup slot — the Solid and Lit update
-        // emitters render `setup` alone — so lifting the return out of setup
-        // would drop the call. Keep the update body intact (pre-E2 behavior).
-        if (
-          entry.phase === 'update' &&
-          extraction.cleanup !== null &&
-          classifyCleanupReturn(extraction.cleanup) === 'maybe'
-        ) {
-          setup = callback.body;
+        // Task 3b — `$onUpdate` has no cleanup (Vue's `onUpdated` model). Whatever
+        // its callback returns is ignored on every target, so the setup is the
+        // callback body with every own-scope `return <arg>` emptied: a returned
+        // call (`return track()`) still runs on every update; a returned function
+        // literal is dropped with ROZ164; nothing becomes `cleanup`. A concise
+        // `$onUpdate(() => off)` is a block `{ off; }`, never a callable Identifier
+        // setup (Solid / Lit would have CALLED `off` on every update).
+        if (entry.phase === 'update' && !extraction.isAsync) {
+          const block = blockBodiedLifecycleCallback(callback).body as t.BlockStatement;
+          const last = block.body[block.body.length - 1];
+          if (
+            last &&
+            t.isReturnStatement(last) &&
+            classifyCleanupReturn(last.argument) === 'function'
+          ) {
+            diagnostics.push({
+              code: RozieErrorCode.UPDATE_CLEANUP_RETURN,
+              severity: 'warning',
+              message:
+                '$onUpdate does not support a cleanup return — the returned function is never called',
+              loc: entry.sourceLoc,
+              hint: 'Return the cleanup from $onMount, or tear down in $onUnmount.',
+            });
+          }
+          setup = discardReturnValues(block);
           cleanup = undefined;
+          extraction.warnings.length = 0;
         }
 
         // Async + cleanup attempt → ROZ105 warning, drop cleanup.

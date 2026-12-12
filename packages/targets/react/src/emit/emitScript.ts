@@ -46,6 +46,7 @@ import {
   RozieErrorCode,
   blockBodiedLifecycleCallback,
   classifyCleanupReturn,
+  discardReturnValues,
   renderPropStaticType,
 } from '@rozie/core';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
@@ -2208,6 +2209,22 @@ function pairClonedLifecycle(
             );
             setupCloned = newArrow;
           }
+        }
+      }
+      // Task 3b — `$onUpdate` has no cleanup (Vue's `onUpdated` model): a value
+      // the callback returns must not reach `useEffect`, which would run a
+      // returned function as a cleanup. Every own-scope `return <arg>` is
+      // emptied; a returned call still runs on every update.
+      if (
+        lh.phase === 'update' &&
+        (t.isArrowFunctionExpression(setupCloned) || t.isFunctionExpression(setupCloned)) &&
+        !setupCloned.async
+      ) {
+        const normalized = blockBodiedLifecycleCallback(setupCloned);
+        const block = normalized.body as t.BlockStatement;
+        const discarded = discardReturnValues(block);
+        if (discarded !== block) {
+          setupCloned = t.arrowFunctionExpression(normalized.params, discarded, false);
         }
       }
       perHook.push({ setupCloned, cleanupCloned, cleanupMaybeNonFunction });

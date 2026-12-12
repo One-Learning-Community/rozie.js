@@ -251,12 +251,21 @@ describe('LifecycleHook IR — $onUpdate keeps a maybe-function return in setup 
   const lastIsReturn = (setup: t.Node): boolean =>
     t.isBlockStatement(setup) && t.isReturnStatement(setup.body[setup.body.length - 1]);
 
-  it.each(['return track()', 'return off'])('$onUpdate `%s` stays in setup, no cleanup', (ret) => {
+  // Task 3b: the returned value is evaluated as a statement (no `return`), so a returned call
+  // still runs and no update target can mistake the value for a cleanup.
+  it.each([
+    ['return track()', 'track'],
+    ['return off', 'off'],
+  ])('$onUpdate `%s` stays in setup as a statement, no cleanup', (ret, name) => {
     const { ir } = lowerSrc(`$onUpdate(() => {\n  console.log('u')\n  ${ret}\n})`);
     const hook = ir!.lifecycle[0]!;
     expect(hook.phase).toBe('update');
     expect(hook.cleanup).toBeUndefined();
-    expect(lastIsReturn(hook.setup)).toBe(true);
+    expect(lastIsReturn(hook.setup)).toBe(false);
+    const last = (hook.setup as t.BlockStatement).body.at(-1)!;
+    expect(t.isExpressionStatement(last)).toBe(true);
+    const e = (last as t.ExpressionStatement).expression;
+    expect(t.isCallExpression(e) ? (e.callee as t.Identifier).name : (e as t.Identifier).name).toBe(name);
   });
 
   it('$onMount `return track()` is still lifted into cleanup', () => {
@@ -310,6 +319,81 @@ describe('LifecycleHook IR — concise-body $onMount is lowered like a block ret
     const { ir } = lowerSrc(`$onUpdate(() => track())`);
     const hook = ir!.lifecycle[0]!;
     expect(hook.cleanup).toBeUndefined();
-    expect(t.isCallExpression(hook.setup)).toBe(true);
+    // Task 3b bug 1: `{ track(); }` — the call as a statement, never a returned value.
+    const only = (hook.setup as t.BlockStatement).body[0]!;
+    expect(t.isExpressionStatement(only) && t.isCallExpression(only.expression)).toBe(true);
+  });
+});
+
+// Task 3b bug 1 — `$onUpdate` has no cleanup (Vue's `onUpdated` model): nothing it returns is a
+// cleanup. A returned function literal is dropped with ROZ164; a maybe-function is evaluated
+// silently; early `return <arg>`s are emptied too.
+describe('LifecycleHook IR — $onUpdate has no cleanup (Task 3b)', () => {
+  const lowerSrc = (script: string) => {
+    const source = `<rozie name="P">\n<script>\n${script}\n</script>\n<template><div /></template>\n</rozie>`;
+    const { ast } = parse(source, { filename: 'P.rozie' });
+    return lowerToIR(ast!, { modifierRegistry: createDefaultRegistry() });
+  };
+  const hasValueReturn = (n: t.Node): boolean => {
+    if (t.isReturnStatement(n)) return n.argument != null;
+    if (t.isFunction(n)) return false;
+    for (const k of t.VISITOR_KEYS[n.type] ?? []) {
+      const c = (n as unknown as Record<string, unknown>)[k];
+      for (const x of Array.isArray(c) ? c : [c]) {
+        if (x && typeof x === 'object' && 'type' in x && hasValueReturn(x as t.Node)) return true;
+      }
+    }
+    return false;
+  };
+
+  it.each([
+    ['a block function-literal return', `$onUpdate(() => {\n  const id = setInterval(tick, 1000)\n  return () => clearInterval(id)\n})`],
+    ['a concise function literal', `$onUpdate(() => () => clearInterval(1))`],
+  ])('%s → ROZ164 warning, no cleanup, no value return', (_n, src) => {
+    const { ir, diagnostics } = lowerSrc(src);
+    const hook = ir!.lifecycle[0]!;
+    expect(hook.cleanup).toBeUndefined();
+    expect(hasValueReturn(hook.setup)).toBe(false);
+    const roz164 = diagnostics.filter((d) => d.code === 'ROZ164');
+    expect(roz164).toHaveLength(1);
+    expect(roz164[0]!.severity).toBe('warning');
+    expect(roz164[0]!.message).toContain('$onUpdate');
+    expect(roz164[0]!.hint).toContain('$onMount');
+    expect(roz164[0]!.hint).toContain('$onUnmount');
+  });
+
+  it.each([
+    ['return off', `$onUpdate(() => {\n  console.log('u')\n  return off\n})`],
+    ['return track()', `$onUpdate(() => {\n  console.log('u')\n  return track()\n})`],
+    ['an early return off', `$onUpdate(() => {\n  if (x) return off\n  console.log('u')\n})`],
+    ['a conditional return', `$onUpdate(() => ok ? a : b)`],
+    ['return 42', `$onUpdate(() => {\n  console.log('u')\n  return 42\n})`],
+  ])('%s → no cleanup, no value return, no warning', (_n, src) => {
+    const { ir, diagnostics } = lowerSrc(src);
+    const hook = ir!.lifecycle[0]!;
+    expect(hook.cleanup).toBeUndefined();
+    expect(hasValueReturn(hook.setup)).toBe(false);
+    expect(diagnostics.filter((d) => ['ROZ107', 'ROZ108', 'ROZ164'].includes(d.code))).toEqual([]);
+  });
+
+  it('a concise `$onUpdate(() => off)` is a block `{ off; }`, not a callable Identifier setup', () => {
+    const { ir } = lowerSrc(`$onUpdate(() => off)`);
+    const setup = ir!.lifecycle[0]!.setup;
+    expect(t.isBlockStatement(setup)).toBe(true);
+    const only = (setup as t.BlockStatement).body[0]!;
+    expect(t.isExpressionStatement(only) && t.isIdentifier(only.expression, { name: 'off' })).toBe(true);
+  });
+
+  it('an update body with no value return keeps its node identity', () => {
+    const { ir } = lowerSrc(`$onUpdate(() => {\n  if (x) return;\n  console.log('u')\n})`);
+    const hook = ir!.lifecycle[0]!;
+    expect(t.isBlockStatement(hook.setup)).toBe(true);
+    expect((hook.setup as t.BlockStatement).body).toHaveLength(2);
+  });
+
+  it('$onMount still lifts a returned function into cleanup (no ROZ164)', () => {
+    const { ir, diagnostics } = lowerSrc(`$onMount(() => {\n  const id = setInterval(tick, 1)\n  return () => clearInterval(id)\n})`);
+    expect(t.isArrowFunctionExpression(ir!.lifecycle[0]!.cleanup)).toBe(true);
+    expect(diagnostics.some((d) => d.code === 'ROZ164')).toBe(false);
   });
 });

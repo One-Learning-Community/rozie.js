@@ -86,6 +86,7 @@ export { renderPropStaticType, tsTypeAdmitsNull } from './codegen/renderPropStat
 export {
   blockBodiedLifecycleCallback,
   classifyCleanupReturn,
+  discardReturnValues,
   type CleanupReturnKind,
 } from './ir/cleanupReturn.js';
 // Typed public surface P1 (spec §4.2) — shared type seams consumed by every
