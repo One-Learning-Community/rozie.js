@@ -207,7 +207,7 @@ export interface DataTableCellSlotContext {
   row: any;
   value: any;
 }
-/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. */
+/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. `typedText` is the text the user typed to open this editor (the opening key plus any keys typed before the editor took focus), or `null` when it was opened another way (F2, Enter, a click, a verb, a row edit); `value` stays the stored value. */
 export interface DataTableEditorSlotContext {
   columnId: string;
   column: TableColumn<any, any, unknown>;
@@ -221,6 +221,7 @@ export interface DataTableEditorSlotContext {
   autofocus: boolean;
   rangeSize: number;
   labels: DataTableLabels;
+  typedText: string | null;
 }
 // DataTableLabels and DataTableCellsChangedOp are declared in helpers/labels.ts (next to the
 // English defaults, which a type gate holds equal to them) so the drop-ins' label types can be
@@ -336,7 +337,7 @@ interface CellCtx {
 interface EditorCtx {
   $implicit: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels };
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; typedText: string | null; rangeSize: number; labels: DataTableLabels };
   columnId: string;
   column: TableColumn<any, any, unknown>;
   row: any;
@@ -347,6 +348,7 @@ interface EditorCtx {
   cancel: () => void;
   columnLabel: string;
   autofocus: boolean;
+  typedText: string | null;
   rangeSize: number;
   labels: DataTableLabels;
 }
@@ -380,7 +382,7 @@ interface CellCtx {
 interface EditorCtx {
   $implicit: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels };
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; typedText: string | null; rangeSize: number; labels: DataTableLabels };
   columnId: string;
   column: TableColumn<any, any, unknown>;
   row: any;
@@ -391,6 +393,7 @@ interface EditorCtx {
   cancel: () => void;
   columnLabel: string;
   autofocus: boolean;
+  typedText: string | null;
   rangeSize: number;
   labels: DataTableLabels;
 }
@@ -672,12 +675,12 @@ interface EditorCtx {
     } @else if (editorTypeOf(cell.column.id) === 'date') {
     <input class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorDateValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
     } @else if (editorTypeOf(cell.column.id) === 'custom') {
-    <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)" (focusout)="onEditorDropinFocusOut($event)">
+    <span style="display:contents" data-custom-editor="" (keydown)="onEditorDropinKeyDown($event)" (focusout)="onEditorDropinFocusOut($event)">
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
-    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
+    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), typedText: typedTextFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), typedText: typedTextFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
                   @if ((editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor'])) {
-    <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
+    <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), typedText: typedTextFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), typedText: typedTextFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
                     <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
                   }
@@ -908,12 +911,12 @@ interface EditorCtx {
     } @else if (editorTypeOf(cell.column.id) === 'date') {
     <input class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorDateValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
     } @else if (editorTypeOf(cell.column.id) === 'custom') {
-    <span style="display:contents" (keydown)="onEditorDropinKeyDown($event)" (focusout)="onEditorDropinFocusOut($event)">
+    <span style="display:contents" data-custom-editor="" (keydown)="onEditorDropinKeyDown($event)" (focusout)="onEditorDropinFocusOut($event)">
                 @if ((__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`])) {
-    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
+    <ng-container *ngTemplateOutlet="(__rozieFillMap()[\`editor-\${cell.column.id}\`] ?? templates()?.[\`editor-\${cell.column.id}\`]); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), typedText: typedTextFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), typedText: typedTextFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
                   @if ((editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor'])) {
-    <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
+    <ng-container *ngTemplateOutlet="(editorTpl ?? __rozieFillMap()['editor'] ?? templates()?.['editor']); context: { $implicit: { columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), typedText: typedTextFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }, columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), typedText: typedTextFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }" />
     } @else {
                     <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" [attr.aria-invalid]="rozieAttr(invalidMsg() ? 'true' : null)" [value]="editorValueFor(cell.column.id)" (input)="onCellEditorInput(cell.column.id, $event)" (keydown)="onEditorKeyDown($event)" (blur)="onEditorBlur($event)" />
                   }
@@ -1724,6 +1727,7 @@ export class DataTable {
   editingRow = signal(-1);
   editingCol = signal(-1);
   draftValue = signal<any>(null);
+  typedText = signal<any>(null);
   invalidMsg = signal('');
   editVer = signal(0);
   editFocusColId = signal<any>(null);
@@ -2136,7 +2140,11 @@ export class DataTable {
         // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
         // external swap): the record at the snapshot's index is the one we just wrote, so take it.
         // Only when the length is unchanged — an echo cannot add or remove rows.
-        if (dataChanged && this.unstampedEcho && this.editSnapshot && (fedData || []).length === this.editSnapshot.length) this.refreshEditSnapshot(fedData);
+        // Item 2 (0.11.0): and only when the record there equals the one the table wrote. A parent that
+        // saves and refetches can hand back the same number of rows in another order; adopting the
+        // record that moved into the index kept the next editor open, and Enter wrote its draft into
+        // that other record. Not adopted, the swap check below cancels the edit.
+        if (dataChanged && this.unstampedEcho && this.editSnapshot && (fedData || []).length === this.editSnapshot.length && this.echoMatchesWrite(fedData, this.lastTableWrite)) this.refreshEditSnapshot(fedData);
         this.pendingViewChange = false;
         if (dataChanged) {
           this.pendingWrite = false;
@@ -2687,6 +2695,10 @@ export class DataTable {
   // it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
   // One-shot: cleared by the refresh that saw the data change.
   unstampedEcho = false;
+  // Item 2 (0.11.0): the array the table itself last wrote (writeData). An unstamped echo is taken
+  // for the echo of that write only when the record at the open edit's index equals the one written
+  // there (echoMatchesWrite); a refetch that put another record there is an external swap.
+  lastTableWrite: unknown[] | null = null;
   // A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
   // count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
   manualTotalSeen = false;
@@ -3633,6 +3645,7 @@ export class DataTable {
     this.carryPendingCuts(prevData, next);
     this.pendingWrite = true;
     const fresh = Array.isArray(next) ? next.slice() : next;
+    this.lastTableWrite = Array.isArray(fresh) ? fresh : null;
     try {
       Object.defineProperty(fresh, this.DATA_WRITE_TOKEN_KEY, {
         value: true,
@@ -7351,8 +7364,13 @@ export class DataTable {
       e.preventDefault();
       const editType = this.editorTypeOf(this.activeCellColumnId());
       const seed = editType === 'text' || editType === 'number' ? key : null;
-      this.beginEdit(__activeRow, __activeColIndex, seed);
-      if (seed != null) this.armTypeAhead(seed);
+      // 0.11.0: a custom (#editor) editor opens with its stored value as before; the key goes to the
+      // `typedText` scope prop (beginEdit sets it before the editor renders), and the type-ahead
+      // window collects the keys that follow until focus is inside the editor.
+      const custom = editType === 'custom';
+      const sessionBefore = this.editSession;
+      this.beginEdit(__activeRow, __activeColIndex, seed, custom ? key : null);
+      if (seed != null) this.armTypeAhead(seed);else if (custom && this.editSession !== sessionBefore) this.armTypeAhead(key, true, __activeRow, __activeColIndex);
       return;
     }
     // ── C2 (phase 63 wave-8): Enter on a GROUP-HEADER cell toggles that group's collapse/
@@ -9777,7 +9795,7 @@ export class DataTable {
   // editor opens holding just that char). Resolves the column from the PASSED indices (not
   // $data) so a Tab-advance that just setState'd activeRow/Col works on React. Clears any
   // prior invalid state. Focus moves into the editor.
-  beginEdit = (rowIndex: any, colIndex: any, seed: any) => {
+  beginEdit = (rowIndex: any, colIndex: any, seed: any, typedText: any = null) => {
     // C1 (quick 260906-cvo) — Layer 2: closes the `onGridClick` (singleClickEdit) path, which
     // calls beginEdit directly gated ONLY on columnEditable — isActiveCellEditable (Layer 1)
     // does not run on that path at all.
@@ -9804,6 +9822,9 @@ export class DataTable {
     this.editingRowIndex.set(null);
     this.rowDraft.set({});
     this.rowDraftSync = {};
+    // 0.11.0: a custom editor's typed text (onGridKeyDown) — written BEFORE the editing pair, so the
+    // slot's first render already holds it on Solid, which renders on each write.
+    this.typedText.set(typeof typedText === 'string' ? typedText : null);
     this.editingRow.set(rowIndex);
     this.editingCol.set(colIndex);
     this.draftValue.set(seed != null ? seed : this.cellValueAt(rowIndex, colIndex));
@@ -9829,20 +9850,41 @@ export class DataTable {
   // onGridKeyDown does after the IME check) appends printable keys to the draft in order, and keeps
   // an Enter/Tab/Escape to replay on the editor once it holds focus, so it commits, advances or
   // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
-  // and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
-  // custom #editor column opens with its stored value and no seed, as before.
+  // and IME keys are not buffered. Built-in text/number editors take the keys as their draft. A
+  // custom #editor column (0.11.0) opens with its stored value as before, and the keys go to the
+  // `typedText` scope prop instead (`custom` mode): the window ends once focus is anywhere inside the
+  // editing cell, an Enter/Tab/Escape is replayed on the focused control there, and if nothing in the
+  // cell takes focus in time an Escape still cancels while an Enter/Tab is dropped (the host cannot
+  // commit an editor it does not own), leaving the editor open with its typed text.
   // R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
   // has been replayed, they go where they would have gone with no delay: after a Tab, into the
   // editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
   // other editor), to the grid, which handles them as it always does.
-  armTypeAhead = (seed: any) => {
+  armTypeAhead = (seed: any, custom: any = false, rowIndex: any = -1, colIndex: any = -1) => {
     this.typeAhead = {
       session: this.editSession,
       text: String(seed),
       terminal: null,
-      after: []
+      after: [],
+      custom: custom === true,
+      row: rowIndex,
+      col: colIndex
     };
     this.flushTypeAheadWhenReady();
+  };
+  // The open custom editor's cell (by the indices it was opened at), and whether a focused node sits
+  // inside it — walking the composed tree (a slot's assigned nodes, shadow hosts), so a consumer
+  // control slotted into Lit's shadow DOM counts. The cell itself does not.
+  typeAheadCellEl = (ta: any) => this.resolveEditFocusCellEl(ta.row, ta.col);
+  insideEditingCell = (ta: any, node: any) => {
+    const cellEl = this.typeAheadCellEl(ta);
+    if (!cellEl || !node || node === cellEl) return false;
+    let n = node;
+    while (n) {
+      if (n === cellEl) return true;
+      n = n.assignedSlot || n.parentNode || n.host || null;
+    }
+    return false;
   };
   typeAheadKey = (e: any) => {
     const ta = this.typeAhead;
@@ -9854,6 +9896,7 @@ export class DataTable {
     // A key from inside an editor is that editor's (focus already arrived there).
     const t = e.target;
     if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false;
+    if (ta.custom && this.insideEditingCell(ta, t)) return false;
     if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false;
     const key = e.key;
     // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
@@ -9877,13 +9920,13 @@ export class DataTable {
     if (key === 'Backspace') {
       e.preventDefault();
       ta.text = ta.text.slice(0, -1);
-      this.draftValue.set(ta.text);
+      if (ta.custom) this.typedText.set(ta.text);else this.draftValue.set(ta.text);
       return true;
     }
     if (typeof key === 'string' && key.length === 1) {
       e.preventDefault();
       ta.text = ta.text + key;
-      this.draftValue.set(ta.text);
+      if (ta.custom) this.typedText.set(ta.text);else this.draftValue.set(ta.text);
       return true;
     }
     return false;
@@ -9902,12 +9945,26 @@ export class DataTable {
       }
       let ae = this.gridRoot && this.gridRoot.getRootNode ? this.gridRoot.getRootNode().activeElement : null;
       while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
-      if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
+      if (ae && (ae.closest && ae.closest('[data-editing-cell]') || ta.custom && this.insideEditingCell(ta, ae))) {
         this.typeAhead = null;
         this.replayTerminal(ae, ta);
         return;
       }
       attempts = attempts + 1;
+      if (attempts >= 60 && ta.custom) {
+        // Nothing in the custom editor's cell took focus. An Escape still cancels (replayed on the
+        // drop-in wrapper, which cancels for it); an Enter/Tab cannot commit an editor the host does
+        // not own, so the editor stays open with its typed text, and keys queued after it are dropped.
+        this.typeAhead = null;
+        const cellEl = this.typeAheadCellEl(ta);
+        const wrapper = cellEl && cellEl.querySelector ? cellEl.querySelector('[data-custom-editor]') : null;
+        if (wrapper && ta.terminal && ta.terminal.key === 'Escape') this.replayTerminal(wrapper, {
+          terminal: ta.terminal,
+          after: [],
+          custom: true
+        });
+        return;
+      }
       if (attempts >= 60) {
         // R3: the editor never took focus. Release the window and apply the closing key to the
         // edit anyway, on the editor element itself (its own keydown handler commits, advances or
@@ -9937,7 +9994,11 @@ export class DataTable {
   replayTerminal = (editorEl: any, ta: any) => {
     if (!ta.terminal) return;
     const session = this.editSession;
+    // A custom editor may not handle Escape itself: the drop-in wrapper cancels this session's edit
+    // for it if it is still open once the key has passed the editor (onEditorDropinKeyDown).
+    if (ta.custom && ta.terminal.key === 'Escape') this.typeAheadEscapeSession = session;
     this.keydownOn(editorEl, ta.terminal);
+    this.typeAheadEscapeSession = -1;
     if (ta.after && ta.after.length) this.replayQueuedKeys(ta.after, session);
   };
   deepActiveElement = () => {
@@ -10182,6 +10243,7 @@ export class DataTable {
     this.editingRow.set(-1);
     this.editingCol.set(-1);
     this.draftValue.set(null);
+    this.typedText.set(null);
     this.invalidMsg.set('');
     this.activeInControl.set(false);
     this.editVer.set(this.editVer() + 1);
@@ -10196,6 +10258,7 @@ export class DataTable {
     this.editingRowIndex.set(null);
     this.rowDraft.set({});
     this.rowDraftSync = {};
+    this.typedText.set(null);
     this.invalidMsg.set('');
     this.activeInControl.set(false);
     this.editVer.set(this.editVer() + 1);
@@ -10217,6 +10280,15 @@ export class DataTable {
       if (this.editingRow() !== rowIndex) return false;
     }
     return __editFocusColId != null && __editFocusColId === colId;
+  };
+  // 0.11.0: the `typedText` #editor scope prop for a given (colId, rowIndex) — the text the user typed
+  // to open THIS single-cell editor, and null for every other cell, for a row edit, and once the edit
+  // ends. Re-derives on every editVer bump, like editorAutofocusFor.
+  typedTextFor = (colId: any, rowIndex: any) => {
+    const __typedText = this.typedText();
+    if (this.editVer() < 0 || this.editingRowIndex() != null) return null;
+    if (this.editingRow() !== rowIndex || typeof __typedText !== 'string') return null;
+    return this.editingColumnId() === colId ? __typedText : null;
   };
   // B3: coerce the committed value by the column's built-in editor type at the single
   // commit funnel. A 'number' editor commits a real Number; an empty/whitespace/non-numeric
@@ -10275,11 +10347,19 @@ export class DataTable {
   takeEditSnapshot = (kind: any, rowIndex: any, colId: any) => {
     const data = this.currentData() || [];
     const srcIndex = this.sourceIndexOfRow(rowIndex);
+    // Item 2 (0.11.0): the record is the one the editor opens ON — the row model's. When new data
+    // has already arrived but the row model has not re-derived from it yet (Svelte/Solid: a parent
+    // that refetches inside its cell-edit-commit handler, before a Tab opens the next editor), the
+    // row's record is no longer in `data`, and `data[srcIndex]` is whatever record now sits at that
+    // index — taking it would make the refetch look like no change at all.
+    const row = (this.rows() || [])[rowIndex];
+    const original = row ? row.original : undefined;
+    const record = original != null && data.indexOf(original) < 0 ? original : srcIndex >= 0 ? data[srcIndex] : null;
     this.editSnapshot = {
       kind,
       colId,
       srcIndex,
-      record: srcIndex >= 0 ? data[srcIndex] : null,
+      record,
       length: data.length
     };
   };
@@ -10295,6 +10375,16 @@ export class DataTable {
       record: this.editSnapshot.srcIndex >= 0 ? list[this.editSnapshot.srcIndex] : null,
       length: list.length
     };
+  };
+  // Item 2 (0.11.0): is unstamped fresh data the echo of the table's own last write? Only when the
+  // record at the open edit's source index is shallow-equal to the record the table wrote there. A
+  // refetch that re-sorted another record into that index (same length) is an external swap, and
+  // must not be adopted as the edit's record.
+  echoMatchesWrite = (data: any, written: any) => {
+    if (!this.editSnapshot || this.editSnapshot.srcIndex < 0 || !Array.isArray(written)) return false;
+    const list = data || [];
+    if (list.length !== written.length) return false;
+    return shallowEqualRecord(list[this.editSnapshot.srcIndex], written[this.editSnapshot.srcIndex]);
   };
   // True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
   swapInvalidatesEdit = (data: any) => {
@@ -11017,6 +11107,9 @@ export class DataTable {
   // focus (armTypeAhead / typeAheadKey / flushTypeAheadWhenReady, editCellLifecycle.rzts).
   // Null when no editor is opening. A top-level `let`, so it is fresh on React too.
   typeAhead: any = null;
+  // 0.11.0: the edit session whose type-ahead Escape is being replayed on a custom editor. The drop-in
+  // wrapper (onEditorDropinKeyDown) cancels that session's edit if the editor itself did not.
+  typeAheadEscapeSession = -1;
   // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
   // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
   // (editingRowIndex != null) each editable cell owns its OWN draft keyed by columnId in
@@ -11459,6 +11552,17 @@ export class DataTable {
         e.preventDefault();
         this.rowEditTab(e.target, e.shiftKey);
         return;
+      }
+      return;
+    }
+    // 0.11.0: an Escape typed while a custom editor was opening, replayed on it once it held focus
+    // (replayTerminal). If the editor did not end the edit itself, cancel it, as Escape does for the
+    // built-in editors. editSession is a top-level `let`, fresh on every target.
+    if (key === 'Escape' && this.typeAheadEscapeSession >= 0 && this.typeAheadEscapeSession === this.editSession) {
+      this.typeAheadEscapeSession = -1;
+      if (!e.defaultPrevented) {
+        e.preventDefault();
+        this.cancelEdit();
       }
       return;
     }

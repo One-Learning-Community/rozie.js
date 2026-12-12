@@ -13,13 +13,14 @@ import { parseNumberDraft } from './helpers/numberDraft';
 // control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
 // already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
 // `touched` keeps the live prop read from overwriting the user once they start typing.
+// 0.11.0: a typed opening (`typedText` a string) starts the draft from the typed text instead.
 
 @Component({
   selector: 'rozie-editor-number',
   standalone: true,
   template: `
 
-    <input #inputEl class="rdt-cell-editor" type="text" data-editing-cell="" [attr.aria-label]="rozieAttr(a11yLabel())" [value]="draftValue()" (input)="onInput($event)" (keydown)="onKeydown($event)" (blur)="onBlur()" />
+    <input #inputEl class="rdt-cell-editor" type="text" data-editing-cell="" [attr.aria-label]="rozieAttr(a11yLabel())" [value]="draftValue()" (input)="onInput($event)" (keydown)="onKeydown($event)" (focus)="onFocus($event)" (blur)="onBlur()" />
 
   `,
   styles: [`
@@ -57,6 +58,10 @@ export class EditorNumber {
    */
   autofocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
+   * The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.
+   */
+  typedText: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
+  /**
    * The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel: import('@angular/core').InputSignal<string> = input<string>('');
@@ -77,7 +82,23 @@ export class EditorNumber {
     });
   }
 
-  draftValue = () => this.touched() ? this.draft() : this.value() != null ? String(this.value()) : '';
+  typedOpen = () => typeof this.typedText() === 'string';
+  draftValue = () => this.touched() ? this.draft() : this.typedOpen() ? String(this.typedText()) : this.value() != null ? String(this.value()) : '';
+  // 0.11.0: once the input has focus the typed text is the user's draft — it stops following the
+  // prop — and the caret goes to its end (no select-all), as on the built-in editors.
+  onFocus = (e: any) => {
+    if (this.touched() || !this.typedOpen()) return;
+    const text = String(this.typedText());
+    this.draft.set(text);
+    this.touched.set(true);
+    const el = e ? e.target : null;
+    if (el && el.setSelectionRange) {
+      const end = text.length;
+      try {
+        el.setSelectionRange(end, end);
+      } catch (err: any) {}
+    }
+  };
   onInput = (e: any) => {
     this.draft.set(e && e.target ? e.target.value : '');
     this.touched.set(true);
@@ -96,7 +117,7 @@ export class EditorNumber {
     if (!__commit) return;
     // C-08: an untouched editor commits the stored value as it is — a stored "5" or an undefined is
     // not rewritten to 5 / null by a bare Enter or blur (the host sees no change).
-    if (!this.touched()) {
+    if (!this.touched() && !this.typedOpen()) {
       __commit(__value);
       return;
     }

@@ -22,7 +22,7 @@ table whenever you want editing.
 
 A cell enters edit mode on **double-click**, on `F2` / `Enter` (which seeds the current value), or via the [`editCell(rowIndex, colIndex)`](/components/data-table-api#imperative-handle) verb. Set `singleClickEdit` to open the editor on a single click instead of a double-click. `Enter` commits; `Escape` cancels.
 
-A printable keypress also opens the editor, but what it does with the typed character depends on the editor type: on `text` / `number` it seeds the editor with that character (replacing the current value); on `select` / `custom` it opens with the current value instead, exactly like `F2` / `Enter` (a typed character is not a valid option or custom value, so it is not used to seed). A `checkbox` cell is different again — `Space`, `Enter`, and `F2` toggle and commit it **instantly, with no editor opening at all**; no other printable key does anything on a checkbox cell.
+A printable keypress also opens the editor, but what it does with the typed character depends on the editor type: on `text` / `number` it seeds the editor with that character (replacing the current value); on `select` it opens with the current value instead, exactly like `F2` / `Enter` (a typed character is not a valid option, so it is not used to seed). A `custom` editor also opens with the current `value`, and gets what was typed as `typedText` (see [Opening a custom editor by typing](#opening-a-custom-editor-by-typing)). A `checkbox` cell is different again — `Space`, `Enter`, and `F2` toggle and commit it **instantly, with no editor opening at all**; no other printable key does anything on a checkbox cell.
 
 Committing an editor you did not change (a bare `Enter`, `Tab` or click-away) writes nothing: the cell keeps its value exactly as stored, even when the editor would have shown it as text. The one exception is a select editor opened on a value that is not among its options: it shows the first option, and `Enter` writes that option. `Tab`, a click away or a blur still write nothing.
 
@@ -106,11 +106,29 @@ Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column
 
 | Component | Renders | Extra props |
 | --- | --- | --- |
-| `EditorText` | `<input type="text">` | — |
-| `EditorNumber` | `<input type="text">` | — |
+| `EditorText` | `<input type="text">` | `typedText` (from the scope) |
+| `EditorNumber` | `<input type="text">` | `typedText` (from the scope) |
 | `EditorSelect` | `<select>` | `options: [{ value, label }]` |
 | `EditorCheckbox` | `<input type="checkbox">` | — |
 | `EditorDate` | `<input type="date">` | — |
+
+### Opening a custom editor by typing
+
+When a printable key opens a `custom` editor, the `#editor` scope carries `typedText`: the key that opened it, plus any keys typed before focus reaches your editor (Backspace removes the last one). It is `null` when the editor was opened any other way (`F2`, `Enter`, a click, `editCell`, a row edit), and for every cell except the one being opened. It is set before your editor first renders and updates during that short opening window, stops changing once focus is inside the editor's cell, and goes back to `null` when the edit ends. `value` is still the stored value. An `Escape` typed in the window cancels the edit; an `Enter` or `Tab` is delivered to your editor's focused control once it has focus (if nothing in the editor takes focus, the editor stays open with the typed text).
+
+`EditorText` and `EditorNumber` take `typedText` as a prop: given a string they start their draft from it instead of `value`, with the caret at the end, so typing `-5` and `Enter` on a number cell commits `-5`. Spreading the scope into them forwards it with no change:
+
+```vue
+<DataTable interactionMode="grid" v-model:data="rows">
+  <Column field="name" header="Name" :editable="true" editor="custom" />
+  <Column field="note" header="Note" :editable="true" editor="custom" />
+  <template #editor="scope">
+    <EditorText v-if="scope.columnId === 'name'" v-bind="scope" />
+    <!-- your own editor: start from the typed text when there is one -->
+    <MyNoteEditor v-else :initial="scope.typedText ?? scope.value" :commit="scope.commit" :cancel="scope.cancel" :autofocus="scope.autofocus" />
+  </template>
+</DataTable>
+```
 
 **Clicking away from a custom editor.** When the user clicks outside an open `#editor` editor, or your code calls `commitEditing()`, the table blurs the focused control inside the editor so that its own blur handler can commit. A single-cell editor that is still open a frame later is cancelled only in two cases: the user pressed another cell of the same grid, or the blur came from `commitEditing()` (focus then returns to the editor's cell). A press outside the grid, or focus moving elsewhere, such as into the editor's own popup, leaves it open, and a later `commit(value)` or `cancel()` from it still works. Focus then returns to the editor's cell once it has nowhere else to be, for example when your popup is removed and focus falls to the page. The table waits up to 5 seconds for a popup that still holds focus to close. If the user has moved focus to another control outside the grid, it stays there. A row edit commits on a click outside the editing row. If your `commit` call is rejected by the column's `validate`, the editor stays open and focus goes back into it. Keys that belong to an IME composition (`isComposing`) never commit, move or open an editor.
 

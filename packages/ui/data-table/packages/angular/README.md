@@ -336,7 +336,7 @@ import {
     <!-- OPT-IN drop-in editors fill the #editor template — DataTable stays the headless
          default; the editors are additive named exports. Each takes the slot scope as
          inputs ([columnId] [columnLabel] [column] [row] [value] [commit] [cancel] [autofocus]); EditorSelect
-         also takes [options]. Mark each column editor="custom" so the #editor slot drives it. -->
+         also takes [options], and EditorText / EditorNumber take [typedText]. Mark each column editor="custom" so the #editor slot drives it. -->
     <rozie-data-table
       interactionMode="grid"
       [(data)]="rows"
@@ -348,13 +348,13 @@ import {
       <rozie-column field="active" header="Active" [editable]="true" editor="custom" />
       <rozie-column field="due" header="Due" [editable]="true" editor="custom" />
 
-      <ng-template #editor let-columnId="columnId" let-columnLabel="columnLabel" let-column="column" let-row="row" let-value="value" let-commit="commit" let-cancel="cancel" let-autofocus="autofocus">
+      <ng-template #editor let-columnId="columnId" let-columnLabel="columnLabel" let-column="column" let-row="row" let-value="value" let-commit="commit" let-cancel="cancel" let-autofocus="autofocus" let-typedText="typedText">
         @switch (columnId) {
           @case ('name') {
-            <rozie-editor-text [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" />
+            <rozie-editor-text [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" [typedText]="typedText" />
           }
           @case ('qty') {
-            <rozie-editor-number [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" />
+            <rozie-editor-number [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" [typedText]="typedText" />
           }
           @case ('status') {
             <rozie-editor-select [columnId]="columnId" [columnLabel]="columnLabel" [column]="column" [row]="row" [value]="value" [commit]="commit" [cancel]="cancel" [autofocus]="autofocus" [options]="statusOptions" />
@@ -689,11 +689,11 @@ A misspelled family key does not fail to compile — the emitted type carries a 
 | placeholder | index, columnId |
 | selectCell | row, checked, toggle |
 | cell-<id> | columnId, column, row, value |
-| editor-<id> | columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels |
+| editor-<id> | columnId, column, row, value, commit, cancel, columnLabel, autofocus, typedText, rangeSize, labels |
 | detail | row |
 | empty |  |
 | pager | pageIndex, pageCount, pageSize, pageSizeOptions, canPrev, canNext, prev, next, setPage, setPageSize |
 | colHeader | columnId, column, label |
 | filter | columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels |
 | cell | columnId, column, row, value |
-| editor | columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels |
+| editor | columnId, column, row, value, commit, cancel, columnLabel, autofocus, typedText, rangeSize, labels |

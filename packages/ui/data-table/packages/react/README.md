@@ -648,11 +648,11 @@ A misspelled family key does not fail to compile — the emitted type carries a 
 | placeholder | index, columnId |
 | selectCell | row, checked, toggle |
 | cell-<id> | columnId, column, row, value |
-| editor-<id> | columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels |
+| editor-<id> | columnId, column, row, value, commit, cancel, columnLabel, autofocus, typedText, rangeSize, labels |
 | detail | row |
 | empty |  |
 | pager | pageIndex, pageCount, pageSize, pageSizeOptions, canPrev, canNext, prev, next, setPage, setPageSize |
 | colHeader | columnId, column, label |
 | filter | columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels |
 | cell | columnId, column, row, value |
-| editor | columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels |
+| editor | columnId, column, row, value, commit, cancel, columnLabel, autofocus, typedText, rangeSize, labels |

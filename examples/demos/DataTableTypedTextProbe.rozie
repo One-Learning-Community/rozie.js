@@ -1,0 +1,45 @@
+<!--
+  DataTableTypedTextProbe.rozie — a consumer-written #editor for DataTableEditorDropinsDemo's
+  `typed-table` (data-table 0.11.0, `typedText`). It shows the `typedText` scope prop live and as
+  it was when the editor mounted, focuses its own button when the host says so, commits the typed
+  text (or the stored value) on Enter and cancels on Escape.
+-->
+<rozie name="DataTableTypedTextProbe">
+<props>
+{
+  value: { type: null, default: null },
+  typedText: { type: String, default: null },
+  commit: { type: Function, default: null },
+  cancel: { type: Function, default: null },
+  autofocus: { type: Boolean, default: false },
+}
+</props>
+<data>{ atMount: '' }</data>
+<script lang="ts">
+const show = (v: unknown): string => (v === null || v === undefined ? 'null' : String(v))
+const onKeydown = (e) => {
+  if (e && e.key === 'Enter') {
+    e.preventDefault()
+    $props.commit && $props.commit(typeof $props.typedText === 'string' ? $props.typedText : $props.value)
+  } else if (e && e.key === 'Escape') {
+    e.preventDefault()
+    $props.cancel && $props.cancel()
+  }
+}
+$onMount(() => {
+  $data.atMount = show($props.typedText)
+  if ($props.autofocus) $refs.btn?.focus()
+})
+// The host can flip `autofocus` on after mount (as the drop-ins handle it too).
+$watch(() => $props.autofocus, (v) => {
+  if (v) $refs.btn?.focus()
+})
+</script>
+<template>
+<span class="typed-probe">
+  <button ref="btn" type="button" data-testid="typed-probe-button" @keydown="onKeydown($event)">edit</button>
+  <span data-testid="typed-live">{{ show($props.typedText) }}</span>
+  <span data-testid="typed-at-mount">{{ $data.atMount }}</span>
+</span>
+</template>
+</rozie>

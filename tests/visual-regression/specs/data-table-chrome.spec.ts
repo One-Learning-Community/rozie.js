@@ -130,12 +130,12 @@ for (const target of TARGETS) {
       await open(page, target);
       const select = page.locator('select.rdt-page-size');
       await expect(select).toHaveValue('10');
-      // The source sets no per-option `selected`; the select's `:value` picks the size. Lit is the
-      // exception by EMITTER design, unchanged from before this wave: the Lit emitter lowers a
-      // select `:value` into `?selected=${opt === value}` on each option (the base build already
-      // emitted `?selected=${10 === this.pageSize()}` for the old static options), so there the
-      // live option carries `selected=""`.
-      await expect(page.locator('select.rdt-page-size option[selected]')).toHaveCount(target === 'lit' ? 1 : 0);
+      // The source sets no per-option `selected`; the select's `:value` picks the size. The Lit
+      // emitter lowers a select `:value` into a per-option `.selected=${opt === value}`: since the
+      // 0.11.0 wave that is the PROPERTY (it was the `?selected` attribute, which an option stops
+      // following once the user has picked another), so no option carries `selected=""` on any
+      // target.
+      await expect(page.locator('select.rdt-page-size option[selected]')).toHaveCount(0);
 
       await page.getByTestId('ctl-custom-sizes').check();
       await expect.poll(() => optionValues(page)).toEqual(['5', '10', '20']);

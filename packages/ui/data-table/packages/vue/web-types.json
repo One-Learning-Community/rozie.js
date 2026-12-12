@@ -567,7 +567,7 @@
             {
               "name": "editor-<id>",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; rangeSize: any; labels: any }"
+              "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; typedText: any; rangeSize: any; labels: any }"
             },
             {
               "name": "detail",
@@ -601,7 +601,7 @@
             {
               "name": "editor",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
-              "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; rangeSize: any; labels: any }"
+              "type": "{ columnId: any; column: any; row: any; value: any; commit: any; cancel: any; columnLabel: any; autofocus: any; typedText: any; rangeSize: any; labels: any }"
             }
           ]
         },
@@ -883,6 +883,15 @@
               "default": "false"
             },
             {
+              "name": "typed-text",
+              "description": "The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "null"
+            },
+            {
               "name": "column-label",
               "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
@@ -968,6 +977,15 @@
                 "boolean"
               ],
               "default": "false"
+            },
+            {
+              "name": "typed-text",
+              "description": "The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.",
+              "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
+              "type": [
+                "string"
+              ],
+              "default": "null"
             },
             {
               "name": "column-label",

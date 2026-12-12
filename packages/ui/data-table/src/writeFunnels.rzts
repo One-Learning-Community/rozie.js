@@ -232,6 +232,7 @@ const writeData = (next, base = null) => {
   carryPendingCuts(prevData, next)
   pendingWrite = true
   const fresh = Array.isArray(next) ? next.slice() : next
+  lastTableWrite = Array.isArray(fresh) ? fresh : null
   try {
     Object.defineProperty(fresh, DATA_WRITE_TOKEN_KEY, { value: true, enumerable: false, configurable: true, writable: true })
   } catch (_e) { /* a frozen/sealed array can't be stamped — our fresh arrays never are */ }

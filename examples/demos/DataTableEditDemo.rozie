@@ -105,6 +105,14 @@
     { a: 'a2', b: 'b2' },
   ],
   commitCountJ: 0,
+  // ── data-table 0.11.0 wave (item 2): the `resort-table` grid — one-way `:data`, no getRowId,
+  // and a cell-edit-commit handler that "saves and refetches": the same rows come back sorted
+  // by `a`, so after an edit another record can sit at the edited index. ──
+  rowsK: [
+    { a: 'a1', b: 'b1' },
+    { a: 'a2', b: 'b2' },
+  ],
+  commitCountK: 0,
   maxI: 5,
   commitCountI: 0,
   rowCommitCountI: 0,
@@ -188,6 +196,12 @@ const replaceChangedI = (): void => { $data.rowsI = $data.rowsI.map((r, i) => (i
 const onCommitJ = (payload: { rowId: unknown; columnId: string; newValue: unknown }): void => {
   $data.commitCountJ = $data.commitCountJ + 1
   $data.rowsJ = $data.rowsJ.map((r, i) => (String(i) === String(payload.rowId) ? { ...r, [payload.columnId]: payload.newValue } : { ...r }))
+}
+// Item 2: a parent that saves the commit and refetches the rows sorted by `a` (one-way `:data`).
+const onCommitK = (payload: { rowId: unknown; columnId: string; newValue: unknown }): void => {
+  $data.commitCountK = $data.commitCountK + 1
+  const saved = $data.rowsK.map((r, i) => (String(i) === String(payload.rowId) ? { ...r, [payload.columnId]: payload.newValue } : { ...r }))
+  $data.rowsK = saved.sort((x, y) => (String(x.a) < String(y.a) ? -1 : String(x.a) > String(y.a) ? 1 : 0))
 }
 // C1: the validator contract — `true` or nothing (undefined) accepts, `false` rejects.
 const validateJ = (v: unknown): boolean | undefined => {
@@ -312,6 +326,19 @@ const callToggleAllRows = (): void => {
     <DataTable interactionMode="grid" :data="$data.rowsJ" @cell-edit-commit="onCommitJ($event)">
       <Column field="a" header="A" :editable="true" />
       <Column field="b" header="B" :editable="true" :validate="validateJ" />
+    </DataTable>
+  </div>
+
+  <!-- Item 2 (0.11.0): one-way data, no getRowId, the parent refetches the rows re-sorted. -->
+  <div class="controls">
+    <span class="label">k-commits:</span>
+    <span class="readout" data-testid="k-commit-count">{{ $data.commitCountK }}</span>
+  </div>
+  <pre class="model" data-testid="k-model">{{ JSON.stringify($data.rowsK) }}</pre>
+  <div data-testid="resort-table">
+    <DataTable interactionMode="grid" :data="$data.rowsK" @cell-edit-commit="onCommitK($event)">
+      <Column field="a" header="A" :editable="true" />
+      <Column field="b" header="B" :editable="true" />
     </DataTable>
   </div>
 

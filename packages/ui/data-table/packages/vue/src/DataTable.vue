@@ -140,9 +140,9 @@
         </span><span v-else-if="isEditing(wr.vi.index, colIndexOf(wr.row, cell))" style="display:contents">
           <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="selectEditorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
-            <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
-              <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
+          </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" data-custom-editor="" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
+            <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :typedText="typedTextFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
+              <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(wr.row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)" :typedText="typedTextFor(cell.column.id, wr.vi.index)" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
                 <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
               </slot>
             </slot>
@@ -260,9 +260,9 @@
         </span><span v-else-if="isEditing(rowIndexOf(row), colIndexOf(row, cell))" style="display:contents">
           <input v-if="editorTypeOf(cell.column.id) === 'number'" class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><select v-else-if="editorTypeOf(cell.column.id) === 'select'" class="rdt-cell-editor" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="selectEditorValueFor(cell.column.id)" @change="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)">
             <option v-for="opt in editorOptionsOf(cell.column.id)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
-            <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
-              <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
+          </select><input v-else-if="editorTypeOf(cell.column.id) === 'checkbox'" class="rdt-cell-editor" type="checkbox" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :checked="editorCheckedFor(cell.column.id)" @change="onCellEditorCheckbox(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><input v-else-if="editorTypeOf(cell.column.id) === 'date'" class="rdt-cell-editor" type="date" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorDateValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" /><span v-else-if="editorTypeOf(cell.column.id) === 'custom'" style="display:contents" data-custom-editor="" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
+            <slot :name="`editor-${cell.column.id}`" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :typedText="typedTextFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
+              <slot name="editor" :columnId="cell.column.id" :column="cell.column" :row="cellSlotRow(row)" :value="editorValueFor(cell.column.id)" :commit="editorCommitFor(cell.column.id)" :cancel="editorCancelFor()" :columnLabel="headerLabel(cell.column.id)" :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))" :typedText="typedTextFor(cell.column.id, rowIndexOf(row))" :rangeSize="inRowEdit() ? 1 : rangeSize()" :labels="labelsFor()">
                 <input class="rdt-cell-editor" type="text" data-editing-cell="" data-builtin-editor="" :aria-invalid="(invalidMsg ? 'true' : undefined) ?? undefined" :value="editorValueFor(cell.column.id)" @input="onCellEditorInput(cell.column.id, $event)" @keydown="onEditorKeyDown($event)" @blur="onEditorBlur($event)" />
               </slot>
             </slot>
@@ -462,7 +462,7 @@ export interface DataTableCellSlotContext {
   row: any;
   value: any;
 }
-/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. */
+/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. `typedText` is the text the user typed to open this editor (the opening key plus any keys typed before the editor took focus), or `null` when it was opened another way (F2, Enter, a click, a verb, a row edit); `value` stays the stored value. */
 export interface DataTableEditorSlotContext {
   columnId: string;
   column: TableColumn<any, any, unknown>;
@@ -476,6 +476,7 @@ export interface DataTableEditorSlotContext {
   autofocus: boolean;
   rangeSize: number;
   labels: DataTableLabels;
+  typedText: string | null;
 }
 // DataTableLabels and DataTableCellsChangedOp are declared in helpers/labels.ts (next to the
 // English defaults, which a type gate holds equal to them) so the drop-ins' label types can be
@@ -854,7 +855,7 @@ defineSlots<{
   [key: `cell-${string}`]: ((props: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any }) => any) | undefined;
   [key: `editor-${string}`]: ((props: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }) => any) | undefined;
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; typedText: string | null; rangeSize: number; labels: DataTableLabels }) => any) | undefined;
   detail(props: { row: any }): any;
   empty(props: {  }): any;
   selectAll(props: { checked: boolean; indeterminate: boolean; toggle: (event: any) => void }): any;
@@ -867,7 +868,7 @@ defineSlots<{
   cell(props: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any }): any;
   editor(props: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }): any;
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; typedText: string | null; rangeSize: number; labels: DataTableLabels }): any;
 }>();
 
 const dataDefault = ref<any[]>([]);
@@ -909,6 +910,7 @@ const activeInControl = ref(false);
 const editingRow = ref(-1);
 const editingCol = ref(-1);
 const draftValue = ref<any>(null);
+const typedText = ref<any>(null);
 const invalidMsg = ref('');
 const editVer = ref(0);
 const editFocusColId = ref<any>(null);
@@ -1102,6 +1104,10 @@ let pendingWrite = false;
 // it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
 // One-shot: cleared by the refresh that saw the data change.
 let unstampedEcho = false;
+// Item 2 (0.11.0): the array the table itself last wrote (writeData). An unstamped echo is taken
+// for the echo of that write only when the record at the open edit's index equals the one written
+// there (echoMatchesWrite); a refetch that put another record there is an external swap.
+let lastTableWrite: unknown[] | null = null;
 // A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
 // count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
 let manualTotalSeen = false;
@@ -2044,6 +2050,7 @@ const writeData = (next: any, base = null) => {
   carryPendingCuts(prevData, next);
   pendingWrite = true;
   const fresh = Array.isArray(next) ? next.slice() : next;
+  lastTableWrite = Array.isArray(fresh) ? fresh : null;
   try {
     Object.defineProperty(fresh, DATA_WRITE_TOKEN_KEY, {
       value: true,
@@ -5750,8 +5757,13 @@ const onGridKeyDown = (e: any) => {
     e.preventDefault();
     const editType = editorTypeOf(activeCellColumnId());
     const seed = editType === 'text' || editType === 'number' ? key : null;
-    beginEdit(activeRow.value, activeColIndex.value, seed);
-    if (seed != null) armTypeAhead(seed);
+    // 0.11.0: a custom (#editor) editor opens with its stored value as before; the key goes to the
+    // `typedText` scope prop (beginEdit sets it before the editor renders), and the type-ahead
+    // window collects the keys that follow until focus is inside the editor.
+    const custom = editType === 'custom';
+    const sessionBefore = editSession;
+    beginEdit(activeRow.value, activeColIndex.value, seed, custom ? key : null);
+    if (seed != null) armTypeAhead(seed);else if (custom && editSession !== sessionBefore) armTypeAhead(key, true, activeRow.value, activeColIndex.value);
     return;
   }
   // ── C2 (phase 63 wave-8): Enter on a GROUP-HEADER cell toggles that group's collapse/
@@ -8168,7 +8180,7 @@ const cellValueAt = (rowIndex: any, colIndex: any) => {
 // editor opens holding just that char). Resolves the column from the PASSED indices (not
 // $data) so a Tab-advance that just setState'd activeRow/Col works on React. Clears any
 // prior invalid state. Focus moves into the editor.
-const beginEdit = (rowIndex: any, colIndex: any, seed: any) => {
+const beginEdit = (rowIndex: any, colIndex: any, seed: any, typedText$local = null) => {
   // C1 (quick 260906-cvo) — Layer 2: closes the `onGridClick` (singleClickEdit) path, which
   // calls beginEdit directly gated ONLY on columnEditable — isActiveCellEditable (Layer 1)
   // does not run on that path at all.
@@ -8195,6 +8207,9 @@ const beginEdit = (rowIndex: any, colIndex: any, seed: any) => {
   editingRowIndex.value = null;
   rowDraft.value = {};
   rowDraftSync = {};
+  // 0.11.0: a custom editor's typed text (onGridKeyDown) — written BEFORE the editing pair, so the
+  // slot's first render already holds it on Solid, which renders on each write.
+  typedText.value = typeof typedText$local === 'string' ? typedText$local : null;
   editingRow.value = rowIndex;
   editingCol.value = colIndex;
   draftValue.value = seed != null ? seed : cellValueAt(rowIndex, colIndex);
@@ -8220,20 +8235,41 @@ const beginEdit = (rowIndex: any, colIndex: any, seed: any) => {
 // onGridKeyDown does after the IME check) appends printable keys to the draft in order, and keeps
 // an Enter/Tab/Escape to replay on the editor once it holds focus, so it commits, advances or
 // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
-// and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
-// custom #editor column opens with its stored value and no seed, as before.
+// and IME keys are not buffered. Built-in text/number editors take the keys as their draft. A
+// custom #editor column (0.11.0) opens with its stored value as before, and the keys go to the
+// `typedText` scope prop instead (`custom` mode): the window ends once focus is anywhere inside the
+// editing cell, an Enter/Tab/Escape is replayed on the focused control there, and if nothing in the
+// cell takes focus in time an Escape still cancels while an Enter/Tab is dropped (the host cannot
+// commit an editor it does not own), leaving the editor open with its typed text.
 // R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
 // has been replayed, they go where they would have gone with no delay: after a Tab, into the
 // editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
 // other editor), to the grid, which handles them as it always does.
-const armTypeAhead = (seed: any) => {
+const armTypeAhead = (seed: any, custom = false, rowIndex = -1, colIndex = -1) => {
   typeAhead = {
     session: editSession,
     text: String(seed),
     terminal: null,
-    after: []
+    after: [],
+    custom: custom === true,
+    row: rowIndex,
+    col: colIndex
   };
   flushTypeAheadWhenReady();
+};
+// The open custom editor's cell (by the indices it was opened at), and whether a focused node sits
+// inside it — walking the composed tree (a slot's assigned nodes, shadow hosts), so a consumer
+// control slotted into Lit's shadow DOM counts. The cell itself does not.
+const typeAheadCellEl = (ta: any) => resolveEditFocusCellEl(ta.row, ta.col);
+const insideEditingCell = (ta: any, node: any) => {
+  const cellEl = typeAheadCellEl(ta);
+  if (!cellEl || !node || node === cellEl) return false;
+  let n = node;
+  while (n) {
+    if (n === cellEl) return true;
+    n = n.assignedSlot || n.parentNode || n.host || null;
+  }
+  return false;
 };
 const typeAheadKey = (e: any) => {
   const ta = typeAhead;
@@ -8245,6 +8281,7 @@ const typeAheadKey = (e: any) => {
   // A key from inside an editor is that editor's (focus already arrived there).
   const t = e.target;
   if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false;
+  if (ta.custom && insideEditingCell(ta, t)) return false;
   if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false;
   const key = e.key;
   // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
@@ -8268,13 +8305,13 @@ const typeAheadKey = (e: any) => {
   if (key === 'Backspace') {
     e.preventDefault();
     ta.text = ta.text.slice(0, -1);
-    draftValue.value = ta.text;
+    if (ta.custom) typedText.value = ta.text;else draftValue.value = ta.text;
     return true;
   }
   if (typeof key === 'string' && key.length === 1) {
     e.preventDefault();
     ta.text = ta.text + key;
-    draftValue.value = ta.text;
+    if (ta.custom) typedText.value = ta.text;else draftValue.value = ta.text;
     return true;
   }
   return false;
@@ -8293,12 +8330,26 @@ const flushTypeAheadWhenReady = () => {
     }
     let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null;
     while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
-    if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
+    if (ae && (ae.closest && ae.closest('[data-editing-cell]') || ta.custom && insideEditingCell(ta, ae))) {
       typeAhead = null;
       replayTerminal(ae, ta);
       return;
     }
     attempts = attempts + 1;
+    if (attempts >= 60 && ta.custom) {
+      // Nothing in the custom editor's cell took focus. An Escape still cancels (replayed on the
+      // drop-in wrapper, which cancels for it); an Enter/Tab cannot commit an editor the host does
+      // not own, so the editor stays open with its typed text, and keys queued after it are dropped.
+      typeAhead = null;
+      const cellEl = typeAheadCellEl(ta);
+      const wrapper = cellEl && cellEl.querySelector ? cellEl.querySelector('[data-custom-editor]') : null;
+      if (wrapper && ta.terminal && ta.terminal.key === 'Escape') replayTerminal(wrapper, {
+        terminal: ta.terminal,
+        after: [],
+        custom: true
+      });
+      return;
+    }
     if (attempts >= 60) {
       // R3: the editor never took focus. Release the window and apply the closing key to the
       // edit anyway, on the editor element itself (its own keydown handler commits, advances or
@@ -8328,7 +8379,11 @@ const keydownOn = (el: any, k: any) => {
 const replayTerminal = (editorEl: any, ta: any) => {
   if (!ta.terminal) return;
   const session = editSession;
+  // A custom editor may not handle Escape itself: the drop-in wrapper cancels this session's edit
+  // for it if it is still open once the key has passed the editor (onEditorDropinKeyDown).
+  if (ta.custom && ta.terminal.key === 'Escape') typeAheadEscapeSession = session;
   keydownOn(editorEl, ta.terminal);
+  typeAheadEscapeSession = -1;
   if (ta.after && ta.after.length) replayQueuedKeys(ta.after, session);
 };
 const deepActiveElement = () => {
@@ -8573,6 +8628,7 @@ const endEdit = () => {
   editingRow.value = -1;
   editingCol.value = -1;
   draftValue.value = null;
+  typedText.value = null;
   invalidMsg.value = '';
   activeInControl.value = false;
   editVer.value = editVer.value + 1;
@@ -8587,6 +8643,7 @@ const endRowEdit = () => {
   editingRowIndex.value = null;
   rowDraft.value = {};
   rowDraftSync = {};
+  typedText.value = null;
   invalidMsg.value = '';
   activeInControl.value = false;
   editVer.value = editVer.value + 1;
@@ -8606,6 +8663,14 @@ const editorAutofocusFor = (colId: any, rowIndex: any) => {
     if (editingRow.value !== rowIndex) return false;
   }
   return editFocusColId.value != null && editFocusColId.value === colId;
+};
+// 0.11.0: the `typedText` #editor scope prop for a given (colId, rowIndex) — the text the user typed
+// to open THIS single-cell editor, and null for every other cell, for a row edit, and once the edit
+// ends. Re-derives on every editVer bump, like editorAutofocusFor.
+const typedTextFor = (colId: any, rowIndex: any) => {
+  if (editVer.value < 0 || editingRowIndex.value != null) return null;
+  if (editingRow.value !== rowIndex || typeof typedText.value !== 'string') return null;
+  return editingColumnId() === colId ? typedText.value : null;
 };
 // B3: coerce the committed value by the column's built-in editor type at the single
 // commit funnel. A 'number' editor commits a real Number; an empty/whitespace/non-numeric
@@ -8664,11 +8729,19 @@ const numberSourceRejected = (colId: any, raw: any) => editorTypeOf(colId) === '
 const takeEditSnapshot = (kind: any, rowIndex: any, colId: any) => {
   const data = currentData() || [];
   const srcIndex = sourceIndexOfRow(rowIndex);
+  // Item 2 (0.11.0): the record is the one the editor opens ON — the row model's. When new data
+  // has already arrived but the row model has not re-derived from it yet (Svelte/Solid: a parent
+  // that refetches inside its cell-edit-commit handler, before a Tab opens the next editor), the
+  // row's record is no longer in `data`, and `data[srcIndex]` is whatever record now sits at that
+  // index — taking it would make the refetch look like no change at all.
+  const row = (rows.value || [])[rowIndex];
+  const original = row ? row.original : undefined;
+  const record = original != null && data.indexOf(original) < 0 ? original : srcIndex >= 0 ? data[srcIndex] : null;
   editSnapshot = {
     kind,
     colId,
     srcIndex,
-    record: srcIndex >= 0 ? data[srcIndex] : null,
+    record,
     length: data.length
   };
 };
@@ -8684,6 +8757,16 @@ const refreshEditSnapshot = (data: any) => {
     record: editSnapshot.srcIndex >= 0 ? list[editSnapshot.srcIndex] : null,
     length: list.length
   };
+};
+// Item 2 (0.11.0): is unstamped fresh data the echo of the table's own last write? Only when the
+// record at the open edit's source index is shallow-equal to the record the table wrote there. A
+// refetch that re-sorted another record into that index (same length) is an external swap, and
+// must not be adopted as the edit's record.
+const echoMatchesWrite = (data: any, written: any) => {
+  if (!editSnapshot || editSnapshot.srcIndex < 0 || !Array.isArray(written)) return false;
+  const list = data || [];
+  if (list.length !== written.length) return false;
+  return shallowEqualRecord(list[editSnapshot.srcIndex], written[editSnapshot.srcIndex]);
 };
 // True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
 const swapInvalidatesEdit = (data: any) => {
@@ -9397,6 +9480,9 @@ let editSnapshot: any = null;
 // focus (armTypeAhead / typeAheadKey / flushTypeAheadWhenReady, editCellLifecycle.rzts).
 // Null when no editor is opening. A top-level `let`, so it is fresh on React too.
 let typeAhead: any = null;
+// 0.11.0: the edit session whose type-ahead Escape is being replayed on a custom editor. The drop-in
+// wrapper (onEditorDropinKeyDown) cancels that session's edit if the editor itself did not.
+let typeAheadEscapeSession = -1;
 // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
 // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
 // (editingRowIndex != null) each editable cell owns its OWN draft keyed by columnId in
@@ -9839,6 +9925,17 @@ const onEditorDropinKeyDown = (e: any) => {
       e.preventDefault();
       rowEditTab(e.target, e.shiftKey);
       return;
+    }
+    return;
+  }
+  // 0.11.0: an Escape typed while a custom editor was opening, replayed on it once it held focus
+  // (replayTerminal). If the editor did not end the edit itself, cancel it, as Escape does for the
+  // built-in editors. editSession is a top-level `let`, fresh on every target.
+  if (key === 'Escape' && typeAheadEscapeSession >= 0 && typeAheadEscapeSession === editSession) {
+    typeAheadEscapeSession = -1;
+    if (!e.defaultPrevented) {
+      e.preventDefault();
+      cancelEdit();
     }
     return;
   }
@@ -10700,7 +10797,11 @@ onMounted(() => {
     // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
     // external swap): the record at the snapshot's index is the one we just wrote, so take it.
     // Only when the length is unchanged — an echo cannot add or remove rows.
-    if (dataChanged && unstampedEcho && editSnapshot && (fedData || []).length === editSnapshot.length) refreshEditSnapshot(fedData);
+    // Item 2 (0.11.0): and only when the record there equals the one the table wrote. A parent that
+    // saves and refetches can hand back the same number of rows in another order; adopting the
+    // record that moved into the index kept the next editor open, and Enter wrote its draft into
+    // that other record. Not adopted, the swap check below cancels the edit.
+    if (dataChanged && unstampedEcho && editSnapshot && (fedData || []).length === editSnapshot.length && echoMatchesWrite(fedData, lastTableWrite)) refreshEditSnapshot(fedData);
     pendingViewChange = false;
     if (dataChanged) {
       pendingWrite = false;

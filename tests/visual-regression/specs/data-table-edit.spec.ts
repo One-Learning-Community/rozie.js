@@ -1697,6 +1697,64 @@ for (const target of TARGETS) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
+// data-table 0.11.0 wave (item 2) — the `resort-table` grid of DataTableEditDemo: one-way
+// `:data`, no getRowId, a cell-edit-commit handler that saves and refetches the rows SORTED, so
+// another record sits at the edited index. The refetch is an external swap, not the echo of the
+// table's write: the editor a Tab opened on that row is cancelled, and nothing is written to the
+// record that moved there. (A1 above: an echo whose record equals the write keeps it open.)
+// ═══════════════════════════════════════════════════════════════════════════════════════
+const kCell = (page: Page, r: number, c: number) =>
+  page.getByTestId('rozie-mount').getByTestId('resort-table').locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+
+async function kModel(page: Page): Promise<Array<Record<string, any>>> {
+  const raw = ((await page.getByTestId('rozie-mount').getByTestId('k-model').textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: a refetch that re-sorts another record under the next editor never writes its draft there`, async ({ page }) => {
+    await page.goto(`/?example=DataTableEdit&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.getByTestId('resort-table').locator('table')).toBeVisible({ timeout: 15_000 });
+    await kCell(page, 0, 0).click();
+    await page.keyboard.press('F2');
+    const first = kCell(page, 0, 0).locator('[data-editing-cell]');
+    await expect(first).toBeFocused({ timeout: 10_000 });
+    await first.fill('z');
+    await page.keyboard.press('Tab');
+    // The refetch puts a2 at row 0 and the edited record (now a: 'z') at row 1.
+    await expect.poll(async () => (await kModel(page)).map((r) => r.a).join(','), { timeout: 10_000 }).toBe('a2,z');
+    await settle2(page);
+    await settle2(page);
+    // An editor the Tab opened BEFORE the refetch arrived holds the draft of the record that moved
+    // away: it is closed. (Where the refetch lands first — Solid — the Tab opens the editor on the
+    // record now at row 0, holding that record's own value, which is not stale.) Either way no
+    // open editor holds a value other than the one of the record its row shows.
+    const openEditorIsStale = async () => {
+      const ed = mount.getByTestId('resort-table').locator('[data-editing-cell]');
+      if ((await ed.count()) === 0) return false;
+      const row = Number(await ed.first().locator('xpath=ancestor::*[@data-grid-cell][1]').getAttribute('data-row'));
+      return (await ed.first().inputValue()) !== (await kModel(page))[row]?.b;
+    };
+    await expect.poll(openEditorIsStale, { timeout: 10_000 }).toBe(false);
+    // An Enter now (on a stale editor it would commit its draft into the other record) writes nothing.
+    await page.keyboard.press('Enter');
+    await settle2(page);
+    await page.keyboard.press('Escape');
+    await settle2(page);
+    expect(await kModel(page)).toEqual([
+      { a: 'a2', b: 'b2' },
+      { a: 'z', b: 'b1' },
+    ]);
+    expect(Number(await mount.getByTestId('k-commit-count').textContent())).toBe(1);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
 // Final fix wave A4 (owner decision OD-1): a select whose stored value is not among its options
 // shows the first option, and writes it ONLY on an explicit Enter. Leaving by Tab, blur or a
 // click elsewhere writes nothing and fires no commit event — single-cell and row edit.

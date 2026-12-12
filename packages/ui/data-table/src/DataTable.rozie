@@ -161,8 +161,8 @@ export interface DataTableColHeaderSlotContext { columnId: string; column: Table
 export interface DataTableFilterSlotContext { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }
 /** The `#cell` (and `#cell-<columnId>`) slot context. `row` is the original data object. */
 export interface DataTableCellSlotContext { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any }
-/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. */
-export interface DataTableEditorSlotContext { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: { toRange?: boolean }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }
+/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. `typedText` is the text the user typed to open this editor (the opening key plus any keys typed before the editor took focus), or `null` when it was opened another way (F2, Enter, a click, a verb, a row edit); `value` stays the stored value. */
+export interface DataTableEditorSlotContext { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: { toRange?: boolean }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels; typedText: string | null }
 // DataTableLabels and DataTableCellsChangedOp are declared in helpers/labels.ts (next to the
 // English defaults, which a type gate holds equal to them) so the drop-ins' label types can be
 // built from the same public type. Re-exported here so every leaf entry exports them.
@@ -848,6 +848,10 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
   // The in-progress (uncommitted) editor value — bound to the editor input, written on
   // input/seeded on beginEdit (D-05: printable seeds the char, F2/Enter seeds the value).
   draftValue: null,
+  // 0.11.0: the text the user typed to open a custom (#editor) editor — the opening key plus the
+  // keys typed before focus reached the editor (typeAheadKey). Handed to the slot as `typedText`
+  // for the cell being opened only (typedTextFor); null otherwise and once the edit ends.
+  typedText: null,
   // The current validation error message (req-5/D-01) — empty when valid. Drives the
   // aria-live region + the editing <td>'s :aria-invalid (wired in Task 3).
   invalidMsg: '',
@@ -1155,6 +1159,10 @@ let pendingWrite = false
 // it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
 // One-shot: cleared by the refresh that saw the data change.
 let unstampedEcho = false
+// Item 2 (0.11.0): the array the table itself last wrote (writeData). An unstamped echo is taken
+// for the echo of that write only when the record at the open edit's index equals the one written
+// there (echoMatchesWrite); a refetch that put another record there is an external swap.
+let lastTableWrite: unknown[] | null = null
 // A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
 // count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
 let manualTotalSeen = false
@@ -1684,7 +1692,11 @@ $onMount(() => {
     // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
     // external swap): the record at the snapshot's index is the one we just wrote, so take it.
     // Only when the length is unchanged — an echo cannot add or remove rows.
-    if (dataChanged && unstampedEcho && editSnapshot && ((fedData || []).length === editSnapshot.length)) refreshEditSnapshot(fedData)
+    // Item 2 (0.11.0): and only when the record there equals the one the table wrote. A parent that
+    // saves and refetches can hand back the same number of rows in another order; adopting the
+    // record that moved into the index kept the next editor open, and Enter wrote its draft into
+    // that other record. Not adopted, the swap check below cancels the edit.
+    if (dataChanged && unstampedEcho && editSnapshot && ((fedData || []).length === editSnapshot.length) && echoMatchesWrite(fedData, lastTableWrite)) refreshEditSnapshot(fedData)
     pendingViewChange = false
     if (dataChanged) { pendingWrite = false; unstampedEcho = false }
     // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
@@ -2642,7 +2654,7 @@ let rangeDragUp = null
 let rangeDragMoved = false
 import { teardownRangeDrag, beginRangeDrag } from './dragSelect.rzts'
 
-import { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
+import { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, typedTextFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, echoMatchesWrite, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
 
 import { editableColumnsForRow, focusRowEditorAt, beginRowEdit, commitRow, cancelRow, replaceRowValues, nextEditableCell, prevEditableCell } from './editRowLifecycle.rzts'
 
@@ -2746,6 +2758,9 @@ let editSnapshot = null
 // focus (armTypeAhead / typeAheadKey / flushTypeAheadWhenReady, editCellLifecycle.rzts).
 // Null when no editor is opening. A top-level `let`, so it is fresh on React too.
 let typeAhead = null
+// 0.11.0: the edit session whose type-ahead Escape is being replayed on a custom editor. The drop-in
+// wrapper (onEditorDropinKeyDown) cancels that session's edit if the editor itself did not.
+let typeAheadEscapeSession = -1
 
 // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
 // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
@@ -3503,7 +3518,7 @@ $expose({
                "Deviations from Plan": a single r-if="editorTypeOf===custom" wrapping the whole
                branch with NO sibling ladder was proven, via a compiled-React probe, to render
                genuinely-typed number/select/checkbox/text columns BLANK). -->
-          <span style="display:contents" r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
+          <span style="display:contents" data-custom-editor r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
             <slot
               :name="`editor-${cell.column.id}`"
               :columnId="cell.column.id"
@@ -3514,9 +3529,10 @@ $expose({
               :cancel="editorCancelFor()"
               :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)"
+              :typedText="typedTextFor(cell.column.id, wr.vi.index)"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
               :labels="labelsFor()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels', typedText: 'string | null' }"
             >
               <slot
                 name="editor"
@@ -3528,9 +3544,10 @@ $expose({
                 :cancel="editorCancelFor()"
                 :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)"
+              :typedText="typedTextFor(cell.column.id, wr.vi.index)"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
               :labels="labelsFor()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels', typedText: 'string | null' }"
               >
                 <input
                   class="rdt-cell-editor"
@@ -4075,7 +4092,7 @@ $expose({
           <!-- D-01/D-04 (88-07): editor='custom' gate, shared by BOTH the family and generic
                tiers. See the windowed site's identical comment (above, ~L2308) for the
                empirical justification of the additional text-input occurrence below. -->
-          <span style="display:contents" r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
+          <span style="display:contents" data-custom-editor r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
             <slot
               :name="`editor-${cell.column.id}`"
               :columnId="cell.column.id"
@@ -4086,9 +4103,10 @@ $expose({
               :cancel="editorCancelFor()"
               :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))"
+              :typedText="typedTextFor(cell.column.id, rowIndexOf(row))"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
               :labels="labelsFor()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels', typedText: 'string | null' }"
             >
               <slot
                 name="editor"
@@ -4100,9 +4118,10 @@ $expose({
                 :cancel="editorCancelFor()"
                 :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))"
+              :typedText="typedTextFor(cell.column.id, rowIndexOf(row))"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
               :labels="labelsFor()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels', typedText: 'string | null' }"
               >
                 <input
                   class="rdt-cell-editor"

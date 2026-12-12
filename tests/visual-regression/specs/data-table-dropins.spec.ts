@@ -1432,3 +1432,138 @@ for (const target of TARGETS) {
     expect(Number(await mount.getByTestId('commit-count').textContent())).toBe(1);
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+// 0.11.0 `typedText` — DataTableEditorDropins' `typed-table` (grid, r-model:data). Columns:
+// name(0) → EditorText, qty(1) → EditorNumber, note(2) → a consumer-written probe that shows the
+// scope's typedText live and as it was at mount. A printable key on a custom-editor cell opens
+// the editor with the stored `value` as before, and hands the typed text over as `typedText`.
+// ═══════════════════════════════════════════════════════════════════════════════════
+const ttCell = (page: Page, r: number, c: number) =>
+  page.getByTestId('rozie-mount').getByTestId('typed-table').locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+
+async function ttModel(page: Page): Promise<Array<Record<string, any>>> {
+  const raw = ((await page.getByTestId('rozie-mount').getByTestId('tt-model').textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+/** Fire keydown events on the focused node in ONE task, so no frame runs between them. */
+async function ttBurst(page: Page, keys: string[]): Promise<void> {
+  await page.evaluate((ks) => {
+    let active: Element | null = document.activeElement;
+    while (active && (active as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+      active = (active as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+    }
+    if (!active) throw new Error('nothing focused');
+    for (const key of ks) active.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }));
+  }, keys);
+}
+
+async function openTyped(page: Page, target: Target, r: number, c: number) {
+  await page.goto(`/?example=DataTableEditorDropins&target=${target}`);
+  const mount = page.getByTestId('rozie-mount');
+  await expect(mount.getByTestId('typed-table').locator('table')).toBeVisible({ timeout: 15_000 });
+  await ttCell(page, r, c).click();
+  await expect.poll(async () => ttCell(page, r, c).getAttribute('tabindex'), { timeout: 5_000 }).toBe('0');
+  return mount.getByTestId('typed-table');
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins typedText [${target}]: a custom editor reads the opening key at mount`, async ({ page }) => {
+    const table = await openTyped(page, target, 0, 2);
+    await page.keyboard.press('a');
+    await expect(table.getByTestId('typed-at-mount')).toHaveText('a', { timeout: 10_000 });
+    await expect(table.getByTestId('typed-live')).toHaveText('a');
+    await expect(table.getByTestId('tt-scope')).toHaveText('a');
+    // `value` is still the stored value.
+    expect((await ttModel(page))[0]?.note).toBe('n1');
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: a burst typed before the editor has focus arrives whole`, async ({ page }) => {
+    const table = await openTyped(page, target, 0, 2);
+    await ttBurst(page, ['a', 'b', 'c']);
+    await expect(table.getByTestId('typed-live')).toHaveText('abc', { timeout: 10_000 });
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: F2 and Enter open with typedText null`, async ({ page }) => {
+    const table = await openTyped(page, target, 0, 2);
+    await page.keyboard.press('F2');
+    await expect(table.getByTestId('typed-live')).toHaveText('null', { timeout: 10_000 });
+    await expect(table.getByTestId('typed-at-mount')).toHaveText('null');
+    await page.keyboard.press('Escape');
+    await expect(table.getByTestId('typed-live')).toHaveCount(0, { timeout: 10_000 });
+    await ttCell(page, 1, 2).click();
+    await page.keyboard.press('Enter');
+    await expect(table.getByTestId('typed-live')).toHaveText('null', { timeout: 10_000 });
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: only the opened cell sees it; a row edit sees null`, async ({ page }) => {
+    const table = await openTyped(page, target, 0, 2);
+    await page.keyboard.press('x');
+    await expect(table.getByTestId('typed-live')).toHaveText('x', { timeout: 10_000 });
+    const scopes = table.getByTestId('tt-scope');
+    await expect(scopes).toHaveCount(1);
+    await expect(scopes.first()).toHaveAttribute('data-row', '1');
+    await page.keyboard.press('Escape');
+    await expect(scopes).toHaveCount(0, { timeout: 10_000 });
+    await ttCell(page, 1, 0).click();
+    await page.keyboard.press('Shift+F2');
+    await expect(scopes).toHaveCount(3, { timeout: 10_000 });
+    expect(await scopes.allTextContents()).toEqual(['null', 'null', 'null']);
+  });
+
+  // The drop-ins focus their own input as they mount (some targets synchronously, inside the
+  // opening key's own event), so these use real key presses: once focus is in the input, the
+  // next keys type into it natively.
+  runnerFor(target)(`data-table-dropins typedText [${target}]: EditorText starts from the typed text, caret at the end`, async ({ page }) => {
+    const table = await openTyped(page, target, 0, 0);
+    await page.keyboard.press('a');
+    const ed = table.locator('input.rdt-cell-editor[data-editing-cell]');
+    await expect(ed).toBeFocused({ timeout: 10_000 });
+    await expect(ed).toHaveValue('a');
+    expect(await ed.evaluate((el) => [(el as HTMLInputElement).selectionStart, (el as HTMLInputElement).selectionEnd])).toEqual([1, 1]);
+    await page.keyboard.type('bc');
+    await expect(ed).toHaveValue('abc');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await ttModel(page))[0]?.name, { timeout: 10_000 }).toBe('abc');
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: an Enter in the opening window commits the typed text through EditorText`, async ({ page }) => {
+    await openTyped(page, target, 1, 0);
+    await ttBurst(page, ['Z', 'Enter']);
+    await expect.poll(async () => (await ttModel(page))[1]?.name, { timeout: 10_000 }).toBe('Z');
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: EditorNumber starts from the typed text and commits -5`, async ({ page }) => {
+    const table = await openTyped(page, target, 0, 1);
+    await page.keyboard.press('-');
+    const ed = table.locator('input.rdt-cell-editor[data-editing-cell]');
+    await expect(ed).toBeFocused({ timeout: 10_000 });
+    await expect(ed).toHaveValue('-');
+    await page.keyboard.press('5');
+    await expect(ed).toHaveValue('-5');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await ttModel(page))[0]?.qty, { timeout: 10_000 }).toBe(-5);
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: an Escape in the burst cancels; after a commit F2 reopens with null`, async ({ page }) => {
+    const table = await openTyped(page, target, 0, 2);
+    await ttBurst(page, ['z', 'Escape']);
+    await expect(table.getByTestId('typed-live')).toHaveCount(0, { timeout: 10_000 });
+    expect((await ttModel(page))[0]?.note).toBe('n1');
+    await ttCell(page, 0, 2).click();
+    await page.keyboard.press('q');
+    await expect(table.getByTestId('typed-probe-button')).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await ttModel(page))[0]?.note, { timeout: 10_000 }).toBe('q');
+    await expect(table.getByTestId('typed-live')).toHaveCount(0, { timeout: 10_000 });
+    await ttCell(page, 0, 2).click();
+    await page.keyboard.press('F2');
+    await expect(table.getByTestId('typed-live')).toHaveText('null', { timeout: 10_000 });
+    await expect(table.getByTestId('typed-at-mount')).toHaveText('null');
+  });
+}

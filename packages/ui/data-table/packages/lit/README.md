@@ -284,18 +284,19 @@ const statusOptions = [
 
 // The #editor slot is the `.editor` property — a function returning a Lit template,
 // dispatched by columnId. Pass the slot scope ({ columnId, columnLabel, column, row, value,
-// commit, cancel, autofocus }) as element properties; <rozie-editor-select> also takes `.options`.
+// commit, cancel, autofocus }) as element properties; <rozie-editor-select> also takes `.options`,
+// and the text/number editors take `.typedText` (the text typed to open the editor).
 render(html`
   <rozie-data-table
     interaction-mode="grid"
     .data=${rows}
     @data-change=${(e: CustomEvent) => { rows = e.detail; (e.currentTarget as DataTable).data = rows; }}
     @cell-edit-commit=${(e: CustomEvent) => console.log('cell commit', e.detail)}
-    .editor=${({ columnId, columnLabel, column, row, value, commit, cancel, autofocus }) => {
-      const p = { columnId, columnLabel, column, row, value, commit, cancel, autofocus };
+    .editor=${({ columnId, columnLabel, column, row, value, commit, cancel, autofocus, typedText }) => {
+      const p = { columnId, columnLabel, column, row, value, commit, cancel, autofocus, typedText };
       switch (columnId) {
-        case 'name':   return html`<rozie-editor-text .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-text>`;
-        case 'qty':    return html`<rozie-editor-number .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-number>`;
+        case 'name':   return html`<rozie-editor-text .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus} .typedText=${p.typedText}></rozie-editor-text>`;
+        case 'qty':    return html`<rozie-editor-number .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus} .typedText=${p.typedText}></rozie-editor-number>`;
         case 'status': return html`<rozie-editor-select .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus} .options=${statusOptions}></rozie-editor-select>`;
         case 'active': return html`<rozie-editor-checkbox .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-checkbox>`;
         case 'due':    return html`<rozie-editor-date .columnId=${p.columnId} .columnLabel=${p.columnLabel} .column=${p.column} .row=${p.row} .value=${p.value} .commit=${p.commit} .cancel=${p.cancel} .autofocus=${p.autofocus}></rozie-editor-date>`;
@@ -589,11 +590,11 @@ A misspelled family key does not fail to compile — the emitted type carries a 
 | placeholder | index, columnId |
 | selectCell | row, checked, toggle |
 | cell-<id> | columnId, column, row, value |
-| editor-<id> | columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels |
+| editor-<id> | columnId, column, row, value, commit, cancel, columnLabel, autofocus, typedText, rangeSize, labels |
 | detail | row |
 | empty |  |
 | pager | pageIndex, pageCount, pageSize, pageSizeOptions, canPrev, canNext, prev, next, setPage, setPageSize |
 | colHeader | columnId, column, label |
 | filter | columnId, value, uniqueValues, minMax, columnLabel, setFilter, labels |
 | cell | columnId, column, row, value |
-| editor | columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels |
+| editor | columnId, column, row, value, commit, cancel, columnLabel, autofocus, typedText, rangeSize, labels |

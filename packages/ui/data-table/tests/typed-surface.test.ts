@@ -256,6 +256,8 @@ describe('DataTable typed slot params (F9)', () => {
     expect(ctx('PlaceholderCtx')).toMatch(/index: number/);
     expect(ctx('EditorCtx')).toMatch(/commit: \(value: any, options\?: \{\s*toRange\?: boolean;\s*\}\) => void/);
     expect(ctx('EditorCtx')).toMatch(/rangeSize: number/);
+    // 0.11.0: the text typed to open the editor, or null.
+    expect(ctx('EditorCtx')).toMatch(/typedText: string \| null/);
     expect(ctx('EditorCtx')).toMatch(/cancel: \(\) => void/);
     expect(ctx('FilterCtx')).toMatch(/setFilter: \(columnId: string, value: any\) => void/);
     expect(ctx('GroupBarCtx')).toMatch(/grouping: string\[\]/);

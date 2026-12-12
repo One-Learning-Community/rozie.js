@@ -26,6 +26,7 @@
   EditorDate: '../../packages/ui/data-table/src/EditorDate.rozie',
   EditorNumber: '../../packages/ui/data-table/src/EditorNumber.rozie',
   EditorCheckbox: '../../packages/ui/data-table/src/EditorCheckbox.rozie',
+  DataTableTypedTextProbe: './DataTableTypedTextProbe.rozie',
 }
 </components>
 
@@ -72,6 +73,12 @@
   rowActivateCount: 0,
   // OD-2: the memo editor's "popup" — a control outside the grid holding the editor's commit.
   memoPopup: { commit: null },
+  // 0.11.0 `typedText`: the `typed-table` grid. `note` is a consumer-written editor (a probe that
+  // shows the scope's typedText); `name` / `qty` forward it to EditorText / EditorNumber.
+  rowsTT: [
+    { id: 1, name: 'Alpha', qty: 12, note: 'n1' },
+    { id: 2, name: 'Beta', qty: 7, note: 'n2' },
+  ],
 }
 </data>
 
@@ -289,6 +296,50 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
           :cancel="cancel"
           :autofocus="autofocus"
           :columnLabel="columnLabel"
+        />
+      </template>
+    </DataTable>
+  </div>
+  <!-- 0.11.0 typedText: a printable key opening a custom editor reaches it as `typedText`. -->
+  <pre class="model" data-testid="tt-model">{{ JSON.stringify($data.rowsTT) }}</pre>
+  <div data-testid="typed-table">
+    <DataTable interactionMode="grid" r-model:data="$data.rowsTT">
+      <Column field="name" header="Name" :editable="true" editor="custom" />
+      <Column field="qty" header="Qty" :editable="true" editor="custom" />
+      <Column field="note" header="Note" :editable="true" editor="custom" />
+      <template #editor="{ columnId, column, row, value, commit, cancel, autofocus, columnLabel, typedText }">
+        <span hidden data-testid="tt-scope" :data-row="row.id" :data-col="columnId">{{ typedText === null ? 'null' : typedText }}</span>
+        <EditorText
+          r-if="columnId === 'name'"
+          :columnId="columnId"
+          :column="column"
+          :row="row"
+          :value="value"
+          :commit="commit"
+          :cancel="cancel"
+          :autofocus="autofocus"
+          :columnLabel="columnLabel"
+          :typedText="typedText"
+        />
+        <EditorNumber
+          r-else-if="columnId === 'qty'"
+          :columnId="columnId"
+          :column="column"
+          :row="row"
+          :value="value"
+          :commit="commit"
+          :cancel="cancel"
+          :autofocus="autofocus"
+          :columnLabel="columnLabel"
+          :typedText="typedText"
+        />
+        <DataTableTypedTextProbe
+          r-else
+          :value="value"
+          :typedText="typedText"
+          :commit="commit"
+          :cancel="cancel"
+          :autofocus="autofocus"
         />
       </template>
     </DataTable>
