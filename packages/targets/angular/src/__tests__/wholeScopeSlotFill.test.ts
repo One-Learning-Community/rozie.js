@@ -43,25 +43,93 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '../../node_modules/.r
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'ScopeList.rozie'), PRODUCER);
 
-function compile(): string {
-  const file = join(dir, 'ScopeHost.rozie');
+function compile(consumer = CONSUMER, name = 'ScopeHost'): string {
+  const file = join(dir, `${name}.rozie`);
   const registry = createDefaultRegistry();
-  const { ast } = parse(CONSUMER, { filename: file });
+  const { ast } = parse(consumer, { filename: file });
   if (!ast) throw new Error('parse() returned null');
   const { ir } = lowerToIR(ast, { modifierRegistry: registry });
   if (!ir) throw new Error('lowerToIR() returned null');
   const diagnostics: Diagnostic[] = [];
   threadParamTypes(ir, file, new IRCache({ modifierRegistry: registry }), new ProducerResolver({ root: dir }), 'angular', diagnostics);
   expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-  return emitAngular(ir, { filename: file, source: CONSUMER }).code;
+  return emitAngular(ir, { filename: file, source: consumer }).code;
 }
 
 describe('Angular: <template #name="scope"> (round 4, C1)', () => {
   it('binds the identifier to the template context $implicit (the whole params object)', () => {
     const code = compile();
-    expect(code).toMatch(/<ng-template #row let-scope>/);
-    expect(code).toMatch(/<ng-template #head let-h>/);
-    expect(code).toContain('rozieDisplay(scope.item.name)');
-    expect(code).toContain('rozieDisplay(h.title)');
+    expect(code).toMatch(/<ng-template #row let-scope\$\$scope>/);
+    expect(code).toMatch(/<ng-template #head let-h\$\$scope>/);
+    expect(code).toContain('rozieDisplay(scope$$scope.item.name)');
+    expect(code).toContain('rozieDisplay(h$$scope.title)');
+  });
+});
+
+// Round 4c (C10): the whole-scope name is bound under a generated name (`<name>$$scope`) and the
+// fill's references to it are rewritten, so a scope named like an identifier the emitter
+// generates (`props` on React, `local` on Solid, a bare prop name on Svelte/Vue/Angular) no
+// longer captures the component's own `$props.label` read.
+const CAPTURE_PRODUCER = `<rozie name="CaptureProducer">
+<template>
+<div>
+  <slot name="head" :title="'T'" />
+  <slot name="row" :item="{ name: 'n' }" />
+  <slot name="foot" :note="'N'" />
+</div>
+</template>
+</rozie>`;
+
+const CAPTURE_CONSUMER = `<rozie name="CaptureHost">
+<components>{ CaptureProducer: './CaptureProducer.rozie' }</components>
+<props>{ label: { type: String, default: 'L' } }</props>
+<data>{ count: 1 }</data>
+<template>
+<CaptureProducer>
+  <template #head="props"><i>{{ $props.label }}/{{ props.title }}</i></template>
+  <template #row="local"><b>{{ $props.label }}/{{ local.item.name }}</b></template>
+  <template #foot="label"><u>{{ $props.label }}/{{ label.note }}/{{ $data.count }}</u></template>
+</CaptureProducer>
+</template>
+</rozie>`;
+
+describe('Angular: a whole-scope name cannot capture an emitted identifier (round 4c, C10)', () => {
+  it('binds a generated name and reads $props.label from the component', () => {
+    writeFileSync(join(dir, 'CaptureProducer.rozie'), CAPTURE_PRODUCER);
+    const code = compile(CAPTURE_CONSUMER, 'CaptureHost');
+    expect(code).toContain('<ng-template #head let-props$$scope><i>{{ label() }}/{{ rozieDisplay(props$$scope.title) }}</i>');
+    expect(code).toContain('<ng-template #row let-local$$scope><b>{{ label() }}/{{ rozieDisplay(local$$scope.item.name) }}</b>');
+    expect(code).toContain('<ng-template #foot let-label$$scope><u>{{ label() }}/{{ rozieDisplay(label$$scope.note) }}/{{ count() }}</u>');
+  });
+});
+
+// Round 4c (C8): a whole-scope fill on a producer slot that declares no params. The producer
+// passes nothing, so `scope` is `{}` on every target and the fill keeps the no-param emit shape
+// (React default children stay raw children, Lit projects through the light DOM, Angular binds
+// no `let-`). Before: React rendered a function child, Lit threw a ReferenceError, and the
+// other targets read `undefined`.
+const EMPTY_PRODUCER = `<rozie name="EmptyScope">
+<template>
+<div><slot name="note" /><slot /></div>
+</template>
+</rozie>`;
+
+const EMPTY_CONSUMER = `<rozie name="EmptyScopeHost">
+<components>{ EmptyScope: './EmptyScope.rozie' }</components>
+<template>
+<EmptyScope>
+  <template #note="n"><i>{{ n.value ?? 'none' }}</i></template>
+  <template #default="d"><b>{{ d.value ?? 'none' }}</b></template>
+</EmptyScope>
+</template>
+</rozie>`;
+
+describe('Angular: whole-scope fill of a slot with no params (round 4c, C8)', () => {
+  it('binds `{}` and keeps the no-param shape', () => {
+    writeFileSync(join(dir, 'EmptyScope.rozie'), EMPTY_PRODUCER);
+    const code = compile(EMPTY_CONSUMER, 'EmptyScopeHost');
+    expect(code).not.toContain('$$scope');
+    expect(code.match(/\{\}\.value \?\? 'none'/g)).toHaveLength(2);
+    expect(code).not.toContain('let-');
   });
 });

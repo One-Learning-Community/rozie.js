@@ -154,7 +154,7 @@ describe('emitPortals — Angular', () => {
     expect(result.closureBlock).toContain('nodeView: (container');
     expect(result.closureBlock).toContain('ReactivePortalHandle => {');
     // REQ-21: mutate context IN PLACE + detectChanges; NEVER recreate the view.
-    expect(result.closureBlock).toContain('Object.assign(view.context as object, s as object)');
+    expect(result.closureBlock).toContain('Object.assign(view.context as object, s as object, { $implicit: s })');
     expect(result.closureBlock).toContain('view.detectChanges()');
     expect(result.closureBlock).toContain('update: (s: unknown): void => {');
     expect(result.closureBlock).toContain('dispose: (): void => {');
@@ -171,6 +171,24 @@ describe('emitPortals — Angular', () => {
     expect(result.closureBlock).toContain('): (() => void) => {');
     expect(result.closureBlock).toContain('view.destroy();');
     expect(result.closureBlock).toContain('return () => {');
+  });
+
+  // ── Round 4c (C9) — a whole-scope fill (`<template #pop="scope">` → bare `let-scope`) binds
+  // the context's `$implicit`. Portal views get the raw scope as their context, so `$implicit`
+  // must carry the scope too (the named keys stay for destructured fills).
+  it('mount-once portal view context carries $implicit = scope alongside the named keys', () => {
+    const result = emitPortals(buildMinimalIR({ slots: [portalSlot('item', ['item'])] }));
+    expect(result.closureBlock).toContain(
+      'vcr.createEmbeddedView(tpl, { ...(scope as object), $implicit: scope } as unknown as Record<string, unknown>)',
+    );
+  });
+
+  it('reactive portal view context carries $implicit on create and on every update', () => {
+    const result = emitPortals(buildMinimalIR({ slots: [reactivePortalSlot('pop', ['label'])] }));
+    expect(result.closureBlock).toContain(
+      'vcr.createEmbeddedView(tpl, { ...(scope as object), $implicit: scope } as unknown as Record<string, unknown>)',
+    );
+    expect(result.closureBlock).toContain('Object.assign(view.context as object, s as object, { $implicit: s })');
   });
 
   // ── Phase 37 — $portals.default (DEFAULT portal slot) ─────────────────────

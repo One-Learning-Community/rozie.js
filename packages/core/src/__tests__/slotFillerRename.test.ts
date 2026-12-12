@@ -16,10 +16,13 @@
 // NOT exercised here (it's the emitters' concern in Task 2).
 import { describe, it, expect } from 'vitest';
 import * as t from '@babel/types';
+import _generate from '@babel/generator';
 import { parse } from '../parse.js';
 import { lowerToIR } from '../ir/lower.js';
 import { createDefaultRegistry } from '../modifiers/registerBuiltins.js';
 import { RozieErrorCode } from '../diagnostics/codes.js';
+// @babel/generator ships CJS; the default export is the module under ESM interop.
+const generate = ((_generate as unknown as { default?: typeof _generate }).default ?? _generate);
 import type {
   TemplateNode as IRTemplateNode,
   TemplateElementIR,
@@ -146,7 +149,8 @@ describe('parseScopedParams — slot-scope-param rename (quick 260526-ljo)', () 
 describe('whole-scope binding `#name="scope"` (round 4, C1)', () => {
   it('a bare identifier is scopeAs, with no params and no diagnostics', () => {
     const { params, diagnostics, filler } = lowerFiller(consumerSource('scope'));
-    expect(filler.scopeAs).toBe('scope');
+    // Round 4c (C10): bound under a generated name, so it cannot capture an emitted identifier.
+    expect(filler.scopeAs).toBe('scope$$scope');
     expect(params).toEqual([]);
     expect(diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
   });
@@ -154,4 +158,80 @@ describe('whole-scope binding `#name="scope"` (round 4, C1)', () => {
   it('a destructure leaves scopeAs absent', () => {
     expect('scopeAs' in lowerFiller(consumerSource('{ item }')).filler).toBe(false);
   });
+});
+
+// Round 4c (C10) — the whole-scope name is bound under a generated name and the fill's own
+// references are rewritten to it, so `#default="props"` cannot capture the identifiers the
+// emitters generate (`props.label` on React, `local` on Solid, bare names on Svelte/Vue/Angular).
+describe('whole-scope binding rename + ROZ163 (round 4c, C10)', () => {
+  function fillSource(scopeName: string, body: string): string {
+    return `<rozie name="Consumer">
+<components>{ Producer: './Producer.rozie' }</components>
+<props>{ label: { type: String, default: '' } }</props>
+<template>
+  <Producer>
+    <template #default="${scopeName}">${body}</template>
+  </Producer>
+</template>
+</rozie>
+`;
+  }
+
+  function interpolations(filler: SlotFillerDecl): t.Expression[] {
+    const out: t.Expression[] = [];
+    const walk = (n: IRTemplateNode): void => {
+      if (n.type === 'TemplateInterpolation') out.push(n.expression);
+      else if (n.type === 'TemplateElement') {
+        // A component element's fill bodies are also its children: walk them once.
+        if (n.slotFillers) for (const f of n.slotFillers) f.body.forEach(walk);
+        else n.children.forEach(walk);
+      } else if (n.type === 'TemplateLoop') n.body.forEach(walk);
+      else if (n.type === 'TemplateFragment') n.children.forEach(walk);
+    };
+    filler.body.forEach(walk);
+    return out;
+  }
+
+  const gen = (e: t.Expression): string => generate(e).code.replace(/\s+/g, ' ');
+
+  it('rewrites the fill\'s references to the generated name and leaves $props alone', () => {
+    const { filler, diagnostics } = lowerFiller(
+      fillSource('props', '<b>{{ $props.label }}</b><i>{{ props.x }}</i><u :title="JSON.stringify({ props })"></u>'),
+    );
+    expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(filler.scopeAs).toBe('props$$scope');
+    expect(interpolations(filler).map(gen)).toEqual(['$props.label', 'props$$scope.x']);
+    const u = filler.body.find(
+      (n): n is TemplateElementIR => n.type === 'TemplateElement' && n.tagName === 'u',
+    )!;
+    const title = u.attributes.find((a) => a.kind === 'binding' && a.name === 'title') as { expression: t.Expression };
+    // A shorthand property keeps its key: `{ props }` → `{ props: props$$scope }`.
+    expect(gen(title.expression)).toBe('JSON.stringify({ props: props$$scope })');
+  });
+
+  it('does not rename a name an inner binding shadows (arrow param, r-for alias, inner fill)', () => {
+    const { filler } = lowerFiller(
+      fillSource(
+        's',
+        '<i>{{ [1].map((s) => s) }}</i><p r-for="s in s.list">{{ s }}</p>' +
+          '<Producer><template #default="{ s }">{{ s }}</template></Producer>' +
+          '<Producer><template #default="t">{{ s.y }}</template></Producer>',
+      ),
+    );
+    expect(filler.scopeAs).toBe('s$$scope');
+    expect(interpolations(filler).map(gen)).toEqual(['[1].map(s => s)', 's', 's', 's$$scope.y']);
+    const loop = filler.body.find((n) => n.type === 'TemplateLoop')!;
+    expect(gen((loop as { iterableExpression: t.Expression }).iterableExpression)).toBe('s$$scope.list');
+  });
+
+  it.each(['$props', '$data', '$foo', 'let', 'await', 'yield', 'arguments', 'eval'])(
+    '`#default="%s"` is ROZ163',
+    (name) => {
+      const { diagnostics } = lowerFiller(fillSource(name, '<i>x</i>'));
+      const err = diagnostics.find((d) => d.code === RozieErrorCode.SLOT_SCOPE_NAME_INVALID);
+      expect(err, JSON.stringify(diagnostics)).toBeDefined();
+      expect(err!.severity).toBe('error');
+      expect(err!.code).toBe('ROZ163');
+    },
+  );
 });

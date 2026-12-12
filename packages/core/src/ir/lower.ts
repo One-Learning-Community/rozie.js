@@ -22,6 +22,7 @@
  *
  * @experimental — shape may change before v1.0
  */
+import { renameWholeScopeBindings } from './renameWholeScopeBindings.js';
 import type { RozieAST } from '../ast/types.js';
 import type { Diagnostic } from '../diagnostics/Diagnostic.js';
 import { stampMissingFilename } from '../diagnostics/stampFilename.js';
@@ -247,6 +248,10 @@ export function lowerToIR(ast: RozieAST, opts: LowerOptions): LowerResult {
         componentsTable,
       )
     : { template: null, templateListeners: [] };
+
+  // Round 4c (C10) — whole-scope fills bind a generated name so they cannot capture an
+  // identifier an emitter generates inside the fill.
+  renameWholeScopeBindings(templateResult.template);
 
   const styles = ast.style ? lowerStyles(ast.style) : emptyStyles();
 

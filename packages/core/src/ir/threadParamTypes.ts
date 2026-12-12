@@ -90,6 +90,7 @@ import type { RozieTarget } from '../codegen/rewriteRozieImport.js';
 // (D-09) instead of resolveProducerPath + IRCache. Local `.rozie` specifiers
 // are UNCHANGED — see the isPublishedSpecifier branch below.
 import { isPublishedSpecifier, resolveManifestProducer } from '../manifest/index.js';
+import { inlineEmptyWholeScope } from './renameWholeScopeBindings.js';
 import {
   exportedTypeNamesFromSource,
   referencedTypeNames,
@@ -575,6 +576,12 @@ export function threadParamTypes(
       // upstream pass ever pre-seeded the filler.
       filler.isPortal = matchingSlot.isPortal === true;
       filler.producerSlotParamCount = matchingSlot.params.length;
+      // Round 4c (C8) — a whole-scope fill (`#name="scope"`) of a slot that declares no params:
+      // the producer passes nothing, so the scope is `{}` and the fill keeps the no-param shape.
+      // A portal is excluded: its scope is whatever the author passes to `$portals.x(el, scope)`.
+      if (matchingSlot.params.length === 0 && matchingSlot.isPortal !== true) {
+        inlineEmptyWholeScope(filler);
+      }
       // Phase 33 / REQ-26 — thread the producer slot's opt-in `reactive` flag so
       // the Solid consumer-side filler can switch to the accessor-scope form (the
       // reactive portal passes scope as a `() => scope` accessor, not a

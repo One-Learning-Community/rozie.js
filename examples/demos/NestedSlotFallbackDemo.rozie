@@ -24,6 +24,8 @@
     - `data-nsf-instance="whole-scope"` — columns c1/c2, filled with the whole-scope form
       `#cell-c1="s"` / `#cell="scope"` (no destructuring; the identifier is the slot's whole
       params object, round 4 C1). Expected: c1 → "family-scope: …", c2 → "scope: …".
+      It also fills the producer's two param-less slots (`note`, default) with the whole-scope
+      form (round 4c C8): the scope is `{}`, so each reads "…: none".
 
   Per D-10, this demo stays diagnostic and minimal: no data-table import, no
   grouping, no windowing — a failure here has exactly one candidate cause.
@@ -87,6 +89,12 @@ function toggleColumns() {
       </template>
       <template #cell="scope">
         <span>scope: {{ scope.value }}</span>
+      </template>
+      <template #note="n">
+        <span data-nsf-empty-scope="note">note: {{ n.value ?? 'none' }}</span>
+      </template>
+      <template #default="d">
+        <span data-nsf-empty-scope="default">default: {{ d.value ?? 'none' }}</span>
       </template>
     </NestedSlotFallbackDemoProducer>
   </div>
