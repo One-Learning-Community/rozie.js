@@ -7,8 +7,27 @@
  * Lit's own controller lifecycle.
  */
 import { LitElement, css, html } from 'lit';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { __adoptDocumentStylesState, adoptDocumentStyles } from '../adoptDocumentStyles.js';
+
+// happy-dom 15 holds each MutationObserver's delivery callback only through a
+// `WeakRef` (MutationObserverListener), so a long-lived observer silently stops
+// reporting once GC collects that callback — measured: the shared observer saw
+// the `<style>` addition, then never the removal, in about 1 run in 4 of the full
+// suite. Browsers keep an observer alive while it observes a live node. Give
+// happy-dom a strong reference for this file so the test measures the runtime,
+// not the collector.
+const RealWeakRef = globalThis.WeakRef;
+class StrongRef<T extends object> {
+  constructor(private readonly value: T) {}
+  deref(): T {
+    return this.value;
+  }
+}
+(globalThis as { WeakRef: unknown }).WeakRef = StrongRef;
+afterAll(() => {
+  (globalThis as { WeakRef: unknown }).WeakRef = RealWeakRef;
+});
 
 class AdoptingHost extends LitElement {
   static override styles = css`:host { display: block; }`;
@@ -38,11 +57,21 @@ async function mount(): Promise<AdoptingHost> {
   return el;
 }
 
-/** Let the MutationObserver callback (a microtask) run. */
-const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
-
 const engineColor = (el: AdoptingHost): string =>
   getComputedStyle(el.shadowRoot!.querySelector('.engine')!).color;
+
+/**
+ * The rules adopted into the host's shadow root. The after-mount cases assert on
+ * these rather than on computed style: happy-dom caches computed style on a DOM
+ * mutation and does not invalidate it when `adoptedStyleSheets` changes, so a
+ * computed-style read between the `<head>` mutation and the re-sync goes stale.
+ * Real-browser computed style is covered by the VR spec
+ * (full-calendar-theme.spec.ts, "without a remount").
+ */
+const adopted = (el: AdoptingHost): string =>
+  el.shadowRoot!.adoptedStyleSheets
+    .flatMap((sh) => Array.from(sh.cssRules).map((r) => r.cssText))
+    .join('\n');
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -58,15 +87,13 @@ describe('adoptDocumentStyles', () => {
 
   it('applies a <style> added to <head> after mount, and drops it again when it is removed', async () => {
     const el = await mount();
-    expect(engineColor(el)).not.toBe('rgb(10, 20, 30)');
+    expect(adopted(el)).not.toContain('rgb(10, 20, 30)');
 
     const late = addStyle('.engine { color: rgb(10, 20, 30); }');
-    await flush();
-    expect(engineColor(el)).toBe('rgb(10, 20, 30)');
+    await vi.waitFor(() => expect(adopted(el)).toContain('rgb(10, 20, 30)'));
 
     late.remove();
-    await flush();
-    expect(engineColor(el)).not.toBe('rgb(10, 20, 30)');
+    await vi.waitFor(() => expect(adopted(el)).not.toContain('rgb(10, 20, 30)'));
   });
 
   it('follows a <style> whose text changes after mount', async () => {
@@ -74,8 +101,8 @@ describe('adoptDocumentStyles', () => {
     const el = await mount();
     expect(engineColor(el)).toBe('rgb(1, 1, 1)');
     s.textContent = '.engine { color: rgb(2, 2, 2); }';
-    await flush();
-    expect(engineColor(el)).toBe('rgb(2, 2, 2)');
+    await vi.waitFor(() => expect(adopted(el)).toContain('rgb(2, 2, 2)'));
+    expect(adopted(el)).not.toContain('rgb(1, 1, 1)');
   });
 
   it('waits for a late <link rel="stylesheet"> to load before adopting it', async () => {
@@ -87,8 +114,7 @@ describe('adoptDocumentStyles', () => {
     document.head.appendChild(link);
     added.push(link);
     await loaded;
-    await flush();
-    expect(engineColor(el)).toBe('rgb(7, 8, 9)');
+    await vi.waitFor(() => expect(adopted(el)).toContain('rgb(7, 8, 9)'));
   });
 
   it('keeps the host\'s own styles and adds no duplicates on reconnect', async () => {
@@ -98,8 +124,7 @@ describe('adoptDocumentStyles', () => {
     el.remove();
     document.body.appendChild(el);
     await el.updateComplete;
-    await flush();
-    expect(el.shadowRoot!.adoptedStyleSheets.length).toBe(before);
+    await vi.waitFor(() => expect(el.shadowRoot!.adoptedStyleSheets.length).toBe(before));
     // The component's own `static styles` sheet stays first.
     expect(el.shadowRoot!.adoptedStyleSheets[0]).toBe((AdoptingHost.styles as { styleSheet: CSSStyleSheet }).styleSheet);
   });
