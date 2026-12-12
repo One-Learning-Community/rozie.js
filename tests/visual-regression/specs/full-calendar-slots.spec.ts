@@ -433,14 +433,20 @@ for (const target of TARGETS) {
 // no wrapper code runs in that path.
 //
 // Teardown (disposeAllPortals() then instance.destroy()) is checked on vue,
-// svelte and lit, where it is a regression guard: those frameworks report the
-// fill's error themselves, so the fill dispose does not throw there. On angular
-// and solid the host framework's own teardown of the FullCalendar component
-// runs the throwing fill cleanup outside the wrapper and aborts the consumer's
-// r-if update, so there is nothing wrapper-side to assert. Proof that destroy()
-// ran: the consumer's options.eventWillUnmount fires for the events on screen.
+// svelte, lit and solid. On vue, svelte and lit it is a regression guard: those
+// frameworks report the fill's error themselves, so the fill dispose does not
+// throw there. On solid the compiled component's own portal teardown (the
+// `portalDisposers` loop) disposes the throwing fill; each disposer runs in
+// isolation, so the throw is reported and the consumer's r-if update completes.
+// Not on angular: the fill views live in the component's own anchor
+// ViewContainerRef, so Angular destroys them in its post-order view-tree
+// teardown, before the component's DestroyRef callbacks (and the guarded
+// `_portalViews` loop) run. The fill's throw escapes Angular's destroy and
+// aborts the consumer's r-if update; no emitted code runs in that path.
+// Proof that destroy() ran: the consumer's options.eventWillUnmount fires for
+// the events on screen.
 const NAV_TARGETS: ReadonlySet<string> = new Set(['vue', 'svelte', 'angular', 'solid', 'lit']);
-const TEARDOWN_TARGETS: ReadonlySet<string> = new Set(['vue', 'svelte', 'lit']);
+const TEARDOWN_TARGETS: ReadonlySet<string> = new Set(['vue', 'svelte', 'lit', 'solid']);
 
 for (const target of TARGETS) {
   if (!NAV_TARGETS.has(target)) continue;

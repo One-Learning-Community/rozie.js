@@ -193,3 +193,36 @@ describe('emitPortals — Solid', () => {
     expect(result.setupLines).not.toContain('default: (container');
   });
 });
+
+// Task 2b E4 — one throwing consumer fill must not abort the host's portal
+// teardown: each disposer runs in isolation, its error reported.
+describe('emitPortals — Solid teardown isolates each disposer (E4)', () => {
+  it('a throwing disposer is reported and the loop continues', () => {
+    const { setupLines } = emitPortals(lowerExample('PortalList'));
+    const start = setupLines.indexOf('onCleanup(() => {');
+    expect(start).toBeGreaterThan(-1);
+    const block = setupLines.slice(start);
+    let teardown: (() => void) | undefined;
+    const ran: string[] = [];
+    const disposer = (name: string, throws = false) => () => {
+      ran.push(name);
+      if (throws) throw new Error(`${name} threw`);
+    };
+    const portalDisposers = new Set([disposer('a', true), disposer('b'), disposer('c', true)]);
+    new Function('onCleanup', 'portalDisposers', block)(
+      (fn: () => void) => { teardown = fn; },
+      portalDisposers,
+    );
+    const reported: unknown[] = [];
+    const origError = console.error;
+    console.error = (...args: unknown[]) => { reported.push(args[0]); };
+    try {
+      expect(() => teardown!()).not.toThrow();
+    } finally {
+      console.error = origError;
+    }
+    expect(ran).toEqual(['a', 'b', 'c']);
+    expect(reported.map((e) => (e as Error).message)).toEqual(['a threw', 'c threw']);
+    expect(portalDisposers.size).toBe(0);
+  });
+});

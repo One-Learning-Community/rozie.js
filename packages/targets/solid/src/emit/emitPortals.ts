@@ -205,8 +205,17 @@ export function emitPortals(ir: IRComponent, scopeHash: string = ''): PortalsEmi
     PORTAL_OWNER_LINES,
     'const portalDisposers = new Set<() => void>();',
     `const portals = {\n${methodLines}\n};`,
+    // Task 2b E4 — run each disposer in isolation: one consumer fill whose own
+    // teardown throws must not stop the others (or abort Solid's teardown of
+    // this component). The error is still reported.
     'onCleanup(() => {',
-    '  for (const dispose of portalDisposers) dispose();',
+    '  for (const dispose of portalDisposers) {',
+    '    try {',
+    '      dispose();',
+    '    } catch (err) {',
+    '      console.error(err);',
+    '    }',
+    '  }',
     '  portalDisposers.clear();',
     '});',
   ];

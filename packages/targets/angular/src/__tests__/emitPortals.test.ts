@@ -215,3 +215,35 @@ describe('emitPortals — Angular', () => {
     expect(result.fieldDecls.some((l) => l.includes("contentChild('defaultSlot'"))).toBe(false);
   });
 });
+
+// Task 2b E4 — one throwing consumer fill must not abort the host's portal
+// teardown: each view is destroyed in isolation, its error reported.
+describe('emitPortals — Angular teardown isolates each view (E4)', () => {
+  it('a throwing view.destroy() is reported and the loop continues', () => {
+    const { destroyRegister } = emitPortals(lowerExample('PortalList'));
+    let teardown: (() => void) | undefined;
+    const destroyed: string[] = [];
+    const view = (name: string, throws = false) => ({
+      destroy: () => {
+        destroyed.push(name);
+        if (throws) throw new Error(`${name} threw`);
+      },
+    });
+    const host = {
+      __rozieDestroyRef: { onDestroy: (fn: () => void) => { teardown = fn; } },
+      _portalViews: new Set([view('a', true), view('b'), view('c', true), view('d')]),
+    };
+    new Function(destroyRegister).call(host);
+    const reported: unknown[] = [];
+    const origError = console.error;
+    console.error = (...args: unknown[]) => { reported.push(args[0]); };
+    try {
+      expect(() => teardown!()).not.toThrow();
+    } finally {
+      console.error = origError;
+    }
+    expect(destroyed).toEqual(['a', 'b', 'c', 'd']);
+    expect(reported.map((e) => (e as Error).message)).toEqual(['a threw', 'c threw']);
+    expect(host._portalViews.size).toBe(0);
+  });
+});
