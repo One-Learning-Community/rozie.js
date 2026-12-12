@@ -17,14 +17,13 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *     Flipping each runs the wrapper's
  *     `$watch(() => $props.X) → instance.setOption('X', v)` reconciler on the
  *     LIVE calendar (no remount). The proof is engine-observable: toggling
- *     `weekends` off removes the Sat/Sun columns from the dayGrid (`.fc-day-sat`
- *     / `.fc-day-sun` disappear); toggling `nowIndicator` on is reflected in the
+ *     `weekends` off removes the Saturday/Sunday column headers from the dayGrid; toggling `nowIndicator` on is reflected in the
  *     demo's bound state pane.
  *   - NEW events — `select` (REQ-27-3 { start,end,startStr,endStr,allDay }),
  *     `eventResize` ({ event,startDelta,endDelta }), and `datesSet`
  *     ({ start,end,view }). `datesSet` fires on EVERY navigation, so it is the
  *     target-agnostic proof of view-advance: clicking the engine's own
- *     `.fc-next-button` advances the range → fires datesSet → the demo's
+ *     "Next" toolbar button advances the range → fires datesSet → the demo's
  *     state pane (`[data-testid="state-last-event"]`) reads `datesSet`, and the
  *     toolbar title text changes.
  *   - The `$expose` HANDLE — the demo's `data-testid="handle-next"` /
@@ -37,7 +36,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * a structural-only spec runs locally on macOS without any Docker baseline
  * regen. The pixel matrix (FullCalendarDemo → FullCalendar cell) is the
  * baseline-gated screenshot surface; this spec asserts engine REACTIONS via
- * structural selectors + the demo's bound state pane.
+ * ARIA roles/labels + the demo's bound state pane. FullCalendar 7 renders
+ * hashed class names, so there are no `.fc-*` hooks to select on.
  *
  * The existing 'FullCalendar' matrix cell (FullCalendarDemo.rozie) stays
  * byte-untouched: this demo is a SEPARATE example key (FullCalendarBehavior)
@@ -48,8 +48,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * setOption reconcilers, the new event emits, or the $expose handle) — NOT the
  * portal-slot engine-mount path covered by full-calendar.spec.ts.
  *
- * For Lit cells the `.fc` engine DOM lives in the producer's shadow DOM, but
- * Playwright's CSS locators pierce shadow boundaries by default.
+ * For Lit cells the engine DOM lives in the producer's shadow DOM, but
+ * Playwright's CSS and role locators pierce shadow boundaries by default.
  */
 
 const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
@@ -70,8 +70,8 @@ for (const target of TARGETS) {
     page,
   }) => {
     // A clean integration emits zero uncaught errors and zero console.error
-    // lines. (FullCalendar v6's deprecation notices are console.warn, which
-    // this gate ignores.)
+    // lines. (Engine deprecation notices are console.warn, which this gate
+    // ignores.)
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => {
       pageErrors.push(err.message);
@@ -86,23 +86,24 @@ for (const target of TARGETS) {
     const mount = page.getByTestId('rozie-mount');
     await expect(mount).toBeVisible();
 
-    // MOUNT — wait for FullCalendar first-mount. `.fc` is the engine root and
-    // `.fc-toolbar` proves the chrome rendered (rules out CSS-injection
-    // failure). The default headerToolbar has `prev,next today` left + `title`
-    // center, so the next button + title both exist.
-    const calendar = mount.locator('.fc');
+    // MOUNT — wait for FullCalendar first-mount. `.rozie-fullcalendar` is the
+    // wrapper root the engine mounts into, and the toolbar title (the engine's
+    // `role="heading" aria-level="2"`) proves the chrome rendered. The default
+    // headerToolbar has `prev,next today` left + `title` center, so the next
+    // button + title both exist.
+    const calendar = mount.locator('.rozie-fullcalendar');
     await expect(calendar).toBeVisible({ timeout: 10_000 });
-    const toolbarTitle = mount.locator('.fc-toolbar-title').first();
+    const toolbarTitle = calendar.getByRole('heading', { level: 2 }).first();
     await expect(toolbarTitle).toBeVisible({ timeout: 10_000 });
 
     // ---- NEW EVENT (datesSet) + VIEW ADVANCE via the engine `next` button ----
     // datesSet fires on the initial mount, so the state pane may already read
     // 'datesSet'; capture the CURRENT toolbar title, click the engine's own
-    // `.fc-next-button`, and assert (a) the title text changed — the range
+    // "Next" button (aria-label "Next Month" in the month view), and assert (a) the title text changed — the range
     // advanced — and (b) the demo captured a datesSet payload reflecting the
     // new view type. This is the target-AGNOSTIC view-advance proof.
     const titleBefore = (await toolbarTitle.textContent())?.trim() ?? '';
-    const nextBtn = mount.locator('.fc-next-button');
+    const nextBtn = calendar.getByRole('button', { name: /^Next / });
     await expect(nextBtn).toBeVisible({ timeout: 10_000 });
     await nextBtn.click();
 
@@ -125,7 +126,7 @@ for (const target of TARGETS) {
     // limitation (`ExposeProbe` is the canonical handle-grab harness). REQ-27-8
     // requires the handle on React + ≥1 template target; it is proven here on
     // React + Vue/Svelte/Solid/Lit. The target-agnostic view-advance proof (the
-    // engine `.fc-next-button` → datesSet, above) still runs on all six.
+    // engine "Next" button → datesSet, above) still runs on all six.
     if (target !== 'angular') {
       // getApi().view.title via the framework-native ref — non-empty and equal
       // to the live engine toolbar title (the handle round-tripped to Calendar).
@@ -153,7 +154,7 @@ for (const target of TARGETS) {
     // Sat/Sun columns are present while weekends is true. Toggle weekends OFF →
     // the wrapper's `$watch(() => $props.weekends) → setOption('weekends', v)`
     // reconciler removes the weekend columns WITHOUT remount.
-    const weekendCols = mount.locator('.fc-day-sat, .fc-day-sun');
+    const weekendCols = calendar.getByRole('columnheader', { name: /^(Saturday|Sunday)/ });
     await expect(weekendCols.first()).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('toggle-weekends').click();
     await expect(mount.getByTestId('state-weekends')).toHaveText('false', {

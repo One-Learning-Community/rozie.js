@@ -564,8 +564,8 @@ export function getApi(): Calendar | null;
 //
 // Read-back gap closed: getDate (current anchor — the `view` model only carries
 // the view TYPE, datesSet only the visible RANGE) and getEvents (synchronous
-// event read — eventsSet is push-only). scrollToTime/updateSize cover timeGrid
-// scroll + container-resize relayout; prevYear/nextYear mirror prev/next.
+// event read — eventsSet is push-only). scrollToTime covers timeGrid scroll;
+// prevYear/nextYear mirror prev/next.
 export function getApi() {
   return instance;
 }
@@ -611,9 +611,12 @@ export function scrollToTime(...a: any[]) {
   instance?.scrollToTime(...a);
 }
 export function updateSize(): void;
-export function updateSize() {
-  instance?.updateSize();
-}
+/**
+ * @deprecated No-op since FullCalendar 7, which resizes itself; will be removed.
+ * FullCalendar 7 dropped `Calendar.updateSize` (it observes its own container),
+ * so the verb is kept only so existing callers do not throw.
+ */
+export function updateSize() {}
 export function prevYear(): void;
 export function prevYear() {
   instance?.prevYear();

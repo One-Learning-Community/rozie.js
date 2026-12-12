@@ -28,6 +28,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *     `'auto'` → content height; a STATIC `height="600"` attribute → 600px (the
  *     Lit attribute-converter path, end to end);
  *   - FC-C8: replacing `events` keeps the feed's events;
+ *   - FC 7: the deprecated `updateSize` verb is a no-op that does not throw
+ *     (not Angular, for the same handle reason as FC-C9);
  *   - FC-C9: after unmount the handle's `getApi()` returns null (not Angular,
  *     where the component ref is the host ElementRef — see
  *     full-calendar-behavior.spec.ts);
@@ -92,14 +94,19 @@ for (const target of TARGETS) {
 
     const log = page.getByTestId('log');
     const main = page.getByTestId('main-calendar');
-    const mainFc = main.locator('.fc').first();
-    const staticFc = page.getByTestId('static-height-calendar').locator('.fc').first();
+    // FullCalendar 7 renders hashed class names (no `.fc-*` hooks), so the
+    // spec reads the wrapper root (`.rozie-fullcalendar`, the element the
+    // engine mounts into and sizes) plus ARIA roles/labels and `data-date`.
+    const mainFc = main.locator('.rozie-fullcalendar').first();
+    const staticFc = page.getByTestId('static-height-calendar').locator('.rozie-fullcalendar').first();
+    const dayCell = (date: string) => main.locator(`[role="cell"][data-date="${date}"]`);
+    const untitled = main.getByRole('button', { name: 'Untitled event', exact: true });
     await expect(mainFc).toBeVisible({ timeout: 15_000 });
     await expect(main.getByText('Feed event')).toBeVisible({ timeout: 10_000 });
     await expect(main.getByText('Drag me')).toBeVisible();
 
     // ---- FC-C4: options.firstDay reaches the engine → weeks start Monday ----
-    await expect(main.locator('.fc-col-header-cell').first()).toHaveClass(/fc-day-mon/);
+    await expect(main.getByRole('columnheader').first()).toContainText('Monday');
 
     // ---- FC-C3a (mount): curated height 420 beats options.height 999 ----
     await expectHeight(mainFc, 420);
@@ -120,10 +127,10 @@ for (const target of TARGETS) {
     await expectHeight(mainFc, 420);
 
     // ---- FC-C6: the untitled event has an accessible name ----
-    await expect(main.locator('.fc-event[aria-label="Untitled event"]')).toHaveCount(1);
+    await expect(untitled).toHaveCount(1);
 
     // ---- FC-C7 + C3a: pointer eventClick carries el + jsEvent; wrapped handler wins ----
-    const dragEvent = main.locator('.fc-event', { hasText: 'Drag me' }).first();
+    const dragEvent = main.getByRole('button', { name: 'Drag me', exact: true }).first();
     await dragEvent.click();
     await expect(log).toHaveText(/^eventClick:[A-Z]+:click:drag$/);
 
@@ -139,15 +146,17 @@ for (const target of TARGETS) {
     await expect(log).toHaveText(/^eventMouseLeave:[A-Z]+:drag$/);
 
     // ---- FC-C7: dateClick carries dayEl + jsEvent ----
-    const emptyDay = main.locator('td.fc-daygrid-day[data-date="2026-01-28"]');
+    // FullCalendar 7 renders the day cell as a `<div role="cell">` (v6: `<td>`);
+    // `dayEl` is still that cell.
+    const emptyDay = dayCell('2026-01-28');
     const dayBox = await emptyDay.boundingBox();
     if (!dayBox) throw new Error('day cell has no bounding box');
     await page.mouse.click(dayBox.x + dayBox.width / 2, dayBox.y + dayBox.height - 6);
-    await expect(log).toHaveText(/^dateClick:TD:2026-01-28:(click|mouseup|pointerup)$/);
+    await expect(log).toHaveText(/^dateClick:DIV:2026-01-28:(click|mouseup|pointerup)$/);
 
     // ---- FC-C7: eventDrop carries oldEvent, allDay on both refs, and revert(); the demo reverts ----
-    const fromCell = main.locator('td.fc-daygrid-day[data-date="2026-01-13"]');
-    const toCell = main.locator('td.fc-daygrid-day[data-date="2026-01-16"]');
+    const fromCell = dayCell('2026-01-13');
+    const toCell = dayCell('2026-01-16');
     const from = await centerOf(page, dragEvent);
     const to = await centerOf(page, toCell);
     await page.mouse.move(from.x, from.y);
@@ -173,9 +182,15 @@ for (const target of TARGETS) {
     await page.getByTestId('replace-events').click();
     await expect(main.getByText('Replaced')).toBeVisible({ timeout: 10_000 });
     await expect(main.getByText('Drag me')).toHaveCount(0);
-    await expect(main.locator('.fc-event[aria-label="Untitled event"]')).toHaveCount(0);
+    await expect(untitled).toHaveCount(0);
     await expect(main.getByText('Feed event')).toBeVisible();
     expect(feedRequests).toBe(1);
+
+    // ---- FullCalendar 7: the deprecated updateSize verb is a no-op that does not throw ----
+    if (target !== 'angular') {
+      await page.getByTestId('update-size').click();
+      await expect(log).toHaveText('updateSize:ok');
+    }
 
     // ---- FC-C9: after unmount the handle's getApi() is null ----
     if (target !== 'angular') {

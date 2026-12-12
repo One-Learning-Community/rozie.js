@@ -21,7 +21,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
+import { compile, createDefaultRegistry, lowerToIR, parse, printTSType } from '@rozie/core';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(HERE, '..', 'src', 'FullCalendar.rozie');
@@ -224,6 +224,36 @@ describe('FullCalendar.rozie runs on FullCalendar 7 (single `fullcalendar` packa
       `curated\\.${content} = \\(arg\\) => mountPortal\\('${slot}', \\(node\\) => ${esc('$portals')}\\.${slot}\\(node, \\{ arg \\}\\)\\)`,
     ));
     expect(source).toMatch(new RegExp(`curated\\.${unmount} = unmountHook\\('${slot}', '${unmount}'\\)`));
+  });
+
+  // Each slot's `arg` is typed with the v7 `*Info` that its content hook
+  // receives. Pinned per slot, so swapping two split-slot types (say
+  // inlineWeekNumber ↔ weekNumberHeader) fails here.
+  const SLOT_ARG_TYPES: Record<string, string> = {
+    event: 'EventDisplayInfo',
+    dayCellTop: 'DayCellInfo',
+    dayHeader: 'DayHeaderInfo',
+    slotHeader: 'SlotHeaderInfo',
+    inlineWeekNumber: 'InlineWeekNumberInfo',
+    weekNumberHeader: 'WeekNumberHeaderInfo',
+    nowIndicatorHeader: 'NowIndicatorHeaderInfo',
+    nowIndicatorLine: 'NowIndicatorLineInfo',
+    moreLink: 'MoreLinkInfo',
+    allDayHeader: 'AllDayHeaderInfo',
+    noEventsContent: 'NoEventsInfo',
+  };
+  it('every slot types its arg with its own v7 *Info (11 slots)', () => {
+    const { ast } = parse(source, { filename: FILENAME });
+    const { ir } = lowerToIR(ast, { modifierRegistry: createDefaultRegistry() });
+    const actual = Object.fromEntries(
+      (ir.slots as Array<{ name: string; params: Array<{ name: string }>; paramTypes?: unknown[] }>).map((s) => {
+        const i = s.params.findIndex((p) => p.name === 'arg');
+        const ty = i >= 0 ? s.paramTypes?.[i] : undefined;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return [s.name, ty ? printTSType(ty as any) : null];
+      }),
+    );
+    expect(actual).toEqual(SLOT_ARG_TYPES);
   });
 
   it('wires no v6-only content hook that v7 ignores', () => {

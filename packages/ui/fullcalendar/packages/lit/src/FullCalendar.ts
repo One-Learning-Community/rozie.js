@@ -1108,8 +1108,8 @@ private portals = {
   //
   // Read-back gap closed: getDate (current anchor — the `view` model only carries
   // the view TYPE, datesSet only the visible RANGE) and getEvents (synchronous
-  // event read — eventsSet is push-only). scrollToTime/updateSize cover timeGrid
-  // scroll + container-resize relayout; prevYear/nextYear mirror prev/next.
+  // event read — eventsSet is push-only). scrollToTime covers timeGrid scroll;
+  // prevYear/nextYear mirror prev/next.
   getApi(): Calendar | null;
   getApi() {
     return this.instance;
@@ -1166,10 +1166,13 @@ private portals = {
     this.instance?.scrollToTime(...a);
   }
 
+  /**
+   * @deprecated No-op since FullCalendar 7, which resizes itself; will be removed.
+   * FullCalendar 7 dropped `Calendar.updateSize` (it observes its own container),
+   * so the verb is kept only so existing callers do not throw.
+   */
   updateSize(): void;
-  updateSize() {
-    this.instance?.updateSize();
-  }
+  updateSize() {}
 
   prevYear(): void;
   prevYear() {

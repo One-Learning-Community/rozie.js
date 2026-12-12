@@ -95,7 +95,7 @@ export class DemoComponent {
 | `getDate` | Return the calendar’s current anchor `Date` (the `view` model carries only the view type). null before mount. |
 | `getEvents` | Return all current events as an `EventApi[]` (synchronous read; `eventsSet` is push-only). `[]` before mount. |
 | `scrollToTime` | Scroll a timeGrid view to a time of day — `scrollToTime(duration)` (e.g. `"09:00"`). |
-| `updateSize` | Force a relayout after the container resized outside FullCalendar’s knowledge (tab reveal, sidebar collapse). |
+| `updateSize` | **Deprecated.** No-op since FullCalendar 7, which resizes itself; will be removed. |
 | `prevYear` | Navigate to the previous year. |
 | `nextYear` | Navigate to the next year. |
 | `selectRange` | Programmatically select a date/time range — `selectRange(dateOrObj, endDate?)` (CalendarApi.select). |

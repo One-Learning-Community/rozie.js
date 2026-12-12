@@ -24,6 +24,8 @@
     - An untitled event carries `aria-label="Untitled event"` (C6).
     - Replacing `events` keeps the feed's events (C8).
     - After unmount the handle's `getApi()` returns null (C9).
+    - The deprecated `updateSize` verb is a no-op that does not throw
+      (FullCalendar 7 removed `Calendar.updateSize`).
 -->
 
 <rozie name="FullCalendarContractDemo">
@@ -76,6 +78,16 @@ const replaceEvents = () => {
   $data.events = [{ id: 'replaced', title: 'Replaced', start: '2026-01-21' }]
 }
 
+// FullCalendar 7 removed Calendar.updateSize; the verb stays as a no-op.
+const callUpdateSize = () => {
+  try {
+    $refs.cal.updateSize()
+    $data.log = 'updateSize:ok'
+  } catch (e) {
+    $data.log = `updateSize:threw:${e?.message ?? e}`
+  }
+}
+
 let savedHandle = null
 const teardown = () => {
   savedHandle = $refs.cal
@@ -97,6 +109,7 @@ const probeApi = () => {
     <button type="button" data-testid="height-empty" @click="setHeightEmpty">height ''</button>
     <button type="button" data-testid="height-auto" @click="setHeightAuto">height 'auto'</button>
     <button type="button" data-testid="replace-events" @click="replaceEvents">replace events</button>
+    <button type="button" data-testid="update-size" @click="callUpdateSize">updateSize</button>
     <button type="button" data-testid="teardown" @click="teardown">teardown</button>
     <button type="button" data-testid="probe-api" @click="probeApi">probe api</button>
     <code data-testid="tick">{{ $data.tick }}</code>
