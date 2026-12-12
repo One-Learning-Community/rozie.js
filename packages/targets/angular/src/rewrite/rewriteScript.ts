@@ -581,6 +581,13 @@ export function hoistDoubleReadAccessors(program: File): void {
 
   // Replace every occurrence of `$accessor.name` in `body` (own scope only)
   // with `Identifier(localName)`.
+  //
+  // Task 2b E3 — stop at nested function boundaries, exactly as collectInScope
+  // does. A nested function may run long after this body (an engine callback
+  // built in `$onMount`, e.g. FullCalendar's eventDidMount reading
+  // `$props.options`); rewriting its read to the hoisted const froze it at the
+  // value this body saw, so a later prop change never reached it. On the other
+  // five targets it reads the prop live.
   function replaceInScope(node: t.Node, accessor: string, name: string, localName: string): void {
     if (
       t.isFunctionDeclaration(node) ||
@@ -589,10 +596,7 @@ export function hoistDoubleReadAccessors(program: File): void {
       t.isObjectMethod(node) ||
       t.isClassMethod(node)
     ) {
-      // Still descend into nested functions — the hoisted const is in their
-      // closure scope, so replacing the read with the local keeps the single
-      // narrowed value. (Nested functions inside `keyFor` etc. are rare; this
-      // keeps the rewrite consistent when they DO appear.)
+      return;
     }
     for (const key of Object.keys(node)) {
       if (key === 'loc') continue;

@@ -865,6 +865,25 @@ describe('hoistDoubleReadAccessors', () => {
     expect(generate(program).code).not.toContain('const __x');
   });
 
+  // Task 2b E3 — FullCalendar's `$onMount` read `$props.options` twice, so it was
+  // hoisted to `const __options = this.options()`; the callbacks the mount body
+  // hands to the engine (eventDidMount, the *WillUnmount hooks) read
+  // `$props.options` too, and were rewritten to that mount-time snapshot, so a
+  // later `options` change never reached them. The other five targets read it
+  // live. A nested function keeps reading the live accessor.
+  it('a read inside a nested callback stays live when the outer body hoists', () => {
+    const program = parseProgram(
+      'function mount() { const a = $props.options; const b = $props.options; const hook = (info) => $props.options?.eventDidMount?.(info); function later() { return $props.options; } }',
+    );
+    hoistDoubleReadAccessors(program);
+    const code = generate(program).code;
+    expect(code).toContain('const __options = $props.options');
+    expect(code).toContain('const a = __options');
+    expect(code).toContain('const b = __options');
+    expect(code).toContain('const hook = info => $props.options?.eventDidMount?.(info)');
+    expect(code).toContain('return $props.options;');
+  });
+
   it('leaves a program with no function bodies unchanged', () => {
     const program = parseProgram('const a = $props.x; const b = $props.x;');
     hoistDoubleReadAccessors(program);
@@ -906,16 +925,18 @@ describe('hoistDoubleReadAccessors', () => {
     expect(generate(program).code).not.toContain('const __z');
   });
 
-  it('replaceInScope rewrites a double-read reference that lives in a nested function closure', () => {
+  it('replaceInScope leaves a read inside a nested function closure live', () => {
     // Two reads in the outer scope trigger the hoist; a third read inside a
-    // nested arrow is also rewritten to the hoisted local (closure scope).
+    // nested arrow keeps reading the accessor (Task 2b E3: the arrow may run
+    // later, after the prop changed).
     const program = parseProgram(
       'function f() { const a = $props.w; const b = $props.w; const cb = () => $props.w; }',
     );
     hoistDoubleReadAccessors(program);
     const code = generate(program).code;
     expect(code).toContain('const __w = $props.w');
-    expect(code).toContain('() => __w');
+    expect(code).toContain('() => $props.w');
+    expect(code).not.toContain('() => __w');
   });
 });
 
