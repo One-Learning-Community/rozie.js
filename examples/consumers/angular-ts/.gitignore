@@ -1,2 +1,4 @@
 _dist/
 node_modules/
+cli/dist/
+cli/.angular/

@@ -23,6 +23,8 @@ on:
       - 'packages/core/**'
       - 'examples/consumers/angular-analogjs/**'
       - 'tests/integration/angular-analogjs/**'
+      - 'examples/consumers/angular-ts/**'
+      - 'packages/ui/fullcalendar/**'
       - '.github/workflows/angular-matrix.yml'
   push:
     branches: [main]
@@ -321,6 +323,55 @@ jobs:
           name: playwright-report-angular-${{ matrix.angular-version }}-vite-${{ matrix.vite-version }}
           path: examples/consumers/angular-analogjs/playwright-report
           retention-days: 7
+
+  # Angular CLI regression guard for engine CSS shipped by an Angular leaf.
+  #
+  # Every other Angular build in this repo goes through analogjs/Vite, which
+  # delivers a `.css` imported from a component's TypeScript. The Angular CLI
+  # application builder (`@angular/build:application`) does not: it bundles such
+  # a sheet into a `main-*.css` it never links. The Angular emitter therefore
+  # ships a component's bare `.css` imports as component styles; this job builds
+  # `examples/consumers/angular-ts/cli` (renders @rozie-ui/fullcalendar-angular,
+  # sets up no CSS itself) with the real builder and fails unless FullCalendar's
+  # skeleton + classic-theme rules are delivered (in the JS, or in a stylesheet
+  # index.html links). `needs: build` is ordering only — `!cancelled()` keeps it
+  # running (and building for real) when the producer is red.
+  angular-cli-leaf-css:
+    name: Angular CLI build delivers leaf CSS (@angular/build:application)
+    runs-on: ubuntu-24.04
+    needs: build
+    if: ${{ !cancelled() }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Restore turbo cache (produced by the `build` job)
+        uses: actions/cache/restore@v6
+        with:
+          path: .turbo
+          key: ${{ runner.os }}-turbo-angular-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-angular-
+            ${{ runner.os }}-turbo-
+
+      # Identical filter to the `build` producer so this replays from its cache.
+      # `@rozie/consumer-angular-ts` depends on @rozie-ui/fullcalendar-angular, so
+      # the closure builds that leaf (ng-packagr, partial Ivy) from its committed src.
+      - name: Build packages
+        run: pnpm turbo run build --filter='{./examples/consumers/*}...'
+
+      - name: Angular CLI build of the FullCalendar leaf + delivered-CSS check
+        run: pnpm --filter @rozie/consumer-angular-ts run test:cli
 
   # Phase 5 success criterion #3 / ANGULAR-06 — analogjs CI integration.
   #
