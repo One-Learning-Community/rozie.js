@@ -146,4 +146,23 @@ describe('adoptDocumentStyles', () => {
     expect(__adoptDocumentStylesState()).toMatchObject({ observing: true, hosts: 1 });
     expect(engineColor(a)).toBe('rgb(4, 5, 6)');
   });
+
+  it('does not retain a host that disconnects before its first update', async () => {
+    const el = document.createElement('rozie-adopt-doc-test') as AdoptingHost;
+    document.body.appendChild(el);
+    el.remove(); // Lit's first update still runs, now on a disconnected host
+    await el.updateComplete;
+    expect(el.hasUpdated).toBe(true);
+    expect(__adoptDocumentStylesState()).toEqual({ observing: false, hosts: 0, pendingLinks: 0 });
+
+    // It registers through its controller once it is connected again, and the
+    // sheets reach it then.
+    addStyle('.engine { color: rgb(9, 9, 9); }');
+    document.body.appendChild(el);
+    await el.updateComplete;
+    expect(__adoptDocumentStylesState()).toMatchObject({ observing: true, hosts: 1 });
+    expect(adopted(el)).toContain('rgb(9, 9, 9)');
+    el.remove();
+    expect(__adoptDocumentStylesState()).toEqual({ observing: false, hosts: 0, pendingLinks: 0 });
+  });
 });

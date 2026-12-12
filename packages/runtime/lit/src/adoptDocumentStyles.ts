@@ -52,6 +52,8 @@
 
 interface AdoptDocumentStylesHost {
   shadowRoot: ShadowRoot | null;
+  /** `Node.isConnected` — false when the first update runs after a disconnect. */
+  isConnected?: boolean;
   /** Lit's `ReactiveElement.addController` — present on every emitted Lit host. */
   addController?: (controller: {
     hostConnected?: () => void;
@@ -99,6 +101,11 @@ export function adoptDocumentStyles(host: AdoptDocumentStylesHost): void {
       hostDisconnected: () => unregister(host),
     });
   }
+  // Lit runs a pending first update even after the host was disconnected, and
+  // addController only calls hostConnected on a connected host. Registering a
+  // disconnected host here would keep it (and the observer) alive forever with
+  // no hostDisconnected to come; the controller registers it on reconnect.
+  if (host.isConnected === false) return;
   register(host);
 }
 
