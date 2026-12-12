@@ -297,6 +297,29 @@ async function liveMatchesDom(
   return { live, dom };
 }
 
+// Soft + polled: every checkpoint reports in one run, and the comparison waits
+// for the framework's async unmount instead of a fixed sleep.
+const softExpect = expect.configure({ soft: true });
+const POLL = { timeout: 5_000 };
+
+/** Polls until live === dom for `name`; the failure message carries both. */
+async function expectLiveMatchesDom(
+  page: import('@playwright/test').Page,
+  name: string,
+  checkpoint: string,
+): Promise<void> {
+  await softExpect
+    .poll(
+      async () => {
+        const r = await liveMatchesDom(page, name);
+        return `live=${r.live} dom=${r.dom}`;
+      },
+      { ...POLL, message: `${checkpoint}: live.${name} vs dom.${name}` },
+    )
+    // Same number on both sides (the backreference).
+    .toMatch(/^live=(\d+) dom=\1$/);
+}
+
 for (const target of TARGETS) {
   const built = existsSync(
     resolve(__dirname, `../dist/${target}/host/entry.${target}.html`),
@@ -305,30 +328,43 @@ for (const target of TARGETS) {
   runner(`full-calendar-slots [${target}]: portals are disposed when cells go away`, async ({
     page,
   }) => {
+    // Room for every soft checkpoint to time out on a red run.
+    test.setTimeout(90_000);
     await page.goto(`/?example=FullCalendarAllSlots&target=${target}`);
     const mount = page.getByTestId('rozie-mount');
     await expect(mount.locator('.fc')).toBeVisible({ timeout: 10_000 });
     await expect(mount.getByTestId('slot-event')).not.toHaveCount(0, {
       timeout: 10_000,
     });
-    // Let the initial render settle.
-    await page.waitForTimeout(500);
 
     // after mount
-    let r = await liveMatchesDom(page, 'event');
-    expect(r.live, `mount: live.event=${r.live} dom.event=${r.dom}`).toBeGreaterThan(0);
-    expect(r.live, `mount: live.event vs dom.event`).toBe(r.dom);
+    await softExpect
+      .poll(async () => (await liveMatchesDom(page, 'event')).live, {
+        ...POLL,
+        message: 'mount: live.event > 0',
+      })
+      .toBeGreaterThan(0);
+    await expectLiveMatchesDom(page, 'event', 'mount');
 
-    // after 3x next
+    // after 3x next (June -> September: the seeded events leave the view)
     for (let i = 0; i < 3; i++) {
       await mount.locator('.fc-next-button').click();
-      await page.waitForTimeout(250);
     }
-    await page.waitForTimeout(500);
-    r = await liveMatchesDom(page, 'event');
-    expect(r.live, `next x3: live.event=${r.live} dom.event=${r.dom}`).toBe(r.dom);
-    let d = await liveMatchesDom(page, 'dayCell');
-    expect(d.live, `next x3: live.dayCell=${d.live} dom.dayCell=${d.dom}`).toBe(d.dom);
+    await expectLiveMatchesDom(page, 'event', 'next x3');
+    await expectLiveMatchesDom(page, 'dayCell', 'next x3');
+    // A consumer's own options.eventWillUnmount still runs alongside the
+    // wrapper's dispose hook.
+    await softExpect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              (globalThis as unknown as { __fcConsumerUnmounts?: number })
+                .__fcConsumerUnmounts ?? 0,
+          ),
+        { ...POLL, message: 'next x3: options.eventWillUnmount ran' },
+      )
+      .toBeGreaterThan(0);
 
     // after view-week (dayCell hooks also run on timeGrid day lanes in v6, so
     // compare against the DOM rather than expecting zero)
@@ -336,27 +372,51 @@ for (const target of TARGETS) {
     await expect(mount.getByTestId('state-view')).toHaveText('timeGridWeek', {
       timeout: 10_000,
     });
-    await page.waitForTimeout(500);
-    r = await liveMatchesDom(page, 'event');
-    expect(r.live, `view-week: live.event=${r.live} dom.event=${r.dom}`).toBe(r.dom);
-    d = await liveMatchesDom(page, 'dayCell');
-    expect(d.live, `view-week: live.dayCell=${d.live} dom.dayCell=${d.dom}`).toBe(d.dom);
+    await expectLiveMatchesDom(page, 'event', 'view-week');
+    await expectLiveMatchesDom(page, 'dayCell', 'view-week');
+
+    // Back to the seeded month so the event cells are live again: bump-events
+    // must then re-render event content on cells that stay on screen.
+    await mount.getByTestId('view-month').click();
+    await expect(mount.getByTestId('state-view')).toHaveText('dayGridMonth', {
+      timeout: 10_000,
+    });
+    for (let i = 0; i < 3; i++) {
+      await mount.locator('.fc-prev-button').click();
+    }
+    await expect(mount.getByTestId('slot-event')).not.toHaveCount(0, {
+      timeout: 10_000,
+    });
+    await softExpect
+      .poll(async () => (await liveMatchesDom(page, 'event')).dom, {
+        ...POLL,
+        message: 'back to June: dom.event > 0',
+      })
+      .toBeGreaterThan(0);
+    await expectLiveMatchesDom(page, 'event', 'back to June');
 
     // after bump-events (new event objects, new titles)
     await mount.getByTestId('bump-events').click();
-    await page.waitForTimeout(500);
-    r = await liveMatchesDom(page, 'event');
-    expect(r.live, `bump-events: live.event=${r.live} dom.event=${r.dom}`).toBe(r.dom);
+    await expect(mount.getByTestId('slot-event').first()).toContainText('+', {
+      timeout: 10_000,
+    });
+    await expectLiveMatchesDom(page, 'event', 'bump-events');
 
     // after teardown
     await mount.getByTestId('teardown').click();
     await expect(mount.getByTestId('torn-down')).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(500);
-    const leaked: string[] = [];
-    for (const name of SLOT_NAMES) {
-      const t = await liveMatchesDom(page, name);
-      if (t.live !== 0) leaked.push(`${name}=${t.live}`);
-    }
-    expect(leaked, `teardown: live portals left: ${leaked.join(', ')}`).toEqual([]);
+    await softExpect
+      .poll(
+        async () => {
+          const leaked: string[] = [];
+          for (const name of SLOT_NAMES) {
+            const t = await liveMatchesDom(page, name);
+            if (t.live !== 0) leaked.push(`${name}=${t.live}`);
+          }
+          return leaked;
+        },
+        { ...POLL, message: 'teardown: live portals left' },
+      )
+      .toEqual([]);
   });
 }

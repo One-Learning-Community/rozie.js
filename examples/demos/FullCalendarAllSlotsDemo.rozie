@@ -134,6 +134,13 @@ const showEmptyList = () => { $data.events = []; $data.view = 'listWeek' }
 // event fills are disposed).
 const bumpEvents = () => { $data.events = $data.events.map((e) => ({ ...e, title: e.title + '+' })) }
 
+// A consumer's own `options.eventWillUnmount`: the wrapper claims that key to
+// dispose event portals, and must still call this one. The live-portal spec
+// reads the counter.
+const onConsumerEventWillUnmount = () => {
+  globalThis.__fcConsumerUnmounts = (globalThis.__fcConsumerUnmounts ?? 0) + 1
+}
+
 const teardown = () => { $data.calendarMounted = false }
 const remount  = () => { $data.calendarMounted = true }
 </script>
@@ -167,7 +174,7 @@ const remount  = () => { $data.calendarMounted = true }
       :height="480"
       :selectable="true"
       :editable="true"
-      :options="{ initialDate: '2026-06-15', weekNumbers: true, dayMaxEvents: 2, businessHours: { startTime: '09:00', endTime: '17:00' }, plugins: [listPlugin] }"
+      :options="{ initialDate: '2026-06-15', weekNumbers: true, dayMaxEvents: 2, businessHours: { startTime: '09:00', endTime: '17:00' }, plugins: [listPlugin], eventWillUnmount: onConsumerEventWillUnmount }"
       @event-mouse-enter="onEventMouseEnter"
       @event-mouse-leave="onEventMouseLeave"
       @unselect="onUnselect"
