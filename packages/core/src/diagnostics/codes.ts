@@ -223,7 +223,7 @@ export const RozieErrorCode = {
   UNKNOWN_SLOTS_REF: 'ROZ103', // error — SEM-01: $slots.foo where no <slot name="foo">
   LIFECYCLE_OUTSIDE_SCRIPT: 'ROZ104', // error — $onMount/$onUnmount/$onUpdate called outside <script> block / Program top level
   ASYNC_ONMOUNT_RETURN: 'ROZ105', // warning — D-19 edge case: $onMount(async () => …) Promise return cannot be cleanup
-  COMPUTED_MAGIC_ACCESS: 'ROZ106', // error — $props['foo'] — magic accessors require static keys
+  COMPUTED_MAGIC_ACCESS: 'ROZ106', // error — $props['foo'] / $portals[name] — magic accessors require static keys
   CONDITIONAL_CLEANUP_RETURN: 'ROZ107', // warning — $onMount(() => { return condition ? cleanA : cleanB }) — conditional cleanup shape
   NON_FUNCTION_CLEANUP_RETURN: 'ROZ108', // warning — $onMount(() => { return nonFnValue }) — return value is not a function
   WATCH_INVALID_ARGS: 'ROZ109', // warning — $watch requires (getterFn, callbackFn); skipping malformed call. Plan quick-260515-u2b.

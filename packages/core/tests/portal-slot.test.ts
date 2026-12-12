@@ -242,3 +242,38 @@ describe('portal-slot primitive — Spike 003', () => {
     },
   );
 });
+
+// Task 2b E1 — computed `$portals[expr]` used to compile on all six targets to
+// a bare, undefined `$portals` identifier with no diagnostic. It is now
+// ROZ106 (the registry's "magic accessors require static keys" code), the
+// same error `$props['x']` gets. A string-literal key is rejected too, for
+// the same reason `$props['x']` is.
+describe('computed $portals access is a compile error (ROZ106)', () => {
+  const computedSource = (access: string): string =>
+    SOURCE.replace('$portals.event(node, { arg })', `${access}(node, { arg })`).replace(
+      '<div class="demo" />',
+      '<div class="demo"><slot name="event" portal :params="[\'arg\']" /></div>',
+    );
+
+  describe.each(['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as CompileTarget[])(
+    '%s',
+    (target) => {
+      it.each([
+        ['$portals[slotName]', '$portals[slotName]'],
+        ["$portals['event']", "$portals['event']"],
+      ])('%s → ROZ106 error naming $portals.<slotName>', (_label, access) => {
+        const src = computedSource(access).replace(
+          'let instance = null',
+          "let instance = null\nconst slotName = 'event'",
+        );
+        const result = compile(src, { target, filename: '/virtual/PortalDemo.rozie' });
+        const errors = result.diagnostics.filter((d) => d.severity === 'error');
+        expect(errors.map((d) => d.code)).toEqual(['ROZ106']);
+        expect(errors[0]!.message).toContain('$portals');
+        expect(errors[0]!.hint).toContain('$portals.<slotName>(');
+        const at = src.indexOf(access);
+        expect(errors[0]!.loc.start).toBe(at);
+      });
+    },
+  );
+});

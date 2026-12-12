@@ -205,6 +205,23 @@ function checkMemberExpression(
   ctx: ValidatorContext,
   baseOffset: number,
 ): void {
+  // Computed `$portals[expr]` — ROZ106. The per-target rewriters only lower the
+  // static `$portals.<name>` shape (each name keys a closure synthesized from a
+  // `<slot portal>`), so a computed access used to fall through and emit a
+  // bare, undefined `$portals` identifier on every target. A string-literal key
+  // is rejected too, as `$props['x']` is. `$portals` is not in MAGIC_ACCESSORS
+  // because its static members are validated elsewhere (ROZ149 et al.).
+  if (t.isIdentifier(node.object) && node.object.name === '$portals' && node.computed) {
+    ctx.diagnostics.push({
+      code: RozieErrorCode.COMPUTED_MAGIC_ACCESS,
+      severity: 'error',
+      message: "Computed access on '$portals' is not supported — each portal slot is addressed by its static name.",
+      loc: locFromNodeOffset(node, baseOffset),
+      hint: 'Use $portals.<slotName>(...) with the slot name written out, e.g. $portals.event(node, scope).',
+    });
+    return;
+  }
+
   // Only fire on magic accessors. Skip plain `someObj.foo`.
   if (!t.isIdentifier(node.object) || !MAGIC_ACCESSORS.has(node.object.name)) return;
 
