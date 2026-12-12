@@ -8,7 +8,7 @@ Idiomatic **vue** `FullCalendar` — a cross-framework calendar/scheduler compil
 npm i @rozie-ui/fullcalendar-vue
 ```
 
-Peer dependencies: the four `@fullcalendar/*` engine packages (`@fullcalendar/core`, `@fullcalendar/daygrid`, `@fullcalendar/timegrid`, `@fullcalendar/interaction`, all `^6.1`) + `vue`. Install them alongside this package. FullCalendar v6 auto-injects its own stylesheet — there is **no manual CSS import** to add.
+Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + `vue`. Install them alongside this package. The wrapper imports FullCalendar's `skeleton.css` and the classic theme's CSS itself, and your bundler ships them — there is **no manual CSS import** to add.
 
 ## Usage
 
@@ -100,14 +100,15 @@ const cal = ref();          // template ref
 | Slot | Params | Bind as |
 | --- | --- | --- |
 | event | arg | `<template #event="{ arg }">` |
-| dayCell | arg | `<template #dayCell="{ arg }">` |
+| dayCellTop | arg | `<template #dayCellTop="{ arg }">` |
 | dayHeader | arg | `<template #dayHeader="{ arg }">` |
-| slotLabel | arg | `<template #slotLabel="{ arg }">` |
-| weekNumber | arg | `<template #weekNumber="{ arg }">` |
-| nowIndicatorContent | arg | `<template #nowIndicatorContent="{ arg }">` |
+| slotHeader | arg | `<template #slotHeader="{ arg }">` |
+| inlineWeekNumber | arg | `<template #inlineWeekNumber="{ arg }">` |
+| weekNumberHeader | arg | `<template #weekNumberHeader="{ arg }">` |
+| nowIndicatorHeader | arg | `<template #nowIndicatorHeader="{ arg }">` |
+| nowIndicatorLine | arg | `<template #nowIndicatorLine="{ arg }">` |
 | moreLink | arg | `<template #moreLink="{ arg }">` |
-| allDayContent | arg | `<template #allDayContent="{ arg }">` |
-| slotLaneContent | arg | `<template #slotLaneContent="{ arg }">` |
+| allDayHeader | arg | `<template #allDayHeader="{ arg }">` |
 | noEventsContent | arg | `<template #noEventsContent="{ arg }">` |
 
 ## Gotchas
@@ -116,4 +117,4 @@ const cal = ref();          // template ref
 
 **`loading` fires only for fetched sources.** It reflects event sources FullCalendar fetches itself (a URL/JSON feed or a function source). The `events` prop is always an in-memory array reconciled synchronously, so with `events` alone `loading` never fires; track your own fetch state instead. For FullCalendar-managed fetching, pass sources through `options` as `eventSources`: `:options="{ eventSources: [{ url: '/api/events' }] }"`.
 
-**`noEventsContent` needs a list view.** The slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Recipe: `npm i @fullcalendar/list`, `import listPlugin from '@fullcalendar/list'`, pass `:options="{ plugins: [listPlugin] }"` (the `plugins` key merges with the baked-in defaults), and set `view` to `listWeek`, `listDay` or `listMonth`. The slot then renders when the list is empty.
+**`noEventsContent` needs a list view.** The slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Recipe: `import listPlugin from 'fullcalendar/list'` (part of the `fullcalendar` package), pass `:options="{ plugins: [listPlugin] }"` (the `plugins` key merges with the baked-in defaults), and set `view` to `listWeek`, `listDay` or `listMonth`. The slot then renders when the list is empty.

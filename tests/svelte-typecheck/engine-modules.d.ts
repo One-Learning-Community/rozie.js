@@ -99,14 +99,16 @@ declare module '@codemirror/lang-javascript';
 declare module '@codemirror/theme-one-dark';
 declare module 'codemirror';
 
-// FullCalendar — FullCalendar.rozie does `import { Calendar } from
-// '@fullcalendar/core'` + default-import plugins; untyped null-let instance.
+// FullCalendar 7 — FullCalendar.rozie does `import { Calendar } from
+// 'fullcalendar'` + default-import plugins from `fullcalendar/<subpath>` (the
+// view plugins and `fullcalendar/themes/classic`); untyped null-let instance.
 // Its `<types>` block (typed-surface P1) also `import type`s engine types, which
 // a shorthand `declare module` cannot supply as TYPES ("Cannot use namespace
 // 'X' as a type"), so each is declared `any` here — the gate verifies the emitted
 // scaffolding, not FullCalendar's own types (the typed-surface consumer test
-// path-maps the real ones).
-declare module '@fullcalendar/core' {
+// path-maps the real ones). Its bare `fullcalendar/*.css` side-effect imports
+// need no declaration.
+declare module 'fullcalendar' {
   export const Calendar: any;
   export type Calendar = any;
   export type DateInput = any;
@@ -118,19 +120,22 @@ declare module '@fullcalendar/core' {
   export type EventInput = any;
   export type EventSourceApi = any;
   export type ViewApi = any;
-  export type EventContentArg = any;
-  export type DayCellContentArg = any;
-  export type DayHeaderContentArg = any;
-  export type SlotLabelContentArg = any;
-  export type WeekNumberContentArg = any;
-  export type NowIndicatorContentArg = any;
-  export type MoreLinkContentArg = any;
-  export type AllDayContentArg = any;
-  export type SlotLaneContentArg = any;
+  export type EventDisplayInfo = any;
+  export type DayCellInfo = any;
+  export type DayHeaderInfo = any;
+  export type SlotHeaderInfo = any;
+  export type InlineWeekNumberInfo = any;
+  export type WeekNumberHeaderInfo = any;
+  export type NowIndicatorHeaderInfo = any;
+  export type NowIndicatorLineInfo = any;
+  export type MoreLinkInfo = any;
+  export type AllDayHeaderInfo = any;
+  export type NoEventsInfo = any;
 }
-declare module '@fullcalendar/daygrid';
-declare module '@fullcalendar/timegrid';
-declare module '@fullcalendar/interaction';
+declare module 'fullcalendar/daygrid';
+declare module 'fullcalendar/timegrid';
+declare module 'fullcalendar/interaction';
+declare module 'fullcalendar/themes/classic';
 
 // PDF.js — PdfViewer.rozie dynamically `import('pdfjs-dist')` in $onMount
 // (pdfjsLib held as a null-let → `any`), so getDocument / .TextLayer /

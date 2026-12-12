@@ -18,7 +18,7 @@ import 'fullcalendar/themes/classic/palette.css';
 // `{ id, title, start, end, allDay }` event refs, the view TYPE string, `{ isLoading }`),
 // not FullCalendar's raw callback args. Engine types come from the
 // `fullcalendar` peer and are re-exported so consumers can name them.
-import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo } from 'fullcalendar';
+import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, WeekNumberHeaderInfo, NowIndicatorHeaderInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, NoEventsInfo } from 'fullcalendar';
 /** The normalized event ref every event payload carries; `allDay` mirrors FullCalendar's `EventApi.allDay` (`true` for an all-day event, `false` for a timed one). */
 export interface FullCalendarEventRef {
   id: string;
@@ -84,7 +84,7 @@ export interface FullCalendarLoading {
 export interface FullCalendarEventsSet {
   events: FullCalendarEventRef[];
 }
-export type { DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo };
+export type { DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, WeekNumberHeaderInfo, NowIndicatorHeaderInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, NoEventsInfo };
 export type { Calendar } from 'fullcalendar';
 
 export interface RozieFullCalendarEventMap extends Omit<HTMLElementEventMap, 'event-click' | 'date-click' | 'event-drop' | 'select' | 'event-resize' | 'dates-set' | 'event-mouse-enter' | 'event-mouse-leave' | 'unselect' | 'loading' | 'events-set' | 'view-change'> {
@@ -106,7 +106,7 @@ interface RozieEventSlotCtx {
   arg: EventDisplayInfo;
 }
 
-interface RozieDayCellSlotCtx {
+interface RozieDayCellTopSlotCtx {
   arg: DayCellInfo;
 }
 
@@ -114,15 +114,23 @@ interface RozieDayHeaderSlotCtx {
   arg: DayHeaderInfo;
 }
 
-interface RozieSlotLabelSlotCtx {
+interface RozieSlotHeaderSlotCtx {
   arg: SlotHeaderInfo;
 }
 
-interface RozieWeekNumberSlotCtx {
+interface RozieInlineWeekNumberSlotCtx {
   arg: InlineWeekNumberInfo;
 }
 
-interface RozieNowIndicatorContentSlotCtx {
+interface RozieWeekNumberHeaderSlotCtx {
+  arg: WeekNumberHeaderInfo;
+}
+
+interface RozieNowIndicatorHeaderSlotCtx {
+  arg: NowIndicatorHeaderInfo;
+}
+
+interface RozieNowIndicatorLineSlotCtx {
   arg: NowIndicatorLineInfo;
 }
 
@@ -130,12 +138,8 @@ interface RozieMoreLinkSlotCtx {
   arg: MoreLinkInfo;
 }
 
-interface RozieAllDayContentSlotCtx {
+interface RozieAllDayHeaderSlotCtx {
   arg: AllDayHeaderInfo;
-}
-
-interface RozieSlotLaneContentSlotCtx {
-  arg: SlotLaneInfo;
 }
 
 interface RozieNoEventsContentSlotCtx {
@@ -228,11 +232,11 @@ private portals = {
       this._portalContainers.delete(container);
     };
   },
-  dayCell: (container: HTMLElement, scope: { arg: DayCellInfo }): (() => void) => {
-    const tpl = this.dayCell;
+  dayCellTop: (container: HTMLElement, scope: { arg: DayCellInfo }): (() => void) => {
+    const tpl = this.dayCellTop;
     if (typeof tpl !== 'function') return () => {};
     // Spike 004: portal-scope attribute injection.
-    container.setAttribute('data-rozie-portal-dayCell', '5589629a');
+    container.setAttribute('data-rozie-portal-dayCellTop', '5589629a');
     render(tpl(scope), container);
     this._portalContainers.add(container);
     return () => {
@@ -252,11 +256,11 @@ private portals = {
       this._portalContainers.delete(container);
     };
   },
-  slotLabel: (container: HTMLElement, scope: { arg: SlotHeaderInfo }): (() => void) => {
-    const tpl = this.slotLabel;
+  slotHeader: (container: HTMLElement, scope: { arg: SlotHeaderInfo }): (() => void) => {
+    const tpl = this.slotHeader;
     if (typeof tpl !== 'function') return () => {};
     // Spike 004: portal-scope attribute injection.
-    container.setAttribute('data-rozie-portal-slotLabel', '5589629a');
+    container.setAttribute('data-rozie-portal-slotHeader', '5589629a');
     render(tpl(scope), container);
     this._portalContainers.add(container);
     return () => {
@@ -264,11 +268,11 @@ private portals = {
       this._portalContainers.delete(container);
     };
   },
-  weekNumber: (container: HTMLElement, scope: { arg: InlineWeekNumberInfo }): (() => void) => {
-    const tpl = this.weekNumber;
+  inlineWeekNumber: (container: HTMLElement, scope: { arg: InlineWeekNumberInfo }): (() => void) => {
+    const tpl = this.inlineWeekNumber;
     if (typeof tpl !== 'function') return () => {};
     // Spike 004: portal-scope attribute injection.
-    container.setAttribute('data-rozie-portal-weekNumber', '5589629a');
+    container.setAttribute('data-rozie-portal-inlineWeekNumber', '5589629a');
     render(tpl(scope), container);
     this._portalContainers.add(container);
     return () => {
@@ -276,11 +280,35 @@ private portals = {
       this._portalContainers.delete(container);
     };
   },
-  nowIndicatorContent: (container: HTMLElement, scope: { arg: NowIndicatorLineInfo }): (() => void) => {
-    const tpl = this.nowIndicatorContent;
+  weekNumberHeader: (container: HTMLElement, scope: { arg: WeekNumberHeaderInfo }): (() => void) => {
+    const tpl = this.weekNumberHeader;
     if (typeof tpl !== 'function') return () => {};
     // Spike 004: portal-scope attribute injection.
-    container.setAttribute('data-rozie-portal-nowIndicatorContent', '5589629a');
+    container.setAttribute('data-rozie-portal-weekNumberHeader', '5589629a');
+    render(tpl(scope), container);
+    this._portalContainers.add(container);
+    return () => {
+      render(nothing, container);
+      this._portalContainers.delete(container);
+    };
+  },
+  nowIndicatorHeader: (container: HTMLElement, scope: { arg: NowIndicatorHeaderInfo }): (() => void) => {
+    const tpl = this.nowIndicatorHeader;
+    if (typeof tpl !== 'function') return () => {};
+    // Spike 004: portal-scope attribute injection.
+    container.setAttribute('data-rozie-portal-nowIndicatorHeader', '5589629a');
+    render(tpl(scope), container);
+    this._portalContainers.add(container);
+    return () => {
+      render(nothing, container);
+      this._portalContainers.delete(container);
+    };
+  },
+  nowIndicatorLine: (container: HTMLElement, scope: { arg: NowIndicatorLineInfo }): (() => void) => {
+    const tpl = this.nowIndicatorLine;
+    if (typeof tpl !== 'function') return () => {};
+    // Spike 004: portal-scope attribute injection.
+    container.setAttribute('data-rozie-portal-nowIndicatorLine', '5589629a');
     render(tpl(scope), container);
     this._portalContainers.add(container);
     return () => {
@@ -300,23 +328,11 @@ private portals = {
       this._portalContainers.delete(container);
     };
   },
-  allDayContent: (container: HTMLElement, scope: { arg: AllDayHeaderInfo }): (() => void) => {
-    const tpl = this.allDayContent;
+  allDayHeader: (container: HTMLElement, scope: { arg: AllDayHeaderInfo }): (() => void) => {
+    const tpl = this.allDayHeader;
     if (typeof tpl !== 'function') return () => {};
     // Spike 004: portal-scope attribute injection.
-    container.setAttribute('data-rozie-portal-allDayContent', '5589629a');
-    render(tpl(scope), container);
-    this._portalContainers.add(container);
-    return () => {
-      render(nothing, container);
-      this._portalContainers.delete(container);
-    };
-  },
-  slotLaneContent: (container: HTMLElement, scope: { arg: SlotLaneInfo }): (() => void) => {
-    const tpl = this.slotLaneContent;
-    if (typeof tpl !== 'function') return () => {};
-    // Spike 004: portal-scope attribute injection.
-    container.setAttribute('data-rozie-portal-slotLaneContent', '5589629a');
+    container.setAttribute('data-rozie-portal-allDayHeader', '5589629a');
     render(tpl(scope), container);
     this._portalContainers.add(container);
     return () => {
@@ -341,30 +357,33 @@ private portals = {
   @state() private _hasSlotEvent = false;
   @queryAssignedElements({ slot: 'event', flatten: true }) private _slotEventElements!: Element[];
   @property({ attribute: false }) event?: (scope: { arg: EventDisplayInfo }) => unknown;
-  @state() private _hasSlotDayCell = false;
-  @queryAssignedElements({ slot: 'dayCell', flatten: true }) private _slotDayCellElements!: Element[];
-  @property({ attribute: false }) dayCell?: (scope: { arg: DayCellInfo }) => unknown;
+  @state() private _hasSlotDayCellTop = false;
+  @queryAssignedElements({ slot: 'dayCellTop', flatten: true }) private _slotDayCellTopElements!: Element[];
+  @property({ attribute: false }) dayCellTop?: (scope: { arg: DayCellInfo }) => unknown;
   @state() private _hasSlotDayHeader = false;
   @queryAssignedElements({ slot: 'dayHeader', flatten: true }) private _slotDayHeaderElements!: Element[];
   @property({ attribute: false }) dayHeader?: (scope: { arg: DayHeaderInfo }) => unknown;
-  @state() private _hasSlotSlotLabel = false;
-  @queryAssignedElements({ slot: 'slotLabel', flatten: true }) private _slotSlotLabelElements!: Element[];
-  @property({ attribute: false }) slotLabel?: (scope: { arg: SlotHeaderInfo }) => unknown;
-  @state() private _hasSlotWeekNumber = false;
-  @queryAssignedElements({ slot: 'weekNumber', flatten: true }) private _slotWeekNumberElements!: Element[];
-  @property({ attribute: false }) weekNumber?: (scope: { arg: InlineWeekNumberInfo }) => unknown;
-  @state() private _hasSlotNowIndicatorContent = false;
-  @queryAssignedElements({ slot: 'nowIndicatorContent', flatten: true }) private _slotNowIndicatorContentElements!: Element[];
-  @property({ attribute: false }) nowIndicatorContent?: (scope: { arg: NowIndicatorLineInfo }) => unknown;
+  @state() private _hasSlotSlotHeader = false;
+  @queryAssignedElements({ slot: 'slotHeader', flatten: true }) private _slotSlotHeaderElements!: Element[];
+  @property({ attribute: false }) slotHeader?: (scope: { arg: SlotHeaderInfo }) => unknown;
+  @state() private _hasSlotInlineWeekNumber = false;
+  @queryAssignedElements({ slot: 'inlineWeekNumber', flatten: true }) private _slotInlineWeekNumberElements!: Element[];
+  @property({ attribute: false }) inlineWeekNumber?: (scope: { arg: InlineWeekNumberInfo }) => unknown;
+  @state() private _hasSlotWeekNumberHeader = false;
+  @queryAssignedElements({ slot: 'weekNumberHeader', flatten: true }) private _slotWeekNumberHeaderElements!: Element[];
+  @property({ attribute: false }) weekNumberHeader?: (scope: { arg: WeekNumberHeaderInfo }) => unknown;
+  @state() private _hasSlotNowIndicatorHeader = false;
+  @queryAssignedElements({ slot: 'nowIndicatorHeader', flatten: true }) private _slotNowIndicatorHeaderElements!: Element[];
+  @property({ attribute: false }) nowIndicatorHeader?: (scope: { arg: NowIndicatorHeaderInfo }) => unknown;
+  @state() private _hasSlotNowIndicatorLine = false;
+  @queryAssignedElements({ slot: 'nowIndicatorLine', flatten: true }) private _slotNowIndicatorLineElements!: Element[];
+  @property({ attribute: false }) nowIndicatorLine?: (scope: { arg: NowIndicatorLineInfo }) => unknown;
   @state() private _hasSlotMoreLink = false;
   @queryAssignedElements({ slot: 'moreLink', flatten: true }) private _slotMoreLinkElements!: Element[];
   @property({ attribute: false }) moreLink?: (scope: { arg: MoreLinkInfo }) => unknown;
-  @state() private _hasSlotAllDayContent = false;
-  @queryAssignedElements({ slot: 'allDayContent', flatten: true }) private _slotAllDayContentElements!: Element[];
-  @property({ attribute: false }) allDayContent?: (scope: { arg: AllDayHeaderInfo }) => unknown;
-  @state() private _hasSlotSlotLaneContent = false;
-  @queryAssignedElements({ slot: 'slotLaneContent', flatten: true }) private _slotSlotLaneContentElements!: Element[];
-  @property({ attribute: false }) slotLaneContent?: (scope: { arg: SlotLaneInfo }) => unknown;
+  @state() private _hasSlotAllDayHeader = false;
+  @queryAssignedElements({ slot: 'allDayHeader', flatten: true }) private _slotAllDayHeaderElements!: Element[];
+  @property({ attribute: false }) allDayHeader?: (scope: { arg: AllDayHeaderInfo }) => unknown;
   @state() private _hasSlotNoEventsContent = false;
   @queryAssignedElements({ slot: 'noEventsContent', flatten: true }) private _slotNoEventsContentElements!: Element[];
   @property({ attribute: false }) noEventsContent?: (scope: { arg: NoEventsInfo }) => unknown;
@@ -397,9 +416,9 @@ private portals = {
     }
 
     {
-      const slotEl = this.shadowRoot?.querySelector('slot[name="dayCell"]');
+      const slotEl = this.shadowRoot?.querySelector('slot[name="dayCellTop"]');
       if (slotEl !== null && slotEl !== undefined) {
-        const update = () => { this._hasSlotDayCell = this._slotDayCellElements.length > 0; };
+        const update = () => { this._hasSlotDayCellTop = this._slotDayCellTopElements.length > 0; };
         slotEl.addEventListener('slotchange', update);
         // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
         this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
@@ -419,9 +438,9 @@ private portals = {
     }
 
     {
-      const slotEl = this.shadowRoot?.querySelector('slot[name="slotLabel"]');
+      const slotEl = this.shadowRoot?.querySelector('slot[name="slotHeader"]');
       if (slotEl !== null && slotEl !== undefined) {
-        const update = () => { this._hasSlotSlotLabel = this._slotSlotLabelElements.length > 0; };
+        const update = () => { this._hasSlotSlotHeader = this._slotSlotHeaderElements.length > 0; };
         slotEl.addEventListener('slotchange', update);
         // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
         this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
@@ -430,9 +449,9 @@ private portals = {
     }
 
     {
-      const slotEl = this.shadowRoot?.querySelector('slot[name="weekNumber"]');
+      const slotEl = this.shadowRoot?.querySelector('slot[name="inlineWeekNumber"]');
       if (slotEl !== null && slotEl !== undefined) {
-        const update = () => { this._hasSlotWeekNumber = this._slotWeekNumberElements.length > 0; };
+        const update = () => { this._hasSlotInlineWeekNumber = this._slotInlineWeekNumberElements.length > 0; };
         slotEl.addEventListener('slotchange', update);
         // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
         this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
@@ -441,9 +460,31 @@ private portals = {
     }
 
     {
-      const slotEl = this.shadowRoot?.querySelector('slot[name="nowIndicatorContent"]');
+      const slotEl = this.shadowRoot?.querySelector('slot[name="weekNumberHeader"]');
       if (slotEl !== null && slotEl !== undefined) {
-        const update = () => { this._hasSlotNowIndicatorContent = this._slotNowIndicatorContentElements.length > 0; };
+        const update = () => { this._hasSlotWeekNumberHeader = this._slotWeekNumberHeaderElements.length > 0; };
+        slotEl.addEventListener('slotchange', update);
+        // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
+        this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
+        update();
+      }
+    }
+
+    {
+      const slotEl = this.shadowRoot?.querySelector('slot[name="nowIndicatorHeader"]');
+      if (slotEl !== null && slotEl !== undefined) {
+        const update = () => { this._hasSlotNowIndicatorHeader = this._slotNowIndicatorHeaderElements.length > 0; };
+        slotEl.addEventListener('slotchange', update);
+        // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
+        this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
+        update();
+      }
+    }
+
+    {
+      const slotEl = this.shadowRoot?.querySelector('slot[name="nowIndicatorLine"]');
+      if (slotEl !== null && slotEl !== undefined) {
+        const update = () => { this._hasSlotNowIndicatorLine = this._slotNowIndicatorLineElements.length > 0; };
         slotEl.addEventListener('slotchange', update);
         // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
         this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
@@ -463,20 +504,9 @@ private portals = {
     }
 
     {
-      const slotEl = this.shadowRoot?.querySelector('slot[name="allDayContent"]');
+      const slotEl = this.shadowRoot?.querySelector('slot[name="allDayHeader"]');
       if (slotEl !== null && slotEl !== undefined) {
-        const update = () => { this._hasSlotAllDayContent = this._slotAllDayContentElements.length > 0; };
-        slotEl.addEventListener('slotchange', update);
-        // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
-        this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
-        update();
-      }
-    }
-
-    {
-      const slotEl = this.shadowRoot?.querySelector('slot[name="slotLaneContent"]');
-      if (slotEl !== null && slotEl !== undefined) {
-        const update = () => { this._hasSlotSlotLaneContent = this._slotSlotLaneContentElements.length > 0; };
+        const update = () => { this._hasSlotAllDayHeader = this._slotAllDayHeaderElements.length > 0; };
         slotEl.addEventListener('slotchange', update);
         // CR-05 fix: push cleanup so the listener is removed on disconnectedCallback.
         this._disconnectCleanups.push(() => slotEl.removeEventListener('slotchange', update));
@@ -499,14 +529,15 @@ private portals = {
   connectedCallback(): void {
     // Phase 07.3.1 D-LIT-15 — pre-seed _hasSlot<X> from light DOM so first render isn't deadlocked.
     this._hasSlotEvent = Array.from(this.children).some((el) => el.getAttribute('slot') === 'event');
-    this._hasSlotDayCell = Array.from(this.children).some((el) => el.getAttribute('slot') === 'dayCell');
+    this._hasSlotDayCellTop = Array.from(this.children).some((el) => el.getAttribute('slot') === 'dayCellTop');
     this._hasSlotDayHeader = Array.from(this.children).some((el) => el.getAttribute('slot') === 'dayHeader');
-    this._hasSlotSlotLabel = Array.from(this.children).some((el) => el.getAttribute('slot') === 'slotLabel');
-    this._hasSlotWeekNumber = Array.from(this.children).some((el) => el.getAttribute('slot') === 'weekNumber');
-    this._hasSlotNowIndicatorContent = Array.from(this.children).some((el) => el.getAttribute('slot') === 'nowIndicatorContent');
+    this._hasSlotSlotHeader = Array.from(this.children).some((el) => el.getAttribute('slot') === 'slotHeader');
+    this._hasSlotInlineWeekNumber = Array.from(this.children).some((el) => el.getAttribute('slot') === 'inlineWeekNumber');
+    this._hasSlotWeekNumberHeader = Array.from(this.children).some((el) => el.getAttribute('slot') === 'weekNumberHeader');
+    this._hasSlotNowIndicatorHeader = Array.from(this.children).some((el) => el.getAttribute('slot') === 'nowIndicatorHeader');
+    this._hasSlotNowIndicatorLine = Array.from(this.children).some((el) => el.getAttribute('slot') === 'nowIndicatorLine');
     this._hasSlotMoreLink = Array.from(this.children).some((el) => el.getAttribute('slot') === 'moreLink');
-    this._hasSlotAllDayContent = Array.from(this.children).some((el) => el.getAttribute('slot') === 'allDayContent');
-    this._hasSlotSlotLaneContent = Array.from(this.children).some((el) => el.getAttribute('slot') === 'slotLaneContent');
+    this._hasSlotAllDayHeader = Array.from(this.children).some((el) => el.getAttribute('slot') === 'allDayHeader');
     this._hasSlotNoEventsContent = Array.from(this.children).some((el) => el.getAttribute('slot') === 'noEventsContent');
     super.connectedCallback();
     if (this.hasUpdated && this._rozieTornDown) { this._rozieTornDown = false; this.firstUpdated(); }
@@ -547,8 +578,9 @@ private portals = {
     // mergePlugins: a consumer theme plugin replaces classic). This makes the
     // wrapper consumer-extensible (opt-in) — a consumer can engage list/rrule/
     // premium/a theme via `:options="{ plugins: [listPlugin] }"` with NO bundle
-    // cost and NO per-plugin wrapper code. FullCalendar dedupes plugins by
-    // identity, so a consumer re-passing a default is harmless.
+    // cost and NO per-plugin wrapper code. FullCalendar 7 dedupes plugins by
+    // `name` and keeps the first one, so a consumer re-passing a default is
+    // harmless (the baked-in copy wins).
     // A null-let (typeNeutralize → `any` in every leaf): keys are added below
     // (`firstDay`, the filled *Content slots), which a strict object-literal type
     // would reject (TS2339).
@@ -746,24 +778,27 @@ private portals = {
       }));
       curated.eventWillUnmount = unmountHook('event', 'eventWillUnmount');
     }
-    // The 9 remaining *Content portal-slots — wired identically to `event`, one
-    // per FullCalendar per-cell content hook. Each guarded by its own slot so
-    // unfilled slots keep FullCalendar's default rendering (or an
-    // `options.*Content` passthrough). (10 portal-slots total counting `event`
-    // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
-    // hooks, and noEventsContent is the list-view "no events" hook — inert
-    // unless the consumer engages fullcalendar/list via :options.plugins.)
-    //
-    // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
-    // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
-    // `nowIndicator` PROP — a slot name that equals a declared prop name is now a
-    // hard compile error (ROZ127 SLOT_PROP_NAME_COLLISION), because Svelte 5
-    // unifies snippets and props into one `$props` namespace.
-    if (this.dayCell !== undefined) {
-      curated.dayCellContent = (arg: any) => this.mountPortal('dayCell', (node: any) => this.portals.dayCell(node, {
+    // The 10 remaining portal slots, wired identically to `event`. Each slot is
+    // named for its FullCalendar 7 content hook (`<slot>Content`) and torn down
+    // by that hook's paired `<slot>WillUnmount`. Each is guarded by its own slot
+    // so unfilled slots keep FullCalendar's default rendering (or an
+    // `options.*Content` passthrough). Two v7 specifics:
+    //   - dayCellTop has no unmount hook of its own. It renders inside the day
+    //     cell, and dayCellWillUnmount (the cell's hook) disposes it.
+    //   - v6's weekNumber and nowIndicator hooks split in v7 into a header and an
+    //     inline/line variant, so each becomes two slots. v6's slotLaneContent has
+    //     no v7 counterpart and is gone.
+    // noEventsContent keeps its name; the rest follow v7's hook names minus
+    // `Content`. The slot names `nowIndicatorHeader` / `nowIndicatorLine` do not
+    // clash with the boolean `nowIndicator` PROP: a slot name that equals a
+    // declared prop name is a hard compile error (ROZ127
+    // SLOT_PROP_NAME_COLLISION), because Svelte 5 unifies snippets and props
+    // into one `$props` namespace.
+    if (this.dayCellTop !== undefined) {
+      curated.dayCellTopContent = (arg: any) => this.mountPortal('dayCellTop', (node: any) => this.portals.dayCellTop(node, {
         arg
       }));
-      curated.dayCellWillUnmount = unmountHook('dayCell', 'dayCellWillUnmount');
+      curated.dayCellWillUnmount = unmountHook('dayCellTop', 'dayCellWillUnmount');
     }
     if (this.dayHeader !== undefined) {
       curated.dayHeaderContent = (arg: any) => this.mountPortal('dayHeader', (node: any) => this.portals.dayHeader(node, {
@@ -771,23 +806,35 @@ private portals = {
       }));
       curated.dayHeaderWillUnmount = unmountHook('dayHeader', 'dayHeaderWillUnmount');
     }
-    if (this.slotLabel !== undefined) {
-      curated.slotLabelContent = (arg: any) => this.mountPortal('slotLabel', (node: any) => this.portals.slotLabel(node, {
+    if (this.slotHeader !== undefined) {
+      curated.slotHeaderContent = (arg: any) => this.mountPortal('slotHeader', (node: any) => this.portals.slotHeader(node, {
         arg
       }));
-      curated.slotLabelWillUnmount = unmountHook('slotLabel', 'slotLabelWillUnmount');
+      curated.slotHeaderWillUnmount = unmountHook('slotHeader', 'slotHeaderWillUnmount');
     }
-    if (this.weekNumber !== undefined) {
-      curated.weekNumberContent = (arg: any) => this.mountPortal('weekNumber', (node: any) => this.portals.weekNumber(node, {
+    if (this.inlineWeekNumber !== undefined) {
+      curated.inlineWeekNumberContent = (arg: any) => this.mountPortal('inlineWeekNumber', (node: any) => this.portals.inlineWeekNumber(node, {
         arg
       }));
-      curated.weekNumberWillUnmount = unmountHook('weekNumber', 'weekNumberWillUnmount');
+      curated.inlineWeekNumberWillUnmount = unmountHook('inlineWeekNumber', 'inlineWeekNumberWillUnmount');
     }
-    if (this.nowIndicatorContent !== undefined) {
-      curated.nowIndicatorContent = (arg: any) => this.mountPortal('nowIndicatorContent', (node: any) => this.portals.nowIndicatorContent(node, {
+    if (this.weekNumberHeader !== undefined) {
+      curated.weekNumberHeaderContent = (arg: any) => this.mountPortal('weekNumberHeader', (node: any) => this.portals.weekNumberHeader(node, {
         arg
       }));
-      curated.nowIndicatorWillUnmount = unmountHook('nowIndicatorContent', 'nowIndicatorWillUnmount');
+      curated.weekNumberHeaderWillUnmount = unmountHook('weekNumberHeader', 'weekNumberHeaderWillUnmount');
+    }
+    if (this.nowIndicatorHeader !== undefined) {
+      curated.nowIndicatorHeaderContent = (arg: any) => this.mountPortal('nowIndicatorHeader', (node: any) => this.portals.nowIndicatorHeader(node, {
+        arg
+      }));
+      curated.nowIndicatorHeaderWillUnmount = unmountHook('nowIndicatorHeader', 'nowIndicatorHeaderWillUnmount');
+    }
+    if (this.nowIndicatorLine !== undefined) {
+      curated.nowIndicatorLineContent = (arg: any) => this.mountPortal('nowIndicatorLine', (node: any) => this.portals.nowIndicatorLine(node, {
+        arg
+      }));
+      curated.nowIndicatorLineWillUnmount = unmountHook('nowIndicatorLine', 'nowIndicatorLineWillUnmount');
     }
     if (this.moreLink !== undefined) {
       curated.moreLinkContent = (arg: any) => this.mountPortal('moreLink', (node: any) => this.portals.moreLink(node, {
@@ -795,24 +842,18 @@ private portals = {
       }));
       curated.moreLinkWillUnmount = unmountHook('moreLink', 'moreLinkWillUnmount');
     }
-    if (this.allDayContent !== undefined) {
-      curated.allDayContent = (arg: any) => this.mountPortal('allDayContent', (node: any) => this.portals.allDayContent(node, {
+    if (this.allDayHeader !== undefined) {
+      curated.allDayHeaderContent = (arg: any) => this.mountPortal('allDayHeader', (node: any) => this.portals.allDayHeader(node, {
         arg
       }));
-      curated.allDayWillUnmount = unmountHook('allDayContent', 'allDayWillUnmount');
+      curated.allDayHeaderWillUnmount = unmountHook('allDayHeader', 'allDayHeaderWillUnmount');
     }
-    if (this.slotLaneContent !== undefined) {
-      curated.slotLaneContent = (arg: any) => this.mountPortal('slotLaneContent', (node: any) => this.portals.slotLaneContent(node, {
-        arg
-      }));
-      curated.slotLaneWillUnmount = unmountHook('slotLaneContent', 'slotLaneWillUnmount');
-    }
-    // noEventsContent — the list-view "no events to display" hook. Pre-declared
-    // and wired like the other 9 *Content slots, but INERT unless the consumer
-    // (a) engages fullcalendar/list via the now-merged :options.plugins AND
-    // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
-    // the bundled-only plugin set there is no list view, so this hook never fires
-    // — by design, documented, zero bundle cost.
+    // noEventsContent — the list-view "no events to display" hook. Wired like
+    // the other slots, but INERT unless the consumer (a) adds the list plugin
+    // (`fullcalendar/list`) via the merged :options.plugins AND (b) shows a list
+    // view (listWeek/listDay/listMonth) with ZERO events. With the bundled-only
+    // plugin set there is no list view, so this hook never fires — by design,
+    // documented, zero bundle cost.
     if (this.noEventsContent !== undefined) {
       curated.noEventsContent = (arg: any) => this.mountPortal('noEventsContent', (node: any) => this.portals.noEventsContent(node, {
         arg
@@ -887,7 +928,7 @@ private portals = {
   }
 
   render() {
-    return html`<div class="rozie-fullcalendar" data-rozie-ref="__rozieRoot" data-rozie-s-5589629a></div><slot name="event"></slot><slot name="dayCell"></slot><slot name="dayHeader"></slot><slot name="slotLabel"></slot><slot name="weekNumber"></slot><slot name="nowIndicatorContent"></slot><slot name="moreLink"></slot><slot name="allDayContent"></slot><slot name="slotLaneContent"></slot><slot name="noEventsContent"></slot>`;
+    return html`<div class="rozie-fullcalendar" data-rozie-ref="__rozieRoot" data-rozie-s-5589629a></div><slot name="event"></slot><slot name="dayCellTop"></slot><slot name="dayHeader"></slot><slot name="slotHeader"></slot><slot name="inlineWeekNumber"></slot><slot name="weekNumberHeader"></slot><slot name="nowIndicatorHeader"></slot><slot name="nowIndicatorLine"></slot><slot name="moreLink"></slot><slot name="allDayHeader"></slot><slot name="noEventsContent"></slot>`;
   }
 
   instance: any = null;
@@ -985,9 +1026,9 @@ private portals = {
   return false;
 };
 
-  // Portal-slot lifecycle. FullCalendar v6 drops the `dispose` a *Content hook
-  // returns, so a filled slot's framework tree would outlive its cell. Two paths
-  // end a fill:
+  // Portal-slot lifecycle. FullCalendar (v6 and v7) drops the `dispose` a
+  // *Content hook returns, so a filled slot's framework tree would outlive its
+  // cell. Two paths end a fill:
   //   1. The cell unmounts: the slot's paired *WillUnmount hook disposes that
   //      slot's fills inside `info.el`. Only that slot's: a day cell's hook must
   //      not dispose the event fills nested in the cell, whose own

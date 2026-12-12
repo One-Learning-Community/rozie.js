@@ -6,8 +6,9 @@
  * type re-exports are proven too) sees:
  *   - typed event payloads (`eventClick` → FullCalendarEventPointer, `datesSet`
  *     view string, `loading` boolean, `unselect` jsEvent nullable),
- *   - the `event` portal-slot `arg` typed `EventContentArg` (real
- *     `@fullcalendar/core` types, resolved from the leaf's node_modules),
+ *   - the `event` portal-slot `arg` typed `EventDisplayInfo` and the v7-named
+ *     `slotHeader` slot's typed `SlotHeaderInfo` (real `fullcalendar` types,
+ *     resolved from the leaf's node_modules),
  *   - typed handle verbs (`getApi()?.render()`, `gotoDate('2026-01-01')`),
  *   - `allDay: boolean` read on the eventDrop / eventResize event refs (`event` and
  *     `oldEvent`) with no getApi() lookup (261008-mmw).
@@ -38,7 +39,7 @@ function compiled(target: 'react' | 'solid' | 'lit'): string {
 const barrel = (target: string): string => readFileSync(resolve(FC, 'packages', target, 'src/index.ts'), 'utf8');
 
 const REACT_PRELUDE = `import { useRef } from 'react';
-import FullCalendar, { type FullCalendarHandle, type EventContentArg, type FullCalendarEventPointer, type FullCalendarEventClick } from './index';
+import FullCalendar, { type FullCalendarHandle, type EventDisplayInfo, type SlotHeaderInfo, type FullCalendarEventPointer, type FullCalendarEventClick } from './index';
 const h = useRef<FullCalendarHandle>(null);
 `;
 const REACT_OK = `${REACT_PRELUDE}
@@ -57,7 +58,8 @@ export const ok = (
     onEventDrop={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; }}
     onEventResize={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; }}
     onUnselect={(p) => { p.jsEvent?.preventDefault(); }}
-    renderEvent={({ arg }) => { const a: EventContentArg = arg; return arg.event.title + a.timeText; }}
+    renderEvent={({ arg }) => { const a: EventDisplayInfo = arg; return arg.event.title + a.timeText; }}
+    renderSlotHeader={({ arg }) => { const a: SlotHeaderInfo = arg; return a.text; }}
   />
 );
 `;
@@ -65,11 +67,12 @@ const REACT_NEG = {
   keyboard: { line: `export const bad = <FullCalendar onEventClick={(p) => p.jsEvent.clientX} />;`, match: /TS2339: Property 'clientX' does not exist on type 'MouseEvent \| KeyboardEvent'/ },
   payload: { line: `export const bad = <FullCalendar onEventClick={(p) => p.event.nope} />;`, match: /TS2339: Property 'nope' does not exist on type 'FullCalendarEventRef'/ },
   nullable: { line: `export const bad = <FullCalendar onUnselect={(p) => p.jsEvent.preventDefault()} />;`, match: /TS18047: 'p\.jsEvent' is possibly 'null'/ },
-  slot: { line: `export const bad = <FullCalendar renderEvent={({ arg }) => arg.nope} />;`, match: /TS2339: Property 'nope' does not exist on type 'EventContentArg'/ },
+  slot: { line: `export const bad = <FullCalendar renderEvent={({ arg }) => arg.nope} />;`, match: /TS2339: Property 'nope' does not exist on type 'EventDisplayInfo'/ },
+  slotHeader: { line: `export const bad = <FullCalendar renderSlotHeader={({ arg }) => arg.nope} />;`, match: /TS2339: Property 'nope' does not exist on type 'SlotHeaderInfo'/ },
   verb: { line: `h.current?.gotoDate();`, match: /TS2554: Expected 1 arguments, but got 0/ },
 };
 
-const SOLID_PRELUDE = `import FullCalendar, { type FullCalendarHandle, type EventContentArg, type FullCalendarEventPointer, type FullCalendarEventClick } from './index';
+const SOLID_PRELUDE = `import FullCalendar, { type FullCalendarHandle, type EventDisplayInfo, type SlotHeaderInfo, type FullCalendarEventPointer, type FullCalendarEventClick } from './index';
 let h: FullCalendarHandle | undefined;
 `;
 const SOLID_OK = `${SOLID_PRELUDE}
@@ -86,7 +89,8 @@ export const ok = (
     onEventDrop={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; }}
     onEventResize={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; }}
     onUnselect={(p) => { p.jsEvent?.preventDefault(); }}
-    eventSlot={({ arg }) => { const a: EventContentArg = arg; return <span>{arg.event.title + a.timeText}</span>; }}
+    eventSlot={({ arg }) => { const a: EventDisplayInfo = arg; return <span>{arg.event.title + a.timeText}</span>; }}
+    slotHeaderSlot={({ arg }) => { const a: SlotHeaderInfo = arg; return <span>{a.text}</span>; }}
   />
 );
 `;
@@ -94,11 +98,12 @@ const SOLID_NEG = {
   keyboard: { line: `export const bad = <FullCalendar onEventClick={(p) => p.jsEvent.clientX} />;`, match: /TS2339: Property 'clientX' does not exist on type 'MouseEvent \| KeyboardEvent'/ },
   payload: { line: `export const bad = <FullCalendar onEventClick={(p) => p.event.nope} />;`, match: /TS2339: Property 'nope' does not exist on type 'FullCalendarEventRef'/ },
   nullable: { line: `export const bad = <FullCalendar onUnselect={(p) => p.jsEvent.preventDefault()} />;`, match: /TS18047: 'p\.jsEvent' is possibly 'null'/ },
-  slot: { line: `export const bad = <FullCalendar eventSlot={({ arg }) => <span>{arg.nope}</span>} />;`, match: /TS2339: Property 'nope' does not exist on type 'EventContentArg'/ },
+  slot: { line: `export const bad = <FullCalendar eventSlot={({ arg }) => <span>{arg.nope}</span>} />;`, match: /TS2339: Property 'nope' does not exist on type 'EventDisplayInfo'/ },
+  slotHeader: { line: `export const bad = <FullCalendar slotHeaderSlot={({ arg }) => <span>{arg.nope}</span>} />;`, match: /TS2339: Property 'nope' does not exist on type 'SlotHeaderInfo'/ },
   verb: { line: `h?.gotoDate();`, match: /TS2554: Expected 1 arguments, but got 0/ },
 };
 
-const LIT_PRELUDE = `import FullCalendar, { type EventContentArg, type FullCalendarEventPointer, type FullCalendarEventClick, type RozieFullCalendarEventMap } from './index';
+const LIT_PRELUDE = `import FullCalendar, { type EventDisplayInfo, type SlotHeaderInfo, type FullCalendarEventPointer, type FullCalendarEventClick, type RozieFullCalendarEventMap } from './index';
 declare const el: FullCalendar;
 `;
 const LIT_OK = `${LIT_PRELUDE}
@@ -115,13 +120,15 @@ void sel;
 el.getApi()?.render();
 el.gotoDate('2026-01-01');
 el.changeView('dayGridMonth');
-el.event = ({ arg }) => { const a: EventContentArg = arg; return arg.event.title + a.timeText; };
+el.event = ({ arg }) => { const a: EventDisplayInfo = arg; return arg.event.title + a.timeText; };
+el.slotHeader = ({ arg }) => { const a: SlotHeaderInfo = arg; return a.text; };
 `;
 const LIT_NEG = {
   keyboard: { line: `el.addEventListener('event-click', (e) => e.detail.jsEvent.clientX);`, match: /TS2339: Property 'clientX' does not exist on type 'MouseEvent \| KeyboardEvent'/ },
   payload: { line: `el.addEventListener('event-click', (e) => e.detail.event.nope);`, match: /TS2339: Property 'nope' does not exist on type 'FullCalendarEventRef'/ },
   nullable: { line: `el.addEventListener('unselect', (e) => e.detail.jsEvent.preventDefault());`, match: /TS18047: 'e\.detail\.jsEvent' is possibly 'null'/ },
-  slot: { line: `el.event = ({ arg }) => arg.nope;`, match: /TS2339: Property 'nope' does not exist on type 'EventContentArg'/ },
+  slot: { line: `el.event = ({ arg }) => arg.nope;`, match: /TS2339: Property 'nope' does not exist on type 'EventDisplayInfo'/ },
+  slotHeader: { line: `el.slotHeader = ({ arg }) => arg.nope;`, match: /TS2339: Property 'nope' does not exist on type 'SlotHeaderInfo'/ },
   verb: { line: `el.gotoDate();`, match: /TS2554: Expected 1 arguments, but got 0/ },
 };
 

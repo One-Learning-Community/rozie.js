@@ -318,11 +318,11 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
   lines.push('```');
   lines.push('');
   lines.push(
-    `Peer dependencies: the four \`@fullcalendar/*\` engine packages ` +
-      '(`@fullcalendar/core`, `@fullcalendar/daygrid`, `@fullcalendar/timegrid`, ' +
-      `\`@fullcalendar/interaction\`, all \`^6.1\`) + \`${FRAMEWORK_PEER_LABEL[target]}\`. ` +
-      'Install them alongside this package. FullCalendar v6 auto-injects its own ' +
-      'stylesheet — there is **no manual CSS import** to add.',
+    'Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + ' +
+      `\`${FRAMEWORK_PEER_LABEL[target]}\`. ` +
+      'Install them alongside this package. The wrapper imports FullCalendar\'s ' +
+      '`skeleton.css` and the classic theme\'s CSS itself, and your bundler ships them — ' +
+      'there is **no manual CSS import** to add.',
   );
   lines.push('');
 
@@ -454,8 +454,8 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
   lines.push('');
   lines.push(
     '**`noEventsContent` needs a list view.** The slot renders only in list views, and the ' +
-      'baked-in daygrid/timegrid/interaction plugins provide none. Recipe: `npm i @fullcalendar/list`, ' +
-      "`import listPlugin from '@fullcalendar/list'`, pass `" +
+      'baked-in daygrid/timegrid/interaction plugins provide none. Recipe: ' +
+      "`import listPlugin from 'fullcalendar/list'` (part of the `fullcalendar` package), pass `" +
       bind('{ plugins: [listPlugin] }') +
       '` (the `plugins` key merges with the baked-in defaults), and set `view` to `listWeek`, ' +
       '`listDay` or `listMonth`. The slot then renders when the list is empty.',

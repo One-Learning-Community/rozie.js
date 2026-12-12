@@ -2,9 +2,10 @@
  * VUE-FULLCALENDAR-TYPED-SURFACE — typed public surface phase 1 (Task 18).
  * vue-tsc-checks compile(FullCalendar.rozie) through the leaf's committed barrel
  * (`src/index.ts`): `@event-click` / `@dates-set` / `@loading` / `@unselect`
- * payloads are typed, the `event` portal-slot `arg` is `EventContentArg`, handle
- * verbs are typed, and the `<types>` names + `FullCalendarHandle` are importable
- * from the package entry. `@fullcalendar/*` resolves to the REAL engine types
+ * payloads are typed, the `event` portal-slot `arg` is `EventDisplayInfo` and the
+ * v7-named `slotHeader` slot's is `SlotHeaderInfo`, handle verbs are typed, and
+ * the `<types>` names + `FullCalendarHandle` are importable from the package
+ * entry. `fullcalendar` resolves to the REAL engine types
  * (path-mapped to the fullcalendar Vue leaf's node_modules). Negatives are pinned
  * to the specific vue-tsc message (no vacuous passes).
  */
@@ -23,7 +24,7 @@ const SRC = readFileSync(resolve(ROOT, 'packages/ui/fullcalendar/src/FullCalenda
 const BARREL = readFileSync(resolve(LEAF, 'src/index.ts'), 'utf8');
 
 const IMPORTS = `import { ref } from 'vue';
-import { FullCalendar, type FullCalendarHandle, type EventContentArg, type FullCalendarEventPointer, type FullCalendarEventClick } from './index';`;
+import { FullCalendar, type FullCalendarHandle, type EventDisplayInfo, type SlotHeaderInfo, type FullCalendarEventPointer, type FullCalendarEventClick } from './index';`;
 
 const OK = `<script setup lang="ts">
 ${IMPORTS}
@@ -42,7 +43,8 @@ const onClick = (p: FullCalendarEventClick) => { const id: string = p.event.id; 
     @loading="(p) => { const b: boolean = p.isLoading; void b; }"
     @unselect="(p) => p.jsEvent?.preventDefault()"
   >
-    <template #event="{ arg }">{{ (arg satisfies EventContentArg).event.title }}</template>
+    <template #event="{ arg }">{{ (arg satisfies EventDisplayInfo).event.title }}</template>
+    <template #slotHeader="{ arg }">{{ (arg satisfies SlotHeaderInfo).text }}</template>
   </FullCalendar>
 </template>
 `;
@@ -64,9 +66,14 @@ const NEGATIVES: Array<{ name: string; script?: string; template: string; match:
     match: /'p\.jsEvent' is possibly 'null'/,
   },
   {
-    name: 'event slot arg is EventContentArg',
+    name: 'event slot arg is EventDisplayInfo',
     template: `<FullCalendar><template #event="{ arg }">{{ arg.nope }}</template></FullCalendar>`,
-    match: /Property 'nope' does not exist on type 'EventContentArg'/,
+    match: /Property 'nope' does not exist on type 'EventDisplayInfo'/,
+  },
+  {
+    name: 'slotHeader slot arg is SlotHeaderInfo',
+    template: `<FullCalendar><template #slotHeader="{ arg }">{{ arg.nope }}</template></FullCalendar>`,
+    match: /Property 'nope' does not exist on type 'SlotHeaderInfo'/,
   },
   {
     name: 'handle gotoDate() requires its date argument',
@@ -80,12 +87,17 @@ function run(files: Record<string, string>): { ok: boolean; out: string } {
   const tmpDir = mkdtempSync(join(tmpdir(), 'rozie-vue-fullcalendar-'));
   try {
     copyFileSync(join(HERE, 'tsconfig.consumer.strict.json'), join(tmpDir, 'tsconfig.base.json'));
-    // Real `@fullcalendar/*` types, resolved from the fullcalendar Vue leaf.
+    // Real `fullcalendar` types, resolved from the fullcalendar Vue leaf.
     writeFileSync(
       join(tmpDir, 'tsconfig.json'),
       JSON.stringify({
         extends: './tsconfig.base.json',
-        compilerOptions: { paths: { '@fullcalendar/*': [join(LEAF, 'node_modules/@fullcalendar/*')] } },
+        compilerOptions: {
+          paths: {
+            fullcalendar: [join(LEAF, 'node_modules/fullcalendar')],
+            'fullcalendar/*': [join(LEAF, 'node_modules/fullcalendar/*')],
+          },
+        },
       }),
     );
     symlinkSync(join(HERE, 'node_modules'), join(tmpDir, 'node_modules'), 'dir');
@@ -120,7 +132,7 @@ describe('VUE-FULLCALENDAR-TYPED-SURFACE — typed payloads, portal-slot arg, ha
 
   for (const neg of NEGATIVES) {
     it(`negative fails for the right reason: ${neg.name}`, () => {
-      const consumer = `<script setup lang="ts">\n${IMPORTS}\nvoid ref; void FullCalendar;\nvoid (null as FullCalendarHandle | EventContentArg | FullCalendarEventPointer | FullCalendarEventClick | null);\n${neg.script ?? ''}\n</script>\n<template>\n  ${neg.template}\n</template>\n`;
+      const consumer = `<script setup lang="ts">\n${IMPORTS}\nvoid ref; void FullCalendar;\nvoid (null as FullCalendarHandle | EventDisplayInfo | SlotHeaderInfo | FullCalendarEventPointer | FullCalendarEventClick | null);\n${neg.script ?? ''}\n</script>\n<template>\n  ${neg.template}\n</template>\n`;
       const r = run({ 'FullCalendar.vue': vue, 'index.ts': BARREL, 'Consumer.vue': consumer });
       expect(r.ok).toBe(false);
       expect(r.out).toMatch(neg.match);

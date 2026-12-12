@@ -8,7 +8,7 @@ Idiomatic **react** `FullCalendar` — a cross-framework calendar/scheduler comp
 npm i @rozie-ui/fullcalendar-react
 ```
 
-Peer dependencies: the four `@fullcalendar/*` engine packages (`@fullcalendar/core`, `@fullcalendar/daygrid`, `@fullcalendar/timegrid`, `@fullcalendar/interaction`, all `^6.1`) + `react + react-dom`. Install them alongside this package. FullCalendar v6 auto-injects its own stylesheet — there is **no manual CSS import** to add.
+Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + `react + react-dom`. Install them alongside this package. The wrapper imports FullCalendar's `skeleton.css` and the classic theme's CSS itself, and your bundler ships them — there is **no manual CSS import** to add.
 
 Also installed: `@rozie/runtime-react` — Rozie's small, tree-shaken runtime helper package (controllable state, keyboard navigation, event modifiers, and safe interpolation). It arrives as a regular dependency, so npm pulls it for you. Your bundler keeps only the helpers this component actually uses — typically a few hundred bytes to a few KB, minified and gzipped. [What's in it and what it costs](https://github.com/One-Learning-Community/rozie.js/blob/main/docs/guide/output-and-runtime.md).
 
@@ -104,14 +104,15 @@ const api = cal.current?.getApi();
 | Slot | Params | Bind as |
 | --- | --- | --- |
 | event | arg | `renderEvent={({ arg }) => …}` |
-| dayCell | arg | `renderDayCell={({ arg }) => …}` |
+| dayCellTop | arg | `renderDayCellTop={({ arg }) => …}` |
 | dayHeader | arg | `renderDayHeader={({ arg }) => …}` |
-| slotLabel | arg | `renderSlotLabel={({ arg }) => …}` |
-| weekNumber | arg | `renderWeekNumber={({ arg }) => …}` |
-| nowIndicatorContent | arg | `renderNowIndicatorContent={({ arg }) => …}` |
+| slotHeader | arg | `renderSlotHeader={({ arg }) => …}` |
+| inlineWeekNumber | arg | `renderInlineWeekNumber={({ arg }) => …}` |
+| weekNumberHeader | arg | `renderWeekNumberHeader={({ arg }) => …}` |
+| nowIndicatorHeader | arg | `renderNowIndicatorHeader={({ arg }) => …}` |
+| nowIndicatorLine | arg | `renderNowIndicatorLine={({ arg }) => …}` |
 | moreLink | arg | `renderMoreLink={({ arg }) => …}` |
-| allDayContent | arg | `renderAllDayContent={({ arg }) => …}` |
-| slotLaneContent | arg | `renderSlotLaneContent={({ arg }) => …}` |
+| allDayHeader | arg | `renderAllDayHeader={({ arg }) => …}` |
 | noEventsContent | arg | `renderNoEventsContent={({ arg }) => …}` |
 
 ## Gotchas
@@ -120,4 +121,4 @@ const api = cal.current?.getApi();
 
 **`loading` fires only for fetched sources.** It reflects event sources FullCalendar fetches itself (a URL/JSON feed or a function source). The `events` prop is always an in-memory array reconciled synchronously, so with `events` alone `loading` never fires; track your own fetch state instead. For FullCalendar-managed fetching, pass sources through `options` as `eventSources`: `options={{ eventSources: [{ url: '/api/events' }] }}`.
 
-**`noEventsContent` needs a list view.** The slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Recipe: `npm i @fullcalendar/list`, `import listPlugin from '@fullcalendar/list'`, pass `options={{ plugins: [listPlugin] }}` (the `plugins` key merges with the baked-in defaults), and set `view` to `listWeek`, `listDay` or `listMonth`. The slot then renders when the list is empty.
+**`noEventsContent` needs a list view.** The slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Recipe: `import listPlugin from 'fullcalendar/list'` (part of the `fullcalendar` package), pass `options={{ plugins: [listPlugin] }}` (the `plugins` key merges with the baked-in defaults), and set `view` to `listWeek`, `listDay` or `listMonth`. The slot then renders when the list is empty.

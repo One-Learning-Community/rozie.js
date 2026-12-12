@@ -8,7 +8,7 @@ Idiomatic **angular** `FullCalendar` — a cross-framework calendar/scheduler co
 npm i @rozie-ui/fullcalendar-angular
 ```
 
-Peer dependencies: the four `@fullcalendar/*` engine packages (`@fullcalendar/core`, `@fullcalendar/daygrid`, `@fullcalendar/timegrid`, `@fullcalendar/interaction`, all `^6.1`) + `@angular/core + @angular/common`. Install them alongside this package. FullCalendar v6 auto-injects its own stylesheet — there is **no manual CSS import** to add.
+Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + `@angular/core + @angular/common`. Install them alongside this package. The wrapper imports FullCalendar's `skeleton.css` and the classic theme's CSS itself, and your bundler ships them — there is **no manual CSS import** to add.
 
 Also installed: `@rozie/runtime-angular` — Rozie's small, tree-shaken runtime helper package (controllable state, keyboard navigation, event modifiers, and safe interpolation). It arrives as a regular dependency, so npm pulls it for you. Your bundler keeps only the helpers this component actually uses — typically a few hundred bytes to a few KB, minified and gzipped. [What's in it and what it costs](https://github.com/One-Learning-Community/rozie.js/blob/main/docs/guide/output-and-runtime.md).
 
@@ -106,14 +106,15 @@ export class DemoComponent {
 | Slot | Params | Bind as |
 | --- | --- | --- |
 | event | arg | `<ng-template #event let-arg="arg">` |
-| dayCell | arg | `<ng-template #dayCell let-arg="arg">` |
+| dayCellTop | arg | `<ng-template #dayCellTop let-arg="arg">` |
 | dayHeader | arg | `<ng-template #dayHeader let-arg="arg">` |
-| slotLabel | arg | `<ng-template #slotLabel let-arg="arg">` |
-| weekNumber | arg | `<ng-template #weekNumber let-arg="arg">` |
-| nowIndicatorContent | arg | `<ng-template #nowIndicatorContent let-arg="arg">` |
+| slotHeader | arg | `<ng-template #slotHeader let-arg="arg">` |
+| inlineWeekNumber | arg | `<ng-template #inlineWeekNumber let-arg="arg">` |
+| weekNumberHeader | arg | `<ng-template #weekNumberHeader let-arg="arg">` |
+| nowIndicatorHeader | arg | `<ng-template #nowIndicatorHeader let-arg="arg">` |
+| nowIndicatorLine | arg | `<ng-template #nowIndicatorLine let-arg="arg">` |
 | moreLink | arg | `<ng-template #moreLink let-arg="arg">` |
-| allDayContent | arg | `<ng-template #allDayContent let-arg="arg">` |
-| slotLaneContent | arg | `<ng-template #slotLaneContent let-arg="arg">` |
+| allDayHeader | arg | `<ng-template #allDayHeader let-arg="arg">` |
 | noEventsContent | arg | `<ng-template #noEventsContent let-arg="arg">` |
 
 ## Gotchas
@@ -122,4 +123,4 @@ export class DemoComponent {
 
 **`loading` fires only for fetched sources.** It reflects event sources FullCalendar fetches itself (a URL/JSON feed or a function source). The `events` prop is always an in-memory array reconciled synchronously, so with `events` alone `loading` never fires; track your own fetch state instead. For FullCalendar-managed fetching, pass sources through `options` as `eventSources`: `[options]="{ eventSources: [{ url: '/api/events' }] }"`.
 
-**`noEventsContent` needs a list view.** The slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Recipe: `npm i @fullcalendar/list`, `import listPlugin from '@fullcalendar/list'`, pass `[options]="{ plugins: [listPlugin] }"` (the `plugins` key merges with the baked-in defaults), and set `view` to `listWeek`, `listDay` or `listMonth`. The slot then renders when the list is empty.
+**`noEventsContent` needs a list view.** The slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Recipe: `import listPlugin from 'fullcalendar/list'` (part of the `fullcalendar` package), pass `[options]="{ plugins: [listPlugin] }"` (the `plugins` key merges with the baked-in defaults), and set `view` to `listWeek`, `listDay` or `listMonth`. The slot then renders when the list is empty.

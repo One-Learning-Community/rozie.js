@@ -18,7 +18,7 @@ import 'fullcalendar/themes/classic/palette.css';
 // `{ id, title, start, end, allDay }` event refs, the view TYPE string, `{ isLoading }`),
 // not FullCalendar's raw callback args. Engine types come from the
 // `fullcalendar` peer and are re-exported so consumers can name them.
-import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo } from 'fullcalendar';
+import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, WeekNumberHeaderInfo, NowIndicatorHeaderInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, NoEventsInfo } from 'fullcalendar';
 /** The normalized event ref every event payload carries; `allDay` mirrors FullCalendar's `EventApi.allDay` (`true` for an all-day event, `false` for a timed one). */
 export interface FullCalendarEventRef {
   id: string;
@@ -84,7 +84,7 @@ export interface FullCalendarLoading {
 export interface FullCalendarEventsSet {
   events: FullCalendarEventRef[];
 }
-export type { DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo };
+export type { DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, WeekNumberHeaderInfo, NowIndicatorHeaderInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, NoEventsInfo };
 export type { Calendar } from 'fullcalendar';
 
 __rozieInjectStyle('FullCalendar-5589629a', `.rozie-fullcalendar[data-rozie-s-5589629a] {
@@ -94,21 +94,23 @@ __rozieInjectStyle('FullCalendar-5589629a', `.rozie-fullcalendar[data-rozie-s-55
 
 interface EventSlotCtx { arg: EventDisplayInfo; }
 
-interface DayCellSlotCtx { arg: DayCellInfo; }
+interface DayCellTopSlotCtx { arg: DayCellInfo; }
 
 interface DayHeaderSlotCtx { arg: DayHeaderInfo; }
 
-interface SlotLabelSlotCtx { arg: SlotHeaderInfo; }
+interface SlotHeaderSlotCtx { arg: SlotHeaderInfo; }
 
-interface WeekNumberSlotCtx { arg: InlineWeekNumberInfo; }
+interface InlineWeekNumberSlotCtx { arg: InlineWeekNumberInfo; }
 
-interface NowIndicatorContentSlotCtx { arg: NowIndicatorLineInfo; }
+interface WeekNumberHeaderSlotCtx { arg: WeekNumberHeaderInfo; }
+
+interface NowIndicatorHeaderSlotCtx { arg: NowIndicatorHeaderInfo; }
+
+interface NowIndicatorLineSlotCtx { arg: NowIndicatorLineInfo; }
 
 interface MoreLinkSlotCtx { arg: MoreLinkInfo; }
 
-interface AllDayContentSlotCtx { arg: AllDayHeaderInfo; }
-
-interface SlotLaneContentSlotCtx { arg: SlotLaneInfo; }
+interface AllDayHeaderSlotCtx { arg: AllDayHeaderInfo; }
 
 interface NoEventsContentSlotCtx { arg: NoEventsInfo; }
 
@@ -181,14 +183,15 @@ interface FullCalendarProps {
   onLoading?: (payload: FullCalendarLoading) => void;
   onEventsSet?: (payload: FullCalendarEventsSet) => void;
   eventSlot?: (ctx: EventSlotCtx) => JSX.Element;
-  dayCellSlot?: (ctx: DayCellSlotCtx) => JSX.Element;
+  dayCellTopSlot?: (ctx: DayCellTopSlotCtx) => JSX.Element;
   dayHeaderSlot?: (ctx: DayHeaderSlotCtx) => JSX.Element;
-  slotLabelSlot?: (ctx: SlotLabelSlotCtx) => JSX.Element;
-  weekNumberSlot?: (ctx: WeekNumberSlotCtx) => JSX.Element;
-  nowIndicatorContentSlot?: (ctx: NowIndicatorContentSlotCtx) => JSX.Element;
+  slotHeaderSlot?: (ctx: SlotHeaderSlotCtx) => JSX.Element;
+  inlineWeekNumberSlot?: (ctx: InlineWeekNumberSlotCtx) => JSX.Element;
+  weekNumberHeaderSlot?: (ctx: WeekNumberHeaderSlotCtx) => JSX.Element;
+  nowIndicatorHeaderSlot?: (ctx: NowIndicatorHeaderSlotCtx) => JSX.Element;
+  nowIndicatorLineSlot?: (ctx: NowIndicatorLineSlotCtx) => JSX.Element;
   moreLinkSlot?: (ctx: MoreLinkSlotCtx) => JSX.Element;
-  allDayContentSlot?: (ctx: AllDayContentSlotCtx) => JSX.Element;
-  slotLaneContentSlot?: (ctx: SlotLaneContentSlotCtx) => JSX.Element;
+  allDayHeaderSlot?: (ctx: AllDayHeaderSlotCtx) => JSX.Element;
   noEventsContentSlot?: (ctx: NoEventsContentSlotCtx) => JSX.Element;
   slots?: Record<string, (ctx: any) => JSX.Element>;
   ref?: (h: FullCalendarHandle) => void;
@@ -219,7 +222,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
   center: 'title',
   right: 'dayGridMonth,timeGridWeek,timeGridDay'
 }))() as Record<string, any>, options: (() => ({}))() as Record<string, any> }, _props);
-  const [local, attrs] = splitProps(_merged, ['events', 'view', 'weekends', 'editable', 'selectable', 'height', 'defaultColor', 'locale', 'firstDay', 'slotDuration', 'nowIndicator', 'headerToolbar', 'options', 'ref', 'onEventClick', 'onDateClick', 'onEventDrop', 'onSelect', 'onEventResize', 'onDatesSet', 'onEventMouseEnter', 'onEventMouseLeave', 'onUnselect', 'onLoading', 'onEventsSet', 'eventSlot', 'dayCellSlot', 'dayHeaderSlot', 'slotLabelSlot', 'weekNumberSlot', 'nowIndicatorContentSlot', 'moreLinkSlot', 'allDayContentSlot', 'slotLaneContentSlot', 'noEventsContentSlot', 'slots']);
+  const [local, attrs] = splitProps(_merged, ['events', 'view', 'weekends', 'editable', 'selectable', 'height', 'defaultColor', 'locale', 'firstDay', 'slotDuration', 'nowIndicator', 'headerToolbar', 'options', 'ref', 'onEventClick', 'onDateClick', 'onEventDrop', 'onSelect', 'onEventResize', 'onDatesSet', 'onEventMouseEnter', 'onEventMouseLeave', 'onUnselect', 'onLoading', 'onEventsSet', 'eventSlot', 'dayCellTopSlot', 'dayHeaderSlot', 'slotHeaderSlot', 'inlineWeekNumberSlot', 'weekNumberHeaderSlot', 'nowIndicatorHeaderSlot', 'nowIndicatorLineSlot', 'moreLinkSlot', 'allDayHeaderSlot', 'noEventsContentSlot', 'slots']);
   onMount(() => { local.ref?.({ getApi, changeView, addEvent, removeEvent, today, prev, next, gotoDate, getDate, getEvents, scrollToTime, updateSize, prevYear, nextYear, selectRange, clearSelection }); });
 
   const [view, setView] = createControllableSignal<string>(_props as unknown as Record<string, unknown>, 'view', 'dayGridMonth');
@@ -241,11 +244,11 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
         dispose();
       };
     },
-    dayCell: (container: HTMLElement, scope: { arg: DayCellInfo }): (() => void) => {
-      const slot = _props.dayCellSlot ?? _props.slots?.['dayCell'];
+    dayCellTop: (container: HTMLElement, scope: { arg: DayCellInfo }): (() => void) => {
+      const slot = _props.dayCellTopSlot ?? _props.slots?.['dayCellTop'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
-      container.setAttribute('data-rozie-portal-dayCell', '5589629a');
+      container.setAttribute('data-rozie-portal-dayCellTop', '5589629a');
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
@@ -265,11 +268,11 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
         dispose();
       };
     },
-    slotLabel: (container: HTMLElement, scope: { arg: SlotHeaderInfo }): (() => void) => {
-      const slot = _props.slotLabelSlot ?? _props.slots?.['slotLabel'];
+    slotHeader: (container: HTMLElement, scope: { arg: SlotHeaderInfo }): (() => void) => {
+      const slot = _props.slotHeaderSlot ?? _props.slots?.['slotHeader'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
-      container.setAttribute('data-rozie-portal-slotLabel', '5589629a');
+      container.setAttribute('data-rozie-portal-slotHeader', '5589629a');
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
@@ -277,11 +280,11 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
         dispose();
       };
     },
-    weekNumber: (container: HTMLElement, scope: { arg: InlineWeekNumberInfo }): (() => void) => {
-      const slot = _props.weekNumberSlot ?? _props.slots?.['weekNumber'];
+    inlineWeekNumber: (container: HTMLElement, scope: { arg: InlineWeekNumberInfo }): (() => void) => {
+      const slot = _props.inlineWeekNumberSlot ?? _props.slots?.['inlineWeekNumber'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
-      container.setAttribute('data-rozie-portal-weekNumber', '5589629a');
+      container.setAttribute('data-rozie-portal-inlineWeekNumber', '5589629a');
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
@@ -289,11 +292,35 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
         dispose();
       };
     },
-    nowIndicatorContent: (container: HTMLElement, scope: { arg: NowIndicatorLineInfo }): (() => void) => {
-      const slot = _props.nowIndicatorContentSlot ?? _props.slots?.['nowIndicatorContent'];
+    weekNumberHeader: (container: HTMLElement, scope: { arg: WeekNumberHeaderInfo }): (() => void) => {
+      const slot = _props.weekNumberHeaderSlot ?? _props.slots?.['weekNumberHeader'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
-      container.setAttribute('data-rozie-portal-nowIndicatorContent', '5589629a');
+      container.setAttribute('data-rozie-portal-weekNumberHeader', '5589629a');
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
+      portalDisposers.add(dispose);
+      return () => {
+        portalDisposers.delete(dispose);
+        dispose();
+      };
+    },
+    nowIndicatorHeader: (container: HTMLElement, scope: { arg: NowIndicatorHeaderInfo }): (() => void) => {
+      const slot = _props.nowIndicatorHeaderSlot ?? _props.slots?.['nowIndicatorHeader'];
+      if (typeof slot !== 'function') return () => {};
+      // Spike 004: portal-scope attribute injection.
+      container.setAttribute('data-rozie-portal-nowIndicatorHeader', '5589629a');
+      const dispose = __rozieRenderPortal(() => slot(scope), container);
+      portalDisposers.add(dispose);
+      return () => {
+        portalDisposers.delete(dispose);
+        dispose();
+      };
+    },
+    nowIndicatorLine: (container: HTMLElement, scope: { arg: NowIndicatorLineInfo }): (() => void) => {
+      const slot = _props.nowIndicatorLineSlot ?? _props.slots?.['nowIndicatorLine'];
+      if (typeof slot !== 'function') return () => {};
+      // Spike 004: portal-scope attribute injection.
+      container.setAttribute('data-rozie-portal-nowIndicatorLine', '5589629a');
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
@@ -313,23 +340,11 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
         dispose();
       };
     },
-    allDayContent: (container: HTMLElement, scope: { arg: AllDayHeaderInfo }): (() => void) => {
-      const slot = _props.allDayContentSlot ?? _props.slots?.['allDayContent'];
+    allDayHeader: (container: HTMLElement, scope: { arg: AllDayHeaderInfo }): (() => void) => {
+      const slot = _props.allDayHeaderSlot ?? _props.slots?.['allDayHeader'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
-      container.setAttribute('data-rozie-portal-allDayContent', '5589629a');
-      const dispose = __rozieRenderPortal(() => slot(scope), container);
-      portalDisposers.add(dispose);
-      return () => {
-        portalDisposers.delete(dispose);
-        dispose();
-      };
-    },
-    slotLaneContent: (container: HTMLElement, scope: { arg: SlotLaneInfo }): (() => void) => {
-      const slot = _props.slotLaneContentSlot ?? _props.slots?.['slotLaneContent'];
-      if (typeof slot !== 'function') return () => {};
-      // Spike 004: portal-scope attribute injection.
-      container.setAttribute('data-rozie-portal-slotLaneContent', '5589629a');
+      container.setAttribute('data-rozie-portal-allDayHeader', '5589629a');
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
@@ -405,8 +420,9 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
     // mergePlugins: a consumer theme plugin replaces classic). This makes the
     // wrapper consumer-extensible (opt-in) — a consumer can engage list/rrule/
     // premium/a theme via `:options="{ plugins: [listPlugin] }"` with NO bundle
-    // cost and NO per-plugin wrapper code. FullCalendar dedupes plugins by
-    // identity, so a consumer re-passing a default is harmless.
+    // cost and NO per-plugin wrapper code. FullCalendar 7 dedupes plugins by
+    // `name` and keeps the first one, so a consumer re-passing a default is
+    // harmless (the baked-in copy wins).
     // A null-let (typeNeutralize → `any` in every leaf): keys are added below
     // (`firstDay`, the filled *Content slots), which a strict object-literal type
     // would reject (TS2339).
@@ -560,24 +576,27 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       }));
       curated.eventWillUnmount = unmountHook('event', 'eventWillUnmount');
     }
-    // The 9 remaining *Content portal-slots — wired identically to `event`, one
-    // per FullCalendar per-cell content hook. Each guarded by its own slot so
-    // unfilled slots keep FullCalendar's default rendering (or an
-    // `options.*Content` passthrough). (10 portal-slots total counting `event`
-    // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
-    // hooks, and noEventsContent is the list-view "no events" hook — inert
-    // unless the consumer engages fullcalendar/list via :options.plugins.)
-    //
-    // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
-    // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
-    // `nowIndicator` PROP — a slot name that equals a declared prop name is now a
-    // hard compile error (ROZ127 SLOT_PROP_NAME_COLLISION), because Svelte 5
-    // unifies snippets and props into one `$props` namespace.
-    if ((_props.dayCellSlot ?? _props.slots?.["dayCell"])) {
-      curated.dayCellContent = (arg: any) => mountPortal('dayCell', (node: any) => portals.dayCell(node, {
+    // The 10 remaining portal slots, wired identically to `event`. Each slot is
+    // named for its FullCalendar 7 content hook (`<slot>Content`) and torn down
+    // by that hook's paired `<slot>WillUnmount`. Each is guarded by its own slot
+    // so unfilled slots keep FullCalendar's default rendering (or an
+    // `options.*Content` passthrough). Two v7 specifics:
+    //   - dayCellTop has no unmount hook of its own. It renders inside the day
+    //     cell, and dayCellWillUnmount (the cell's hook) disposes it.
+    //   - v6's weekNumber and nowIndicator hooks split in v7 into a header and an
+    //     inline/line variant, so each becomes two slots. v6's slotLaneContent has
+    //     no v7 counterpart and is gone.
+    // noEventsContent keeps its name; the rest follow v7's hook names minus
+    // `Content`. The slot names `nowIndicatorHeader` / `nowIndicatorLine` do not
+    // clash with the boolean `nowIndicator` PROP: a slot name that equals a
+    // declared prop name is a hard compile error (ROZ127
+    // SLOT_PROP_NAME_COLLISION), because Svelte 5 unifies snippets and props
+    // into one `$props` namespace.
+    if ((_props.dayCellTopSlot ?? _props.slots?.["dayCellTop"])) {
+      curated.dayCellTopContent = (arg: any) => mountPortal('dayCellTop', (node: any) => portals.dayCellTop(node, {
         arg
       }));
-      curated.dayCellWillUnmount = unmountHook('dayCell', 'dayCellWillUnmount');
+      curated.dayCellWillUnmount = unmountHook('dayCellTop', 'dayCellWillUnmount');
     }
     if ((_props.dayHeaderSlot ?? _props.slots?.["dayHeader"])) {
       curated.dayHeaderContent = (arg: any) => mountPortal('dayHeader', (node: any) => portals.dayHeader(node, {
@@ -585,23 +604,35 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       }));
       curated.dayHeaderWillUnmount = unmountHook('dayHeader', 'dayHeaderWillUnmount');
     }
-    if ((_props.slotLabelSlot ?? _props.slots?.["slotLabel"])) {
-      curated.slotLabelContent = (arg: any) => mountPortal('slotLabel', (node: any) => portals.slotLabel(node, {
+    if ((_props.slotHeaderSlot ?? _props.slots?.["slotHeader"])) {
+      curated.slotHeaderContent = (arg: any) => mountPortal('slotHeader', (node: any) => portals.slotHeader(node, {
         arg
       }));
-      curated.slotLabelWillUnmount = unmountHook('slotLabel', 'slotLabelWillUnmount');
+      curated.slotHeaderWillUnmount = unmountHook('slotHeader', 'slotHeaderWillUnmount');
     }
-    if ((_props.weekNumberSlot ?? _props.slots?.["weekNumber"])) {
-      curated.weekNumberContent = (arg: any) => mountPortal('weekNumber', (node: any) => portals.weekNumber(node, {
+    if ((_props.inlineWeekNumberSlot ?? _props.slots?.["inlineWeekNumber"])) {
+      curated.inlineWeekNumberContent = (arg: any) => mountPortal('inlineWeekNumber', (node: any) => portals.inlineWeekNumber(node, {
         arg
       }));
-      curated.weekNumberWillUnmount = unmountHook('weekNumber', 'weekNumberWillUnmount');
+      curated.inlineWeekNumberWillUnmount = unmountHook('inlineWeekNumber', 'inlineWeekNumberWillUnmount');
     }
-    if ((_props.nowIndicatorContentSlot ?? _props.slots?.["nowIndicatorContent"])) {
-      curated.nowIndicatorContent = (arg: any) => mountPortal('nowIndicatorContent', (node: any) => portals.nowIndicatorContent(node, {
+    if ((_props.weekNumberHeaderSlot ?? _props.slots?.["weekNumberHeader"])) {
+      curated.weekNumberHeaderContent = (arg: any) => mountPortal('weekNumberHeader', (node: any) => portals.weekNumberHeader(node, {
         arg
       }));
-      curated.nowIndicatorWillUnmount = unmountHook('nowIndicatorContent', 'nowIndicatorWillUnmount');
+      curated.weekNumberHeaderWillUnmount = unmountHook('weekNumberHeader', 'weekNumberHeaderWillUnmount');
+    }
+    if ((_props.nowIndicatorHeaderSlot ?? _props.slots?.["nowIndicatorHeader"])) {
+      curated.nowIndicatorHeaderContent = (arg: any) => mountPortal('nowIndicatorHeader', (node: any) => portals.nowIndicatorHeader(node, {
+        arg
+      }));
+      curated.nowIndicatorHeaderWillUnmount = unmountHook('nowIndicatorHeader', 'nowIndicatorHeaderWillUnmount');
+    }
+    if ((_props.nowIndicatorLineSlot ?? _props.slots?.["nowIndicatorLine"])) {
+      curated.nowIndicatorLineContent = (arg: any) => mountPortal('nowIndicatorLine', (node: any) => portals.nowIndicatorLine(node, {
+        arg
+      }));
+      curated.nowIndicatorLineWillUnmount = unmountHook('nowIndicatorLine', 'nowIndicatorLineWillUnmount');
     }
     if ((_props.moreLinkSlot ?? _props.slots?.["moreLink"])) {
       curated.moreLinkContent = (arg: any) => mountPortal('moreLink', (node: any) => portals.moreLink(node, {
@@ -609,24 +640,18 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
       }));
       curated.moreLinkWillUnmount = unmountHook('moreLink', 'moreLinkWillUnmount');
     }
-    if ((_props.allDayContentSlot ?? _props.slots?.["allDayContent"])) {
-      curated.allDayContent = (arg: any) => mountPortal('allDayContent', (node: any) => portals.allDayContent(node, {
+    if ((_props.allDayHeaderSlot ?? _props.slots?.["allDayHeader"])) {
+      curated.allDayHeaderContent = (arg: any) => mountPortal('allDayHeader', (node: any) => portals.allDayHeader(node, {
         arg
       }));
-      curated.allDayWillUnmount = unmountHook('allDayContent', 'allDayWillUnmount');
+      curated.allDayHeaderWillUnmount = unmountHook('allDayHeader', 'allDayHeaderWillUnmount');
     }
-    if ((_props.slotLaneContentSlot ?? _props.slots?.["slotLaneContent"])) {
-      curated.slotLaneContent = (arg: any) => mountPortal('slotLaneContent', (node: any) => portals.slotLaneContent(node, {
-        arg
-      }));
-      curated.slotLaneWillUnmount = unmountHook('slotLaneContent', 'slotLaneWillUnmount');
-    }
-    // noEventsContent — the list-view "no events to display" hook. Pre-declared
-    // and wired like the other 9 *Content slots, but INERT unless the consumer
-    // (a) engages fullcalendar/list via the now-merged :options.plugins AND
-    // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
-    // the bundled-only plugin set there is no list view, so this hook never fires
-    // — by design, documented, zero bundle cost.
+    // noEventsContent — the list-view "no events to display" hook. Wired like
+    // the other slots, but INERT unless the consumer (a) adds the list plugin
+    // (`fullcalendar/list`) via the merged :options.plugins AND (b) shows a list
+    // view (listWeek/listDay/listMonth) with ZERO events. With the bundled-only
+    // plugin set there is no list view, so this hook never fires — by design,
+    // documented, zero bundle cost.
     if ((_props.noEventsContentSlot ?? _props.slots?.["noEventsContent"])) {
       curated.noEventsContent = (arg: any) => mountPortal('noEventsContent', (node: any) => portals.noEventsContent(node, {
         arg
@@ -752,9 +777,9 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
     return false;
   }
 
-  // Portal-slot lifecycle. FullCalendar v6 drops the `dispose` a *Content hook
-  // returns, so a filled slot's framework tree would outlive its cell. Two paths
-  // end a fill:
+  // Portal-slot lifecycle. FullCalendar (v6 and v7) drops the `dispose` a
+  // *Content hook returns, so a filled slot's framework tree would outlive its
+  // cell. Two paths end a fill:
   //   1. The cell unmounts: the slot's paired *WillUnmount hook disposes that
   //      slot's fills inside `info.el`. Only that slot's: a day cell's hook must
   //      not dispose the event fills nested in the cell, whose own
@@ -885,6 +910,7 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
   return (
     <>
     <div class={"rozie-fullcalendar"} ref={(el) => { __rozieRootRef = el as HTMLElement; }} data-rozie-s-5589629a="" />
+
 
 
 

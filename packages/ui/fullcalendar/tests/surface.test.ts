@@ -10,7 +10,8 @@
  *      (ROZ127 slot==prop, ROZ121 expose-verb==event, ROZ524 React model-setter,
  *      Lit reserved-lifecycle all surface here as compile() errors).
  *
- * FullCalendar is the slot-heavy family (10 portal slots) — unlike cropper,
+ * FullCalendar is the slot-heavy family (11 portal slots, named for
+ * FullCalendar 7's content hooks) — unlike cropper,
  * "declares no slots" becomes a positive slot-name assertion, and we keep an
  * explicit ROZ127 guard (no slot name may collide with a prop name).
  *
@@ -41,9 +42,9 @@ const EXPECT = {
     'eventsSet',
   ],
   slots: [
-    'event', 'dayCell', 'dayHeader', 'slotLabel', 'weekNumber',
-    'nowIndicatorContent', 'moreLink', 'allDayContent', 'slotLaneContent',
-    'noEventsContent',
+    'event', 'dayCellTop', 'dayHeader', 'slotHeader', 'inlineWeekNumber',
+    'weekNumberHeader', 'nowIndicatorHeader', 'nowIndicatorLine', 'moreLink',
+    'allDayHeader', 'noEventsContent',
   ],
   expose: [
     'getApi', 'changeView', 'addEvent', 'removeEvent', 'today', 'prev',
@@ -85,9 +86,10 @@ describe('FullCalendar.rozie surface gate', () => {
     expect(sorted(ir.emits)).toEqual(sorted(EXPECT.emits));
   });
 
-  it('slots surface matches (10 portal slots)', () => {
+  it('slots surface matches (11 portal slots, no slotLaneContent)', () => {
     const slotNames = ir.slots.map((s: { name: string }) => s.name);
     expect(sorted(slotNames)).toEqual(sorted(EXPECT.slots));
+    expect(slotNames).not.toContain('slotLaneContent');
   });
 
   it('expose surface matches (16 verbs)', () => {
@@ -197,6 +199,37 @@ describe('FullCalendar.rozie runs on FullCalendar 7 (single `fullcalendar` packa
     const code = compileFor(target);
     expect(code).toMatch(/import classicTheme from ['"]fullcalendar\/themes\/classic['"]/);
     expect(code).toContain("startsWith('theme-')");
+  });
+
+  // Each slot feeds its v7 content hook and is torn down by its v7 unmount hook.
+  // v7 ignores the v6 names (dayCellContent, slotLabelContent, …), so a slot
+  // wired to one renders nothing. dayCellTop has no unmount hook of its own:
+  // the cell's dayCellWillUnmount ends it.
+  const PAIRS: Array<[slot: string, content: string, unmount: string]> = [
+    ['event', 'eventContent', 'eventWillUnmount'],
+    ['dayCellTop', 'dayCellTopContent', 'dayCellWillUnmount'],
+    ['dayHeader', 'dayHeaderContent', 'dayHeaderWillUnmount'],
+    ['slotHeader', 'slotHeaderContent', 'slotHeaderWillUnmount'],
+    ['inlineWeekNumber', 'inlineWeekNumberContent', 'inlineWeekNumberWillUnmount'],
+    ['weekNumberHeader', 'weekNumberHeaderContent', 'weekNumberHeaderWillUnmount'],
+    ['nowIndicatorHeader', 'nowIndicatorHeaderContent', 'nowIndicatorHeaderWillUnmount'],
+    ['nowIndicatorLine', 'nowIndicatorLineContent', 'nowIndicatorLineWillUnmount'],
+    ['moreLink', 'moreLinkContent', 'moreLinkWillUnmount'],
+    ['allDayHeader', 'allDayHeaderContent', 'allDayHeaderWillUnmount'],
+    ['noEventsContent', 'noEventsContent', 'noEventsWillUnmount'],
+  ];
+  it.each(PAIRS)('slot %s feeds %s and is disposed by %s', (slot, content, unmount) => {
+    const esc = (s: string) => s.replace(/[$.]/g, '\\$&');
+    expect(source).toMatch(new RegExp(
+      `curated\\.${content} = \\(arg\\) => mountPortal\\('${slot}', \\(node\\) => ${esc('$portals')}\\.${slot}\\(node, \\{ arg \\}\\)\\)`,
+    ));
+    expect(source).toMatch(new RegExp(`curated\\.${unmount} = unmountHook\\('${slot}', '${unmount}'\\)`));
+  });
+
+  it('wires no v6-only content hook that v7 ignores', () => {
+    for (const v6 of ['dayCellContent', 'slotLabelContent', 'weekNumberContent', 'nowIndicatorContent', 'allDayContent', 'slotLaneContent']) {
+      expect(source).not.toMatch(new RegExp(`curated\\.${v6}\\b`));
+    }
   });
 });
 

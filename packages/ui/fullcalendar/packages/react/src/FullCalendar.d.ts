@@ -7,7 +7,7 @@ import type * as React from 'react';
 // `{ id, title, start, end, allDay }` event refs, the view TYPE string, `{ isLoading }`),
 // not FullCalendar's raw callback args. Engine types come from the
 // `fullcalendar` peer and are re-exported so consumers can name them.
-import type { Calendar, DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo } from 'fullcalendar';
+import type { Calendar, DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, WeekNumberHeaderInfo, NowIndicatorHeaderInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, NoEventsInfo } from 'fullcalendar';
 /** The normalized event ref every event payload carries; `allDay` mirrors FullCalendar's `EventApi.allDay` (`true` for an all-day event, `false` for a timed one). */
 export interface FullCalendarEventRef {
   id: string;
@@ -73,7 +73,7 @@ export interface FullCalendarLoading {
 export interface FullCalendarEventsSet {
   events: FullCalendarEventRef[];
 }
-export type { Calendar, DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo };
+export type { Calendar, DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, WeekNumberHeaderInfo, NowIndicatorHeaderInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, NoEventsInfo };
 
 export interface FullCalendarProps {
   /**
@@ -144,14 +144,15 @@ export interface FullCalendarProps {
   onLoading?: (payload: FullCalendarLoading) => void;
   onEventsSet?: (payload: FullCalendarEventsSet) => void;
   renderEvent?: (params: { arg: EventDisplayInfo }) => ReactNode;
-  renderDayCell?: (params: { arg: DayCellInfo }) => ReactNode;
+  renderDayCellTop?: (params: { arg: DayCellInfo }) => ReactNode;
   renderDayHeader?: (params: { arg: DayHeaderInfo }) => ReactNode;
-  renderSlotLabel?: (params: { arg: SlotHeaderInfo }) => ReactNode;
-  renderWeekNumber?: (params: { arg: InlineWeekNumberInfo }) => ReactNode;
-  renderNowIndicatorContent?: (params: { arg: NowIndicatorLineInfo }) => ReactNode;
+  renderSlotHeader?: (params: { arg: SlotHeaderInfo }) => ReactNode;
+  renderInlineWeekNumber?: (params: { arg: InlineWeekNumberInfo }) => ReactNode;
+  renderWeekNumberHeader?: (params: { arg: WeekNumberHeaderInfo }) => ReactNode;
+  renderNowIndicatorHeader?: (params: { arg: NowIndicatorHeaderInfo }) => ReactNode;
+  renderNowIndicatorLine?: (params: { arg: NowIndicatorLineInfo }) => ReactNode;
   renderMoreLink?: (params: { arg: MoreLinkInfo }) => ReactNode;
-  renderAllDayContent?: (params: { arg: AllDayHeaderInfo }) => ReactNode;
-  renderSlotLaneContent?: (params: { arg: SlotLaneInfo }) => ReactNode;
+  renderAllDayHeader?: (params: { arg: AllDayHeaderInfo }) => ReactNode;
   renderNoEventsContent?: (params: { arg: NoEventsInfo }) => ReactNode;
   slots?: Record<string, () => ReactNode>;
 }

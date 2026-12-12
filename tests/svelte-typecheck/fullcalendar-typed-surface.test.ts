@@ -2,9 +2,10 @@
  * SVELTE-FULLCALENDAR-TYPED-SURFACE — typed public surface phase 1 (Task 18).
  * svelte-checks compile(FullCalendar.rozie): `oneventclick` / `ondatesset` /
  * `onloading` payloads are typed, the `event` portal-slot snippet `arg` is
- * `EventContentArg`, handle verbs are typed, and the `<types>` names are
- * importable from the component module (the Svelte leaf's package entry).
- * `@fullcalendar/*` resolves to the REAL engine types here (path-mapped to the
+ * `EventDisplayInfo` and the v7-named `slotHeader` snippet's is `SlotHeaderInfo`,
+ * handle verbs are typed, and the `<types>` names are importable from the
+ * component module (the Svelte leaf's package entry).
+ * `fullcalendar` resolves to the REAL engine types here (path-mapped to the
  * fullcalendar Svelte leaf's node_modules) — the harness-wide
  * engine-modules.d.ts `any` stub is not in this temp project. Negatives are
  * pinned to the specific svelte-check message. (The harness tsconfig has
@@ -24,7 +25,7 @@ const ROOT = resolve(HERE, '../..');
 const LEAF = resolve(ROOT, 'packages/ui/fullcalendar/packages/svelte');
 const SRC = readFileSync(resolve(ROOT, 'packages/ui/fullcalendar/src/FullCalendar.rozie'), 'utf8');
 
-const IMPORTS = `import FullCalendar, { type EventContentArg, type FullCalendarEventPointer, type FullCalendarEventClick } from './FullCalendar.svelte';`;
+const IMPORTS = `import FullCalendar, { type EventDisplayInfo, type SlotHeaderInfo, type FullCalendarEventPointer, type FullCalendarEventClick } from './FullCalendar.svelte';`;
 
 const OK = `<script lang="ts">
   ${IMPORTS}
@@ -41,7 +42,8 @@ const OK = `<script lang="ts">
   ondatesset={(p) => { const v: string = p.view; void v; }}
   onloading={(p) => { const b: boolean = p.isLoading; void b; }}
 >
-  {#snippet event({ arg })}{(arg satisfies EventContentArg).event.title}{/snippet}
+  {#snippet event({ arg })}{(arg satisfies EventDisplayInfo).event.title}{/snippet}
+  {#snippet slotHeader({ arg })}{(arg satisfies SlotHeaderInfo).text}{/snippet}
 </FullCalendar>
 `;
 
@@ -57,9 +59,14 @@ const NEGATIVES: Array<{ name: string; markup: string; script?: string; match: R
     match: /Property 'clientX' does not exist on type 'MouseEvent \| KeyboardEvent'/,
   },
   {
-    name: 'event snippet arg is EventContentArg',
+    name: 'event snippet arg is EventDisplayInfo',
     markup: `<FullCalendar>{#snippet event({ arg })}{arg.nope}{/snippet}</FullCalendar>`,
-    match: /Property 'nope' does not exist on type 'EventContentArg'/,
+    match: /Property 'nope' does not exist on type 'EventDisplayInfo'/,
+  },
+  {
+    name: 'slotHeader snippet arg is SlotHeaderInfo',
+    markup: `<FullCalendar>{#snippet slotHeader({ arg })}{arg.nope}{/snippet}</FullCalendar>`,
+    match: /Property 'nope' does not exist on type 'SlotHeaderInfo'/,
   },
   {
     name: 'handle gotoDate() requires its date argument',
@@ -78,7 +85,12 @@ function svelteCheck(files: Record<string, string>): { threw: boolean; output: s
       join(tmpDir, 'tsconfig.json'),
       JSON.stringify({
         extends: './tsconfig.base.json',
-        compilerOptions: { paths: { '@fullcalendar/*': [join(LEAF, 'node_modules/@fullcalendar/*')] } },
+        compilerOptions: {
+          paths: {
+            fullcalendar: [join(LEAF, 'node_modules/fullcalendar')],
+            'fullcalendar/*': [join(LEAF, 'node_modules/fullcalendar/*')],
+          },
+        },
       }),
     );
     symlinkSync(join(HERE, 'node_modules'), join(tmpDir, 'node_modules'), 'dir');
@@ -111,7 +123,7 @@ describe('SVELTE-FULLCALENDAR-TYPED-SURFACE — typed payloads, portal-slot arg,
 
   for (const neg of NEGATIVES) {
     it(`negative fails for the right reason: ${neg.name}`, () => {
-      const consumer = `<script lang="ts">\n  ${IMPORTS}\n  void (null as EventContentArg | FullCalendarEventPointer | FullCalendarEventClick | null);\n  ${neg.script ?? ''}\n</script>\n\n${neg.markup}\n`;
+      const consumer = `<script lang="ts">\n  ${IMPORTS}\n  void (null as EventDisplayInfo | SlotHeaderInfo | FullCalendarEventPointer | FullCalendarEventClick | null);\n  ${neg.script ?? ''}\n</script>\n\n${neg.markup}\n`;
       const r = svelteCheck({ 'FullCalendar.svelte': svelte, 'Consumer.svelte': consumer });
       expect(r.threw).toBe(true);
       expect(r.output).toMatch(neg.match);

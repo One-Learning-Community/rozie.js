@@ -3,9 +3,10 @@
  * tsc-checks compile(FullCalendar.rozie) through the leaf's committed barrel
  * (`export * from './FullCalendar'`): every output is `OutputEmitterRef<P>` with
  * the authored payload, the `event` portal-slot template ctx `arg` is
- * `EventContentArg`, handle verbs are typed, and the `<types>` names are
- * importable from the package entry. `@fullcalendar/*` resolves to the REAL
- * engine types (path-mapped to the fullcalendar Angular leaf's node_modules).
+ * `EventDisplayInfo` and the v7-named `slotHeader` slot's is `SlotHeaderInfo`,
+ * handle verbs are typed, and the `<types>` names are importable from the
+ * package entry. `fullcalendar` resolves to the REAL engine types (path-mapped
+ * to the fullcalendar Angular leaf's node_modules).
  * Negatives are pinned to specific TS codes + messages.
  */
 import { describe, it, expect } from 'vitest';
@@ -22,10 +23,11 @@ const LEAF = resolve(ROOT, 'packages/ui/fullcalendar/packages/angular');
 const SRC = readFileSync(resolve(ROOT, 'packages/ui/fullcalendar/src/FullCalendar.rozie'), 'utf8');
 const BARREL = readFileSync(resolve(LEAF, 'src/index.ts'), 'utf8');
 
-const PRELUDE = `import { FullCalendar, type EventContentArg, type FullCalendarEventPointer, type FullCalendarEventClick, type FullCalendarDatesSet } from './index';
+const PRELUDE = `import { FullCalendar, type EventDisplayInfo, type SlotHeaderInfo, type FullCalendarEventPointer, type FullCalendarEventClick, type FullCalendarDatesSet } from './index';
 import type { TemplateRef, OutputEmitterRef } from '@angular/core';
 declare const c: FullCalendar;
 type EventCtx = NonNullable<FullCalendar['eventTpl']> extends TemplateRef<infer C> ? C : never;
+type SlotHeaderCtx = NonNullable<FullCalendar['slotHeaderTpl']> extends TemplateRef<infer C> ? C : never;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 `;
 
@@ -39,8 +41,12 @@ c.getApi()?.render();
 c.gotoDate('2026-01-01');
 c.changeView('dayGridMonth');
 declare const ctx: EventCtx;
-const a: EventContentArg = ctx.arg;
+const a: EventDisplayInfo = ctx.arg;
 const t: string = ctx.arg.event.title;
+declare const shCtx: SlotHeaderCtx;
+const sh: SlotHeaderInfo = shCtx.arg;
+const shText: string = shCtx.arg.text;
+void sh; void shText;
 const datesSetTyped: Equal<typeof c.datesSet, OutputEmitterRef<FullCalendarDatesSet>> = true;
 void a; void t; void datesSetTyped;
 `;
@@ -62,9 +68,14 @@ const NEGATIVES: Array<{ name: string; body: string; match: RegExp }> = [
     match: /TS18047: 'p\.jsEvent' is possibly 'null'/,
   },
   {
-    name: 'event slot ctx arg is EventContentArg',
+    name: 'event slot ctx arg is EventDisplayInfo',
     body: `declare const ctx: EventCtx;\nctx.arg.nope;`,
-    match: /TS2339: Property 'nope' does not exist on type 'EventContentArg'/,
+    match: /TS2339: Property 'nope' does not exist on type 'EventDisplayInfo'/,
+  },
+  {
+    name: 'slotHeader slot ctx arg is SlotHeaderInfo',
+    body: `declare const ctx: SlotHeaderCtx;\nctx.arg.nope;`,
+    match: /TS2339: Property 'nope' does not exist on type 'SlotHeaderInfo'/,
   },
   {
     name: 'handle gotoDate() requires its date argument',
@@ -78,12 +89,17 @@ function tsc(files: Record<string, string>): { threw: boolean; output: string } 
   try {
     for (const [name, code] of Object.entries(files)) writeFileSync(join(tmpDir, name), code, 'utf8');
     copyFileSync(join(HERE, 'tsconfig.json'), join(tmpDir, 'tsconfig.base.json'));
-    // Real `@fullcalendar/*` types, resolved from the fullcalendar Angular leaf.
+    // Real `fullcalendar` types, resolved from the fullcalendar Angular leaf.
     writeFileSync(
       join(tmpDir, 'tsconfig.json'),
       JSON.stringify({
         extends: './tsconfig.base.json',
-        compilerOptions: { paths: { '@fullcalendar/*': [join(LEAF, 'node_modules/@fullcalendar/*')] } },
+        compilerOptions: {
+          paths: {
+            fullcalendar: [join(LEAF, 'node_modules/fullcalendar')],
+            'fullcalendar/*': [join(LEAF, 'node_modules/fullcalendar/*')],
+          },
+        },
       }),
     );
     symlinkSync(join(HERE, 'node_modules'), join(tmpDir, 'node_modules'), 'dir');
