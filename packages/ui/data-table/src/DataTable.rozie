@@ -965,7 +965,7 @@ import { sliceEqual } from './helpers/sliceEqual'
 // presence. NO per-framework adapter (the codegen guard forbids @tanstack/<fw>-virtual).
 import {
   Virtualizer,
-  elementScroll,
+  elementScroll as virtualElementScroll,
   observeElementRect,
   observeElementOffset,
   measureElement as measureVirtualElement,
@@ -1003,6 +1003,22 @@ const measureElement = (element, entry, instance) => {
   }
   detailMeasuredKeys.delete(key)
   return own
+}
+
+// D-19: the row virtualizer's `scrollToFn` (the windowing partial takes it from the host, as it
+// does `measureElement`). virtual-core corrects the scroll position when a row above the
+// viewport changes size, as `scrollTo(its cached offset + the accumulated correction)`. For a
+// view held at the END that is wrong twice over: the cached offset is only refreshed by the next
+// scroll event, so a correction issued in the same frame as a scroll the table or the user just
+// made pulls the view back to where it was; and the target is clamped to a maximum the framework
+// has not committed yet. While the end is held, every correction means "stay at the end".
+// A programmatic scroll (scrollToIndex / scrollToOffset, `scrollState` set) and the column
+// virtualizer (horizontal) keep virtual-core's own scroll.
+const elementScroll = (offset, options, instance) => {
+  if (instance.options.horizontal || instance.scrollState) return virtualElementScroll(offset, options, instance)
+  noteScrollEnd()
+  if (!scrollEndHeld()) return virtualElementScroll(offset, options, instance)
+  holdScrollEnd()
 }
 
 // table-core instance — top-level `let` referenced from hooks → React hoists to
@@ -1054,6 +1070,13 @@ let remeasureDisposed = false
 let scrollEndPinned: boolean = false
 let scrollEndPinnedCount: number = -1
 let scrollEndPinnedTop: number = -1
+// scrollEndSeenMax: the scroll container's maximum offset the last time the table looked. A user
+// who scrolled to the end reached THAT maximum; by the time the table judges the scroll, rows
+// measured in between may already have made the content taller.
+let scrollEndSeenMax: number = -1
+// scrollEndHolding: the shared engine is re-feeding the estimate and correcting the anchor row
+// (it writes scrollTop itself); the end-pin is not re-judged on that write.
+let scrollEndHolding: boolean = false
 
 // ── Grid interaction-mode constants + DOM root (phase 49, REQ-2/6) ────────────────────
 // Fixed PageUp/PageDown row step (D-06). Phase 53 swaps this for the visible-window size
@@ -1373,7 +1396,7 @@ let refreshRowModel = null
 
 import { onSortingChangeCb, onExpandedChangeCb, onGroupingChangeCb, onGlobalFilterChangeCb, onColumnFiltersChangeCb, onPaginationChangeCb, onRowSelectionChangeCb, onColumnVisibilityChangeCb, onColumnSizingChangeCb, onColumnOrderChangeCb, onColumnPinningChangeCb, onColumnSizingInfoChangeCb } from './stateChangeCallbacks.rzts'
 
-import { windowSource, scheduleRemeasure, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement } from './virtualization.rzts'
+import { windowSource, noteScrollEnd, scrollEndHeld, holdScrollEnd, scheduleRemeasure, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement } from './virtualization.rzts'
 import { virtualItemKey, virtualizerOptions, windowedRows, padTop, padBottom, pmIndexInWindow, rowIsOutsideWindow, columnVirtualizerOptions, windowedColIndices, colPadLeft, colPadRight, colIsOutsideWindow, refineRowEstimate, teardownColRtlWatch, bumpWindowVer } from '@rozie-ui/headless-core/windowing.rzts'
 
 // afterRowRemeasure (Phase 87 87-07, D-15): a mutable-`let` indirection so

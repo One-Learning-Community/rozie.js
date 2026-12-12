@@ -168,6 +168,18 @@ async function scrollBothToMax(page: Page): Promise<void> {
   });
 }
 
+/** Mount (B) has rows and a spacer to scroll over. `gotoDemo` returns as soon as the scroll
+ *  container exists, which is before the demo's data has reached the table: a `scrollTop`
+ *  written then clamps to 0 and nothing scrolls (seen as "last rendered index 13"). This waits
+ *  for something to scroll, NOT for the first measurement — see the seed-window cases below. */
+async function waitBothScrollable(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => {
+    const find = (window as unknown as { __findWithinGridTableBoth: (s: string) => Element | null }).__findWithinGridTableBoth;
+    const el = find('.rdt-scroll') as HTMLElement | null;
+    return el ? el.scrollHeight - el.clientHeight : 0;
+  })).toBeGreaterThan(1000);
+}
+
 const ROW_COUNT = 200;
 const ESTIMATE_ROW_HEIGHT = 40;
 
@@ -323,6 +335,7 @@ for (const target of TARGETS) {
     page,
   }) => {
     await gotoDemo(page, target);
+    await waitBothScrollable(page);
     await scrollBothToMax(page);
     await page.waitForTimeout(500);
     const stats = await autoMeasureStats(page);
@@ -541,6 +554,7 @@ async function distanceFromBottom(page: Page): Promise<number> {
 for (const target of TARGETS) {
   runnerFor(target)(`data-table-auto-measure [${target}]: D-19 a user at the end stays at the end as rows measure`, async ({ page }) => {
     await gotoDemo(page, target);
+    await waitBothScrollable(page);
     await scrollBothToMax(page);
     await page.waitForTimeout(500);
     expect(await distanceFromBottom(page)).toBeLessThanOrEqual(1);
@@ -550,6 +564,7 @@ for (const target of TARGETS) {
 
   runnerFor(target)(`data-table-auto-measure [${target}]: D-19 control — scrolling up from the end is not pulled back down`, async ({ page }) => {
     await gotoDemo(page, target);
+    await waitBothScrollable(page);
     await scrollBothToMax(page);
     await page.waitForTimeout(500);
     await page.evaluate(() => {
@@ -558,5 +573,161 @@ for (const target of TARGETS) {
     });
     await page.waitForTimeout(800);
     expect(await distanceFromBottom(page)).toBeGreaterThan(200);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// D-19 seed window — a scroll to the end made BEFORE the first measurement has settled.
+//
+// The two D-19 cases above scroll a few round trips after the table appears, so whether the
+// scroll lands before or after the first measurement is decided by machine load. These cases
+// pin the moment: an init script scrolls `.rdt-scroll` to its maximum at a chosen point after
+// the first `tr[data-index]` of mount (B) is committed. From there the total has to GROW (the
+// 40px seed under-estimates the tall rows) and the table has to carry the view down with it.
+// Asserted on the outcome, polled: at the bottom, with the true last row rendered.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+// 'scrollable' = the first instant mount (B) has rows and a spacer to scroll over (checked on
+// every DOM mutation and every frame); '+N' = N animation frames later; 'measured' = inside the
+// ResizeObserver delivery that first measures mount (B)'s rows, right after the table's own
+// callback has run — the rows are measured, the taller spacer is not committed yet, so the
+// maximum the scroll reaches is already out of date.
+type EarlyScrollMoment = 'scrollable' | '+1' | '+2' | '+3' | '+4' | 'measured';
+const EARLY_SCROLL_MOMENTS: readonly EarlyScrollMoment[] = ['scrollable', '+1', '+2', '+3', '+4', 'measured'];
+
+async function installEarlyScroll(page: Page, moment: EarlyScrollMoment | 'never'): Promise<void> {
+  await page.addInitScript((when) => {
+    const w = window as unknown as { __earlyScroll: { fired: boolean; top: number; max: number; log: string[] } };
+    w.__earlyScroll = { fired: false, top: -1, max: -1, log: [] };
+    if (when === 'never') return;
+    const walkFind = (root: Document | Element | ShadowRoot, inner: string): Element | null => {
+      const direct = root.querySelector(inner);
+      if (direct) return direct;
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+        if (sr) {
+          const found = walkFind(sr, inner);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    let armed = false;
+    const fire = (): void => {
+      const anchor = walkFind(document, '[data-testid="grid-table-both"]');
+      const sc = anchor ? (walkFind(anchor, '.rdt-scroll') as HTMLElement | null) : null;
+      if (!sc || w.__earlyScroll.fired) return;
+      w.__earlyScroll.fired = true;
+      sc.scrollTop = sc.scrollHeight;
+      w.__earlyScroll.top = sc.scrollTop;
+      w.__earlyScroll.max = sc.scrollHeight - sc.clientHeight;
+    };
+    if (when === 'measured') {
+      const NativeRO = window.ResizeObserver;
+      window.ResizeObserver = class extends NativeRO {
+        constructor(cb: ResizeObserverCallback) {
+          super((entries, obs) => {
+            cb(entries, obs);
+            if (w.__earlyScroll.fired) return;
+            const anchor = walkFind(document, '[data-testid="grid-table-both"]');
+            const sc = anchor ? (walkFind(anchor, '.rdt-scroll') as HTMLElement | null) : null;
+            if (!sc || sc.scrollHeight - sc.clientHeight < 1000) return;
+            if (entries.some((e) => (e.target as Element).matches('tr[data-index]') && sc.contains(e.target))) fire();
+          });
+        }
+      };
+      return;
+    }
+    const check = (): void => {
+      if (armed) return;
+      const anchor = walkFind(document, '[data-testid="grid-table-both"]');
+      const row = anchor ? walkFind(anchor, 'tbody.rdt-tbody > tr[data-index]') : null;
+      const sc = anchor ? (walkFind(anchor, '.rdt-scroll') as HTMLElement | null) : null;
+      if (!row || !sc) return;
+      if (sc.scrollHeight - sc.clientHeight < 1000) return;
+      armed = true;
+      let frames = when === 'scrollable' ? 0 : parseInt(when.slice(1), 10);
+      const step = (): void => {
+        if (frames === 0) { fire(); return; }
+        frames--;
+        requestAnimationFrame(step);
+      };
+      step();
+    };
+    const tick = (): void => { check(); if (!armed) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    // MutationObserver does not cross shadow roots (Lit): observe each one as it is attached.
+    const mo = new MutationObserver(check);
+    const opts = { childList: true, subtree: true };
+    const attach = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init: ShadowRootInit): ShadowRoot {
+      const sr = attach.call(this, init);
+      mo.observe(sr, opts);
+      return sr;
+    };
+    mo.observe(document, opts);
+  }, moment);
+}
+
+/** Watch `.rdt-scroll` for `frames` animation frames; report the extremes seen. */
+async function watchBoth(page: Page, frames: number): Promise<{ minTop: number; maxTop: number; minDist: number; firstIndex: number }> {
+  return page.evaluate(async (n) => {
+    const find = (window as unknown as { __findWithinGridTableBoth: (s: string) => Element | null }).__findWithinGridTableBoth;
+    const sc = find('.rdt-scroll') as HTMLElement;
+    let minTop = Infinity;
+    let maxTop = -Infinity;
+    let minDist = Infinity;
+    for (let i = 0; i < n; i++) {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      minTop = Math.min(minTop, sc.scrollTop);
+      maxTop = Math.max(maxTop, sc.scrollTop);
+      minDist = Math.min(minDist, sc.scrollHeight - sc.scrollTop - sc.clientHeight);
+    }
+    const tbody = find('tbody[class*="rdt-tbody"]') as HTMLElement;
+    const idx = Array.from(tbody.querySelectorAll('tr[data-index]')).map((tr) => parseInt(tr.getAttribute('data-index') || '-1', 10));
+    return { minTop, maxTop, minDist, firstIndex: Math.min(...idx) };
+  }, frames);
+}
+
+for (const target of TARGETS) {
+  for (const moment of EARLY_SCROLL_MOMENTS) {
+    runnerFor(target)(`data-table-auto-measure [${target}]: D-19 seed window (${moment}) — a scroll to the end before the first measurement settles still ends at the end`, async ({ page }) => {
+      await installEarlyScroll(page, moment);
+      await gotoDemo(page, target);
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __earlyScroll: { fired: boolean } }).__earlyScroll.fired)).toBe(true);
+      // The scroll really moved the container (not the "nothing to scroll yet" case).
+      const early = await page.evaluate(() => (window as unknown as { __earlyScroll: { top: number; max: number } }).__earlyScroll);
+      expect(early.top, JSON.stringify(early)).toBeGreaterThan(1000);
+      await expect.poll(() => distanceFromBottom(page), { timeout: 5_000 }).toBeLessThanOrEqual(1);
+      await expect.poll(async () => (await autoMeasureStats(page))!.lastRenderedIndex, { timeout: 5_000 }).toBe(ROW_COUNT - 1);
+      // …and it stays there once everything has measured.
+      const settled = await watchBoth(page, 45);
+      expect(Math.round(settled.minDist)).toBeLessThanOrEqual(1);
+      expect(await distanceFromBottom(page)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  runnerFor(target)(`data-table-auto-measure [${target}]: D-19 seed window control — scrolling up after an early scroll to the end is not pulled back down`, async ({ page }) => {
+    await installEarlyScroll(page, 'scrollable');
+    await gotoDemo(page, target);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __earlyScroll: { fired: boolean } }).__earlyScroll.fired)).toBe(true);
+    // Scroll up straight away, while rows are still measuring, then again once settled.
+    for (let round = 0; round < 2; round++) {
+      const top = await page.evaluate(() => {
+        const sc = (window as unknown as { __findWithinGridTableBoth: (s: string) => Element | null }).__findWithinGridTableBoth('.rdt-scroll') as HTMLElement;
+        sc.scrollTop = sc.scrollTop - 300;
+        return sc.scrollTop;
+      });
+      const seen = await watchBoth(page, 45);
+      expect(seen.minDist, `round ${round} top=${top} ${JSON.stringify(seen)}`).toBeGreaterThan(200);
+    }
+  });
+
+  runnerFor(target)(`data-table-auto-measure [${target}]: D-19 control — a table nobody scrolled does not open at the bottom`, async ({ page }) => {
+    await installEarlyScroll(page, 'never');
+    await gotoDemo(page, target);
+    await expect.poll(async () => (await autoMeasureStats(page))?.renderedCount ?? 0).toBeGreaterThan(0);
+    const seen = await watchBoth(page, 60);
+    expect(seen.maxTop, JSON.stringify(seen)).toBe(0);
+    expect(seen.firstIndex).toBe(0);
   });
 }

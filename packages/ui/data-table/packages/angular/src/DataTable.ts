@@ -37,7 +37,7 @@ import { sliceEqual } from './helpers/sliceEqual';
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
 // guard so they never execute when off — the import token is the only static virtual-core
 // presence. NO per-framework adapter (the codegen guard forbids @tanstack/<fw>-virtual).
-import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, measureElement as measureVirtualElement } from '@tanstack/virtual-core';
+import { Virtualizer, elementScroll as virtualElementScroll, observeElementRect, observeElementOffset, measureElement as measureVirtualElement } from '@tanstack/virtual-core';
 import { createHoldController, viewStatesEqual, CLEAN_VIEW_STATE } from './helpers/heldView';
 
 // S-9 (0.10.x patch): the row virtualizer's `measureElement` (the windowing partial takes it from
@@ -2547,6 +2547,21 @@ export class DataTable {
     this.detailMeasuredKeys.delete(key);
     return own;
   };
+  // D-19: the row virtualizer's `scrollToFn` (the windowing partial takes it from the host, as it
+  // does `measureElement`). virtual-core corrects the scroll position when a row above the
+  // viewport changes size, as `scrollTo(its cached offset + the accumulated correction)`. For a
+  // view held at the END that is wrong twice over: the cached offset is only refreshed by the next
+  // scroll event, so a correction issued in the same frame as a scroll the table or the user just
+  // made pulls the view back to where it was; and the target is clamped to a maximum the framework
+  // has not committed yet. While the end is held, every correction means "stay at the end".
+  // A programmatic scroll (scrollToIndex / scrollToOffset, `scrollState` set) and the column
+  // virtualizer (horizontal) keep virtual-core's own scroll.
+  elementScroll = (offset: any, options: any, instance: any) => {
+    if (instance.options.horizontal || instance.scrollState) return virtualElementScroll(offset, options, instance);
+    this.noteScrollEnd();
+    if (!this.scrollEndHeld()) return virtualElementScroll(offset, options, instance);
+    this.holdScrollEnd();
+  };
   // table-core instance — top-level `let` referenced from hooks → React hoists to
   // useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
   // getRowModel-reading closures capture the LIVE instance, NOT an empty initial
@@ -2595,6 +2610,13 @@ export class DataTable {
   scrollEndPinned: boolean = false;
   scrollEndPinnedCount: number = -1;
   scrollEndPinnedTop: number = -1;
+  // scrollEndSeenMax: the scroll container's maximum offset the last time the table looked. A user
+  // who scrolled to the end reached THAT maximum; by the time the table judges the scroll, rows
+  // measured in between may already have made the content taller.
+  scrollEndSeenMax: number = -1;
+  // scrollEndHolding: the shared engine is re-feeding the estimate and correcting the anchor row
+  // (it writes scrollTop itself); the end-pin is not re-judged on that write.
+  scrollEndHolding: boolean = false;
   // ── Grid interaction-mode constants + DOM root (phase 49, REQ-2/6) ────────────────────
   // Fixed PageUp/PageDown row step (D-06). Phase 53 swaps this for the visible-window size
   // via the same focusActiveCell() scroll-into-view seam — kept a top-level const so that
@@ -4081,25 +4103,57 @@ export class DataTable {
   // Upper bound on the frames scheduleRemeasure() will wait for the framework to commit a recycled
   // window (N-05). Measured commit lag is 1 frame on React/Angular; 10 is generous headroom.
   REMEASURE_MAX_FRAMES = 10;
+  // ── D-19: a user who scrolled to the END stays at the end while rows measure ───────────────
+  // Rows that measure taller than their estimate, and the estimate itself converging upward, make
+  // the content grow under a view that sits at the bottom. The table remembers that the view was
+  // at the end (the pin) and carries it down as the growth commits.
+  //
+  // noteScrollEnd(): judge the pin — only when the scroll offset MOVED since the last look, and
+  // never on a write the table made itself (those record the offset they wrote). Called at every
+  // virtualizer change, at the start of every sweep, and before every scroll correction, so a move
+  // the user made is always judged before the table writes over it.
+  //   - At the end = at the container's current maximum, OR at the maximum it had the last time
+  //     the table looked (a scroll to the bottom reaches the maximum of THAT moment; rows measured
+  //     before the scroll is judged may already have made the content taller — measured: a scroll
+  //     made in the frame of the first measurement was judged 1,116px from the end and left
+  //     there), OR at the end of virtual-core's model (its total − viewport − offset).
+  //   - Only a container that actually scrolls can be at its end: a table shorter than its box is
+  //     at offset 0 = maximum 0, and must not jump to the bottom when its rows later grow.
+  //   - Once pinned, growth never clears the pin: it leaves the offset where it was. Only a move
+  //     UP that the table did not make does (the user scrolling away).
+  noteScrollEnd = () => {
+    if (!this.virtualizer || !this.gridScrollEl || this.remeasureDisposed) return;
+    if (this.scrollEndHolding) return;
+    const top = this.gridScrollEl.scrollTop;
+    const maxTop = this.gridScrollEl.scrollHeight - this.gridScrollEl.clientHeight;
+    if (!this.virtualizer.scrollState && top !== this.scrollEndPinnedTop) {
+      const count = this.windowSource().length;
+      const atEnd = maxTop > 1 && (maxTop - top <= 1 || this.scrollEndSeenMax > 1 && Math.abs(top - this.scrollEndSeenMax) <= 1 || this.virtualizer.getVirtualDistanceFromEnd() <= 1);
+      const movedUp = top < this.scrollEndPinnedTop - 1;
+      this.scrollEndPinned = atEnd || this.scrollEndPinned && !movedUp && count === this.scrollEndPinnedCount;
+      this.scrollEndPinnedTop = top;
+      this.scrollEndPinnedCount = count;
+    }
+    this.scrollEndSeenMax = maxTop;
+  };
+  // scrollEndHeld(): the view is pinned to the end and the row count is the one it was pinned at
+  // (appending rows must not auto-follow them).
+  scrollEndHeld = () => this.scrollEndPinned && !!this.gridScrollEl && !this.remeasureDisposed && this.windowSource().length === this.scrollEndPinnedCount;
+  // holdScrollEnd(): put a pinned view back at the container's maximum and record the offset as
+  // the table's own, so noteScrollEnd() does not read it as a move.
+  holdScrollEnd = () => {
+    if (!this.scrollEndHeld()) return;
+    const maxTop = this.gridScrollEl.scrollHeight - this.gridScrollEl.clientHeight;
+    if (maxTop - this.gridScrollEl.scrollTop > 1) this.gridScrollEl.scrollTop = maxTop;
+    this.scrollEndPinnedTop = this.gridScrollEl.scrollTop;
+    this.scrollEndSeenMax = maxTop;
+  };
   scheduleRemeasure = () => {
     // 87-13: never arm a new sweep after teardown — an onChange can still fire from a
     // virtualizer whose own ResizeObserver cleanup has run but whose queued tick was already
     // in flight.
     if (this.remeasureDisposed) return;
-    // D-19 (quick 260923-rrr): remember whether the view is at the END — but only when the scroll
-    // offset MOVED since the last record. A measurement-driven onChange (rows growing) arrives
-    // with the offset unchanged, and it is exactly that growth that moves the view off the end,
-    // so it must not clear the pin. (virtual-core's isScrolling cannot tell the two apart: it
-    // stays true for 150ms after the user's scroll, spanning the growth.)
-    if (this.virtualizer && this.gridScrollEl && !this.virtualizer.scrollState && this.gridScrollEl.scrollTop !== this.scrollEndPinnedTop) {
-      this.scrollEndPinnedTop = this.gridScrollEl.scrollTop;
-      // Judged on virtual-core's MODEL (total size − viewport − offset), not DOM geometry: its own
-      // above-viewport adjustments move scrollTop before the framework commits the matching
-      // spacer, so the DOM transiently reads "not at the end" for a view that is (measured on
-      // Angular: a 12px adjustment cleared a DOM-judged pin and left the view 12px short).
-      this.scrollEndPinned = this.virtualizer.getVirtualDistanceFromEnd() <= 1;
-      this.scrollEndPinnedCount = this.windowSource().length;
-    }
+    this.noteScrollEnd();
     if (this.remeasurePending) return;
     this.remeasurePending = true;
     let ranMicro = false;
@@ -4112,6 +4166,9 @@ export class DataTable {
     // scrolling-ended tick fired an onChange — the user saw the un-adjusted layout, then a 1–3 row
     // jump (measured). While the committed <tr> set does not yet cover the virtualizer's window,
     // re-run next frame, bounded so a window that can never be covered cannot spin forever.
+    //
+    // D-19: each pass also puts a view held at the end back at the maximum the framework has
+    // committed by then (remeasureWindow → holdScrollEnd).
     let rafAttempts = 0;
     const rafPass = () => {
       this.remeasureRaf = null;
@@ -4120,20 +4177,6 @@ export class DataTable {
       if (!covered && rafAttempts < this.REMEASURE_MAX_FRAMES && !this.remeasureDisposed && typeof requestAnimationFrame === 'function') {
         this.remeasureRaf = requestAnimationFrame(rafPass);
         return;
-      }
-      // D-19: keep a user who scrolled to the END at the end. When rows at/above the viewport
-      // measure taller than their estimate, virtual-core compensates with a scroll adjustment — but
-      // on React/Angular that adjustment is written BEFORE the framework commits the taller spacer,
-      // so the browser clamps it to the OLD maximum and it is lost (measured: the view ended
-      // 593–1025px above the bottom on React, 30px on Angular). This pass runs after the commit, so
-      // the real maximum is known. Not when the row count changed: appending rows must not
-      // auto-follow them.
-      if (this.scrollEndPinned && this.gridScrollEl && !this.remeasureDisposed && this.windowSource().length === this.scrollEndPinnedCount) {
-        const maxTop = this.gridScrollEl.scrollHeight - this.gridScrollEl.clientHeight;
-        if (maxTop - this.gridScrollEl.scrollTop > 1) {
-          this.gridScrollEl.scrollTop = maxTop;
-          this.scrollEndPinnedTop = this.gridScrollEl.scrollTop;
-        }
       }
       this.remeasurePending = false;
     };
@@ -4224,6 +4267,9 @@ export class DataTable {
     // regression); the next settled onChange re-measures the stable window. Manual-scroll
     // recycling (the CR-01 case) has scrollState === null, so it measures normally.
     if (this.virtualizer.scrollState) return true;
+    // D-19: judge a scroll the user made BEFORE measuring anything — the measuring below is what
+    // makes the content taller than the maximum they scrolled to.
+    this.noteScrollEnd();
     const trs = this.gridRoot.querySelectorAll('tbody.rdt-tbody > tr[data-index]');
     const rendered = new Set();
     for (const tr of trs as any) {
@@ -4256,7 +4302,12 @@ export class DataTable {
     // reference TDZ this indirection avoids, the same class remeasureColumnWindow()'s comment
     // documents for columnVirtualizerOptions()). Inert (no-op) until the host assigns it; the
     // off/pre-mount path never reaches this line since virtualizer is null there.
+    // D-19: the re-feed corrects the anchor row by writing scrollTop itself; for a view held at
+    // the end that write is not a move to judge, and the end is what it is put back to.
+    this.scrollEndHolding = true;
     if (this.afterRowRemeasure) this.afterRowRemeasure();
+    this.scrollEndHolding = false;
+    this.holdScrollEnd();
     return covered;
   };
   // D-04: this shell exports ONLY the impure, data-table-specific host pieces. The pure windowing
@@ -4590,7 +4641,7 @@ export class DataTable {
       isRtl: this.isColRtl(),
       observeElementRect,
       observeElementOffset,
-      scrollToFn: elementScroll,
+      scrollToFn: this.elementScroll,
       measureElement: this.measureElement,
       overscan: this.COL_OVERSCAN,
       onChange: () => {
@@ -4782,7 +4833,7 @@ export class DataTable {
     estimateSize: (i: any) => this.estimateRowSize(i),
     observeElementRect,
     observeElementOffset,
-    scrollToFn: elementScroll,
+    scrollToFn: this.elementScroll,
     measureElement: this.measureElement,
     overscan: 8,
     getItemKey: this.virtualItemKey,

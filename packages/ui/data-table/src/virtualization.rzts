@@ -204,25 +204,58 @@ const windowSource = () => {
 // window (N-05). Measured commit lag is 1 frame on React/Angular; 10 is generous headroom.
 const REMEASURE_MAX_FRAMES = 10
 
+// ── D-19: a user who scrolled to the END stays at the end while rows measure ───────────────
+// Rows that measure taller than their estimate, and the estimate itself converging upward, make
+// the content grow under a view that sits at the bottom. The table remembers that the view was
+// at the end (the pin) and carries it down as the growth commits.
+//
+// noteScrollEnd(): judge the pin — only when the scroll offset MOVED since the last look, and
+// never on a write the table made itself (those record the offset they wrote). Called at every
+// virtualizer change, at the start of every sweep, and before every scroll correction, so a move
+// the user made is always judged before the table writes over it.
+//   - At the end = at the container's current maximum, OR at the maximum it had the last time
+//     the table looked (a scroll to the bottom reaches the maximum of THAT moment; rows measured
+//     before the scroll is judged may already have made the content taller — measured: a scroll
+//     made in the frame of the first measurement was judged 1,116px from the end and left
+//     there), OR at the end of virtual-core's model (its total − viewport − offset).
+//   - Only a container that actually scrolls can be at its end: a table shorter than its box is
+//     at offset 0 = maximum 0, and must not jump to the bottom when its rows later grow.
+//   - Once pinned, growth never clears the pin: it leaves the offset where it was. Only a move
+//     UP that the table did not make does (the user scrolling away).
+const noteScrollEnd = () => {
+  if (!virtualizer || !gridScrollEl || remeasureDisposed) return
+  if (scrollEndHolding) return
+  const top = gridScrollEl.scrollTop
+  const maxTop = gridScrollEl.scrollHeight - gridScrollEl.clientHeight
+  if (!virtualizer.scrollState && top !== scrollEndPinnedTop) {
+    const count = windowSource().length
+    const atEnd = maxTop > 1 && (maxTop - top <= 1 || (scrollEndSeenMax > 1 && Math.abs(top - scrollEndSeenMax) <= 1) || virtualizer.getVirtualDistanceFromEnd() <= 1)
+    const movedUp = top < scrollEndPinnedTop - 1
+    scrollEndPinned = atEnd || (scrollEndPinned && !movedUp && count === scrollEndPinnedCount)
+    scrollEndPinnedTop = top
+    scrollEndPinnedCount = count
+  }
+  scrollEndSeenMax = maxTop
+}
+// scrollEndHeld(): the view is pinned to the end and the row count is the one it was pinned at
+// (appending rows must not auto-follow them).
+const scrollEndHeld = () => scrollEndPinned && !!gridScrollEl && !remeasureDisposed && windowSource().length === scrollEndPinnedCount
+// holdScrollEnd(): put a pinned view back at the container's maximum and record the offset as
+// the table's own, so noteScrollEnd() does not read it as a move.
+const holdScrollEnd = () => {
+  if (!scrollEndHeld()) return
+  const maxTop = gridScrollEl.scrollHeight - gridScrollEl.clientHeight
+  if (maxTop - gridScrollEl.scrollTop > 1) gridScrollEl.scrollTop = maxTop
+  scrollEndPinnedTop = gridScrollEl.scrollTop
+  scrollEndSeenMax = maxTop
+}
+
 const scheduleRemeasure = () => {
   // 87-13: never arm a new sweep after teardown — an onChange can still fire from a
   // virtualizer whose own ResizeObserver cleanup has run but whose queued tick was already
   // in flight.
   if (remeasureDisposed) return
-  // D-19 (quick 260923-rrr): remember whether the view is at the END — but only when the scroll
-  // offset MOVED since the last record. A measurement-driven onChange (rows growing) arrives
-  // with the offset unchanged, and it is exactly that growth that moves the view off the end,
-  // so it must not clear the pin. (virtual-core's isScrolling cannot tell the two apart: it
-  // stays true for 150ms after the user's scroll, spanning the growth.)
-  if (virtualizer && gridScrollEl && !virtualizer.scrollState && gridScrollEl.scrollTop !== scrollEndPinnedTop) {
-    scrollEndPinnedTop = gridScrollEl.scrollTop
-    // Judged on virtual-core's MODEL (total size − viewport − offset), not DOM geometry: its own
-    // above-viewport adjustments move scrollTop before the framework commits the matching
-    // spacer, so the DOM transiently reads "not at the end" for a view that is (measured on
-    // Angular: a 12px adjustment cleared a DOM-judged pin and left the view 12px short).
-    scrollEndPinned = virtualizer.getVirtualDistanceFromEnd() <= 1
-    scrollEndPinnedCount = windowSource().length
-  }
+  noteScrollEnd()
   if (remeasurePending) return
   remeasurePending = true
   let ranMicro = false
@@ -233,6 +266,9 @@ const scheduleRemeasure = () => {
   // scrolling-ended tick fired an onChange — the user saw the un-adjusted layout, then a 1–3 row
   // jump (measured). While the committed <tr> set does not yet cover the virtualizer's window,
   // re-run next frame, bounded so a window that can never be covered cannot spin forever.
+  //
+  // D-19: each pass also puts a view held at the end back at the maximum the framework has
+  // committed by then (remeasureWindow → holdScrollEnd).
   let rafAttempts = 0
   const rafPass = () => {
     remeasureRaf = null
@@ -241,20 +277,6 @@ const scheduleRemeasure = () => {
     if (!covered && rafAttempts < REMEASURE_MAX_FRAMES && !remeasureDisposed && typeof requestAnimationFrame === 'function') {
       remeasureRaf = requestAnimationFrame(rafPass)
       return
-    }
-    // D-19: keep a user who scrolled to the END at the end. When rows at/above the viewport
-    // measure taller than their estimate, virtual-core compensates with a scroll adjustment — but
-    // on React/Angular that adjustment is written BEFORE the framework commits the taller spacer,
-    // so the browser clamps it to the OLD maximum and it is lost (measured: the view ended
-    // 593–1025px above the bottom on React, 30px on Angular). This pass runs after the commit, so
-    // the real maximum is known. Not when the row count changed: appending rows must not
-    // auto-follow them.
-    if (scrollEndPinned && gridScrollEl && !remeasureDisposed && windowSource().length === scrollEndPinnedCount) {
-      const maxTop = gridScrollEl.scrollHeight - gridScrollEl.clientHeight
-      if (maxTop - gridScrollEl.scrollTop > 1) {
-        gridScrollEl.scrollTop = maxTop
-        scrollEndPinnedTop = gridScrollEl.scrollTop
-      }
     }
     remeasurePending = false
   }
@@ -345,6 +367,9 @@ const remeasureWindow = () => {
   // regression); the next settled onChange re-measures the stable window. Manual-scroll
   // recycling (the CR-01 case) has scrollState === null, so it measures normally.
   if (virtualizer.scrollState) return true
+  // D-19: judge a scroll the user made BEFORE measuring anything — the measuring below is what
+  // makes the content taller than the maximum they scrolled to.
+  noteScrollEnd()
   const trs = gridRoot.querySelectorAll('tbody.rdt-tbody > tr[data-index]')
   const rendered = new Set()
   for (const tr of trs) {
@@ -374,7 +399,12 @@ const remeasureWindow = () => {
   // reference TDZ this indirection avoids, the same class remeasureColumnWindow()'s comment
   // documents for columnVirtualizerOptions()). Inert (no-op) until the host assigns it; the
   // off/pre-mount path never reaches this line since virtualizer is null there.
+  // D-19: the re-feed corrects the anchor row by writing scrollTop itself; for a view held at
+  // the end that write is not a move to judge, and the end is what it is put back to.
+  scrollEndHolding = true
   if (afterRowRemeasure) afterRowRemeasure()
+  scrollEndHolding = false
+  holdScrollEnd()
   return covered
 }
 
@@ -505,4 +535,4 @@ const scrollToRow = (index: number, options?: { align?: 'start' | 'center' | 'en
 // needed here beyond that natural null.
 const getScrollElement = (): any => gridScrollEl
 
-export { renderOrderLeafColumns, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, windowSource, scheduleRemeasure, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement }
+export { renderOrderLeafColumns, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, windowSource, noteScrollEnd, scrollEndHeld, holdScrollEnd, scheduleRemeasure, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement }
