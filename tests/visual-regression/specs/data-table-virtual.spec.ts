@@ -981,3 +981,236 @@ for (const target of TARGETS) {
     expect(Math.abs((await detailScroll(page, null)).sh - withPanel)).toBeLessThanOrEqual(1);
   });
 }
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// Wheeling up through rows not measured yet: the row under the pointer moves by exactly the
+// wheel distance. Rows entering the window above the view are rendered at their real height
+// while virtual-core placed them at its estimate; both the browser's scroll anchoring and
+// virtual-core (once it measures them) correct the scroll position for the difference. On
+// React the rows were measured a frame after they were committed, so the two corrections
+// added up (measured per tick: 24–36px with fixed 34px rows estimated at 40, up to 54 with
+// variable heights, up to 42 with autoMeasure; the other five targets ≤ 0.4).
+// Per tick: the error the tick ends on, and the furthest the row strayed past where it should
+// go (or behind where it started) in any painted frame.
+// ════════════════════════════════════════════════════════════════════════════════════
+const WHEEL_TICK = 150;
+const WHEEL_CASES = [
+  { demo: 'DataTableVirtual', testid: 'virtual-table', label: 'fixed-height rows' },
+  { demo: 'DataTableVirtualVarHeight', testid: 'varheight-table', label: 'variable-height rows' },
+  { demo: 'DataTableColumnVirtual', testid: 'grid-table-both', label: 'autoMeasure' },
+] as const;
+
+async function installWheelProbe(page: Page, testid: string): Promise<void> {
+  await page.evaluate((tid) => {
+    const deep = (sel: string, root: Document | ShadowRoot | Element): Element | null => {
+      const direct = root.querySelector(sel);
+      if (direct) return direct;
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+        if (sr) { const inner = deep(sel, sr); if (inner) return inner; }
+      }
+      return null;
+    };
+    const sc = (): HTMLElement => deep('.rdt-scroll', deep(`[data-testid="${tid}"]`, document)!) as HTMLElement;
+    // One frame painted: a task queued from the frame's animation callbacks.
+    const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    const rows = (): HTMLElement[] => Array.from(sc().querySelectorAll('tbody.rdt-tbody > tr[data-index]')) as HTMLElement[];
+    const viewTop = (): number => {
+      const el = sc();
+      const head = el.querySelector('thead');
+      return head ? head.getBoundingClientRect().bottom : el.getBoundingClientRect().top;
+    };
+    (window as unknown as { __wheel: unknown }).__wheel = {
+      sc, frame,
+      // The row in the middle of the view: it stays rendered through one tick.
+      arm(): void {
+        const vt = viewTop();
+        const vb = sc().getBoundingClientRect().bottom;
+        const inView = rows().filter((tr) => { const r = tr.getBoundingClientRect(); return r.top >= vt && r.bottom <= vb; });
+        const tracked = inView[Math.floor(inView.length / 2)] ?? null;
+        const before = tracked ? tracked.getBoundingClientRect().top : NaN;
+        const w = (window as unknown as { __wheel: { result: Promise<unknown> } }).__wheel;
+        w.result = (async () => {
+          const seen: number[] = [];
+          for (let i = 0; i < 26; i++) {
+            await frame();
+            seen.push(tracked && tracked.isConnected ? tracked.getBoundingClientRect().top : NaN);
+          }
+          return { index: tracked ? tracked.getAttribute('data-index') : null, before, seen };
+        })();
+      },
+    };
+  }, testid);
+}
+
+for (const target of TARGETS) {
+  for (const c of WHEEL_CASES) {
+    runnerFor(target)(`data-table-virtual [${target}]: wheeling up through unmeasured rows moves the row under the pointer by the wheel distance (${c.label})`, async ({ page }) => {
+      await page.goto(`/?example=${c.demo}&target=${target}`);
+      await expect(page.locator(`[data-testid="${c.testid}"] .rdt-scroll`)).toBeVisible({ timeout: 15_000 });
+      await installWheelProbe(page, c.testid);
+      await expect.poll(() => page.evaluate(() => {
+        const sc = (window as unknown as { __wheel: { sc: () => HTMLElement } }).__wheel.sc();
+        return sc.scrollHeight - sc.clientHeight;
+      })).toBeGreaterThan(3000);
+      // Jump well down (rows above it are never measured), let it settle, put the pointer on it.
+      const box = await page.evaluate(async () => {
+        const w = (window as unknown as { __wheel: { sc: () => HTMLElement; frame: () => Promise<void> } }).__wheel;
+        const sc = w.sc();
+        for (let i = 0; i < 30; i++) await w.frame();
+        sc.scrollTop = Math.min(6000, Math.round((sc.scrollHeight - sc.clientHeight) * 0.6));
+        for (let i = 0; i < 40; i++) await w.frame();
+        sc.scrollIntoView({ block: 'center' });
+        await w.frame();
+        const r = sc.getBoundingClientRect();
+        return { x: r.left + Math.min(r.width, 600) / 2, y: r.top + r.height / 2, top: sc.scrollTop };
+      });
+      expect(box.top).toBeGreaterThan(2000);
+      await page.mouse.move(box.x, box.y);
+      const ticks: Array<{ index: string | null; end: number; strayed: number }> = [];
+      for (let i = 0; i < 12; i++) {
+        await page.evaluate(() => (window as unknown as { __wheel: { arm: () => void } }).__wheel.arm());
+        await page.mouse.wheel(0, -WHEEL_TICK);
+        const r = await page.evaluate(() => (window as unknown as { __wheel: { result: Promise<{ index: string | null; before: number; seen: number[] }> } }).__wheel.result);
+        const want = r.before + WHEEL_TICK;
+        const end = r.seen[r.seen.length - 1] - want;
+        // Past where it should go, or back behind where it started (the frames before the wheel
+        // event arrives sit at the start).
+        const strayed = Math.max(0, Math.max(...r.seen) - want, r.before - Math.min(...r.seen));
+        ticks.push({ index: r.index, end: Math.round(end * 10) / 10, strayed: Math.round(strayed * 10) / 10 });
+      }
+      const detail = JSON.stringify(ticks);
+      // The tracked row stayed rendered and on screen through every tick…
+      for (const t of ticks) expect(Number.isNaN(t.end), detail).toBe(false);
+      // …and moved by the wheel distance: where each tick ends, and in every painted frame
+      // (anchoring alone, before the measurement lands, would show the error for a frame).
+      expect(Math.max(...ticks.map((t) => Math.abs(t.end))), detail).toBeLessThanOrEqual(2);
+      expect(Math.max(...ticks.map((t) => t.strayed)), detail).toBeLessThanOrEqual(2);
+    });
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// The row-commit observer (see the wheel test above) runs a waiting sweep at most once per
+// frame. A storm of row inserts inside one task — no frame can pass inside it — must not run
+// a whole re-measuring sweep per insert batch: a window that kept changing would hold the main
+// thread. The sweep is counted by its row query (`tbody.rdt-tbody > tr[data-index]`, made once
+// per sweep). The storm runs from a scroll listener added after the table's own, so the sweep
+// for that scroll is waiting (its microtask pass has already run) and its frame pass has not.
+// ════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-virtual [${target}]: a storm of row inserts runs the waiting sweep at most once before the next frame`, async ({ page }) => {
+    await page.goto(`/?example=DataTableVirtual&target=${target}`);
+    await expect(page.locator('[data-testid="virtual-table"] .rdt-scroll')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid="virtual-table"] tbody tr[data-index]').first()).toBeVisible({ timeout: 15_000 });
+    const out = await page.evaluate(async () => {
+      const deep = (sel: string, root: Document | ShadowRoot | Element): Element | null => {
+        const direct = root.querySelector(sel);
+        if (direct) return direct;
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) { const inner = deep(sel, sr); if (inner) return inner; }
+        }
+        return null;
+      };
+      const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      const sc = deep('.rdt-scroll', deep('[data-testid="virtual-table"]', document)!) as HTMLElement;
+      for (let i = 0; i < 10; i++) await frame();
+      const SWEEP_QUERY = 'tbody.rdt-tbody > tr[data-index]';
+      let sweeps = 0;
+      let counting = false;
+      const qsa = Element.prototype.querySelectorAll;
+      Element.prototype.querySelectorAll = function (this: Element, sel: string) {
+        if (counting && sel === SWEEP_QUERY) sweeps++;
+        return qsa.call(this, sel);
+      } as typeof Element.prototype.querySelectorAll;
+      const STORM = 20;
+      const result = new Promise<{ sweeps: number; inserted: number }>((resolve) => {
+        const onScroll = async (): Promise<void> => {
+          sc.removeEventListener('scroll', onScroll);
+          const tbody = sc.querySelector('tbody.rdt-tbody') as HTMLElement;
+          const real = Array.from(qsa.call(tbody, ':scope > tr[data-index]')) as HTMLElement[];
+          const model = real[real.length - 1];
+          const clones: HTMLElement[] = [];
+          counting = true;
+          for (let k = 0; k < STORM; k++) {
+            const c = model.cloneNode(true) as HTMLElement;
+            tbody.appendChild(c);
+            clones.push(c);
+            // The observer's callback for this insert runs before this continuation.
+            await new Promise<void>((r) => queueMicrotask(r));
+          }
+          counting = false;
+          for (const c of clones) c.remove();
+          resolve({ sweeps, inserted: clones.length });
+        };
+        sc.addEventListener('scroll', onScroll);
+      });
+      // A jump: the window changes, so the table schedules a sweep for it.
+      sc.scrollTop = 2400;
+      const r = await result;
+      Element.prototype.querySelectorAll = qsa;
+      for (let i = 0; i < 10; i++) await frame();
+      return { ...r, rowsAfter: (qsa.call(sc, 'tbody.rdt-tbody > tr[data-index]') as NodeListOf<Element>).length };
+    });
+    const detail = JSON.stringify(out);
+    expect(out.inserted, detail).toBe(20);
+    expect(out.sweeps, detail).toBeLessThanOrEqual(1);
+    // The table still renders its window afterwards.
+    expect(out.rowsAfter, detail).toBeGreaterThan(0);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// A #detail panel opened on a row above the view (its row scrolled just out of sight) leaves
+// the rows in view where they are: the panel grows the content above the view, and the view
+// follows it. The table re-focuses the expander after the toggle; a plain focus() scrolled it
+// back into view (measured: the rows in view moved down 265–275px on Solid and Lit; on Vue,
+// Svelte and Angular a later scroll correction happened to undo it). Driven by a DOM click,
+// which, unlike a pointer click, does not scroll the expander into view first.
+// ════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-virtual [${target}]: a #detail panel opened on a row above the view does not move the rows in view`, async ({ page }) => {
+    await page.goto(`/?example=DataTableVirtualExpand&target=${target}`);
+    const table = page.getByTestId('rozie-mount').getByTestId('detail-table');
+    await expect(table.locator('tbody tr[data-index="0"]')).toBeVisible({ timeout: 20_000 });
+    const out = await page.evaluate(async () => {
+      const deep = (sel: string, root: Document | ShadowRoot | Element): Element | null => {
+        const direct = root.querySelector(sel);
+        if (direct) return direct;
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) { const inner = deep(sel, sr); if (inner) return inner; }
+        }
+        return null;
+      };
+      const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      const sc = deep('.rdt-scroll', deep('[data-testid="detail-table"]', document)!) as HTMLElement;
+      sc.scrollTop = 3000;
+      for (let i = 0; i < 40; i++) await frame();
+      // The top of the area rows show in: below the header when it is sticky.
+      const box = sc.getBoundingClientRect();
+      const head = Math.max(box.top, Math.min(sc.querySelector('thead')!.getBoundingClientRect().bottom, box.top + 200));
+      const rows = Array.from(sc.querySelectorAll('tbody.rdt-tbody > tr[data-index]')) as HTMLElement[];
+      const above = rows.filter((tr) => tr.getBoundingClientRect().bottom <= head);
+      const victim = above[above.length - 1];
+      const tracked = rows.find((tr) => tr.getBoundingClientRect().top >= head);
+      if (!victim || !tracked) return { error: 'no row above / in view', top: sc.scrollTop };
+      const before = tracked.getBoundingClientRect().top;
+      (victim.querySelector('[data-expander]') as HTMLElement).click();
+      // A layout read in the same task, as any page script may make.
+      const sync = Math.round((tracked.getBoundingClientRect().top - before) * 10) / 10;
+      const moved: number[] = [sync];
+      for (let i = 0; i < 30; i++) {
+        await frame();
+        moved.push(tracked.isConnected ? Math.round((tracked.getBoundingClientRect().top - before) * 10) / 10 : NaN);
+      }
+      return { victim: victim.getAttribute('data-index'), tracked: tracked.getAttribute('data-index'), panels: sc.querySelectorAll('.rdt-detail-row').length, moved };
+    });
+    const detail = JSON.stringify(out);
+    expect('error' in out, detail).toBe(false);
+    const r = out as { panels: number; moved: number[] };
+    expect(r.panels, detail).toBe(1);
+    for (const m of r.moved) expect(Math.abs(m), detail).toBeLessThanOrEqual(1);
+  });
+}

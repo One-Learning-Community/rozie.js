@@ -270,6 +270,10 @@ describe('ROZ025 — <types> name collides with a framework / runtime import (P1
     // 'react-dom/client'; the createPortal host, quick 261205-m0z, no longer does.)
     ['createPortal', /React's `createPortal` import from 'react-dom'/],
     ['DefineComponent', /Vue's `DefineComponent` import/],
+    // The two property helpers added for `<option :selected>` (Svelte) and
+    // `<input :indeterminate>` (React).
+    ['rozieSelected', /Svelte's `rozieSelected` import from '@rozie\/runtime-svelte'/],
+    ['rozieIndeterminate', /React's `rozieIndeterminate` import from '@rozie\/runtime-react'/],
   ];
   for (const [name, why] of cases) {
     it(`\`export type ${name}\` is a located ROZ025 on every target`, () => {

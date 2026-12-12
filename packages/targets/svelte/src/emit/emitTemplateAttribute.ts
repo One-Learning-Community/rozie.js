@@ -28,6 +28,7 @@ import type { AttributeBinding, IRComponent, ListenerSpreadIR } from '@rozie/cor
 import { svelteCallbackPropName } from '../rewrite/rewriteScript.js';
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
 import type { SVELTE_RUNTIME_IMPORTS } from '../../../../core/src/codegen/targetModuleImports.js';
+import { decodeAttributeValue } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 /** `@rozie/runtime-svelte` names the template walk may import (catalog: core targetModuleImports.ts). */
 type SvelteRuntimeImport = (typeof SVELTE_RUNTIME_IMPORTS)[number];
 
@@ -255,9 +256,21 @@ function resolveDeclaredProp(
   return null;
 }
 
-/** Minimal HTML attribute-value escape. */
+/**
+ * Static attribute-value escape. Svelte reads `{` in an attribute value as an expression tag, so
+ * braces are written as character references too (fix round 1, F10); Svelte decodes them.
+ *
+ * The value is decoded first with HTML attribute rules and every `&` it then holds is written as
+ * `&amp;` (fix round 3, R7): Svelte's own decoder departs from HTML for `&#0;` (kept as written),
+ * a surrogate or out-of-range code point (U+0000 instead of U+FFFD) and `&#10;` (a space). A line
+ * break is written as itself, which Svelte keeps.
+ */
 function escapeAttrValue(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return decodeAttributeValue(s)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/\{/g, '&#123;')
+    .replace(/\}/g, '&#125;');
 }
 
 /**
@@ -578,8 +591,10 @@ function renderInterpolatedTemplateLiteral(
   let out = '';
   for (const seg of segments) {
     if (seg.kind === 'static') {
-      // Escape backslash, backtick, and `${` sequences in static text.
-      out += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+      // Escape backslash, backtick, and `${` sequences in static text. Character references are
+      // decoded first: the literal is a JS string, which nothing decodes (fix round 2, G3), with
+      // attribute rules, so `&region=eu` stays as written (fix round 3, R1).
+      out += decodeAttributeValue(seg.text).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
     } else {
       // Phase 26 (D-06/SPEC-4) — wrap a non-primitive interpolated segment.
       const segCode = rewriteTemplateExpression(seg.expression, ir);

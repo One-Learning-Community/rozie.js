@@ -72,6 +72,46 @@ const BOOLEAN_ATTRS = new Set([
 
 const FORM_INPUT_TAGS = new Set(['input', 'textarea', 'select']);
 
+/**
+ * A binding on a NATIVE element that must set the DOM property, not the attribute, because the
+ * element stops following the attribute once the user has interacted (or has no attribute at
+ * all). Vue sets these as properties:
+ *   - `value` / `checked` on input / textarea / select (a clicked checkbox ignores `checked`);
+ *   - `selected` on option (the attribute is only the default selection);
+ *   - `indeterminate` on input (no such attribute exists);
+ *   - `muted` on video / audio (the attribute is only the initial state).
+ * Called only for native (`html`) tags; components and custom elements keep their own rules.
+ */
+/**
+ * Static template text — text or an attribute value — as it must be written inside the `html`
+ * tagged template literal: a backslash would start an escape, a backtick would end the literal
+ * and `${` would open an expression, so those three are escaped and the literal cooks back to
+ * the text (data-table 0.11.0 wave; attribute values in fix round 1, F10: `pattern="\d{3}"`
+ * rendered `d{3}` and a backtick in `title` broke the module).
+ */
+export function litTemplateText(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+}
+
+/**
+ * A static attribute value (or the static part of an interpolated one) inside the template's
+ * double-quoted attribute: the template-literal escapes, plus `"` written as `&quot;` — a `"`
+ * from a single-quoted source value ended the attribute (fix round 2, G2). Character references
+ * stay as written; the browser's HTML parser decodes them, as it does for a bare `&`.
+ */
+export function litAttrText(text: string): string {
+  return litTemplateText(text).replace(/"/g, '&quot;');
+}
+
+export function bindsNativeProperty(name: string, tagName: string): boolean {
+  if ((name === 'value' || name === 'checked') && FORM_INPUT_TAGS.has(tagName)) return true;
+  if (name === 'selected') return tagName === 'option';
+  if (name === 'indeterminate') return tagName === 'input';
+  // Fix round 1 (F11): `muted` on a media element — the attribute is only the initial state.
+  if (name === 'muted') return tagName === 'video' || tagName === 'audio';
+  return false;
+}
+
 export function emitTemplateAttribute(
   attr: AttributeBinding,
   ir: IRComponent,
@@ -79,7 +119,7 @@ export function emitTemplateAttribute(
   state?: EmitTemplateAttributeState,
 ): string {
   if (attr.kind === 'static') {
-    return `${attr.name}="${attr.value}"`;
+    return `${attr.name}="${litAttrText(attr.value)}"`;
   }
   // Phase 14 R2 / D-07 / D-02 / Plan 14-05 — the bare-spread `r-bind="<expr>"`
   // form (and the synthesized `$attrs` auto-fallthrough spread). Lit has no
@@ -136,7 +176,7 @@ export function emitTemplateAttribute(
     const expr = rewriteTemplateExpression(attr.expression, ir);
     // Form-input value/checked bind the property, before the boolean-attribute rule (see
     // emitTemplate.ts: a clicked checkbox stops following the `checked` attribute).
-    if ((attr.name === 'value' || attr.name === 'checked') && FORM_INPUT_TAGS.has(tagName)) {
+    if (bindsNativeProperty(attr.name, tagName)) {
       return `.${attr.name}=\${${expr}}`;
     }
     if (BOOLEAN_ATTRS.has(attr.name)) {
@@ -152,7 +192,7 @@ export function emitTemplateAttribute(
   }
   if (attr.kind === 'interpolated') {
     const parts = attr.segments.map((seg) => {
-      if (seg.kind === 'static') return seg.text;
+      if (seg.kind === 'static') return litAttrText(seg.text);
       const code = rewriteTemplateExpression(seg.expression, ir);
       // Phase 26 (D-06/SPEC-4) — wrap a non-primitive interpolated segment.
       if (seg.wrapForDisplay) {

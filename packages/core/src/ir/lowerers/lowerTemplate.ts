@@ -1775,6 +1775,7 @@ function lowerNodeList(
         ...(node.preserveWhitespace ? { preserveWhitespace: true as const } : {}),
         ...(node.preLeadingNewline ? { preLeadingNewline: true as const } : {}),
         ...(node.formatting ? { formatting: true as const } : {}),
+        ...(node.rawText ? { rawText: true as const } : {}),
       };
       out.push(t1);
       continue;

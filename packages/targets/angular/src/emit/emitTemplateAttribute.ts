@@ -32,6 +32,7 @@ import type { AttributeBinding, IRComponent, ListenerSpreadIR } from '@rozie/cor
 // KNOWN sigil-derived categories (props/data/refs/computed); it does NOT know
 // about arbitrary user-declared script functions, which is exactly what
 // `classMembers` + `rewriteListenerExpression`'s Identifier visitor solves.
+import { decodeAttributeValue } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import { rewriteListenerExpression } from '../rewrite/rewriteListenerExpression.js';
 import {
   hoistTemplateDoubleReadAccessor,
@@ -164,11 +165,37 @@ function kebabToCamel(name: string): string {
   return name.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
 }
 
-/** Minimal HTML attribute-value escape (single-quoted Angular attribute syntax). */
-// A line break in a static attribute value is written as `&#10;`: kept as a real line break, the
-// template's re-indent added spaces after it, inside the value.
-function escapeAttrValue(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\r?\n/g, '&#10;');
+/**
+ * A decoded static value as a double-quoted Angular template attribute value: `&`, `"` and a line
+ * break written as character references. The source value is decoded first (HTML attribute rules,
+ * core `decodeAttributeValue`), because Angular's decoder is not HTML's: it rejects a bare `&`
+ * before a name and `;` (`AT&T; Verizon`), an unknown name (`&foo;`), `&Amp;` and a numeric
+ * reference with no `;` (`&#65`), and reads `&#0;` as U+0000 (fix round 3, R2). A line break as
+ * `&#10;` stays out of reach of the template's re-indent.
+ */
+function escapeAttrValue(decoded: string): string {
+  return decoded.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\r?\n/g, '&#10;');
+}
+
+/**
+ * A string as an Angular expression string literal that no HTML or Angular syntax can reach:
+ * every character but letters, digits, space and plain punctuation is written as a `\uXXXX`
+ * escape (Angular's lexer reads them), so the literal holds no `{`, `&`, quote or backslash.
+ */
+export function angularStringLiteral(s: string): string {
+  return `'${s.replace(/[^A-Za-z0-9 _.,:;!?()-]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)}'`;
+}
+
+/**
+ * One static attribute value, decoded. Angular interpolates a `{{ }}` it finds in an attribute
+ * value after decoding, so a value that decodes to one (`title="&#123;&#123; x &#125;&#125;"`)
+ * would become a live binding; only then is it written as a binding to a string literal, which
+ * Angular cannot interpolate (fix round 3, R3). `bindName` is the binding target to use then.
+ */
+function staticAttr(name: string, bindName: string, value: string): string {
+  const decoded = decodeAttributeValue(value);
+  if (decoded.includes('{{')) return `[${bindName}]="${angularStringLiteral(decoded)}"`;
+  return `${name}="${escapeAttrValue(decoded)}"`;
 }
 
 /**
@@ -289,7 +316,15 @@ function renderInterpolatedTemplateLiteral(
   let out = '';
   for (const seg of segments) {
     if (seg.kind === 'static') {
-      out += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '&#10;'); // B11: line break as an escape, out of reach of the re-indent
+      // The static part is HTML: decode it (attribute rules), escape it for the JS template
+      // literal (backslash, backtick, `${`), then escape `&` and `"` for the double-quoted
+      // attribute, which Angular decodes before it reads the expression; a line break last, as
+      // `&#10;`, out of reach of the re-indent (B11). In any other order a reference became JS
+      // syntax: `&#96;` ended the literal, `&#36;{x}` evaluated `x`, `&#92;` escaped the next
+      // character (fix round 3, R5).
+      out += escapeAttrValue(
+        decodeAttributeValue(seg.text).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${'),
+      );
     } else {
       const code = rewriteTemplateExpression(seg.expression, ctx.ir, {
         collisionRenames: ctx.collisionRenames,
@@ -1494,7 +1529,11 @@ export function emitSingleAttr(
         return `#${attr.value}`;
       }
     }
-    return `${resolveStaticComponentAttrName(attr.name, ctx)}="${escapeAttrValue(attr.value)}"`;
+    const name = resolveStaticComponentAttrName(attr.name, ctx);
+    // A `{{` in the decoded value is bound (R3): a declared input of the callee as itself, any
+    // other name as the attribute it is.
+    const asInput = isComponentTag(ctx) && (ctx.producerProps?.includes(name) ?? false);
+    return staticAttr(name, asInput ? name : `attr.${attr.name}`, attr.value);
   }
 
   if (attr.kind === 'binding') {
@@ -1865,7 +1904,7 @@ export function emitAttributes(
         }
       }
       if (staticParts.length > 0) {
-        out.push(`class="${escapeAttrValue(staticParts.join(' '))}"`);
+        out.push(staticAttr('class', 'class', staticParts.join(' ')));
       }
       if (dynamicParts.length > 0) {
         // Multiple dynamic class bindings — merge into Angular's [ngClass].
@@ -1929,7 +1968,7 @@ export function emitAttributes(
         }
       }
       if (staticParts.length > 0) {
-        out.push(`style="${escapeAttrValue(staticParts.join(';'))}"`);
+        out.push(staticAttr('style', 'style', staticParts.join(';')));
       }
       if (dynamicParts.length > 0) {
         // Emit the merged [ngStyle] expression verbatim — same rationale as the

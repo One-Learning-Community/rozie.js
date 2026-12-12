@@ -544,6 +544,12 @@ export interface SlotFillerDecl {
   name: string;
   /** Scoped destructure params from `<template #name="{ a, b }">`; empty when no scope-arg. */
   params: ParamDecl[];
+  /**
+   * Whole-scope binding from `<template #name="scope">` (a bare identifier, no destructure):
+   * the identifier is bound to the slot's whole params object. `params` is empty then.
+   * Absent otherwise.
+   */
+  scopeAs?: string;
   /** Threaded from producer SlotDecl.paramTypes via IR cache; undefined when unresolved. */
   paramTypes?: TSType[];
   /**
@@ -1545,6 +1551,12 @@ export interface TemplateStaticTextIR {
    * additive.
    */
   preLeadingNewline?: true;
+  /**
+   * Text inside a `<style>` / `<script>` written in the template: HTML raw text, kept verbatim.
+   * Emitters print it as written (a JS string literal on JSX targets), with none of their
+   * static-text escaping. Optional and additive.
+   */
+  rawText?: true;
   /**
    * A whitespace-only node that renders NOTHING (Vue's condense rules, decided once in core: the
    * first/last child of an element or of the template root, or a line break between two

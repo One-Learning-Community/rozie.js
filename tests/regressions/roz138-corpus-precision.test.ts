@@ -141,9 +141,13 @@ describe('ROZ138 corpus precision (quick task 260829-8w1)', () => {
         // in onGridKeyDown; same 3 statements.
         // data-table 0.10 final fix wave: +5 (936/939/940 → 941/944/945) from the OD-2 cell-press
         // stamp in onGridMouseDown; same 3 statements.
-        'packages/ui/data-table/src/gridKeydownHandlers.rzts:941',
-        'packages/ui/data-table/src/gridKeydownHandlers.rzts:944',
-        'packages/ui/data-table/src/gridKeydownHandlers.rzts:945',
+        // data-table 0.11.0: +6 (941/944/945 → 947/950/951) from the custom-editor typedText
+        // branch in onGridKeyDown; same 3 statements, verified line-for-line.
+        // data-table 0.11.0 fix round 1: +2 (947/950/951 → 949/952/953) from the F7 type-ahead
+        // follow in followOpenEditors; same 3 statements, verified line-for-line.
+        'packages/ui/data-table/src/gridKeydownHandlers.rzts:949',
+        'packages/ui/data-table/src/gridKeydownHandlers.rzts:952',
+        'packages/ui/data-table/src/gridKeydownHandlers.rzts:953',
       ].sort(),
     );
   });

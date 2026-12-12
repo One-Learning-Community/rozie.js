@@ -73,6 +73,14 @@ export interface TemplateText {
    */
   preLeadingNewline?: true;
   /**
+   * Set only by `condenseTemplateWhitespace` on text inside a `<style>` / `<script>` written in
+   * the template: HTML raw text (no tags, no character references, no expressions). It is kept
+   * verbatim, never condensed, and an emitter must not apply its static-text escaping to it
+   * (`{` `}` `<` `@` as character references would reach the CSS / script as written).
+   * Optional and additive.
+   */
+  rawText?: true;
+  /**
    * Set only by `condenseTemplateWhitespace` on a whitespace-only node that renders nothing (the
    * first/last child of an element, or a line break between two elements). Kept verbatim as the
    * emitted output's line layout. Optional and additive.

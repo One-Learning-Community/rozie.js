@@ -14,15 +14,18 @@
     D-13 — a fill drag past the column window edge auto-scrolls.
     D-15/D-16/D-17/D-19 — content-driven auto-measure (row axis).
 
-  **60 columns x 200 rows**, shared by TWO separate `<DataTable>` mounts (a SINGLE shared
+  **60 columns x 200 rows**, shared by mounts (A) and (B) — two separate `<DataTable>`s (a SINGLE shared
   dataset — `feedback_minimize_duplicated_example_copies` — built once in `$onMount`):
 
     (A) `data-testid="grid-table"` (`ref="dt"`) — `virtual="columns"` (this plan's Task 2
         surface). Drives the column-axis battery (D-01/D-06/D-08/D-10/D-11/D-12/D-13).
     (B) `data-testid="grid-table-both"` (`ref="dtBoth"`) — `virtual="both"` + the `--rozie-data-table-max-height` token +
         `autoMeasure`. Drives the auto-measure battery (D-15/D-16/D-17/D-19).
+    (C) `data-testid="grid-table-small"` — a third mount with its OWN five short rows,
+        `virtual="rows"` + `autoMeasure` in a 300px box it does not fill. Drives the D-19
+        "a table too short to scroll has no end to be at" controls.
 
-  TWO mounts, not a live `:virtual` toggle on ONE mount: virtual-core's row Virtualizer is
+  (A) and (B) are TWO mounts, not a live `:virtual` toggle on ONE mount: virtual-core's row Virtualizer is
   constructed ONCE in `$onMount`, gated on `rowsWindowed()` AT THAT MOMENT (Phase 53's
   mount-time-only lifecycle — unchanged by this plan). Verified empirically this session:
   flipping a single instance's bound `virtual` from `'columns'` to `'both'` post-mount does
@@ -88,6 +91,19 @@
   lastActiveCell: '',
   activeCellCount: 0,
   getActiveResult: '',
+  // (C) D-19's "a table that does not scroll is not at its end": five short rows and two
+  // columns, present AT MOUNT (not seeded in $onMount), inside a 300px box they do not fill.
+  smallCols: [
+    { id: 'name', field: 'name', header: 'Name' },
+    { id: 'note', field: 'note', header: 'Note' },
+  ],
+  smallRows: [
+    { id: 0, name: 'r0', note: 'n0', tall: false },
+    { id: 1, name: 'r1', note: 'n1', tall: false },
+    { id: 2, name: 'r2', note: 'n2', tall: false },
+    { id: 3, name: 'r3', note: 'n3', tall: false },
+    { id: 4, name: 'r4', note: 'n4', tall: false },
+  ],
 }
 </data>
 
@@ -200,6 +216,33 @@ const unpinAll = (): void => {
   $data.colPinning = { start: [], end: [] }
 }
 
+// (C): the same five rows grow tall (the row COUNT is unchanged), so the table starts to
+// overflow its box; and 40 more rows are appended.
+const growSmall = (): void => {
+  $data.smallRows = $data.smallRows.map((r: Record<string, unknown>) => ({ ...r, tall: true }))
+}
+const addSmall = (): void => {
+  const next = $data.smallRows.slice()
+  const base = next.length
+  for (let i = 0; i < 40; i++) next.push({ id: base + i, name: 'r' + (base + i), note: 'n' + (base + i), tall: i % 5 === 0 })
+  $data.smallRows = next
+}
+
+// (A)+(B): append 5 rows to the shared dataset (the row COUNT changes: a view held at the end of
+// (B) is let go — appended rows are not followed).
+const addRows = (): void => {
+  const next = $data.rows.slice()
+  const base = next.length
+  for (let k = 0; k < 5; k++) {
+    const row: Record<string, unknown> = { id: base + k }
+    for (let i = 0; i < 60; i++) row['col' + i] = 'r' + (base + k) + 'c' + i
+    row.tall = (base + k) % 5 === 0
+    next.push(row)
+  }
+  $data.rows = next
+  $data.rowCount = next.length
+}
+
 const editCol5 = (): void => {
   const api = $refs.dt
   if (api && api.editCell) api.editCell(0, 5)
@@ -219,6 +262,9 @@ const editCol5 = (): void => {
     <button type="button" data-testid="pin-col3-start" @click="pinCol3Start">pin Col 3 start</button>
     <button type="button" data-testid="pin-col6-end" @click="pinCol6End">pin Col 6 end</button>
     <button type="button" data-testid="unpin-all" @click="unpinAll">unpin all</button>
+    <button type="button" data-testid="small-grow" @click="growSmall">small: grow rows</button>
+    <button type="button" data-testid="small-add" @click="addSmall">small: add rows</button>
+    <button type="button" data-testid="add-rows" @click="addRows">add 5 rows</button>
     <span class="label">cols:</span>
     <span class="readout" data-testid="col-count">{{ $data.colCount }}</span>
     <span class="label">rows:</span>
@@ -270,6 +316,21 @@ const editCol5 = (): void => {
              seed) — a real multi-line block, not a CSS trick, so measureElement observes a
              genuinely different clientHeight. -->
         <span data-testid="cell-display-both" :class="{ 'dt-tall-cell': row && row.tall }">{{ value }}</span>
+      </template>
+    </DataTable>
+  </div>
+
+  <!-- (C) A table that does NOT fill its box (D-19: no end to be at). Rows windowed +
+       autoMeasure, data present at mount. -->
+  <div data-testid="grid-table-small" style="--rozie-data-table-max-height: 300px">
+    <DataTable
+      virtual="rows"
+      :autoMeasure="true"
+      :data="$data.smallRows"
+      :columns="$data.smallCols"
+    >
+      <template #cell="{ value, row }">
+        <span :class="{ 'dt-tall-cell': row && row.tall }">{{ value }}</span>
       </template>
     </DataTable>
   </div>

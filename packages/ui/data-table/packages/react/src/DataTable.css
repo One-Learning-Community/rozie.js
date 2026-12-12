@@ -458,3 +458,6 @@
   cursor: pointer;
   accent-color: var(--rdt-select-accent, currentColor);
 }
+.rozie-data-table[data-rozie-s-d5dcab4c] .rdt-row-pinned[data-rozie-s-d5dcab4c] {
+  overflow-anchor: none;
+}

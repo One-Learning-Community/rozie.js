@@ -4,15 +4,22 @@
   <option> on the first render, when the value changes, when the options are replaced
   by an equal set, and when the options arrive after the value.
 
+  It also holds the two other native bindings that must set the DOM PROPERTY to keep
+  following state after the user has interacted (data-table 0.11.0 wave, Lit emitted
+  attributes): `<option :selected>` and `<input :indeterminate>`.
+
   This is a BEHAVIORAL cell — no screenshot stabilization here.
 -->
 <rozie name="NativeSelectValueDemo">
-<data>{ pick: 'b', opts: ['a', 'b', 'c'], late: [], latePick: 'c' }</data>
+<data>{ pick: 'b', opts: ['a', 'b', 'c'], late: [], latePick: 'c', optPick: 'a', mixed: true, replaced: 0 }</data>
 <script>
 const setPick = (v) => { $data.pick = v }
-const replaceOpts = () => { $data.opts = ['a', 'b', 'c'] }
+const replaceOpts = () => { $data.opts = ['a', 'b', 'c']; $data.replaced = $data.replaced + 1 }
 const fillLate = () => { $data.late = ['a', 'b', 'c'] }
 const onChange = ($event) => { $data.pick = $event.target.value }
+const setOptPick = (v) => { $data.optPick = v }
+const onOptChange = ($event) => { $data.optPick = $event.target.value }
+const setMixed = (v) => { $data.mixed = v }
 </script>
 <template>
 <div class="nsv">
@@ -26,7 +33,17 @@ const onChange = ($event) => { $data.pick = $event.target.value }
   <button data-testid="pick-c" @click="setPick('c')">c</button>
   <button data-testid="pick-a" @click="setPick('a')">a</button>
   <button data-testid="replace" @click="replaceOpts()">replace</button>
+  <span data-testid="replaced">{{ $data.replaced }}</span>
   <button data-testid="fill" @click="fillLate()">fill</button>
+  <select data-testid="optsel" @change="onOptChange($event)">
+    <option r-for="o in $data.opts" :key="o" :value="o" :selected="o === $data.optPick">{{ o }}</option>
+  </select>
+  <span data-testid="opt-readout">{{ $data.optPick }}</span>
+  <button data-testid="opt-a" @click="setOptPick('a')">opt a</button>
+  <button data-testid="opt-c" @click="setOptPick('c')">opt c</button>
+  <input data-testid="mixed" type="checkbox" :indeterminate="$data.mixed" />
+  <button data-testid="mixed-on" @click="setMixed(true)">mixed on</button>
+  <button data-testid="mixed-off" @click="setMixed(false)">mixed off</button>
 </div>
 </template>
 </rozie>

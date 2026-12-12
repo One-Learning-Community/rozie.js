@@ -25,7 +25,11 @@ import { buildPartialLineOffsets } from '../../../core/src/codegen/composeMaps.j
 import { resolveComponentRefs } from '../../../core/src/codegen/resolveComponentRefs.js';
 import { rewriteRozieImport } from '../../../core/src/codegen/rewriteRozieImport.js';
 import { synthesizeHandleType } from '../../../core/src/codegen/synthesizeHandleType.js';
-import { deconflictSolidGeneratedNames } from '../../../core/src/rewrite/deconflict.js';
+import { renameTemplateReferences } from '../../../core/src/ir/renameWholeScopeBindings.js';
+import {
+  deconflictSolidGeneratedNames,
+  reservedTopLevelBindingRenames,
+} from '../../../core/src/rewrite/deconflict.js';
 import {
   SOLID_EMITTER_LOCALS,
   SOLID_IMPORT_NAMES,
@@ -113,6 +117,25 @@ export function emitSolid(ir: IRComponent, opts: EmitSolidOptions = {}): EmitSol
   // inside `rewriteScript`. Only-on-collision: the non-colliding corpus (the
   // entire existing example set) stays byte-identical.
   deconflictSolidRefSuffix(ir, collectSolidTopLevelBindingNames(ir.setupBody.scriptProgram));
+
+  // Round 4e (E1) — `rewriteScript` renames a top-level `<script>` binding named like an emitter
+  // local / bare solid-js or runtime import / `<ref>Ref` local to `X$local` (deconflictReserved-
+  // ClassFields, on its script clone). The template and `<listeners>` are emitted from the IR, so
+  // their references to that binding take the same map here, or `{{ rozieAttr(2) }}` calls the
+  // runtime helper (or an unimported name) instead of the author's function. Same reserved /
+  // protected sets as rewriteScript; runs after the ref-suffix pass so `<ref>Ref` names are final.
+  renameTemplateReferences(
+    ir,
+    reservedTopLevelBindingRenames(
+      ir.setupBody.scriptProgram,
+      new Set<string>([
+        ...SOLID_EMITTER_LOCALS,
+        ...SOLID_IMPORT_NAMES,
+        ...ir.refs.map((r) => `${r.name}Ref`),
+      ]),
+      new Set<string>((ir.expose ?? []).map((e) => e.name)),
+    ),
+  );
 
   // 1. Resolve registry + blockOffsets.
   const registry = opts.modifierRegistry ?? createDefaultRegistry();

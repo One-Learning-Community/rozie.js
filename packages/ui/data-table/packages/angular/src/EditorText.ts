@@ -6,7 +6,7 @@ import { rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay } from '@rozie
   standalone: true,
   template: `
 
-    <input #inputEl class="rdt-cell-editor" type="text" data-editing-cell="" [attr.aria-label]="rozieAttr(a11yLabel())" [value]="draftValue()" (input)="onInput($event)" (keydown)="onKeydown($event)" (blur)="onBlur()" />
+    <input #inputEl class="rdt-cell-editor" type="text" data-editing-cell="" [attr.aria-label]="rozieAttr(a11yLabel())" [value]="draftValue()" (input)="onInput($event)" (keydown)="onKeydown($event)" (focus)="onFocus($event)" (blur)="onBlur()" />
 
   `,
   styles: [`
@@ -44,6 +44,10 @@ export class EditorText {
    */
   autofocus: import('@angular/core').InputSignal<boolean> = input<boolean>(false);
   /**
+   * The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.
+   */
+  typedText: import('@angular/core').InputSignal<string | null> = input<string | null>(null);
+  /**
    * The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.
    */
   columnLabel: import('@angular/core').InputSignal<string> = input<string>('');
@@ -75,7 +79,24 @@ export class EditorText {
   // control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
   // already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
   // `touched` keeps the live prop read from overwriting the user once they start typing.
-  draftValue = () => this.touched() ? this.draft() : this.value() != null ? String(this.value()) : '';
+  // 0.11.0: a typed opening (`typedText` a string) starts the draft from the typed text instead.
+  typedOpen = () => typeof this.typedText() === 'string';
+  draftValue = () => this.touched() ? this.draft() : this.typedOpen() ? String(this.typedText()) : this.value() != null ? String(this.value()) : '';
+  // 0.11.0: once the input has focus the typed text is the user's draft — it stops following the
+  // prop — and the caret goes to its end (no select-all), as on the built-in editors.
+  onFocus = (e: any) => {
+    if (this.touched() || !this.typedOpen()) return;
+    const text = String(this.typedText());
+    this.draft.set(text);
+    this.touched.set(true);
+    const el = e ? e.target : null;
+    if (el && el.setSelectionRange) {
+      const end = text.length;
+      try {
+        el.setSelectionRange(end, end);
+      } catch (err: any) {}
+    }
+  };
   // Untyped handler param neutralizes to `any`, so reading e.target.value typechecks
   // ×6 (the global-filter idiom). Never inline `$data.x = $event.target.value`.
   onInput = (e: any) => {
@@ -87,7 +108,7 @@ export class EditorText {
   // itself; the text draft would have committed "5" / ""), which the host sees as no change.
   doCommit = () => {
     const __commit = this.commit();
-    __commit && __commit(this.touched() ? this.draft() : this.value());
+    __commit && __commit(this.touched() ? this.draft() : this.typedOpen() ? this.draftValue() : this.value());
   };
   doCancel = () => {
     const __cancel = this.cancel();

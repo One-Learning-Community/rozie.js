@@ -19,6 +19,12 @@ const baseModules = import.meta.glob('../../../examples/{Counter,SearchInput,Dro
 const demoModules = import.meta.glob('../../../examples/demos/*.rozie');
 
 async function main(): Promise<void> {
+  // Fix round 1 (F3): the data-table docs' spread recipe, hand-written in Svelte (typed-spread/).
+  if (new URLSearchParams(location.search).get('example') === 'TypedTextSpread') {
+    const { default: Spread } = await import('./typed-spread/Spread.svelte');
+    mount(Spread, { target: mountWrapper() });
+    return;
+  }
   const { example } = parseQuery();
   const demoKey = `../../../examples/demos/${example}Demo.rozie`;
   const baseKey = `../../../examples/${example}.rozie`;

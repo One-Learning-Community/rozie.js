@@ -22,7 +22,7 @@ table whenever you want editing.
 
 A cell enters edit mode on **double-click**, on `F2` / `Enter` (which seeds the current value), or via the [`editCell(rowIndex, colIndex)`](/components/data-table-api#imperative-handle) verb. Set `singleClickEdit` to open the editor on a single click instead of a double-click. `Enter` commits; `Escape` cancels.
 
-A printable keypress also opens the editor, but what it does with the typed character depends on the editor type: on `text` / `number` it seeds the editor with that character (replacing the current value); on `select` / `custom` it opens with the current value instead, exactly like `F2` / `Enter` (a typed character is not a valid option or custom value, so it is not used to seed). A `checkbox` cell is different again — `Space`, `Enter`, and `F2` toggle and commit it **instantly, with no editor opening at all**; no other printable key does anything on a checkbox cell.
+A printable keypress also opens the editor, but what it does with the typed character depends on the editor type: on `text` / `number` it seeds the editor with that character (replacing the current value); on `select` it opens with the current value instead, exactly like `F2` / `Enter` (a typed character is not a valid option, so it is not used to seed). A `custom` editor also opens with the current `value`, and gets what was typed as `typedText` (see [Opening a custom editor by typing](#opening-a-custom-editor-by-typing)). A `checkbox` cell is different again — `Space`, `Enter`, and `F2` toggle and commit it **instantly, with no editor opening at all**; no other printable key does anything on a checkbox cell.
 
 Committing an editor you did not change (a bare `Enter`, `Tab` or click-away) writes nothing: the cell keeps its value exactly as stored, even when the editor would have shown it as text. The one exception is a select editor opened on a value that is not among its options: it shows the first option, and `Enter` writes that option. `Tab`, a click away or a blur still write nothing.
 
@@ -60,6 +60,8 @@ Before 0.3.2 an editable non-grouping column would open an editor on a group-hea
 ::: warning Changed in 0.9.2 (0.9.3 for Lit)
 Before 0.9.2 (0.9.3 for `@rozie-ui/data-table-lit`) an editable column opened an editor on a `getSubRows` child row, and committing wrote the value onto whichever **top-level record** sat at the child's visible row position (and emitted `cell-edit-commit` for the child). Paste and fill-drag wrote through the same path. If your app edited a tree table, audit for records changed this way.
 :::
+
+**A parent that saves and refetches.** With one-way `data` and no `getRowId`, the table can only tell rows apart by position. When new data arrives while an editor is open (for example a refetch inside your `cell-edit-commit` handler, after a `Tab` has already opened the next editor), the editor stays open only if the row under it still holds a record equal to the one it opened on. Equal means the same data: a JSON or `structuredClone` round-trip of the records the table wrote counts as equal, with nested objects, arrays and `Date`s compared by value. Otherwise, for instance when the refetch comes back in another order or the server changed the record, the editor is cancelled and nothing is written. If your refetch may return changed or reordered records, pass `getRowId`: the open editor then follows its record by id.
 
 ## What an emptied cell commits
 
@@ -102,15 +104,33 @@ import { DataTable, Column, EditorText, EditorNumber, EditorSelect, EditorCheckb
 //  Lit: the single side-effect import registers the <rozie-editor-*> custom elements.)
 ```
 
-Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column, row, value, commit, cancel, autofocus }` (`rangeSize` is there too, for your own editors) — and `EditorSelect` additionally takes `options: [{ value, label }]` (the same shape as `<Column editorOptions>`). Mark the column `editor="custom"` so the slot drives rendering, then dispatch by `columnId` inside `#editor` and forward the scope to the matching drop-in. Use them **as-is**, or fork one as a template for a bespoke editor.
+Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column, row, value, commit, cancel, autofocus, typedText }` (`rangeSize` is there too, for your own editors; `EditorText` and `EditorNumber` read `typedText`, the others ignore it) — and `EditorSelect` additionally takes `options: [{ value, label }]` (the same shape as `<Column editorOptions>`). Mark the column `editor="custom"` so the slot drives rendering, then dispatch by `columnId` inside `#editor` and forward the scope to the matching drop-in. Use them **as-is**, or fork one as a template for a bespoke editor.
 
 | Component | Renders | Extra props |
 | --- | --- | --- |
-| `EditorText` | `<input type="text">` | — |
-| `EditorNumber` | `<input type="text">` | — |
+| `EditorText` | `<input type="text">` | `typedText` (from the scope) |
+| `EditorNumber` | `<input type="text">` | `typedText` (from the scope) |
 | `EditorSelect` | `<select>` | `options: [{ value, label }]` |
 | `EditorCheckbox` | `<input type="checkbox">` | — |
 | `EditorDate` | `<input type="date">` | — |
+
+### Opening a custom editor by typing
+
+When a printable key opens a `custom` editor, the `#editor` scope carries `typedText`: the key that opened it, plus any keys typed before focus reaches your editor (Backspace removes the last one). It is `null` when the editor was opened any other way (`F2`, `Enter`, a click, `editCell`, a row edit), and for every cell except the one being opened. It is set before your editor first renders and updates during that short opening window, stops changing once focus is inside the editor's cell, and goes back to `null` when the edit ends. `value` is still the stored value. An `Escape` typed in the window cancels the edit, unless your editor calls `preventDefault()` on it; an `Enter` or `Tab` is delivered to your editor's focused control once it has focus (if nothing in the editor takes focus, the editor stays open with the typed text, and the keys typed after the `Enter` or `Tab` are dropped; keys reach your editor again once it takes focus).
+
+`EditorText` and `EditorNumber` take `typedText` as a prop: given a string they start their draft from it instead of `value`, with the caret at the end, so typing `-5` and `Enter` on a number cell commits `-5`. Spreading the scope into them forwards it with no change:
+
+```vue
+<DataTable interactionMode="grid" v-model:data="rows">
+  <Column field="name" header="Name" :editable="true" editor="custom" />
+  <Column field="note" header="Note" :editable="true" editor="custom" />
+  <template #editor="scope">
+    <EditorText v-if="scope.columnId === 'name'" v-bind="scope" />
+    <!-- your own editor: start from the typed text when there is one -->
+    <MyNoteEditor v-else :initial="scope.typedText ?? scope.value" :commit="scope.commit" :cancel="scope.cancel" :autofocus="scope.autofocus" />
+  </template>
+</DataTable>
+```
 
 **Clicking away from a custom editor.** When the user clicks outside an open `#editor` editor, or your code calls `commitEditing()`, the table blurs the focused control inside the editor so that its own blur handler can commit. A single-cell editor that is still open a frame later is cancelled only in two cases: the user pressed another cell of the same grid, or the blur came from `commitEditing()` (focus then returns to the editor's cell). A press outside the grid, or focus moving elsewhere, such as into the editor's own popup, leaves it open, and a later `commit(value)` or `cancel()` from it still works. Focus then returns to the editor's cell once it has nowhere else to be, for example when your popup is removed and focus falls to the page. The table waits up to 5 seconds for a popup that still holds focus to close. If the user has moved focus to another control outside the grid, it stays there. A row edit commits on a click outside the editing row. If your `commit` call is rejected by the column's `validate`, the editor stays open and focus goes back into it. Keys that belong to an IME composition (`isComposing`) never commit, move or open an editor.
 

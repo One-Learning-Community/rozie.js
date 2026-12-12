@@ -413,6 +413,14 @@ const onEditorDropinKeyDown = (e) => {
     if (key === 'Tab') { e.preventDefault(); rowEditTab(e.target, e.shiftKey); return }
     return
   }
+  // 0.11.0: an Escape typed while a custom editor was opening, replayed on it once it held focus
+  // (replayTerminal). If the editor did not end the edit itself, cancel it, as Escape does for the
+  // built-in editors. editSession is a top-level `let`, fresh on every target.
+  if (key === 'Escape' && typeAheadEscapeSession >= 0 && typeAheadEscapeSession === editSession) {
+    typeAheadEscapeSession = -1
+    if (!e.defaultPrevented) { e.preventDefault(); cancelEdit(); }
+    return
+  }
   if (key !== 'Tab' || e.defaultPrevented) return
   e.preventDefault()
   const fromRow = $data.editingRow

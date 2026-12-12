@@ -30,6 +30,7 @@ import type { ScopeAccessorParams } from '../rewrite/rewriteTemplateExpression.j
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
 import type { NarrowedReads } from '../rewrite/rewriteTemplateExpression.js';
 import { resolveTwoWayTarget } from './resolveTwoWayTarget.js';
+import { decodeAttributeValue, jsxAttrString } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 
 export interface EmitAttrCtx {
   ir: IRComponent;
@@ -574,8 +575,12 @@ function colonPropToSolidName(
 
 // A line break in a static attribute value is written as `&#10;` (JSX decodes it): kept as a
 // real line break, the output's re-indent added spaces after it, inside the value.
+// A JSX attribute string has no backslash escapes (fix round 1, F10): `\` is literal, so it is
+// written as is, and a `"` is written as `&quot;` (JSX decodes character references).
+// Fix round 3 (R4): the value is decoded with HTML attribute rules first and written with only
+// the references JSX reads correctly (core `jsxAttrString`).
 function escapeJsxAttrLiteral(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '&#10;');
+  return jsxAttrString(s);
 }
 
 function capitalize(name: string): string {
@@ -610,8 +615,9 @@ function renderExpr(expr: t.Expression, ir: IRComponent, opts?: RenderExprOpts):
  * Solid has no CSS Modules pipeline — class tokens are emitted as plain
  * string literals (no styles.X lookups).
  */
+// Fix round 3 (R6): a static class value is HTML, decoded (attribute rules) into the JS string.
 function renderStaticClassValue(className: string): string {
-  return JSON.stringify(className);
+  return JSON.stringify(decodeAttributeValue(className));
 }
 
 /**
@@ -663,7 +669,7 @@ function composeClassValue(
     let lit = '';
     for (const seg of a.segments) {
       if (seg.kind === 'static') {
-        lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
+        lit += decodeAttributeValue(seg.text).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent. R6: decoded like every static attribute part (fix round 3)
       } else {
         // Phase 26 (D-06/SPEC-4) — wrap a non-primitive class interpolation.
         const segCode = renderExpr(seg.expression, ir, exprOpts);
@@ -725,7 +731,7 @@ function composeClassValue(
       let lit = '';
       for (const seg of a.segments) {
         if (seg.kind === 'static') {
-          lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
+          lit += decodeAttributeValue(seg.text).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent. R6: decoded like every static attribute part (fix round 3)
         } else {
           // Phase 26 (D-06/SPEC-4) — wrap a non-primitive class interpolation.
           const segCode = renderExpr(seg.expression, ir, exprOpts);
@@ -902,7 +908,7 @@ function emitNonClassAttribute(
   // `style()` helper then iterates and `setProperty`s per key, MERGING with
   // the wrapper's defaults instead of clobbering them.
   if (attr.kind === 'static' && attr.name === 'style') {
-    return lowerStringLiteralStyle(attr.sourceLoc, attr.value);
+    return lowerStringLiteralStyle(attr.sourceLoc, decodeAttributeValue(attr.value));
   }
 
   if (attr.kind === 'static') {
@@ -1060,7 +1066,7 @@ function emitNonClassAttribute(
   let lit = '';
   for (const seg of attr.segments) {
     if (seg.kind === 'static') {
-      lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
+      lit += decodeAttributeValue(seg.text).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent. G3: references decoded — nothing decodes a JS string; R1: with attribute rules, so `&region=eu` stays as written
     } else {
       // Phase 26 (D-06/SPEC-4) — per-segment wrap for attribute interpolation.
       const segCode = renderExpr(seg.expression, ctx.ir, {

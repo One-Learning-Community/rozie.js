@@ -38,6 +38,7 @@ export { pickListeners } from './pickListeners.js';
 export { rozieContext } from './rozieContext.js';
 export { useRozieOnce } from './useRozieOnce.js';
 export { rozieNativeListeners } from './rozieNativeListeners.js';
+export { rozieIndeterminate } from './rozieIndeterminate.js';
 export type {
   RozieNativeEvent,
   RozieNativeListener,

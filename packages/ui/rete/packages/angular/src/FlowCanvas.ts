@@ -69,8 +69,8 @@ interface ReactivePortalHandle {
       @if (controls()) {
     <div class="rozie-flow-controls">
         <button type="button" class="rozie-flow-controls__btn" data-testid="flow-zoom-in" aria-label="Zoom in" (click)="controlZoomIn()">+</button>
-        <button type="button" class="rozie-flow-controls__btn" data-testid="flow-zoom-out" aria-label="Zoom out" (click)="controlZoomOut()">&#8722;</button>
-        <button type="button" class="rozie-flow-controls__btn" data-testid="flow-fit" aria-label="Fit view" (click)="controlFit()">&#9744;</button>
+        <button type="button" class="rozie-flow-controls__btn" data-testid="flow-zoom-out" aria-label="Zoom out" (click)="controlZoomOut()">−</button>
+        <button type="button" class="rozie-flow-controls__btn" data-testid="flow-fit" aria-label="Fit view" (click)="controlFit()">☐</button>
         
         @if (marquee()) {
     <button type="button" class="rozie-flow-controls__btn" [ngClass]="{ 'is-active': mode() === 'select' }" data-testid="flow-mode" [attr.aria-label]="rozieAttr(mode() === 'select' ? 'Select mode (click to pan)' : 'Pan mode (click to select)')" (click)="toggleMode()">{{ rozieDisplay(mode() === 'select' ? '▢' : '✥') }}</button>
@@ -659,14 +659,14 @@ export class FlowCanvas {
       return this.__rozieNgZone.run((): ReactivePortalHandle => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-node', 'cd396d6a');
-      const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
+      const view = vcr.createEmbeddedView(tpl, { ...(scope as object), $implicit: scope } as unknown as Record<string, unknown>);
       view.detectChanges();
       for (const node of view.rootNodes as globalThis.Node[]) container.appendChild(node);
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return {
         update: (s: unknown): void => {
           this.__rozieNgZone.run(() => {
-            Object.assign(view.context as object, s as object);
+            Object.assign(view.context as object, s as object, { $implicit: s });
             view.detectChanges();
           });
         },
@@ -684,14 +684,14 @@ export class FlowCanvas {
       return this.__rozieNgZone.run((): ReactivePortalHandle => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-toolbar', 'cd396d6a');
-      const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
+      const view = vcr.createEmbeddedView(tpl, { ...(scope as object), $implicit: scope } as unknown as Record<string, unknown>);
       view.detectChanges();
       for (const node of view.rootNodes as globalThis.Node[]) container.appendChild(node);
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return {
         update: (s: unknown): void => {
           this.__rozieNgZone.run(() => {
-            Object.assign(view.context as object, s as object);
+            Object.assign(view.context as object, s as object, { $implicit: s });
             view.detectChanges();
           });
         },

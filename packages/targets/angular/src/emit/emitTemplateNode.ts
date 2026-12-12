@@ -41,6 +41,7 @@ import { RozieErrorCode } from '@rozie/core';
 // `[templates]`-getter mechanism as an `isDynamic` fill (see the dispatch
 // loop below); this is the per-module direct import (T-79-08).
 import { isSlotNameIdentifier } from '../../../../core/src/codegen/slotNameIdentifier.js';
+import { decodeCharacterReferences } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import {
   hoistNonPureTemplateExpression,
   rewriteTemplateExpression,
@@ -62,6 +63,7 @@ import {
 import { type EmitSlotFillerCtx, emitDynamicSlotFiller, emitSlotFiller } from './emitSlotFiller.js';
 import { emitSlotInvocation } from './emitSlotInvocation.js';
 import {
+  angularStringLiteral,
   emitAttributes,
   emitListenerSpread,
   emitPortalDirective,
@@ -305,6 +307,9 @@ export function markFoldingFormatting(root: unknown): void {
 }
 
 function emitStaticText(node: TemplateStaticTextIR): string {
+  // Fix round 1 (F9): `<style>` / `<script>` content is raw text, which Angular reads verbatim
+  // (no blocks, no ICU, no character references): print it as written.
+  if (node.rawText) return node.text;
   // Gate A (data-table 0.10.x patch). Core already applied Vue's condense rules, so:
   //  - <pre>/<textarea> text is authored whitespace. Its line breaks are written as `&#10;` so
   //    the template's re-indent (it lives in an indented template literal) cannot add spaces
@@ -319,14 +324,41 @@ function emitStaticText(node: TemplateStaticTextIR): string {
     // HTML drops one line break right after <pre>/<textarea>; written as `&#10;` Angular keeps it,
     // so drop it here (core keeps and flags it, final fix wave B6).
     const text = node.preLeadingNewline ? node.text.replace(/^\r?\n/, '') : node.text;
-    return text.replace(/\r?\n/g, '&#10;');
+    return angularText(text).replace(/\r?\n/g, '&#10;');
   }
   if (node.formatting) return foldingFormatting.has(node) ? '' : node.text;
   // HTML whitespace only (Vue's condense set): a no-break space is text, not whitespace.
   if (node.text !== '' && /^[\t\r\n\f ]+$/.test(node.text)) {
     return afterBlockText.has(node) ? '<ng-container>&ngsp;</ng-container>' : '&ngsp;';
   }
-  return node.text;
+  return angularText(node.text);
+}
+
+/**
+ * Static text as Angular template text. Under the control-flow syntax `@` before a name opens a
+ * block, `}` closes one and `{` opens an ICU expansion, so `<p>a { b } c</p>` did not compile
+ * (data-table 0.11.0 wave). They are written as character references, as Angular's own errors
+ * advise; Angular decodes them back to the literal character. (A Rozie `{{ }}` is a separate
+ * interpolation node.)
+ *
+ * Fix round 3 (R3): the text is decoded first with HTML text rules (Angular's decoder is not
+ * HTML's: it rejects `&region=eu`, which HTML reads as `®ion=eu`), and `&` and `<` are written as
+ * references again. Angular finds `{{ }}` after it decodes, so static text that decodes to one
+ * (`&#123;&#123; x &#125;&#125;`) became a live interpolation; that text is written as an
+ * interpolation of a string literal instead, which renders it as written.
+ */
+const ANGULAR_TEXT_SPECIAL: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '{': '&#123;',
+  '}': '&#125;',
+  '@': '&#64;',
+  '\u00a0': '&nbsp;',
+};
+function angularText(text: string): string {
+  const decoded = decodeCharacterReferences(text);
+  if (decoded.includes('{{')) return `{{ ${angularStringLiteral(decoded)} }}`;
+  return decoded.replace(/[&<{}@\u00a0]/g, (ch) => ANGULAR_TEXT_SPECIAL[ch]!);
 }
 
 /**
@@ -776,6 +808,17 @@ function isMeaningfulChild(node: TemplateNode): boolean {
  * regress Fix #3 (the imperative-handle repair).
  */
 function emitElement(origNode: TemplateElementIR, ctx: EmitNodeCtx): string {
+  // Angular's template compiler removes every `<script>` from a component template (a
+  // framework security rule), so parity is not reachable through the template: warn.
+  if (origNode.tagKind === 'html' && origNode.tagName.toLowerCase() === 'script') {
+    ctx.diagnostics.push({
+      code: RozieErrorCode.TARGET_ANGULAR_TEMPLATE_SCRIPT_REMOVED, // ROZ725
+      severity: 'warning',
+      message:
+        'Angular removes <script> elements from component templates; this one will not be rendered on the angular target',
+      loc: origNode.sourceLoc,
+    });
+  }
   const markup = emitElementInner(origNode, ctx);
 
   if (

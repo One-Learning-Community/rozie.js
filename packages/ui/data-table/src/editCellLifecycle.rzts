@@ -9,7 +9,7 @@
 // module below — pure, sigil-free, no cross-partial host-symbol calls (runValidator and
 // coerceCellValue stay HERE — both call cross-partial host symbols editMetaOf/editorTypeOf).
 // Re-exported unchanged from this partial's trailing export list.
-import { replaceRowValue, indexOfRowIn, shallowEqualRecord } from './helpers/rowValueUtils'
+import { replaceRowValue, indexOfRowIn, structurallyEqualRecord } from './helpers/rowValueUtils'
 import { matchOption, selectCommitValue } from './helpers/selectOption'
 import { parseNumberDraft, numberSourceInvalid } from './helpers/numberDraft'
 
@@ -304,7 +304,7 @@ const cellValueAt = (rowIndex, colIndex) => {
 // editor opens holding just that char). Resolves the column from the PASSED indices (not
 // $data) so a Tab-advance that just setState'd activeRow/Col works on React. Clears any
 // prior invalid state. Focus moves into the editor.
-const beginEdit = (rowIndex, colIndex, seed) => {
+const beginEdit = (rowIndex, colIndex, seed, typedText = null) => {
   // C1 (quick 260906-cvo) — Layer 2: closes the `onGridClick` (singleClickEdit) path, which
   // calls beginEdit directly gated ONLY on columnEditable — isActiveCellEditable (Layer 1)
   // does not run on that path at all.
@@ -331,6 +331,9 @@ const beginEdit = (rowIndex, colIndex, seed) => {
   $data.editingRowIndex = null
   $data.rowDraft = {}
   rowDraftSync = {}
+  // 0.11.0: a custom editor's typed text (onGridKeyDown) — written BEFORE the editing pair, so the
+  // slot's first render already holds it on Solid, which renders on each write.
+  $data.typedText = typeof typedText === 'string' ? typedText : null
   $data.editingRow = rowIndex
   $data.editingCol = colIndex
   $data.draftValue = seed != null ? seed : cellValueAt(rowIndex, colIndex)
@@ -357,15 +360,36 @@ const beginEdit = (rowIndex, colIndex, seed) => {
 // onGridKeyDown does after the IME check) appends printable keys to the draft in order, and keeps
 // an Enter/Tab/Escape to replay on the editor once it holds focus, so it commits, advances or
 // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
-// and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
-// custom #editor column opens with its stored value and no seed, as before.
+// and IME keys are not buffered. Built-in text/number editors take the keys as their draft. A
+// custom #editor column (0.11.0) opens with its stored value as before, and the keys go to the
+// `typedText` scope prop instead (`custom` mode): the window ends once focus is anywhere inside the
+// editing cell, an Enter/Tab/Escape is replayed on the focused control there, and if nothing in the
+// cell takes focus in time an Escape still cancels while an Enter/Tab is dropped (the host cannot
+// commit an editor it does not own), leaving the editor open with its typed text.
 // R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
 // has been replayed, they go where they would have gone with no delay: after a Tab, into the
 // editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
 // other editor), to the grid, which handles them as it always does.
-const armTypeAhead = (seed) => {
-  typeAhead = { session: editSession, text: String(seed), terminal: null, after: [] }
+const armTypeAhead = (seed, custom = false, rowIndex = -1, colIndex = -1) => {
+  typeAhead = { session: editSession, text: String(seed), terminal: null, after: [], custom: custom === true, row: rowIndex, col: colIndex }
   flushTypeAheadWhenReady()
+}
+// The open custom editor's cell, and whether a focused node sits inside it — walking the composed
+// tree (a slot's assigned nodes, shadow hosts), so a consumer control slotted into Lit's shadow DOM
+// counts. The cell itself does not. Fix round 1 (F7): `ta.row` follows the editor when a re-derive
+// moves it with its record (followOpenEditors re-addresses it), so this is always the cell the
+// editor is in now. It is a top-level `let`, fresh on every target ($data.editingRow is stale in
+// this rAF poll's closure on React).
+const typeAheadCellEl = (ta) => resolveEditFocusCellEl(ta.row, ta.col)
+const insideEditingCell = (ta, node) => {
+  const cellEl = typeAheadCellEl(ta)
+  if (!cellEl || !node || node === cellEl) return false
+  let n = node
+  while (n) {
+    if (n === cellEl) return true
+    n = n.assignedSlot || n.parentNode || n.host || null
+  }
+  return false
 }
 const typeAheadKey = (e) => {
   const ta = typeAhead
@@ -374,6 +398,7 @@ const typeAheadKey = (e) => {
   // A key from inside an editor is that editor's (focus already arrived there).
   const t = e.target
   if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false
+  if (ta.custom && insideEditingCell(ta, t)) return false
   if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false
   const key = e.key
   // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
@@ -391,16 +416,24 @@ const typeAheadKey = (e) => {
   if (key === 'Backspace') {
     e.preventDefault()
     ta.text = ta.text.slice(0, -1)
-    $data.draftValue = ta.text
+    if (ta.custom) $data.typedText = ta.text
+    else $data.draftValue = ta.text
     return true
   }
   if (typeof key === 'string' && key.length === 1) {
     e.preventDefault()
     ta.text = ta.text + key
-    $data.draftValue = ta.text
+    if (ta.custom) $data.typedText = ta.text
+    else $data.draftValue = ta.text
     return true
   }
   return false
+}
+// The nearest `sel` ancestor of `node`, only when it belongs to THIS grid (fix round 2, G4): with
+// two tables on a page, focus can sit in the other one's cell while a replay is pending.
+const ownClosest = (node, sel) => {
+  const hit = node && node.closest ? node.closest(sel) : null
+  return hit && gridRoot && hit.closest('.rozie-data-table') === gridRoot ? hit : null
 }
 // Polls (after focusEditorWhenReady's own poll, in the same frame) until focus sits in the open
 // editor, built-in or drop-in, then ends the window and replays the closing key there. Gives up
@@ -413,12 +446,26 @@ const flushTypeAheadWhenReady = () => {
     if (ta.session !== editSession) { typeAhead = null; return }
     let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
     while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
-    if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
+    if (ae && (ownClosest(ae, '[data-editing-cell]') || (ta.custom && insideEditingCell(ta, ae)))) {
       typeAhead = null
       replayTerminal(ae, ta)
       return
     }
     attempts = attempts + 1
+    if (attempts >= 60 && ta.custom) {
+      // Nothing in the custom editor's cell took focus. An Escape still cancels (replayed on the
+      // drop-in wrapper, which cancels for it); an Enter/Tab cannot commit an editor the host does
+      // not own, so the editor stays open with its typed text, and the keys queued after it are
+      // dropped (the grid ignores keys while an editor is open). After an Escape the queued keys
+      // follow the cancel to the grid (fix round 1, F6).
+      typeAhead = null
+      const cellEl = typeAheadCellEl(ta)
+      const wrapper = cellEl && cellEl.querySelector ? cellEl.querySelector('[data-custom-editor]') : null
+      if (wrapper && ta.terminal && ta.terminal.key === 'Escape') {
+        replayTerminal(wrapper, { terminal: ta.terminal, after: ta.after, custom: true })
+      }
+      return
+    }
     if (attempts >= 60) {
       // R3: the editor never took focus. Release the window and apply the closing key to the
       // edit anyway, on the editor element itself (its own keydown handler commits, advances or
@@ -446,7 +493,11 @@ const keydownOn = (el, k) => {
 const replayTerminal = (editorEl, ta) => {
   if (!ta.terminal) return
   const session = editSession
+  // A custom editor may not handle Escape itself: the drop-in wrapper cancels this session's edit
+  // for it if it is still open once the key has passed the editor (onEditorDropinKeyDown).
+  if (ta.custom && ta.terminal.key === 'Escape') typeAheadEscapeSession = session
   keydownOn(editorEl, ta.terminal)
+  typeAheadEscapeSession = -1
   if (ta.after && ta.after.length) replayQueuedKeys(ta.after, session)
 }
 const deepActiveElement = () => {
@@ -463,10 +514,10 @@ const replayQueuedKeys = (keys, fromSession) => {
   const tick = () => {
     if (!gridRoot) return
     const ae = deepActiveElement()
-    const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'))
+    const inEditor = !!ownClosest(ae, '[data-editing-cell]')
     if (inEditor && editSession !== fromSession) { typeIntoEditor(ae, keys); return }
     const editorOpen = !!(gridRoot.querySelector && gridRoot.querySelector('[data-editing-cell]'))
-    if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+    if (!editorOpen && ownClosest(ae, '[data-grid-cell]')) {
       for (let i = 0; i < keys.length; i++) {
         const target = deepActiveElement() || ae
         keydownOn(target, keys[i])
@@ -656,6 +707,7 @@ const endEdit = () => {
   $data.editingRow = -1
   $data.editingCol = -1
   $data.draftValue = null
+  $data.typedText = null
   $data.invalidMsg = ''
   $data.activeInControl = false
   $data.editVer = $data.editVer + 1
@@ -671,6 +723,7 @@ const endRowEdit = () => {
   $data.editingRowIndex = null
   $data.rowDraft = {}
   rowDraftSync = {}
+  $data.typedText = null
   $data.invalidMsg = ''
   $data.activeInControl = false
   $data.editVer = $data.editVer + 1
@@ -691,6 +744,15 @@ const editorAutofocusFor = (colId, rowIndex) => {
     if ($data.editingRow !== rowIndex) return false
   }
   return $data.editFocusColId != null && $data.editFocusColId === colId
+}
+
+// 0.11.0: the `typedText` #editor scope prop for a given (colId, rowIndex) — the text the user typed
+// to open THIS single-cell editor, and null for every other cell, for a row edit, and once the edit
+// ends. Re-derives on every editVer bump, like editorAutofocusFor.
+const typedTextFor = (colId, rowIndex) => {
+  if ($data.editVer < 0 || $data.editingRowIndex != null) return null
+  if ($data.editingRow !== rowIndex || typeof $data.typedText !== 'string') return null
+  return editingColumnId() === colId ? $data.typedText : null
 }
 
 // B3: coerce the committed value by the column's built-in editor type at the single
@@ -754,7 +816,17 @@ const numberSourceRejected = (colId, raw) => editorTypeOf(colId) === 'number' &&
 const takeEditSnapshot = (kind, rowIndex, colId) => {
   const data = currentData() || []
   const srcIndex = sourceIndexOfRow(rowIndex)
-  editSnapshot = { kind, colId, srcIndex, record: srcIndex >= 0 ? data[srcIndex] : null, length: data.length }
+  // Item 2 (0.11.0): the record is the one the editor opens ON — the row model's. When new data
+  // has already arrived but the row model has not re-derived from it yet (Svelte/Solid: a parent
+  // that refetches inside its cell-edit-commit handler, before a Tab opens the next editor), the
+  // row's record is no longer in `data`, and `data[srcIndex]` is whatever record now sits at that
+  // index — taking it would make the refetch look like no change at all.
+  // Fix round 1 (F1): always the row model's own record when it has one — also when that record
+  // is still in `data` but at another index (a parent that keeps identity and re-sorts).
+  const row = ($data.rows || [])[rowIndex]
+  const original = row ? row.original : undefined
+  const record = original != null ? original : (srcIndex >= 0 ? data[srcIndex] : null)
+  editSnapshot = { kind, colId, srcIndex, record, length: data.length, rowIndex }
 }
 // Re-read the snapshot's record and length from data the table itself just wrote (see the call
 // in refreshRowModel). The source index stays: our writes replace records in place.
@@ -767,15 +839,36 @@ const refreshEditSnapshot = (data) => {
     srcIndex: editSnapshot.srcIndex,
     record: editSnapshot.srcIndex >= 0 ? list[editSnapshot.srcIndex] : null,
     length: list.length,
+    rowIndex: editSnapshot.rowIndex,
   }
 }
+// Item 2 (0.11.0): is unstamped fresh data the echo of the table's own last write? Only when the
+// record at the open edit's source index is structurally equal (F2: a JSON / structuredClone
+// round-trip of plain data counts; structurallyEqualRecord) to the record the table wrote there. A
+// refetch that re-sorted another record into that index (same length) is an external swap, and
+// must not be adopted as the edit's record.
+const echoMatchesWrite = (data, written) => {
+  if (!editSnapshot || editSnapshot.srcIndex < 0 || !Array.isArray(written)) return false
+  const list = data || []
+  if (list.length !== written.length) return false
+  return structurallyEqualRecord(list[editSnapshot.srcIndex], written[editSnapshot.srcIndex])
+}
 // True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
-const swapInvalidatesEdit = (data) => {
+// Fix round 1 (F1): `rows` is the re-derived row model. Without getRowId the editor stays at its
+// visible row, so the record the edit opened on must also still be the one that row shows — a
+// refetch that keeps record identity but re-sorts moves it elsewhere while `data[srcIndex]` still
+// holds it. Records compare structurally (F2), so a deep-clone refetch of equal data keeps it open.
+const swapInvalidatesEdit = (data, rows) => {
   if (!editSnapshot) return false
   const list = data || []
   if (list.length !== editSnapshot.length) return true
   if (editSnapshot.srcIndex < 0) return true
-  return !shallowEqualRecord(list[editSnapshot.srcIndex], editSnapshot.record)
+  if (!structurallyEqualRecord(list[editSnapshot.srcIndex], editSnapshot.record)) return true
+  if (Array.isArray(rows) && typeof editSnapshot.rowIndex === 'number' && editSnapshot.rowIndex >= 0) {
+    const shown = rows[editSnapshot.rowIndex]
+    if (!shown || !structurallyEqualRecord(shown.original, editSnapshot.record)) return true
+  }
+  return false
 }
 // Close the open edit without writing (latched, so its unmount blur cannot commit the draft).
 const cancelEditForSwap = () => {
@@ -1040,4 +1133,4 @@ const cancelEdit = (skipFocusReturn: boolean | 'ifLost' = false) => {
   if (skipFocusReturn !== true) focusCellWhenReady(focusRow, focusCol, skipFocusReturn === 'ifLost')
 }
 
-export { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, commitEdit, toggleActiveBooleanCell, cancelEdit }
+export { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, sourceIndexIn, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, typedTextFor, focusCellItself, focusCellEl, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, echoMatchesWrite, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, commitEdit, toggleActiveBooleanCell, cancelEdit }

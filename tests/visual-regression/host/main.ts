@@ -737,6 +737,9 @@ export const EXAMPLES = [
   // Template whitespace parity (loader → examples/demos/WhitespaceParityDemo.rozie): drives
   // whitespace-parity.spec.ts. DOM assertions only.
   'WhitespaceParity',
+  // Raw-text parity (loader → examples/demos/RawTextParityDemo.rozie): a template <style> and
+  // <script> keep their text verbatim (data-table 0.11.0 fix round 1, F9).
+  'RawTextParity',
   // @rozie-ui/select value identity (loader → examples/demos/SelectIdentityDemo.rozie): object option
   // values read back through reactive state, a consumer that keeps the old value, and a multi-select
   // model holding a value twice. Behavioral-only (select-identity.spec.ts).
@@ -1824,6 +1827,7 @@ export const LIT_TAGS: Record<Example, string> = {
   // 'rozie-native-select-value-demo' = kebab of NativeSelectValueDemo.
   NativeSelectValue: 'rozie-native-select-value',
   WhitespaceParity: 'rozie-whitespace-parity',
+  RawTextParity: 'rozie-raw-text-parity',
   // 'rozie-select-identity-demo' = kebab of SelectIdentityDemo.
   SelectIdentity: 'rozie-select-identity',
   // 'rozie-select-screenshot-demo' = kebab of SelectScreenshotDemo.
@@ -2442,6 +2446,8 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   NativeSelectValue: {},
   // WhitespaceParityDemo is self-contained. No parent props.
   WhitespaceParity: {},
+  // RawTextParityDemo is self-contained. No parent props.
+  RawTextParity: {},
   // SelectIdentityDemo is self-contained (own options + internal models). No parent props.
   SelectIdentity: {},
   // SelectScreenshotDemo is self-contained (own options + internal r-models). No parent props.

@@ -38,6 +38,7 @@ import type {
 } from '@rozie/core';
 import { RozieErrorCode } from '@rozie/core';
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
+import { decodeAttributeValue } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type { ScriptInjection } from './emitTemplateEvent.js';
 
 export interface EmitAttrCtx {
@@ -81,12 +82,14 @@ export interface EmitAttrCtx {
 }
 
 /**
- * Minimal HTML attribute-value escape: replace `"` with `&quot;` and `&` with
- * `&amp;`. Sufficient for the v1 surface; @babel/generator handles JS-string
- * escapes for binding values.
+ * Static attribute-value escape: replace `"` with `&quot;`. The value is the author's HTML as
+ * written (the parser keeps character references raw), so a reference is passed through for
+ * Vue's template compiler to decode and a bare `&` stays itself — re-escaping `&` made
+ * `title="a &amp; b"` reach the DOM as `a &amp; b` (fix round 2, G3). @babel/generator handles
+ * JS-string escapes for binding values.
  */
 function escapeAttrValue(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return s.replace(/"/g, '&quot;');
 }
 
 /**
@@ -469,8 +472,17 @@ function renderInterpolatedTemplateLiteralSafe(
   let out = '';
   for (const seg of segments) {
     if (seg.kind === 'static') {
-      // Escape backslash, backtick, and `${` sequences in static text.
-      out += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+      // The static part is HTML: decode it (attribute rules), escape it for the JS template
+      // literal (backslash, backtick, `${`), then escape `&` and `"` for the double-quoted template
+      // attribute, which Vue decodes before it reads the expression. In any other order a
+      // reference became JS syntax: `&#96;` ended the literal, `&#36;{x}` evaluated `x` and `&#92;`
+      // escaped the next character (fix round 3, R5).
+      out += decodeAttributeValue(seg.text)
+        .replace(/\\/g, '\\\\')
+        .replace(/`/g, '\\`')
+        .replace(/\$\{/g, '\\${')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;');
     } else {
       out += '${' + rewriteTemplateExpression(seg.expression, ir) + '}';
     }

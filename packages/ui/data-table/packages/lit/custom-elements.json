@@ -1191,7 +1191,7 @@
             },
             {
               "name": "editor-<id>",
-              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
+              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, typedText, rangeSize, labels."
             },
             {
               "name": "detail",
@@ -1218,7 +1218,7 @@
             },
             {
               "name": "editor",
-              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, rangeSize, labels."
+              "description": "Scoped slot — props: columnId, column, row, value, commit, cancel, columnLabel, autofocus, typedText, rangeSize, labels."
             }
           ]
         },
@@ -1721,6 +1721,16 @@
             },
             {
               "kind": "field",
+              "name": "typedText",
+              "description": "The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "typed-text",
+              "default": "null"
+            },
+            {
+              "kind": "field",
               "name": "columnLabel",
               "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
               "type": {
@@ -1793,6 +1803,15 @@
               },
               "fieldName": "autofocus",
               "default": "false"
+            },
+            {
+              "name": "typed-text",
+              "description": "The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "typedText",
+              "default": "null"
             },
             {
               "name": "column-label",
@@ -1890,6 +1909,16 @@
             },
             {
               "kind": "field",
+              "name": "typedText",
+              "description": "The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "typed-text",
+              "default": "null"
+            },
+            {
+              "kind": "field",
               "name": "columnLabel",
               "description": "The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.",
               "type": {
@@ -1962,6 +1991,15 @@
               },
               "fieldName": "autofocus",
               "default": "false"
+            },
+            {
+              "name": "typed-text",
+              "description": "The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "typedText",
+              "default": "null"
             },
             {
               "name": "column-label",

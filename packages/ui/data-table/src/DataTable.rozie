@@ -161,8 +161,8 @@ export interface DataTableColHeaderSlotContext { columnId: string; column: Table
 export interface DataTableFilterSlotContext { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }
 /** The `#cell` (and `#cell-<columnId>`) slot context. `row` is the original data object. */
 export interface DataTableCellSlotContext { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any }
-/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. */
-export interface DataTableEditorSlotContext { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: { toRange?: boolean }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }
+/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. `typedText` is the text the user typed to open this editor (the opening key plus any keys typed before the editor took focus), or `null` when it was opened another way (F2, Enter, a click, a verb, a row edit); `value` stays the stored value. */
+export interface DataTableEditorSlotContext { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: { toRange?: boolean }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels; typedText: string | null }
 // DataTableLabels and DataTableCellsChangedOp are declared in helpers/labels.ts (next to the
 // English defaults, which a type gate holds equal to them) so the drop-ins' label types can be
 // built from the same public type. Re-exported here so every leaf entry exports them.
@@ -848,6 +848,10 @@ export type DataTableRowClass = (row: any, index: number) => string | string[] |
   // The in-progress (uncommitted) editor value — bound to the editor input, written on
   // input/seeded on beginEdit (D-05: printable seeds the char, F2/Enter seeds the value).
   draftValue: null,
+  // 0.11.0: the text the user typed to open a custom (#editor) editor — the opening key plus the
+  // keys typed before focus reached the editor (typeAheadKey). Handed to the slot as `typedText`
+  // for the cell being opened only (typedTextFor); null otherwise and once the edit ends.
+  typedText: null,
   // The current validation error message (req-5/D-01) — empty when valid. Drives the
   // aria-live region + the editing <td>'s :aria-invalid (wired in Task 3).
   invalidMsg: '',
@@ -961,7 +965,7 @@ import { sliceEqual } from './helpers/sliceEqual'
 // presence. NO per-framework adapter (the codegen guard forbids @tanstack/<fw>-virtual).
 import {
   Virtualizer,
-  elementScroll,
+  elementScroll as virtualElementScroll,
   observeElementRect,
   observeElementOffset,
   measureElement as measureVirtualElement,
@@ -999,6 +1003,40 @@ const measureElement = (element, entry, instance) => {
   }
   detailMeasuredKeys.delete(key)
   return own
+}
+
+// D-19: the row virtualizer's `scrollToFn` (the windowing partial takes it from the host, as it
+// does `measureElement`). virtual-core corrects the scroll position when a row above the
+// viewport changes size, as `scrollTo(its cached offset + the accumulated correction)`. For a
+// view held at the END that is wrong twice over: the cached offset is only refreshed by the next
+// scroll event, so a correction issued in the same frame as a scroll the table or the user just
+// made pulls the view back to where it was; and the target is clamped to a maximum the framework
+// has not committed yet. While the end is held, every correction means "stay at the end".
+// A programmatic scroll (scrollToIndex / scrollToOffset, `scrollState` set) and the column
+// virtualizer (horizontal) keep virtual-core's own scroll.
+const elementScroll = (offset, options, instance) => {
+  if (instance.options.horizontal || instance.scrollState) return virtualElementScroll(offset, options, instance)
+  noteScrollEnd()
+  if (scrollEndHeld()) { holdScrollEnd(); return }
+  // The view was held at the end and the user has just scrolled up out of it. Until the next
+  // scroll event virtual-core's cached offset is still the END, so a correction issued now is
+  // "the end, plus a little": it would put the view straight back where the user left (measured:
+  // a scroll up made in the frame the end rows were first measured was undone, and the view,
+  // back on the maximum, was taken for a new scroll to the end). That one stale correction is
+  // dropped; the first scroll event refreshes the offset and corrections resume.
+  if (scrollEndReleasedFrom !== null) {
+    if (instance.scrollOffset === scrollEndReleasedFrom) return
+    scrollEndReleasedFrom = null
+  }
+  virtualElementScroll(offset, options, instance)
+  // A correction that leaves the view on the maximum is not the user arriving at the end
+  // (rows above the view measured taller, rows below it had been over-estimated): recorded as
+  // the table's own offset, so noteScrollEnd() does not take it for a scroll to the end and hold
+  // it there (measured: a scroll that stopped 60px short of the end was held at the end). Any
+  // move the user made before it has been judged above.
+  if (gridScrollEl && gridScrollEl.scrollHeight - gridScrollEl.clientHeight - gridScrollEl.scrollTop <= 1) {
+    scrollEndPinnedTop = gridScrollEl.scrollTop
+  }
 }
 
 // table-core instance — top-level `let` referenced from hooks → React hoists to
@@ -1050,6 +1088,19 @@ let remeasureDisposed = false
 let scrollEndPinned: boolean = false
 let scrollEndPinnedCount: number = -1
 let scrollEndPinnedTop: number = -1
+// scrollEndSeenMax: the scroll container's maximum offset the last time the table looked. A user
+// who scrolled to the end reached THAT maximum; by the time the table judges the scroll, rows
+// measured in between may already have made the content taller.
+let scrollEndSeenMax: number = -1
+// scrollEndReleasedFrom: virtual-core's cached scroll offset at the moment a held view was let
+// go by a scroll up; `null` otherwise. See elementScroll().
+let scrollEndReleasedFrom: number | null = null
+// scrollEndAnchoringOff: the table has set `overflow-anchor: none` inline on the scroll
+// container (it does while the end is held; see syncScrollEndAnchoring()).
+let scrollEndAnchoringOff: boolean = false
+// scrollEndHolding: the shared engine is re-feeding the estimate and correcting the anchor row
+// (it writes scrollTop itself); the end-pin is not re-judged on that write.
+let scrollEndHolding: boolean = false
 
 // ── Grid interaction-mode constants + DOM root (phase 49, REQ-2/6) ────────────────────
 // Fixed PageUp/PageDown row step (D-06). Phase 53 swaps this for the visible-window size
@@ -1155,6 +1206,10 @@ let pendingWrite = false
 // it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
 // One-shot: cleared by the refresh that saw the data change.
 let unstampedEcho = false
+// Item 2 (0.11.0): the array the table itself last wrote (writeData). An unstamped echo is taken
+// for the echo of that write only when the record at the open edit's index equals the one written
+// there (echoMatchesWrite); a refetch that put another record there is an external swap.
+let lastTableWrite: unknown[] | null = null
 // A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
 // count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
 let manualTotalSeen = false
@@ -1365,7 +1420,7 @@ let refreshRowModel = null
 
 import { onSortingChangeCb, onExpandedChangeCb, onGroupingChangeCb, onGlobalFilterChangeCb, onColumnFiltersChangeCb, onPaginationChangeCb, onRowSelectionChangeCb, onColumnVisibilityChangeCb, onColumnSizingChangeCb, onColumnOrderChangeCb, onColumnPinningChangeCb, onColumnSizingInfoChangeCb } from './stateChangeCallbacks.rzts'
 
-import { windowSource, scheduleRemeasure, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement } from './virtualization.rzts'
+import { windowSource, noteScrollEnd, scrollEndHeld, syncScrollEndAnchoring, holdScrollEnd, scheduleRemeasure, watchRowCommits, teardownRemeasure, pinnedEditIndex, pinnedMeasurement, remeasureWindow, resolveVirtual, rowsWindowed, colsWindowed, isWindowed, columnCount, columnSize, forcedColumns, windowedCells, autoMeasureOn, lazyRowsActive, isLazyPlaceholder, rowIsLazyPlaceholder, feedData, emitVisibleRangeIfChanged, LAZY_PLACEHOLDER_ROW_ID_PREFIX, migratePlaceholderSizeCache, scrollToRow, getScrollElement } from './virtualization.rzts'
 import { virtualItemKey, virtualizerOptions, windowedRows, padTop, padBottom, pmIndexInWindow, rowIsOutsideWindow, columnVirtualizerOptions, windowedColIndices, colPadLeft, colPadRight, colIsOutsideWindow, refineRowEstimate, teardownColRtlWatch, bumpWindowVer } from '@rozie-ui/headless-core/windowing.rzts'
 
 // afterRowRemeasure (Phase 87 87-07, D-15): a mutable-`let` indirection so
@@ -1643,6 +1698,8 @@ $onMount(() => {
       migratePlaceholderSizeCache()
       virtualizer.setOptions(virtualizerOptions())
       virtualizer._willUpdate()
+      // D-19: a row count change ends a hold of the end; its overflow-anchor goes with it now.
+      syncScrollEndAnchoring()
       // S-9: a re-pull can open or close a #detail panel without any <tr data-index> resizing, so
       // no ResizeObserver entry arrives. Sweep the window so the row's size takes the panel in.
       if ($props.expandable === true) scheduleRemeasure()
@@ -1684,14 +1741,22 @@ $onMount(() => {
     // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
     // external swap): the record at the snapshot's index is the one we just wrote, so take it.
     // Only when the length is unchanged — an echo cannot add or remove rows.
-    if (dataChanged && unstampedEcho && editSnapshot && ((fedData || []).length === editSnapshot.length)) refreshEditSnapshot(fedData)
+    // Item 2 (0.11.0): and only when the record there equals the one the table wrote. A parent that
+    // saves and refetches can hand back the same number of rows in another order; adopting the
+    // record that moved into the index kept the next editor open, and Enter wrote its draft into
+    // that other record. Not adopted, the swap check below cancels the edit.
+    if (dataChanged && unstampedEcho && editSnapshot && ((fedData || []).length === editSnapshot.length) && echoMatchesWrite(fedData, lastTableWrite)) refreshEditSnapshot(fedData)
+    // Fix round 1 (F5): data that is not our own stamped write either was the echo of the last
+    // write (consumed just above) or replaced it (an external swap); either way that write is
+    // spent, so a later swap is never compared against it.
+    if (dataChanged && !pendingWrite) lastTableWrite = null
     pendingViewChange = false
     if (dataChanged) { pendingWrite = false; unstampedEcho = false }
     // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
     // is still the one at its index. Cancel the edit when the data length changed or the record at
     // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
     // array of equal records keeps it open.
-    if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData)) cancelEditForSwap()
+    if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData, nextRows)) cancelEditForSwap()
     followActiveCell(swapWithoutIds ? null : prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow != null)
     prevRowIds = nextIds
     // G-08: a page turn moves the active cell and the range to other absolute rows (both are held
@@ -1830,6 +1895,7 @@ $onMount(() => {
   if (rowsWindowed()) {
     virtualizer = new Virtualizer(virtualizerOptions())
     virtualizerCleanup = virtualizer._didMount()
+    watchRowCommits()
   }
   // Phase 87 87-04: construct the SECOND, horizontal Virtualizer instance when the COLUMN
   // axis is windowed — entirely inside its own colsWindowed() guard, byte-identical-off for
@@ -2642,7 +2708,7 @@ let rangeDragUp = null
 let rangeDragMoved = false
 import { teardownRangeDrag, beginRangeDrag } from './dragSelect.rzts'
 
-import { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
+import { stopFocusWatch, sameAsStored, commitEditToRange, activeCellColumnId, isActiveCellEditable, isEditing, cellAriaInvalid, runValidator, setInvalid, replaceRowValue, sourceIndexOfRow, rowIndexIsUnlocatable, editingColumnId, editingColumnField, editingCellValue, editingRowOriginal, editingRowId, focusEditorWhenReady, columnIdAt, cellValueAt, beginEdit, focusCellWhenReady, indexOfRowIn, endEdit, endRowEdit, editorAutofocusFor, typedTextFor, coerceCellValue, editorCommitValue, takeEditSnapshot, refreshEditSnapshot, echoMatchesWrite, swapInvalidatesEdit, cancelEditForSwap, numberDraftRejected, numberSourceRejected, armTypeAhead, typeAheadKey, focusCellItself, focusCellEl, commitEdit, toggleActiveBooleanCell, cancelEdit } from './editCellLifecycle.rzts'
 
 import { editableColumnsForRow, focusRowEditorAt, beginRowEdit, commitRow, cancelRow, replaceRowValues, nextEditableCell, prevEditableCell } from './editRowLifecycle.rzts'
 
@@ -2746,6 +2812,9 @@ let editSnapshot = null
 // focus (armTypeAhead / typeAheadKey / flushTypeAheadWhenReady, editCellLifecycle.rzts).
 // Null when no editor is opening. A top-level `let`, so it is fresh on React too.
 let typeAhead = null
+// 0.11.0: the edit session whose type-ahead Escape is being replayed on a custom editor. The drop-in
+// wrapper (onEditorDropinKeyDown) cancels that session's edit if the editor itself did not.
+let typeAheadEscapeSession = -1
 
 // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
 // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
@@ -3503,7 +3572,7 @@ $expose({
                "Deviations from Plan": a single r-if="editorTypeOf===custom" wrapping the whole
                branch with NO sibling ladder was proven, via a compiled-React probe, to render
                genuinely-typed number/select/checkbox/text columns BLANK). -->
-          <span style="display:contents" r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
+          <span style="display:contents" data-custom-editor r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
             <slot
               :name="`editor-${cell.column.id}`"
               :columnId="cell.column.id"
@@ -3514,9 +3583,10 @@ $expose({
               :cancel="editorCancelFor()"
               :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)"
+              :typedText="typedTextFor(cell.column.id, wr.vi.index)"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
               :labels="labelsFor()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels', typedText: 'string | null' }"
             >
               <slot
                 name="editor"
@@ -3528,9 +3598,10 @@ $expose({
                 :cancel="editorCancelFor()"
                 :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, wr.vi.index)"
+              :typedText="typedTextFor(cell.column.id, wr.vi.index)"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
               :labels="labelsFor()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels', typedText: 'string | null' }"
               >
                 <input
                   class="rdt-cell-editor"
@@ -4075,7 +4146,7 @@ $expose({
           <!-- D-01/D-04 (88-07): editor='custom' gate, shared by BOTH the family and generic
                tiers. See the windowed site's identical comment (above, ~L2308) for the
                empirical justification of the additional text-input occurrence below. -->
-          <span style="display:contents" r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
+          <span style="display:contents" data-custom-editor r-else-if="editorTypeOf(cell.column.id) === 'custom'" @keydown="onEditorDropinKeyDown($event)" @focusout="onEditorDropinFocusOut($event)">
             <slot
               :name="`editor-${cell.column.id}`"
               :columnId="cell.column.id"
@@ -4086,9 +4157,10 @@ $expose({
               :cancel="editorCancelFor()"
               :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))"
+              :typedText="typedTextFor(cell.column.id, rowIndexOf(row))"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
               :labels="labelsFor()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels', typedText: 'string | null' }"
             >
               <slot
                 name="editor"
@@ -4100,9 +4172,10 @@ $expose({
                 :cancel="editorCancelFor()"
                 :columnLabel="headerLabel(cell.column.id)"
               :autofocus="editorAutofocusFor(cell.column.id, rowIndexOf(row))"
+              :typedText="typedTextFor(cell.column.id, rowIndexOf(row))"
               :rangeSize="inRowEdit() ? 1 : rangeSize()"
               :labels="labelsFor()"
-              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels' }"
+              :param-types="{ columnId: 'string', column: 'TableColumn<any, any, unknown>', row: 'any', value: 'any', commit: '(value: any, options?: { toRange?: boolean }) => void', cancel: '() => void', columnLabel: 'string', autofocus: 'boolean', rangeSize: 'number', labels: 'DataTableLabels', typedText: 'string | null' }"
               >
                 <input
                   class="rdt-cell-editor"
@@ -4920,6 +4993,15 @@ $expose({
 .rozie-data-table .rdt-select-row {
   cursor: pointer;
   accent-color: var(--rdt-select-accent, currentColor);
+}
+/* A row kept rendered outside the row window (the editing row, the active row in grid mode)
+   sits in flow next to the window, out of place in row order. The browser's scroll anchoring
+   could pick it as the node to hold still; rows then inserted between it and the view (the
+   window moving up on a scroll up) pushed the view up by their height, the window followed
+   the view, and it repeated: a scroll up of 300px ended 600–1,400px from the end, once at the
+   top. Never an anchor. */
+.rozie-data-table .rdt-row-pinned {
+  overflow-anchor: none;
 }
 </style>
 

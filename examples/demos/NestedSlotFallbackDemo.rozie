@@ -21,6 +21,12 @@
   re-assert the same four outcomes post-toggle and prove the Lit distributor
   re-distributes rather than latching its first assignment.
 
+    - `data-nsf-instance="whole-scope"` — columns c1/c2, filled with the whole-scope form
+      `#cell-c1="s"` / `#cell="scope"` (no destructuring; the identifier is the slot's whole
+      params object, round 4 C1). Expected: c1 → "family-scope: …", c2 → "scope: …".
+      It also fills the producer's two param-less slots (`note`, default) with the whole-scope
+      form (round 4c C8): the scope is `{}`, so each reads "…: none".
+
   Per D-10, this demo stays diagnostic and minimal: no data-table import, no
   grouping, no windowing — a failure here has exactly one candidate cause.
 -->
@@ -36,7 +42,8 @@
 {
   columnsA: [{ key: 'a1' }, { key: 'a2' }],
   columnsB: [{ key: 'b1' }, { key: 'b2' }],
-  row: { a1: 'A1val', a2: 'A2val', b1: 'B1val', b2: 'B2val' },
+  columnsC: [{ key: 'c1' }, { key: 'c2' }],
+  row: { a1: 'A1val', a2: 'A2val', b1: 'B1val', b2: 'B2val', c1: 'C1val', c2: 'C2val' },
 }
 </data>
 
@@ -44,6 +51,7 @@
 function toggleColumns() {
   $data.columnsA = [...$data.columnsA].reverse()
   $data.columnsB = [...$data.columnsB].reverse()
+  $data.columnsC = [...$data.columnsC].reverse()
 }
 </script>
 
@@ -70,6 +78,23 @@ function toggleColumns() {
     <NestedSlotFallbackDemoProducer :columns="$data.columnsB" :row="$data.row">
       <template #cell-b1="{ row, value }">
         <span>family: {{ value }}</span>
+      </template>
+    </NestedSlotFallbackDemoProducer>
+  </div>
+
+  <div data-nsf-instance="whole-scope">
+    <NestedSlotFallbackDemoProducer :columns="$data.columnsC" :row="$data.row">
+      <template #cell-c1="s">
+        <span>family-scope: {{ s.value }}</span>
+      </template>
+      <template #cell="scope">
+        <span>scope: {{ scope.value }}</span>
+      </template>
+      <template #note="n">
+        <span data-nsf-empty-scope="note">note: {{ n.value ?? 'none' }}</span>
+      </template>
+      <template #default="d">
+        <span data-nsf-empty-scope="default">default: {{ d.value ?? 'none' }}</span>
       </template>
     </NestedSlotFallbackDemoProducer>
   </div>

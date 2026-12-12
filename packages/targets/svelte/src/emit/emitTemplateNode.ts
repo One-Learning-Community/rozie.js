@@ -164,11 +164,17 @@ function ctxRenames(ctx: EmitNodeCtx): readonly ScopeRename[] {
 }
 
 function emitStaticText(node: TemplateStaticTextIR): string {
-  // Svelte preserves whitespace inside elements; htmlparser2 already produced
-  // clean text. Curly braces in static text would be problematic, but our
-  // examples don't include them.
-  return node.text;
+  // Svelte preserves whitespace inside elements; htmlparser2 already produced clean text. Svelte
+  // reads `{` in text as an expression tag and a raw `<` as a tag, so `<p>a { b } c</p>` rendered
+  // `b`'s value or failed to compile (data-table 0.11.0 wave): they are written as character
+  // references, which Svelte decodes back to the literal character.
+  // Fix round 1 (F9): not inside a `<style>` / `<script>` — raw text, which Svelte (like HTML)
+  // reads verbatim: a character reference there reached the CSS as `&#123;`.
+  if (node.rawText) return node.text;
+  return node.text.replace(/[{}<]/g, (ch) => SVELTE_TEXT_SPECIAL[ch]!);
 }
+
+const SVELTE_TEXT_SPECIAL: Record<string, string> = { '{': '&#123;', '}': '&#125;', '<': '&lt;' };
 
 /**
  * Debug fix(33-04) (tiptap-nodeview svelte reflow) — drop insignificant
@@ -661,7 +667,23 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
     portalAttr = `use:roziePortal={${containerCode}}`;
   }
 
-  const attrText = emitAttributes(node.attributes, {
+  // Fix round 1 (F12): `:selected` on an `<option>`. Svelte sets `selected={x}` as the attribute,
+  // which an option stops following once the user has picked another; the `rozieSelected` action
+  // (@rozie/runtime-svelte) sets the property instead, on mount and on every change. The
+  // attribute binding stays too (round 4, C3): actions do not run on the server, so it is what
+  // puts the initial `selected` in server-rendered HTML. On the client the action has set the
+  // property, after which the attribute no longer moves the selection.
+  let selectedAction: string | null = null;
+  const elementAttrs = node.attributes;
+  if (node.tagKind === 'html' && node.tagName.toLowerCase() === 'option') {
+    const sel = node.attributes.find((a) => a.kind === 'binding' && a.name === 'selected');
+    if (sel && sel.kind === 'binding') {
+      ctx.runtimeImports.add('rozieSelected');
+      selectedAction = `use:rozieSelected={${rewriteTemplateExpression(sel.expression, ctx.ir, ctxRenames(ctx))}}`;
+    }
+  }
+
+  const attrText = emitAttributes(elementAttrs, {
     ir: ctx.ir,
     elementTagKind: node.tagKind,
     // 260812-2ur — callee's declared prop names (threadParamTypes).
@@ -754,6 +776,7 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
   for (const sp of spreadTexts) partsHead.push(sp);
   for (const ka of keynavAttrs) partsHead.push(ka);
   if (portalAttr) partsHead.push(portalAttr);
+  if (selectedAction) partsHead.push(selectedAction);
   // Pre-Phase-16 Item 2: stamp the per-component scope attribute on every
   // emitted element AND on every component-tag invocation. The element-side
   // stamp matches the `[data-rozie-s-<hash>]` selector that `scopeCss`

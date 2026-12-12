@@ -247,8 +247,14 @@ const onGridKeyDown = (e) => {
     e.preventDefault()
     const editType = editorTypeOf(activeCellColumnId())
     const seed = (editType === 'text' || editType === 'number') ? key : null
-    beginEdit($data.activeRow, $data.activeColIndex, seed)
+    // 0.11.0: a custom (#editor) editor opens with its stored value as before; the key goes to the
+    // `typedText` scope prop (beginEdit sets it before the editor renders), and the type-ahead
+    // window collects the keys that follow until focus is inside the editor.
+    const custom = editType === 'custom'
+    const sessionBefore = editSession
+    beginEdit($data.activeRow, $data.activeColIndex, seed, custom ? key : null)
     if (seed != null) armTypeAhead(seed)
+    else if (custom && editSession !== sessionBefore) armTypeAhead(key, true, $data.activeRow, $data.activeColIndex)
     return
   }
   // ── C2 (phase 63 wave-8): Enter on a GROUP-HEADER cell toggles that group's collapse/
@@ -722,6 +728,8 @@ const followOpenEditors = (prevIds, nextIds) => {
     const ef = resolveFollow(prevIds, er, nextIds, true)
     if (ef.kind === 'move') {
       $data.editingRow = ef.index
+      // Fix round 1 (F7): a custom editor's type-ahead window follows it to the new row.
+      if (typeAhead && typeAhead.custom && typeAhead.session === editSession) typeAhead.row = ef.index
       focusEditorWhenReady(ef.index, $data.editingCol, false)
       owns = true
     } else if (ef.kind !== 'stay') {

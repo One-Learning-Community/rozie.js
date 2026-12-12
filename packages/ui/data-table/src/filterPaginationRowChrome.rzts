@@ -151,12 +151,15 @@ const onToggleExpand = (row, evt) => {
   // targets (re-focusing the SAME kept element — the focusActiveCell imperative-refocus
   // precedent). Kept for safety; it costs nothing when the node is unchanged. The rAF defers
   // past the synchronous reactive flush so any (re)created node exists first.
+  // preventScroll: the toggle may come from a row that is not in view (a script's click, an
+  // expander scrolled just out of sight); a plain focus() scrolled it back into view, moving the
+  // rows the user was looking at by the height of the panel it had just opened above them.
   const ownerRow = evt && evt.currentTarget && evt.currentTarget.closest ? evt.currentTarget.closest('tr') : null
   toggleRowExpandedState(row)
   if (ownerRow && typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(() => {
       const btn = ownerRow.querySelector('[data-expander]')
-      if (btn) btn.focus()
+      if (btn) btn.focus({ preventScroll: true })
     })
   }
 }

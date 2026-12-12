@@ -91,7 +91,9 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
     // `(click)` handlers outside the zone and their plain-field mutations would never render.
     `    return this.__rozieNgZone.run(() => {\n` +
     setAttrLine(slotName, scopeHash) +
-    `    const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);\n` +
+    // Round 4c (C9): `$implicit` carries the whole scope so a whole-scope fill (`let-scope`,
+    // from `<template #name="scope">`) binds it; the named keys serve destructured fills.
+    `    const view = vcr.createEmbeddedView(tpl, { ...(scope as object), $implicit: scope } as unknown as Record<string, unknown>);\n` +
     `    view.detectChanges();\n` +
     // `globalThis.Node`, not bare `Node`: a component whose <script> does
     // `import { Node } from '@tiptap/core'` (or any engine exporting a `Node`)
@@ -132,7 +134,9 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     // (see buildSlotMethod).
     `    return this.__rozieNgZone.run((): ReactivePortalHandle => {\n` +
     setAttrLine(slotName, scopeHash) +
-    `    const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);\n` +
+    // Round 4c (C9): `$implicit` carries the whole scope so a whole-scope fill (`let-scope`,
+    // from `<template #name="scope">`) binds it; the named keys serve destructured fills.
+    `    const view = vcr.createEmbeddedView(tpl, { ...(scope as object), $implicit: scope } as unknown as Record<string, unknown>);\n` +
     `    view.detectChanges();\n` +
     // `globalThis.Node`, not bare `Node`: a component whose <script> does
     // `import { Node } from '@tiptap/core'` (or any engine exporting a `Node`)
@@ -143,7 +147,7 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `    return {\n` +
     `      update: (s: unknown): void => {\n` +
     `        this.__rozieNgZone.run(() => {\n` +
-    `          Object.assign(view.context as object, s as object);\n` +
+    `          Object.assign(view.context as object, s as object, { $implicit: s });\n` +
     `          view.detectChanges();\n` +
     `        });\n` +
     `      },\n` +

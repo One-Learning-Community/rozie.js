@@ -162,7 +162,7 @@ $watch(() => $props.item, (v) => { handle.update({ item: v }) })
 </script>
 <template><div><slot name="item" portal reactive :params="['item']" /></div></template>
 </rozie>`);
-    expect(reactive).toMatch(/update: \(s: unknown\): void => \{\n\s*this\.__rozieNgZone\.run\(\(\) => \{\n\s*Object\.assign\(view\.context as object, s as object\);\n\s*view\.detectChanges\(\);/);
+    expect(reactive).toMatch(/update: \(s: unknown\): void => \{\n\s*this\.__rozieNgZone\.run\(\(\) => \{\n\s*Object\.assign\(view\.context as object, s as object, \{ \$implicit: s \}\);\n\s*view\.detectChanges\(\);/);
   });
 
   it('emits no NgZone import and no zone field for a component with none of the constructs', () => {

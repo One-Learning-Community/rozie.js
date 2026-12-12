@@ -77,6 +77,15 @@ for (const target of TARGETS) {
     await expect(buttons.first()).toHaveText('green', { timeout: 10_000 });
     await expect(buttons.last()).toHaveText('green', { timeout: 10_000 });
 
+    if (example === 'PortalContext') {
+      // Whole-scope portal fill `#item="scope"` (round 4c C9): `scope` is the object the
+      // wrapper passes to `$portals.item` (Angular binds it through the view's `$implicit`).
+      const whole = mount.locator('[data-portal-whole-scope-label]');
+      await expect(whole).toHaveCount(2, { timeout: 10_000 });
+      await expect(whole.first()).toHaveText('scope: Alpha');
+      await expect(whole.last()).toHaveText('scope: Beta');
+    }
+
     expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
     expect(consoleErrors, `console errors: ${consoleErrors.join('; ')}`).toEqual([]);
   });

@@ -45,6 +45,7 @@ import type {
 } from '../rewrite/collectReactImports.js';
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
 import { resolveTwoWayTarget } from './resolveTwoWayTarget.js';
+import { decodeAttributeValue, jsxAttrString } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 
 // CJS interop normalization.
 type GenerateFn = typeof import('@babel/generator').default;
@@ -462,13 +463,17 @@ function colonPropToJsxName(
 
 /**
  * Minimal HTML attribute-value escape for static attribute literals.
- * JSX accepts string literals in the same shape as HTML. We escape `"` and
- * backslashes; other characters pass through.
+ * JSX accepts string literals in the same shape as HTML. We escape `"` as a character
+ * reference; other characters pass through.
  */
 // A line break in a static attribute value is written as `&#10;` (JSX decodes it): kept as a
 // real line break, the output's re-indent added spaces after it, inside the value.
+// A JSX attribute string has no backslash escapes (fix round 1, F10): `\` is literal, so it is
+// written as is, and a `"` is written as `&quot;` (JSX decodes character references).
+// Fix round 3 (R4): the value is decoded with HTML attribute rules first and written with only
+// the references JSX reads correctly (core `jsxAttrString`).
 function escapeJsxAttrLiteral(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '&#10;');
+  return jsxAttrString(s);
 }
 
 /**
@@ -818,7 +823,9 @@ function composeClassName(attrs: AttributeBinding[], ctx: EmitAttrCtx): string {
         `React target: twoWayBinding not valid in class array context (Phase 07.3 Wave 3 Plan 07.3-06).`,
       );
     } else if (a.kind === 'static') {
-      const tokens = a.value.split(/\s+/).filter(Boolean);
+      // Fix round 3 (R6): a static class value is HTML, decoded (attribute rules) before it is
+      // split into tokens, as the other attribute paths do.
+      const tokens = decodeAttributeValue(a.value).split(/\s+/).filter(Boolean);
       segments.push({ kind: 'staticTokens', tokens });
     } else if (a.kind === 'binding') {
       if (isObjectLiteralExpression(a.expression)) {
@@ -836,8 +843,14 @@ function composeClassName(attrs: AttributeBinding[], ctx: EmitAttrCtx): string {
       // `twoWayBinding` guard above.
       throw new Error(`React target: spreadBinding not valid in class array context (Phase 14).`);
     } else {
-      // interpolated
-      segments.push({ kind: 'interpolated', segments: a.segments as InterpolatedSeg[] });
+      // interpolated — its static parts are HTML, decoded here (fix round 3, R6); a `:class`
+      // string or template literal reaching renderInterpolatedClass is JS and is not decoded.
+      segments.push({
+        kind: 'interpolated',
+        segments: (a.segments as InterpolatedSeg[]).map((seg) =>
+          seg.kind === 'static' ? { kind: 'static', text: decodeAttributeValue(seg.text) } : seg,
+        ),
+      });
     }
   }
 
@@ -1251,7 +1264,7 @@ function emitNonClassAttribute(
   // 14-06 ThemedButtonConsumer divergence). Mirror the `:style="'literal'"`
   // binding-path lowering so a static and bound string literal emit identically.
   if (attr.kind === 'static' && attr.name === 'style') {
-    return lowerStringLiteralStyle(attr.sourceLoc, attr.value);
+    return lowerStringLiteralStyle(attr.sourceLoc, decodeAttributeValue(attr.value));
   }
   if (attr.kind === 'static') {
     // Apply HTML→JSX alias for special-cased names (tabindex → tabIndex, etc.)
@@ -1402,7 +1415,7 @@ function emitNonClassAttribute(
   let lit = '';
   for (const seg of attr.segments) {
     if (seg.kind === 'static') {
-      lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
+      lit += decodeAttributeValue(seg.text).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent. G3: references decoded — nothing decodes a JS string; R1: with attribute rules, so `&region=eu` stays as written
     } else {
       // Phase 26 (D-06/SPEC-4) — per-segment wrap. A non-primitive interpolated
       // into an attribute string renders portable JSON instead of `[object

@@ -104,7 +104,15 @@ function readExample(name: string): string {
 
 /**
  * The byte-identity baseline for every tracked Angular fixture (prohibition
- * 4b). Advanced to `d9178cdb3` (2026-12-08), the data-table 0.10 final fix wave's rebless commit
+ * 4b). Advanced to `0e1e1bfe6` (2026-12-11), the dist-parity rebless for the Angular portal
+ * view context now carrying the scope as `$implicit` (ddb6946a5). The owed prohibition-5
+ * hand-diff (performed, not deferred): `git diff --name-only d9178cdb3 0e1e1bfe6` over the three
+ * tracked globs changed 2 of 133 fixtures, `PortalListStyled.angular.ts` and
+ * `PortalListStyledScss.angular.ts`, each by the one `createEmbeddedView` context line. Those are
+ * the only tracked fixtures that create a portal view; no tracked fixture's source uses a
+ * character reference or a whole-scope slot fill, the other emitter changes in that range, so
+ * nothing else was due to change. The next advance owes the same diff.
+ * Previously advanced to `d9178cdb3` (2026-12-08), the data-table 0.10 final fix wave's rebless commit
  * (B3: the whitespace after an `r-if` chain is no longer swallowed by the else-lookahead, so the
  * formatting line break after a closing `}` stays in the emitted template). The owed
  * prohibition-5 hand-diff (performed, not deferred): `git diff --name-only 5ca2774da d9178cdb3`
@@ -280,7 +288,7 @@ function readExample(name: string): string {
 // contain this object, and every gate below then fails with
 // "Command failed: git show …" (134 of 144 tests, one root cause). The
 // angular-matrix workflow sets it explicitly; keep them in sync.
-const BASELINE_COMMIT = 'd9178cdb3';
+const BASELINE_COMMIT = '0e1e1bfe6';
 
 /** `git show <commit>:<path>` — throws if the path did not exist at that commit. */
 function readAtBaseline(relPath: string): string {

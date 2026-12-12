@@ -126,7 +126,7 @@ export class PolarArea {
       return this.__rozieNgZone.run(() => {
       // Spike 004: portal-scope attribute injection.
       container.setAttribute('data-rozie-portal-tooltip', '52afe0aa');
-      const view = vcr.createEmbeddedView(tpl, scope as unknown as Record<string, unknown>);
+      const view = vcr.createEmbeddedView(tpl, { ...(scope as object), $implicit: scope } as unknown as Record<string, unknown>);
       view.detectChanges();
       for (const node of view.rootNodes as globalThis.Node[]) container.appendChild(node);
       this._portalViews.add(view as EmbeddedViewRef<unknown>);

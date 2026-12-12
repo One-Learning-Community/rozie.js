@@ -1,6 +1,6 @@
 <template>
 
-<input ref="inputElRef" class="rdt-cell-editor" type="text" data-editing-cell="" :aria-label="(a11yLabel()) ?? undefined" :value="draftValue()" @input="onInput($event)" @keydown="onKeydown($event)" @blur="onBlur()" />
+<input ref="inputElRef" class="rdt-cell-editor" type="text" data-editing-cell="" :aria-label="(a11yLabel()) ?? undefined" :value="draftValue()" @input="onInput($event)" @keydown="onKeydown($event)" @focus="onFocus($event)" @blur="onBlur()" />
 
 </template>
 
@@ -40,11 +40,15 @@ const props = withDefaults(
      */
     autofocus?: boolean;
     /**
+     * The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.
+     */
+    typedText?: string | null;
+    /**
      * The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.
      */
     columnLabel?: string;
   }>(),
-  { columnId: '', column: null, row: null, value: null, commit: null, cancel: null, autofocus: false, columnLabel: '' }
+  { columnId: '', column: null, row: null, value: null, commit: null, cancel: null, autofocus: false, typedText: null, columnLabel: '' }
 );
 
 const draft = ref('');
@@ -63,7 +67,24 @@ const inputElRef = ref<HTMLInputElement>();
 // control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
 // already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
 // `touched` keeps the live prop read from overwriting the user once they start typing.
-const draftValue = () => touched.value ? draft.value : props.value != null ? String(props.value) : '';
+// 0.11.0: a typed opening (`typedText` a string) starts the draft from the typed text instead.
+const typedOpen = () => typeof props.typedText === 'string';
+const draftValue = () => touched.value ? draft.value : typedOpen() ? String(props.typedText) : props.value != null ? String(props.value) : '';
+// 0.11.0: once the input has focus the typed text is the user's draft — it stops following the
+// prop — and the caret goes to its end (no select-all), as on the built-in editors.
+const onFocus = (e: any) => {
+  if (touched.value || !typedOpen()) return;
+  const text = String(props.typedText);
+  draft.value = text;
+  touched.value = true;
+  const el = e ? e.target : null;
+  if (el && el.setSelectionRange) {
+    const end = text.length;
+    try {
+      el.setSelectionRange(end, end);
+    } catch (err: any) {}
+  }
+};
 // Untyped handler param neutralizes to `any`, so reading e.target.value typechecks
 // ×6 (the global-filter idiom). Never inline `$data.x = $event.target.value`.
 const onInput = (e: any) => {
@@ -74,7 +95,7 @@ const onInput = (e: any) => {
 // C-08: an untouched editor commits the stored value as it is (a number 5 or a null stays
 // itself; the text draft would have committed "5" / ""), which the host sees as no change.
 const doCommit = () => {
-  props.commit && props.commit(touched.value ? draft.value : props.value);
+  props.commit && props.commit(touched.value ? draft.value : typedOpen() ? draftValue() : props.value);
 };
 const doCancel = () => {
   props.cancel && props.cancel();

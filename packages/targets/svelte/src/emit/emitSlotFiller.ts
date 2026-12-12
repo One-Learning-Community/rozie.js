@@ -96,6 +96,8 @@ function paramsDestructure(
   filler: SlotFillerDecl,
   shadowed: ReadonlySet<string>,
 ): string {
+  // Whole scope `#row="scope"` (round 4, C1): the snippet argument itself.
+  if (filler.scopeAs !== undefined) return filler.scopeAs;
   if (filler.params.length === 0) return '';
   return `{ ${filler.params
     .map((p) => {
@@ -186,7 +188,7 @@ export function emitSlotFiller(
 
   // Default-shorthand without params: bare children inside the component
   // tag. Svelte 5's implicit `children` snippet picks them up.
-  if (!filler.isDynamic && filler.name === '' && filler.params.length === 0) {
+  if (!filler.isDynamic && filler.name === '' && filler.params.length === 0 && filler.scopeAs === undefined) {
     return bodyMarkup;
   }
 

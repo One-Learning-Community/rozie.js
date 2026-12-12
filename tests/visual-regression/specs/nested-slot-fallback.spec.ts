@@ -128,6 +128,12 @@ for (const target of TARGETS) {
     await expect.poll(() => getSlotText(page, 'a2'), { timeout: 5_000 }).toContain('generic:');
     await expect.poll(() => getSlotText(page, 'b1'), { timeout: 5_000 }).toContain('family:');
     await expect.poll(() => getSlotText(page, 'b2'), { timeout: 5_000 }).toContain('builtin:');
+    // Whole-scope fills (`#cell-c1="s"`, `#cell="scope"`, round 4 C1) read the params object.
+    await expect.poll(() => getSlotText(page, 'c1'), { timeout: 5_000 }).toContain('family-scope: C1val');
+    await expect.poll(() => getSlotText(page, 'c2'), { timeout: 5_000 }).toContain('scope: C2val');
+    // Whole-scope fills of param-less slots (`#note="n"`, `#default="d"`, round 4c C8): `{}`.
+    await expect(mount.locator('[data-nsf-empty-scope="note"]')).toHaveText('note: none');
+    await expect(mount.locator('[data-nsf-empty-scope="default"]')).toHaveText('default: none');
 
     // Toggle: reverses both column arrays' order, forcing the r-for loop to
     // re-render. Re-assert the identical four outcomes to prove the
@@ -138,5 +144,11 @@ for (const target of TARGETS) {
     await expect.poll(() => getSlotText(page, 'a2'), { timeout: 5_000 }).toContain('generic:');
     await expect.poll(() => getSlotText(page, 'b1'), { timeout: 5_000 }).toContain('family:');
     await expect.poll(() => getSlotText(page, 'b2'), { timeout: 5_000 }).toContain('builtin:');
+    // Whole-scope fills (`#cell-c1="s"`, `#cell="scope"`, round 4 C1) read the params object.
+    await expect.poll(() => getSlotText(page, 'c1'), { timeout: 5_000 }).toContain('family-scope: C1val');
+    await expect.poll(() => getSlotText(page, 'c2'), { timeout: 5_000 }).toContain('scope: C2val');
+    // Whole-scope fills of param-less slots (`#note="n"`, `#default="d"`, round 4c C8): `{}`.
+    await expect(mount.locator('[data-nsf-empty-scope="note"]')).toHaveText('note: none');
+    await expect(mount.locator('[data-nsf-empty-scope="default"]')).toHaveText('default: none');
   });
 }

@@ -258,4 +258,21 @@ describe('parseTemplate (PARSE-04)', () => {
     expect(cls.kind).toBe('binding');
     expect(cls.value).toBe('card card--{{ variant }}');
   });
+
+  it('keeps `{{ }}` inside <style> / <script> as one raw text node (round 4, C4)', () => {
+    // HTML raw text: no interpolation, and an unmatched `{{` there is not ROZ051.
+    const css = ".a::after { content: '{{ x }}' } .b { y: 1 }";
+    const js = 'if (a) {{ b() }';
+    const synthetic = `<div><style>${css}</style><script>${js}</script><p>{{ x }}</p></div>`;
+    const { node, diagnostics } = parseTemplate(synthetic, { start: 0, end: synthetic.length }, synthetic);
+    expect(diagnostics).toEqual([]);
+    const root = rootElement(node!);
+    for (const [tag, text] of [['style', css], ['script', js]] as const) {
+      const el = findElements(root.children, tag)[0]!;
+      expect(el.children).toEqual([
+        { type: 'TemplateText', text, loc: { start: synthetic.indexOf(text), end: synthetic.indexOf(text) + text.length } },
+      ]);
+    }
+    expect(findElements(root.children, 'p')[0]!.children[0]!.type).toBe('TemplateInterpolation');
+  });
 });

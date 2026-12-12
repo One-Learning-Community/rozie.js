@@ -14,6 +14,7 @@ import { parseNumberDraft } from './helpers/numberDraft';
 // control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
 // already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
 // `touched` keeps the live prop read from overwriting the user once they start typing.
+// 0.11.0: a typed opening (`typedText` a string) starts the draft from the typed text instead.
 
 @customElement('rozie-editor-number')
 export default class EditorNumber extends SignalWatcher(LitElement) {
@@ -49,6 +50,10 @@ export default class EditorNumber extends SignalWatcher(LitElement) {
    * Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.
    */
   @property({ type: Boolean, reflect: true }) autofocus: boolean = false;
+  /**
+   * The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.
+   */
+  @property({ type: String, reflect: true, attribute: 'typed-text' }) typedText: string | null = null;
   /**
    * The column's human header, forwarded by the slot scope — used as the control's accessible name in place of the internal column id.
    */
@@ -93,10 +98,28 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`<input class="rdt-cell-editor" type="text" data-editing-cell="" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.draftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-ref="inputEl" data-rozie-s-b2792b32 />`;
+    return html`<input class="rdt-cell-editor" type="text" data-editing-cell="" aria-label=${rozieAttr(this.a11yLabel())} .value=${this.draftValue()} @input=${($event: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onInput($event); }} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onKeydown($event); }} @focus=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onFocus($event); }} @blur=${($event: FocusEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement }) => { this.onBlur(); }} data-rozie-ref="inputEl" data-rozie-s-b2792b32 />`;
   }
 
-  draftValue = () => this._touched.value ? this._draft.value : this.value != null ? String(this.value) : '';
+  typedOpen = () => typeof this.typedText === 'string';
+
+  draftValue = () => this._touched.value ? this._draft.value : this.typedOpen() ? String(this.typedText) : this.value != null ? String(this.value) : '';
+
+  // 0.11.0: once the input has focus the typed text is the user's draft — it stops following the
+  // prop — and the caret goes to its end (no select-all), as on the built-in editors.
+  onFocus = (e: any) => {
+  if (this._touched.value || !this.typedOpen()) return;
+  const text = String(this.typedText);
+  this._draft.value = text;
+  this._touched.value = true;
+  const el = e ? e.target : null;
+  if (el && el.setSelectionRange) {
+    const end = text.length;
+    try {
+      el.setSelectionRange(end, end);
+    } catch (err: any) {}
+  }
+};
 
   onInput = (e: any) => {
   this._draft.value = e && e.target ? e.target.value : '';
@@ -115,7 +138,7 @@ private __rozieFirstUpdateDone = false;
   if (!this.commit) return;
   // C-08: an untouched editor commits the stored value as it is — a stored "5" or an undefined is
   // not rewritten to 5 / null by a bare Enter or blur (the host sees no change).
-  if (!this._touched.value) {
+  if (!this._touched.value && !this.typedOpen()) {
     this.commit(this.value);
     return;
   }

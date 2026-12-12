@@ -8,7 +8,8 @@
     - a whitespace-only node with a line break between two elements is dropped;
     - same-line whitespace renders as one space;
     - whitespace inside <pre> and <textarea> is untouched, and so is an attribute value;
-    - a no-break space (&nbsp; or the character itself) is text, not whitespace.
+    - a no-break space (&nbsp; or the character itself) is text, not whitespace;
+    - characters that are syntax in a target's template language render literally.
   Each case's content starts right after its opening tag and ends right before
   its closing tag, so only the node in the middle is under test.
 -->
@@ -92,6 +93,17 @@ x</pre>
   <span data-testid="slot-fb-nbsp"><slot name="fb4">a b</slot></span>
   <span data-testid="attr-interp" title="a {{ $data.n }}
     b">z</span>
+  <!-- data-table 0.11.0 wave: static text that is syntax in some target's template language
+       (JSX `{ }`, Svelte `{ }`, Angular `{ } @`, Lit's template literal) renders literally. -->
+  <span data-testid="text-braces">a { b } c</span>
+  <span data-testid="text-braces-interp">a { b } {{ $data.n }}</span>
+  <span data-testid="text-braces-around">a { {{ $data.n }} }</span>
+  <span data-testid="text-entities">lt &lt; gt &gt; amp &amp;</span>
+  <span data-testid="text-template-literal">tick ` dollar ${ y } back \ slash</span>
+  <span data-testid="text-at">mail a@b.c and @if (x) { y }</span>
+  <span data-testid="text-close">close }} and {</span>
+  <pre data-testid="pre-braces">{ pre } `${x}` \</pre>
+  <span data-testid="rif-braces"><b r-if="$data.n > 0">in { b } @else</b></span>
 </div>
 </template>
 </rozie>

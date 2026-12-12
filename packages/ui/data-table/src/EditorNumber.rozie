@@ -73,6 +73,18 @@
         "Focus this editor's primary control when true — the host sets it for the one editor that should hold focus; reactive.",
     },
   },
+  // 0.11.0 — the `typedText` #editor scope prop: the text the user typed to open this editor, or
+  // null. A string at mount starts the draft from it instead of `value` (caret at the end, no
+  // select-all, as the built-in editors do), and later updates are followed until the input has
+  // focus. Forwarded by spreading the slot scope, so existing consumers need no change.
+  typedText: {
+    type: String,
+    default: null,
+    docs: {
+      description:
+        "The text the user typed to open this editor, from the `#editor` slot scope. A string starts the draft from it instead of `value`, with the caret at the end; `null` (the default) starts from `value`.",
+    },
+  },
   // C-11 — the column's human header, forwarded by the host's slot scope. `column` is an
   // OPAQUE passthrough (`type: null`), so reaching into `column.columnDef.header` is
   // unsound under the leaves' strict tsc — the host owns `headerLabel()` and hands the
@@ -111,7 +123,23 @@ import { parseNumberDraft } from './helpers/numberDraft'
 // control on the fine-grained targets and no per-target branch — the pattern `FilterSelect`
 // already uses (`selectValue()`), which is why FilterSelect was the one drop-in unaffected.
 // `touched` keeps the live prop read from overwriting the user once they start typing.
-const draftValue = () => ($data.touched ? $data.draft : ($props.value != null ? String($props.value) : ''))
+// 0.11.0: a typed opening (`typedText` a string) starts the draft from the typed text instead.
+const typedOpen = () => typeof $props.typedText === 'string'
+const draftValue = () => ($data.touched ? $data.draft : (typedOpen() ? String($props.typedText) : ($props.value != null ? String($props.value) : '')))
+
+// 0.11.0: once the input has focus the typed text is the user's draft — it stops following the
+// prop — and the caret goes to its end (no select-all), as on the built-in editors.
+const onFocus = (e) => {
+  if ($data.touched || !typedOpen()) return
+  const text = String($props.typedText)
+  $data.draft = text
+  $data.touched = true
+  const el = e ? e.target : null
+  if (el && el.setSelectionRange) {
+    const end = text.length
+    try { el.setSelectionRange(end, end) } catch (err) {}
+  }
+}
 
 const onInput = (e) => {
   $data.draft = e && e.target ? e.target.value : ''
@@ -130,7 +158,7 @@ const doCommit = () => {
   if (!$props.commit) return
   // C-08: an untouched editor commits the stored value as it is — a stored "5" or an undefined is
   // not rewritten to 5 / null by a bare Enter or blur (the host sees no change).
-  if (!$data.touched) { $props.commit($props.value); return }
+  if (!$data.touched && !typedOpen()) { $props.commit($props.value); return }
   const parsed = parseNumberDraft(draftValue())
   if (parsed.ok) $props.commit(parsed.value)
   else $props.commit($props.value)
@@ -189,6 +217,7 @@ $watch(() => $props.autofocus, (v) => {
   :value="draftValue()"
   @input="onInput($event)"
   @keydown="onKeydown($event)"
+  @focus="onFocus($event)"
   @blur="onBlur()"
 />
 </template>

@@ -11,6 +11,9 @@
   the injected value is missing and the button renders empty. Clicking the button
   cycles the provider's color, so the cell also proves the portal content stays
   connected to the provider (reactive round-trip through the portal).
+
+  The second PortalList fills its portal with the whole-scope form `#item="scope"` (no
+  destructuring, round 4c C9): `scope` is the object the wrapper passes to `$portals.item`.
 -->
 <rozie name="PortalContextDemo">
 
@@ -41,6 +44,11 @@
       </template>
     </PortalList>
   </ThemeProvider>
+  <PortalList :items="$data.items">
+    <template #item="scope">
+      <em data-portal-whole-scope-label>scope: {{ scope.item.label }}</em>
+    </template>
+  </PortalList>
 </div>
 </template>
 

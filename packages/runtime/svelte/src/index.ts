@@ -52,3 +52,4 @@ export { keynav, type KeynavActionOpts } from './keynav.js';
 export { roziePortal } from './roziePortal.js';
 export { rozieListeners, type RozieListener } from './rozieListeners.js';
 export { rozieOnce } from './rozieOnce.js';
+export { rozieSelected } from './rozieSelected.js';

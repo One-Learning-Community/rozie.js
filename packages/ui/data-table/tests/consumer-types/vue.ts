@@ -256,3 +256,13 @@ handle.scrollToRow(3, { align: 'center', behavior: 'smooth' });
 handle.pinColumn('name', 'left'); // legacy side, still typed
 // @ts-expect-error — not a pin side
 handle.pinColumn('name', 'middle');
+
+// 0.11.0 `typedText`: the #editor scope forwards whole to the text/number drop-ins (the docs'
+// spread form), typedText included, and both sides agree on its type.
+export type EditorScopeSpreadsIntoDropins = [
+  Expect<[DataTableEditorSlotContext] extends [EditorTextProps] ? true : false>,
+  Expect<[DataTableEditorSlotContext] extends [EditorNumberProps] ? true : false>,
+  Expect<Same<DataTableEditorSlotContext['typedText'], string | null>>,
+  Expect<Same<NonNullable<EditorTextProps['typedText']>, string>>,
+  Expect<Same<NonNullable<EditorNumberProps['typedText']>, string>>,
+];

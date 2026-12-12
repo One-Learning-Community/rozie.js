@@ -39,6 +39,9 @@
       <slot name="cell" :row="$props.row" :value="$props.row[col.key]">builtin:{{ $props.row[col.key] }}</slot>
     </slot>
   </div>
+  <!-- Two slots with no params (round 4c C8): a whole-scope fill of either gets `{}`. -->
+  <slot name="note" />
+  <slot />
 </div>
 </template>
 

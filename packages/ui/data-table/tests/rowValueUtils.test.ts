@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { setDeep, getDeep, replaceRowValue, replaceRowValues } from '../src/helpers/rowValueUtils'
+import { setDeep, getDeep, replaceRowValue, replaceRowValues, structurallyEqualRecord } from '../src/helpers/rowValueUtils'
 
 describe('setDeep (C-04)', () => {
   it('sets a dotted path without mutating the input, cloning each object on the path', () => {
@@ -74,3 +74,76 @@ describe('select option helpers (G-12, C-11)', () => {
     expect(selectCommitValue([], 'x')).toBe('x')
   })
 })
+
+describe('structurallyEqualRecord (0.11.0 F2)', () => {
+  it('treats a deep clone of plain data as equal: nested objects, arrays and Dates', () => {
+    const a = { id: 1, name: 'x', when: new Date(2026, 0, 2), tags: ['p', 'q'], meta: { n: 1, deep: { k: [1, { z: 2 }] } } }
+    expect(structurallyEqualRecord(a, structuredClone(a))).toBe(true)
+    expect(structurallyEqualRecord(a, JSON.parse(JSON.stringify({ ...a, when: null })))).toBe(false)
+  })
+  it('sees a changed value anywhere in the record', () => {
+    const a = { b: 'v', meta: { stamp: 1 }, when: new Date(1000) }
+    expect(structurallyEqualRecord(a, { ...a, b: 'v ' })).toBe(false)
+    expect(structurallyEqualRecord(a, { ...a, meta: { stamp: 2 } })).toBe(false)
+    expect(structurallyEqualRecord(a, { ...a, when: new Date(1001) })).toBe(false)
+    expect(structurallyEqualRecord(a, { ...a, extra: undefined })).toBe(false)
+    expect(structurallyEqualRecord({ l: [1, 2] }, { l: [1, 2, 3] })).toBe(false)
+    expect(structurallyEqualRecord({ l: [1, 2] }, { l: { 0: 1, 1: 2 } })).toBe(false)
+  })
+  it('compares everything else by Object.is', () => {
+    expect(structurallyEqualRecord({ v: NaN }, { v: NaN })).toBe(true)
+    expect(structurallyEqualRecord({ v: 0 }, { v: -0 })).toBe(false)
+    const f = () => 1
+    expect(structurallyEqualRecord({ f }, { f })).toBe(true)
+    expect(structurallyEqualRecord({ f }, { f: () => 1 })).toBe(false)
+    class Money { constructor(public n: number) {} }
+    // A class instance is not plain data: same instance only.
+    expect(structurallyEqualRecord({ m: new Money(1) }, { m: new Money(1) })).toBe(false)
+    expect(structurallyEqualRecord(null, null)).toBe(true)
+    expect(structurallyEqualRecord({ a: 1 }, null)).toBe(false)
+  })
+  it('is bounded and cycle-safe', () => {
+    const a: any = { n: 1 }
+    a.self = a
+    const b: any = { n: 1 }
+    b.self = b
+    expect(() => structurallyEqualRecord(a, b)).not.toThrow()
+    let deepA: any = { v: 1 }
+    let deepB: any = { v: 1 }
+    for (let i = 0; i < 200; i++) { deepA = { c: deepA }; deepB = { c: deepB } }
+    // Past the depth bound the comparison answers "not equal" (the safe side), never throws.
+    expect(() => structurallyEqualRecord(deepA, deepB)).not.toThrow()
+    expect(structurallyEqualRecord(deepA, deepB)).toBe(false)
+  })
+})
+
+describe('structurallyEqualRecord (0.11.0 fix round 2, G5)', () => {
+  it('compares a top-level record by its own keys whatever its prototype (0.10.2 shallow rule)', () => {
+    class Row { constructor(public id: number, public b: string) {} }
+    expect(structurallyEqualRecord(new Row(1, 'x'), new Row(1, 'x'))).toBe(true)
+    expect(structurallyEqualRecord(new Row(1, 'x'), new Row(1, 'y'))).toBe(false)
+    class Money { constructor(public n: number) {} }
+    // Below the top level a class instance is still not plain data: same instance only.
+    expect(structurallyEqualRecord(new Row(1, 'x') as any, Object.assign(new Row(1, 'x'), {}))).toBe(true)
+    const m = new Money(1)
+    expect(structurallyEqualRecord({ m }, { m })).toBe(true)
+    expect(structurallyEqualRecord({ m }, { m: new Money(1) })).toBe(false)
+  })
+  it('compares shared substructure once (a depth-25 diamond is fast)', () => {
+    const diamond = (): any => {
+      let d: any = { leaf: 1 }
+      for (let i = 0; i < 25; i++) d = { l: d, r: d }
+      return d
+    }
+    const a = diamond()
+    const b = diamond()
+    const t0 = performance.now()
+    expect(structurallyEqualRecord(a, b)).toBe(true)
+    expect(performance.now() - t0).toBeLessThan(200)
+    // and an unequal leaf is still seen
+    let c: any = { leaf: 2 }
+    for (let i = 0; i < 25; i++) c = { l: c, r: c }
+    expect(structurallyEqualRecord(a, c)).toBe(false)
+  })
+})
+

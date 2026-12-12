@@ -15,7 +15,7 @@ import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpe
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, serializeTsv, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets, fillPlan, fillDragCorners } from './helpers/rangeFill';
-import { getDeep, replaceRowValue, indexOfRowIn, shallowEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
+import { getDeep, replaceRowValue, indexOfRowIn, structurallyEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
 import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
 import { parseNumberDraft, numberSourceInvalid } from './helpers/numberDraft';
 import { toIsoDateString } from './helpers/dateValue';
@@ -37,7 +37,7 @@ import { sliceEqual } from './helpers/sliceEqual';
 // by ALL virtual-core RUNTIME references sitting behind `if ($props.virtual)` / a `virtualizer`
 // guard so they never execute when off — the import token is the only static virtual-core
 // presence. NO per-framework adapter (the codegen guard forbids @tanstack/<fw>-virtual).
-import { Virtualizer, elementScroll, observeElementRect, observeElementOffset, measureElement as measureVirtualElement } from '@tanstack/virtual-core';
+import { Virtualizer, elementScroll as virtualElementScroll, observeElementRect, observeElementOffset, measureElement as measureVirtualElement } from '@tanstack/virtual-core';
 import { createHoldController, viewStatesEqual, CLEAN_VIEW_STATE } from './helpers/heldView';
 
 // S-9 (0.10.x patch): the row virtualizer's `measureElement` (the windowing partial takes it from
@@ -207,7 +207,7 @@ export interface DataTableCellSlotContext {
   row: any;
   value: any;
 }
-/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. */
+/** The `#editor` (and `#editor-<columnId>`) slot context. `commit(value)` saves the edit (`{ toRange: true }` writes it to every cell of the selected range); `cancel()` discards it. `typedText` is the text the user typed to open this editor (the opening key plus any keys typed before the editor took focus), or `null` when it was opened another way (F2, Enter, a click, a verb, a row edit); `value` stays the stored value. */
 export interface DataTableEditorSlotContext {
   columnId: string;
   column: TableColumn<any, any, unknown>;
@@ -221,6 +221,7 @@ export interface DataTableEditorSlotContext {
   autofocus: boolean;
   rangeSize: number;
   labels: DataTableLabels;
+  typedText: string | null;
 }
 // DataTableLabels and DataTableCellsChangedOp are declared in helpers/labels.ts (next to the
 // English defaults, which a type gate holds equal to them) so the drop-ins' label types can be
@@ -262,7 +263,7 @@ interface CellCtx { columnId: string; column: TableColumn<any, any, unknown>; ro
 
 interface EditorCtx { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels; }
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; typedText: string | null; rangeSize: number; labels: DataTableLabels; }
 
 interface DataTableProps {
   /**
@@ -484,7 +485,7 @@ interface DataTableProps {
   renderEditor?: (ctx: EditorCtx) => ReactNode;
   slots?: { [key: `colHeader-${string}`]: ((params: { columnId: string; column: TableColumn<any, any, unknown>; label: string }) => import('react').ReactNode) | undefined; [key: `filter-${string}`]: ((params: { columnId: string; value: any; uniqueValues: any[]; minMax: [number, number] | null; columnLabel: string; setFilter: (columnId: string, value: any) => void; labels: DataTableLabels }) => import('react').ReactNode) | undefined; [key: `cell-${string}`]: ((params: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any }) => import('react').ReactNode) | undefined; [key: `editor-${string}`]: ((params: { columnId: string; column: TableColumn<any, any, unknown>; row: any; value: any; commit: (value: any, options?: {
     toRange?: boolean;
-  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; rangeSize: number; labels: DataTableLabels }) => import('react').ReactNode) | undefined; [key: string]: ((...args: any[]) => import('react').ReactNode) | undefined; };
+  }) => void; cancel: () => void; columnLabel: string; autofocus: boolean; typedText: string | null; rangeSize: number; labels: DataTableLabels }) => import('react').ReactNode) | undefined; [key: string]: ((...args: any[]) => import('react').ReactNode) | undefined; };
 }
 
 export interface DataTableHandle {
@@ -587,6 +588,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const pendingWrite = useRef(false);
   const editSnapshot = useRef<any>(null);
   const unstampedEcho = useRef(false);
+  const lastTableWrite = useRef<unknown[] | null>(null);
   const prevRowIds = useRef<string[] | null>(null);
   const pendingEditFollow = useRef<any>(null);
   const lastPageStart = useRef<any>(null);
@@ -615,12 +617,17 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const holdFallbackWarned = useRef(false);
   const measuredRowCount = useRef(0);
   const measuredRowTotal = useRef(0);
-  const windowVerBumpPending = useRef(false);
+  const scrollEndReleasedFrom = useRef<number | null>(null);
   const scrollEndPinnedTop = useRef<number>(-1);
+  const scrollEndHolding = useRef<boolean>(false);
+  const scrollEndSeenMax = useRef<number>(-1);
   const scrollEndPinned = useRef<boolean>(false);
   const scrollEndPinnedCount = useRef<number>(-1);
+  const windowVerBumpPending = useRef(false);
   const remeasurePending = useRef(false);
+  const rowCommitPass = useRef<any>(null);
   const remeasureRaf = useRef<any>(null);
+  const scrollEndAnchoringOff = useRef<boolean>(false);
   const afterRowRemeasure = useRef(refineRowEstimate);
   const colRtlObserverEl = useRef<any>(null);
   const colRtlObserver = useRef<any>(null);
@@ -634,11 +641,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const editOpenSession = useRef(0);
   const activeCellEngaged = useRef(false);
   const gridEmptyFallback = useRef(false);
+  const typeAhead = useRef<any>(null);
   const rangeActive = useRef(false);
   const reportedActiveCell = useRef<any>(null);
   const pendingAbsTarget = useRef<any>(null);
   const selectAllBox = useRef<any>(null);
   const rangeCommitIntent = useRef(false);
+  const rowCommitObserver = useRef<any>(null);
   const pendingCuts = useRef<any>(null);
   const fillDragMove = useRef<any>(null);
   const fillDragUp = useRef<any>(null);
@@ -670,8 +679,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     committed: boolean;
   } | null>(null);
   const rangeClickPending = useRef<any>(null);
-  const typeAhead = useRef<any>(null);
   const rangeTransition = useRef(false);
+  const typeAheadEscapeSession = useRef(-1);
   const rangeDragMoved = useRef(false);
   const [data, setData] = useControllableState({
     value: props.data,
@@ -834,6 +843,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const [editingRow, setEditingRow] = useState(-1);
   const [editingCol, setEditingCol] = useState(-1);
   const [draftValue, setDraftValue] = useState<any>(null);
+  const [typedText, setTypedText] = useState<any>(null);
   const [invalidMsg, setInvalidMsg] = useState('');
   const [editVer, setEditVer] = useState(0);
   const [editFocusColId, setEditFocusColId] = useState<any>(null);
@@ -883,6 +893,43 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     return own;
   }
 
+  // D-19: the row virtualizer's `scrollToFn` (the windowing partial takes it from the host, as it
+  // does `measureElement`). virtual-core corrects the scroll position when a row above the
+  // viewport changes size, as `scrollTo(its cached offset + the accumulated correction)`. For a
+  // view held at the END that is wrong twice over: the cached offset is only refreshed by the next
+  // scroll event, so a correction issued in the same frame as a scroll the table or the user just
+  // made pulls the view back to where it was; and the target is clamped to a maximum the framework
+  // has not committed yet. While the end is held, every correction means "stay at the end".
+  // A programmatic scroll (scrollToIndex / scrollToOffset, `scrollState` set) and the column
+  // virtualizer (horizontal) keep virtual-core's own scroll.
+  function elementScroll(offset: any, options: any, instance: any) {
+    if (instance.options.horizontal || instance.scrollState) return virtualElementScroll(offset, options, instance);
+    noteScrollEnd();
+    if (scrollEndHeld()) {
+      holdScrollEnd();
+      return;
+    }
+    // The view was held at the end and the user has just scrolled up out of it. Until the next
+    // scroll event virtual-core's cached offset is still the END, so a correction issued now is
+    // "the end, plus a little": it would put the view straight back where the user left (measured:
+    // a scroll up made in the frame the end rows were first measured was undone, and the view,
+    // back on the maximum, was taken for a new scroll to the end). That one stale correction is
+    // dropped; the first scroll event refreshes the offset and corrections resume.
+    if (scrollEndReleasedFrom.current !== null) {
+      if (instance.scrollOffset === scrollEndReleasedFrom.current) return;
+      scrollEndReleasedFrom.current = null;
+    }
+    virtualElementScroll(offset, options, instance);
+    // A correction that leaves the view on the maximum is not the user arriving at the end
+    // (rows above the view measured taller, rows below it had been over-estimated): recorded as
+    // the table's own offset, so noteScrollEnd() does not take it for a scroll to the end and hold
+    // it there (measured: a scroll that stopped 60px short of the end was held at the end). Any
+    // move the user made before it has been judged above.
+    if (gridScrollEl.current && gridScrollEl.current.scrollHeight - gridScrollEl.current.clientHeight - gridScrollEl.current.scrollTop <= 1) {
+      scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
+    }
+  }
+
   // table-core instance — top-level `let` referenced from hooks → React hoists to
   // useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
   // getRowModel-reading closures capture the LIVE instance, NOT an empty initial
@@ -924,6 +971,19 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // D-19 (quick 260923-rrr): "the user scrolled to the end" — recorded only when the scroll
   // offset actually MOVED (a growth-driven onChange leaves it where it was), with the row count
   // and offset at that moment. See scheduleRemeasure() in virtualization.rzts.
+
+  // scrollEndSeenMax: the scroll container's maximum offset the last time the table looked. A user
+  // who scrolled to the end reached THAT maximum; by the time the table judges the scroll, rows
+  // measured in between may already have made the content taller.
+
+  // scrollEndReleasedFrom: virtual-core's cached scroll offset at the moment a held view was let
+  // go by a scroll up; `null` otherwise. See elementScroll().
+
+  // scrollEndAnchoringOff: the table has set `overflow-anchor: none` inline on the scroll
+  // container (it does while the end is held; see syncScrollEndAnchoring()).
+
+  // scrollEndHolding: the shared engine is re-feeding the estimate and correcting the anchor row
+  // (it writes scrollTop itself); the end-pin is not re-judged on that write.
   // ── Grid interaction-mode constants + DOM root (phase 49, REQ-2/6) ────────────────────
   // Fixed PageUp/PageDown row step (D-06). Phase 53 swaps this for the visible-window size
   // via the same focusActiveCell() scroll-into-view seam — kept a top-level const so that
@@ -1015,6 +1075,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // it as an external swap. The next refresh still brings an open edit's snapshot up to date with
   // it (same length), so a Tab-advance's new editor is not closed as if the data had been swapped.
   // One-shot: cleared by the refresh that saw the data change.
+  // Item 2 (0.11.0): the array the table itself last wrote (writeData). An unstamped echo is taken
+  // for the echo of that write only when the record at the open edit's index equals the one written
+  // there (echoMatchesWrite); a refetch that put another record there is an external swap.
   // A3: a non-zero server total has been seen under `manual`. Until then a total of zero is the
   // count not having arrived yet, and the D-12 zero-total clamp must not reset a restored page.
   // Part 3 (active cell follows its record): the visible row ids at the end of the last
@@ -1969,6 +2032,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     carryPendingCuts(prevData, next);
     pendingWrite.current = true;
     const fresh = Array.isArray(next) ? next.slice() : next;
+    lastTableWrite.current = Array.isArray(fresh) ? fresh : null;
     try {
       Object.defineProperty(fresh, DATA_WRITE_TOKEN_KEY, {
         value: true,
@@ -2421,12 +2485,180 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Upper bound on the frames scheduleRemeasure() will wait for the framework to commit a recycled
   // window (N-05). Measured commit lag is 1 frame on React/Angular; 10 is generous headroom.
   const REMEASURE_MAX_FRAMES = 10;
+
+  // ── D-19: a user who scrolled to the END stays at the end while rows measure ───────────────
+  // Rows that measure taller than their estimate, and the estimate itself converging upward, make
+  // the content grow under a view that sits at the bottom. The table remembers that the view was
+  // at the end (the pin) and carries it down as the growth commits.
+  //
+  // noteScrollEnd(): judge the pin — only when the scroll offset MOVED since the last look. Two
+  // writes of the table's own record the offset they left, so they are not judged as a move:
+  // holdScrollEnd() (the end, while it is held) and the estimate re-feed's anchor correction
+  // (remeasureWindow()). virtual-core's corrections on a view that is NOT held are not recorded:
+  // they are judged like any other move. Called at every virtualizer change, at the start of
+  // every sweep, and before every scroll correction, so a move the user made is always judged
+  // before the table writes over it.
+  //   - At the end = at the container's current maximum, OR at the maximum it had the last time
+  //     the table looked (a scroll to the bottom reaches the maximum of THAT moment; rows measured
+  //     before the scroll is judged may already have made the content taller — measured: a scroll
+  //     made in the frame of the first measurement was judged 1,116px from the end and left
+  //     there). Judged on the DOM only, never on virtual-core's model: while rendered rows are
+  //     still unmeasured the DOM is taller than the model, so an offset well short of the DOM end
+  //     is already past the model's — and the view would be carried to an end the user never
+  //     scrolled to.
+  //   - Only a container that actually scrolls can be at its end: a table shorter than its box is
+  //     at offset 0 = maximum 0, and must not jump to the bottom when its rows later grow.
+  //   - Once pinned, growth never clears the pin: it leaves the offset where it was. Only a move
+  //     UP that the table did not make does (the user scrolling away).
+  // scrollEndHeld(): the view is pinned to the end and the row count is the one it was pinned at
+  // (appending rows must not auto-follow them).
+  function scrollEndHeld() {
+    return scrollEndPinned.current && !!gridScrollEl.current && !remeasureDisposed.current && windowSource().length === scrollEndPinnedCount.current;
+  }
+  // syncScrollEndAnchoring(): the browser's scroll anchoring on the container is OFF exactly
+  // while the end is held. While it is held the table writes the offset itself, and the rule
+  // above ("only a move up that the table did not make lets go") needs the offset to move for no
+  // other reason. Anchoring breaks that: when the content above the view grows it moves the
+  // offset DOWN by the growth, in the same scroll event as a scroll up the user made just before,
+  // and the sum is not a move up (measured: up 300, anchored down 806, read as growth, view put
+  // back at the bottom). Anchoring is left alone whenever the end is not held. Called wherever the
+  // hold can end: noteScrollEnd(), holdScrollEnd() (which finds it ended), the row-model re-feed
+  // (a row count change ends it) and teardownRemeasure().
+  const syncScrollEndAnchoring = useCallback(() => {
+    const off = scrollEndHeld();
+    if (off === scrollEndAnchoringOff.current || !gridScrollEl.current) return;
+    scrollEndAnchoringOff.current = off;
+    if (off) gridScrollEl.current.style.setProperty('overflow-anchor', 'none');else gridScrollEl.current.style.removeProperty('overflow-anchor');
+  }, [scrollEndHeld]);
+  function noteScrollEnd() {
+    if (!virtualizer.current || !gridScrollEl.current || remeasureDisposed.current) return;
+    if (scrollEndHolding.current) return;
+    const top = gridScrollEl.current.scrollTop;
+    const maxTop = gridScrollEl.current.scrollHeight - gridScrollEl.current.clientHeight;
+    if (!virtualizer.current.scrollState && top !== scrollEndPinnedTop.current) {
+      const count = windowSource().length;
+      const atEnd = maxTop > 1 && (maxTop - top <= 1 || scrollEndSeenMax.current > 1 && Math.abs(top - scrollEndSeenMax.current) <= 1);
+      // Any decrease that did not land on the maximum is the user: the table only ever writes the
+      // maximum while it holds the end, and a browser clamp (content shrank) lands ON the new
+      // maximum, which `atEnd` already covers. No tolerance here — with one, a scroll that creeps
+      // up a pixel per event is never seen as a move (each step is within the tolerance of the
+      // offset recorded at the step before), the pin stays latched, and the next sweep puts the
+      // view back at the bottom.
+      const movedUp = top < scrollEndPinnedTop.current;
+      const held = scrollEndPinned.current && count === scrollEndPinnedCount.current;
+      // Arriving at the end is a move DOWN onto it. A move up that lands on the maximum is the
+      // browser clamping the offset because the content shrank under it: that keeps a view that
+      // is held, and does not make one that is not (measured: after rows were appended to a held
+      // table, its total converged lower, the clamp put the view on the new maximum, and it was
+      // held again — following the appended rows).
+      const pinned = atEnd && (held || !movedUp) || held && !movedUp;
+      // Let go. When this is judged before the scroll event for the move has reached virtual-core
+      // (a correction issued in the same frame), its cached offset is still the one from before
+      // the move; see the host's scrollToFn (DataTable.rozie) for what that offset must not do.
+      // Judged from the scroll event itself the cached offset is already the new position, and
+      // there is nothing stale to guard against: corrections must keep applying.
+      scrollEndReleasedFrom.current = scrollEndPinned.current && !pinned && virtualizer.current.scrollOffset !== top ? virtualizer.current.scrollOffset : null;
+      scrollEndPinned.current = pinned;
+      scrollEndPinnedTop.current = top;
+      scrollEndPinnedCount.current = count;
+    }
+    scrollEndSeenMax.current = maxTop;
+    syncScrollEndAnchoring();
+  }
+  // holdScrollEnd(): put a pinned view back at the container's maximum and record the offset as
+  // the table's own, so noteScrollEnd() does not read it as a move.
+  function holdScrollEnd() {
+    if (!scrollEndHeld()) {
+      syncScrollEndAnchoring();
+      return;
+    }
+    const maxTop = gridScrollEl.current.scrollHeight - gridScrollEl.current.clientHeight;
+    if (maxTop - gridScrollEl.current.scrollTop > 1) gridScrollEl.current.scrollTop = maxTop;
+    scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
+    scrollEndSeenMax.current = maxTop;
+  }
+  // watchRowCommits(): when the framework inserts rows while a sweep is waiting for it, run the
+  // sweep in that microtask instead of a frame later, and measure the inserted rows there.
+  // A row entering the window is rendered at its real height where virtual-core placed it at its
+  // estimate. Two things correct the scroll position for the difference: the browser's scroll
+  // anchoring, when it lays the rows out, and virtual-core, when it measures them — from the offset
+  // it read at the last scroll event. Measured before the scroll event for the anchoring is
+  // dispatched, virtual-core's correction starts from the offset before the anchoring and replaces
+  // it: one correction. React commits in a task after a frame is painted, so its rows were measured
+  // (by virtual-core's ResizeObserver) only after that scroll event, and the two corrections added
+  // up (measured per wheel tick up: 24–36px with fixed 34px rows estimated at 40, up to 54 with
+  // variable heights; the other targets 0, with an occasional tick of 3–16.6 that this removes too).
+  // rowCommitPass (declared above scheduleRemeasure) is the waiting sweep's own pass, so the
+  // observer, created once at mount, never runs a closure from an older render. The observer runs
+  // that pass at most once per frame: it clears rowCommitPass, and only the sweep's next frame pass
+  // re-arms it. Every row insert of a sweep would otherwise run a whole remeasureWindow() — with
+  // its estimate re-feed — with no frame in between and no limit on how many: a window that kept
+  // changing would hold the main thread. A later insert in the same frame (the rows the first
+  // pass's measurements brought into the window) still has its own rows measured below: that costs
+  // one measurement per inserted row, and a row measured again at the same size changes nothing.
+  function onRowsCommitted(records: any) {
+    if (!remeasurePending.current || remeasureDisposed.current || !virtualizer.current || virtualizer.current.scrollState) return;
+    const pass = rowCommitPass.current;
+    const added = [];
+    for (const r of records as any) {
+      for (const n of r.addedNodes as any) {
+        if (n.nodeType === 1 && n.matches('tr[data-index]') && ownedByGrid(n)) added.push(n);
+      }
+    }
+    if (!added.length) return;
+    rowCommitPass.current = null;
+    // virtual-core measures a row synchronously only when no scroll is in progress; during one it
+    // waits for its ResizeObserver, which delivers after the next layout — after the scroll event
+    // for the anchoring when the rows were committed after a frame was painted (React). Measure
+    // the inserted rows now, judging the user's scroll first as every sweep does.
+    noteScrollEnd();
+    if (virtualizer.current.isScrolling) {
+      const measured = [];
+      const ms = virtualizer.current.getMeasurements();
+      // virtual-core's own reference: the offset at the last scroll event plus the corrections it
+      // has made since (they add up until the next scroll event).
+      const from = virtualizer.current.scrollOffset + (virtualizer.current.scrollAdjustments || 0);
+      let shift = 0;
+      for (const tr of added as any) {
+        const index = Number(tr.getAttribute('data-index'));
+        const size = measureElement(tr, null, virtualizer.current);
+        measured.push([index, size]);
+        const m = ms ? ms[index] : null;
+        if (m && m.start < from) shift = shift + size - m.size;
+      }
+      // Only when the offset is where virtual-core thinks it is, or away from it by exactly the
+      // anchoring of these rows: virtual-core corrects from its own offset, so a scroll made since
+      // the last scroll event (by the user, in the same task as the commit) would be undone. Such a
+      // commit is left to the ResizeObserver, as before.
+      const top = gridScrollEl.current.scrollTop;
+      if (Math.abs(top - from) <= 2 || Math.abs(top - from - shift) <= 2) {
+        for (const [index, size] of measured as any) virtualizer.current.resizeItem(index, size);
+      }
+    }
+    if (pass) pass();
+  }
+  const watchRowCommits = useCallback(() => {
+    if (rowCommitObserver.current || !gridScrollEl.current || !virtualizer.current || typeof MutationObserver === 'undefined') return;
+    rowCommitObserver.current = new MutationObserver(onRowsCommitted);
+    rowCommitObserver.current.observe(gridScrollEl.current, {
+      childList: true,
+      subtree: true
+    });
+  }, [onRowsCommitted]);
   // 87-13 (CR-01): idempotent teardown for the deferred sweep — the same discipline
   // teardownFillDrag()/teardownRangeDrag() already follow. Cancels a pending pass and latches
   // `remeasureDisposed` so the microtask twin (which carries no cancellable handle) and any
   // in-flight onChange both bail instead of writing to a torn-down instance.
   const teardownRemeasure = useCallback(() => {
     remeasureDisposed.current = true;
+    // The hold ends with the instance; so does the inline overflow-anchor it set (a remount reuses
+    // the element: React StrictMode, a Lit element moved in the DOM).
+    syncScrollEndAnchoring();
+    rowCommitPass.current = null;
+    if (rowCommitObserver.current) {
+      rowCommitObserver.current.disconnect();
+      rowCommitObserver.current = null;
+    }
     if (remeasureRaf.current != null) {
       // Discriminate on requestAnimationFrame — the SAME predicate scheduleRemeasure() branched
       // on when it produced this handle. Testing cancelAnimationFrame instead would hand a
@@ -2435,7 +2667,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       remeasureRaf.current = null;
     }
     remeasurePending.current = false;
-  }, []);
+  }, [syncScrollEndAnchoring]);
   // pinnedEditIndex(): the FULL-MODEL row index of the row currently in edit (D-02 pin-row),
   // or -1 when no editor is open. Under virtualization `$data.rows` is the FULL pre-pagination
   // model, so editingRow (single-cell) / editingRowIndex (full-row) — both in that index space —
@@ -2498,6 +2730,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // regression); the next settled onChange re-measures the stable window. Manual-scroll
     // recycling (the CR-01 case) has scrollState === null, so it measures normally.
     if (virtualizer.current.scrollState) return true;
+    // D-19: judge a scroll the user made BEFORE measuring anything — the measuring below is what
+    // makes the content taller than the maximum they scrolled to.
+    noteScrollEnd();
     const trs = gridRoot.current.querySelectorAll('tbody.rdt-tbody > tr[data-index]');
     const rendered = new Set();
     for (const tr of trs as any) {
@@ -2530,64 +2765,60 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // reference TDZ this indirection avoids, the same class remeasureColumnWindow()'s comment
     // documents for columnVirtualizerOptions()). Inert (no-op) until the host assigns it; the
     // off/pre-mount path never reaches this line since virtualizer is null there.
+    // D-19: the re-feed corrects the anchor row by writing scrollTop itself. That write is the
+    // table's, never a move to judge:
+    //   - for a view held at the end, the end is what it is put back to;
+    //   - for any other view, the offset it left is recorded as the table's own. The write is
+    //     made before the framework has committed the taller spacer, so near the end it is
+    //     clamped to the container's maximum of that moment — and "the offset moved and it is at
+    //     the maximum" would otherwise read as the user scrolling to the end (measured: a view the
+    //     user had scrolled 360px up from the end was pinned by this write and carried to the
+    //     bottom).
+    const topBeforeRefeed = gridScrollEl.current ? gridScrollEl.current.scrollTop : 0;
+    scrollEndHolding.current = true;
     if (afterRowRemeasure.current) afterRowRemeasure.current();
+    scrollEndHolding.current = false;
+    if (scrollEndHeld()) holdScrollEnd();else if (gridScrollEl.current && gridScrollEl.current.scrollTop !== topBeforeRefeed) scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
     return covered;
-  }, [measureElement, ownedByGrid, rowSizeIncludesDetail]);
+  }, [holdScrollEnd, measureElement, noteScrollEnd, ownedByGrid, rowSizeIncludesDetail, scrollEndHeld]);
+
+  // See watchRowCommits(). rowCommitPass: the pass of the sweep that is waiting for the framework
+  // to commit, while one is.
   const scheduleRemeasure = useCallback(() => {
     // 87-13: never arm a new sweep after teardown — an onChange can still fire from a
     // virtualizer whose own ResizeObserver cleanup has run but whose queued tick was already
     // in flight.
     if (remeasureDisposed.current) return;
-    // D-19 (quick 260923-rrr): remember whether the view is at the END — but only when the scroll
-    // offset MOVED since the last record. A measurement-driven onChange (rows growing) arrives
-    // with the offset unchanged, and it is exactly that growth that moves the view off the end,
-    // so it must not clear the pin. (virtual-core's isScrolling cannot tell the two apart: it
-    // stays true for 150ms after the user's scroll, spanning the growth.)
-    if (virtualizer.current && gridScrollEl.current && !virtualizer.current.scrollState && gridScrollEl.current.scrollTop !== scrollEndPinnedTop.current) {
-      scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
-      // Judged on virtual-core's MODEL (total size − viewport − offset), not DOM geometry: its own
-      // above-viewport adjustments move scrollTop before the framework commits the matching
-      // spacer, so the DOM transiently reads "not at the end" for a view that is (measured on
-      // Angular: a 12px adjustment cleared a DOM-judged pin and left the view 12px short).
-      scrollEndPinned.current = virtualizer.current.getVirtualDistanceFromEnd() <= 1;
-      scrollEndPinnedCount.current = windowSource().length;
-    }
+    noteScrollEnd();
     if (remeasurePending.current) return;
     remeasurePending.current = true;
     let ranMicro = false;
     const microPass = () => {
       remeasureWindow();
     };
+    rowCommitPass.current = microPass;
     // N-05 (quick 260923-rrr): the rAF pass keys on the OUTCOME, not on "a frame went by". React
     // and Angular commit the recycled window AFTER that first rAF, so a single pass measured the
     // OLD rows and the new ones were only handed to measureElement when virtual-core's 150ms
     // scrolling-ended tick fired an onChange — the user saw the un-adjusted layout, then a 1–3 row
     // jump (measured). While the committed <tr> set does not yet cover the virtualizer's window,
     // re-run next frame, bounded so a window that can never be covered cannot spin forever.
+    //
+    // D-19: each pass also puts a view held at the end back at the maximum the framework has
+    // committed by then (remeasureWindow → holdScrollEnd).
     let rafAttempts = 0;
     const rafPass = () => {
       remeasureRaf.current = null;
       const covered = remeasureWindow();
       rafAttempts = rafAttempts + 1;
       if (!covered && rafAttempts < REMEASURE_MAX_FRAMES && !remeasureDisposed.current && typeof requestAnimationFrame === 'function') {
+        // The row-commit observer may run the sweep once more before the next frame's pass.
+        rowCommitPass.current = microPass;
         remeasureRaf.current = requestAnimationFrame(rafPass);
         return;
       }
-      // D-19: keep a user who scrolled to the END at the end. When rows at/above the viewport
-      // measure taller than their estimate, virtual-core compensates with a scroll adjustment — but
-      // on React/Angular that adjustment is written BEFORE the framework commits the taller spacer,
-      // so the browser clamps it to the OLD maximum and it is lost (measured: the view ended
-      // 593–1025px above the bottom on React, 30px on Angular). This pass runs after the commit, so
-      // the real maximum is known. Not when the row count changed: appending rows must not
-      // auto-follow them.
-      if (scrollEndPinned.current && gridScrollEl.current && !remeasureDisposed.current && windowSource().length === scrollEndPinnedCount.current) {
-        const maxTop = gridScrollEl.current.scrollHeight - gridScrollEl.current.clientHeight;
-        if (maxTop - gridScrollEl.current.scrollTop > 1) {
-          gridScrollEl.current.scrollTop = maxTop;
-          scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
-        }
-      }
       remeasurePending.current = false;
+      rowCommitPass.current = null;
     };
     if (typeof queueMicrotask !== 'undefined') {
       ranMicro = true;
@@ -2595,8 +2826,11 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     }
     // 87-13: retain the handle so teardownRemeasure() can cancel a pass that is still pending
     // at unmount. Without this the callback survives teardown and writes $data.windowVer.
-    if (typeof requestAnimationFrame === 'function') remeasureRaf.current = requestAnimationFrame(rafPass);else if (ranMicro) remeasurePending.current = false;else remeasureRaf.current = setTimeout(rafPass, 0);
-  }, [remeasureWindow, windowSource]);
+    if (typeof requestAnimationFrame === 'function') remeasureRaf.current = requestAnimationFrame(rafPass);else if (ranMicro) {
+      remeasurePending.current = false;
+      rowCommitPass.current = null;
+    } else remeasureRaf.current = setTimeout(rafPass, 0);
+  }, [noteScrollEnd, remeasureWindow]);
   // D-04: this shell exports ONLY the impure, data-table-specific host pieces. The pure windowing
   // math (windowedRows / padTop / padBottom / pmIndexInWindow / rowIsOutsideWindow / virtualizerOptions
   // / virtualItemKey) is imported DIRECTLY by the host (DataTable.rozie) from
@@ -2939,7 +3173,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         setWindowVer(prev => prev + 1);
       }
     };
-  }, [columnCount, columnSize, ensureColRtlWatch, isColRtl, measureElement]);
+  }, [columnCount, columnSize, elementScroll, ensureColRtlWatch, isColRtl, measureElement]);
   // ══ Phase 87 87-07 (D-15/D-18) — content-driven auto-measure: the shared engine's FIRST
   // mutable top-level state. Hoisted to `useRef` PER-INSTANCE by the React emitter's
   // hoistModuleLet — the SAME mechanism already load-bearing for `table`, `virtualizer`,
@@ -3143,7 +3377,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // re-measure is a no-op.
       scheduleRemeasure();
     }
-  }), [bumpWindowVer, estimateRowSize, measureElement, scheduleRemeasure, virtualItemKey, windowSource]);
+  }), [bumpWindowVer, elementScroll, estimateRowSize, measureElement, scheduleRemeasure, virtualItemKey, windowSource]);
   // pinMeasurement(pin): the D-05 pin-hook read, RE-TYPED at the windowing layer so the
   // shared math is strict-clean across every host. The host-provided pinnedMeasurement() has
   // two shapes: the DataTable host returns a real virtual-core measurement; the listbox/combobox
@@ -4325,12 +4559,17 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // targets (re-focusing the SAME kept element — the focusActiveCell imperative-refocus
     // precedent). Kept for safety; it costs nothing when the node is unchanged. The rAF defers
     // past the synchronous reactive flush so any (re)created node exists first.
+    // preventScroll: the toggle may come from a row that is not in view (a script's click, an
+    // expander scrolled just out of sight); a plain focus() scrolled it back into view, moving the
+    // rows the user was looking at by the height of the panel it had just opened above them.
     const ownerRow = evt && evt.currentTarget && evt.currentTarget.closest ? evt.currentTarget.closest('tr') : null;
     toggleRowExpandedState(row);
     if (ownerRow && typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => {
         const btn = ownerRow.querySelector('[data-expander]');
-        if (btn) btn.focus();
+        if (btn) btn.focus({
+          preventScroll: true
+        });
       });
     }
   }, [toggleRowExpandedState]);
@@ -5845,8 +6084,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       e.preventDefault();
       const editType = editorTypeOf(activeCellColumnId());
       const seed = editType === 'text' || editType === 'number' ? key : null;
-      beginEdit(activeRow, activeColIndex, seed);
-      if (seed != null) armTypeAhead(seed);
+      // 0.11.0: a custom (#editor) editor opens with its stored value as before; the key goes to the
+      // `typedText` scope prop (beginEdit sets it before the editor renders), and the type-ahead
+      // window collects the keys that follow until focus is inside the editor.
+      const custom = editType === 'custom';
+      const sessionBefore = editSession.current;
+      beginEdit(activeRow, activeColIndex, seed, custom ? key : null);
+      if (seed != null) armTypeAhead(seed);else if (custom && editSession.current !== sessionBefore) armTypeAhead(key, true, activeRow, activeColIndex);
       return;
     }
     // ── C2 (phase 63 wave-8): Enter on a GROUP-HEADER cell toggles that group's collapse/
@@ -6330,6 +6574,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       const ef = resolveFollow(prevIds, er, nextIds, true);
       if (ef.kind === 'move') {
         setEditingRow(ef.index);
+        // Fix round 1 (F7): a custom editor's type-ahead window follows it to the new row.
+        if (typeAhead.current && typeAhead.current.custom && typeAhead.current.session === editSession.current) typeAhead.current.row = ef.index;
         focusEditorWhenReady(ef.index, editingCol, false);
         owns = true;
       } else if (ef.kind !== 'stay') {
@@ -8312,7 +8558,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // editor opens holding just that char). Resolves the column from the PASSED indices (not
   // $data) so a Tab-advance that just setState'd activeRow/Col works on React. Clears any
   // prior invalid state. Focus moves into the editor.
-  function beginEdit(rowIndex: any, colIndex: any, seed: any) {
+  function beginEdit(rowIndex: any, colIndex: any, seed: any, typedText = null) {
     // C1 (quick 260906-cvo) — Layer 2: closes the `onGridClick` (singleClickEdit) path, which
     // calls beginEdit directly gated ONLY on columnEditable — isActiveCellEditable (Layer 1)
     // does not run on that path at all.
@@ -8339,6 +8585,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     setEditingRowIndex(null);
     setRowDraft({});
     rowDraftSync.current = {};
+    // 0.11.0: a custom editor's typed text (onGridKeyDown) — written BEFORE the editing pair, so the
+    // slot's first render already holds it on Solid, which renders on each write.
+    setTypedText(typeof typedText === 'string' ? typedText : null);
     setEditingRow(rowIndex);
     setEditingCol(colIndex);
     setDraftValue(seed != null ? seed : cellValueAt(rowIndex, colIndex));
@@ -8365,20 +8614,46 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // onGridKeyDown does after the IME check) appends printable keys to the draft in order, and keeps
   // an Enter/Tab/Escape to replay on the editor once it holds focus, so it commits, advances or
   // cancels with the whole text, exactly as if the editor had had focus. Keys with Ctrl/Meta/Alt
-  // and IME keys are not buffered. Only seeded editors (built-in text/number) arm the window: a
-  // custom #editor column opens with its stored value and no seed, as before.
+  // and IME keys are not buffered. Built-in text/number editors take the keys as their draft. A
+  // custom #editor column (0.11.0) opens with its stored value as before, and the keys go to the
+  // `typedText` scope prop instead (`custom` mode): the window ends once focus is anywhere inside the
+  // editing cell, an Enter/Tab/Escape is replayed on the focused control there, and if nothing in the
+  // cell takes focus in time an Escape still cancels while an Enter/Tab is dropped (the host cannot
+  // commit an editor it does not own), leaving the editor open with its typed text.
   // R2: keys typed AFTER the closing key are queued in `after`, not swallowed. Once the closing key
   // has been replayed, they go where they would have gone with no delay: after a Tab, into the
   // editor that opened next (as if typed into it); after an Escape or an Enter (which opens no
   // other editor), to the grid, which handles them as it always does.
-  function armTypeAhead(seed: any) {
+  function armTypeAhead(seed: any, custom = false, rowIndex = -1, colIndex = -1) {
     typeAhead.current = {
       session: editSession.current,
       text: String(seed),
       terminal: null,
-      after: []
+      after: [],
+      custom: custom === true,
+      row: rowIndex,
+      col: colIndex
     };
     flushTypeAheadWhenReady();
+  }
+  // The open custom editor's cell, and whether a focused node sits inside it — walking the composed
+  // tree (a slot's assigned nodes, shadow hosts), so a consumer control slotted into Lit's shadow DOM
+  // counts. The cell itself does not. Fix round 1 (F7): `ta.row` follows the editor when a re-derive
+  // moves it with its record (followOpenEditors re-addresses it), so this is always the cell the
+  // editor is in now. It is a top-level `let`, fresh on every target ($data.editingRow is stale in
+  // this rAF poll's closure on React).
+  function typeAheadCellEl(ta: any) {
+    return resolveEditFocusCellEl(ta.row, ta.col);
+  }
+  function insideEditingCell(ta: any, node: any) {
+    const cellEl = typeAheadCellEl(ta);
+    if (!cellEl || !node || node === cellEl) return false;
+    let n = node;
+    while (n) {
+      if (n === cellEl) return true;
+      n = n.assignedSlot || n.parentNode || n.host || null;
+    }
+    return false;
   }
   function typeAheadKey(e: any) {
     const ta = typeAhead.current;
@@ -8390,6 +8665,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // A key from inside an editor is that editor's (focus already arrived there).
     const t = e.target;
     if (t && t.closest && t.closest('input, textarea, select, [contenteditable], [data-editing-cell]')) return false;
+    if (ta.custom && insideEditingCell(ta, t)) return false;
     if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Process') return false;
     const key = e.key;
     // After the closing key the rest is queued for after the replay (R2) — never handed to a grid
@@ -8413,16 +8689,22 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (key === 'Backspace') {
       e.preventDefault();
       ta.text = ta.text.slice(0, -1);
-      setDraftValue(ta.text);
+      if (ta.custom) setTypedText(ta.text);else setDraftValue(ta.text);
       return true;
     }
     if (typeof key === 'string' && key.length === 1) {
       e.preventDefault();
       ta.text = ta.text + key;
-      setDraftValue(ta.text);
+      if (ta.custom) setTypedText(ta.text);else setDraftValue(ta.text);
       return true;
     }
     return false;
+  }
+  // The nearest `sel` ancestor of `node`, only when it belongs to THIS grid (fix round 2, G4): with
+  // two tables on a page, focus can sit in the other one's cell while a replay is pending.
+  function ownClosest(node: any, sel: any) {
+    const hit = node && node.closest ? node.closest(sel) : null;
+    return hit && gridRoot.current && hit.closest('.rozie-data-table') === gridRoot.current ? hit : null;
   }
   // Polls (after focusEditorWhenReady's own poll, in the same frame) until focus sits in the open
   // editor, built-in or drop-in, then ends the window and replays the closing key there. Gives up
@@ -8438,12 +8720,30 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       }
       let ae = gridRoot.current && gridRoot.current.getRootNode ? gridRoot.current.getRootNode().activeElement : null;
       while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
-      if (ae && ae.closest && ae.closest('[data-editing-cell]')) {
+      if (ae && (ownClosest(ae, '[data-editing-cell]') || ta.custom && insideEditingCell(ta, ae))) {
         typeAhead.current = null;
         replayTerminal(ae, ta);
         return;
       }
       attempts = attempts + 1;
+      if (attempts >= 60 && ta.custom) {
+        // Nothing in the custom editor's cell took focus. An Escape still cancels (replayed on the
+        // drop-in wrapper, which cancels for it); an Enter/Tab cannot commit an editor the host does
+        // not own, so the editor stays open with its typed text, and the keys queued after it are
+        // dropped (the grid ignores keys while an editor is open). After an Escape the queued keys
+        // follow the cancel to the grid (fix round 1, F6).
+        typeAhead.current = null;
+        const cellEl = typeAheadCellEl(ta);
+        const wrapper = cellEl && cellEl.querySelector ? cellEl.querySelector('[data-custom-editor]') : null;
+        if (wrapper && ta.terminal && ta.terminal.key === 'Escape') {
+          replayTerminal(wrapper, {
+            terminal: ta.terminal,
+            after: ta.after,
+            custom: true
+          });
+        }
+        return;
+      }
       if (attempts >= 60) {
         // R3: the editor never took focus. Release the window and apply the closing key to the
         // edit anyway, on the editor element itself (its own keydown handler commits, advances or
@@ -8473,7 +8773,11 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   function replayTerminal(editorEl: any, ta: any) {
     if (!ta.terminal) return;
     const session = editSession.current;
+    // A custom editor may not handle Escape itself: the drop-in wrapper cancels this session's edit
+    // for it if it is still open once the key has passed the editor (onEditorDropinKeyDown).
+    if (ta.custom && ta.terminal.key === 'Escape') typeAheadEscapeSession.current = session;
     keydownOn(editorEl, ta.terminal);
+    typeAheadEscapeSession.current = -1;
     if (ta.after && ta.after.length) replayQueuedKeys(ta.after, session);
   }
   function deepActiveElement() {
@@ -8490,13 +8794,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     const tick = () => {
       if (!gridRoot.current) return;
       const ae = deepActiveElement();
-      const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'));
+      const inEditor = !!ownClosest(ae, '[data-editing-cell]');
       if (inEditor && editSession.current !== fromSession) {
         typeIntoEditor(ae, keys);
         return;
       }
       const editorOpen = !!(gridRoot.current.querySelector && gridRoot.current.querySelector('[data-editing-cell]'));
-      if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+      if (!editorOpen && ownClosest(ae, '[data-grid-cell]')) {
         for (let i = 0; i < keys.length; i++) {
           const target = deepActiveElement() || ae;
           keydownOn(target, keys[i]);
@@ -8720,6 +9024,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     setEditingRow(-1);
     setEditingCol(-1);
     setDraftValue(null);
+    setTypedText(null);
     setInvalidMsg('');
     setActiveInControl(false);
     setEditVer(prev => prev + 1);
@@ -8735,6 +9040,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     setEditingRowIndex(null);
     setRowDraft({});
     rowDraftSync.current = {};
+    setTypedText(null);
     setInvalidMsg('');
     setActiveInControl(false);
     setEditVer(prev => prev + 1);
@@ -8755,6 +9061,15 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       if (editingRow !== rowIndex) return false;
     }
     return editFocusColId != null && editFocusColId === colId;
+  }
+
+  // 0.11.0: the `typedText` #editor scope prop for a given (colId, rowIndex) — the text the user typed
+  // to open THIS single-cell editor, and null for every other cell, for a row edit, and once the edit
+  // ends. Re-derives on every editVer bump, like editorAutofocusFor.
+  function typedTextFor(colId: any, rowIndex: any) {
+    if (editVer < 0 || editingRowIndex != null) return null;
+    if (editingRow !== rowIndex || typeof typedText !== 'string') return null;
+    return editingColumnId() === colId ? typedText : null;
   }
 
   // B3: coerce the committed value by the column's built-in editor type at the single
@@ -8821,12 +9136,23 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   function takeEditSnapshot(kind: any, rowIndex: any, colId: any) {
     const data = currentData() || [];
     const srcIndex = sourceIndexOfRow(rowIndex);
+    // Item 2 (0.11.0): the record is the one the editor opens ON — the row model's. When new data
+    // has already arrived but the row model has not re-derived from it yet (Svelte/Solid: a parent
+    // that refetches inside its cell-edit-commit handler, before a Tab opens the next editor), the
+    // row's record is no longer in `data`, and `data[srcIndex]` is whatever record now sits at that
+    // index — taking it would make the refetch look like no change at all.
+    // Fix round 1 (F1): always the row model's own record when it has one — also when that record
+    // is still in `data` but at another index (a parent that keeps identity and re-sorts).
+    const row = (rows || [])[rowIndex];
+    const original = row ? row.original : undefined;
+    const record = original != null ? original : srcIndex >= 0 ? data[srcIndex] : null;
     editSnapshot.current = {
       kind,
       colId,
       srcIndex,
-      record: srcIndex >= 0 ? data[srcIndex] : null,
-      length: data.length
+      record,
+      length: data.length,
+      rowIndex
     };
   }
   // Re-read the snapshot's record and length from data the table itself just wrote (see the call
@@ -8839,17 +9165,38 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       colId: editSnapshot.current.colId,
       srcIndex: editSnapshot.current.srcIndex,
       record: editSnapshot.current.srcIndex >= 0 ? list[editSnapshot.current.srcIndex] : null,
-      length: list.length
+      length: list.length,
+      rowIndex: editSnapshot.current.rowIndex
     };
   }, [data]);
+  // Item 2 (0.11.0): is unstamped fresh data the echo of the table's own last write? Only when the
+  // record at the open edit's source index is structurally equal (F2: a JSON / structuredClone
+  // round-trip of plain data counts; structurallyEqualRecord) to the record the table wrote there. A
+  // refetch that re-sorted another record into that index (same length) is an external swap, and
+  // must not be adopted as the edit's record.
+  const echoMatchesWrite = useCallback((data: any, written: any) => {
+    if (!editSnapshot.current || editSnapshot.current.srcIndex < 0 || !Array.isArray(written)) return false;
+    const list = data || [];
+    if (list.length !== written.length) return false;
+    return structurallyEqualRecord(list[editSnapshot.current.srcIndex], written[editSnapshot.current.srcIndex]);
+  }, [data]);
   // True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
-  const swapInvalidatesEdit = useCallback((data: any) => {
+  // Fix round 1 (F1): `rows` is the re-derived row model. Without getRowId the editor stays at its
+  // visible row, so the record the edit opened on must also still be the one that row shows — a
+  // refetch that keeps record identity but re-sorts moves it elsewhere while `data[srcIndex]` still
+  // holds it. Records compare structurally (F2), so a deep-clone refetch of equal data keeps it open.
+  const swapInvalidatesEdit = useCallback((data: any, rows: any) => {
     if (!editSnapshot.current) return false;
     const list = data || [];
     if (list.length !== editSnapshot.current.length) return true;
     if (editSnapshot.current.srcIndex < 0) return true;
-    return !shallowEqualRecord(list[editSnapshot.current.srcIndex], editSnapshot.current.record);
-  }, [data]);
+    if (!structurallyEqualRecord(list[editSnapshot.current.srcIndex], editSnapshot.current.record)) return true;
+    if (Array.isArray(rows) && typeof editSnapshot.current.rowIndex === 'number' && editSnapshot.current.rowIndex >= 0) {
+      const shown = rows[editSnapshot.current.rowIndex];
+      if (!shown || !structurallyEqualRecord(shown.original, editSnapshot.current.record)) return true;
+    }
+    return false;
+  }, [data, rows]);
   // Close the open edit without writing (latched, so its unmount blur cannot commit the draft).
   const cancelEditForSwap = useCallback(() => {
     const kind = editSnapshot.current ? editSnapshot.current.kind : null;
@@ -9563,6 +9910,9 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // Enter/Tab/Escape among them is kept as `terminal` and replayed on the editor once it holds
   // focus (armTypeAhead / typeAheadKey / flushTypeAheadWhenReady, editCellLifecycle.rzts).
   // Null when no editor is opening. A top-level `let`, so it is fresh on React too.
+
+  // 0.11.0: the edit session whose type-ahead Escape is being replayed on a custom editor. The drop-in
+  // wrapper (onEditorDropinKeyDown) cancels that session's edit if the editor itself did not.
   // ── Per-cell editor draft source (req-6) ──────────────────────────────────────────────
   // In single-cell mode every editor binds the shared $data.draftValue. In full-row mode
   // (editingRowIndex != null) each editable cell owns its OWN draft keyed by columnId in
@@ -10039,6 +10389,17 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       }
       return;
     }
+    // 0.11.0: an Escape typed while a custom editor was opening, replayed on it once it held focus
+    // (replayTerminal). If the editor did not end the edit itself, cancel it, as Escape does for the
+    // built-in editors. editSession is a top-level `let`, fresh on every target.
+    if (key === 'Escape' && typeAheadEscapeSession.current >= 0 && typeAheadEscapeSession.current === editSession.current) {
+      typeAheadEscapeSession.current = -1;
+      if (!e.defaultPrevented) {
+        e.preventDefault();
+        cancelEdit();
+      }
+      return;
+    }
     if (key !== 'Tab' || e.defaultPrevented) return;
     e.preventDefault();
     const fromRow = editingRow;
@@ -10083,7 +10444,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // B5 twin: no editable cell in the Tab direction — keep focus INSIDE the grid.
       focusCellWhenReady(fromRow, fromCol);
     }
-  }, [beginEdit, cancelRow, commitRow, editingCol, editingRow, focusCellItself, focusCellWhenReady, inRowEdit, isComposingKey, modelIndexOfRowId, nextEditableCell, onEditorKeyDown, prevEditableCell, rowEditTab, rowIdInModel]);
+  }, [beginEdit, cancelEdit, cancelRow, commitRow, editingCol, editingRow, focusCellItself, focusCellWhenReady, inRowEdit, isComposingKey, modelIndexOfRowId, nextEditableCell, onEditorKeyDown, prevEditableCell, rowEditTab, rowIdInModel]);
   // onEditorBlur: commit on a genuine click/focus-away (D-01 — an invalid value keeps the
   // editor open via commitEdit's reject path). SKIP when:
   //  - editTransition is set (a synchronous commit/cancel teardown is unmounting the editor), or
@@ -10681,6 +11042,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   _currentDataRef.current = currentData;
   const _currentStateRef = useRef(currentState);
   _currentStateRef.current = currentState;
+  const _echoMatchesWriteRef = useRef(echoMatchesWrite);
+  _echoMatchesWriteRef.current = echoMatchesWrite;
   const _effectiveColumnFiltersRef = useRef(effectiveColumnFilters);
   _effectiveColumnFiltersRef.current = effectiveColumnFilters;
   const _effectiveGlobalFilterRef = useRef(effectiveGlobalFilter);
@@ -10747,10 +11110,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   _syncHoldActiveRef.current = syncHoldActive;
   const _syncIndeterminateRef = useRef(syncIndeterminate);
   _syncIndeterminateRef.current = syncIndeterminate;
+  const _syncScrollEndAnchoringRef = useRef(syncScrollEndAnchoring);
+  _syncScrollEndAnchoringRef.current = syncScrollEndAnchoring;
   const _tableColumnsRef = useRef(tableColumns);
   _tableColumnsRef.current = tableColumns;
   const _virtualizerOptionsRef = useRef(virtualizerOptions);
   _virtualizerOptionsRef.current = virtualizerOptions;
+  const _watchRowCommitsRef = useRef(watchRowCommits);
+  _watchRowCommitsRef.current = watchRowCommits;
   const _windowSourceRef = useRef(windowSource);
   _windowSourceRef.current = windowSource;
   const _writePaginationRef = useRef(writePagination);
@@ -10950,6 +11317,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
         _migratePlaceholderSizeCacheRef.current();
         virtualizer.current.setOptions(_virtualizerOptionsRef.current());
         virtualizer.current._willUpdate();
+        // D-19: a row count change ends a hold of the end; its overflow-anchor goes with it now.
+        _syncScrollEndAnchoringRef.current();
         // S-9: a re-pull can open or close a #detail panel without any <tr data-index> resizing, so
         // no ResizeObserver entry arrives. Sweep the window so the row's size takes the panel in.
         if (_expandableRef.current === true) _scheduleRemeasureRef.current();
@@ -10989,7 +11358,15 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // A1: the same, for our write's echo arriving as a copy (pendingWrite was dropped for it as an
       // external swap): the record at the snapshot's index is the one we just wrote, so take it.
       // Only when the length is unchanged — an echo cannot add or remove rows.
-      if (dataChanged && unstampedEcho.current && editSnapshot.current && (fedData || []).length === editSnapshot.current.length) _refreshEditSnapshotRef.current(fedData);
+      // Item 2 (0.11.0): and only when the record there equals the one the table wrote. A parent that
+      // saves and refetches can hand back the same number of rows in another order; adopting the
+      // record that moved into the index kept the next editor open, and Enter wrote its draft into
+      // that other record. Not adopted, the swap check below cancels the edit.
+      if (dataChanged && unstampedEcho.current && editSnapshot.current && (fedData || []).length === editSnapshot.current.length && _echoMatchesWriteRef.current(fedData, lastTableWrite.current)) _refreshEditSnapshotRef.current(fedData);
+      // Fix round 1 (F5): data that is not our own stamped write either was the echo of the last
+      // write (consumed just above) or replaced it (an external swap); either way that write is
+      // spent, so a later swap is never compared against it.
+      if (dataChanged && !pendingWrite.current) lastTableWrite.current = null;
       pendingViewChange.current = false;
       if (dataChanged) {
         pendingWrite.current = false;
@@ -10999,7 +11376,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // is still the one at its index. Cancel the edit when the data length changed or the record at
       // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
       // array of equal records keeps it open.
-      if (swapWithoutIds && editSnapshot.current && _swapInvalidatesEditRef.current(fedData)) _cancelEditForSwapRef.current();
+      if (swapWithoutIds && editSnapshot.current && _swapInvalidatesEditRef.current(fedData, nextRows)) _cancelEditForSwapRef.current();
       _followActiveCellRef.current(swapWithoutIds ? null : prevRowIds.current, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow.current != null);
       prevRowIds.current = nextIds;
       // G-08: a page turn moves the active cell and the range to other absolute rows (both are held
@@ -11141,6 +11518,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (_rowsWindowedRef.current()) {
       virtualizer.current = new Virtualizer(_virtualizerOptionsRef.current());
       virtualizerCleanup.current = virtualizer.current._didMount();
+      _watchRowCommitsRef.current();
     }
     // Phase 87 87-04: construct the SECOND, horizontal Virtualizer instance when the COLUMN
     // axis is windowed — entirely inside its own colsWindowed() guard, byte-identical-off for
@@ -11512,7 +11890,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
               
               <input className={"rdt-select-placeholder"} type="checkbox" disabled={true} tabIndex={-1} aria-hidden="true" style={{ visibility: "hidden" }} data-rozie-s-d5dcab4c="" />
             </span> : (rowIsLazyPlaceholder(wr.row) && isExpanderColumn(cell.column.id)) ? <span key={"rozie-if-27-1"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /> : (rowIsLazyPlaceholder(wr.row)) ? <span key={"rozie-if-27-2"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
-              {(props.renderPlaceholder ?? props.slots?.['placeholder']) ? ((props.renderPlaceholder ?? props.slots?.['placeholder']) as Function)({ index: wr.vi.index, columnId: cell.column.id }) : <span className={"rdt-skeleton"} aria-hidden="true" data-rozie-s-d5dcab4c="">&#8203;</span>}
+              {(props.renderPlaceholder ?? props.slots?.['placeholder']) ? ((props.renderPlaceholder ?? props.slots?.['placeholder']) as Function)({ index: wr.vi.index, columnId: cell.column.id }) : <span className={"rdt-skeleton"} aria-hidden="true" data-rozie-s-d5dcab4c="">​</span>}
             </span> : (isExpanderColumn(cell.column.id)) ? <span key={"rozie-if-27-3"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {!!(rowCanExpand(wr.row)) && <button type="button" className={"rdt-expander"} data-expander="" aria-expanded={!!rowIsExpanded(wr.row)} aria-label={rozieAttr(rowIsExpanded(wr.row) ? labelsFor().collapseRow : labelsFor().expandRow)} onClick={($event) => { onToggleExpand(wr.row, $event); }} data-rozie-s-d5dcab4c="">{rozieDisplay(rowIsExpanded(wr.row) ? '▾' : '▸')}</button>}
             </span> : (isSelectColumn(cell.column.id)) ? <span key={"rozie-if-27-4"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
@@ -11526,8 +11904,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
             </span> : (isEditing(wr.vi.index, colIndexOf(wr.row, cell))) ? <span key={"rozie-if-27-6"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(editorTypeOf(cell.column.id) === 'number') ? <input key={"rozie-if-29-0"} className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'select') ? <select className={"rdt-cell-editor"} data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={selectEditorValueFor(cell.column.id)} onChange={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
                 {editorOptionsOf(cell.column.id).map((opt) => <option key={opt.value} value={rozieAttr(opt.value)} data-rozie-s-d5dcab4c="">{rozieDisplay(opt.label)}</option>)}
-              </select> : (editorTypeOf(cell.column.id) === 'checkbox') ? <input key={"rozie-if-29-2"} className={"rdt-cell-editor"} type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} checked={editorCheckedFor(cell.column.id)} onChange={($event) => { onCellEditorCheckbox(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'date') ? <input key={"rozie-if-29-3"} className={"rdt-cell-editor"} type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorDateValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'custom') ? <span style={{ display: "contents" }} onKeyDown={($event) => { onEditorDropinKeyDown($event); }} onBlur={($event) => { onEditorDropinFocusOut($event); }} data-rozie-s-d5dcab4c="">
-                {typeof props.slots?.[`editor-${cell.column.id}`] === 'function' ? (props.slots?.[`editor-${cell.column.id}`] as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : (props.slots?.[`editor-${cell.column.id}`] ?? ((props.renderEditor ?? props.slots?.['editor']) ? ((props.renderEditor ?? props.slots?.['editor']) as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : <input className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />))}
+              </select> : (editorTypeOf(cell.column.id) === 'checkbox') ? <input key={"rozie-if-29-2"} className={"rdt-cell-editor"} type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} checked={editorCheckedFor(cell.column.id)} onChange={($event) => { onCellEditorCheckbox(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'date') ? <input key={"rozie-if-29-3"} className={"rdt-cell-editor"} type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorDateValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'custom') ? <span style={{ display: "contents" }} data-custom-editor="" onKeyDown={($event) => { onEditorDropinKeyDown($event); }} onBlur={($event) => { onEditorDropinFocusOut($event); }} data-rozie-s-d5dcab4c="">
+                {typeof props.slots?.[`editor-${cell.column.id}`] === 'function' ? (props.slots?.[`editor-${cell.column.id}`] as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), typedText: typedTextFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : (props.slots?.[`editor-${cell.column.id}`] ?? ((props.renderEditor ?? props.slots?.['editor']) ? ((props.renderEditor ?? props.slots?.['editor']) as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, wr.vi.index), typedText: typedTextFor(cell.column.id, wr.vi.index), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : <input className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />))}
               </span> : <input key={"rozie-if-29-5"} className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}
             </span> : (cellIsPlaceholder(cell)) ? <span key={"rozie-if-27-7"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /> : <span key={"rozie-if-27-8"} className={"rdt-cell-value"} data-rozie-s-d5dcab4c="">
               {typeof props.slots?.[`cell-${cell.column.id}`] === 'function' ? (props.slots?.[`cell-${cell.column.id}`] as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }) : (props.slots?.[`cell-${cell.column.id}`] ?? ((props.renderCell ?? props.slots?.['cell']) ? ((props.renderCell ?? props.slots?.['cell']) as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(wr.row), value: cell.getValue() }) : (rozieDisplay(cell.getValue()))))}
@@ -11625,8 +12003,8 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
             </span> : (isEditing(rowIndexOf(row), colIndexOf(row, cell))) ? <span key={"rozie-if-47-3"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="">
               {(editorTypeOf(cell.column.id) === 'number') ? <input key={"rozie-if-49-0"} className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'select') ? <select className={"rdt-cell-editor"} data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={selectEditorValueFor(cell.column.id)} onChange={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="">
                 {editorOptionsOf(cell.column.id).map((opt) => <option key={opt.value} value={rozieAttr(opt.value)} data-rozie-s-d5dcab4c="">{rozieDisplay(opt.label)}</option>)}
-              </select> : (editorTypeOf(cell.column.id) === 'checkbox') ? <input key={"rozie-if-49-2"} className={"rdt-cell-editor"} type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} checked={editorCheckedFor(cell.column.id)} onChange={($event) => { onCellEditorCheckbox(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'date') ? <input key={"rozie-if-49-3"} className={"rdt-cell-editor"} type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorDateValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'custom') ? <span style={{ display: "contents" }} onKeyDown={($event) => { onEditorDropinKeyDown($event); }} onBlur={($event) => { onEditorDropinFocusOut($event); }} data-rozie-s-d5dcab4c="">
-                {typeof props.slots?.[`editor-${cell.column.id}`] === 'function' ? (props.slots?.[`editor-${cell.column.id}`] as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : (props.slots?.[`editor-${cell.column.id}`] ?? ((props.renderEditor ?? props.slots?.['editor']) ? ((props.renderEditor ?? props.slots?.['editor']) as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : <input className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />))}
+              </select> : (editorTypeOf(cell.column.id) === 'checkbox') ? <input key={"rozie-if-49-2"} className={"rdt-cell-editor"} type="checkbox" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} checked={editorCheckedFor(cell.column.id)} onChange={($event) => { onCellEditorCheckbox(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'date') ? <input key={"rozie-if-49-3"} className={"rdt-cell-editor"} type="date" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorDateValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" /> : (editorTypeOf(cell.column.id) === 'custom') ? <span style={{ display: "contents" }} data-custom-editor="" onKeyDown={($event) => { onEditorDropinKeyDown($event); }} onBlur={($event) => { onEditorDropinFocusOut($event); }} data-rozie-s-d5dcab4c="">
+                {typeof props.slots?.[`editor-${cell.column.id}`] === 'function' ? (props.slots?.[`editor-${cell.column.id}`] as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), typedText: typedTextFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : (props.slots?.[`editor-${cell.column.id}`] ?? ((props.renderEditor ?? props.slots?.['editor']) ? ((props.renderEditor ?? props.slots?.['editor']) as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: editorValueFor(cell.column.id), commit: editorCommitFor(cell.column.id), cancel: editorCancelFor(), columnLabel: headerLabel(cell.column.id), autofocus: editorAutofocusFor(cell.column.id, rowIndexOf(row)), typedText: typedTextFor(cell.column.id, rowIndexOf(row)), rangeSize: inRowEdit() ? 1 : rangeSize(), labels: labelsFor() }) : <input className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />))}
               </span> : <input key={"rozie-if-49-5"} className={"rdt-cell-editor"} type="text" data-editing-cell="" data-builtin-editor="" aria-invalid={rozieAttr(invalidMsg ? 'true' : undefined)} value={editorValueFor(cell.column.id)} onInput={($event) => { onCellEditorInput(cell.column.id, $event); }} onKeyDown={($event) => { onEditorKeyDown($event); }} onBlur={($event) => { onEditorBlur($event); }} data-rozie-s-d5dcab4c="" />}
             </span> : (cellIsPlaceholder(cell)) ? <span key={"rozie-if-47-4"} style={{ display: "contents" }} data-rozie-s-d5dcab4c="" /> : <span key={"rozie-if-47-5"} className={"rdt-cell-value"} data-rozie-s-d5dcab4c="">
               {typeof props.slots?.[`cell-${cell.column.id}`] === 'function' ? (props.slots?.[`cell-${cell.column.id}`] as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }) : (props.slots?.[`cell-${cell.column.id}`] ?? ((props.renderCell ?? props.slots?.['cell']) ? ((props.renderCell ?? props.slots?.['cell']) as Function)({ columnId: cell.column.id, column: cell.column, row: cellSlotRow(row), value: cell.getValue() }) : (rozieDisplay(cell.getValue()))))}

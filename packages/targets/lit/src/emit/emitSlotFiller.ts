@@ -517,6 +517,11 @@ function rewriteExprToScope(
  * `scope` and break the rewritten body).
  */
 function buildScopeFnText(filler: SlotFillerDecl, ctx: EmitSlotFillerCtx): string {
+  // Whole scope `#row="scope"` (round 4, C1): the function's parameter IS the author's
+  // identifier, so the body needs no rewrite. Its fields are whatever the producer passes.
+  if (filler.scopeAs !== undefined) {
+    return '(' + filler.scopeAs + ': any) => html`' + ctx.emitChildren(filler.body) + '`';
+  }
   const paramMap = new Map<string, string>(
     filler.params.map((p) => [p.bindAs ?? p.name, p.name] as const),
   );
@@ -580,7 +585,8 @@ export function emitSlotFiller(
   //
   // Everything else keeps its pre-Plan-09 branch, byte-identical.
   const dynamicWantsRecord =
-    isDynamic && (filler.isPortal === true || filler.params.length > 0);
+    isDynamic &&
+    (filler.isPortal === true || filler.params.length > 0 || filler.scopeAs !== undefined);
   const wantsRecordPath =
     filler.matchedFamily === true ||
     dynamicWantsRecord ||
@@ -670,7 +676,7 @@ export function emitSlotFiller(
   // in threadParamTypes line 277-302; emit defensively here).
   const useFunctionPropPath =
     filler.isPortal === true ||
-    (filler.params.length > 0 &&
+    ((filler.params.length > 0 || filler.scopeAs !== undefined) &&
       (filler.producerSlotParamCount ?? 0) > 0);
 
   if (useFunctionPropPath) {

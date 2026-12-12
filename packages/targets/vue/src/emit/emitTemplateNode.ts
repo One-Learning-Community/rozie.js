@@ -542,6 +542,17 @@ function emitElementWithExtraDirectiveInner(
     return `<${node.tagName}${head}></${node.tagName}>`;
   }
 
+  // Fix round 1 (F9): Vue's template compiler drops a `<style>` / `<script>` written in a
+  // template ("Tags with side effect … are ignored"). Rendered through `<component is>` the
+  // element is kept; its raw text goes in through `v-text` as a string literal, so nothing in it
+  // is read as markup, a character reference or an interpolation.
+  const rawTag = node.tagName.toLowerCase();
+  if ((rawTag === 'style' || rawTag === 'script') && node.children.every((c) => c.type === 'TemplateStaticText' && c.rawText)) {
+    const text = node.children.map((c) => (c as { text: string }).text).join('');
+    const literal = JSON.stringify(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    return `<component is="${rawTag}"${head} v-text="${literal}"></component>`;
+  }
+
   const inner = node.children.map((c) => emitNode(c, ctx)).join('');
   return `<${node.tagName}${head}>${inner}</${node.tagName}>`;
 }
@@ -579,7 +590,7 @@ function emitSlotFiller(filler: SlotFillerDecl, ctx: EmitNodeCtx): string {
   // the wrapper there loses the scope-parameter binding entirely (Vue's
   // template compiler then treats `item` as a top-level instance reference
   // and renders `_ctx.item.label`, which is undefined).
-  if (!filler.isDynamic && filler.name === '' && filler.params.length === 0) {
+  if (!filler.isDynamic && filler.name === '' && filler.params.length === 0 && filler.scopeAs === undefined) {
     return bodyText;
   }
 
@@ -587,10 +598,13 @@ function emitSlotFiller(filler: SlotFillerDecl, ctx: EmitNodeCtx): string {
   // Rename support (quick 260526-ljo): `{ item: column }` emits as
   // `<template #default="{ item: column }">` — Vue's template parser accepts
   // identifier-rename inside the destructure pattern natively.
+  // Whole scope `#row="scope"` passes through (round 4, C1).
   const paramsAttr =
-    filler.params.length > 0
-      ? `="{ ${filler.params.map((p) => (p.bindAs ? `${p.name}: ${p.bindAs}` : p.name)).join(', ')} }"`
-      : '';
+    filler.scopeAs !== undefined
+      ? `="${filler.scopeAs}"`
+      : filler.params.length > 0
+        ? `="{ ${filler.params.map((p) => (p.bindAs ? `${p.name}: ${p.bindAs}` : p.name)).join(', ')} }"`
+        : '';
 
   // Dynamic-name form `<template #[expr]>`. Vue's compiler-sfc handles the
   // bracketed-name form natively (Vue 3.4+).

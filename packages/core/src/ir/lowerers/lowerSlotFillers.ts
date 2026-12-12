@@ -203,6 +203,35 @@ function parseScopedParams(
 }
 
 /**
+ * `<template #name="scope">` — a bare identifier binds the slot's whole params object (the
+ * Vue form). Returns the identifier, or `null` for any other value. A name that starts with `$`
+ * (Rozie's sigil namespace) or is a reserved word cannot be a binding: ROZ163, and `null`.
+ */
+function parseWholeScope(
+  rawValue: string | null,
+  loc: { start: number; end: number },
+  diagnostics: Diagnostic[],
+): string | null {
+  if (rawValue === null) return null;
+  const name = rawValue.trim();
+  // Anything that is not one identifier-shaped token is a destructure (or invalid).
+  if (!/^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u.test(name)) return null;
+  if (name.startsWith('$') || !t.isValidIdentifier(name) || name === 'eval' || name === 'arguments') {
+    diagnostics.push({
+      code: RozieErrorCode.SLOT_SCOPE_NAME_INVALID,
+      severity: 'error',
+      message: name.startsWith('$')
+        ? `Slot scope name "${name}" starts with \`$\`, which is reserved for Rozie's sigils ($props, $data, …).`
+        : `Slot scope name "${name}" is a reserved word and cannot name a binding.`,
+      loc,
+      hint: 'Rename it, e.g. `<template #row="scope">`.',
+    });
+    return null;
+  }
+  return name;
+}
+
+/**
  * Locate a fill-directive attribute on a `<template>` element. Returns the
  * first attribute whose `rawName` starts with `#`, or `null` if none.
  *
@@ -269,7 +298,9 @@ export function extractSlotFillers(
         // synthesize a SlotFillerDecl since the name is meaningless.
         if (directive.errored) continue;
 
-        const params = parseScopedParams(fillAttr.value, fillAttr.valueLoc, diagnostics);
+        const scopeAs = parseWholeScope(fillAttr.value, fillAttr.valueLoc ?? fillAttr.loc, diagnostics);
+        const params =
+          scopeAs === null ? parseScopedParams(fillAttr.value, fillAttr.valueLoc, diagnostics) : [];
 
         // Track explicit-default vs named-duplicate per D-08:
         //   - ROZ940 — loose-children-with-explicit-default conflict
@@ -312,6 +343,7 @@ export function extractSlotFillers(
           type: 'SlotFillerDecl',
           name: directive.name,
           params,
+          ...(scopeAs !== null ? { scopeAs } : {}),
           body,
           sourceLoc: astChild.loc,
           ...(directive.isDynamic

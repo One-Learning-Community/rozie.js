@@ -239,7 +239,7 @@ function elementNeedsNarrowing(el: TemplateElementIR, path: string): boolean {
     if (f.isDynamic && f.dynamicNameExpr && exprNeedsNarrowing(f.dynamicNameExpr, path, false)) {
       return true;
     }
-    if (!fillShadowsRoot(f.params.map((p) => p.bindAs ?? p.name), path)) {
+    if (!fillShadowsRoot([...f.params.map((p) => p.bindAs ?? p.name), ...(f.scopeAs !== undefined ? [f.scopeAs] : [])], path)) {
       if (bodyNeedsNarrowing(f.body, path)) return true;
     }
   }

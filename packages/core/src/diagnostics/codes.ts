@@ -691,8 +691,13 @@ export const RozieErrorCode = {
   // Vue / Svelte / Solid / Lit / Angular in a plain variable or field): writing it never re-renders
   // the view. It looks like it works on Angular under zone.js, where any in-zone task triggers a
   // change-detection pass, and silently does not on the other five. Declared once, in core, so all
-  // six targets report the same thing. ROZ163 is the next free code after ROZ162.
+  // six targets report the same thing.
   PLAIN_LET_NOT_REACTIVE: 'ROZ162', // warning — a plain top-level `let` that the <template> reads (directly or through a helper) is written from inside a lifecycle hook, $watch, <listeners> handler or other nested function. A plain script variable is not reactive on any target, so the view does not update when it changes. Declare it in <data> and write $data.x.
+  // ROZ163 — a whole-scope slot binding `<template #name="scope">` must be a plain binding name:
+  // `$`-prefixed names are Rozie's sigil namespace (`#row="$props"` would shadow the sigil) and a
+  // reserved word (`let`, `await`, `arguments`, …) cannot name a parameter in the emitted code.
+  // ROZ164 is the next free code after ROZ163.
+  SLOT_SCOPE_NAME_INVALID: 'ROZ163', // error — `<template #name="x">` where `x` starts with `$` or is a reserved word; it cannot be the whole-scope binding. Rename it.
 
   // ---- Compile-time correctness errors (Phase 2 Plan 02) — ROZ200..ROZ299 ----
   WRITE_TO_NON_MODEL_PROP: 'ROZ200', // error — SEM-02: $props.foo = … where foo lacks model: true (Phase 2 success criterion 2)
@@ -859,6 +864,7 @@ export const RozieErrorCode = {
   TARGET_ANGULAR_RESERVED: 'ROZ722', // error — internal-invariant placeholder (one reuse site — the $el-listener fallback — emits at warning severity)
   TARGET_ANGULAR_LOOP_GUARD_HOIST: 'ROZ723', // error — an early-return event modifier (.self / key-filter) inside an r-for loop references the loop variable — Angular hoists the guard to a class-field arrow that cannot capture loop-scoped bindings
   TARGET_ANGULAR_DUPLICATE_STATIC_SLOT_KEY: 'ROZ724', // error — two static-literal slot fills on one producer tag resolve to the same key (Phase 80 D-08; Angular-emitter-local, not a core IR validation — the object/snippet fill shape used by React/Solid/Svelte/Vue/Lit makes this construct legal and unimplicated on those targets)
+  TARGET_ANGULAR_TEMPLATE_SCRIPT_REMOVED: 'ROZ725', // warning — a <script> element written inside the <template>: Angular's template compiler removes every <script> from a component template (a framework security rule), so it is not rendered on the angular target; the other five targets render it
 
   // ---- @rozie/runtime-angular warnings (Phase 80, opening the band reserved by Phase 5) — ROZ750..ROZ799 ----
   RUNTIME_ANGULAR_DUPLICATE_SLOT_KEY_WARNING: 'ROZ750', // warning — ngDevMode-guarded dev-mode runtime duplicate keyed-fill collision; last fill (in content-query/document order) wins (Phase 80 D-08)
