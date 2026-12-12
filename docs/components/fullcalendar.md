@@ -295,7 +295,7 @@ const el = document.querySelector('rozie-full-calendar');
 el.event = ({ arg }) => html`<span class="fc-event-title">${arg.event.title}</span>`;
 ```
 
-On every target the wrapper's `$portals.event(node, { arg })` closure mounts the consumer's fragment into the engine-owned cell container and returns a dispose handle the engine calls on cell teardown.
+On every target the wrapper's `$portals.event(node, { arg })` closure mounts the consumer's fragment into the engine-owned cell container. FullCalendar v6 ignores a dispose handle returned from a content hook, so the wrapper tracks each fill and disposes it itself: when the cell unmounts (from the slot's paired `*WillUnmount` hook, after your own `options.<hook>WillUnmount` has run), when FullCalendar replaces the cell's content, and when the calendar is destroyed.
 
 ### Custom day-cell content
 

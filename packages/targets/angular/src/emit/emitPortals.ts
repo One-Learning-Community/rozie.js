@@ -237,9 +237,12 @@ export function emitPortals(ir: IRComponent, scopeHash: string = ''): PortalsEmi
   const interfaceDecl = hasReactive ? REACTIVE_HANDLE_INTERFACE_ANGULAR : '';
   const closureBlock = `private portals = {\n${methodLines}\n};`;
 
-  // Task 2b E4 — destroy each view in isolation: one consumer fill whose own
-  // teardown throws must not stop the others (or abort the host framework's
-  // teardown of this component). The error is still reported.
+  // Task 2b E4 — destroy each view in isolation: one fill whose own teardown
+  // throws must not stop the others. The error is still reported. The guard
+  // covers only the views still in `_portalViews` when this component's
+  // DestroyRef callbacks run. The fill views live in `_portalAnchor`, a
+  // container Angular owns, so when the component itself is destroyed Angular
+  // destroys those views first, in its own view-tree teardown, outside this loop.
   const destroyRegister =
     'this.__rozieDestroyRef.onDestroy(() => {\n' +
     '  for (const view of this._portalViews) {\n' +

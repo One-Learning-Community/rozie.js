@@ -30,9 +30,9 @@ $onMount(() => {
   mountedName = $props.name
   const r = reg()
   r[mountedName] = (r[mountedName] ?? 0) + 1
-  // No `return undefined` here: the emitters lower it as a cleanup, so Lit,
-  // Angular and Solid call `undefined()` on unmount, and React drops the
-  // $onUnmount decrement.
+  // No cleanup return: the $onUnmount below does the decrement. A
+  // `return undefined` here would be harmless, since every target treats a
+  // statically non-function return as "no cleanup" and keeps the $onUnmount.
 })
 
 $onUnmount(() => {
