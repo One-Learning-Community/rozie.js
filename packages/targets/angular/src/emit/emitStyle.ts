@@ -186,46 +186,6 @@ function wrapBareNgDeep(css: string): string {
   return root.toString();
 }
 
-/**
- * Make a third-party sheet (a bare `import '<spec>.css'` the emitter inlined) apply
- * page-wide from inside the component's emulated-encapsulation `styles`: prefix every
- * rule selector — at any depth, so inside `@media` / `@supports` too — with a bare
- * `::ng-deep`, which Angular compiles to the plain, unscoped selector. That is what
- * `ViewEncapsulation.None` would give the sheet, without giving up emulated scoping
- * for the component's own `<style>` (Angular has one encapsulation per component).
- * Same mechanism as the engine-DOM escape hatch (`wrapBareNgDeep`), but the selector
- * list is split with postcss-selector-parser so a comma inside `:is()` / `:where()`
- * isn't taken as a list separator, and `@keyframes` stops (`from`, `50%`) are left
- * alone. Comments are dropped; the sheet ships as text in the component.
- */
-export function globalizeImportedCss(css: string): string {
-  const root = postcss.parse(css);
-  root.walkComments((c) => {
-    c.remove();
-  });
-  const prefix = selectorParser((selectors) => {
-    selectors.each((sel) => {
-      const first = sel.first;
-      if (!first || (first.type === 'pseudo' && first.value === '::ng-deep')) return;
-      // Keep the list's own whitespace (`.a, .b`): it sits before the first node.
-      const lead = first.spaces.before;
-      first.spaces.before = '';
-      const ngDeep = selectorParser.pseudo({ value: '::ng-deep' });
-      ngDeep.spaces.before = lead;
-      sel.prepend(selectorParser.combinator({ value: ' ' }));
-      sel.prepend(ngDeep);
-    });
-  });
-  root.walkRules((rule) => {
-    const parent = rule.parent;
-    if (parent && parent.type === 'atrule' && /keyframes$/i.test((parent as postcss.AtRule).name)) {
-      return;
-    }
-    rule.selector = prefix.processSync(rule.selector);
-  });
-  return root.toString().trim();
-}
-
 function stringifyRules(rules: StyleRule[], source: string): string {
   if (rules.length === 0) return '';
   return (

@@ -124,11 +124,6 @@ export {
 // `@deprecated <msg>`) for the React/Solid/Svelte props interfaces.
 // @experimental — shape may change before v1.0
 export { renderRemovedMemberFields } from './codegen/renderRemovedMembers.js';
-export {
-  isBareCssSideEffectImport,
-  readCssSideEffectImport,
-  type CssSideEffectImportRead,
-} from './codegen/cssSideEffectImports.js';
 export type { CompileOptions, CompileResult, CompileTarget } from './compile.js';
 // Phase 6 — public compile() entrypoint (DIST-01 / D-80).
 // Single source of truth for `.rozie` → per-target compilation. Consumed by

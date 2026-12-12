@@ -41,15 +41,6 @@ export interface EmitDecoratorOpts {
    */
   portalStylesEntry?: string;
   /**
-   * Bodies of LEADING `styles` entries, one per bare `import '<spec>.css'` the
-   * emitter inlined (in import order), each selector already `::ng-deep`-prefixed
-   * so Angular leaves it unscoped. They lead the array so the component's own
-   * rules win a same-specificity tie, as they do on the bundler-delivered targets
-   * (the imported sheet loads before the component's `<style>`). Omitted / empty
-   * → byte-identical decorator.
-   */
-  importedStylesEntries?: readonly string[];
-  /**
    * Whether the IR has any SlotDecl — drives conditional NgTemplateOutlet
    * import in the decorator's `imports: [...]` array (Pitfall 10).
    */
@@ -276,34 +267,7 @@ export function emitDecorator(
   lines.push(escapeForBacktickLiteral(indentedTemplate));
   lines.push(`  \`,`);
   const portalStylesEntry = opts.portalStylesEntry ?? '';
-  const importedStylesEntries = opts.importedStylesEntries ?? [];
-  const indentStyle = (css: string): string =>
-    escapeForBacktickLiteral(
-      css
-        .split('\n')
-        .map((l) => (l.length > 0 ? '    ' + l : l))
-        .join('\n'),
-    );
-  if (importedStylesEntries.length > 0) {
-    // Inlined bare `.css` imports — one leading entry each (unscoped via
-    // `::ng-deep`), then the component's own emulated-scoped entry, then the
-    // @portal entry when present.
-    lines.push(`  styles: [`);
-    for (const entry of importedStylesEntries) {
-      lines.push(`    \``);
-      lines.push(indentStyle(entry));
-      lines.push(`  \`,`);
-    }
-    lines.push(`    \``);
-    lines.push(indentStyle(stylesBody));
-    lines.push(`  \`,`);
-    if (portalStylesEntry.length > 0) {
-      lines.push(`    \``);
-      lines.push(indentStyle(portalStylesEntry));
-      lines.push(`  \`,`);
-    }
-    lines.push(`  ],`);
-  } else if (portalStylesEntry.length === 0) {
+  if (portalStylesEntry.length === 0) {
     // Single-entry layout. stylesBody always carries at least the host-display
     // parity rule, so the `styles: [...]` array is now always emitted.
     lines.push(`  styles: [\``);
