@@ -109,9 +109,11 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
     setAttrLine(slotName, scopeHash) +
     `    const dispose = __rozieRenderPortal(() => ${renderExpr}, container);\n` +
     `    portalDisposers.add(dispose);\n` +
+    // Delete before disposing: a fill whose dispose throws must not stay in the set,
+    // or the bulk onCleanup loop disposes (and reports) it a second time.
     `    return () => {\n` +
-    `      dispose();\n` +
     `      portalDisposers.delete(dispose);\n` +
+    `      dispose();\n` +
     `    };\n` +
     `  },`
   );
@@ -165,8 +167,8 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `        setScopeSig(s);\n` +
     `      },\n` +
     `      dispose: (): void => {\n` +
-    `        dispose();\n` +
     `        portalDisposers.delete(dispose);\n` +
+    `        dispose();\n` +
     `      },\n` +
     `    };\n` +
     `  },`

@@ -226,3 +226,33 @@ describe('emitPortals — Solid teardown isolates each disposer (E4)', () => {
     expect(portalDisposers.size).toBe(0);
   });
 });
+
+// Stage 1 fix wave item 6 — a per-slot disposer removes itself from
+// `portalDisposers` BEFORE it disposes. Disposing first left a throwing fill in
+// the set, so the bulk `onCleanup` loop disposed (and logged) it a second time.
+describe('emitPortals — Solid per-slot disposer deletes before disposing', () => {
+  const disposerBodies = (setupLines: string): string[] =>
+    [...setupLines.matchAll(/(?:return \(\) => \{|dispose: \(\): void => \{)\n([\s\S]*?)\n\s*\}[,;]?\n/g)].map(
+      (m) => m[1]!,
+    );
+
+  it.each([
+    ['mount-once', () => buildMinimalIR({ slots: [portalSlot('item')] })],
+    ['reactive', () => buildMinimalIR({ slots: [reactivePortalSlot('item')] })],
+  ])('%s: a throwing fill is disposed once and leaves the set', (_kind, makeIR) => {
+    const { setupLines } = emitPortals(makeIR());
+    const bodies = disposerBodies(setupLines);
+    expect(bodies).toHaveLength(1);
+    let calls = 0;
+    const dispose = () => {
+      calls++;
+      throw new Error('fill threw');
+    };
+    const portalDisposers = new Set([dispose]);
+    expect(() => new Function('portalDisposers', 'dispose', bodies[0]!)(portalDisposers, dispose)).toThrow(
+      'fill threw',
+    );
+    expect(portalDisposers.has(dispose)).toBe(false);
+    expect(calls).toBe(1);
+  });
+});

@@ -101,9 +101,11 @@ function buildSlotMethod(slot: SlotDecl, scopeHash: string): string {
     // engine's `Node` and breaking `container.appendChild(node)` under strict tsc.
     `    for (const node of view.rootNodes as globalThis.Node[]) container.appendChild(node);\n` +
     `    this._portalViews.add(view as EmbeddedViewRef<unknown>);\n` +
+    // Delete before destroying: a view whose destroy throws must not stay in the set,
+    // or the bulk DestroyRef loop destroys (and reports) it a second time.
     `    return () => {\n` +
-    `      view.destroy();\n` +
     `      this._portalViews.delete(view as EmbeddedViewRef<unknown>);\n` +
+    `      view.destroy();\n` +
     `    };\n` +
     `    });\n` +
     `  },`
@@ -152,8 +154,8 @@ function buildReactiveSlotMethod(slot: SlotDecl, scopeHash: string): string {
     `        });\n` +
     `      },\n` +
     `      dispose: (): void => {\n` +
-    `        view.destroy();\n` +
     `        this._portalViews.delete(view as EmbeddedViewRef<unknown>);\n` +
+    `        view.destroy();\n` +
     `      },\n` +
     `    };\n` +
     `    });\n` +

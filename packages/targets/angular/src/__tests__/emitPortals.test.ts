@@ -247,3 +247,33 @@ describe('emitPortals — Angular teardown isolates each view (E4)', () => {
     expect(host._portalViews.size).toBe(0);
   });
 });
+
+// Stage 1 fix wave item 6 — a per-slot disposer removes its view from
+// `_portalViews` BEFORE destroying it. Destroying first left a throwing view in
+// the set, so the bulk DestroyRef loop destroyed (and logged) it a second time.
+describe('emitPortals — Angular per-slot disposer deletes before destroying', () => {
+  const disposerBodies = (closureBlock: string): string[] =>
+    [...closureBlock.matchAll(/(?:return \(\) => \{|dispose: \(\): void => \{)\n([\s\S]*?)\n\s*\}[,;]?\n/g)].map(
+      (m) => m[1]!.replace(/ as EmbeddedViewRef<unknown>/g, ''),
+    );
+
+  it.each([
+    ['mount-once', () => buildMinimalIR({ slots: [portalSlot('item')] })],
+    ['reactive', () => buildMinimalIR({ slots: [reactivePortalSlot('item')] })],
+  ])('%s: a throwing view is destroyed once and leaves the set', (_kind, makeIR) => {
+    const { closureBlock } = emitPortals(makeIR());
+    const bodies = disposerBodies(closureBlock);
+    expect(bodies).toHaveLength(1);
+    let calls = 0;
+    const view = {
+      destroy: () => {
+        calls++;
+        throw new Error('view threw');
+      },
+    };
+    const host = { _portalViews: new Set([view]) };
+    expect(() => new Function('view', bodies[0]!).call(host, view)).toThrow('view threw');
+    expect(host._portalViews.has(view)).toBe(false);
+    expect(calls).toBe(1);
+  });
+});
