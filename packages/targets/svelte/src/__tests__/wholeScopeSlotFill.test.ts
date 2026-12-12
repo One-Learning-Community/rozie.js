@@ -160,8 +160,60 @@ describe('Svelte: whole-scope fill of a slot with no params (round 4c, C8)', () 
     writeFileSync(join(dir, 'EmptyScope.rozie'), EMPTY_PRODUCER);
     const code = compile(EMPTY_CONSUMER, 'EmptyScopeHost');
     expect(code).not.toContain('$$scope');
-    expect(code.match(/\{\}\.value \?\? 'none'/g)).toHaveLength(2);
+    expect(code.match(/\(\{\}\)\.value \?\? 'none'/g)).toHaveLength(2);
     expect(code).toContain('{#snippet note()}');
     expect(code).not.toContain('{#snippet children(');
+  });
+});
+
+// Round 4e (E2): the `{}` a no-param whole scope becomes is printed parenthesised, so an
+// inline-statement handler that starts with the scope (`n.onClose?.()`) is not read as a block
+// (`{ {}.onClose?.(); }` was a SyntaxError), including inside a hoisted modifier wrapper.
+const HANDLER_CONSUMER = `<rozie name="EmptyHandlerHost">
+<components>{ EmptyScope: './EmptyScope.rozie' }</components>
+<script>
+function go() {}
+</script>
+<template>
+<EmptyScope>
+  <template #note="n"><button @click="n.onClose?.()">x</button><button @click="n.ok && go()">y</button><button @click.self="n.onClose?.()">z</button></template>
+</EmptyScope>
+</template>
+</rozie>`;
+
+describe('Svelte: a handler on a whole-scope fill of a slot with no params (round 4e, E2)', () => {
+  it('prints the scope as `({})`', () => {
+    writeFileSync(join(dir, 'EmptyScope.rozie'), EMPTY_PRODUCER);
+    const code = compile(HANDLER_CONSUMER, 'EmptyHandlerHost');
+    expect(code).toContain('({}).onClose?.()');
+    expect(code).toContain('({}).ok && ');
+    expect(code).not.toMatch(/(^|[^(])\{\}\./m);
+    expect(() => svelteCompile(code, { filename: 'EmptyHandlerHost.svelte', generate: 'client' })).not.toThrow();
+  });
+});
+
+// Round 4e (E4): the C10 spec's own example, a default-slot fill named `props`.
+const DEFAULT_PRODUCER = `<rozie name="DefaultProducer">
+<template>
+<div><slot :x="'X'" /></div>
+</template>
+</rozie>`;
+
+const DEFAULT_CONSUMER = `<rozie name="DefaultHost">
+<components>{ DefaultProducer: './DefaultProducer.rozie' }</components>
+<props>{ label: { type: String, default: 'L' } }</props>
+<template>
+<DefaultProducer>
+  <template #default="props"><i>{{ $props.label }}/{{ props.x }}</i></template>
+</DefaultProducer>
+</template>
+</rozie>`;
+
+describe('Svelte: default-slot fill named `props` (round 4e, E4)', () => {
+  it('reads $props.label from the component and props.x from the slot', () => {
+    writeFileSync(join(dir, 'DefaultProducer.rozie'), DEFAULT_PRODUCER);
+    const code = compile(DEFAULT_CONSUMER, 'DefaultHost');
+    expect(code).toContain('{#snippet children(props$$scope)}');
+    expect(code).toContain('{label}/{rozieDisplay(props$$scope.x)}</i>{/snippet}');
   });
 });

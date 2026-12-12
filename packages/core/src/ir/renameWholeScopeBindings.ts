@@ -18,7 +18,7 @@
  * @experimental — shape may change before v1.0
  */
 import * as t from '@babel/types';
-import type { SlotFillerDecl, TemplateNode } from './types.js';
+import type { Listener, SlotFillerDecl, TemplateNode } from './types.js';
 
 /** The generated binding name for a whole-scope fill named `name`. */
 export function wholeScopeBindingName(name: string): string {
@@ -94,23 +94,33 @@ function referencesAny(node: t.Node, renames: Renames): boolean {
   return found;
 }
 
+type Hit = (id: t.Identifier, parent: t.Node | null, replace: (n: t.Node) => void, write: boolean) => void;
+
 /**
- * Walk a Babel subtree and call `hit(identifier, parent, replace)` for every identifier that
- * references a name in `renames` (scope-aware: inner functions rebinding the name hide it).
- * `replace` swaps the identifier for another node in its parent.
+ * Walk a Babel subtree and call `hit(identifier, parent, replace, write)` for every identifier
+ * that references a name in `renames` (scope-aware: inner functions rebinding the name hide it).
+ * A write — an assignment or destructuring-assignment target (round 4e, E3), or an update's
+ * argument — references the outer binding too, since any declaration of the name inside the
+ * expression has already removed it from `renames`. `replace` swaps the identifier for another
+ * node in its parent.
  */
 function visitExpression(
   node: t.Node,
   parent: t.Node | null,
   grandparent: t.Node | null,
   renames: Renames,
-  hit: (id: t.Identifier, parent: t.Node | null, replace: (n: t.Node) => void) => void,
+  hit: Hit,
   replace: (n: t.Node) => void = () => {},
 ): void {
   if (renames.size === 0) return;
   if (t.isIdentifier(node)) {
-    if (renames.has(node.name) && (parent === null || t.isReferenced(node, parent, grandparent ?? undefined))) {
-      hit(node, parent, replace);
+    if (!renames.has(node.name)) return;
+    if (parent === null) {
+      hit(node, parent, replace, false);
+    } else if (t.isReferenced(node, parent, grandparent ?? undefined)) {
+      hit(node, parent, replace, t.isUpdateExpression(parent));
+    } else if (t.isBinding(node, parent, grandparent ?? undefined)) {
+      hit(node, parent, replace, true);
     }
     return;
   }
@@ -143,8 +153,10 @@ function visitExpression(
 /** A clone of `node` with every reference to a name in `renames` replaced. */
 function renamedClone(node: t.Node, renames: Renames): t.Node {
   let root = t.cloneNode(node, true, false);
-  visitExpression(root, null, null, renames, (id, parent, replace) => {
+  visitExpression(root, null, null, renames, (id, parent, replace, write) => {
     const replacement = renames.get(id.name)!();
+    // Only an identifier can be written to (C8's `({})` cannot: such a write stays as authored).
+    if (write && !t.isIdentifier(replacement)) return;
     // `{ scope }` shorthand: keep the key, replace the value (`{ scope: scope$$scope }`).
     if (parent && t.isObjectProperty(parent) && parent.shorthand && parent.value === id) {
       parent.shorthand = false;
@@ -265,15 +277,39 @@ export function renameWholeScopeBindings(template: TemplateNode | null): void {
 }
 
 /**
+ * Round 4e (E1) — rewrite the template's and the `<listeners>` block's references to renamed
+ * `<script>` bindings (old name → new name), scope-aware like the pass above: an r-for alias, a
+ * fill's params or whole scope, or a binding inside an expression that rebinds an old name keeps
+ * it below that binding. Mutates the IR; rewritten expressions are cloned first.
+ */
+export function renameTemplateReferences(
+  component: { template: TemplateNode | null; listeners: Listener[] },
+  renames: ReadonlyMap<string, string>,
+): void {
+  if (renames.size === 0) return;
+  const map: Renames = new Map([...renames].map(([from, to]) => [from, () => t.identifier(to)]));
+  if (component.template) walkNode(component.template, map, new WeakSet(), false);
+  // Template `@event` listeners are walked with their element above; the block's own entries
+  // (`when`, `handler`, modifier args) are evaluated at component scope.
+  for (const listener of component.listeners) {
+    if (listener.source !== 'listeners-block') continue;
+    const holder = listener as unknown as Record<string, unknown>;
+    for (const key of Object.keys(holder)) if (!SKIP_KEYS.has(key)) renameInValue(holder, key, map);
+  }
+}
+
+/**
  * Round 4c (C8) — a whole-scope fill of a producer slot that declares no params: the producer
  * passes nothing, so the scope is `{}`. The fill drops its binding (every target then emits the
  * no-param shape: React raw children, Lit light-DOM projection, Angular no `let-`) and each of
- * its references to the scope becomes `{}`. Called by `threadParamTypes` once the producer
+ * its references to the scope becomes `({})`. Called by `threadParamTypes` once the producer
  * slot is known.
  */
 export function inlineEmptyWholeScope(filler: SlotFillerDecl): void {
   if (filler.scopeAs === undefined) return;
-  const renames: Renames = new Map([[filler.scopeAs, () => t.objectExpression([])]]);
+  // Parenthesised (round 4e, E2): a bare `{}` opening an inline-statement handler
+  // (`n.onClose?.()` → `{ {}.onClose?.(); }`) is read as a block, a SyntaxError.
+  const renames: Renames = new Map([[filler.scopeAs, () => t.parenthesizedExpression(t.objectExpression([]))]]);
   delete filler.scopeAs;
   const seen: Seen = new WeakSet();
   for (const child of filler.body) walkNode(child, renames, seen, false);

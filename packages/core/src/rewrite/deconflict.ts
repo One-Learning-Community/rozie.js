@@ -1686,7 +1686,38 @@ export function deconflictReservedClassFields(
    */
   protectedNames: ReadonlySet<string> = new Set(),
 ): void {
-  if (reserved.size === 0) return;
+  const renameTargets = new Set(reservedTopLevelBindingRenames(program, reserved, protectedNames).keys());
+  if (renameTargets.size === 0) return;
+
+  // Rename via the binding's OWN (program) scope so the declaration + every
+  // reference is updated atomically. We traverse so Babel builds the scope graph.
+  traverse(program, {
+    Program(path) {
+      for (const name of renameTargets) {
+        // Only rename if the binding is actually program-scoped (a top-level
+        // declaration). A binding shadowed deeper is handled by its own scope.
+        const binding = path.scope.getBinding(name);
+        if (binding && binding.scope === path.scope) {
+          path.scope.rename(name, alias(name));
+        }
+      }
+      path.stop();
+    },
+  });
+}
+
+/**
+ * The renames `deconflictReservedClassFields` applies to `program` (old name → `X$local`),
+ * without applying them. Round 4e (E1): Solid's template is emitted from the IR, not from the
+ * renamed script clone, so its references to a renamed top-level binding take the same map.
+ */
+export function reservedTopLevelBindingRenames(
+  program: File,
+  reserved: ReadonlySet<string>,
+  protectedNames: ReadonlySet<string> = new Set(),
+): Map<string, string> {
+  const renames = new Map<string, string>();
+  if (reserved.size === 0) return renames;
   const programBody = program.program.body;
 
   // Collect the top-level binding names that would become class fields/methods.
@@ -1711,23 +1742,8 @@ export function deconflictReservedClassFields(
       renameTargets.add(stmt.id.name);
     }
   }
-  if (renameTargets.size === 0) return;
-
-  // Rename via the binding's OWN (program) scope so the declaration + every
-  // reference is updated atomically. We traverse so Babel builds the scope graph.
-  traverse(program, {
-    Program(path) {
-      for (const name of renameTargets) {
-        // Only rename if the binding is actually program-scoped (a top-level
-        // declaration). A binding shadowed deeper is handled by its own scope.
-        const binding = path.scope.getBinding(name);
-        if (binding && binding.scope === path.scope) {
-          path.scope.rename(name, alias(name));
-        }
-      }
-      path.stop();
-    },
-  });
+  for (const name of renameTargets) renames.set(name, alias(name));
+  return renames;
 }
 
 /** The import-binding deconfliction suffix (Phase 61). Distinct from `$local`

@@ -224,6 +224,38 @@ describe('whole-scope binding rename + ROZ163 (round 4c, C10)', () => {
     expect(gen((loop as { iterableExpression: t.Expression }).iterableExpression)).toBe('s$$scope.list');
   });
 
+  // Round 4e (E3): a write to the scope name is a reference to the fill's binding too. Before,
+  // `t.isReferenced` skipped assignment and destructuring-assignment targets, so
+  // `@click="props = null"` kept the bare `props` and wrote the component's own `props` on React.
+  it('rewrites assignment, destructuring-assignment and update targets (round 4e, E3)', () => {
+    const { filler } = lowerFiller(
+      fillSource(
+        'props',
+        '<button @click="props = null">a</button>' +
+          '<button @click="({ x: props } = $props)">b</button>' +
+          '<button @click="[props, ...props] = [1]">c</button>' +
+          '<button @click="({ props = 1 } = {})">d</button>' +
+          '<button @click="({ props } = $props)">g</button>' +
+          '<button @click="props++">e</button>' +
+          '<button @click="() => { let props; props = 1 }">f</button>',
+      ),
+    );
+    expect(filler.scopeAs).toBe('props$$scope');
+    const handlers = filler.body
+      .filter((n): n is TemplateElementIR => n.type === 'TemplateElement' && n.tagName === 'button')
+      .map((b) => gen(b.events[0]!.handler));
+    expect(handlers).toEqual([
+      'props$$scope = null',
+      '{ x: props$$scope } = $props',
+      '[props$$scope, ...props$$scope] = [1]',
+      '{ props: props$$scope = 1 } = {}',
+      '{ props: props$$scope } = $props',
+      'props$$scope++',
+      // An inner declaration of the name keeps its own writes.
+      '() => { let props; props = 1; }',
+    ]);
+  });
+
   it.each(['$props', '$data', '$foo', 'let', 'await', 'yield', 'arguments', 'eval'])(
     '`#default="%s"` is ROZ163',
     (name) => {
