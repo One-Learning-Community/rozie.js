@@ -104,7 +104,18 @@ function readExample(name: string): string {
 
 /**
  * The byte-identity baseline for every tracked Angular fixture (prohibition
- * 4b). Advanced to `0e1e1bfe6` (2026-12-11), the dist-parity rebless for the Angular portal
+ * 4b). Advanced to `4cf44f5dd` (2026-12-12), the rebless for the Task 2b emitter fixes (the
+ * Angular `_portalViews` teardown loop now isolates each `view.destroy()` in try/catch; a
+ * returned maybe-function cleanup is typeof-guarded; a nested callback's prop read stays live).
+ * The owed prohibition-5 hand-diff (performed, not deferred): `git diff --name-only 0e1e1bfe6
+ * 4cf44f5dd` over the three tracked globs changed 2 of 133 fixtures, `PortalListStyled.angular.ts`
+ * and `PortalListStyledScss.angular.ts`, each by the teardown loop only. Those are the only
+ * tracked fixtures with a portal slot. Of the unchanged ones, `Modal.angular.ts` registers
+ * `onDestroy(this.unlockScroll)` from an IR-paired `$onMount(lockScroll)` + `$onUnmount`, which is
+ * deliberately not guarded; no tracked fixture returns a non-function-literal cleanup or reads a
+ * hoisted prop inside a nested callback (MemoBasic and tstype-discriminated-model-narrow hoist,
+ * but their nested reads already went through `this.x()`). The next advance owes the same diff.
+ * Previously advanced to `0e1e1bfe6` (2026-12-11), the dist-parity rebless for the Angular portal
  * view context now carrying the scope as `$implicit` (ddb6946a5). The owed prohibition-5
  * hand-diff (performed, not deferred): `git diff --name-only d9178cdb3 0e1e1bfe6` over the three
  * tracked globs changed 2 of 133 fixtures, `PortalListStyled.angular.ts` and
@@ -288,7 +299,7 @@ function readExample(name: string): string {
 // contain this object, and every gate below then fails with
 // "Command failed: git show …" (134 of 144 tests, one root cause). The
 // angular-matrix workflow sets it explicitly; keep them in sync.
-const BASELINE_COMMIT = '0e1e1bfe6';
+const BASELINE_COMMIT = '4cf44f5dd';
 
 /** `git show <commit>:<path>` — throws if the path did not exist at that commit. */
 function readAtBaseline(relPath: string): string {
