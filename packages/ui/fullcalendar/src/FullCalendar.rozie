@@ -17,9 +17,29 @@
       @date-click="onDateClick"
     />
 
-  FullCalendar v6 auto-injects its CSS — consumers do NOT need a manual
-  stylesheet import. The .rozie file's <style> is scoped so it carries
-  only the wrapper's layout box, not the global .fc-* selectors.
+  FullCalendar 7 no longer injects its CSS. The wrapper imports it for
+  the consumer as three bare side-effect imports — `fullcalendar/
+  skeleton.css` plus the classic theme's `theme.css` and `palette.css` —
+  which every leaf leaves external, so the consumer's bundler (Vite,
+  webpack, Angular CLI) resolves and ships them. The classic theme
+  plugin is registered by default, so the calendar is styled with no
+  setup. A v7 theme's CSS is inert unless its plugin is registered
+  (it stamps hashed `fc-<theme>-*` classes).
+
+  Swapping the theme: pass another theme plugin through `:options.plugins`
+  and import that theme's CSS yourself. Any plugin whose `name` starts
+  with `theme-` replaces the default classic plugin, so two themes never
+  fight:
+
+    import monarchTheme from 'fullcalendar/themes/monarch'
+    import 'fullcalendar/themes/monarch/theme.css'
+    import 'fullcalendar/themes/monarch/palettes/purple.css'
+
+    <FullCalendar :options="{ plugins: [monarchTheme] }" />
+
+  The classic CSS is still imported (and bundled) in that case; its
+  hashed classes simply never match. The .rozie file's <style> is scoped
+  so it carries only the wrapper's layout box, not the theme's selectors.
 
   Why this is a worthwhile demo:
     - NEW domain: calendar grids with Date objects (not strings)
@@ -27,7 +47,7 @@
       (`cal.addEvent({ ...info, id: nextId(), color: $props.defaultColor })`)
     - NEW pattern: template literals interpolating $data/$props in
       $script (event title formatting)
-    - Multi-plugin import shape — @fullcalendar/core + per-view plugins
+    - Multi-plugin import shape — `fullcalendar` + per-view subpath plugins
       via separate default imports
     - Structured-payload $emit: eventClick forwards { event, jsEvent, el } —
       heavier payload shape than prior examples
@@ -41,12 +61,12 @@
 // Payload interfaces describe what the wrapper ACTUALLY emits (normalized
 // `{ id, title, start, end, allDay }` event refs, the view TYPE string, `{ isLoading }`),
 // not FullCalendar's raw callback args. Engine types come from the
-// `@fullcalendar/core` peer and are re-exported so consumers can name them.
+// `fullcalendar` peer and are re-exported so consumers can name them.
 import type {
   Calendar, DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput,
-  EventSourceApi, ViewApi, EventContentArg, DayCellContentArg, DayHeaderContentArg, SlotLabelContentArg,
-  WeekNumberContentArg, NowIndicatorContentArg, MoreLinkContentArg, AllDayContentArg, SlotLaneContentArg,
-} from '@fullcalendar/core'
+  EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo,
+  InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo,
+} from 'fullcalendar'
 /** The normalized event ref every event payload carries; `allDay` mirrors FullCalendar's `EventApi.allDay` (`true` for an all-day event, `false` for a timed one). */
 export interface FullCalendarEventRef { id: string; title: string; start: Date | null; end: Date | null; allDay: boolean }
 /** `eventClick` payload — `jsEvent` is a `KeyboardEvent` when the event is activated with Enter/Space. */
@@ -65,11 +85,9 @@ export interface FullCalendarDatesSet { start: Date; end: Date; view: string }
 export interface FullCalendarUnselect { jsEvent: UIEvent | null }
 export interface FullCalendarLoading { isLoading: boolean }
 export interface FullCalendarEventsSet { events: FullCalendarEventRef[] }
-/** `noEventsContent` arg — `@fullcalendar/list`'s NoEventsContentArg, restated so the core-only peer set suffices. */
-export interface FullCalendarNoEventsContentArg { text: string; view: ViewApi }
 export type {
-  Calendar, DateInput, EventApi, EventInput, EventContentArg, DayCellContentArg, DayHeaderContentArg,
-  SlotLabelContentArg, WeekNumberContentArg, NowIndicatorContentArg, MoreLinkContentArg, AllDayContentArg, SlotLaneContentArg,
+  Calendar, DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo,
+  SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo,
 }
 </types>
 
@@ -210,10 +228,16 @@ export type {
 </emits>
 
 <script>
-import { Calendar } from '@fullcalendar/core'
-import dayGridPlugin from '@fullcalendar/daygrid'
-import timeGridPlugin from '@fullcalendar/timegrid'
-import interactionPlugin from '@fullcalendar/interaction'
+import { Calendar } from 'fullcalendar'
+import dayGridPlugin from 'fullcalendar/daygrid'
+import timeGridPlugin from 'fullcalendar/timegrid'
+import interactionPlugin from 'fullcalendar/interaction'
+import classicTheme from 'fullcalendar/themes/classic'
+// FullCalendar 7 injects no CSS. These stay external in every leaf so the
+// consumer's bundler resolves them (see the header comment).
+import 'fullcalendar/skeleton.css'
+import 'fullcalendar/themes/classic/theme.css'
+import 'fullcalendar/themes/classic/palette.css'
 
 let instance = null
 let suppressViewSync = false
@@ -233,6 +257,16 @@ let livePortals = new Map()
 let sweepQueued = false
 
 const PLUGINS = [dayGridPlugin, timeGridPlugin, interactionPlugin]
+
+// The plugin list for `new Calendar`: the baked-in views + interaction, the
+// default classic theme, then the consumer's `:options.plugins`. A consumer
+// theme plugin (v7 names them `theme-<name>`: theme-monarch, theme-forma, …)
+// replaces classic, so two themes never stamp classes on the same calendar.
+const mergePlugins = (consumer) => {
+  const extra = Array.isArray(consumer) ? consumer : []
+  const hasTheme = extra.some((p) => typeof p?.name === 'string' && p.name.startsWith('theme-'))
+  return [...PLUGINS, ...(hasTheme ? [] : [classicTheme]), ...extra]
+}
 
 // Mirrors the `height` prop default.
 const DEFAULT_HEIGHT = 480
@@ -356,17 +390,18 @@ $onMount(() => {
   // EXCEPTION — `plugins` is the one curated key that AUGMENTS rather than
   // overrides: instead of clobbering a consumer-supplied `:options.plugins`,
   // it MERGES the always-on baked-in defaults (dayGrid + timeGrid +
-  // interaction) with any consumer-added plugins. This makes the wrapper
-  // consumer-extensible (opt-in) — a consumer can engage list/rrule/premium/
-  // etc. via `:options="{ plugins: [listPlugin] }"` with NO bundle cost and NO
-  // per-plugin wrapper code. FullCalendar dedupes plugins by identity, so a
-  // consumer re-passing a default is harmless.
+  // interaction + the classic theme) with any consumer-added plugins (see
+  // mergePlugins: a consumer theme plugin replaces classic). This makes the
+  // wrapper consumer-extensible (opt-in) — a consumer can engage list/rrule/
+  // premium/a theme via `:options="{ plugins: [listPlugin] }"` with NO bundle
+  // cost and NO per-plugin wrapper code. FullCalendar dedupes plugins by
+  // identity, so a consumer re-passing a default is harmless.
   // A null-let (typeNeutralize → `any` in every leaf): keys are added below
   // (`firstDay`, the filled *Content slots), which a strict object-literal type
   // would reject (TS2339).
   let curated = null
   curated = {
-    plugins:       [...PLUGINS, ...($props.options?.plugins ?? [])],
+    plugins:       mergePlugins($props.options?.plugins),
     initialView:   $props.view,
     weekends:      $props.weekends,
     editable:      $props.editable,
@@ -476,7 +511,7 @@ $onMount(() => {
   // `options.*Content` passthrough). (10 portal-slots total counting `event`
   // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
   // hooks, and noEventsContent is the list-view "no events" hook — inert
-  // unless the consumer engages @fullcalendar/list via :options.plugins.)
+  // unless the consumer engages fullcalendar/list via :options.plugins.)
   //
   // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
   // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
@@ -517,7 +552,7 @@ $onMount(() => {
   }
   // noEventsContent — the list-view "no events to display" hook. Pre-declared
   // and wired like the other 9 *Content slots, but INERT unless the consumer
-  // (a) engages @fullcalendar/list via the now-merged :options.plugins AND
+  // (a) engages fullcalendar/list via the now-merged :options.plugins AND
   // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
   // the bundled-only plugin set there is no list view, so this hook never fires
   // — by design, documented, zero bundle cost.
@@ -671,16 +706,16 @@ $expose({
   and returns a dispose handle the wrapper calls when the cell goes away
   (see mountPortal in the script).
 -->
-<slot name="event" portal :params="['arg']" :param-types="{ arg: 'EventContentArg' }" />
-<slot name="dayCell" portal :params="['arg']" :param-types="{ arg: 'DayCellContentArg' }" />
-<slot name="dayHeader" portal :params="['arg']" :param-types="{ arg: 'DayHeaderContentArg' }" />
-<slot name="slotLabel" portal :params="['arg']" :param-types="{ arg: 'SlotLabelContentArg' }" />
-<slot name="weekNumber" portal :params="['arg']" :param-types="{ arg: 'WeekNumberContentArg' }" />
-<slot name="nowIndicatorContent" portal :params="['arg']" :param-types="{ arg: 'NowIndicatorContentArg' }" />
-<slot name="moreLink" portal :params="['arg']" :param-types="{ arg: 'MoreLinkContentArg' }" />
-<slot name="allDayContent" portal :params="['arg']" :param-types="{ arg: 'AllDayContentArg' }" />
-<slot name="slotLaneContent" portal :params="['arg']" :param-types="{ arg: 'SlotLaneContentArg' }" />
-<slot name="noEventsContent" portal :params="['arg']" :param-types="{ arg: 'FullCalendarNoEventsContentArg' }" />
+<slot name="event" portal :params="['arg']" :param-types="{ arg: 'EventDisplayInfo' }" />
+<slot name="dayCell" portal :params="['arg']" :param-types="{ arg: 'DayCellInfo' }" />
+<slot name="dayHeader" portal :params="['arg']" :param-types="{ arg: 'DayHeaderInfo' }" />
+<slot name="slotLabel" portal :params="['arg']" :param-types="{ arg: 'SlotHeaderInfo' }" />
+<slot name="weekNumber" portal :params="['arg']" :param-types="{ arg: 'InlineWeekNumberInfo' }" />
+<slot name="nowIndicatorContent" portal :params="['arg']" :param-types="{ arg: 'NowIndicatorLineInfo' }" />
+<slot name="moreLink" portal :params="['arg']" :param-types="{ arg: 'MoreLinkInfo' }" />
+<slot name="allDayContent" portal :params="['arg']" :param-types="{ arg: 'AllDayHeaderInfo' }" />
+<slot name="slotLaneContent" portal :params="['arg']" :param-types="{ arg: 'SlotLaneInfo' }" />
+<slot name="noEventsContent" portal :params="['arg']" :param-types="{ arg: 'NoEventsInfo' }" />
 </template>
 
 <style>

@@ -2,17 +2,23 @@ import { Component, ContentChild, DestroyRef, ElementRef, EmbeddedViewRef, NgZon
 import { NgTemplateOutlet } from '@angular/common';
 import { RozieSlot, rozieModel } from '@rozie/runtime-angular';
 
-import { Calendar } from '@fullcalendar/core';
-import dayGridPlugin from '@fullcalendar/daygrid';
-import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
+import { Calendar } from 'fullcalendar';
+import dayGridPlugin from 'fullcalendar/daygrid';
+import timeGridPlugin from 'fullcalendar/timegrid';
+import interactionPlugin from 'fullcalendar/interaction';
+import classicTheme from 'fullcalendar/themes/classic';
+// FullCalendar 7 injects no CSS. These stay external in every leaf so the
+// consumer's bundler resolves them (see the header comment).
+import 'fullcalendar/skeleton.css';
+import 'fullcalendar/themes/classic/theme.css';
+import 'fullcalendar/themes/classic/palette.css';
 
 // The typed public surface (always TypeScript, whatever the script lang).
 // Payload interfaces describe what the wrapper ACTUALLY emits (normalized
 // `{ id, title, start, end, allDay }` event refs, the view TYPE string, `{ isLoading }`),
 // not FullCalendar's raw callback args. Engine types come from the
-// `@fullcalendar/core` peer and are re-exported so consumers can name them.
-import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventContentArg, DayCellContentArg, DayHeaderContentArg, SlotLabelContentArg, WeekNumberContentArg, NowIndicatorContentArg, MoreLinkContentArg, AllDayContentArg, SlotLaneContentArg } from '@fullcalendar/core';
+// `fullcalendar` peer and are re-exported so consumers can name them.
+import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo } from 'fullcalendar';
 /** The normalized event ref every event payload carries; `allDay` mirrors FullCalendar's `EventApi.allDay` (`true` for an all-day event, `false` for a timed one). */
 export interface FullCalendarEventRef {
   id: string;
@@ -78,62 +84,57 @@ export interface FullCalendarLoading {
 export interface FullCalendarEventsSet {
   events: FullCalendarEventRef[];
 }
-/** `noEventsContent` arg — `@fullcalendar/list`'s NoEventsContentArg, restated so the core-only peer set suffices. */
-export interface FullCalendarNoEventsContentArg {
-  text: string;
-  view: ViewApi;
-}
-export type { DateInput, EventApi, EventInput, EventContentArg, DayCellContentArg, DayHeaderContentArg, SlotLabelContentArg, WeekNumberContentArg, NowIndicatorContentArg, MoreLinkContentArg, AllDayContentArg, SlotLaneContentArg };
-export type { Calendar } from '@fullcalendar/core';
+export type { DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo };
+export type { Calendar } from 'fullcalendar';
 
 interface EventCtx {
-  $implicit: { arg: EventContentArg };
-  arg: EventContentArg;
+  $implicit: { arg: EventDisplayInfo };
+  arg: EventDisplayInfo;
 }
 
 interface DayCellCtx {
-  $implicit: { arg: DayCellContentArg };
-  arg: DayCellContentArg;
+  $implicit: { arg: DayCellInfo };
+  arg: DayCellInfo;
 }
 
 interface DayHeaderCtx {
-  $implicit: { arg: DayHeaderContentArg };
-  arg: DayHeaderContentArg;
+  $implicit: { arg: DayHeaderInfo };
+  arg: DayHeaderInfo;
 }
 
 interface SlotLabelCtx {
-  $implicit: { arg: SlotLabelContentArg };
-  arg: SlotLabelContentArg;
+  $implicit: { arg: SlotHeaderInfo };
+  arg: SlotHeaderInfo;
 }
 
 interface WeekNumberCtx {
-  $implicit: { arg: WeekNumberContentArg };
-  arg: WeekNumberContentArg;
+  $implicit: { arg: InlineWeekNumberInfo };
+  arg: InlineWeekNumberInfo;
 }
 
 interface NowIndicatorContentCtx {
-  $implicit: { arg: NowIndicatorContentArg };
-  arg: NowIndicatorContentArg;
+  $implicit: { arg: NowIndicatorLineInfo };
+  arg: NowIndicatorLineInfo;
 }
 
 interface MoreLinkCtx {
-  $implicit: { arg: MoreLinkContentArg };
-  arg: MoreLinkContentArg;
+  $implicit: { arg: MoreLinkInfo };
+  arg: MoreLinkInfo;
 }
 
 interface AllDayContentCtx {
-  $implicit: { arg: AllDayContentArg };
-  arg: AllDayContentArg;
+  $implicit: { arg: AllDayHeaderInfo };
+  arg: AllDayHeaderInfo;
 }
 
 interface SlotLaneContentCtx {
-  $implicit: { arg: SlotLaneContentArg };
-  arg: SlotLaneContentArg;
+  $implicit: { arg: SlotLaneInfo };
+  arg: SlotLaneInfo;
 }
 
 interface NoEventsContentCtx {
-  $implicit: { arg: FullCalendarNoEventsContentArg };
-  arg: FullCalendarNoEventsContentArg;
+  $implicit: { arg: NoEventsInfo };
+  arg: NoEventsInfo;
 }
 
 @Component({
@@ -274,7 +275,7 @@ export class FullCalendar {
   private _slotLaneContentTpl = contentChild('slotLaneContent', { read: TemplateRef });
   private _noEventsContentTpl = contentChild('noEventsContent', { read: TemplateRef });
   private portals = {
-    event: (container: HTMLElement, scope: { arg: EventContentArg }): (() => void) => {
+    event: (container: HTMLElement, scope: { arg: EventDisplayInfo }): (() => void) => {
       const tpl = this._eventTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -291,7 +292,7 @@ export class FullCalendar {
       };
       });
     },
-    dayCell: (container: HTMLElement, scope: { arg: DayCellContentArg }): (() => void) => {
+    dayCell: (container: HTMLElement, scope: { arg: DayCellInfo }): (() => void) => {
       const tpl = this._dayCellTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -308,7 +309,7 @@ export class FullCalendar {
       };
       });
     },
-    dayHeader: (container: HTMLElement, scope: { arg: DayHeaderContentArg }): (() => void) => {
+    dayHeader: (container: HTMLElement, scope: { arg: DayHeaderInfo }): (() => void) => {
       const tpl = this._dayHeaderTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -325,7 +326,7 @@ export class FullCalendar {
       };
       });
     },
-    slotLabel: (container: HTMLElement, scope: { arg: SlotLabelContentArg }): (() => void) => {
+    slotLabel: (container: HTMLElement, scope: { arg: SlotHeaderInfo }): (() => void) => {
       const tpl = this._slotLabelTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -342,7 +343,7 @@ export class FullCalendar {
       };
       });
     },
-    weekNumber: (container: HTMLElement, scope: { arg: WeekNumberContentArg }): (() => void) => {
+    weekNumber: (container: HTMLElement, scope: { arg: InlineWeekNumberInfo }): (() => void) => {
       const tpl = this._weekNumberTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -359,7 +360,7 @@ export class FullCalendar {
       };
       });
     },
-    nowIndicatorContent: (container: HTMLElement, scope: { arg: NowIndicatorContentArg }): (() => void) => {
+    nowIndicatorContent: (container: HTMLElement, scope: { arg: NowIndicatorLineInfo }): (() => void) => {
       const tpl = this._nowIndicatorContentTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -376,7 +377,7 @@ export class FullCalendar {
       };
       });
     },
-    moreLink: (container: HTMLElement, scope: { arg: MoreLinkContentArg }): (() => void) => {
+    moreLink: (container: HTMLElement, scope: { arg: MoreLinkInfo }): (() => void) => {
       const tpl = this._moreLinkTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -393,7 +394,7 @@ export class FullCalendar {
       };
       });
     },
-    allDayContent: (container: HTMLElement, scope: { arg: AllDayContentArg }): (() => void) => {
+    allDayContent: (container: HTMLElement, scope: { arg: AllDayHeaderInfo }): (() => void) => {
       const tpl = this._allDayContentTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -410,7 +411,7 @@ export class FullCalendar {
       };
       });
     },
-    slotLaneContent: (container: HTMLElement, scope: { arg: SlotLaneContentArg }): (() => void) => {
+    slotLaneContent: (container: HTMLElement, scope: { arg: SlotLaneInfo }): (() => void) => {
       const tpl = this._slotLaneContentTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -427,7 +428,7 @@ export class FullCalendar {
       };
       });
     },
-    noEventsContent: (container: HTMLElement, scope: { arg: FullCalendarNoEventsContentArg }): (() => void) => {
+    noEventsContent: (container: HTMLElement, scope: { arg: NoEventsInfo }): (() => void) => {
       const tpl = this._noEventsContentTpl();
       const vcr = this._portalAnchor();
       if (!tpl || !vcr) return () => {};
@@ -505,17 +506,18 @@ export class FullCalendar {
       // EXCEPTION — `plugins` is the one curated key that AUGMENTS rather than
       // overrides: instead of clobbering a consumer-supplied `:options.plugins`,
       // it MERGES the always-on baked-in defaults (dayGrid + timeGrid +
-      // interaction) with any consumer-added plugins. This makes the wrapper
-      // consumer-extensible (opt-in) — a consumer can engage list/rrule/premium/
-      // etc. via `:options="{ plugins: [listPlugin] }"` with NO bundle cost and NO
-      // per-plugin wrapper code. FullCalendar dedupes plugins by identity, so a
-      // consumer re-passing a default is harmless.
+      // interaction + the classic theme) with any consumer-added plugins (see
+      // mergePlugins: a consumer theme plugin replaces classic). This makes the
+      // wrapper consumer-extensible (opt-in) — a consumer can engage list/rrule/
+      // premium/a theme via `:options="{ plugins: [listPlugin] }"` with NO bundle
+      // cost and NO per-plugin wrapper code. FullCalendar dedupes plugins by
+      // identity, so a consumer re-passing a default is harmless.
       // A null-let (typeNeutralize → `any` in every leaf): keys are added below
       // (`firstDay`, the filled *Content slots), which a strict object-literal type
       // would reject (TS2339).
       let curated: any = null;
       curated = {
-        plugins: [...this.PLUGINS, ...(__options?.plugins ?? [])],
+        plugins: this.mergePlugins(__options?.plugins),
         initialView: this.view(),
         weekends: this.weekends(),
         editable: this.editable(),
@@ -686,7 +688,7 @@ export class FullCalendar {
       // `options.*Content` passthrough). (10 portal-slots total counting `event`
       // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
       // hooks, and noEventsContent is the list-view "no events" hook — inert
-      // unless the consumer engages @fullcalendar/list via :options.plugins.)
+      // unless the consumer engages fullcalendar/list via :options.plugins.)
       //
       // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
       // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
@@ -699,7 +701,7 @@ export class FullCalendar {
       // `options.*Content` passthrough). (10 portal-slots total counting `event`
       // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
       // hooks, and noEventsContent is the list-view "no events" hook — inert
-      // unless the consumer engages @fullcalendar/list via :options.plugins.)
+      // unless the consumer engages fullcalendar/list via :options.plugins.)
       //
       // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
       // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
@@ -756,13 +758,13 @@ export class FullCalendar {
       }
       // noEventsContent — the list-view "no events to display" hook. Pre-declared
       // and wired like the other 9 *Content slots, but INERT unless the consumer
-      // (a) engages @fullcalendar/list via the now-merged :options.plugins AND
+      // (a) engages fullcalendar/list via the now-merged :options.plugins AND
       // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
       // the bundled-only plugin set there is no list view, so this hook never fires
       // — by design, documented, zero bundle cost.
       // noEventsContent — the list-view "no events to display" hook. Pre-declared
       // and wired like the other 9 *Content slots, but INERT unless the consumer
-      // (a) engages @fullcalendar/list via the now-merged :options.plugins AND
+      // (a) engages fullcalendar/list via the now-merged :options.plugins AND
       // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
       // the bundled-only plugin set there is no list view, so this hook never fires
       // — by design, documented, zero bundle cost.
@@ -829,6 +831,15 @@ export class FullCalendar {
   livePortals = new Map();
   sweepQueued = false;
   PLUGINS = [dayGridPlugin, timeGridPlugin, interactionPlugin];
+  // The plugin list for `new Calendar`: the baked-in views + interaction, the
+  // default classic theme, then the consumer's `:options.plugins`. A consumer
+  // theme plugin (v7 names them `theme-<name>`: theme-monarch, theme-forma, …)
+  // replaces classic, so two themes never stamp classes on the same calendar.
+  mergePlugins = (consumer: any) => {
+    const extra = Array.isArray(consumer) ? consumer : [];
+    const hasTheme = extra.some((p: any) => typeof p?.name === 'string' && p.name.startsWith('theme-'));
+    return [...this.PLUGINS, ...(hasTheme ? [] : [classicTheme]), ...extra];
+  };
   // Mirrors the `height` prop default.
   DEFAULT_HEIGHT = 480;
   // A purely numeric string height ('600') means pixels. Needed because a static

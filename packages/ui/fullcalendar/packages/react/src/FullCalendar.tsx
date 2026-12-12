@@ -4,17 +4,23 @@ import { createPortal, flushSync } from 'react-dom';
 import { memo as _rozieMemo, useEffect as _rozieUseEffect, useSyncExternalStore as _rozieUseSyncExternalStore } from 'react';
 import { useControllableState } from '@rozie/runtime-react';
 import './FullCalendar.css';
-import { Calendar } from '@fullcalendar/core';
-import dayGridPlugin from '@fullcalendar/daygrid';
-import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
+import { Calendar } from 'fullcalendar';
+import dayGridPlugin from 'fullcalendar/daygrid';
+import timeGridPlugin from 'fullcalendar/timegrid';
+import interactionPlugin from 'fullcalendar/interaction';
+import classicTheme from 'fullcalendar/themes/classic';
+// FullCalendar 7 injects no CSS. These stay external in every leaf so the
+// consumer's bundler resolves them (see the header comment).
+import 'fullcalendar/skeleton.css';
+import 'fullcalendar/themes/classic/theme.css';
+import 'fullcalendar/themes/classic/palette.css';
 
 // The typed public surface (always TypeScript, whatever the script lang).
 // Payload interfaces describe what the wrapper ACTUALLY emits (normalized
 // `{ id, title, start, end, allDay }` event refs, the view TYPE string, `{ isLoading }`),
 // not FullCalendar's raw callback args. Engine types come from the
-// `@fullcalendar/core` peer and are re-exported so consumers can name them.
-import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventContentArg, DayCellContentArg, DayHeaderContentArg, SlotLabelContentArg, WeekNumberContentArg, NowIndicatorContentArg, MoreLinkContentArg, AllDayContentArg, SlotLaneContentArg } from '@fullcalendar/core';
+// `fullcalendar` peer and are re-exported so consumers can name them.
+import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo } from 'fullcalendar';
 /** The normalized event ref every event payload carries; `allDay` mirrors FullCalendar's `EventApi.allDay` (`true` for an all-day event, `false` for a timed one). */
 export interface FullCalendarEventRef {
   id: string;
@@ -80,33 +86,28 @@ export interface FullCalendarLoading {
 export interface FullCalendarEventsSet {
   events: FullCalendarEventRef[];
 }
-/** `noEventsContent` arg — `@fullcalendar/list`'s NoEventsContentArg, restated so the core-only peer set suffices. */
-export interface FullCalendarNoEventsContentArg {
-  text: string;
-  view: ViewApi;
-}
-export type { DateInput, EventApi, EventInput, EventContentArg, DayCellContentArg, DayHeaderContentArg, SlotLabelContentArg, WeekNumberContentArg, NowIndicatorContentArg, MoreLinkContentArg, AllDayContentArg, SlotLaneContentArg };
-export type { Calendar } from '@fullcalendar/core';
+export type { DateInput, EventApi, EventInput, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, SlotLaneInfo, NoEventsInfo };
+export type { Calendar } from 'fullcalendar';
 
-interface EventCtx { arg: EventContentArg; }
+interface EventCtx { arg: EventDisplayInfo; }
 
-interface DayCellCtx { arg: DayCellContentArg; }
+interface DayCellCtx { arg: DayCellInfo; }
 
-interface DayHeaderCtx { arg: DayHeaderContentArg; }
+interface DayHeaderCtx { arg: DayHeaderInfo; }
 
-interface SlotLabelCtx { arg: SlotLabelContentArg; }
+interface SlotLabelCtx { arg: SlotHeaderInfo; }
 
-interface WeekNumberCtx { arg: WeekNumberContentArg; }
+interface WeekNumberCtx { arg: InlineWeekNumberInfo; }
 
-interface NowIndicatorContentCtx { arg: NowIndicatorContentArg; }
+interface NowIndicatorContentCtx { arg: NowIndicatorLineInfo; }
 
-interface MoreLinkCtx { arg: MoreLinkContentArg; }
+interface MoreLinkCtx { arg: MoreLinkInfo; }
 
-interface AllDayContentCtx { arg: AllDayContentArg; }
+interface AllDayContentCtx { arg: AllDayHeaderInfo; }
 
-interface SlotLaneContentCtx { arg: SlotLaneContentArg; }
+interface SlotLaneContentCtx { arg: SlotLaneInfo; }
 
-interface NoEventsContentCtx { arg: FullCalendarNoEventsContentArg; }
+interface NoEventsContentCtx { arg: NoEventsInfo; }
 
 interface FullCalendarProps {
   /**
@@ -326,7 +327,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
   const _renderNoEventsContentRef = useRef(props.renderNoEventsContent);
   _renderNoEventsContentRef.current = props.renderNoEventsContent;
   const portals = {
-    event: (container: HTMLElement, scope: { arg: EventContentArg }): (() => void) => {
+    event: (container: HTMLElement, scope: { arg: EventDisplayInfo }): (() => void) => {
       const slot = _renderEventRef.current ?? props.slots?.['event'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -338,7 +339,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    dayCell: (container: HTMLElement, scope: { arg: DayCellContentArg }): (() => void) => {
+    dayCell: (container: HTMLElement, scope: { arg: DayCellInfo }): (() => void) => {
       const slot = _renderDayCellRef.current ?? props.slots?.['dayCell'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -350,7 +351,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    dayHeader: (container: HTMLElement, scope: { arg: DayHeaderContentArg }): (() => void) => {
+    dayHeader: (container: HTMLElement, scope: { arg: DayHeaderInfo }): (() => void) => {
       const slot = _renderDayHeaderRef.current ?? props.slots?.['dayHeader'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -362,7 +363,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    slotLabel: (container: HTMLElement, scope: { arg: SlotLabelContentArg }): (() => void) => {
+    slotLabel: (container: HTMLElement, scope: { arg: SlotHeaderInfo }): (() => void) => {
       const slot = _renderSlotLabelRef.current ?? props.slots?.['slotLabel'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -374,7 +375,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    weekNumber: (container: HTMLElement, scope: { arg: WeekNumberContentArg }): (() => void) => {
+    weekNumber: (container: HTMLElement, scope: { arg: InlineWeekNumberInfo }): (() => void) => {
       const slot = _renderWeekNumberRef.current ?? props.slots?.['weekNumber'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -386,7 +387,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    nowIndicatorContent: (container: HTMLElement, scope: { arg: NowIndicatorContentArg }): (() => void) => {
+    nowIndicatorContent: (container: HTMLElement, scope: { arg: NowIndicatorLineInfo }): (() => void) => {
       const slot = _renderNowIndicatorContentRef.current ?? props.slots?.['nowIndicatorContent'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -398,7 +399,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    moreLink: (container: HTMLElement, scope: { arg: MoreLinkContentArg }): (() => void) => {
+    moreLink: (container: HTMLElement, scope: { arg: MoreLinkInfo }): (() => void) => {
       const slot = _renderMoreLinkRef.current ?? props.slots?.['moreLink'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -410,7 +411,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    allDayContent: (container: HTMLElement, scope: { arg: AllDayContentArg }): (() => void) => {
+    allDayContent: (container: HTMLElement, scope: { arg: AllDayHeaderInfo }): (() => void) => {
       const slot = _renderAllDayContentRef.current ?? props.slots?.['allDayContent'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -422,7 +423,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    slotLaneContent: (container: HTMLElement, scope: { arg: SlotLaneContentArg }): (() => void) => {
+    slotLaneContent: (container: HTMLElement, scope: { arg: SlotLaneInfo }): (() => void) => {
       const slot = _renderSlotLaneContentRef.current ?? props.slots?.['slotLaneContent'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -434,7 +435,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
         _roziePortalStore.remove(entryKey);
       };
     },
-    noEventsContent: (container: HTMLElement, scope: { arg: FullCalendarNoEventsContentArg }): (() => void) => {
+    noEventsContent: (container: HTMLElement, scope: { arg: NoEventsInfo }): (() => void) => {
       const slot = _renderNoEventsContentRef.current ?? props.slots?.['noEventsContent'];
       if (typeof slot !== 'function') return () => {};
       // Spike 004: portal-scope attribute injection.
@@ -529,6 +530,15 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
   // The event source the `events` prop owns. Reconciling replaces only this
   // source, so events from `options.eventSources` or the `addEvent` verb survive.
   const PLUGINS = useMemo(() => [dayGridPlugin, timeGridPlugin, interactionPlugin], []);
+  // The plugin list for `new Calendar`: the baked-in views + interaction, the
+  // default classic theme, then the consumer's `:options.plugins`. A consumer
+  // theme plugin (v7 names them `theme-<name>`: theme-monarch, theme-forma, …)
+  // replaces classic, so two themes never stamp classes on the same calendar.
+  const mergePlugins = useCallback((consumer: any) => {
+    const extra = Array.isArray(consumer) ? consumer : [];
+    const hasTheme = extra.some((p: any) => typeof p?.name === 'string' && p.name.startsWith('theme-'));
+    return [...PLUGINS, ...(hasTheme ? [] : [classicTheme]), ...extra];
+  }, []);
   // Mirrors the `height` prop default.
   const DEFAULT_HEIGHT = 480;
 
@@ -729,17 +739,18 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     // EXCEPTION — `plugins` is the one curated key that AUGMENTS rather than
     // overrides: instead of clobbering a consumer-supplied `:options.plugins`,
     // it MERGES the always-on baked-in defaults (dayGrid + timeGrid +
-    // interaction) with any consumer-added plugins. This makes the wrapper
-    // consumer-extensible (opt-in) — a consumer can engage list/rrule/premium/
-    // etc. via `:options="{ plugins: [listPlugin] }"` with NO bundle cost and NO
-    // per-plugin wrapper code. FullCalendar dedupes plugins by identity, so a
-    // consumer re-passing a default is harmless.
+    // interaction + the classic theme) with any consumer-added plugins (see
+    // mergePlugins: a consumer theme plugin replaces classic). This makes the
+    // wrapper consumer-extensible (opt-in) — a consumer can engage list/rrule/
+    // premium/a theme via `:options="{ plugins: [listPlugin] }"` with NO bundle
+    // cost and NO per-plugin wrapper code. FullCalendar dedupes plugins by
+    // identity, so a consumer re-passing a default is harmless.
     // A null-let (typeNeutralize → `any` in every leaf): keys are added below
     // (`firstDay`, the filled *Content slots), which a strict object-literal type
     // would reject (TS2339).
     let curated: any = null;
     curated = {
-      plugins: [...PLUGINS, ...(_optionsRef.current?.plugins ?? [])],
+      plugins: mergePlugins(_optionsRef.current?.plugins),
       initialView: _viewRef.current,
       weekends: _weekendsRef.current,
       editable: _editableRef.current,
@@ -893,7 +904,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     // `options.*Content` passthrough). (10 portal-slots total counting `event`
     // above; allDayContent + slotLaneContent are the two timeGrid axis/lane
     // hooks, and noEventsContent is the list-view "no events" hook — inert
-    // unless the consumer engages @fullcalendar/list via :options.plugins.)
+    // unless the consumer engages fullcalendar/list via :options.plugins.)
     //
     // NOTE the `nowIndicatorContent` slot is named for its FullCalendar engine
     // hook (`nowIndicatorContent`) so it does NOT clash with the boolean
@@ -950,7 +961,7 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     }
     // noEventsContent — the list-view "no events to display" hook. Pre-declared
     // and wired like the other 9 *Content slots, but INERT unless the consumer
-    // (a) engages @fullcalendar/list via the now-merged :options.plugins AND
+    // (a) engages fullcalendar/list via the now-merged :options.plugins AND
     // (b) shows a list view (listWeek/listDay/listMonth) with ZERO events. With
     // the bundled-only plugin set there is no list view, so this hook never fires
     // — by design, documented, zero bundle cost.

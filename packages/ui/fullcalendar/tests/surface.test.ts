@@ -167,6 +167,39 @@ describe('FullCalendar.rozie consumer-feedback contract (260929-lya)', () => {
   });
 });
 
+describe('FullCalendar.rozie runs on FullCalendar 7 (single `fullcalendar` package)', () => {
+  const TARGETS = ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const;
+  const compileFor = (target: (typeof TARGETS)[number]) =>
+    compile(source, {
+      target,
+      filename: FILENAME,
+      ...(target === 'angular' ? { angular: { cva: false } } : {}),
+    }).code;
+
+  it.each(TARGETS)('compile(%s) imports the engine from fullcalendar, never @fullcalendar/*', (target) => {
+    const code = compileFor(target);
+    expect(code).toMatch(/from ['"]fullcalendar['"]/);
+    expect(code).not.toContain('@fullcalendar/');
+  });
+
+  it.each(TARGETS)('compile(%s) keeps the three v7 CSS side-effect imports', (target) => {
+    const code = compileFor(target);
+    for (const css of [
+      'fullcalendar/skeleton.css',
+      'fullcalendar/themes/classic/theme.css',
+      'fullcalendar/themes/classic/palette.css',
+    ]) {
+      expect(code).toMatch(new RegExp(`^import ['"]${css.replace(/[./]/g, '\\$&')}['"];?$`, 'm'));
+    }
+  });
+
+  it.each(TARGETS)('compile(%s) registers the classic theme plugin by default', (target) => {
+    const code = compileFor(target);
+    expect(code).toMatch(/import classicTheme from ['"]fullcalendar\/themes\/classic['"]/);
+    expect(code).toContain("startsWith('theme-')");
+  });
+});
+
 describe('FullCalendar.rozie event ref carries allDay (261008-mmw)', () => {
   const TARGETS = ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const;
   const compileResult = (target: (typeof TARGETS)[number]) =>
