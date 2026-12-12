@@ -76,15 +76,16 @@ const EXAMPLES = [
   // grid via :options `initialDate: '2026-06-15'` + a fixed `dayGridMonth`
   // view AND seeds every event on FIXED ISO date strings (NO `new Date()`), so
   // its render is fully deterministic and a stable `FullCalendarSlots.png`
-  // baseline CAN exist. It fills three portal-slots (#event / #dayCell /
+  // baseline CAN exist. It fills three portal-slots (#event / #dayCellTop /
   // #dayHeader) so the screenshot proves the portal-mount path visually across
   // all 6 targets. Per D-10 all 6 targets diff against the same shared
   // `FullCalendarSlots.png`. The baseline is owned by Plan 28-04 (Linux-Docker
   // regen); until it lands the cell baseline-gates to `test.fixme` via
   // `baselineExists()` (never red) — no macOS-rendered PNG is committed here.
-  // The four long-tail slots (slotLabel / weekNumber / nowIndicator / moreLink)
-  // are behavioral-only (no pixel baseline) — covered by
-  // full-calendar-slots.spec.ts. The companion all-7-slot behavioral demo is
+  // The long-tail slots (slotHeader / inlineWeekNumber / weekNumberHeader /
+  // nowIndicatorHeader / nowIndicatorLine / moreLink / allDayHeader /
+  // noEventsContent) are behavioral-only (no pixel baseline) — covered by
+  // full-calendar-slots.spec.ts. The companion all-11-slot behavioral demo is
   // deliberately NOT in this list (behavioral cell only — host-registered but
   // never a screenshot cell).
   'FullCalendarSlots',

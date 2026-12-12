@@ -80,7 +80,7 @@ function resolveCrossTreeBareImports(extraRoots: readonly string[]): Plugin {
       // PREFER the ESM (`import`/`module`) entry over the CJS (`require`)
       // entry. `createRequire().resolve()` walks package.json `exports` with
       // the `require` condition first and so picks a package's `.cjs` build
-      // (e.g. `@fullcalendar/list` → `index.cjs`). For a *default* ES import
+      // (e.g. FullCalendar 6's `@fullcalendar/list` → `index.cjs`). For a *default* ES import
       // (`import listPlugin from '@fullcalendar/list'`) the CJS module's
       // esbuild interop yields `undefined` for the default binding — the
       // engine then throws `Cannot read properties of undefined (reading
@@ -339,7 +339,7 @@ export default defineConfig(async () => {
   // The Angular sub-build must walk it too (CodeMirrorDemo's
   // `imports: [CodeMirror]` would otherwise collapse to `any[]` → empty mount).
   // Lockstep with tsconfig.app.json `include` + build-cells.mjs `CODEMIRROR_SRC`
-  // sweep. NO `@codemirror/*` ESM-interop alias needed (unlike @fullcalendar/list):
+  // sweep. NO `@codemirror/*` ESM-interop alias needed (FullCalendar 6's @fullcalendar/list once needed one):
   // CM6 packages ship clean ESM default/named exports.
   const codeMirrorSrc = resolve(
     __dirname,
@@ -654,18 +654,6 @@ export default defineConfig(async () => {
     'headless-core',
     'src',
   );
-  // @fullcalendar/list ESM-entry alias (see optimizeDeps note below). The
-  // package's CJS build does `exports["default"] = plugin` without
-  // `__esModule`, so a default ES import bundled through the CJS-interop path
-  // yields `{ default: plugin }` instead of the plugin — and the engine throws
-  // `Cannot read properties of undefined (reading 'name')` at mount. Pinning
-  // the bare specifier to the package's real ESM entry (`index.js`, a proper
-  // `export default plugin`) forces the correct default binding on every
-  // resolver in the chain — including Analog's Angular AOT pipeline, which
-  // pre-bundles the consumer-supplied import outside the cross-tree resolver's
-  // reach. Resolved at config time so the alias is the exact on-disk ESM file.
-  const requireFromHere = createRequire(import.meta.url);
-  const fullCalendarListEsm = requireFromHere.resolve('@fullcalendar/list/index.js');
   return {
   // Sub-builds are served from dist/<target>/; the host router lives at dist root.
   base: `/${TARGET}/`,
@@ -706,7 +694,6 @@ export default defineConfig(async () => {
       'zone.js',
     ],
     alias: [
-      { find: /^@fullcalendar\/list$/, replacement: fullCalendarListEsm },
       // Option-A cross-family composition (P75 + data-table 260713-iiy):
       // command-palette composes @rozie-ui/combobox and data-table composes
       // @rozie-ui/popover via the PUBLISHED per-target packages. The emitted
@@ -794,29 +781,6 @@ export default defineConfig(async () => {
     ...(await frameworkPlugins(TARGET)),
     ...(TARGET === 'lit' ? [lowerLitDecoratorsWithEsbuild()] : []),
   ],
-  // FullCalendar plugin packages ship a CJS build whose interop shape is
-  // `exports["default"] = plugin` WITHOUT `__esModule`. When Vite's esbuild
-  // dep-optimizer pre-bundles them as CJS, a default ES import
-  // (`import listPlugin from '@fullcalendar/list'`) resolves to the whole
-  // `{ default: plugin }` wrapper object rather than the plugin itself — so
-  // `listPlugin.name` is `undefined` and FullCalendar's `buildPluginHooks`
-  // throws `Cannot read properties of undefined (reading 'name')` at mount.
-  // (This bites the *consumer-supplied* `@fullcalendar/list` import in the
-  // all-slots demo, which the dep-optimizer scans from the entry graph; the
-  // wrapper's own `@fullcalendar/*` imports dodge it because the cross-tree
-  // resolver intercepts them to their ESM entry first.) Excluding the family
-  // from pre-bundling makes Vite serve each package's `import`-condition ESM
-  // build (`index.js`, a real `export default plugin`) — correct on every
-  // target, with no CJS-interop guesswork.
-  optimizeDeps: {
-    exclude: [
-      '@fullcalendar/core',
-      '@fullcalendar/daygrid',
-      '@fullcalendar/timegrid',
-      '@fullcalendar/interaction',
-      '@fullcalendar/list',
-    ],
-  },
   // Lit decorator lowering for Vite 8 lives in the `lowerLitDecoratorsWithEsbuild`
   // plugin above (esbuild pre-transform), NOT here — Oxc's `oxc.decorator.legacy`
   // path is not faithful enough (drops `@queryAssignedElements` getters). See that

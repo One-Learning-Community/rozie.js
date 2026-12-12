@@ -39,8 +39,8 @@ export const EXAMPLES = [
   'PortalList',
   // FullCalendar (added 2026-05-19) — real-third-party-engine portal-slot
   // smoke. Loader resolves to `examples/demos/FullCalendarDemo.rozie`
-  // (which imports `../FullCalendar.rozie`). The wrapper boots a real
-  // FullCalendar 6.x instance; consumer's `<template #event>` fills mount
+  // (which imports packages/ui/fullcalendar/src/FullCalendar.rozie). The wrapper boots a real
+  // FullCalendar 7 instance; consumer's `<template #event>` fills mount
   // through `$portals.event` into engine-owned event cells. Validates the
   // portal-slot primitive against a real third-party JS engine,
   // complementing PortalList's synthetic in-line engine coverage.
@@ -211,13 +211,13 @@ export const EXAMPLES = [
   // the date-PINNED 3-slot SCREENSHOT demo. Loader resolves to
   // examples/demos/FullCalendarSlotsDemo.rozie (which imports
   // ../../packages/ui/fullcalendar/src/FullCalendar.rozie). Fills the three
-  // high-demand portal-slots (#event / #dayCell / #dayHeader) and pins the grid
+  // high-demand portal-slots (#event / #dayCellTop / #dayHeader) and pins the grid
   // via :options initialDate ('2026-06-15') so a stable Linux baseline can
   // exist — unlike the date-floating 'FullCalendar' cell. Registered in
   // matrix.spec.ts (auto-fixme until 28-04 lands the Linux PNG).
   'FullCalendarSlots',
   // Phase 28 (fullcalendar-parity-expansion) REQ-28-4 — FullCalendarAllSlots is
-  // the behavioral-only "fill every slot" demo (all 7 portal-slots + the 5 new
+  // the behavioral-only "fill every slot" demo (all 11 portal-slots + the 5 new
   // events + a passthrough :options). Loader resolves to
   // examples/demos/FullCalendarAllSlotsDemo.rozie. Built for all 6 targets but
   // NOT a screenshot cell — covered by full-calendar-slots.spec.ts

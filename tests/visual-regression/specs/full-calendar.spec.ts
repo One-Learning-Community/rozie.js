@@ -9,8 +9,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /**
  * Portal-slot primitive (Spike 003) — real-third-party-engine runtime smoke.
  *
- * `packages/ui/fullcalendar/src/FullCalendar.rozie` wraps the real `@fullcalendar/core` engine
- * (v6.x). The wrapper declares `<slot name="event" portal :params="['arg']" />`
+ * `packages/ui/fullcalendar/src/FullCalendar.rozie` wraps the real `fullcalendar` engine
+ * (v7). The wrapper declares `<slot name="event" portal :params="['arg']" />`
  * and routes every engine `eventContent` callback through
  * `$portals.event(node, { arg })`. Consumer's
  * `<template #event="{ arg }">…</template>` content mounts into engine-owned
@@ -20,9 +20,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *   - `portal-list.spec.ts` exercises portal-slot against a synthetic in-line
  *     `MiniListEngine` (proves the primitive itself works)
  *   - `full-calendar.spec.ts` (this file) exercises portal-slot against a real
- *     third-party engine with its own lifecycle, CSS injection, and DOM
+ *     third-party engine with its own lifecycle, theme CSS, and DOM
  *     scaffolding (proves the primitive composes with real-world JS engines —
- *     CSS-in-JS auto-inject, view rendering, event tile DOM creation order)
+ *     theme plugins, view rendering, event tile DOM creation order)
  *
  * If `portal-list.spec.ts` is green but this spec is red, the regression is
  * in the engine integration path (`$onMount` timing, dispose() ordering,
@@ -97,21 +97,21 @@ for (const target of TARGETS) {
     const mount = page.getByTestId('rozie-mount');
     await expect(mount).toBeVisible();
 
-    // Wait for FullCalendar to finish first-mount. The engine creates `.fc`
-    // as its root container; presence of `.fc-toolbar` proves the chrome
-    // rendered (rules out a CSS-injection failure that would leave the
-    // calendar invisible). For Lit cells, .fc lives inside the producer's
-    // shadow DOM but Playwright's locator engine pierces shadow boundaries
-    // by default.
-    const calendar = mount.locator('.fc');
+    // Wait for FullCalendar to finish first-mount. `.rozie-fullcalendar` is
+    // the wrapper root the engine mounts into; the toolbar title (the engine's
+    // `role="heading" aria-level="2"`) proves the chrome rendered (rules out a
+    // missing-theme failure that would leave the calendar unstyled/empty).
+    // FullCalendar 7 renders hashed class names, so there are no `.fc-*`
+    // hooks. For Lit cells the engine DOM lives inside the producer's shadow
+    // DOM, but Playwright's locator engine pierces shadow boundaries by default.
+    const calendar = mount.locator('.rozie-fullcalendar');
     await expect(calendar).toBeVisible({ timeout: 10_000 });
-    const toolbar = mount.locator('.fc-toolbar');
-    await expect(toolbar.first()).toBeVisible();
+    await expect(calendar.getByRole('heading', { level: 2 }).first()).toBeVisible();
 
     // The smoke gate: consumer's `<template #event>` content reaches the
     // engine-owned event cells. `.fc-event-title` is the consumer-authored
-    // class (NOT a FullCalendar built-in — FC's own class is
-    // `.fc-event-title-container` / `.fc-event-main-frame`). If the
+    // class (NOT a FullCalendar built-in — FullCalendar 7's own classes are
+    // hashed `fc-classic-*` / `fc-XX` names). If the
     // assertion finds zero matches, the portal-slot bridge is broken: either
     // consumer's `.event=${fn}` isn't being assigned, or producer's
     // `eventContent: (arg) => { $portals.event(node, { arg }) }` never fires.

@@ -7,61 +7,87 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
- * FullCalendar all-10-slot DOM-presence spec (Phase 28 Plan 03, REQ-28-4;
- * extended for the consumer-extensible plugin merge + noEventsContent slot).
+ * FullCalendar all-11-slot DOM-presence spec (Phase 28 Plan 03, REQ-28-4;
+ * extended for the consumer-extensible plugin merge + noEventsContent slot;
+ * moved to FullCalendar 7's slot names).
  *
- * `examples/demos/FullCalendarAllSlotsDemo.rozie` fills ALL TEN FullCalendar
+ * `examples/demos/FullCalendarAllSlotsDemo.rozie` fills ALL ELEVEN FullCalendar
  * portal-slots, binds the 5 new events, and passes a passthrough `:options`
  * value. This spec is the BEHAVIORAL tier of REQ-28-4: it proves every slot
  * MOUNTS and DISPOSES across all 6 targets WITHOUT a pixel baseline (the
  * pixel tier is FullCalendarSlotsDemo → the date-pinned FullCalendarSlots
- * matrix cell, which covers only event/dayCell/dayHeader visually).
+ * matrix cell, which covers only event/dayCellTop/dayHeader visually).
  *
- * PLUGIN MERGE (NEW): the 10th slot, `noEventsContent`, surfaces ONLY in a list
- * view with zero events — and a list view exists ONLY because the demo passes a
- * consumer-supplied `@fullcalendar/list` plugin via `:options.plugins`, which
- * the wrapper now MERGES with its baked-in defaults (dayGrid/timeGrid/
- * interaction) instead of clobbering. Asserting `slot-noEventsContent` mounts
- * therefore TRANSITIVELY PROVES the plugin-merge: were the merge still
- * clobbering, `listPlugin` would never register, `listWeek` would not render,
- * and `noEventsContent` would never fire.
+ * PLUGIN MERGE: the `noEventsContent` slot surfaces ONLY in a list view with
+ * zero events — and a list view exists ONLY because the demo passes the
+ * consumer-supplied `fullcalendar/list` plugin via `:options.plugins`, which
+ * the wrapper MERGES with its baked-in defaults (dayGrid/timeGrid/interaction/
+ * classic theme) instead of clobbering. Asserting `slot-noEventsContent` mounts
+ * therefore TRANSITIVELY PROVES the plugin-merge: were the merge clobbering,
+ * `listPlugin` would never register, `listWeek` would not render, and
+ * `noEventsContent` would never fire.
  *
  * WHY DOM-PRESENCE, NO SCREENSHOT (per `feedback_vr_linux_baselines`): a
  * structural-only spec runs locally on macOS without any Docker baseline regen.
  * The signal is DOM presence (`toHaveCount`/`toBeVisible` on the slot-<name>
  * markers), NOT pixels — macOS Chromium kerning drift is irrelevant here.
  *
- * The 9 slots are driven across the two views that surface them:
- *   - dayGridMonth (default): event, dayCell, dayHeader, weekNumber
+ * The slots are driven across the views that surface them:
+ *   - dayGridMonth (default): event, dayCellTop, dayHeader, inlineWeekNumber
  *     (weekNumbers:true), and moreLink (dayMaxEvents:2 overflow — the demo
  *     seeds 4 events on one day)
- *   - timeGridWeek (via the demo's `view-week` control): slotLabel,
- *     nowIndicatorContent, allDayContent (all-day axis), slotLaneContent
- *     (time-slot lanes)
+ *   - timeGridWeek (via the demo's `view-week` control): slotHeader,
+ *     allDayHeader (all-day axis) and weekNumberHeader (weekNumbers:true);
+ *     in the week of the engine's pinned `now` (2026-06-15T10:00, with the
+ *     curated `nowIndicator` prop on) also nowIndicatorHeader +
+ *     nowIndicatorLine. The demo is not a pixel cell, so pinning `now` inside
+ *     the seeded week costs no determinism.
+ *   - listWeek with zero events: noEventsContent
+ * FullCalendar 7 does not render dayCellTop in time-grid views (its all-day
+ * row has no day-number top), so dayCellTop is a dayGrid-only slot here.
  *
  * DISPOSE: flipping the demo's `teardown` r-if gate must drop every slot marker
  * to count 0 — the portal dispose path firing across all 6 targets.
  *
  * NEW EVENTS: `eventsSet` fires on mount/mutation and is observed BROADLY (all
- * 6 targets). The gesture-driven events (`eventMouseEnter` via hover,
- * `unselect` via range-select+clear) are asserted on a SINGLE representative
- * target (vue — the deterministic D-10 baseline target) to avoid cross-target
- * pointer-gesture flakiness; the payload-shape proof only needs one target per
- * the SPEC acceptance ("on AT LEAST ONE target").
+ * 6 targets). The gesture-driven `eventMouseEnter` (via hover) is asserted on a
+ * SINGLE representative target (vue — the deterministic D-10 baseline target)
+ * to avoid cross-target pointer-gesture flakiness; the payload-shape proof only
+ * needs one target per the SPEC acceptance ("on AT LEAST ONE target").
  *
  * PASSTHROUGH (REQ-28-2 "takes effect"): the `:options` `dayMaxEvents:2` must
- * produce a `.fc-more-link` and `weekNumbers:true` a `.fc-week-number` — the
- * behavioral proof the passthrough reached the engine.
+ * produce the engine's "Show N more events" link, and `weekNumbers:true` the
+ * week-number cells (FullCalendar only calls `inlineWeekNumberContent` /
+ * `weekNumberHeaderContent` when `weekNumbers` is on, so the two week-number
+ * slot markers are that proof).
  *
- * For Lit cells the `.fc` engine DOM lives in the producer's shadow DOM, but
- * Playwright's CSS locators pierce shadow boundaries by default.
+ * FullCalendar 7 renders hashed class names (`fc-classic-*`), so engine DOM is
+ * selected through ARIA roles/labels and the wrapper's own `.rozie-fullcalendar`
+ * root, never `.fc-*` classes. For Lit cells the engine DOM lives in the
+ * producer's shadow DOM, but Playwright's CSS and role locators pierce shadow
+ * boundaries by default.
  *
  * The existing full-calendar.spec.ts + full-calendar-behavior.spec.ts are
- * UNTOUCHED — this is a SEPARATE example key (FullCalendarAllSlots), deliberately
- * NOT in matrix.spec.ts EXAMPLES.
+ * separate — this is a SEPARATE example key (FullCalendarAllSlots),
+ * deliberately NOT in matrix.spec.ts EXAMPLES.
  */
 
 const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
+
+// Every portal slot the wrapper declares (FullCalendar 7 names).
+const SLOT_NAMES = [
+  'event',
+  'dayCellTop',
+  'dayHeader',
+  'slotHeader',
+  'inlineWeekNumber',
+  'weekNumberHeader',
+  'nowIndicatorHeader',
+  'nowIndicatorLine',
+  'moreLink',
+  'allDayHeader',
+  'noEventsContent',
+] as const;
 
 // The single representative target for the gesture-driven event assertions
 // (eventMouseEnter / unselect). Vue is the deterministic D-10 baseline target.
@@ -80,7 +106,7 @@ for (const target of TARGETS) {
     resolve(__dirname, `../dist/${target}/host/entry.${target}.html`),
   );
   const runner = !built || KNOWN_FAILING.has(target) ? test.fixme : test;
-  runner(`full-calendar-slots [${target}]: all 10 portal-slots mount + dispose`, async ({
+  runner(`full-calendar-slots [${target}]: all 11 portal-slots mount + dispose`, async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -97,29 +123,31 @@ for (const target of TARGETS) {
     const mount = page.getByTestId('rozie-mount');
     await expect(mount).toBeVisible();
 
-    // MOUNT — wait for the engine root + toolbar (rules out CSS-injection
-    // failure). The demo starts in dayGridMonth.
-    const calendar = mount.locator('.fc');
+    // MOUNT — wait for the wrapper root the engine mounts into + the toolbar
+    // title (the engine's `role="heading" aria-level="2"`), which proves the
+    // chrome rendered. The demo starts in dayGridMonth.
+    const calendar = mount.locator('.rozie-fullcalendar');
     await expect(calendar).toBeVisible({ timeout: 10_000 });
-    await expect(mount.locator('.fc-toolbar').first()).toBeVisible({
+    await expect(calendar.getByRole('heading', { level: 2 }).first()).toBeVisible({
       timeout: 10_000,
     });
 
-    // ---- dayGridMonth slots: event / dayCell / dayHeader / weekNumber / moreLink ----
-    // The default view surfaces 5 of the 9 slots. Each filled slot renders its
-    // distinct slot-<name> marker into the engine-owned cell.
+    // ---- dayGridMonth slots: event / dayCellTop / dayHeader / inlineWeekNumber / moreLink ----
+    // Each filled slot renders its distinct slot-<name> marker into the
+    // engine-owned cell.
     await expect(mount.getByTestId('slot-event')).not.toHaveCount(0, {
       timeout: 10_000,
     });
-    await expect(mount.getByTestId('slot-dayCell')).not.toHaveCount(0, {
+    await expect(mount.getByTestId('slot-dayCellTop')).not.toHaveCount(0, {
       timeout: 10_000,
     });
     await expect(mount.getByTestId('slot-dayHeader')).not.toHaveCount(0, {
       timeout: 10_000,
     });
-    // weekNumber renders because the passthrough :options carries
-    // weekNumbers:true — also the PASSTHROUGH "takes effect" proof.
-    await expect(mount.getByTestId('slot-weekNumber')).not.toHaveCount(0, {
+    // inlineWeekNumber renders because the passthrough :options carries
+    // weekNumbers:true (FullCalendar calls inlineWeekNumberContent only then)
+    // — the first PASSTHROUGH "takes effect" proof.
+    await expect(mount.getByTestId('slot-inlineWeekNumber')).not.toHaveCount(0, {
       timeout: 10_000,
     });
     // moreLink renders because the day is seeded with 4 events past the
@@ -130,18 +158,11 @@ for (const target of TARGETS) {
 
     // ---- PASSTHROUGH took effect (engine-native proof) ----
     // The portal markers above prove the consumer fill reached the cell; the
-    // engine-native classes prove the passthrough OPTION reached the engine.
-    await expect(mount.locator('.fc-more-link').first()).toBeVisible({
-      timeout: 10_000,
-    });
-    // FullCalendar v6's dayGrid view emits the week-number cell as
-    // `.fc-daygrid-week-number` (NOT `.fc-week-number` — that class does not
-    // exist in the bundled v6 daygrid build). The weekNumber portal-slot mounts
-    // INSIDE this engine cell, so its presence is the passthrough-took-effect
-    // proof for `weekNumbers: true`.
-    await expect(mount.locator('.fc-daygrid-week-number').first()).toBeVisible({
-      timeout: 10_000,
-    });
+    // engine's own "Show 2 more events" link (`role="button"`, a `title`, the
+    // popover trigger) proves dayMaxEvents reached the engine.
+    await expect(
+      calendar.getByTitle(/^Show \d+ more events?$/).first(),
+    ).toBeVisible({ timeout: 10_000 });
 
     // ---- eventsSet (broad — all 6 targets) ----
     // eventsSet fires on mount/mutation; the demo records it into the state
@@ -151,48 +172,42 @@ for (const target of TARGETS) {
       timeout: 10_000,
     });
 
-    // ---- timeGridWeek slots: slotLabel / nowIndicator ----
-    // Switch to the time-grid view via the demo's control; these two slots only
-    // render in a time-grid view.
+    // ---- timeGridWeek slots ----
+    // Switch to the time-grid view via the demo's control. The calendar's date
+    // is still 2026-06-15, so the week shown contains the engine's pinned
+    // `now` (2026-06-15T10:00) and the now-indicator renders.
     await mount.getByTestId('view-week').click();
     await expect(mount.getByTestId('state-view')).toHaveText('timeGridWeek', {
       timeout: 10_000,
     });
-    await expect(mount.getByTestId('slot-slotLabel')).not.toHaveCount(0, {
+    // slotHeader — the time-axis labels, one per slot row.
+    await expect(mount.getByTestId('slot-slotHeader')).not.toHaveCount(0, {
       timeout: 10_000,
     });
-    // allDayContent slot — FullCalendar's all-day axis label (timeGrid views).
-    // Renders once timeGridWeek mounts its all-day row.
-    await expect(mount.getByTestId('slot-allDayContent')).not.toHaveCount(0, {
+    // allDayHeader — the all-day axis label.
+    await expect(mount.getByTestId('slot-allDayHeader')).not.toHaveCount(0, {
       timeout: 10_000,
     });
-    // slotLaneContent slot — FullCalendar's time-slot lane content (timeGrid
-    // views). One lane per slotDuration step → renders many markers.
-    await expect(mount.getByTestId('slot-slotLaneContent')).not.toHaveCount(0, {
+    // weekNumberHeader — the time-grid's week number (weekNumbers:true).
+    await expect(mount.getByTestId('slot-weekNumberHeader')).not.toHaveCount(0, {
       timeout: 10_000,
     });
-    // nowIndicatorContent slot — DOCUMENTED behavioral-coverage gap (logged, not
-    // silently dropped, per 28-SPEC §4 "long-tail slots ... logged, not silently
-    // dropped"). FullCalendar only fires `nowIndicatorContent` (the engine hook
-    // backing the nowIndicatorContent slot) when (a) `nowIndicator: true` is
-    // enabled AND (b) the real "now" falls inside the displayed time-grid window.
-    // The slot was RENAMED from `nowIndicator` → `nowIndicatorContent` (matching
-    // its FullCalendar engine hook) to clear the prop/slot name collision that the
-    // boolean `nowIndicator` prop created — a slot name equal to a declared prop
-    // name is now a hard compile error (ROZ127 SLOT_PROP_NAME_COLLISION), because
-    // Svelte 5 unifies snippets and props into one `$props` namespace. Enabling
-    // the engine render still depends on the passthrough `nowIndicator: true`
-    // landing AND the real "now" falling inside the window, so the engine-render
-    // gesture remains undeterminable in this deterministic spec. The slot is
-    // PROVEN to MOUNT (its `if ($slots.nowIndicatorContent)` wiring + the producer
-    // disambiguation are emitter-tested); only the engine-render gesture is
-    // undeterminable here. The other six slots are asserted live below + above.
+    // nowIndicatorHeader + nowIndicatorLine — the two halves of the
+    // now-indicator (v6's single nowIndicatorContent split in v7). They render
+    // because the curated `nowIndicator` prop is on and the pinned `now` lies
+    // inside this week.
+    await expect(mount.getByTestId('slot-nowIndicatorHeader')).not.toHaveCount(0, {
+      timeout: 10_000,
+    });
+    await expect(mount.getByTestId('slot-nowIndicatorLine')).not.toHaveCount(0, {
+      timeout: 10_000,
+    });
 
     // ---- NEW gesture events — single representative target only ----
-    // Hover an event tile → eventMouseEnter; range-select then clear → unselect.
-    // Pointer gestures are flaky cross-target, so per the SPEC acceptance these
-    // run only on GESTURE_TARGET (vue). Switch back to month so the event tiles
-    // (seeded on a single day) are reliably present.
+    // Hover an event tile → eventMouseEnter. Pointer gestures are flaky
+    // cross-target, so per the SPEC acceptance this runs only on
+    // GESTURE_TARGET (vue). Switch back to month so the event tiles (seeded on
+    // a single day) are reliably present.
     if (target === GESTURE_TARGET) {
       await mount.getByTestId('view-month').click();
       await expect(mount.getByTestId('state-view')).toHaveText('dayGridMonth', {
@@ -215,22 +230,23 @@ for (const target of TARGETS) {
       });
     }
 
-    // ---- noEventsContent slot — list-view + zero events (the 10th slot) ----
-    // PROVES THE PLUGIN MERGE TRANSITIVELY: the demo passes a consumer-supplied
-    // @fullcalendar/list plugin via :options.plugins. The wrapper now MERGES it
-    // with its baked-in defaults rather than clobbering, so `listWeek` becomes a
+    // ---- noEventsContent slot — list-view + zero events ----
+    // PROVES THE PLUGIN MERGE TRANSITIVELY: the demo passes the consumer-supplied
+    // fullcalendar/list plugin via :options.plugins. The wrapper MERGES it with
+    // its baked-in defaults rather than clobbering, so `listWeek` becomes a
     // real view. The demo's `view-empty-list` control clears the events AND
     // switches to listWeek; FullCalendar's empty-list state routes through the
     // noEventsContent hook → the noEventsContent portal-slot. Were the merge
-    // still clobbering, listWeek would never render and this marker never mount.
-    // (Broad — all 6 targets; this is the singular check the plan calls for.)
+    // clobbering, listWeek would never render and this marker never mount.
+    // (Broad — all 6 targets.)
     await mount.getByTestId('view-empty-list').click();
     await expect(mount.getByTestId('state-view')).toHaveText('listWeek', {
       timeout: 10_000,
     });
-    // The list-view engine root renders (proves listPlugin registered via the
-    // merge — a non-merged wrapper would silently stay on the prior view).
-    await expect(mount.locator('.fc-list').first()).toBeVisible({
+    // The list view's empty state renders (proves listPlugin registered via
+    // the merge — a non-merged wrapper would silently stay on the prior view).
+    // FullCalendar 7 marks it `role="status"`; the fill sits inside it.
+    await expect(calendar.getByRole('status')).toContainText('nothing scheduled', {
       timeout: 10_000,
     });
     await expect(mount.getByTestId('slot-noEventsContent')).not.toHaveCount(0, {
@@ -240,22 +256,11 @@ for (const target of TARGETS) {
     // ---- DISPOSE — flip the teardown r-if gate; every slot marker drops to 0 ----
     await mount.getByTestId('teardown').click();
     await expect(mount.getByTestId('torn-down')).toBeVisible({ timeout: 10_000 });
-    for (const slot of [
-      'slot-event',
-      'slot-dayCell',
-      'slot-dayHeader',
-      'slot-slotLabel',
-      'slot-weekNumber',
-      'slot-nowIndicatorContent',
-      'slot-moreLink',
-      'slot-allDayContent',
-      'slot-slotLaneContent',
-      'slot-noEventsContent',
-    ]) {
-      await expect(mount.getByTestId(slot)).toHaveCount(0, { timeout: 10_000 });
+    for (const slot of SLOT_NAMES) {
+      await expect(mount.getByTestId(`slot-${slot}`)).toHaveCount(0, { timeout: 10_000 });
     }
     // The engine itself is gone too (portal dispose fired on unmount).
-    await expect(mount.locator('.fc')).toHaveCount(0, { timeout: 10_000 });
+    await expect(mount.locator('.rozie-fullcalendar')).toHaveCount(0, { timeout: 10_000 });
 
     // No uncaught runtime errors across all interactions.
     expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual(
@@ -269,18 +274,6 @@ for (const target of TARGETS) {
 // The probe counts live instances in globalThis.__rozieLivePortals[name]; the
 // DOM count is the probe nodes still attached. A portal whose DOM was removed
 // without unmounting its component leaves live > dom.
-const SLOT_NAMES = [
-  'event',
-  'dayCell',
-  'dayHeader',
-  'slotLabel',
-  'weekNumber',
-  'nowIndicatorContent',
-  'moreLink',
-  'allDayContent',
-  'slotLaneContent',
-  'noEventsContent',
-] as const;
 
 async function liveMatchesDom(
   page: import('@playwright/test').Page,
@@ -320,12 +313,39 @@ async function expectLiveMatchesDom(
     .toMatch(/^live=(\d+) dom=\1$/);
 }
 
+/**
+ * live === dom for EVERY slot at a checkpoint, not only the ones the view
+ * shows: a slot the view just stopped surfacing must drop to live 0 with its
+ * DOM (that is its unmount hook's disposal proof), and one it still surfaces
+ * must not leak replaced fills.
+ */
+async function expectAllLiveMatchDom(
+  page: import('@playwright/test').Page,
+  checkpoint: string,
+): Promise<void> {
+  for (const name of SLOT_NAMES) await expectLiveMatchesDom(page, name, checkpoint);
+}
+
 // The slots each checkpoint's view surfaces. live === dom alone cannot see a
 // fill disposed while its cell is still on screen when the probe's DOM goes with
 // it (both drop to 0), so every surfaced slot must also have dom > 0 and live > 0.
-const MONTH_WITH_EVENTS = ['event', 'dayCell', 'dayHeader', 'weekNumber', 'moreLink'] as const;
-const MONTH_NO_EVENTS = ['dayCell', 'dayHeader', 'weekNumber'] as const;
-const WEEK_NO_EVENTS = ['dayCell', 'dayHeader', 'slotLabel', 'allDayContent', 'slotLaneContent'] as const;
+// FullCalendar 7 renders dayCellTop only in dayGrid views (v6 also ran the
+// dayCell hooks on time-grid day lanes), so the week sets do not list it.
+const MONTH_WITH_EVENTS = ['event', 'dayCellTop', 'dayHeader', 'inlineWeekNumber', 'moreLink'] as const;
+const MONTH_NO_EVENTS = ['dayCellTop', 'dayHeader', 'inlineWeekNumber'] as const;
+const WEEK_NO_EVENTS = ['dayHeader', 'slotHeader', 'allDayHeader', 'weekNumberHeader'] as const;
+// The week of the pinned `now`: the seeded all-day events (two shown plus the
+// "+2" overflow link) and both now-indicator halves.
+const WEEK_OF_NOW = [
+  'event',
+  'dayHeader',
+  'slotHeader',
+  'allDayHeader',
+  'weekNumberHeader',
+  'nowIndicatorHeader',
+  'nowIndicatorLine',
+  'moreLink',
+] as const;
 
 /** Polls until every slot in `names` has a live fill in the DOM. */
 async function expectSurfacedSlotsLive(
@@ -357,13 +377,18 @@ for (const target of TARGETS) {
     page,
   }) => {
     // Room for every soft checkpoint to time out on a red run.
-    test.setTimeout(90_000);
+    test.setTimeout(300_000);
     await page.goto(`/?example=FullCalendarAllSlots&target=${target}`);
     const mount = page.getByTestId('rozie-mount');
-    await expect(mount.locator('.fc')).toBeVisible({ timeout: 10_000 });
+    const calendar = mount.locator('.rozie-fullcalendar');
+    await expect(calendar).toBeVisible({ timeout: 10_000 });
     await expect(mount.getByTestId('slot-event')).not.toHaveCount(0, {
       timeout: 10_000,
     });
+    const nextBtn = calendar.getByRole('button', { name: /^Next / });
+    // The toolbar's "Today" button is named for the view; this one exists only
+    // once the engine has switched to the week view.
+    const todayBtn = calendar.getByRole('button', { name: 'This Week' });
 
     // after mount
     await softExpect
@@ -372,19 +397,21 @@ for (const target of TARGETS) {
         message: 'mount: live.event > 0',
       })
       .toBeGreaterThan(0);
-    await expectLiveMatchesDom(page, 'event', 'mount');
+    await expectAllLiveMatchDom(page, 'mount');
     await expectSurfacedSlotsLive(page, MONTH_WITH_EVENTS, 'mount');
 
-    // after 3x next (June -> September: the seeded events leave the view)
+    // after 3x next (June -> September: the seeded events leave the view).
+    // event, moreLink, inlineWeekNumber and dayCellTop fills sit inside day
+    // cells or rows, so the detached-node sweep never reaches them: their own
+    // *WillUnmount hooks must dispose them (dayCellTop through
+    // dayCellWillUnmount, whose info.el contains the dayCellTop content).
     for (let i = 0; i < 3; i++) {
-      await mount.locator('.fc-next-button').click();
+      await nextBtn.click();
     }
-    await expectLiveMatchesDom(page, 'event', 'next x3');
-    await expectLiveMatchesDom(page, 'dayCell', 'next x3');
-    // weekNumber and moreLink fills sit inside day cells, so the detached-node
-    // sweep never reaches them: their own *WillUnmount hooks must dispose them.
-    await expectLiveMatchesDom(page, 'weekNumber', 'next x3');
-    await expectLiveMatchesDom(page, 'moreLink', 'next x3');
+    await expect(calendar.getByRole('heading', { level: 2 })).toHaveText(/September 2026/, {
+      timeout: 10_000,
+    });
+    await expectAllLiveMatchDom(page, 'next x3');
     await expectSurfacedSlotsLive(page, MONTH_NO_EVENTS, 'next x3');
     // A consumer's own options.eventWillUnmount still runs alongside the
     // wrapper's dispose hook, and runs FIRST: every call still finds the event
@@ -403,25 +430,54 @@ for (const target of TARGETS) {
       )
       .toMatch(/^calls=([1-9]\d*) withFill=\1$/);
 
-    // after view-week (dayCell hooks also run on timeGrid day lanes in v6, so
-    // compare against the DOM rather than expecting zero)
+    // after view-week (September, no events). The month's dayCellTop and
+    // inlineWeekNumber fills must all be disposed (live.dayCellTop === 0 ===
+    // dom), and the time grid's slotHeader / allDayHeader / weekNumberHeader
+    // fills are live.
     await mount.getByTestId('view-week').click();
     await expect(mount.getByTestId('state-view')).toHaveText('timeGridWeek', {
       timeout: 10_000,
     });
-    await expectLiveMatchesDom(page, 'event', 'view-week');
-    await expectLiveMatchesDom(page, 'dayCell', 'view-week');
+    // The engine applies the view change after the demo's state does.
+    await expect(calendar.getByRole('tab', { name: 'Week view' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+      { timeout: 10_000 },
+    );
+    await expectAllLiveMatchDom(page, 'view-week');
     await expectSurfacedSlotsLive(page, WEEK_NO_EVENTS, 'view-week');
 
-    // Back to the seeded month so the event cells are live again: bump-events
-    // must then re-render event content on cells that stay on screen.
+    // after Today in the week view (the week of the pinned `now`, 2026-06-15):
+    // both now-indicator halves render, with the seeded all-day events.
+    // The week title names only the month ("June 2026"); the Today button is
+    // disabled exactly while the shown range contains `now`.
+    await todayBtn.click();
+    await expect(calendar.getByRole('heading', { level: 2 })).toHaveText(/June 2026/, {
+      timeout: 10_000,
+    });
+    await expect(todayBtn).toBeDisabled({ timeout: 10_000 });
+    await expectAllLiveMatchDom(page, 'week of now');
+    await expectSurfacedSlotsLive(page, WEEK_OF_NOW, 'week of now');
+
+    // after next in the week view (June 21-27: `now` and the events leave the
+    // view). nowIndicatorHeader / nowIndicatorLine must be disposed by their
+    // own unmount hooks (live === 0 === dom).
+    await nextBtn.click();
+    await expect(todayBtn).toBeEnabled({ timeout: 10_000 });
+    await expectAllLiveMatchDom(page, 'next week');
+    await expectSurfacedSlotsLive(page, WEEK_NO_EVENTS, 'next week');
+
+    // Back to the seeded month (the calendar date is now in June) so the event
+    // cells are live again: bump-events must then re-render event content on
+    // cells that stay on screen. The time grid's slotHeader / allDayHeader /
+    // weekNumberHeader fills must be disposed.
     await mount.getByTestId('view-month').click();
     await expect(mount.getByTestId('state-view')).toHaveText('dayGridMonth', {
       timeout: 10_000,
     });
-    for (let i = 0; i < 3; i++) {
-      await mount.locator('.fc-prev-button').click();
-    }
+    await expect(calendar.getByRole('heading', { level: 2 })).toHaveText(/June 2026/, {
+      timeout: 10_000,
+    });
     await expect(mount.getByTestId('slot-event')).not.toHaveCount(0, {
       timeout: 10_000,
     });
@@ -431,7 +487,7 @@ for (const target of TARGETS) {
         message: 'back to June: dom.event > 0',
       })
       .toBeGreaterThan(0);
-    await expectLiveMatchesDom(page, 'event', 'back to June');
+    await expectAllLiveMatchDom(page, 'back to June');
     await expectSurfacedSlotsLive(page, MONTH_WITH_EVENTS, 'back to June');
 
     // after bump-events (new event objects, new titles)
@@ -439,7 +495,7 @@ for (const target of TARGETS) {
     await expect(mount.getByTestId('slot-event').first()).toContainText('+', {
       timeout: 10_000,
     });
-    await expectLiveMatchesDom(page, 'event', 'bump-events');
+    await expectAllLiveMatchDom(page, 'bump-events');
     await expectSurfacedSlotsLive(page, MONTH_WITH_EVENTS, 'bump-events');
 
     // after teardown
@@ -538,7 +594,8 @@ for (const target of TARGETS) {
 
     await page.goto(`/?example=FullCalendarAllSlots&target=${target}&throwFill`);
     const mount = page.getByTestId('rozie-mount');
-    await expect(mount.locator('.fc')).toBeVisible({ timeout: 10_000 });
+    const calendar = mount.locator('.rozie-fullcalendar');
+    await expect(calendar).toBeVisible({ timeout: 10_000 });
     await expect(mount.locator('[data-throwing-fill]')).not.toHaveCount(0, {
       timeout: 10_000,
     });
@@ -546,18 +603,22 @@ for (const target of TARGETS) {
     // Navigate across months, then to the week view: the dayHeader fills are
     // replaced or unmounted and each throws.
     for (let i = 0; i < 3; i++) {
-      await mount.locator('.fc-next-button').click();
+      await calendar.getByRole('button', { name: /^Next / }).click();
     }
-    await softExpect(mount.locator('.fc-toolbar-title')).toHaveText(/September 2026/, {
+    await softExpect(calendar.getByRole('heading', { level: 2 })).toHaveText(/September 2026/, {
       timeout: 5_000,
     });
-    await expectLiveMatchesDom(page, 'dayCell', 'throwing fill, next x3');
+    await expectLiveMatchesDom(page, 'dayCellTop', 'throwing fill, next x3');
     await expectLiveMatchesDom(page, 'event', 'throwing fill, next x3');
     await mount.getByTestId('view-week').click();
-    await softExpect(mount.getByTestId('slot-slotLabel')).not.toHaveCount(0, {
+    await softExpect(mount.getByTestId('slot-slotHeader')).not.toHaveCount(0, {
       timeout: 5_000,
     });
-    await expectLiveMatchesDom(page, 'dayCell', 'throwing fill, view-week');
+    // FullCalendar 7 renders no dayCellTop in the time grid, so this is the
+    // month's dayCellTop fills all disposed (live 0) despite the throwing
+    // dayHeader fills beside them.
+    await expectLiveMatchesDom(page, 'dayCellTop', 'throwing fill, view-week');
+    await expectLiveMatchesDom(page, 'slotHeader', 'throwing fill, view-week');
 
     // The throw was reported, not swallowed.
     await softExpect
@@ -572,7 +633,7 @@ for (const target of TARGETS) {
     // Back to the June month view so events are on screen, then tear down.
     await mount.getByTestId('view-month').click();
     for (let i = 0; i < 3; i++) {
-      await mount.locator('.fc-prev-button').click();
+      await calendar.getByRole('button', { name: /^Previous / }).click();
     }
     await expect(mount.getByTestId('slot-event')).not.toHaveCount(0, {
       timeout: 10_000,

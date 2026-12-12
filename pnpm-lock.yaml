@@ -8363,18 +8363,6 @@ importers:
       '@floating-ui/dom':
         specifier: ^1.7.6
         version: 1.7.6
-      '@fullcalendar/core':
-        specifier: ^6.1.20
-        version: 6.1.20
-      '@fullcalendar/daygrid':
-        specifier: ^6.1.20
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/interaction':
-        specifier: ^6.1.20
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/timegrid':
-        specifier: ^6.1.20
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@lexical/history':
         specifier: ^0.48.0
         version: 0.48.0(typescript@5.6.3)
@@ -8486,6 +8474,9 @@ importers:
       flatpickr:
         specifier: ^4.6.13
         version: 4.6.13
+      fullcalendar:
+        specifier: ^7.1
+        version: 7.1.5(temporal-polyfill@1.0.9)
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -8534,6 +8525,9 @@ importers:
       svelte:
         specifier: ^5.0.0
         version: 5.55.5(@typescript-eslint/types@8.59.2)
+      temporal-polyfill:
+        specifier: ^1.0.7
+        version: 1.0.9
       tslib:
         specifier: ^2.6
         version: 2.8.1
@@ -8562,9 +8556,6 @@ importers:
       '@angular/compiler-cli':
         specifier: ^19.0.0
         version: 19.2.22(@angular/compiler@19.2.22)(typescript@5.6.3)
-      '@fullcalendar/list':
-        specifier: ^6.1.20
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@playwright/test':
         specifier: 1.60.0
         version: 1.60.0
@@ -10538,11 +10529,6 @@ packages:
 
   '@fullcalendar/interaction@6.1.20':
     resolution: {integrity: sha512-p6txmc5txL0bMiPaJxe2ip6o0T384TyoD2KGdsU6UjZ5yoBlaY+dg7kxfnYKpYMzEJLG58n+URrHr2PgNL2fyA==}
-    peerDependencies:
-      '@fullcalendar/core': ~6.1.20
-
-  '@fullcalendar/list@6.1.20':
-    resolution: {integrity: sha512-7Hzkbb7uuSqrXwTyD0Ld/7SwWNxPD6SlU548vtkIpH55rZ4qquwtwYdMPgorHos5OynHA4OUrZNcH51CjrCf2g==}
     peerDependencies:
       '@fullcalendar/core': ~6.1.20
 
@@ -21520,10 +21506,6 @@ snapshots:
       '@fullcalendar/core': 6.1.20
 
   '@fullcalendar/interaction@6.1.20(@fullcalendar/core@6.1.20)':
-    dependencies:
-      '@fullcalendar/core': 6.1.20
-
-  '@fullcalendar/list@6.1.20(@fullcalendar/core@6.1.20)':
     dependencies:
       '@fullcalendar/core': 6.1.20
 
