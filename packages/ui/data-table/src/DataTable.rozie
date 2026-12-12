@@ -1017,28 +1017,18 @@ const measureElement = (element, entry, instance) => {
 const elementScroll = (offset, options, instance) => {
   if (instance.options.horizontal || instance.scrollState) return virtualElementScroll(offset, options, instance)
   noteScrollEnd()
-  if (scrollEndHeld()) {
-    vcScrollBase = -1
-    holdScrollEnd()
-    return
+  if (scrollEndHeld()) { holdScrollEnd(); return }
+  // The view was held at the end and the user has just scrolled up out of it. Until the next
+  // scroll event virtual-core's cached offset is still the END, so a correction issued now is
+  // "the end, plus a little": it would put the view straight back where the user left (measured:
+  // a scroll up made in the frame the end rows were first measured was undone, and the view,
+  // back on the maximum, was taken for a new scroll to the end). That one stale correction is
+  // dropped; the first scroll event refreshes the offset and corrections resume.
+  if (scrollEndReleasedFrom !== null) {
+    if (instance.scrollOffset === scrollEndReleasedFrom) return
+    scrollEndReleasedFrom = null
   }
-  // Not held. A correction (`adjustments` set) is `offset` = the scroll offset virtual-core read
-  // at the last scroll EVENT, plus everything it has added since. If the view has been scrolled
-  // since that event (from script, between frames — the event comes with the next frame), that
-  // target is the old position plus the correction: the scroll is undone (measured: a 2,000px
-  // scroll up, made in the frame the rows under it were first measured, was put back exactly).
-  // So when the offset in the DOM is not the one virtual-core's arithmetic expects, apply only
-  // this correction's own share to where the view IS, until virtual-core reads the offset again.
-  if (!gridScrollEl || !options || options.adjustments === undefined) return virtualElementScroll(offset, options, instance)
-  const sameBase = offset === vcScrollBase
-  const share = options.adjustments - (sameBase ? vcScrollAdj : 0)
-  if (!sameBase) vcScrollRebased = false
-  if (!vcScrollRebased && Math.abs(gridScrollEl.scrollTop - (sameBase ? vcScrollTop : offset)) > 1) vcScrollRebased = true
-  vcScrollBase = offset
-  vcScrollAdj = options.adjustments
-  if (vcScrollRebased) gridScrollEl.scrollTop = gridScrollEl.scrollTop + share
-  else virtualElementScroll(offset, options, instance)
-  vcScrollTop = gridScrollEl.scrollTop
+  virtualElementScroll(offset, options, instance)
 }
 
 // table-core instance — top-level `let` referenced from hooks → React hoists to
@@ -1094,16 +1084,15 @@ let scrollEndPinnedTop: number = -1
 // who scrolled to the end reached THAT maximum; by the time the table judges the scroll, rows
 // measured in between may already have made the content taller.
 let scrollEndSeenMax: number = -1
+// scrollEndReleasedFrom: virtual-core's cached scroll offset at the moment a held view was let
+// go by a scroll up; `null` otherwise. See elementScroll().
+let scrollEndReleasedFrom: number | null = null
+// scrollEndAnchoringOff: the table has set `overflow-anchor: none` inline on the scroll
+// container (it does while the end is held; see syncScrollEndAnchoring()).
+let scrollEndAnchoringOff: boolean = false
 // scrollEndHolding: the shared engine is re-feeding the estimate and correcting the anchor row
 // (it writes scrollTop itself); the end-pin is not re-judged on that write.
 let scrollEndHolding: boolean = false
-// The row virtualizer's last scroll correction, as elementScroll() saw it: the base offset it was
-// computed from, the accumulated adjustment, the offset the DOM ended at, and whether the view
-// was found scrolled away from virtual-core's arithmetic since that base was read.
-let vcScrollBase: number = -1
-let vcScrollAdj: number = 0
-let vcScrollTop: number = -1
-let vcScrollRebased: boolean = false
 
 // ── Grid interaction-mode constants + DOM root (phase 49, REQ-2/6) ────────────────────
 // Fixed PageUp/PageDown row step (D-06). Phase 53 swaps this for the visible-window size

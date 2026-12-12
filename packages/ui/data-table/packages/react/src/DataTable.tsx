@@ -617,10 +617,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const holdFallbackWarned = useRef(false);
   const measuredRowCount = useRef(0);
   const measuredRowTotal = useRef(0);
-  const vcScrollBase = useRef<number>(-1);
-  const vcScrollAdj = useRef<number>(0);
-  const vcScrollRebased = useRef<boolean>(false);
-  const vcScrollTop = useRef<number>(-1);
+  const scrollEndReleasedFrom = useRef<number | null>(null);
   const scrollEndHolding = useRef<boolean>(false);
   const scrollEndPinnedTop = useRef<number>(-1);
   const scrollEndSeenMax = useRef<number>(-1);
@@ -629,6 +626,7 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   const windowVerBumpPending = useRef(false);
   const remeasurePending = useRef(false);
   const remeasureRaf = useRef<any>(null);
+  const scrollEndAnchoringOff = useRef<boolean>(false);
   const afterRowRemeasure = useRef(refineRowEstimate);
   const colRtlObserverEl = useRef<any>(null);
   const colRtlObserver = useRef<any>(null);
@@ -906,26 +904,20 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     if (instance.options.horizontal || instance.scrollState) return virtualElementScroll(offset, options, instance);
     noteScrollEnd();
     if (scrollEndHeld()) {
-      vcScrollBase.current = -1;
       holdScrollEnd();
       return;
     }
-    // Not held. A correction (`adjustments` set) is `offset` = the scroll offset virtual-core read
-    // at the last scroll EVENT, plus everything it has added since. If the view has been scrolled
-    // since that event (from script, between frames — the event comes with the next frame), that
-    // target is the old position plus the correction: the scroll is undone (measured: a 2,000px
-    // scroll up, made in the frame the rows under it were first measured, was put back exactly).
-    // So when the offset in the DOM is not the one virtual-core's arithmetic expects, apply only
-    // this correction's own share to where the view IS, until virtual-core reads the offset again.
-    if (!gridScrollEl.current || !options || options.adjustments === undefined) return virtualElementScroll(offset, options, instance);
-    const sameBase = offset === vcScrollBase.current;
-    const share = options.adjustments - (sameBase ? vcScrollAdj.current : 0);
-    if (!sameBase) vcScrollRebased.current = false;
-    if (!vcScrollRebased.current && Math.abs(gridScrollEl.current.scrollTop - (sameBase ? vcScrollTop.current : offset)) > 1) vcScrollRebased.current = true;
-    vcScrollBase.current = offset;
-    vcScrollAdj.current = options.adjustments;
-    if (vcScrollRebased.current) gridScrollEl.current.scrollTop = gridScrollEl.current.scrollTop + share;else virtualElementScroll(offset, options, instance);
-    vcScrollTop.current = gridScrollEl.current.scrollTop;
+    // The view was held at the end and the user has just scrolled up out of it. Until the next
+    // scroll event virtual-core's cached offset is still the END, so a correction issued now is
+    // "the end, plus a little": it would put the view straight back where the user left (measured:
+    // a scroll up made in the frame the end rows were first measured was undone, and the view,
+    // back on the maximum, was taken for a new scroll to the end). That one stale correction is
+    // dropped; the first scroll event refreshes the offset and corrections resume.
+    if (scrollEndReleasedFrom.current !== null) {
+      if (instance.scrollOffset === scrollEndReleasedFrom.current) return;
+      scrollEndReleasedFrom.current = null;
+    }
+    virtualElementScroll(offset, options, instance);
   }
 
   // table-core instance — top-level `let` referenced from hooks → React hoists to
@@ -974,12 +966,14 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // who scrolled to the end reached THAT maximum; by the time the table judges the scroll, rows
   // measured in between may already have made the content taller.
 
+  // scrollEndReleasedFrom: virtual-core's cached scroll offset at the moment a held view was let
+  // go by a scroll up; `null` otherwise. See elementScroll().
+
+  // scrollEndAnchoringOff: the table has set `overflow-anchor: none` inline on the scroll
+  // container (it does while the end is held; see syncScrollEndAnchoring()).
+
   // scrollEndHolding: the shared engine is re-feeding the estimate and correcting the anchor row
   // (it writes scrollTop itself); the end-pin is not re-judged on that write.
-
-  // The row virtualizer's last scroll correction, as elementScroll() saw it: the base offset it was
-  // computed from, the accumulated adjustment, the offset the DOM ended at, and whether the view
-  // was found scrolled away from virtual-core's arithmetic since that base was read.
   // ── Grid interaction-mode constants + DOM root (phase 49, REQ-2/6) ────────────────────
   // Fixed PageUp/PageDown row step (D-06). Phase 53 swaps this for the visible-window size
   // via the same focusActiveCell() scroll-into-view seam — kept a top-level const so that
@@ -2487,10 +2481,13 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   // the content grow under a view that sits at the bottom. The table remembers that the view was
   // at the end (the pin) and carries it down as the growth commits.
   //
-  // noteScrollEnd(): judge the pin — only when the scroll offset MOVED since the last look, and
-  // never on a write the table made itself (those record the offset they wrote). Called at every
-  // virtualizer change, at the start of every sweep, and before every scroll correction, so a move
-  // the user made is always judged before the table writes over it.
+  // noteScrollEnd(): judge the pin — only when the scroll offset MOVED since the last look. Two
+  // writes of the table's own record the offset they left, so they are not judged as a move:
+  // holdScrollEnd() (the end, while it is held) and the estimate re-feed's anchor correction
+  // (remeasureWindow()). virtual-core's corrections on a view that is NOT held are not recorded:
+  // they are judged like any other move. Called at every virtualizer change, at the start of
+  // every sweep, and before every scroll correction, so a move the user made is always judged
+  // before the table writes over it.
   //   - At the end = at the container's current maximum, OR at the maximum it had the last time
   //     the table looked (a scroll to the bottom reaches the maximum of THAT moment; rows measured
   //     before the scroll is judged may already have made the content taller — measured: a scroll
@@ -2503,6 +2500,24 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
   //     at offset 0 = maximum 0, and must not jump to the bottom when its rows later grow.
   //   - Once pinned, growth never clears the pin: it leaves the offset where it was. Only a move
   //     UP that the table did not make does (the user scrolling away).
+  // scrollEndHeld(): the view is pinned to the end and the row count is the one it was pinned at
+  // (appending rows must not auto-follow them).
+  function scrollEndHeld() {
+    return scrollEndPinned.current && !!gridScrollEl.current && !remeasureDisposed.current && windowSource().length === scrollEndPinnedCount.current;
+  }
+  // syncScrollEndAnchoring(): the browser's scroll anchoring on the container is OFF exactly
+  // while the end is held. While it is held the table writes the offset itself, and the rule
+  // above ("only a move up that the table did not make lets go") needs the offset to move for no
+  // other reason. Anchoring breaks that: when the content above the view grows it moves the
+  // offset DOWN by the growth, in the same scroll event as a scroll up the user made just before,
+  // and the sum is not a move up (measured: up 300, anchored down 806, read as growth, view put
+  // back at the bottom). Anchoring is left alone whenever the end is not held.
+  function syncScrollEndAnchoring() {
+    const off = scrollEndHeld();
+    if (off === scrollEndAnchoringOff.current || !gridScrollEl.current) return;
+    scrollEndAnchoringOff.current = off;
+    if (off) gridScrollEl.current.style.setProperty('overflow-anchor', 'none');else gridScrollEl.current.style.removeProperty('overflow-anchor');
+  }
   function noteScrollEnd() {
     if (!virtualizer.current || !gridScrollEl.current || remeasureDisposed.current) return;
     if (scrollEndHolding.current) return;
@@ -2518,16 +2533,16 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
       // offset recorded at the step before), the pin stays latched, and the next sweep puts the
       // view back at the bottom.
       const movedUp = top < scrollEndPinnedTop.current;
-      scrollEndPinned.current = atEnd || scrollEndPinned.current && !movedUp && count === scrollEndPinnedCount.current;
+      const pinned = atEnd || scrollEndPinned.current && !movedUp && count === scrollEndPinnedCount.current;
+      // Let go: virtual-core still holds the offset from before this move until the next scroll
+      // event; see the host's scrollToFn (DataTable.rozie) for what that offset must not do.
+      scrollEndReleasedFrom.current = scrollEndPinned.current && !pinned ? virtualizer.current.scrollOffset : null;
+      scrollEndPinned.current = pinned;
       scrollEndPinnedTop.current = top;
       scrollEndPinnedCount.current = count;
     }
     scrollEndSeenMax.current = maxTop;
-  }
-  // scrollEndHeld(): the view is pinned to the end and the row count is the one it was pinned at
-  // (appending rows must not auto-follow them).
-  function scrollEndHeld() {
-    return scrollEndPinned.current && !!gridScrollEl.current && !remeasureDisposed.current && windowSource().length === scrollEndPinnedCount.current;
+    syncScrollEndAnchoring();
   }
   // holdScrollEnd(): put a pinned view back at the container's maximum and record the offset as
   // the table's own, so noteScrollEnd() does not read it as a move.
@@ -2650,14 +2665,22 @@ const DataTable = forwardRef<DataTableHandle, DataTableProps>(function DataTable
     // reference TDZ this indirection avoids, the same class remeasureColumnWindow()'s comment
     // documents for columnVirtualizerOptions()). Inert (no-op) until the host assigns it; the
     // off/pre-mount path never reaches this line since virtualizer is null there.
-    // D-19: the re-feed corrects the anchor row by writing scrollTop itself; for a view held at
-    // the end that write is not a move to judge, and the end is what it is put back to.
+    // D-19: the re-feed corrects the anchor row by writing scrollTop itself. That write is the
+    // table's, never a move to judge:
+    //   - for a view held at the end, the end is what it is put back to;
+    //   - for any other view, the offset it left is recorded as the table's own. The write is
+    //     made before the framework has committed the taller spacer, so near the end it is
+    //     clamped to the container's maximum of that moment — and "the offset moved and it is at
+    //     the maximum" would otherwise read as the user scrolling to the end (measured: a view the
+    //     user had scrolled 360px up from the end was pinned by this write and carried to the
+    //     bottom).
+    const topBeforeRefeed = gridScrollEl.current ? gridScrollEl.current.scrollTop : 0;
     scrollEndHolding.current = true;
     if (afterRowRemeasure.current) afterRowRemeasure.current();
     scrollEndHolding.current = false;
-    holdScrollEnd();
+    if (scrollEndHeld()) holdScrollEnd();else if (gridScrollEl.current && gridScrollEl.current.scrollTop !== topBeforeRefeed) scrollEndPinnedTop.current = gridScrollEl.current.scrollTop;
     return covered;
-  }, [holdScrollEnd, measureElement, noteScrollEnd, ownedByGrid, rowSizeIncludesDetail]);
+  }, [holdScrollEnd, measureElement, noteScrollEnd, ownedByGrid, rowSizeIncludesDetail, scrollEndHeld]);
   const scheduleRemeasure = useCallback(() => {
     // 87-13: never arm a new sweep after teardown — an onChange can still fire from a
     // virtualizer whose own ResizeObserver cleanup has run but whose queued tick was already

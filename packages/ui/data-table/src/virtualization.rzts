@@ -209,10 +209,13 @@ const REMEASURE_MAX_FRAMES = 10
 // the content grow under a view that sits at the bottom. The table remembers that the view was
 // at the end (the pin) and carries it down as the growth commits.
 //
-// noteScrollEnd(): judge the pin — only when the scroll offset MOVED since the last look, and
-// never on a write the table made itself (those record the offset they wrote). Called at every
-// virtualizer change, at the start of every sweep, and before every scroll correction, so a move
-// the user made is always judged before the table writes over it.
+// noteScrollEnd(): judge the pin — only when the scroll offset MOVED since the last look. Two
+// writes of the table's own record the offset they left, so they are not judged as a move:
+// holdScrollEnd() (the end, while it is held) and the estimate re-feed's anchor correction
+// (remeasureWindow()). virtual-core's corrections on a view that is NOT held are not recorded:
+// they are judged like any other move. Called at every virtualizer change, at the start of
+// every sweep, and before every scroll correction, so a move the user made is always judged
+// before the table writes over it.
 //   - At the end = at the container's current maximum, OR at the maximum it had the last time
 //     the table looked (a scroll to the bottom reaches the maximum of THAT moment; rows measured
 //     before the scroll is judged may already have made the content taller — measured: a scroll
@@ -225,6 +228,23 @@ const REMEASURE_MAX_FRAMES = 10
 //     at offset 0 = maximum 0, and must not jump to the bottom when its rows later grow.
 //   - Once pinned, growth never clears the pin: it leaves the offset where it was. Only a move
 //     UP that the table did not make does (the user scrolling away).
+// scrollEndHeld(): the view is pinned to the end and the row count is the one it was pinned at
+// (appending rows must not auto-follow them).
+const scrollEndHeld = () => scrollEndPinned && !!gridScrollEl && !remeasureDisposed && windowSource().length === scrollEndPinnedCount
+// syncScrollEndAnchoring(): the browser's scroll anchoring on the container is OFF exactly
+// while the end is held. While it is held the table writes the offset itself, and the rule
+// above ("only a move up that the table did not make lets go") needs the offset to move for no
+// other reason. Anchoring breaks that: when the content above the view grows it moves the
+// offset DOWN by the growth, in the same scroll event as a scroll up the user made just before,
+// and the sum is not a move up (measured: up 300, anchored down 806, read as growth, view put
+// back at the bottom). Anchoring is left alone whenever the end is not held.
+const syncScrollEndAnchoring = () => {
+  const off = scrollEndHeld()
+  if (off === scrollEndAnchoringOff || !gridScrollEl) return
+  scrollEndAnchoringOff = off
+  if (off) gridScrollEl.style.setProperty('overflow-anchor', 'none')
+  else gridScrollEl.style.removeProperty('overflow-anchor')
+}
 const noteScrollEnd = () => {
   if (!virtualizer || !gridScrollEl || remeasureDisposed) return
   if (scrollEndHolding) return
@@ -240,15 +260,17 @@ const noteScrollEnd = () => {
     // offset recorded at the step before), the pin stays latched, and the next sweep puts the
     // view back at the bottom.
     const movedUp = top < scrollEndPinnedTop
-    scrollEndPinned = atEnd || (scrollEndPinned && !movedUp && count === scrollEndPinnedCount)
+    const pinned = atEnd || (scrollEndPinned && !movedUp && count === scrollEndPinnedCount)
+    // Let go: virtual-core still holds the offset from before this move until the next scroll
+    // event; see the host's scrollToFn (DataTable.rozie) for what that offset must not do.
+    scrollEndReleasedFrom = scrollEndPinned && !pinned ? virtualizer.scrollOffset : null
+    scrollEndPinned = pinned
     scrollEndPinnedTop = top
     scrollEndPinnedCount = count
   }
   scrollEndSeenMax = maxTop
+  syncScrollEndAnchoring()
 }
-// scrollEndHeld(): the view is pinned to the end and the row count is the one it was pinned at
-// (appending rows must not auto-follow them).
-const scrollEndHeld = () => scrollEndPinned && !!gridScrollEl && !remeasureDisposed && windowSource().length === scrollEndPinnedCount
 // holdScrollEnd(): put a pinned view back at the container's maximum and record the offset as
 // the table's own, so noteScrollEnd() does not read it as a move.
 const holdScrollEnd = () => {
@@ -408,12 +430,21 @@ const remeasureWindow = () => {
   // reference TDZ this indirection avoids, the same class remeasureColumnWindow()'s comment
   // documents for columnVirtualizerOptions()). Inert (no-op) until the host assigns it; the
   // off/pre-mount path never reaches this line since virtualizer is null there.
-  // D-19: the re-feed corrects the anchor row by writing scrollTop itself; for a view held at
-  // the end that write is not a move to judge, and the end is what it is put back to.
+  // D-19: the re-feed corrects the anchor row by writing scrollTop itself. That write is the
+  // table's, never a move to judge:
+  //   - for a view held at the end, the end is what it is put back to;
+  //   - for any other view, the offset it left is recorded as the table's own. The write is
+  //     made before the framework has committed the taller spacer, so near the end it is
+  //     clamped to the container's maximum of that moment — and "the offset moved and it is at
+  //     the maximum" would otherwise read as the user scrolling to the end (measured: a view the
+  //     user had scrolled 360px up from the end was pinned by this write and carried to the
+  //     bottom).
+  const topBeforeRefeed = gridScrollEl ? gridScrollEl.scrollTop : 0
   scrollEndHolding = true
   if (afterRowRemeasure) afterRowRemeasure()
   scrollEndHolding = false
-  holdScrollEnd()
+  if (scrollEndHeld()) holdScrollEnd()
+  else if (gridScrollEl && gridScrollEl.scrollTop !== topBeforeRefeed) scrollEndPinnedTop = gridScrollEl.scrollTop
   return covered
 }
 

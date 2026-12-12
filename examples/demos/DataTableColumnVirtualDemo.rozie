@@ -14,15 +14,18 @@
     D-13 — a fill drag past the column window edge auto-scrolls.
     D-15/D-16/D-17/D-19 — content-driven auto-measure (row axis).
 
-  **60 columns x 200 rows**, shared by TWO separate `<DataTable>` mounts (a SINGLE shared
+  **60 columns x 200 rows**, shared by mounts (A) and (B) — two separate `<DataTable>`s (a SINGLE shared
   dataset — `feedback_minimize_duplicated_example_copies` — built once in `$onMount`):
 
     (A) `data-testid="grid-table"` (`ref="dt"`) — `virtual="columns"` (this plan's Task 2
         surface). Drives the column-axis battery (D-01/D-06/D-08/D-10/D-11/D-12/D-13).
     (B) `data-testid="grid-table-both"` (`ref="dtBoth"`) — `virtual="both"` + the `--rozie-data-table-max-height` token +
         `autoMeasure`. Drives the auto-measure battery (D-15/D-16/D-17/D-19).
+    (C) `data-testid="grid-table-small"` — a third mount with its OWN five short rows,
+        `virtual="rows"` + `autoMeasure` in a 300px box it does not fill. Drives the D-19
+        "a table too short to scroll has no end to be at" controls.
 
-  TWO mounts, not a live `:virtual` toggle on ONE mount: virtual-core's row Virtualizer is
+  (A) and (B) are TWO mounts, not a live `:virtual` toggle on ONE mount: virtual-core's row Virtualizer is
   constructed ONCE in `$onMount`, gated on `rowsWindowed()` AT THAT MOMENT (Phase 53's
   mount-time-only lifecycle — unchanged by this plan). Verified empirically this session:
   flipping a single instance's bound `virtual` from `'columns'` to `'both'` post-mount does
