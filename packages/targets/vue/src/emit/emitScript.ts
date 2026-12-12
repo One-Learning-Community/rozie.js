@@ -51,7 +51,7 @@ import type {
   PropDecl,
   PropTypeAnnotation,
 } from '@rozie/core';
-import { buildPropJsdoc, classifyCleanupReturn, hasPropJsdoc, printTSType, renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
+import { blockBodiedLifecycleCallback, buildPropJsdoc, classifyCleanupReturn, hasPropJsdoc, printTSType, renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
 import type { CleanupReturnKind } from '@rozie/core';
 import { buildVueModuleScript } from './moduleScript.js';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
@@ -1273,7 +1273,9 @@ function emitLifecycleHooks(
 
     // arg is an arrow/function — check for inline cleanup-return (Pitfall 5).
     if (t.isArrowFunctionExpression(arg) || t.isFunctionExpression(arg)) {
-      const fnBody = arg.body;
+      // Task 3b — `$onMount(() => expr)` returns `expr`: lower it exactly like
+      // `$onMount(() => { return expr })`. Vue's onMounted ignores a return value.
+      const fnBody = blockBodiedLifecycleCallback(arg).body;
       // Cleanup-return: BlockStatement whose last statement is `return <expr>;`
       let cleanupExpr: t.Expression | null = null;
       let setupBody: t.BlockStatement | t.Expression = fnBody;

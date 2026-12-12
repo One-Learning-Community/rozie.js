@@ -77,6 +77,7 @@ import type {
   StateDecl,
 } from '@rozie/core';
 import {
+  blockBodiedLifecycleCallback,
   buildPropJsdoc,
   classifyCleanupReturn,
   exposeSignatureAnnotation,
@@ -600,6 +601,14 @@ function pairClonedLifecycle(
       let setupCloned = entry.arg as t.Expression | t.BlockStatement;
       let cleanupCloned: t.Expression | null = null;
       let cleanupMaybeNonFunction = false;
+      // Task 3b — `$onMount(() => expr)` returns `expr`: lower it exactly like
+      // `$onMount(() => { return expr })`, including `() => () => teardown()`.
+      if (
+        lh.phase === 'mount' &&
+        (t.isArrowFunctionExpression(setupCloned) || t.isFunctionExpression(setupCloned))
+      ) {
+        setupCloned = blockBodiedLifecycleCallback(setupCloned);
+      }
 
       // quick 261207-aqa — a mount hook whose callback RETURNS a cleanup (inline-return) already
       // owns its cleanup: the inline-return peel below extracts it. `lh.cleanup` is set for that
@@ -611,13 +620,11 @@ function pairClonedLifecycle(
         lh.phase === 'mount' &&
         (t.isArrowFunctionExpression(setupCloned) || t.isFunctionExpression(setupCloned)) &&
         !setupCloned.async &&
-        (t.isBlockStatement(setupCloned.body)
-          ? (() => {
-              const last = setupCloned.body.body[setupCloned.body.body.length - 1];
-              return last !== undefined && t.isReturnStatement(last) && last.argument != null;
-            })()
-          : // a concise body that is itself a function IS the cleanup
-            t.isArrowFunctionExpression(setupCloned.body) || t.isFunctionExpression(setupCloned.body));
+        t.isBlockStatement(setupCloned.body) &&
+        (() => {
+          const last = setupCloned.body.body[setupCloned.body.body.length - 1];
+          return last !== undefined && t.isReturnStatement(last) && last.argument != null;
+        })();
       if (lh.cleanup && !hasInlineReturnCleanup) {
         if (cursor < lifecycleCallIndices.length) {
           const next = lifecycleCallIndices[cursor]!;
@@ -636,16 +643,7 @@ function pairClonedLifecycle(
         (t.isArrowFunctionExpression(setupCloned) || t.isFunctionExpression(setupCloned))
       ) {
         const fnBody = setupCloned.body;
-        // quick 261207-aqa review — a CONCISE body that is itself a function,
-        // `$onMount(() => () => teardown())`, IS the cleanup: it used to be emitted as a dead
-        // expression statement, so the teardown never registered. The setup is then empty.
-        if (
-          !setupCloned.async &&
-          (t.isArrowFunctionExpression(fnBody) || t.isFunctionExpression(fnBody))
-        ) {
-          cleanupCloned = fnBody;
-          setupCloned = t.arrowFunctionExpression(setupCloned.params, t.blockStatement([]), false);
-        } else if (t.isBlockStatement(fnBody) && !setupCloned.async) {
+        if (t.isBlockStatement(fnBody) && !setupCloned.async) {
           const lastStmt = fnBody.body[fnBody.body.length - 1];
           // quick 261207-aqa review — an EARLY `return` plus a returned cleanup that closes over
           // setup locals: peeling the final `return` out leaves a cleanup referencing variables of

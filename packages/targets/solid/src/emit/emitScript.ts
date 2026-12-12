@@ -837,9 +837,9 @@ export function emitScript(
   // from `$onMount(obj.handler)`, or the rare paired `() => () => cleanup`) are
   // already function values — pass straight through.
   //
-  // Any OTHER Expression is the unwrapped concise-body of `() => <expr>` —
-  // extractCleanupReturn strips the arrow wrapper, leaving e.g. `reset()` as
-  // `lh.setup`. Passing it through verbatim would emit `onMount(reset())` which
+  // Any OTHER Expression is the unwrapped concise body of `$onUpdate(() => <expr>)`
+  // — lowerScript keeps it as `lh.setup`, e.g. `reset()`. (A concise `$onMount`
+  // is lowered like `{ return <expr> }` since Task 3b: empty setup + cleanup.) Passing it through verbatim would emit `onMount(reset())` which
   // (a) calls reset() at registration instead of after mount, and (b) TDZs on
   // any `const` declared later in the emitted output (e.g. `const reset = ...`
   // lives in userArrowsSection AFTER hookSection). Wrap it back in an arrow.

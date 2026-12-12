@@ -42,7 +42,12 @@ import type {
   SignalRef,
   StateDecl,
 } from '@rozie/core';
-import { RozieErrorCode, classifyCleanupReturn, renderPropStaticType } from '@rozie/core';
+import {
+  RozieErrorCode,
+  blockBodiedLifecycleCallback,
+  classifyCleanupReturn,
+  renderPropStaticType,
+} from '@rozie/core';
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { isMutableLiteralFactoryDefault } from '../../../../core/src/codegen/propDefaultFactory.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
@@ -2164,6 +2169,9 @@ function pairClonedLifecycle(
         lh.phase === 'mount' &&
         (t.isArrowFunctionExpression(setupCloned) || t.isFunctionExpression(setupCloned))
       ) {
+        // Task 3b — `$onMount(() => expr)` returns `expr`: lower it exactly like
+        // `$onMount(() => { return expr })`.
+        setupCloned = blockBodiedLifecycleCallback(setupCloned);
         const fnBody = setupCloned.body;
         if (t.isBlockStatement(fnBody) && !setupCloned.async) {
           const lastStmt = fnBody.body[fnBody.body.length - 1];

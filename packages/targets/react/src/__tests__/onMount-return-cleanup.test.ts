@@ -91,3 +91,26 @@ describe('react — $onUpdate keeps a returned call in the update body', () => {
     expect(hook).toMatch(/track\(\);/);
   });
 });
+
+// Task 3b bug 2 — an expression-bodied `$onMount(() => expr)` returns `expr`. It must
+// compile exactly like `$onMount(() => { return expr })`: evaluated once at mount, a
+// cleanup only when it is a function, and the call still runs.
+describe('react — concise-body $onMount is lowered like a block return (Task 3b)', () => {
+  const HELPERS = `const someFn = () => { globalThis.__f = 1 }
+const subscribe = () => () => { globalThis.__s = 1 }`;
+  it.each(['subscribe()', 'someFn', 'undefined', '42'])('`() => %s` compiles like the block-return form', (expr) => {
+    const concise = emit(`${HELPERS}\n\$onMount(() => ${expr})`);
+    const block = emit(`${HELPERS}\n\$onMount(() => { return ${expr} })`);
+    expect(concise).toBe(block);
+  });
+
+  it('`() => undefined` / `() => 42` register no cleanup and call nothing', () => {
+    for (const expr of ['undefined', '42']) {
+      const code = emit(`\$onMount(() => ${expr})`);
+      expect(code).not.toContain('undefined()');
+      expect(code).not.toContain('typeof _rozieCleanup');
+      expect(code).not.toContain('typeof __rozieCleanup');
+      expect(code).not.toContain('typeof _cleanup');
+    }
+  });
+});

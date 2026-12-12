@@ -86,3 +86,17 @@ describe('svelte — $onUpdate keeps a returned call in the update body', () => 
     expect(hook).toMatch(/track\(\);/);
   });
 });
+
+// Task 3b bug 2 — an expression-bodied `$onMount(() => expr)` returns `expr`. Svelte 5's
+// `onMount` already registers a returned value only when it is a function, so the concise
+// callback passes through unchanged: the call runs once at mount and a function result is the
+// cleanup. Regression guard (green before the fix, as for E2).
+describe('svelte — concise-body $onMount passes through (Task 3b)', () => {
+  const HELPERS = `const someFn = () => { globalThis.__f = 1 }
+const subscribe = () => () => { globalThis.__s = 1 }`;
+  it.each(['subscribe()', 'someFn', 'undefined', '42'])('`() => %s` stays `onMount(() => %s)`', (expr) => {
+    const code = emit(`${HELPERS}\n\$onMount(() => ${expr})`);
+    expect(code).toContain(`onMount(() => ${expr});`);
+    expect(code).not.toContain('undefined()');
+  });
+});

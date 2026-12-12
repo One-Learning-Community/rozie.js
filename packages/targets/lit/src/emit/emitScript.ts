@@ -1681,8 +1681,9 @@ function lifecycleHookBody(
     // `$onMount(obj.handler)` → MemberExpression) needs to be INVOKED, so wrap
     // it in a CallExpression before splicing as a statement.
     //
-    // Any other Expression came from extractCleanupReturn unwrapping a
-    // concise-body arrow (`$onMount(() => reset())` → CallExpression `reset()`).
+    // Any other Expression is a concise `$onUpdate` body kept as the setup
+    // (`$onUpdate(() => reset())` → CallExpression `reset()`; a concise
+    // `$onMount` is lowered like `{ return reset() }` since Task 3b).
     // Splice it AS A STATEMENT — wrapping in another CallExpression would emit
     // `this.reset()();` (double-call), which both fails at runtime and TDZs on
     // the inner reference because lifecycle bodies run before user arrows are

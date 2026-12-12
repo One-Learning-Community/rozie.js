@@ -175,7 +175,11 @@ $onMount(() => reset())
     const solidImports = new SolidImportCollector();
     const runtimeImports = new RuntimeSolidImportCollector();
     const result = emitScript(ir, { solidImports, runtimeImports });
-    expect(result.hookSection).toContain('onMount(() => reset());');
+    // Task 3b — a concise body returns its value, so it is lowered like
+    // `$onMount(() => { return reset() })`: called after mount, registered only if a function.
+    expect(result.hookSection).toMatch(
+      /onMount\(\(\) => \{\s*const _rozieCleanup = reset\(\);\s*if \(typeof _rozieCleanup === 'function'\) onCleanup\(_rozieCleanup\);\s*\}\);/,
+    );
     expect(result.hookSection).not.toContain('onMount(reset());');
   });
 

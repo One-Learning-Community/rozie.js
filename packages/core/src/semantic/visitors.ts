@@ -13,7 +13,11 @@
  * do with them.
  */
 import * as t from '@babel/types';
-import { classifyCleanupReturn, isExplicitNoCleanup } from '../ir/cleanupReturn.js';
+import {
+  blockBodiedLifecycleCallback,
+  classifyCleanupReturn,
+  isExplicitNoCleanup,
+} from '../ir/cleanupReturn.js';
 
 /**
  * Detect access pattern $props.foo / $data.foo / $refs.foo / $slots.foo /
@@ -94,22 +98,15 @@ export function extractCleanupReturn(
     return { setup: callback.body, cleanup: null, isAsync: true, warnings };
   }
 
-  // Concise arrow body: $onMount(() => fn)
-  if (!t.isBlockStatement(callback.body)) {
-    if (t.isFunctionExpression(callback.body) || t.isArrowFunctionExpression(callback.body)) {
-      return {
-        setup: t.blockStatement([]),
-        cleanup: callback.body,
-        isAsync: false,
-        warnings,
-      };
-    }
-    // Concise arrow returning non-function — not a cleanup; setup is the expression
-    return { setup: callback.body, cleanup: null, isAsync: false, warnings };
-  }
+  // Concise arrow body: `$onMount(() => expr)` returns `expr`, so it is classified
+  // exactly like `$onMount(() => { return expr })` (Task 3b): the setup is empty
+  // and `expr` is the cleanup when it may be a function. lowerScript keeps a
+  // 'maybe' $onUpdate return in the update body (the original expression).
+  const block = blockBodiedLifecycleCallback(callback).body as t.BlockStatement;
+  const body = block.body;
+  const directives = block.directives;
 
-  // Block body: walk to last statement
-  const body = callback.body.body;
+  // Walk to the last statement.
   if (body.length === 0) {
     return { setup: callback.body, cleanup: null, isAsync: false, warnings };
   }
@@ -127,7 +124,7 @@ export function extractCleanupReturn(
   //                cleanup, which every emitter registers only when
   //                `typeof r === 'function'`.
   const arg = last.argument;
-  const setupBody = t.blockStatement(body.slice(0, -1), callback.body.directives);
+  const setupBody = t.blockStatement(body.slice(0, -1), directives);
   const kind = classifyCleanupReturn(arg);
   if (kind === 'none') {
     if (!isExplicitNoCleanup(arg)) {

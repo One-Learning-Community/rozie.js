@@ -268,7 +268,9 @@ $onMount(() => reset())
       source: src,
       modifierRegistry: registry,
     }).code;
-    expect(code).toMatch(/firstUpdated\(\):\s*void\s*\{\s*this\._rozieTornDown = false;\s*if \(!this\.isConnected\) \{ this\._rozieTornDown = true; return; \}\s*this\.reset\(\);\s*\}/);
+    // Task 3b — a concise body returns its value, so it is lowered like
+    // `$onMount(() => { return reset() })`: called once, registered only if a function.
+    expect(code).toMatch(/firstUpdated\(\):\s*void\s*\{\s*this\._rozieTornDown = false;\s*if \(!this\.isConnected\) \{ this\._rozieTornDown = true; return; \}\s*const __rozieCleanup0 = \(\(\) => \{\s*return this\.reset\(\);\s*\}\)\(\);\s*if \(typeof __rozieCleanup0 === 'function'\) this\._disconnectCleanups\.push\(__rozieCleanup0\);\s*\}/);
     expect(code).not.toContain('this.reset()()');
   });
 

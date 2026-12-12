@@ -266,3 +266,50 @@ describe('LifecycleHook IR — $onUpdate keeps a maybe-function return in setup 
     expect(lastIsReturn(hook.setup)).toBe(false);
   });
 });
+
+// Task 3b bug 2 — an expression-bodied `$onMount(() => expr)` returns `expr`, so it is
+// classified and lowered exactly like `$onMount(() => { return expr })`.
+describe('LifecycleHook IR — concise-body $onMount is lowered like a block return (Task 3b)', () => {
+  const lowerSrc = (script: string) => {
+    const source = `<rozie name="P">\n<script>\n${script}\n</script>\n<template><div /></template>\n</rozie>`;
+    const { ast } = parse(source, { filename: 'P.rozie' });
+    return lowerToIR(ast!, { modifierRegistry: createDefaultRegistry() });
+  };
+  const isEmptyBlock = (n: t.Node): boolean => t.isBlockStatement(n) && n.body.length === 0;
+
+  it('`() => subscribe()` → empty setup, the call is the (maybe-function) cleanup, no ROZ108', () => {
+    const { ir, diagnostics } = lowerSrc(`$onMount(() => subscribe())`);
+    const hook = ir!.lifecycle[0]!;
+    expect(isEmptyBlock(hook.setup)).toBe(true);
+    expect(t.isCallExpression(hook.cleanup)).toBe(true);
+    expect(diagnostics.some((d) => d.code === 'ROZ108')).toBe(false);
+  });
+
+  it('`() => someFn` → empty setup, the identifier is the cleanup, and it does not pair with $onUnmount', () => {
+    const { ir } = lowerSrc(`$onMount(() => someFn)\n$onUnmount(() => { console.log('u') })`);
+    const [mount, unmount] = ir!.lifecycle;
+    expect(isEmptyBlock(mount!.setup)).toBe(true);
+    expect(t.isIdentifier(mount!.cleanup) && (mount!.cleanup as t.Identifier).name).toBe('someFn');
+    expect(unmount!.phase).toBe('unmount');
+  });
+
+  it.each([
+    ['undefined', false],
+    ['void 0', false],
+    ['null', true],
+    ['42', true],
+  ])('`() => %s` → empty setup, no cleanup (ROZ108: %s)', (expr, warns) => {
+    const { ir, diagnostics } = lowerSrc(`$onMount(() => ${expr})`);
+    const hook = ir!.lifecycle[0]!;
+    expect(isEmptyBlock(hook.setup)).toBe(true);
+    expect(hook.cleanup).toBeUndefined();
+    expect(diagnostics.some((d) => d.code === 'ROZ108')).toBe(warns);
+  });
+
+  it('`$onUpdate(() => track())` keeps the call in the update setup', () => {
+    const { ir } = lowerSrc(`$onUpdate(() => track())`);
+    const hook = ir!.lifecycle[0]!;
+    expect(hook.cleanup).toBeUndefined();
+    expect(t.isCallExpression(hook.setup)).toBe(true);
+  });
+});

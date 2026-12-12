@@ -74,3 +74,24 @@ export function isExplicitNoCleanup(arg: t.Expression): boolean {
   return (t.isIdentifier(node) && node.name === 'undefined') ||
     (t.isUnaryExpression(node) && node.operator === 'void');
 }
+
+/**
+ * Task 3b — an expression-bodied `$onMount(() => expr)` returns `expr`, so it
+ * means exactly `$onMount(() => { return expr })`. Returns the block-bodied
+ * equivalent of a concise, non-async callback (params are reused by reference)
+ * and any other callback unchanged, so every lowering of a trailing
+ * `return <arg>` covers the concise form too. Async callbacks are left alone:
+ * their value is a Promise, never a cleanup.
+ *
+ * @experimental — shape may change before v1.0
+ */
+export function blockBodiedLifecycleCallback<
+  T extends t.ArrowFunctionExpression | t.FunctionExpression,
+>(callback: T): T | t.ArrowFunctionExpression {
+  if (callback.async || t.isBlockStatement(callback.body)) return callback;
+  return t.arrowFunctionExpression(
+    callback.params,
+    t.blockStatement([t.returnStatement(callback.body)]),
+    false,
+  );
+}
