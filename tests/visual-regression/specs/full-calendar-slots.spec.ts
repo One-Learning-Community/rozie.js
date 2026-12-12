@@ -320,6 +320,34 @@ async function expectLiveMatchesDom(
     .toMatch(/^live=(\d+) dom=\1$/);
 }
 
+// The slots each checkpoint's view surfaces. live === dom alone cannot see a
+// fill disposed while its cell is still on screen when the probe's DOM goes with
+// it (both drop to 0), so every surfaced slot must also have dom > 0 and live > 0.
+const MONTH_WITH_EVENTS = ['event', 'dayCell', 'dayHeader', 'weekNumber', 'moreLink'] as const;
+const MONTH_NO_EVENTS = ['dayCell', 'dayHeader', 'weekNumber'] as const;
+const WEEK_NO_EVENTS = ['dayCell', 'dayHeader', 'slotLabel', 'allDayContent', 'slotLaneContent'] as const;
+
+/** Polls until every slot in `names` has a live fill in the DOM. */
+async function expectSurfacedSlotsLive(
+  page: import('@playwright/test').Page,
+  names: readonly string[],
+  checkpoint: string,
+): Promise<void> {
+  await softExpect
+    .poll(
+      async () => {
+        const empty: string[] = [];
+        for (const name of names) {
+          const r = await liveMatchesDom(page, name);
+          if (r.dom === 0 || r.live === 0) empty.push(`${name}: live=${r.live} dom=${r.dom}`);
+        }
+        return empty;
+      },
+      { ...POLL, message: `${checkpoint}: every surfaced slot has a live fill (dom > 0)` },
+    )
+    .toEqual([]);
+}
+
 for (const target of TARGETS) {
   const built = existsSync(
     resolve(__dirname, `../dist/${target}/host/entry.${target}.html`),
@@ -345,6 +373,7 @@ for (const target of TARGETS) {
       })
       .toBeGreaterThan(0);
     await expectLiveMatchesDom(page, 'event', 'mount');
+    await expectSurfacedSlotsLive(page, MONTH_WITH_EVENTS, 'mount');
 
     // after 3x next (June -> September: the seeded events leave the view)
     for (let i = 0; i < 3; i++) {
@@ -352,6 +381,7 @@ for (const target of TARGETS) {
     }
     await expectLiveMatchesDom(page, 'event', 'next x3');
     await expectLiveMatchesDom(page, 'dayCell', 'next x3');
+    await expectSurfacedSlotsLive(page, MONTH_NO_EVENTS, 'next x3');
     // A consumer's own options.eventWillUnmount still runs alongside the
     // wrapper's dispose hook, and runs FIRST: every call still finds the event
     // fill's probe inside the cell (the wrapper disposes after it returns).
@@ -377,6 +407,7 @@ for (const target of TARGETS) {
     });
     await expectLiveMatchesDom(page, 'event', 'view-week');
     await expectLiveMatchesDom(page, 'dayCell', 'view-week');
+    await expectSurfacedSlotsLive(page, WEEK_NO_EVENTS, 'view-week');
 
     // Back to the seeded month so the event cells are live again: bump-events
     // must then re-render event content on cells that stay on screen.
@@ -397,6 +428,7 @@ for (const target of TARGETS) {
       })
       .toBeGreaterThan(0);
     await expectLiveMatchesDom(page, 'event', 'back to June');
+    await expectSurfacedSlotsLive(page, MONTH_WITH_EVENTS, 'back to June');
 
     // after bump-events (new event objects, new titles)
     await mount.getByTestId('bump-events').click();
@@ -404,6 +436,7 @@ for (const target of TARGETS) {
       timeout: 10_000,
     });
     await expectLiveMatchesDom(page, 'event', 'bump-events');
+    await expectSurfacedSlotsLive(page, MONTH_WITH_EVENTS, 'bump-events');
 
     // after teardown
     await mount.getByTestId('teardown').click();
