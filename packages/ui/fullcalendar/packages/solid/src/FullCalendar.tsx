@@ -643,13 +643,17 @@ export default function FullCalendar(_props: FullCalendarProps): JSX.Element {
     });
     eventsSource = instance.addEventSource(local.events.map(normalizeEvent));
     instance.render();
+    // destroy() first: it fires the cells' *WillUnmount hooks, and a consumer's
+    // own `options.<hook>WillUnmount` must still see intact slot content. Then
+    // dispose whatever is left (disposePortal reports a throwing fill, so this
+    // cannot throw).
   })() as unknown;
     if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     try {
-      disposeAllPortals();
-    } finally {
       instance?.destroy();
+    } finally {
+      disposeAllPortals();
       instance = null;
       eventsSource = null;
     }

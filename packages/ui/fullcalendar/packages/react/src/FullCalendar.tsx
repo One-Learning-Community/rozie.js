@@ -972,12 +972,16 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     });
     eventsSource.current = instance.current.addEventSource(_eventsRef.current.map(normalizeEvent));
     instance.current.render();
+    // destroy() first: it fires the cells' *WillUnmount hooks, and a consumer's
+    // own `options.<hook>WillUnmount` must still see intact slot content. Then
+    // dispose whatever is left (disposePortal reports a throwing fill, so this
+    // cannot throw).
     return () => {
       _roziePortalStore.clear();
       try {
-        _disposeAllPortalsRef.current();
-      } finally {
         instance.current?.destroy();
+      } finally {
+        _disposeAllPortalsRef.current();
         instance.current = null;
         eventsSource.current = null;
       }

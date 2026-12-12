@@ -786,11 +786,15 @@ export class FullCalendar {
       });
       this.eventsSource = this.instance.addEventSource(this.events().map(this.normalizeEvent));
       this.instance.render();
+      // destroy() first: it fires the cells' *WillUnmount hooks, and a consumer's
+      // own `options.<hook>WillUnmount` must still see intact slot content. Then
+      // dispose whatever is left (disposePortal reports a throwing fill, so this
+      // cannot throw).
       this.__rozieDestroyRef.onDestroy(() => {
         try {
-          this.disposeAllPortals();
-        } finally {
           this.instance?.destroy();
+        } finally {
+          this.disposeAllPortals();
           this.instance = null;
           this.eventsSource = null;
         }

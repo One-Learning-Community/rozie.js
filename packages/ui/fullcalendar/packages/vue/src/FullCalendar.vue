@@ -849,11 +849,15 @@ onMounted(() => {
   });
   eventsSource = instance.addEventSource(props.events.map(normalizeEvent));
   instance.render();
+  // destroy() first: it fires the cells' *WillUnmount hooks, and a consumer's
+  // own `options.<hook>WillUnmount` must still see intact slot content. Then
+  // dispose whatever is left (disposePortal reports a throwing fill, so this
+  // cannot throw).
   _cleanup_0 = () => {
     try {
-      disposeAllPortals();
-    } finally {
       instance?.destroy();
+    } finally {
+      disposeAllPortals();
       instance = null;
       eventsSource = null;
     }

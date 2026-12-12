@@ -381,6 +381,10 @@ for (const target of TARGETS) {
     }
     await expectLiveMatchesDom(page, 'event', 'next x3');
     await expectLiveMatchesDom(page, 'dayCell', 'next x3');
+    // weekNumber and moreLink fills sit inside day cells, so the detached-node
+    // sweep never reaches them: their own *WillUnmount hooks must dispose them.
+    await expectLiveMatchesDom(page, 'weekNumber', 'next x3');
+    await expectLiveMatchesDom(page, 'moreLink', 'next x3');
     await expectSurfacedSlotsLive(page, MONTH_NO_EVENTS, 'next x3');
     // A consumer's own options.eventWillUnmount still runs alongside the
     // wrapper's dispose hook, and runs FIRST: every call still finds the event
@@ -439,8 +443,34 @@ for (const target of TARGETS) {
     await expectSurfacedSlotsLive(page, MONTH_WITH_EVENTS, 'bump-events');
 
     // after teardown
+    const consumerCounts = () =>
+      page.evaluate(() => {
+        const g = globalThis as unknown as {
+          __fcConsumerUnmounts?: number;
+          __fcConsumerUnmountsWithFill?: number;
+        };
+        return { calls: g.__fcConsumerUnmounts ?? 0, withFill: g.__fcConsumerUnmountsWithFill ?? 0 };
+      });
+    const beforeTeardown = await consumerCounts();
     await mount.getByTestId('teardown').click();
     await expect(mount.getByTestId('torn-down')).toBeVisible({ timeout: 10_000 });
+    // The consumer's eventWillUnmount fired by instance.destroy() still sees
+    // each event fill: the wrapper disposes the fills after destroy(). Checked
+    // where the wrapper's order decides it (angular, solid). On vue, svelte,
+    // lit and react the compiled component tears down its own portal fills
+    // before the author's $onMount cleanup runs (vue/svelte/lit bulk portal
+    // teardown is registered ahead of it; react unmounts createPortal children
+    // in the commit, before passive-effect cleanups), so the cells are already
+    // empty when destroy() runs. That is emitter-owned ordering.
+    if (target === 'angular' || target === 'solid') await softExpect
+      .poll(
+        async () => {
+          const now = await consumerCounts();
+          return `calls=${now.calls - beforeTeardown.calls} withFill=${now.withFill - beforeTeardown.withFill}`;
+        },
+        { ...POLL, message: 'teardown: options.eventWillUnmount ran, before the dispose' },
+      )
+      .toMatch(/^calls=([1-9]\d*) withFill=\1$/);
     await softExpect
       .poll(
         async () => {
@@ -468,7 +498,7 @@ for (const target of TARGETS) {
 // React's own commit and, with no error boundary, unmounts the consumer's root;
 // no wrapper code runs in that path.
 //
-// Teardown (disposeAllPortals() then instance.destroy()) is checked on vue,
+// Teardown (instance.destroy() then disposeAllPortals()) is checked on vue,
 // svelte, lit and solid. On vue, svelte and lit it is a regression guard: those
 // frameworks report the fill's error themselves, so the fill dispose does not
 // throw there. On solid the compiled component's own portal teardown (the
