@@ -207,6 +207,13 @@ export const EXAMPLES = [
   // examples/demos/FullCalendarContractDemo.rozie. Covered by
   // full-calendar-contract.spec.ts; deliberately NOT in matrix.spec.ts EXAMPLES.
   'FullCalendarContract',
+  // FullCalendar 7 CSS delivery — FullCalendarTheme proves the wrapper's bundled
+  // classic CSS styles the calendar, page-level and per-calendar dark mode, and
+  // a `:key` remount onto the monarch theme whose plugin + CSS load lazily on
+  // click. Loader resolves to examples/demos/FullCalendarThemeDemo.rozie.
+  // Covered by full-calendar-theme.spec.ts (computed styles only); deliberately
+  // NOT in matrix.spec.ts EXAMPLES.
+  'FullCalendarTheme',
   // Phase 28 (fullcalendar-parity-expansion) REQ-28-4 — FullCalendarSlots is
   // the date-PINNED 3-slot SCREENSHOT demo. Loader resolves to
   // examples/demos/FullCalendarSlotsDemo.rozie (which imports
@@ -1663,6 +1670,8 @@ export const LIT_TAGS: Record<Example, string> = {
   FullCalendarBehavior: 'rozie-full-calendar-behavior',
   // The lit entry appends '-demo' → 'rozie-full-calendar-contract-demo'.
   FullCalendarContract: 'rozie-full-calendar-contract',
+  // The lit entry appends '-demo' → 'rozie-full-calendar-theme-demo'.
+  FullCalendarTheme: 'rozie-full-calendar-theme',
   // Phase 28 — the lit entry appends '-demo' → tags
   // 'rozie-full-calendar-slots-demo' / 'rozie-full-calendar-all-slots-demo' =
   // kebab of FullCalendarSlotsDemo / FullCalendarAllSlotsDemo.
@@ -2243,6 +2252,8 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   FullCalendarBehavior: {},
   // Self-contained: all state lives in the demo's <data>.
   FullCalendarContract: {},
+  // Self-contained: all state lives in the demo's <data>.
+  FullCalendarTheme: {},
   // Phase 28 — both FullCalendar slot demos are self-contained: all reactive
   // state lives in their <data> (view / events for Slots; view / events /
   // calendarMounted / lastEvent for AllSlots), seeded/bound internally. The

@@ -1,0 +1,113 @@
+<!--
+  FullCalendarThemeDemo.rozie — CSS delivery, dark mode and theme swap for the
+  FullCalendar 7 wrapper. Behavioral-only: no screenshot, covered by
+  full-calendar-theme.spec.ts on all six targets with computed-style checks.
+
+  Dates are pinned (`initialDate` + engine `now` through `:options`), so the
+  cell never depends on the wall clock.
+
+  Exercises:
+    - The wrapper's bundled CSS (skeleton + classic theme + palette) styles the
+      calendar with no stylesheet import here: the toolbar buttons are themed.
+    - Page-level dark mode: `toggle-dark` sets `data-color-scheme="dark"` on
+      `<html>`. The classic palette overrides its `--fc-classic-*` variables
+      under that attribute, and custom properties inherit into Lit's shadow
+      root.
+    - Per-calendar dark mode: the second calendar passes
+      `:options.colorScheme: 'dark'`, which FullCalendar stamps on its root.
+    - Theme swap: `swap-monarch` loads the monarch theme plugin AND its CSS
+      with dynamic `import()` only on click, i.e. after the first calendar has
+      mounted, then remounts the calendar through `:key` with the plugin in
+      `:options.plugins` (`plugins` is mount-only). The wrapper drops its
+      default classic theme for any `theme-*` plugin.
+-->
+
+<rozie name="FullCalendarThemeDemo">
+
+<components>
+{
+  FullCalendar: '../../packages/ui/fullcalendar/src/FullCalendar.rozie',
+}
+</components>
+
+<data>
+{
+  themeKey: 0,
+  themePlugins: [],
+  themeName: 'classic',
+  scheme: 'light',
+}
+</data>
+
+<script>
+const toggleDark = () => {
+  const root = document.documentElement
+  if (root.dataset.colorScheme === 'dark') {
+    delete root.dataset.colorScheme
+    $data.scheme = 'light'
+  } else {
+    root.dataset.colorScheme = 'dark'
+    $data.scheme = 'dark'
+  }
+}
+
+// Loads the monarch plugin and its CSS only now, after the calendar mounted,
+// then remounts the calendar with the new plugin list.
+const swapMonarch = async () => {
+  $data.themeName = 'loading'
+  const loaded = await Promise.all([
+    import('fullcalendar/themes/monarch'),
+    import('fullcalendar/themes/monarch/theme.css'),
+    import('fullcalendar/themes/monarch/palettes/purple.css'),
+  ])
+  $data.themePlugins = [loaded[0].default]
+  $data.themeName = 'monarch'
+  $data.themeKey = $data.themeKey + 1
+}
+</script>
+
+<template>
+<div class="fc-theme-demo">
+  <h3>FullCalendar themes and dark mode</h3>
+
+  <div class="controls">
+    <button type="button" data-testid="toggle-dark" @click="toggleDark">toggle dark</button>
+    <button type="button" data-testid="swap-monarch" @click="swapMonarch">swap to monarch</button>
+    <code data-testid="scheme">{{ $data.scheme }}</code>
+    <code data-testid="theme">{{ $data.themeName }}</code>
+  </div>
+
+  <div class="calendar-wrap" data-testid="main-calendar">
+    <FullCalendar
+      :key="$data.themeKey"
+      :options="{ initialDate: '2026-01-15', now: '2026-01-15T09:00:00', plugins: $data.themePlugins }"
+    />
+  </div>
+
+  <div class="calendar-wrap" data-testid="dark-calendar">
+    <FullCalendar
+      :height="360"
+      :options="{ initialDate: '2026-01-15', now: '2026-01-15T09:00:00', colorScheme: 'dark' }"
+    />
+  </div>
+</div>
+</template>
+
+<style>
+.fc-theme-demo {
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 1rem;
+}
+.fc-theme-demo .controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.fc-theme-demo .calendar-wrap {
+  width: 900px;
+  margin-bottom: 1rem;
+}
+</style>
+
+</rozie>
