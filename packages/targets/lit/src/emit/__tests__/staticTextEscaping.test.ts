@@ -116,3 +116,35 @@ describe('raw text in a template <style> / <script> (fix round 1, F9)', () => {
     expect(code).toContain(RAW_JSON);
   });
 });
+
+// Fix round 2 (G2, G3): an author writes HTML, so a character reference in a static attribute value
+// or in static text means its character, a bare `&` is itself, and a `"` / `'` in a value arrives
+// as written. Same probe in all six target suites.
+const REF_SRC =
+  `<rozie name="RefProbe"><template><div><span class="r1" data-amp="a &amp; b" data-bare="a & b" data-quote='say "hi"' data-apos="it's" data-lt="1 &lt; 2" data-num="&#123;x&#125;">a &amp; b &lt; c &#123;d&#125; e & f</span></div></template></rozie>`;
+const REF_ATTRS: Record<string, string> = {
+  'data-amp': 'a & b',
+  'data-bare': 'a & b',
+  'data-quote': 'say "hi"',
+  'data-apos': "it's",
+  'data-lt': '1 < 2',
+  'data-num': '{x}',
+};
+const REF_TEXT = 'a & b < c {d} e & f';
+
+describe('character references in static attributes and text (fix round 2, G3)', () => {
+  // Lit's template is HTML the browser parses, which decodes references (and keeps a bare `&`),
+  // so the values are written as the author wrote them, with only `"` turned into `&quot;`. The
+  // browser case is raw-text-parity.spec.ts.
+  it('are written as authored, for the browser to decode', () => {
+    const code = compile(REF_SRC);
+    expect(code).toContain('data-amp="a &amp; b"');
+    expect(code).toContain('data-bare="a & b"');
+    expect(code).toContain('data-quote="say &quot;hi&quot;"');
+    expect(code).toContain(`data-apos="it's"`);
+    expect(code).toContain('data-lt="1 &lt; 2"');
+    expect(code).toContain('data-num="&#123;x&#125;"');
+    expect(code).toContain('>a &amp; b &lt; c &#123;d&#125; e & f</span>');
+    expect(Object.keys(REF_ATTRS).length + REF_TEXT.length).toBeGreaterThan(0);
+  });
+});

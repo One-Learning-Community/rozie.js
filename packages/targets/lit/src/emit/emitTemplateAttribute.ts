@@ -93,6 +93,16 @@ export function litTemplateText(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 }
 
+/**
+ * A static attribute value (or the static part of an interpolated one) inside the template's
+ * double-quoted attribute: the template-literal escapes, plus `"` written as `&quot;` — a `"`
+ * from a single-quoted source value ended the attribute (fix round 2, G2). Character references
+ * stay as written; the browser's HTML parser decodes them, as it does for a bare `&`.
+ */
+export function litAttrText(text: string): string {
+  return litTemplateText(text).replace(/"/g, '&quot;');
+}
+
 export function bindsNativeProperty(name: string, tagName: string): boolean {
   if ((name === 'value' || name === 'checked') && FORM_INPUT_TAGS.has(tagName)) return true;
   if (name === 'selected') return tagName === 'option';
@@ -109,7 +119,7 @@ export function emitTemplateAttribute(
   state?: EmitTemplateAttributeState,
 ): string {
   if (attr.kind === 'static') {
-    return `${attr.name}="${litTemplateText(attr.value)}"`;
+    return `${attr.name}="${litAttrText(attr.value)}"`;
   }
   // Phase 14 R2 / D-07 / D-02 / Plan 14-05 — the bare-spread `r-bind="<expr>"`
   // form (and the synthesized `$attrs` auto-fallthrough spread). Lit has no
@@ -182,7 +192,7 @@ export function emitTemplateAttribute(
   }
   if (attr.kind === 'interpolated') {
     const parts = attr.segments.map((seg) => {
-      if (seg.kind === 'static') return litTemplateText(seg.text);
+      if (seg.kind === 'static') return litAttrText(seg.text);
       const code = rewriteTemplateExpression(seg.expression, ir);
       // Phase 26 (D-06/SPEC-4) — wrap a non-primitive interpolated segment.
       if (seg.wrapForDisplay) {

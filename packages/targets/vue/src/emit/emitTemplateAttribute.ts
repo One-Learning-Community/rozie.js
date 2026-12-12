@@ -81,12 +81,14 @@ export interface EmitAttrCtx {
 }
 
 /**
- * Minimal HTML attribute-value escape: replace `"` with `&quot;` and `&` with
- * `&amp;`. Sufficient for the v1 surface; @babel/generator handles JS-string
- * escapes for binding values.
+ * Static attribute-value escape: replace `"` with `&quot;`. The value is the author's HTML as
+ * written (the parser keeps character references raw), so a reference is passed through for
+ * Vue's template compiler to decode and a bare `&` stays itself — re-escaping `&` made
+ * `title="a &amp; b"` reach the DOM as `a &amp; b` (fix round 2, G3). @babel/generator handles
+ * JS-string escapes for binding values.
  */
 function escapeAttrValue(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return s.replace(/"/g, '&quot;');
 }
 
 /**
@@ -469,8 +471,14 @@ function renderInterpolatedTemplateLiteralSafe(
   let out = '';
   for (const seg of segments) {
     if (seg.kind === 'static') {
-      // Escape backslash, backtick, and `${` sequences in static text.
-      out += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+      // Escape backslash, backtick, and `${` sequences in static text. The literal sits inside a
+      // double-quoted template attribute, so a `"` is written as `&quot;` (fix round 2, G2/G3):
+      // Vue decodes references in an attribute value before it reads the expression.
+      out += seg.text
+        .replace(/\\/g, '\\\\')
+        .replace(/`/g, '\\`')
+        .replace(/\$\{/g, '\\${')
+        .replace(/"/g, '&quot;');
     } else {
       out += '${' + rewriteTemplateExpression(seg.expression, ir) + '}';
     }

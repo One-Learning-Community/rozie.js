@@ -1,7 +1,9 @@
 // Fix round 1 (F3): the data-table docs recipe on React — the #editor render prop's whole scope
 // SPREAD into EditorText / EditorNumber (`<EditorText {...scope} />`). A `.rozie` demo cannot
-// express this (a slot fill's scope must be destructured; see typed-spread.spec.ts), so this is
-// a hand-written React consumer mounted by entry.react.ts for `?example=TypedTextSpread`.
+// express this (a slot fill that binds the whole scope, `#editor="scope"`, compiles with the
+// binding dropped), so this is a hand-written React consumer mounted by entry.react.ts for
+// `?example=TypedTextSpread`. Its test: "F3 the docs recipe forwards typedText to EditorText and
+// EditorNumber" in specs/data-table-dropins.spec.ts.
 import { createElement as h, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import DataTable from '../../../../packages/ui/data-table/src/DataTable.rozie';

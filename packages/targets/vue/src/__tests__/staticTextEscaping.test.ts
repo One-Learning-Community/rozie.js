@@ -106,3 +106,49 @@ describe('raw text in a template <style> / <script> (fix round 1, F9)', () => {
     expect(code).toContain(`v-text="${attr(RAW_JSON)}"`);
   });
 });
+
+// Fix round 2 (G2, G3): an author writes HTML, so a character reference in a static attribute value
+// or in static text means its character, a bare `&` is itself, and a `"` / `'` in a value arrives
+// as written. Same probe in all six target suites.
+const REF_SRC =
+  `<rozie name="RefProbe"><template><div><span class="r1" data-amp="a &amp; b" data-bare="a & b" data-quote='say "hi"' data-apos="it's" data-lt="1 &lt; 2" data-num="&#123;x&#125;">a &amp; b &lt; c &#123;d&#125; e & f</span></div></template></rozie>`;
+const REF_ATTRS: Record<string, string> = {
+  'data-amp': 'a & b',
+  'data-bare': 'a & b',
+  'data-quote': 'say "hi"',
+  'data-apos': "it's",
+  'data-lt': '1 < 2',
+  'data-num': '{x}',
+};
+const REF_TEXT = 'a & b < c {d} e & f';
+
+describe('character references in static attributes and text (fix round 2, G3)', () => {
+  it('mean their character, read from Vue\'s own compile', () => {
+    const { descriptor } = parseSfc(compile(REF_SRC), { filename: 'Test.vue' });
+    const compiled = compileTemplate({ source: descriptor.template!.content, filename: 'Test.vue', id: 'x' });
+    expect(compiled.errors).toEqual([]);
+    let span: any = null;
+    const visit = (n: any): void => {
+      if (!n || typeof n !== 'object' || span) return;
+      if (n.type === 1 && n.tag === 'span') { span = n; return; }
+      for (const c of n.children ?? []) visit(c);
+    };
+    visit(compiled.ast);
+    const attrs: Record<string, string> = {};
+    for (const p of span.props) if (p.type === 6 && p.name.startsWith('data-') && !p.name.startsWith('data-rozie')) attrs[p.name] = p.value?.content;
+    expect(attrs).toEqual(REF_ATTRS);
+    expect(span.children.map((c: any) => (c.type === 2 ? c.content : '#')).join('')).toBe(REF_TEXT);
+  });
+});
+
+describe('the static parts of an interpolated attribute (fix round 2, G2/G3)', () => {
+  // A `"` in a single-quoted source value ended Vue's double-quoted `:attr="`…`"`; it is written
+  // as `&quot;`, which Vue decodes before it reads the expression, as it does `&amp;`.
+  it('keep a double quote and references without breaking the template', () => {
+    const sfc = compile(`<rozie name="MixProbe"><data>{ hi: 'hi' }</data><template><div><span data-mix-q='say "{{ $data.hi }}"' data-mix="a &amp; {{ $data.hi }}">s</span></div></template></rozie>`);
+    const { descriptor } = parseSfc(sfc, { filename: 'Test.vue' });
+    const compiled = compileTemplate({ source: descriptor.template!.content, filename: 'Test.vue', id: 'x' });
+    expect(compiled.errors).toEqual([]);
+    expect(descriptor.template!.content).toContain('`say &quot;${hi}&quot;`');
+  });
+});

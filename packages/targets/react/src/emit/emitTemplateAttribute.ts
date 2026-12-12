@@ -45,6 +45,7 @@ import type {
 } from '../rewrite/collectReactImports.js';
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
 import { resolveTwoWayTarget } from './resolveTwoWayTarget.js';
+import { decodeCharacterReferences } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 
 // CJS interop normalization.
 type GenerateFn = typeof import('@babel/generator').default;
@@ -1404,7 +1405,7 @@ function emitNonClassAttribute(
   let lit = '';
   for (const seg of attr.segments) {
     if (seg.kind === 'static') {
-      lit += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent
+      lit += decodeCharacterReferences(seg.text).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '\\n'); // B11: line break as an escape, out of reach of the re-indent. G3: references decoded — nothing decodes a JS string
     } else {
       // Phase 26 (D-06/SPEC-4) — per-segment wrap. A non-primitive interpolated
       // into an attribute string renders portable JSON instead of `[object

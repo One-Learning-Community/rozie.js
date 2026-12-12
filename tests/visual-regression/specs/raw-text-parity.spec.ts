@@ -43,4 +43,21 @@ for (const target of TARGETS) {
     expect(await input.getAttribute('pattern')).toBe('\\d{3}');
     expect(await input.getAttribute('title')).toBe('a `t` ${y} \\z {w} @if');
   });
+
+  runner(`raw-text-parity [${target}]: character references in static attributes and text mean their character (G2, G3)`, async ({ page }) => {
+    await page.goto(`/?example=RawTextParity&target=${target}`);
+    const span = page.getByTestId('rozie-mount').locator('span.rt-ent');
+    await expect(span).toHaveCount(1);
+    expect(await span.getAttribute('data-amp')).toBe('a & b');
+    expect(await span.getAttribute('data-bare')).toBe('a & b');
+    expect(await span.getAttribute('data-quote')).toBe('say "hi"');
+    expect(await span.getAttribute('data-apos')).toBe("it's");
+    expect(await span.getAttribute('data-lt')).toBe('1 < 2');
+    expect(await span.getAttribute('data-num')).toBe('{x}');
+    expect(await span.getAttribute('data-q-ref')).toBe('"q"');
+    // The static parts of an attribute with a `{{ }}` interpolation follow the same rule.
+    expect(await span.getAttribute('data-mix')).toBe('a & b c <d');
+    expect(await span.getAttribute('data-mix-q')).toBe('say "hi"');
+    expect(await span.evaluate((el) => el.textContent)).toBe('a & b < c {d} e & f "g"');
+  });
 }

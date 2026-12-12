@@ -118,4 +118,18 @@ describe('Lit static attribute values', () => {
     expect(code).toContain('data-k="v\\\\w ');
     expect(code).toContain(' \\${z}"');
   });
+
+  // Fix round 2 (G2): a `"` in a value (written in single quotes) is written as `&quot;` in the
+  // double-quoted attribute — it ended the attribute. A character reference stays as written
+  // (the browser's HTML parser decodes it), and a bare `&` stays itself.
+  it('writes a double quote in a static value as &quot;, references kept as written', () => {
+    const code = compileLit(`<rozie name="QuoteProbe"><data>{ x: 1 }</data><template><div>
+  <span class="q1 'k'" data-quote='say "hi"' data-amp="a &amp; b" data-bare="a & b" data-mix='a "b" {{ $data.x }}'>s</span>
+</div></template></rozie>`);
+    expect(code).toContain('data-quote="say &quot;hi&quot;"');
+    expect(code).toContain('data-amp="a &amp; b"');
+    expect(code).toContain('data-bare="a & b"');
+    expect(code).toContain('data-mix="a &quot;b&quot; ');
+    expect(code).not.toMatch(/data-quote="say "/);
+  });
 });

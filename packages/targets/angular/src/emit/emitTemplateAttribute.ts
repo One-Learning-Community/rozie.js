@@ -167,8 +167,10 @@ function kebabToCamel(name: string): string {
 /** Minimal HTML attribute-value escape (single-quoted Angular attribute syntax). */
 // A line break in a static attribute value is written as `&#10;`: kept as a real line break, the
 // template's re-indent added spaces after it, inside the value.
+// The value is the author's HTML as written (character references kept raw), so `&` is not
+// re-escaped: Angular decodes a reference, and a bare `&` stays itself (fix round 2, G3).
 function escapeAttrValue(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\r?\n/g, '&#10;');
+  return s.replace(/"/g, '&quot;').replace(/\r?\n/g, '&#10;');
 }
 
 /**
@@ -289,7 +291,7 @@ function renderInterpolatedTemplateLiteral(
   let out = '';
   for (const seg of segments) {
     if (seg.kind === 'static') {
-      out += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '&#10;'); // B11: line break as an escape, out of reach of the re-indent
+      out += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${').replace(/\r?\n/g, '&#10;').replace(/"/g, '&quot;'); // B11: line break as an escape, out of reach of the re-indent. G2/G3: `"` as `&quot;` — the literal sits in a double-quoted attribute; Angular decodes references before it reads the expression
     } else {
       const code = rewriteTemplateExpression(seg.expression, ctx.ir, {
         collisionRenames: ctx.collisionRenames,

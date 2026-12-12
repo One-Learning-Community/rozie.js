@@ -28,6 +28,7 @@ import type { AttributeBinding, IRComponent, ListenerSpreadIR } from '@rozie/cor
 import { svelteCallbackPropName } from '../rewrite/rewriteScript.js';
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
 import type { SVELTE_RUNTIME_IMPORTS } from '../../../../core/src/codegen/targetModuleImports.js';
+import { decodeCharacterReferences } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 /** `@rozie/runtime-svelte` names the template walk may import (catalog: core targetModuleImports.ts). */
 type SvelteRuntimeImport = (typeof SVELTE_RUNTIME_IMPORTS)[number];
 
@@ -260,8 +261,9 @@ function resolveDeclaredProp(
  * tag, so braces are written as character references too (fix round 1, F10); Svelte decodes them.
  */
 function escapeAttrValue(s: string): string {
+  // `&` is not re-escaped: the value is the author's HTML as written (character references kept
+  // raw), which Svelte decodes, and a bare `&` stays itself (fix round 2, G3).
   return s
-    .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
     .replace(/\{/g, '&#123;')
     .replace(/\}/g, '&#125;');
@@ -585,8 +587,9 @@ function renderInterpolatedTemplateLiteral(
   let out = '';
   for (const seg of segments) {
     if (seg.kind === 'static') {
-      // Escape backslash, backtick, and `${` sequences in static text.
-      out += seg.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+      // Escape backslash, backtick, and `${` sequences in static text. Character references are
+      // decoded first: the literal is a JS string, which nothing decodes (fix round 2, G3).
+      out += decodeCharacterReferences(seg.text).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
     } else {
       // Phase 26 (D-06/SPEC-4) — wrap a non-primitive interpolated segment.
       const segCode = rewriteTemplateExpression(seg.expression, ir);

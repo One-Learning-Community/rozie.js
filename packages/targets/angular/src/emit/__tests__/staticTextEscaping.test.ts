@@ -122,3 +122,49 @@ describe('raw text in a template <style> / <script> (fix round 1, F9)', () => {
     expect(template).toContain('&#123; p &#125;');
   });
 });
+
+// Fix round 2 (G2, G3): an author writes HTML, so a character reference in a static attribute value
+// or in static text means its character, a bare `&` is itself, and a `"` / `'` in a value arrives
+// as written. Same probe in all six target suites.
+const REF_SRC =
+  `<rozie name="RefProbe"><template><div><span class="r1" data-amp="a &amp; b" data-bare="a & b" data-quote='say "hi"' data-apos="it's" data-lt="1 &lt; 2" data-num="&#123;x&#125;">a &amp; b &lt; c &#123;d&#125; e & f</span></div></template></rozie>`;
+const REF_ATTRS: Record<string, string> = {
+  'data-amp': 'a & b',
+  'data-bare': 'a & b',
+  'data-quote': 'say "hi"',
+  'data-apos': "it's",
+  'data-lt': '1 < 2',
+  'data-num': '{x}',
+};
+const REF_TEXT = 'a & b < c {d} e & f';
+
+describe('character references in static attributes and text (fix round 2, G3)', () => {
+  it('mean their character, read from Angular\'s own parse', () => {
+    const parsed = parseTemplate(emitTemplate(REF_SRC), 'Test.html', { preserveWhitespaces: false });
+    expect((parsed.errors ?? []).map((e: any) => e.msg)).toEqual([]);
+    let span: any = null;
+    const walk = (nodes: any[]): void => {
+      for (const n of nodes ?? []) {
+        if (!n || span) continue;
+        if (n.name === 'span') { span = n; return; }
+        walk(n.children);
+      }
+    };
+    walk(parsed.nodes);
+    const attrs: Record<string, string> = {};
+    for (const a of span.attributes) if (a.name.startsWith('data-') && !a.name.startsWith('data-rozie')) attrs[a.name] = a.value;
+    expect(attrs).toEqual(REF_ATTRS);
+    expect(span.children.map((c: any) => (c.constructor.name === 'Text' ? c.value : '#')).join('')).toBe(REF_TEXT);
+  });
+});
+
+describe('the static parts of an interpolated attribute (fix round 2, G2/G3)', () => {
+  // A `"` from a single-quoted source value ended the double-quoted `[attr.x]="…"`; it is
+  // written as `&quot;`, which Angular decodes before it reads the expression (as `&amp;`).
+  it('keep a double quote without breaking the template', () => {
+    const template = emitTemplate(`<rozie name="MixProbe"><data>{ hi: 'hi' }</data><template><div><span data-mix="a &amp; {{ $data.hi }} &lt;d" data-mix-q='say "{{ $data.hi }}"'>s</span></div></template></rozie>`);
+    const parsed = parseTemplate(template, 'Test.html', { preserveWhitespaces: false });
+    expect((parsed.errors ?? []).map((e: any) => e.msg)).toEqual([]);
+    expect(template).toContain('say &quot;');
+  });
+});

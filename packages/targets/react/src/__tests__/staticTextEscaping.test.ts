@@ -131,3 +131,54 @@ describe('static attribute values (fix round 1, F10)', () => {
     expect(values['title']).toBe('say "hi" \\z ` ${y} {w}');
   });
 });
+
+// Fix round 2 (G2, G3): an author writes HTML, so a character reference in a static attribute value
+// or in static text means its character, a bare `&` is itself, and a `"` / `'` in a value arrives
+// as written. Same probe in all six target suites.
+const REF_SRC =
+  `<rozie name="RefProbe"><template><div><span class="r1" data-amp="a &amp; b" data-bare="a & b" data-quote='say "hi"' data-apos="it's" data-lt="1 &lt; 2" data-num="&#123;x&#125;">a &amp; b &lt; c &#123;d&#125; e & f</span></div></template></rozie>`;
+const REF_ATTRS: Record<string, string> = {
+  'data-amp': 'a & b',
+  'data-bare': 'a & b',
+  'data-quote': 'say "hi"',
+  'data-apos': "it's",
+  'data-lt': '1 < 2',
+  'data-num': '{x}',
+};
+const REF_TEXT = 'a & b < c {d} e & f';
+
+describe('character references in static attributes and text (fix round 2, G3)', () => {
+  it('mean their character, read from the JSX parse', () => {
+    const ast = babelParse(compile(REF_SRC), { sourceType: 'module', plugins: ['jsx', 'typescript'] });
+    let span: any = null;
+    const visit = (n: any): void => {
+      if (!n || typeof n !== 'object' || span) return;
+      if (Array.isArray(n)) return n.forEach(visit);
+      if (n.type === 'JSXElement' && n.openingElement.name.name === 'span') { span = n; return; }
+      for (const k of Object.keys(n)) if (k !== 'loc') visit(n[k]);
+    };
+    visit(ast.program);
+    const attrs: Record<string, string> = {};
+    for (const a of span.openingElement.attributes) {
+      const name = a.name?.name as string | undefined;
+      if (name && name.startsWith('data-') && !name.startsWith('data-rozie')) {
+        attrs[name] = a.value?.type === 'StringLiteral' ? a.value.value : 'NOT A STRING';
+      }
+    }
+    expect(attrs).toEqual(REF_ATTRS);
+    const text = span.children
+      .map((c: any) => (c.type === 'JSXText' ? c.value : c.type === 'JSXExpressionContainer' && c.expression.type === 'StringLiteral' ? c.expression.value : '#'))
+      .join('');
+    expect(text).toBe(REF_TEXT);
+  });
+});
+
+describe('the static parts of an interpolated attribute (fix round 2, G3)', () => {
+  // They become a JS template literal, which nothing decodes, so a character reference is
+  // decoded at emit (a bare `&` stays itself), as the HTML-parsed targets do.
+  it('mean their character', () => {
+    const code = compile(`<rozie name="MixProbe"><data>{ hi: 'hi' }</data><template><div><span data-mix="a &amp; {{ $data.hi }} &lt;d" data-mix-q='say "{{ $data.hi }}"'>s</span></div></template></rozie>`);
+    expect(code).toMatch(/data-mix=\{`a & \$\{[^}]*\} <d`\}/);
+    expect(code).toMatch(/data-mix-q=\{`say "\$\{[^}]*\}"`\}/);
+  });
+});
