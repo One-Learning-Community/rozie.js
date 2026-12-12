@@ -184,31 +184,15 @@ describe('FullCalendar.rozie runs on FullCalendar 7 (single `fullcalendar` packa
     expect(code).not.toContain('@fullcalendar/');
   });
 
-  const CSS = [
-    'fullcalendar/skeleton.css',
-    'fullcalendar/themes/classic/theme.css',
-    'fullcalendar/themes/classic/palette.css',
-  ];
-  const cssImport = (css: string) =>
-    new RegExp(`^import ['"]${css.replace(/[./]/g, '\\$&')}['"];?$`, 'm');
-
-  it.each(TARGETS.filter((t) => t !== 'angular'))(
-    'compile(%s) keeps the three v7 CSS side-effect imports',
-    (target) => {
-      const code = compileFor(target);
-      for (const css of CSS) expect(code).toMatch(cssImport(css));
-    },
-  );
-
-  // The Angular CLI application builder never links CSS imported from
-  // TypeScript, so the Angular emitter ships the three sheets as unscoped
-  // (`::ng-deep`) component styles and drops the imports.
-  it('compile(angular) carries the three v7 sheets as component styles, not imports', () => {
-    const code = compileFor('angular');
-    for (const css of CSS) expect(code).not.toMatch(cssImport(css));
-    expect(code).toMatch(/::ng-deep \.fc-[A-Za-z0-9]+ \{/); // skeleton
-    expect(code).toMatch(/::ng-deep \.fc-classic-[A-Za-z0-9]+/); // classic theme
-    expect(code).toMatch(/--fc-classic-button:/); // classic palette
+  it.each(TARGETS)('compile(%s) keeps the three v7 CSS side-effect imports', (target) => {
+    const code = compileFor(target);
+    for (const css of [
+      'fullcalendar/skeleton.css',
+      'fullcalendar/themes/classic/theme.css',
+      'fullcalendar/themes/classic/palette.css',
+    ]) {
+      expect(code).toMatch(new RegExp(`^import ['"]${css.replace(/[./]/g, '\\$&')}['"];?$`, 'm'));
+    }
   });
 
   it.each(TARGETS)('compile(%s) registers the classic theme plugin by default', (target) => {
