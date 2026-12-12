@@ -1546,6 +1546,12 @@ export interface TemplateStaticTextIR {
    */
   preLeadingNewline?: true;
   /**
+   * Text inside a `<style>` / `<script>` written in the template: HTML raw text, kept verbatim.
+   * Emitters print it as written (a JS string literal on JSX targets), with none of their
+   * static-text escaping. Optional and additive.
+   */
+  rawText?: true;
+  /**
    * A whitespace-only node that renders NOTHING (Vue's condense rules, decided once in core: the
    * first/last child of an element or of the template root, or a line break between two
    * elements). Its text is the authored whitespace, kept as the emitted output's line layout. An

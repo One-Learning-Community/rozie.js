@@ -574,8 +574,10 @@ function colonPropToSolidName(
 
 // A line break in a static attribute value is written as `&#10;` (JSX decodes it): kept as a
 // real line break, the output's re-indent added spaces after it, inside the value.
+// A JSX attribute string has no backslash escapes (fix round 1, F10): `\` is literal, so it is
+// written as is, and a `"` is written as `&quot;` (JSX decodes character references).
 function escapeJsxAttrLiteral(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '&#10;');
+  return s.replace(/"/g, '&quot;').replace(/\r?\n/g, '&#10;');
 }
 
 function capitalize(name: string): string {

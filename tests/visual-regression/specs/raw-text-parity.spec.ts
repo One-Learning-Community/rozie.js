@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// tests/visual-regression/package.json sets "type": "module".
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * data-table 0.11.0 fix round 1 (F9): a `<style>` and a `<script>` written inside a template keep
+ * their text verbatim (examples/demos/RawTextParityDemo.rozie). Their content is raw text — the
+ * static-text escaping of `{ } < @` that ordinary text needs must not reach it. Behavioural only.
+ */
+const TARGETS = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'] as const;
+
+for (const target of TARGETS) {
+  const built = existsSync(resolve(__dirname, `../dist/${target}/host/entry.${target}.html`));
+  const runner = built ? test : test.fixme;
+
+  runner(`raw-text-parity [${target}]: a template <style> and <script> keep their text`, async ({ page }) => {
+    await page.goto(`/?example=RawTextParity&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const probe = mount.locator('p.rt-probe');
+    await expect(probe).toBeVisible();
+    await expect.poll(() => probe.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(1, 2, 3)');
+    expect(await probe.locator('b').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(4, 5, 6)');
+    expect(await probe.locator('i').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(7, 8, 9)');
+    expect(await probe.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('"{x} `$` @y"');
+    // Angular's template compiler removes every `<script>` element from a template (a framework
+    // security rule, not an emitter choice), so there is no script element to read there.
+    if (target === 'angular') {
+      await expect(mount.locator('script.rt-json')).toHaveCount(0);
+    } else {
+      const json = await mount.locator('script.rt-json').evaluate((el) => el.textContent);
+      expect(JSON.parse(json || 'null')).toEqual({ k: [1, 2], s: 'a<b & c > d', t: '@if {y}' });
+    }
+  });
+
+  runner(`raw-text-parity [${target}]: static attribute values arrive as written (F10)`, async ({ page }) => {
+    await page.goto(`/?example=RawTextParity&target=${target}`);
+    const input = page.getByTestId('rozie-mount').locator('input.rt-attr');
+    await expect(input).toHaveCount(1);
+    expect(await input.getAttribute('pattern')).toBe('\\d{3}');
+    expect(await input.getAttribute('title')).toBe('a `t` ${y} \\z {w} @if');
+  });
+}

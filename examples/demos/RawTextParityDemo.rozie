@@ -1,0 +1,17 @@
+<!--
+  RawTextParityDemo.rozie — <style> and <script> written inside a template keep their text
+  verbatim on every target (data-table 0.11.0 fix round 1, F9). Their content is raw text in
+  HTML: no tags, no entities, no template expressions, so the static-text escaping that makes
+  `{`, `}`, `<` and `@` literal in ordinary text must not apply there. The input's static
+  attribute values (F10) must likewise arrive as written.
+-->
+<rozie name="RawTextParityDemo">
+<template>
+<div class="rt-root">
+  <style>.rt-probe { color: rgb(1, 2, 3) } .rt-probe > b { color: rgb(4, 5, 6) } @media (min-width: 1px) { .rt-probe i { color: rgb(7, 8, 9) } } .rt-probe::after { content: '{x} `$` @y' }</style>
+  <script type="application/json" class="rt-json">{ "k": [1, 2], "s": "a<b & c > d", "t": "@if {y}" }</script>
+  <p class="rt-probe">p<b>b</b><i>i</i></p>
+  <input class="rt-attr" pattern="\d{3}" title="a `t` ${y} \z {w} @if" />
+</div>
+</template>
+</rozie>

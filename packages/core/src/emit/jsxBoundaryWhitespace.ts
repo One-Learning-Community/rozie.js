@@ -97,10 +97,13 @@ export interface JsxTextOptions {
 }
 
 export function jsxStaticText(
-  node: { text: string; preserveWhitespace?: true; preLeadingNewline?: true; formatting?: true },
+  node: { text: string; preserveWhitespace?: true; preLeadingNewline?: true; formatting?: true; rawText?: true },
   opts: JsxTextOptions = {},
 ): string {
   if (verbatimJsx.has(node)) return node.text;
+  // F9: `<style>` / `<script>` content is raw text — a string literal, as written (character
+  // references are NOT decoded: raw text has none).
+  if (node.rawText) return `{${JSON.stringify(node.text)}}`;
   if (node.preserveWhitespace) return jsxPreservedText(node, opts);
   if (node.formatting) return jsxFormattingText(node.text);
   return jsxText(node.text);

@@ -66,7 +66,7 @@ import {
   stripKeynavSyntheticEvents,
 } from './emitKeynav.js';
 import { eventTypeFor } from './emitListeners.js';
-import { bindsNativeProperty } from './emitTemplateAttribute.js';
+import { bindsNativeProperty, litTemplateText } from './emitTemplateAttribute.js';
 // Phase 07.2 Plan 03 — consumer-side slot-fill emit for component-tag elements.
 import { type EmitSlotFillerCtx, emitSlotFiller, findTagClose } from './emitSlotFiller.js';
 import { collectMethodNamesFromIR } from './methodNames.js';
@@ -482,7 +482,7 @@ function emitStaticText(node: TemplateStaticTextIR, _opts: EmitTemplateOpts): st
   // segments alone, so the HTML is kept byte-for-byte. The template itself is a JS template
   // literal, though: a backtick ended it, `${` opened an expression and a backslash started an
   // escape (data-table 0.11.0 wave). Those three are escaped so the literal cooks back to the text.
-  return node.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+  return litTemplateText(node.text);
 }
 
 function attributeIsRModel(attr: AttributeBinding): boolean {
@@ -639,7 +639,7 @@ function emitAttribute(
     // `idbase`. No declared match → verbatim (a passthrough host attribute).
     const declared = resolveStaticComponentProp(attr.name, tagKind, producerProps);
     const name = declared === null ? attr.name : toKebabCase(declared);
-    return `${name}="${attr.value}"`;
+    return `${name}="${litTemplateText(attr.value)}"`;
   }
 
   // Phase 14 R2 / D-07 / D-02 / Plan 14-05 — the bare-spread `r-bind="<expr>"`
@@ -826,7 +826,7 @@ function emitAttribute(
     // Mix of static + binding segments → emit as a single attribute value
     // built from string concatenation interpolation.
     const parts = attr.segments.map((seg) => {
-      if (seg.kind === 'static') return seg.text;
+      if (seg.kind === 'static') return litTemplateText(seg.text);
       const code = rewriteTemplateExpression(seg.expression, ir);
       // Phase 26 (D-06/SPEC-4) — wrap a non-primitive interpolated segment.
       if (seg.wrapForDisplay) {
@@ -1443,7 +1443,7 @@ function emitElementOpenTag(
       );
     } else if (bindingClass.kind === 'binding') {
       const expr = rewriteTemplateExpression(bindingClass.expression, ir);
-      const staticPart = staticClassValues.length > 0 ? `${staticClassValues.join(' ')} ` : '';
+      const staticPart = staticClassValues.length > 0 ? `${litTemplateText(staticClassValues.join(' '))} ` : '';
       // 260620-kby — normalize a non-provably-string plain `:class` binding
       // through `rozieClass` so an array/object class value renders a valid
       // space-joined string instead of JSON / `a,b` / `[object Object]` (this
@@ -1480,7 +1480,7 @@ function emitElementOpenTag(
       if (emitted) parts.push(emitted);
     }
   } else if (staticClassValues.length > 0) {
-    parts.push(`class="${staticClassValues.join(' ')}"`);
+    parts.push(`class="${litTemplateText(staticClassValues.join(' '))}"`);
   }
 
   for (const attr of node.attributes) {

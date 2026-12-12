@@ -255,9 +255,16 @@ function resolveDeclaredProp(
   return null;
 }
 
-/** Minimal HTML attribute-value escape. */
+/**
+ * Minimal HTML attribute-value escape. Svelte reads `{` in an attribute value as an expression
+ * tag, so braces are written as character references too (fix round 1, F10); Svelte decodes them.
+ */
 function escapeAttrValue(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/\{/g, '&#123;')
+    .replace(/\}/g, '&#125;');
 }
 
 /**

@@ -90,3 +90,44 @@ describe('React static template text renders literally', () => {
     });
   }
 });
+
+// Fix round 1 (F9): `<style>` / `<script>` written inside a template hold HTML raw text. None of
+// the static-text escaping above may reach it: the CSS / JSON must arrive exactly as written.
+const RAW_CSS = ".a { color: red } a > b { x: '@y' } @media (x) { .c { y: 1 } } .d::after { content: '&amp;' }";
+const RAW_JSON = '{ "s": "a<b & c", "t": "@if {y}" }';
+const RAW_SRC =
+  '<rozie name="RawProbe"><template><div><style>' + RAW_CSS + '</style><script type="application/json">' +
+  RAW_JSON + '</script><p>{ p }</p></div></template></rozie>';
+
+describe('raw text in a template <style> / <script> (fix round 1, F9)', () => {
+  it('is a string literal, as written', () => {
+    const code = compile(RAW_SRC);
+    expect(code).toContain(`{${JSON.stringify(RAW_CSS)}}`);
+    expect(code).toContain(`{${JSON.stringify(RAW_JSON)}}`);
+  });
+});
+
+// Fix round 1 (F10, JSX half): a JSX attribute string has no backslash escapes — `\` and every
+// other character is literal, and only character references are decoded. A static value must
+// therefore reach the DOM exactly as written (a `pattern` regex, a quote in a single-quoted value).
+describe('static attribute values (fix round 1, F10)', () => {
+  it('arrive as written', () => {
+    const code = compile(
+      `<rozie name="AttrProbe"><template><div><input class="a1" pattern="\\d{3}" title='say "hi" \\z \` \${y} {w}' /></div></template></rozie>`,
+    );
+    const ast = babelParse(code, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
+    const values: Record<string, string> = {};
+    const walk = (n: unknown): void => {
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (!n || typeof n !== 'object') return;
+      const o = n as { type?: string; name?: { name?: string }; value?: { type?: string; value?: string } };
+      if (o.type === 'JSXAttribute' && o.value?.type === 'StringLiteral' && o.name?.name) {
+        values[o.name.name] = o.value.value as string;
+      }
+      Object.values(o).forEach(walk);
+    };
+    walk(ast.program);
+    expect(values['pattern']).toBe('\\d{3}');
+    expect(values['title']).toBe('say "hi" \\z ` ${y} {w}');
+  });
+});

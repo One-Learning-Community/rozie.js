@@ -743,6 +743,33 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
     workingAttrs = workingAttrs.filter((a) => a !== rShowAttr);
   }
 
+  // Fix round 1 (F13): `:indeterminate` on an `<input>`. React has no such prop, so the
+  // binding goes through the element's ref (`rozieIndeterminate`, below), which sets the DOM
+  // property after every render. The element's own ref is forwarded through it.
+  let indeterminateExpr: string | null = null;
+  let indeterminateForward: string | null = null;
+  if (node.tagKind === 'html' && node.tagName.toLowerCase() === 'input') {
+    const ind = workingAttrs.find((a) => a.kind === 'binding' && a.name === 'indeterminate');
+    if (ind && ind.kind === 'binding') {
+      indeterminateExpr = rewriteTemplateExpression(ind.expression, ctx.ir);
+      workingAttrs = workingAttrs.filter((a) => a !== ind);
+      if (nativeEvents.length === 0) {
+        const refNames = new Set(ctx.ir.refs.map((r) => r.name));
+        const authorRef = workingAttrs.find(
+          (a) => a.kind === 'static' && a.name === 'ref' && refNames.has(a.value),
+        );
+        const boundRef = workingAttrs.find((a) => a.kind === 'binding' && a.name === 'ref');
+        if (authorRef && authorRef.kind === 'static') {
+          indeterminateForward = authorRef.value;
+          workingAttrs = workingAttrs.filter((a) => a !== authorRef);
+        } else if (boundRef && boundRef.kind === 'binding') {
+          indeterminateForward = rewriteTemplateExpression(boundRef.expression, ctx.ir);
+          workingAttrs = workingAttrs.filter((a) => a !== boundRef);
+        }
+      }
+    }
+  }
+
   // r-model special-case: lower to value+onChange (or checked+onChange)
   const rModelAttr = findAttribute(workingAttrs, 'r-model');
   // Finding §3.3 (data-table-super-crosstarget-findings.md) — when an
@@ -875,6 +902,18 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
       headParts.splice(refAt, 1);
     }
     headParts.push(nativeListenerRefJsx(node, nativeEvents, nativeForwardRef, ctx));
+  }
+  if (indeterminateExpr !== null) {
+    // F13: wrap the element's ref (the native-listener ref when there is one) — one `ref` per
+    // element.
+    let forward = indeterminateForward;
+    const refAt = headParts.findIndex((part) => part.startsWith('ref={') && part.endsWith('}'));
+    if (refAt !== -1) {
+      forward = headParts[refAt]!.slice('ref={'.length, -1);
+      headParts.splice(refAt, 1);
+    }
+    ctx.collectors.runtime.add('rozieIndeterminate');
+    headParts.push(`ref={rozieIndeterminate(${indeterminateExpr}${forward !== null ? `, ${forward}` : ''})}`);
   }
   if (rShowStyleAttr) headParts.push(rShowStyleAttr);
   if (scopeAttrJsx) headParts.push(scopeAttrJsx);

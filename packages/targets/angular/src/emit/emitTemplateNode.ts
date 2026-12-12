@@ -305,6 +305,9 @@ export function markFoldingFormatting(root: unknown): void {
 }
 
 function emitStaticText(node: TemplateStaticTextIR): string {
+  // Fix round 1 (F9): `<style>` / `<script>` content is raw text, which Angular reads verbatim
+  // (no blocks, no ICU, no character references): print it as written.
+  if (node.rawText) return node.text;
   // Gate A (data-table 0.10.x patch). Core already applied Vue's condense rules, so:
   //  - <pre>/<textarea> text is authored whitespace. Its line breaks are written as `&#10;` so
   //    the template's re-indent (it lives in an indented template literal) cannot add spaces

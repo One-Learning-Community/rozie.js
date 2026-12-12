@@ -116,6 +116,8 @@ export const REACT_RUNTIME_IMPORTS = [
   'isAlt',
   'isShift',
   'isMeta',
+  // Fix round 1 (F13) — `<input :indeterminate>`: a ref callback that sets the property.
+  'rozieIndeterminate',
 ] as const;
 
 /** Module + sidecar: slot / children types. */
@@ -307,6 +309,8 @@ export const SVELTE_RUNTIME_IMPORTS = [
   'rozieListeners',
   'rozieOnce',
   'roziePortal',
+  // Fix round 1 (F12) — `<option :selected>`: an action that sets the property.
+  'rozieSelected',
   'rozieStyle',
 ] as const;
 

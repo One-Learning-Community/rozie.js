@@ -87,3 +87,22 @@ describe('Vue static template text renders literally', () => {
     });
   }
 });
+
+// Fix round 1 (F9): `<style>` / `<script>` written inside a template hold HTML raw text. None of
+// the static-text escaping above may reach it: the CSS / JSON must arrive exactly as written.
+const RAW_CSS = ".a { color: red } a > b { x: '@y' } @media (x) { .c { y: 1 } } .d::after { content: '&amp;' }";
+const RAW_JSON = '{ "s": "a<b & c", "t": "@if {y}" }';
+const RAW_SRC =
+  '<rozie name="RawProbe"><template><div><style>' + RAW_CSS + '</style><script type="application/json">' +
+  RAW_JSON + '</script><p>{ p }</p></div></template></rozie>';
+
+describe('raw text in a template <style> / <script> (fix round 1, F9)', () => {
+  it('renders through <component is> with the text as a v-text string literal', () => {
+    const code = compile(RAW_SRC);
+    const attr = (s: string) => JSON.stringify(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    expect(code).toContain(`<component is="style"`);
+    expect(code).toContain(`v-text="${attr(RAW_CSS)}"`);
+    expect(code).toContain(`<component is="script" type="application/json"`);
+    expect(code).toContain(`v-text="${attr(RAW_JSON)}"`);
+  });
+});

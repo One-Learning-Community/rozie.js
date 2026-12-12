@@ -89,3 +89,50 @@ describe('Svelte static template text renders literally', () => {
     });
   }
 });
+
+// Fix round 1 (F9): `<style>` / `<script>` written inside a template hold HTML raw text. None of
+// the static-text escaping above may reach it: the CSS / JSON must arrive exactly as written.
+const RAW_CSS = ".a { color: red } a > b { x: '@y' } @media (x) { .c { y: 1 } } .d::after { content: '&amp;' }";
+const RAW_JSON = '{ "s": "a<b & c", "t": "@if {y}" }';
+const RAW_SRC =
+  '<rozie name="RawProbe"><template><div><style>' + RAW_CSS + '</style><script type="application/json">' +
+  RAW_JSON + '</script><p>{ p }</p></div></template></rozie>';
+
+describe('raw text in a template <style> / <script> (fix round 1, F9)', () => {
+  it('is printed as written, and Svelte still parses the component', () => {
+    const code = compile(RAW_SRC);
+    expect(code).toContain(RAW_CSS);
+    expect(code).toContain(RAW_JSON);
+    expect(code).toContain('&#123; p &#125;');
+    expect(() => svelteParse(code, { modern: true })).not.toThrow();
+  });
+});
+
+// Fix round 1 (F10, Svelte half): Svelte reads `{` in an attribute value as an expression tag, so
+// `pattern="\d{3}"` rendered `\d3` and `title="{w}"` read an undefined `w`. A static value must
+// be plain text to Svelte's parser, and arrive as written.
+describe('static attribute values (fix round 1, F10)', () => {
+  it('arrive as written', () => {
+    const code = compile(
+      `<rozie name="AttrProbe"><template><div><input class="a1" pattern="\\d{3}" title='say "hi" \\z \` \${y} {w} }' /></div></template></rozie>`,
+    );
+    const ast = svelteParse(code, { modern: true }) as any;
+    const values: Record<string, unknown> = {};
+    const visit = (n: any): void => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(visit);
+      if (n.type === 'RegularElement' && n.name === 'input') {
+        for (const a of n.attributes) {
+          if (a.type !== 'Attribute') continue;
+          values[a.name] = Array.isArray(a.value) && a.value.every((v: any) => v.type === 'Text')
+            ? a.value.map((v: any) => v.data).join('')
+            : 'NOT STATIC TEXT';
+        }
+      }
+      for (const k of Object.keys(n)) if (k !== 'parent' && k !== 'metadata') visit(n[k]);
+    };
+    visit(ast.fragment);
+    expect(values['pattern']).toBe('\\d{3}');
+    expect(values['title']).toBe('say "hi" \\z ` ${y} {w} }');
+  });
+});

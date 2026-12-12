@@ -1299,6 +1299,14 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
     return `<${node.tagName}${headOut} />`;
   }
 
+  // F9: `<style>` / `<script>` raw text. dom-expressions inlines a constant string child into
+  // its template HTML with `<` and `&` escaped — which raw text never decodes — so the text
+  // goes through `textContent` (set as a DOM property, verbatim).
+  if (node.children.every((c) => c.type === 'TemplateStaticText' && c.rawText)) {
+    const text = node.children.map((c) => (c as TemplateStaticTextIR).text).join('');
+    return `<${node.tagName}${headOut} textContent={${JSON.stringify(text)}} />`;
+  }
+
   const inner = emitChildren(node.children, ctx);
   return `<${node.tagName}${headOut}>${inner}</${node.tagName}>`;
 }

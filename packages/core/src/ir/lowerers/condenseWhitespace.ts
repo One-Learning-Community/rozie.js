@@ -27,6 +27,9 @@ const WS_ONLY = /^[\t\r\n\f ]*$/;
 const WS_RUN = /[\t\r\n\f ]+/g;
 const LINE_BREAK = /[\r\n]/;
 const PRESERVE_TAGS = new Set(['pre', 'textarea']);
+// HTML raw-text elements: their content is not markup. Text in one is kept verbatim and marked
+// `rawText` (fix round 1, F9), so no emitter escapes it as ordinary text.
+const RAW_TEXT_TAGS = new Set(['style', 'script']);
 
 export function condenseTemplateWhitespace(template: TemplateAST): TemplateAST {
   return { ...template, children: condenseChildren(template.children, false) };
@@ -54,6 +57,13 @@ function condenseChildren(nodes: readonly TemplateNode[], inPre: boolean): Templ
   const out: TemplateNode[] = [];
   for (let i = 0; i < merged.length; i++) {
     const node = merged[i]!;
+    if (node.type === 'TemplateElement' && RAW_TEXT_TAGS.has(node.tagName.toLowerCase())) {
+      const children = mergeAdjacentText(node.children).map((c) =>
+        c.type === 'TemplateText' ? { ...c, rawText: true as const } : c,
+      );
+      out.push({ ...node, children });
+      continue;
+    }
     if (node.type === 'TemplateElement') {
       const preserves = PRESERVE_TAGS.has(node.tagName.toLowerCase());
       const childPre = inPre || preserves;
