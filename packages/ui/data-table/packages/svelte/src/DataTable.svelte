@@ -554,7 +554,7 @@ import { allRowsSelectedIn, someRowsSelectedIn, selectAllAllowed } from './helpe
 import { resolveFollow, sameIdSequence } from './helpers/activeFollow';
 import { escapeTsvField, serializeTsv, parseTsv, tileGridToBox, tileIndex } from './helpers/tsvGrid';
 import { rangeFillTargets, fillPlan, fillDragCorners } from './helpers/rangeFill';
-import { getDeep, replaceRowValue, indexOfRowIn, shallowEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
+import { getDeep, replaceRowValue, indexOfRowIn, structurallyEqualRecord, replaceRowValues } from './helpers/rowValueUtils';
 import { matchOption, selectCommitValue, selectShownValue } from './helpers/selectOption';
 import { parseNumberDraft, numberSourceInvalid } from './helpers/numberDraft';
 import { toIsoDateString } from './helpers/dateValue';
@@ -5954,6 +5954,8 @@ const followOpenEditors = (prevIds: any, nextIds: any) => {
     const ef = resolveFollow(prevIds, er, nextIds, true);
     if (ef.kind === 'move') {
       editingRow = ef.index;
+      // Fix round 1 (F7): a custom editor's type-ahead window follows it to the new row.
+      if (typeAhead && typeAhead.custom && typeAhead.session === editSession) typeAhead.row = ef.index;
       focusEditorWhenReady(ef.index, editingCol, false);
       owns = true;
     } else if (ef.kind !== 'stay') {
@@ -7967,9 +7969,12 @@ const armTypeAhead = (seed: any, custom = false, rowIndex = -1, colIndex = -1) =
   };
   flushTypeAheadWhenReady();
 };
-// The open custom editor's cell (by the indices it was opened at), and whether a focused node sits
-// inside it — walking the composed tree (a slot's assigned nodes, shadow hosts), so a consumer
-// control slotted into Lit's shadow DOM counts. The cell itself does not.
+// The open custom editor's cell, and whether a focused node sits inside it — walking the composed
+// tree (a slot's assigned nodes, shadow hosts), so a consumer control slotted into Lit's shadow DOM
+// counts. The cell itself does not. Fix round 1 (F7): `ta.row` follows the editor when a re-derive
+// moves it with its record (followOpenEditors re-addresses it), so this is always the cell the
+// editor is in now. It is a top-level `let`, fresh on every target ($data.editingRow is stale in
+// this rAF poll's closure on React).
 const typeAheadCellEl = (ta: any) => resolveEditFocusCellEl(ta.row, ta.col);
 const insideEditingCell = (ta: any, node: any) => {
   const cellEl = typeAheadCellEl(ta);
@@ -8049,15 +8054,23 @@ const flushTypeAheadWhenReady = () => {
     if (attempts >= 60 && ta.custom) {
       // Nothing in the custom editor's cell took focus. An Escape still cancels (replayed on the
       // drop-in wrapper, which cancels for it); an Enter/Tab cannot commit an editor the host does
-      // not own, so the editor stays open with its typed text, and keys queued after it are dropped.
+      // not own, so the editor stays open with its typed text. Fix round 1 (F6): the keys queued
+      // after the closing key go to the grid, as they would have with no window.
       typeAhead = null;
       const cellEl = typeAheadCellEl(ta);
       const wrapper = cellEl && cellEl.querySelector ? cellEl.querySelector('[data-custom-editor]') : null;
-      if (wrapper && ta.terminal && ta.terminal.key === 'Escape') replayTerminal(wrapper, {
-        terminal: ta.terminal,
-        after: [],
-        custom: true
-      });
+      if (wrapper && ta.terminal && ta.terminal.key === 'Escape') {
+        replayTerminal(wrapper, {
+          terminal: ta.terminal,
+          after: ta.after,
+          custom: true
+        });
+      } else if (ta.after && ta.after.length) {
+        const ae = deepActiveElement();
+        if (ae && ae.closest && ae.closest('[data-grid-cell]')) {
+          for (let i = 0; i < ta.after.length; i++) keydownOn(deepActiveElement() || ae, ta.after[i]);
+        }
+      }
       return;
     }
     if (attempts >= 60) {
@@ -8444,15 +8457,18 @@ const takeEditSnapshot = (kind: any, rowIndex: any, colId: any) => {
   // that refetches inside its cell-edit-commit handler, before a Tab opens the next editor), the
   // row's record is no longer in `data`, and `data[srcIndex]` is whatever record now sits at that
   // index — taking it would make the refetch look like no change at all.
+  // Fix round 1 (F1): always the row model's own record when it has one — also when that record
+  // is still in `data` but at another index (a parent that keeps identity and re-sorts).
   const row = (rows || [])[rowIndex];
   const original = row ? row.original : undefined;
-  const record = original != null && data.indexOf(original) < 0 ? original : srcIndex >= 0 ? data[srcIndex] : null;
+  const record = original != null ? original : srcIndex >= 0 ? data[srcIndex] : null;
   editSnapshot = {
     kind,
     colId,
     srcIndex,
     record,
-    length: data.length
+    length: data.length,
+    rowIndex
   };
 };
 // Re-read the snapshot's record and length from data the table itself just wrote (see the call
@@ -8465,26 +8481,37 @@ const refreshEditSnapshot = (data: any) => {
     colId: editSnapshot.colId,
     srcIndex: editSnapshot.srcIndex,
     record: editSnapshot.srcIndex >= 0 ? list[editSnapshot.srcIndex] : null,
-    length: list.length
+    length: list.length,
+    rowIndex: editSnapshot.rowIndex
   };
 };
 // Item 2 (0.11.0): is unstamped fresh data the echo of the table's own last write? Only when the
-// record at the open edit's source index is shallow-equal to the record the table wrote there. A
+// record at the open edit's source index is structurally equal (F2: a JSON / structuredClone
+// round-trip of plain data counts; structurallyEqualRecord) to the record the table wrote there. A
 // refetch that re-sorted another record into that index (same length) is an external swap, and
 // must not be adopted as the edit's record.
 const echoMatchesWrite = (data: any, written: any) => {
   if (!editSnapshot || editSnapshot.srcIndex < 0 || !Array.isArray(written)) return false;
   const list = data || [];
   if (list.length !== written.length) return false;
-  return shallowEqualRecord(list[editSnapshot.srcIndex], written[editSnapshot.srcIndex]);
+  return structurallyEqualRecord(list[editSnapshot.srcIndex], written[editSnapshot.srcIndex]);
 };
 // True when fresh data no longer shows the record the open edit was opened on (spec Calls §3).
-const swapInvalidatesEdit = (data: any) => {
+// Fix round 1 (F1): `rows` is the re-derived row model. Without getRowId the editor stays at its
+// visible row, so the record the edit opened on must also still be the one that row shows — a
+// refetch that keeps record identity but re-sorts moves it elsewhere while `data[srcIndex]` still
+// holds it. Records compare structurally (F2), so a deep-clone refetch of equal data keeps it open.
+const swapInvalidatesEdit = (data: any, rows: any) => {
   if (!editSnapshot) return false;
   const list = data || [];
   if (list.length !== editSnapshot.length) return true;
   if (editSnapshot.srcIndex < 0) return true;
-  return !shallowEqualRecord(list[editSnapshot.srcIndex], editSnapshot.record);
+  if (!structurallyEqualRecord(list[editSnapshot.srcIndex], editSnapshot.record)) return true;
+  if (Array.isArray(rows) && typeof editSnapshot.rowIndex === 'number' && editSnapshot.rowIndex >= 0) {
+    const shown = rows[editSnapshot.rowIndex];
+    if (!shown || !structurallyEqualRecord(shown.original, editSnapshot.record)) return true;
+  }
+  return false;
 };
 // Close the open edit without writing (latched, so its unmount blur cannot commit the draft).
 const cancelEditForSwap = () => {
@@ -10552,6 +10579,10 @@ onMount(() => {
     // record that moved into the index kept the next editor open, and Enter wrote its draft into
     // that other record. Not adopted, the swap check below cancels the edit.
     if (dataChanged && unstampedEcho && editSnapshot && (fedData || []).length === editSnapshot.length && echoMatchesWrite(fedData, lastTableWrite)) refreshEditSnapshot(fedData);
+    // Fix round 1 (F5): data that is not our own stamped write either was the echo of the last
+    // write (consumed just above) or replaced it (an external swap); either way that write is
+    // spent, so a later swap is never compared against it.
+    if (dataChanged && !pendingWrite) lastTableWrite = null;
     pendingViewChange = false;
     if (dataChanged) {
       pendingWrite = false;
@@ -10561,7 +10592,7 @@ onMount(() => {
     // is still the one at its index. Cancel the edit when the data length changed or the record at
     // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
     // array of equal records keeps it open.
-    if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData)) cancelEditForSwap();
+    if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData, nextRows)) cancelEditForSwap();
     followActiveCell(swapWithoutIds ? null : prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow != null);
     prevRowIds = nextIds;
     // G-08: a page turn moves the active cell and the range to other absolute rows (both are held

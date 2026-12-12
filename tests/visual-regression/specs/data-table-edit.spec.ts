@@ -1755,6 +1755,85 @@ for (const target of TARGETS) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════
+// 0.11.0 fix round 1. F1 — `identity-table`: the parent replaces only the edited record (the
+// others keep their identity) and re-sorts by `b`, so after the Tab wraps to row 1 the record
+// the editor opened on moves to row 0. The editor is cancelled or holds its row's own value;
+// nothing is written to another record. F2 — `clone-table`: the parent hands back a deep clone
+// (nested object + Date) of what the table wrote, same order: the next editor stays open.
+// ═══════════════════════════════════════════════════════════════════════════════════════
+const tCell = (page: Page, table: string, r: number, c: number) =>
+  page.getByTestId('rozie-mount').getByTestId(table).locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+
+async function readModel(page: Page, id: string): Promise<Array<Record<string, any>>> {
+  const raw = ((await page.getByTestId('rozie-mount').getByTestId(id).textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-edit [${target}]: F1 an identity-keeping refetch that re-sorts under the Tab-opened editor writes nothing to the moved record`, async ({ page }) => {
+    await page.goto(`/?example=DataTableEdit&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    const table = mount.getByTestId('identity-table');
+    await expect(table.locator('table')).toBeVisible({ timeout: 15_000 });
+    await tCell(page, 'identity-table', 0, 1).click();
+    await page.keyboard.press('F2');
+    const first = tCell(page, 'identity-table', 0, 1).locator('[data-editing-cell]');
+    await expect(first).toBeFocused({ timeout: 10_000 });
+    await first.fill('z');
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await readModel(page, 'l-model')).map((r) => r.a).join(','), { timeout: 10_000 }).toBe('a2,a1');
+    await settle2(page);
+    await settle2(page);
+    const openEditorIsStale = async () => {
+      const ed = table.locator('[data-editing-cell]');
+      if ((await ed.count()) === 0) return false;
+      const row = Number(await ed.first().locator('xpath=ancestor::*[@data-grid-cell][1]').getAttribute('data-row'));
+      return (await ed.first().inputValue()) !== (await readModel(page, 'l-model'))[row]?.b;
+    };
+    await expect.poll(openEditorIsStale, { timeout: 10_000 }).toBe(false);
+    await page.keyboard.press('Enter');
+    await settle2(page);
+    await page.keyboard.press('Escape');
+    await settle2(page);
+    expect(await readModel(page, 'l-model')).toEqual([
+      { a: 'a2', b: 'b2' },
+      { a: 'a1', b: 'z' },
+    ]);
+    expect(Number(await mount.getByTestId('l-commit-count').textContent())).toBe(1);
+  });
+
+  runnerFor(target)(`data-table-edit [${target}]: F2 a deep-clone refetch of what the table wrote keeps the next editor open`, async ({ page }) => {
+    await page.goto(`/?example=DataTableEdit&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.getByTestId('clone-table').locator('table')).toBeVisible({ timeout: 15_000 });
+    await tCell(page, 'clone-table', 0, 0).click();
+    await page.keyboard.press('F2');
+    const first = tCell(page, 'clone-table', 0, 0).locator('[data-editing-cell]');
+    await expect(first).toBeFocused({ timeout: 10_000 });
+    await first.fill('z');
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await readModel(page, 'm-model'))[0]?.a, { timeout: 10_000 }).toBe('z');
+    await settle2(page);
+    await settle2(page);
+    const next = tCell(page, 'clone-table', 0, 1).locator('[data-editing-cell]');
+    await expect(next).toBeFocused({ timeout: 10_000 });
+    await expect(next).toHaveValue('b1');
+    await next.fill('q');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await readModel(page, 'm-model'))[0]?.b, { timeout: 10_000 }).toBe('q');
+    expect(await readModel(page, 'm-model')).toEqual([
+      { a: 'z', b: 'q', meta: { n: 1, tags: ['x'] }, when: '2026-01-02T00:00:00.000Z' },
+      { a: 'a2', b: 'b2', meta: { n: 2, tags: ['y'] }, when: '2026-01-03T00:00:00.000Z' },
+    ]);
+    expect(Number(await mount.getByTestId('m-commit-count').textContent())).toBe(2);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════
 // Final fix wave A4 (owner decision OD-1): a select whose stored value is not among its options
 // shows the first option, and writes it ONLY on an explicit Enter. Leaving by Tab, blur or a
 // click elsewhere writes nothing and fires no commit event — single-cell and row edit.

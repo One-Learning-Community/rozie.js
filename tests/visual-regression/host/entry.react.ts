@@ -36,6 +36,12 @@ const baseModules = import.meta.glob('../../../examples/{Counter,SearchInput,Dro
 const demoModules = import.meta.glob('../../../examples/demos/*.rozie');
 
 async function main(): Promise<void> {
+  // Fix round 1 (F3): the data-table docs' spread recipe, hand-written in React (typed-spread/).
+  if (new URLSearchParams(location.search).get('example') === 'TypedTextSpread') {
+    const { mountSpread } = await import('./typed-spread/react');
+    mountSpread(mountWrapper());
+    return;
+  }
   const { example, strict } = parseQuery();
   const demoKey = `../../../examples/demos/${example}Demo.rozie`;
   const baseKey = `../../../examples/${example}.rozie`;

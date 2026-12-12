@@ -728,6 +728,8 @@ const followOpenEditors = (prevIds, nextIds) => {
     const ef = resolveFollow(prevIds, er, nextIds, true)
     if (ef.kind === 'move') {
       $data.editingRow = ef.index
+      // Fix round 1 (F7): a custom editor's type-ahead window follows it to the new row.
+      if (typeAhead && typeAhead.custom && typeAhead.session === editSession) typeAhead.row = ef.index
       focusEditorWhenReady(ef.index, $data.editingCol, false)
       owns = true
     } else if (ef.kind !== 'stay') {

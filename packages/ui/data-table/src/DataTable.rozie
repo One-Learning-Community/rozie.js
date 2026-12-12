@@ -1720,13 +1720,17 @@ $onMount(() => {
     // record that moved into the index kept the next editor open, and Enter wrote its draft into
     // that other record. Not adopted, the swap check below cancels the edit.
     if (dataChanged && unstampedEcho && editSnapshot && ((fedData || []).length === editSnapshot.length) && echoMatchesWrite(fedData, lastTableWrite)) refreshEditSnapshot(fedData)
+    // Fix round 1 (F5): data that is not our own stamped write either was the echo of the last
+    // write (consumed just above) or replaced it (an external swap); either way that write is
+    // spent, so a later swap is never compared against it.
+    if (dataChanged && !pendingWrite) lastTableWrite = null
     pendingViewChange = false
     if (dataChanged) { pendingWrite = false; unstampedEcho = false }
     // G-14 (spec Calls §3): an external swap without getRowId cannot prove the open editor's record
     // is still the one at its index. Cancel the edit when the data length changed or the record at
     // the edited source index is no longer shallow-equal to the one the edit opened on; a fresh
     // array of equal records keeps it open.
-    if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData)) cancelEditForSwap()
+    if (swapWithoutIds && editSnapshot && swapInvalidatesEdit(fedData, nextRows)) cancelEditForSwap()
     followActiveCell(swapWithoutIds ? null : prevRowIds, nextIds, viewChangeOrWrite, nextRowCount, nextColCount, pendingEditFollow != null)
     prevRowIds = nextIds
     // G-08: a page turn moves the active cell and the range to other absolute rows (both are held

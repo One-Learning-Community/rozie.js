@@ -112,4 +112,54 @@ const shallowEqualRecord = (a: any, b: any): boolean => {
   return true
 }
 
-export { shallowEqualRecord, getDeep, setDeep, replaceRowValue, replaceRowValues, indexOfRowIn }
+// 0.11.0 (F2): are two records the same DATA? Dates compare by getTime(), plain objects and
+// arrays recursively, everything else (class instances, functions, Maps, primitives) by
+// Object.is. Used to tell a refetch that returns what the table wrote — a JSON / structuredClone
+// round-trip of plain data — from one that changed the record. Bounded: past MAX_DEPTH levels
+// the answer is "not equal", which is the safe side (the open edit is cancelled). A pair already
+// being compared higher up the same path (a cycle) counts as equal for that branch.
+const MAX_DEPTH = 32
+const isPlainObject = (v: any): boolean => {
+  if (!v || typeof v !== 'object') return false
+  const proto = Object.getPrototypeOf(v)
+  return proto === Object.prototype || proto === null
+}
+const structurallyEqualAt = (a: any, b: any, depth: number, seenA: any[], seenB: any[]): boolean => {
+  if (Object.is(a, b)) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime())
+  }
+  const arr = Array.isArray(a)
+  if (arr !== Array.isArray(b)) return false
+  if (!arr && !(isPlainObject(a) && isPlainObject(b))) return false
+  if (depth >= MAX_DEPTH) return false
+  for (let i = 0; i < seenA.length; i++) {
+    if (seenA[i] === a && seenB[i] === b) return true
+  }
+  seenA.push(a)
+  seenB.push(b)
+  try {
+    if (arr) {
+      if (a.length !== b.length) return false
+      for (let i = 0; i < a.length; i++) {
+        if (!structurallyEqualAt(a[i], b[i], depth + 1, seenA, seenB)) return false
+      }
+      return true
+    }
+    const ka = Object.keys(a)
+    const kb = Object.keys(b)
+    if (ka.length !== kb.length) return false
+    for (let i = 0; i < ka.length; i++) {
+      if (!Object.prototype.hasOwnProperty.call(b, ka[i])) return false
+      if (!structurallyEqualAt(a[ka[i]], b[ka[i]], depth + 1, seenA, seenB)) return false
+    }
+    return true
+  } finally {
+    seenA.pop()
+    seenB.pop()
+  }
+}
+const structurallyEqualRecord = (a: any, b: any): boolean => structurallyEqualAt(a, b, 0, [], [])
+
+export { shallowEqualRecord, structurallyEqualRecord, getDeep, setDeep, replaceRowValue, replaceRowValues, indexOfRowIn }

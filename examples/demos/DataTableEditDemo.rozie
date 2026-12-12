@@ -113,6 +113,20 @@
     { a: 'a2', b: 'b2' },
   ],
   commitCountK: 0,
+  // ── data-table 0.11.0 fix round 1 (F1): `identity-table` — like resort-table, but the parent
+  // keeps every untouched record's identity (replaces only the edited one) and re-sorts by `b`. ──
+  rowsL: [
+    { a: 'a1', b: 'b1' },
+    { a: 'a2', b: 'b2' },
+  ],
+  commitCountL: 0,
+  // ── (F2): `clone-table` — the parent "refetches" a deep clone of what the table wrote (nested
+  // object + Date), in the same order. ──
+  rowsM: [
+    { a: 'a1', b: 'b1', meta: { n: 1, tags: ['x'] }, when: new Date(Date.UTC(2026, 0, 2)) },
+    { a: 'a2', b: 'b2', meta: { n: 2, tags: ['y'] }, when: new Date(Date.UTC(2026, 0, 3)) },
+  ],
+  commitCountM: 0,
   maxI: 5,
   commitCountI: 0,
   rowCommitCountI: 0,
@@ -202,6 +216,29 @@ const onCommitK = (payload: { rowId: unknown; columnId: string; newValue: unknow
   $data.commitCountK = $data.commitCountK + 1
   const saved = $data.rowsK.map((r, i) => (String(i) === String(payload.rowId) ? { ...r, [payload.columnId]: payload.newValue } : { ...r }))
   $data.rowsK = saved.sort((x, y) => (String(x.a) < String(y.a) ? -1 : String(x.a) > String(y.a) ? 1 : 0))
+}
+// F1: save keeping the other records' identity, then sort by `b`.
+const onCommitL = (payload: { rowId: unknown; columnId: string; newValue: unknown }): void => {
+  $data.commitCountL = $data.commitCountL + 1
+  const saved = $data.rowsL.map((r, i) => (String(i) === String(payload.rowId) ? { ...r, [payload.columnId]: payload.newValue } : r))
+  $data.rowsL = saved.slice().sort((x, y) => (String(x.b) < String(y.b) ? -1 : String(x.b) > String(y.b) ? 1 : 0))
+}
+// F2: a deep clone, as a JSON / structuredClone round-trip from a server would give (by hand:
+// structuredClone throws on the reactive proxies some targets keep $data in).
+const deepClone = (v: any): any => {
+  if (v instanceof Date) return new Date(v.getTime())
+  if (Array.isArray(v)) return v.map(deepClone)
+  if (v && typeof v === 'object') {
+    const out: Record<string, any> = {}
+    for (const k of Object.keys(v)) out[k] = deepClone(v[k])
+    return out
+  }
+  return v
+}
+const onCommitM = (payload: { rowId: unknown; columnId: string; newValue: unknown }): void => {
+  $data.commitCountM = $data.commitCountM + 1
+  const saved = $data.rowsM.map((r, i) => (String(i) === String(payload.rowId) ? { ...r, [payload.columnId]: payload.newValue } : r))
+  $data.rowsM = deepClone(saved)
 }
 // C1: the validator contract — `true` or nothing (undefined) accepts, `false` rejects.
 const validateJ = (v: unknown): boolean | undefined => {
@@ -337,6 +374,27 @@ const callToggleAllRows = (): void => {
   <pre class="model" data-testid="k-model">{{ JSON.stringify($data.rowsK) }}</pre>
   <div data-testid="resort-table">
     <DataTable interactionMode="grid" :data="$data.rowsK" @cell-edit-commit="onCommitK($event)">
+      <Column field="a" header="A" :editable="true" />
+      <Column field="b" header="B" :editable="true" />
+    </DataTable>
+  </div>
+
+  <div class="controls">
+    <span class="readout" data-testid="l-commit-count">{{ $data.commitCountL }}</span>
+  </div>
+  <pre class="model" data-testid="l-model">{{ JSON.stringify($data.rowsL) }}</pre>
+  <div data-testid="identity-table">
+    <DataTable interactionMode="grid" :data="$data.rowsL" @cell-edit-commit="onCommitL($event)">
+      <Column field="a" header="A" />
+      <Column field="b" header="B" :editable="true" />
+    </DataTable>
+  </div>
+  <div class="controls">
+    <span class="readout" data-testid="m-commit-count">{{ $data.commitCountM }}</span>
+  </div>
+  <pre class="model" data-testid="m-model">{{ JSON.stringify($data.rowsM) }}</pre>
+  <div data-testid="clone-table">
+    <DataTable interactionMode="grid" :data="$data.rowsM" @cell-edit-commit="onCommitM($event)">
       <Column field="a" header="A" :editable="true" />
       <Column field="b" header="B" :editable="true" />
     </DataTable>

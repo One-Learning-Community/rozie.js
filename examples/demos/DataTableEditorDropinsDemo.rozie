@@ -79,6 +79,13 @@
     { id: 1, name: 'Alpha', qty: 12, note: 'n1' },
     { id: 2, name: 'Beta', qty: 7, note: 'n2' },
   ],
+  // Fix round 1 (F3/F6/F7): `typed-table-2` — probes that ignore Escape, block it, or never take
+  // focus; keyed by `id` (getRowId), with a button that reverses the rows (an open editor follows
+  // its record).
+  rowsTT2: [
+    { id: 'r1', ign: 'i1', blk: 'k1', nof: 'f1' },
+    { id: 'r2', ign: 'i2', blk: 'k2', nof: 'f2' },
+  ],
 }
 </data>
 
@@ -159,6 +166,11 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
     ? payload.changes.map((c) => c.columnId + '=' + String(c.newValue)).join(',')
     : ''
   $data.rowCommitCount = $data.rowCommitCount + 1
+}
+// Fix round 1: typed-table-2's row ids and its reorder button.
+const ttRowId = (r: any): string => String(r.id)
+const reverseTT2 = (): void => {
+  $data.rowsTT2 = $data.rowsTT2.slice().reverse()
 }
 </script>
 
@@ -340,6 +352,25 @@ const onRowEditCommit = (payload: { rowId: unknown; changes: Array<{ columnId: s
           :commit="commit"
           :cancel="cancel"
           :autofocus="autofocus"
+        />
+      </template>
+    </DataTable>
+  </div>
+  <pre class="model" data-testid="tt2-model">{{ JSON.stringify($data.rowsTT2) }}</pre>
+  <button type="button" data-testid="tt2-reverse" @click="reverseTT2()">reverse</button>
+  <div data-testid="typed-table-2">
+    <DataTable interactionMode="grid" r-model:data="$data.rowsTT2" :getRowId="ttRowId">
+      <Column field="ign" header="Ign" :editable="true" editor="custom" />
+      <Column field="blk" header="Blk" :editable="true" editor="custom" />
+      <Column field="nof" header="Nof" :editable="true" editor="custom" />
+      <template #editor="{ columnId, value, commit, cancel, autofocus, typedText }">
+        <DataTableTypedTextProbe
+          :value="value"
+          :typedText="typedText"
+          :commit="commit"
+          :cancel="cancel"
+          :autofocus="autofocus"
+          :mode="columnId === 'ign' ? 'ignoreEscape' : columnId === 'blk' ? 'blockEscape' : 'noFocus'"
         />
       </template>
     </DataTable>

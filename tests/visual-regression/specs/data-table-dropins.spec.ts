@@ -1567,3 +1567,147 @@ for (const target of TARGETS) {
     await expect(table.getByTestId('typed-at-mount')).toHaveText('null');
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+// 0.11.0 fix round 1 — `typed-table-2` (getRowId, r-model:data). Columns: ign(0) a probe that
+// ignores Escape, blk(1) one that preventDefault()s Escape and stays open, nof(2) one that never
+// takes focus. `tt2-reverse` reverses the rows (an open editor follows its record).
+// ═══════════════════════════════════════════════════════════════════════════════════
+const tt2Cell = (page: Page, r: number, c: number) =>
+  page.getByTestId('rozie-mount').getByTestId('typed-table-2').locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+
+async function tt2Model(page: Page): Promise<Array<Record<string, any>>> {
+  const raw = ((await page.getByTestId('rozie-mount').getByTestId('tt2-model').textContent()) || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+async function openTyped2(page: Page, target: Target, r: number, c: number) {
+  await page.goto(`/?example=DataTableEditorDropins&target=${target}`);
+  const table = page.getByTestId('rozie-mount').getByTestId('typed-table-2');
+  await expect(table.locator('table')).toBeVisible({ timeout: 15_000 });
+  await tt2Cell(page, r, c).click();
+  await expect.poll(async () => tt2Cell(page, r, c).getAttribute('tabindex'), { timeout: 5_000 }).toBe('0');
+  return table;
+}
+
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins typedText [${target}]: F3 an Escape the custom editor ignores still cancels the edit`, async ({ page }) => {
+    const table = await openTyped2(page, target, 0, 0);
+    await ttBurst(page, ['z', 'Escape']);
+    await expect(table.getByTestId('typed-live')).toHaveCount(0, { timeout: 10_000 });
+    expect((await tt2Model(page))[0]?.ign).toBe('i1');
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: F3 an Escape the custom editor preventDefault()s keeps the edit open`, async ({ page }) => {
+    const table = await openTyped2(page, target, 0, 1);
+    await ttBurst(page, ['z', 'Escape']);
+    await expect(table.getByTestId('typed-probe-button')).toBeFocused({ timeout: 10_000 });
+    await settleFramesD(page, 75);
+    await expect(table.getByTestId('typed-live')).toHaveText('z');
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: F3 an editor that never takes focus stays open with the typed text after Enter`, async ({ page }) => {
+    const table = await openTyped2(page, target, 0, 2);
+    await ttBurst(page, ['z', 'Enter']);
+    await expect(table.getByTestId('typed-live')).toHaveText('z', { timeout: 10_000 });
+    // Past the opening window (60 frames) the editor is still open and nothing was written.
+    await settleFramesD(page, 75);
+    await expect(table.getByTestId('typed-live')).toHaveText('z');
+    expect((await tt2Model(page))[0]?.nof).toBe('f1');
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: F6 keys after an Escape for an editor that never takes focus reach the grid`, async ({ page }) => {
+    const table = await openTyped2(page, target, 0, 2);
+    await ttBurst(page, ['z', 'Escape', 'ArrowDown']);
+    await expect(table.getByTestId('typed-live')).toHaveCount(0, { timeout: 10_000 });
+    await expect.poll(async () => tt2Cell(page, 1, 2).getAttribute('tabindex'), { timeout: 10_000 }).toBe('0');
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: F7 an editor that moved with its record during the opening window is still cancelled by Escape`, async ({ page }) => {
+    const table = await openTyped2(page, target, 0, 2);
+    await page.evaluate(() => {
+      let active: Element | null = document.activeElement;
+      while (active && (active as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+        active = (active as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+      }
+      if (!active) throw new Error('nothing focused');
+      const fire = (key: string) => active!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }));
+      fire('z');
+      // Reverse the rows without moving focus: the open editor follows r1 to row 1.
+      const find = (root: Document | ShadowRoot): HTMLElement | null => {
+        const hit = root.querySelector('[data-testid="tt2-reverse"]') as HTMLElement | null;
+        if (hit) return hit;
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) {
+            const inner = find(sr);
+            if (inner) return inner;
+          }
+        }
+        return null;
+      };
+      find(document)!.click();
+      fire('Escape');
+    });
+    await expect.poll(async () => (await tt2Model(page)).map((r) => r.id).join(','), { timeout: 10_000 }).toBe('r2,r1');
+    await expect(table.getByTestId('typed-live')).toHaveCount(0, { timeout: 10_000 });
+    expect((await tt2Model(page))[1]?.nof).toBe('f1');
+  });
+
+  runnerFor(target)(`data-table-dropins typedText [${target}]: F3 a click-open (singleClickEdit off: double-click) gives null`, async ({ page }) => {
+    const table = await openTyped2(page, target, 1, 1);
+    await tt2Cell(page, 1, 1).dblclick();
+    await expect(table.getByTestId('typed-live')).toHaveText('null', { timeout: 10_000 });
+    await expect(table.getByTestId('typed-at-mount')).toHaveText('null');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+// Fix round 1 (F3): the docs recipe forwards the whole #editor scope to the drop-ins. A `.rozie`
+// demo cannot spread a slot scope (a slot fill's scope must be destructured: `#editor="scope"`
+// compiles with the binding dropped on all six targets, and `r-bind` on a component sets
+// attributes, not inputs, on Angular), so on vue / react / svelte / solid this runs a hand-written
+// consumer in the VR host (host/typed-spread/, `?example=TypedTextSpread`): Vue
+// `v-bind="scope"`, React/Solid `{...scope}`, Svelte `{...scope}`. Angular and Lit document
+// explicit forwarding (`[typedText]="typedText"`, `.typedText=${...}`), which is exactly what the
+// `typed-table` demo compiles to there, so those two run against it.
+// ═══════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-dropins typedText [${target}]: F3 the docs recipe forwards typedText to EditorText and EditorNumber`, async ({ page }) => {
+    const explicit = target === 'angular' || target === 'lit';
+    await page.goto(`/?example=${explicit ? 'DataTableEditorDropins' : 'TypedTextSpread'}&target=${target}`);
+    const table = page.getByTestId('rozie-mount').getByTestId(explicit ? 'typed-table' : 'spread-table');
+    const modelId = explicit ? 'tt-model' : 'sp-model';
+    const model = async () => {
+      const raw = ((await page.getByTestId('rozie-mount').getByTestId(modelId).textContent()) || '').trim();
+      try {
+        return JSON.parse(raw) as Array<Record<string, any>>;
+      } catch {
+        return [];
+      }
+    };
+    const cell = (r: number, c: number) => table.locator(`[data-grid-cell][data-row="${r}"][data-col-index="${c}"]`);
+    await expect(table.locator('table')).toBeVisible({ timeout: 15_000 });
+    await cell(0, 0).click();
+    await expect.poll(async () => cell(0, 0).getAttribute('tabindex'), { timeout: 5_000 }).toBe('0');
+    await page.keyboard.press('a');
+    const ed = table.locator('input.rdt-cell-editor[data-editing-cell]');
+    await expect(ed).toBeFocused({ timeout: 10_000 });
+    await expect(ed).toHaveValue('a');
+    await page.keyboard.type('b');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await model())[0]?.name, { timeout: 10_000 }).toBe('ab');
+    await cell(0, 1).click();
+    await expect.poll(async () => cell(0, 1).getAttribute('tabindex'), { timeout: 5_000 }).toBe('0');
+    await page.keyboard.press('-');
+    await expect(ed).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('5');
+    await expect(ed).toHaveValue('-5');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await model())[0]?.qty, { timeout: 10_000 }).toBe(-5);
+  });
+}

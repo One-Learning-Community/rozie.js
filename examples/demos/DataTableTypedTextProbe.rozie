@@ -3,6 +3,9 @@
   `typed-table` (data-table 0.11.0, `typedText`). It shows the `typedText` scope prop live and as
   it was when the editor mounted, focuses its own button when the host says so, commits the typed
   text (or the stored value) on Enter and cancels on Escape.
+  Fix round 1 (F3): `mode` makes it misbehave on purpose — 'ignoreEscape' does nothing on
+  Escape (the host must cancel for it), 'blockEscape' calls preventDefault() on Escape and keeps
+  the edit open, 'noFocus' never takes focus.
 -->
 <rozie name="DataTableTypedTextProbe">
 <props>
@@ -12,6 +15,7 @@
   commit: { type: Function, default: null },
   cancel: { type: Function, default: null },
   autofocus: { type: Boolean, default: false },
+  mode: { type: String, default: 'normal' },
 }
 </props>
 <data>{ atMount: '' }</data>
@@ -22,17 +26,19 @@ const onKeydown = (e) => {
     e.preventDefault()
     $props.commit && $props.commit(typeof $props.typedText === 'string' ? $props.typedText : $props.value)
   } else if (e && e.key === 'Escape') {
+    if ($props.mode === 'ignoreEscape') return
     e.preventDefault()
+    if ($props.mode === 'blockEscape') return
     $props.cancel && $props.cancel()
   }
 }
 $onMount(() => {
   $data.atMount = show($props.typedText)
-  if ($props.autofocus) $refs.btn?.focus()
+  if ($props.autofocus && $props.mode !== 'noFocus') $refs.btn?.focus()
 })
 // The host can flip `autofocus` on after mount (as the drop-ins handle it too).
 $watch(() => $props.autofocus, (v) => {
-  if (v) $refs.btn?.focus()
+  if (v && $props.mode !== 'noFocus') $refs.btn?.focus()
 })
 </script>
 <template>
