@@ -48,7 +48,12 @@ import type {
   PropDecl,
   IRTemplateNode as TemplateNode,
 } from '@rozie/core';
-import { createDefaultRegistry } from '@rozie/core';
+import {
+  createDefaultRegistry,
+  isBareCssSideEffectImport,
+  readCssSideEffectImport,
+  RozieErrorCode,
+} from '@rozie/core';
 import { computeScopeHash } from '../../../core/src/codegen/portalCss.js';
 import { rewriteRozieImport } from '../../../core/src/codegen/rewriteRozieImport.js';
 import { splitBlocks } from '../../../core/src/splitter/splitBlocks.js';
@@ -121,7 +126,7 @@ import { emitDecorator, registerDecoratorImports } from './emit/emitDecorator.js
 import { resolveKeynavPlans } from './emit/emitKeynav.js';
 import { emitListeners } from './emit/emitListeners.js';
 import { buildCvaTemplateSetMethod, emitScript } from './emit/emitScript.js';
-import { emitStyle } from './emit/emitStyle.js';
+import { emitStyle, globalizeImportedCss } from './emit/emitStyle.js';
 import { emitTemplate } from './emit/emitTemplate.js';
 // Quick task 260819-sg9 (Tier 2) — the field-decl NAME constants
 // `emitSpreadBinding` pushes onto `ctx.scriptInjections`. Used below to gate
@@ -569,6 +574,7 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
   const keynavPlans = resolveKeynavPlans(ir);
   const scriptOpts: {
     filename?: string;
+    inlinedCssImports?: ReadonlySet<string>;
     portalScopeHash?: string;
     cvaModelProp?: PropDecl | null;
     keynavPlans?: ReturnType<typeof resolveKeynavPlans>;
@@ -580,6 +586,14 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
     keynavPlans,
   };
   if (opts.filename !== undefined) scriptOpts.filename = opts.filename;
+  // Bare `import '<spec>.css'` side-effect imports → component styles. The Angular
+  // CLI application builder bundles a `.css` imported from TypeScript into a
+  // `main-*.css` it never links, so the sheet is read here at compile time and
+  // shipped in the component's own `styles` (unscoped via `::ng-deep`), and the
+  // import is dropped so Vite doesn't deliver it a second time. A sheet that can't
+  // be inlined keeps its import and warns (ROZ726).
+  const cssImports = inlineCssSideEffectImports(ir, opts.filename);
+  if (cssImports.inlined.size > 0) scriptOpts.inlinedCssImports = new Set(cssImports.inlined.keys());
   const scriptResult = emitScript(ir, scriptOpts);
 
   // 2. Template-side emission.
@@ -776,6 +790,7 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
     template: finalTemplate,
     stylesArrayBody: styleResult.stylesArrayBody,
     portalStylesEntry: styleResult.portalStylesEntry,
+    importedStylesEntries: [...cssImports.inlined.values()],
     hasSlots: ir.slots.length > 0,
     hasNgModel: tmplResult.hasNgModel,
     hasDynamicSlotFiller: tmplResult.hasDynamicSlotFiller,
@@ -1077,7 +1092,50 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
       ...tmplResult.diagnostics,
       ...listenersResult.diagnostics,
       ...styleResult.diagnostics,
+      ...cssImports.diagnostics,
       ...cvaDiagnostics,
     ],
   };
+}
+
+const CSS_IMPORT_FAILURE: Record<'unresolved' | 'unreadable' | 'relative-url' | 'nested-import', string> = {
+  unresolved: 'it could not be resolved from this file',
+  unreadable: 'it could not be read',
+  'relative-url': 'it contains a relative url(), which only resolves from the sheet\'s own path',
+  'nested-import': 'it contains an @import, which only resolves from the sheet\'s own path',
+};
+
+/**
+ * Resolve + read each bare `import '<spec>.css'` in the component's script (first
+ * occurrence wins; import order kept) and globalize it for the `styles` array.
+ * Returns specifier → ready-to-embed CSS for the ones inlined, plus a ROZ726
+ * warning for each that keeps its import.
+ */
+function inlineCssSideEffectImports(
+  ir: IRComponent,
+  filename: string | undefined,
+): { inlined: Map<string, string>; diagnostics: Diagnostic[] } {
+  const inlined = new Map<string, string>();
+  const diagnostics: Diagnostic[] = [];
+  const seen = new Set<string>();
+  for (const stmt of ir.setupBody.scriptProgram.program.body) {
+    if (!isBareCssSideEffectImport(stmt)) continue;
+    const spec = stmt.source.value;
+    if (seen.has(spec)) continue;
+    seen.add(spec);
+    const read = readCssSideEffectImport(spec, filename);
+    if (read.ok) {
+      inlined.set(spec, globalizeImportedCss(read.css));
+      continue;
+    }
+    diagnostics.push({
+      code: RozieErrorCode.TARGET_ANGULAR_CSS_IMPORT_NOT_INLINED,
+      severity: 'warning',
+      message: `'${spec}' was not inlined into the Angular component's styles: ${CSS_IMPORT_FAILURE[read.reason]}. The import is kept, so the Angular CLI application builder will not apply it`,
+      loc: { start: stmt.start ?? 0, end: stmt.end ?? 0 },
+      ...(filename !== undefined ? { filename } : {}),
+      hint: "Add the sheet to angular.json's build `styles`, or import it from the app.",
+    });
+  }
+  return { inlined, diagnostics };
 }
