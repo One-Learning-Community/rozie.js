@@ -1,0 +1,23 @@
+<!--
+  ThrowingFill.rozie — a portal-slot fill whose unmount throws.
+
+  FullCalendarAllSlotsDemo renders it in the dayHeader fill only when the page
+  URL carries `throwFill`. full-calendar-slots.spec.ts uses it to prove that one
+  fill whose teardown throws does not stop the other fills from being disposed,
+  or the calendar from navigating and tearing down. Hidden, so it never moves a
+  pixel baseline.
+-->
+
+<rozie name="ThrowingFill">
+
+<script>
+$onUnmount(() => {
+  throw new Error('rozie-test: fill teardown threw')
+})
+</script>
+
+<template>
+<i hidden data-throwing-fill></i>
+</template>
+
+</rozie>

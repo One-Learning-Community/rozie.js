@@ -51,6 +51,7 @@
 {
   FullCalendar: '../../packages/ui/fullcalendar/src/FullCalendar.rozie',
   PortalLifeProbe: './PortalLifeProbe.rozie',
+  ThrowingFill: './ThrowingFill.rozie',
 }
 </components>
 
@@ -61,6 +62,10 @@
   calendarMounted: true,
   lastEvent: null,
   lastDetail: '',
+  // `?throwFill` puts a fill whose unmount throws into the dayHeader slot (the
+  // spec's throwing-fill check). Read here, not in $onMount: the day headers
+  // render with the calendar, before $onMount runs.
+  throwFill: new URLSearchParams(globalThis.location?.search ?? '').has('throwFill'),
 }
 </data>
 
@@ -191,7 +196,7 @@ const remount  = () => { $data.calendarMounted = true }
       </template>
       <!-- dayHeader slot -->
       <template #dayHeader="{ arg }">
-        <span class="fc-slot-marker" data-testid="slot-dayHeader">{{ arg.text }}</span><PortalLifeProbe :name="'dayHeader'" />
+        <span class="fc-slot-marker" data-testid="slot-dayHeader">{{ arg.text }}</span><PortalLifeProbe :name="'dayHeader'" /><ThrowingFill r-if="$data.throwFill" />
       </template>
       <!-- slotLabel slot (timeGridWeek) -->
       <template #slotLabel="{ arg }">

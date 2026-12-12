@@ -420,3 +420,113 @@ for (const target of TARGETS) {
       .toEqual([]);
   });
 }
+
+// ---- A throwing fill dispose must not stop the other fills or the calendar ----
+// With `?throwFill` the demo adds ThrowingFill (its unmount throws) to every
+// dayHeader fill. dayHeader fills are the first ones the wrapper records, so a
+// teardown loop that stopped at the throw would skip every other fill and
+// instance.destroy().
+//
+// Navigation (the *WillUnmount and detached-node sweep paths) is checked on
+// every target except React. On React the fill's unmount error goes through
+// React's own commit and, with no error boundary, unmounts the consumer's root;
+// no wrapper code runs in that path.
+//
+// Teardown (disposeAllPortals() then instance.destroy()) is checked on vue,
+// svelte and lit, where it is a regression guard: those frameworks report the
+// fill's error themselves, so the fill dispose does not throw there. On angular
+// and solid the host framework's own teardown of the FullCalendar component
+// runs the throwing fill cleanup outside the wrapper and aborts the consumer's
+// r-if update, so there is nothing wrapper-side to assert. Proof that destroy()
+// ran: the consumer's options.eventWillUnmount fires for the events on screen.
+const NAV_TARGETS: ReadonlySet<string> = new Set(['vue', 'svelte', 'angular', 'solid', 'lit']);
+const TEARDOWN_TARGETS: ReadonlySet<string> = new Set(['vue', 'svelte', 'lit']);
+
+for (const target of TARGETS) {
+  if (!NAV_TARGETS.has(target)) continue;
+  const built = existsSync(
+    resolve(__dirname, `../dist/${target}/host/entry.${target}.html`),
+  );
+  const runner = !built ? test.fixme : test;
+  runner(`full-calendar-slots [${target}]: a throwing fill dispose does not stop the calendar`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    const consumerUnmounts = () =>
+      page.evaluate(
+        () =>
+          (globalThis as unknown as { __fcConsumerUnmounts?: number })
+            .__fcConsumerUnmounts ?? 0,
+      );
+
+    await page.goto(`/?example=FullCalendarAllSlots&target=${target}&throwFill`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount.locator('.fc')).toBeVisible({ timeout: 10_000 });
+    await expect(mount.locator('[data-throwing-fill]')).not.toHaveCount(0, {
+      timeout: 10_000,
+    });
+
+    // Navigate across months, then to the week view: the dayHeader fills are
+    // replaced or unmounted and each throws.
+    for (let i = 0; i < 3; i++) {
+      await mount.locator('.fc-next-button').click();
+    }
+    await softExpect(mount.locator('.fc-toolbar-title')).toHaveText(/September 2026/, {
+      timeout: 5_000,
+    });
+    await expectLiveMatchesDom(page, 'dayCell', 'throwing fill, next x3');
+    await expectLiveMatchesDom(page, 'event', 'throwing fill, next x3');
+    await mount.getByTestId('view-week').click();
+    await softExpect(mount.getByTestId('slot-slotLabel')).not.toHaveCount(0, {
+      timeout: 5_000,
+    });
+    await expectLiveMatchesDom(page, 'dayCell', 'throwing fill, view-week');
+
+    // The throw was reported, not swallowed.
+    await softExpect
+      .poll(() => errors.some((e) => e.includes('rozie-test: fill teardown threw')), {
+        ...POLL,
+        message: 'throwing fill: the teardown error is reported',
+      })
+      .toBe(true);
+
+    if (!TEARDOWN_TARGETS.has(target)) return;
+
+    // Back to the June month view so events are on screen, then tear down.
+    await mount.getByTestId('view-month').click();
+    for (let i = 0; i < 3; i++) {
+      await mount.locator('.fc-prev-button').click();
+    }
+    await expect(mount.getByTestId('slot-event')).not.toHaveCount(0, {
+      timeout: 10_000,
+    });
+    const before = await consumerUnmounts();
+    await mount.getByTestId('teardown').click();
+    await expect(mount.getByTestId('torn-down')).toBeVisible({ timeout: 10_000 });
+    await softExpect
+      .poll(consumerUnmounts, {
+        ...POLL,
+        message: 'throwing fill, teardown: instance.destroy() ran (eventWillUnmount fired)',
+      })
+      .toBeGreaterThan(before);
+    await softExpect
+      .poll(
+        async () => {
+          const leaked: string[] = [];
+          for (const name of SLOT_NAMES) {
+            if (name === 'dayHeader') continue;
+            const t = await liveMatchesDom(page, name);
+            if (t.live !== 0) leaked.push(`${name}=${t.live}`);
+          }
+          return leaked;
+        },
+        { ...POLL, message: 'throwing fill, teardown: live portals left' },
+      )
+      .toEqual([]);
+  });
+}

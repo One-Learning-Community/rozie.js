@@ -301,11 +301,18 @@ const sameOptionValue = (a, b) => {
 //      disposes every container FullCalendar has detached from its cell
 //      (`parentNode === null`). A fresh container is already appended by then.
 // Each entry is forgotten before its dispose runs, so no path disposes twice.
+// A fill whose teardown throws is reported, not rethrown: the throw would
+// otherwise escape into FullCalendar's own unmount (breaking navigation) or
+// abort the loop that disposes the other fills.
 const disposePortal = (node) => {
   const dispose = livePortals.get(node)
   if (!dispose) return
   livePortals.delete(node)
-  dispose()
+  try {
+    dispose()
+  } catch (err) {
+    console.error(err)
+  }
 }
 
 const sweepDetachedPortals = () => {
@@ -522,10 +529,13 @@ $onMount(() => {
   eventsSource = instance.addEventSource($props.events.map(normalizeEvent))
   instance.render()
   return () => {
-    disposeAllPortals()
-    instance?.destroy()
-    instance = null
-    eventsSource = null
+    try {
+      disposeAllPortals()
+    } finally {
+      instance?.destroy()
+      instance = null
+      eventsSource = null
+    }
   }
 })
 

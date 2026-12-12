@@ -598,11 +598,18 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
   //      disposes every container FullCalendar has detached from its cell
   //      (`parentNode === null`). A fresh container is already appended by then.
   // Each entry is forgotten before its dispose runs, so no path disposes twice.
+  // A fill whose teardown throws is reported, not rethrown: the throw would
+  // otherwise escape into FullCalendar's own unmount (breaking navigation) or
+  // abort the loop that disposes the other fills.
   function disposePortal(node: any) {
     const dispose = livePortals.current.get(node);
     if (!dispose) return;
     livePortals.current.delete(node);
-    dispose();
+    try {
+      dispose();
+    } catch (err: any) {
+      console.error(err);
+    }
   }
   function sweepDetachedPortals() {
     sweepQueued.current = false;
@@ -955,10 +962,13 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     instance.current.render();
     return () => {
       _roziePortalStore.clear();
-      _disposeAllPortalsRef.current();
-      instance.current?.destroy();
-      instance.current = null;
-      eventsSource.current = null;
+      try {
+        _disposeAllPortalsRef.current();
+      } finally {
+        instance.current?.destroy();
+        instance.current = null;
+        eventsSource.current = null;
+      }
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

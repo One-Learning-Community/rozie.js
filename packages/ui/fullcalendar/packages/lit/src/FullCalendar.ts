@@ -520,10 +520,13 @@ private portals = {
     this._armListeners();
 
     this._disconnectCleanups.push((() => {
-      this.disposeAllPortals();
-      this.instance?.destroy();
-      this.instance = null;
-      this.eventsSource = null;
+      try {
+        this.disposeAllPortals();
+      } finally {
+        this.instance?.destroy();
+        this.instance = null;
+        this.eventsSource = null;
+      }
     }));
 
     this._disconnectCleanups.push(effect(() => { const __watchVal = (() => this.view)(); untracked(() => { if (this.__rozieWatchInitial_1) { this.__rozieWatchInitial_1 = false; return; } ((v: any) => {
@@ -973,11 +976,18 @@ private portals = {
   //      disposes every container FullCalendar has detached from its cell
   //      (`parentNode === null`). A fresh container is already appended by then.
   // Each entry is forgotten before its dispose runs, so no path disposes twice.
+  // A fill whose teardown throws is reported, not rethrown: the throw would
+  // otherwise escape into FullCalendar's own unmount (breaking navigation) or
+  // abort the loop that disposes the other fills.
   disposePortal = (node: any) => {
   const dispose = this.livePortals.get(node);
   if (!dispose) return;
   this.livePortals.delete(node);
-  dispose();
+  try {
+    dispose();
+  } catch (err: any) {
+    console.error(err);
+  }
 };
 
   sweepDetachedPortals = () => {
