@@ -7,9 +7,8 @@ import dayGridPlugin from 'fullcalendar/daygrid';
 import timeGridPlugin from 'fullcalendar/timegrid';
 import interactionPlugin from 'fullcalendar/interaction';
 import classicTheme from 'fullcalendar/themes/classic';
-// FullCalendar 7 injects no CSS. These stay external so the consumer's
-// bundler resolves them; the Angular leaf inlines them as component styles
-// (see the header comment).
+// FullCalendar 7 injects no CSS. These stay external in every leaf so the
+// consumer's bundler resolves them (see the header comment).
 import 'fullcalendar/skeleton.css';
 import 'fullcalendar/themes/classic/theme.css';
 import 'fullcalendar/themes/classic/palette.css';
