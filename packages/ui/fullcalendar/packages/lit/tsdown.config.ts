@@ -17,9 +17,8 @@ export default defineConfig({
     '@lit-labs/preact-signals',
     '@preact/signals-core',
     '@rozie/runtime-lit',
-    '@fullcalendar/core',
-    '@fullcalendar/daygrid',
-    '@fullcalendar/timegrid',
-    '@fullcalendar/interaction',
+    'fullcalendar',
+    /^fullcalendar\//,
+    'temporal-polyfill',
   ],
 });

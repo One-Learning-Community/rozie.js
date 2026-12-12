@@ -46,10 +46,8 @@
   "peerDependencies": {
     "react": "^18.2 || ^19",
     "react-dom": "^18.2 || ^19",
-    "@fullcalendar/core": "^6.1",
-    "@fullcalendar/daygrid": "^6.1",
-    "@fullcalendar/timegrid": "^6.1",
-    "@fullcalendar/interaction": "^6.1"
+    "fullcalendar": "^7.1",
+    "temporal-polyfill": "^1.0.7"
   },
   "peerDependenciesMeta": {
     "react": {
@@ -58,16 +56,10 @@
     "react-dom": {
       "optional": false
     },
-    "@fullcalendar/core": {
+    "fullcalendar": {
       "optional": false
     },
-    "@fullcalendar/daygrid": {
-      "optional": false
-    },
-    "@fullcalendar/timegrid": {
-      "optional": false
-    },
-    "@fullcalendar/interaction": {
+    "temporal-polyfill": {
       "optional": false
     }
   },

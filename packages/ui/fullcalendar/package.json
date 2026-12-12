@@ -11,10 +11,8 @@
   },
   "devDependencies": {
     "@rozie/core": "workspace:*",
-    "@fullcalendar/core": "^6.1",
-    "@fullcalendar/daygrid": "^6.1",
-    "@fullcalendar/timegrid": "^6.1",
-    "@fullcalendar/interaction": "^6.1",
+    "fullcalendar": "^7.1",
+    "temporal-polyfill": "^1.0.7",
     "typescript": "~5.6.0",
     "vitest": "^4.1.0"
   }

@@ -228,6 +228,7 @@
 @floating-ui/core
 @floating-ui/dom
 @floating-ui/utils
+@full-ui/headless-calendar
 @fullcalendar/core
 @fullcalendar/daygrid
 @fullcalendar/interaction
@@ -961,6 +962,7 @@ fraction.js
 fresh
 fs-extra
 fsevents
+fullcalendar
 function-bind
 gensync
 get-caller-file
@@ -1479,6 +1481,9 @@ svgo
 symbol-tree
 tabbable
 tapable
+temporal-polyfill
+temporal-spec
+temporal-utils
 term-size
 terser
 terser-webpack-plugin

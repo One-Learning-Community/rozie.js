@@ -43,25 +43,17 @@
   ],
   "peerDependencies": {
     "vue": "^3.4",
-    "@fullcalendar/core": "^6.1",
-    "@fullcalendar/daygrid": "^6.1",
-    "@fullcalendar/timegrid": "^6.1",
-    "@fullcalendar/interaction": "^6.1"
+    "fullcalendar": "^7.1",
+    "temporal-polyfill": "^1.0.7"
   },
   "peerDependenciesMeta": {
     "vue": {
       "optional": false
     },
-    "@fullcalendar/core": {
+    "fullcalendar": {
       "optional": false
     },
-    "@fullcalendar/daygrid": {
-      "optional": false
-    },
-    "@fullcalendar/timegrid": {
-      "optional": false
-    },
-    "@fullcalendar/interaction": {
+    "temporal-polyfill": {
       "optional": false
     }
   },
@@ -74,10 +66,8 @@
   },
   "sideEffects": false,
   "devDependencies": {
-    "@fullcalendar/core": "^6.1",
-    "@fullcalendar/daygrid": "^6.1",
-    "@fullcalendar/interaction": "^6.1",
-    "@fullcalendar/timegrid": "^6.1",
+    "fullcalendar": "^7.1",
+    "temporal-polyfill": "^1.0.7",
     "@vitejs/plugin-vue": "^6",
     "vite": "^8",
     "vite-plugin-css-injected-by-js": "^5",

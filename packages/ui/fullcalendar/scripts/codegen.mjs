@@ -55,14 +55,12 @@ const TARGETS = {
     build: 'source',
     // Vue dual-packaging (rolled out from the cropper-vue spike): the runtime
     // peers externalized from the Vite lib build + the per-family engine devDeps
-    // that vue-tsc needs for declaration emit. All @fullcalendar/* subpackages
-    // are externalized via the /^@fullcalendar\//  regex.
-    externals: ['vue', /^@fullcalendar\//, /^vue\//],
+    // that vue-tsc needs for declaration emit. All fullcalendar/* subpaths
+    // are externalized via the /^fullcalendar\// regex.
+    externals: ['vue', 'fullcalendar', /^fullcalendar\//, 'temporal-polyfill', /^vue\//],
     engineDevDeps: {
-      '@fullcalendar/core': '^6.1',
-      '@fullcalendar/daygrid': '^6.1',
-      '@fullcalendar/timegrid': '^6.1',
-      '@fullcalendar/interaction': '^6.1',
+      fullcalendar: '^7.1',
+      'temporal-polyfill': '^1.0.7',
     },
   },
   svelte: { dir: 'svelte', file: 'FullCalendar.svelte', build: 'source' },

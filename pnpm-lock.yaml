@@ -3957,21 +3957,15 @@ importers:
 
   packages/ui/fullcalendar:
     devDependencies:
-      '@fullcalendar/core':
-        specifier: ^6.1
-        version: 6.1.20
-      '@fullcalendar/daygrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/interaction':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/timegrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@rozie/core':
         specifier: workspace:*
         version: link:../../core
+      fullcalendar:
+        specifier: ^7.1
+        version: 7.1.5(temporal-polyfill@1.0.9)
+      temporal-polyfill:
+        specifier: ^1.0.7
+        version: 1.0.9
       typescript:
         specifier: ~5.6.0
         version: 5.6.3
@@ -3981,21 +3975,15 @@ importers:
 
   packages/ui/fullcalendar/packages/angular:
     dependencies:
-      '@fullcalendar/core':
-        specifier: ^6.1
-        version: 6.1.20
-      '@fullcalendar/daygrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/interaction':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/timegrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@rozie/runtime-angular':
         specifier: workspace:^
         version: link:../../../../runtime/angular
+      fullcalendar:
+        specifier: ^7.1
+        version: 7.1.5(temporal-polyfill@1.0.9)
+      temporal-polyfill:
+        specifier: ^1.0.7
+        version: 1.0.9
       tslib:
         specifier: ^2
         version: 2.8.1
@@ -4024,18 +4012,6 @@ importers:
 
   packages/ui/fullcalendar/packages/lit:
     dependencies:
-      '@fullcalendar/core':
-        specifier: ^6.1
-        version: 6.1.20
-      '@fullcalendar/daygrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/interaction':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/timegrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@lit-labs/preact-signals':
         specifier: ^1.0.0
         version: 1.0.3
@@ -4045,33 +4021,33 @@ importers:
       '@rozie/runtime-lit':
         specifier: workspace:^
         version: link:../../../../runtime/lit
+      fullcalendar:
+        specifier: ^7.1
+        version: 7.1.5(temporal-polyfill@1.0.9)
       lit:
         specifier: ^3.2
         version: 3.3.2
+      temporal-polyfill:
+        specifier: ^1.0.7
+        version: 1.0.9
 
   packages/ui/fullcalendar/packages/react:
     dependencies:
-      '@fullcalendar/core':
-        specifier: ^6.1
-        version: 6.1.20
-      '@fullcalendar/daygrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/interaction':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/timegrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@rozie/runtime-react':
         specifier: workspace:^
         version: link:../../../../runtime/react
+      fullcalendar:
+        specifier: ^7.1
+        version: 7.1.5(temporal-polyfill@1.0.9)
       react:
         specifier: ^18.2 || ^19
         version: 19.2.6
       react-dom:
         specifier: ^18.2 || ^19
         version: 19.2.6(react@19.2.6)
+      temporal-polyfill:
+        specifier: ^1.0.7
+        version: 1.0.9
     devDependencies:
       '@types/react':
         specifier: ^18
@@ -4082,24 +4058,18 @@ importers:
 
   packages/ui/fullcalendar/packages/solid:
     dependencies:
-      '@fullcalendar/core':
-        specifier: ^6.1
-        version: 6.1.20
-      '@fullcalendar/daygrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/interaction':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/timegrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@rozie/runtime-solid':
         specifier: workspace:^
         version: link:../../../../runtime/solid
+      fullcalendar:
+        specifier: ^7.1
+        version: 7.1.5(temporal-polyfill@1.0.9)
       solid-js:
         specifier: ^1.8
         version: 1.9.12
+      temporal-polyfill:
+        specifier: ^1.0.7
+        version: 1.0.9
     devDependencies:
       '@babel/core':
         specifier: ^7.29.0
@@ -4113,21 +4083,15 @@ importers:
 
   packages/ui/fullcalendar/packages/svelte:
     dependencies:
-      '@fullcalendar/core':
-        specifier: ^6.1
-        version: 6.1.20
-      '@fullcalendar/daygrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/interaction':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/timegrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@rozie/runtime-svelte':
         specifier: workspace:^
         version: link:../../../../runtime/svelte
+      fullcalendar:
+        specifier: ^7.1
+        version: 7.1.5(temporal-polyfill@1.0.9)
+      temporal-polyfill:
+        specifier: ^1.0.7
+        version: 1.0.9
     devDependencies:
       '@sveltejs/package':
         specifier: ^2
@@ -4147,21 +4111,15 @@ importers:
 
   packages/ui/fullcalendar/packages/vue:
     devDependencies:
-      '@fullcalendar/core':
-        specifier: ^6.1
-        version: 6.1.20
-      '@fullcalendar/daygrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/interaction':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
-      '@fullcalendar/timegrid':
-        specifier: ^6.1
-        version: 6.1.20(@fullcalendar/core@6.1.20)
       '@vitejs/plugin-vue':
         specifier: ^6
         version: 6.0.6(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))(vue@3.5.33(typescript@5.9.3))
+      fullcalendar:
+        specifier: ^7.1
+        version: 7.1.5(temporal-polyfill@1.0.9)
+      temporal-polyfill:
+        specifier: ^1.0.7
+        version: 1.0.9
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
@@ -10559,8 +10517,19 @@ packages:
   '@floating-ui/utils@0.2.11':
     resolution: {integrity: sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg==}
 
+  '@full-ui/headless-calendar@7.1.5':
+    resolution: {integrity: sha512-kTSGhUM7NkdJFvv6Pu9WWQrLDUg9L/1l1DSOp/IoOEutH0n2AEu10wWXl37kgXHU1+3WpxDM7h+MXTaO++QH2A==}
+    peerDependencies:
+      temporal-polyfill: ^1.0.7
+
   '@fullcalendar/core@6.1.20':
     resolution: {integrity: sha512-1cukXLlePFiJ8YKXn/4tMKsy0etxYLCkXk8nUCFi11nRONF2Ba2CD5b21/ovtOO2tL6afTJfwmc1ed3HG7eB1g==}
+
+  '@fullcalendar/core@7.1.5':
+    resolution: {integrity: sha512-adUp5YFeQmEJ5MAF0Qs3U0cNNvxQQ+dmAXiG5FFzrHULMkdB0ktnyTkcGcfM9ZlDlO4cxrRLXFiBwALJ13+Utg==}
+    peerDependencies:
+      '@full-ui/headless-calendar': 7.1.5
+      temporal-polyfill: ^1.0.7
 
   '@fullcalendar/daygrid@6.1.20':
     resolution: {integrity: sha512-AO9vqhkLP77EesmJzuU+IGXgxNulsA8mgQHynclJ8U70vSwAVnbcLG9qftiTAFSlZjiY/NvhE7sflve6cJelyQ==}
@@ -14827,6 +14796,11 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
+  fullcalendar@7.1.5:
+    resolution: {integrity: sha512-xWxQ6Mn2GhiwY663/dinfeUTMq7066tJfEdKy5Dxw8UoC1g/Dp3x6bnMapHrX4MaOgxyUsXEdUvMFB6PbZlHpg==}
+    peerDependencies:
+      temporal-polyfill: ^1.0.7
+
   function-bind@1.1.2:
     resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}
 
@@ -16471,6 +16445,14 @@ packages:
   preact@10.29.1:
     resolution: {integrity: sha512-gQCLc/vWroE8lIpleXtdJhTFDogTdZG9AjMUpVkDf2iTCNwYNWA+u16dL41TqUDJO4gm2IgrcMv3uTpjd4Pwmg==}
 
+  preact@10.29.8:
+    resolution: {integrity: sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==}
+    peerDependencies:
+      preact-render-to-string: '>=5'
+    peerDependenciesMeta:
+      preact-render-to-string:
+        optional: true
+
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
@@ -17325,6 +17307,15 @@ packages:
   tapable@2.3.3:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
+
+  temporal-polyfill@1.0.9:
+    resolution: {integrity: sha512-DPZZyb4Q8fwVUtWCN0Ugj4ZEHC0BfNHJxqRkNKpCSC9A0m7KowVRBz6mq8SjVvafMG+f7y8uioOICCNmj+j84Q==}
+
+  temporal-spec@1.0.1:
+    resolution: {integrity: sha512-wxVoanmDeavXie1vu2JaQ3WIc3JZnWAOYFBsJyATaVsXsycKYUflGsyBmrRSnoCpZJpwPyr38VpgSUlQ8CbFxg==}
+
+  temporal-utils@1.0.5:
+    resolution: {integrity: sha512-8gRTzLbYDO3e4riWZ+wbKQ70Q8A5j8EI7fpSPgni151f/dDg26mPwfin1d/xk0TssDGuPE3hNfUwWsZf9DZi3A==}
 
   term-size@2.2.1:
     resolution: {integrity: sha512-wK0Ri4fOGjv/XPy8SBHZChl8CM7uMc5VML7SqiQ0zG7+J5Vr+RMQDoHa2CNT6KHUnTGIXH34UDMkPzAUyapBZg==}
@@ -21511,9 +21502,18 @@ snapshots:
 
   '@floating-ui/utils@0.2.11': {}
 
+  '@full-ui/headless-calendar@7.1.5(temporal-polyfill@1.0.9)':
+    dependencies:
+      temporal-polyfill: 1.0.9
+
   '@fullcalendar/core@6.1.20':
     dependencies:
       preact: 10.12.1
+
+  '@fullcalendar/core@7.1.5(@full-ui/headless-calendar@7.1.5(temporal-polyfill@1.0.9))(temporal-polyfill@1.0.9)':
+    dependencies:
+      '@full-ui/headless-calendar': 7.1.5(temporal-polyfill@1.0.9)
+      temporal-polyfill: 1.0.9
 
   '@fullcalendar/daygrid@6.1.20(@fullcalendar/core@6.1.20)':
     dependencies:
@@ -25933,6 +25933,15 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
+  fullcalendar@7.1.5(temporal-polyfill@1.0.9):
+    dependencies:
+      '@full-ui/headless-calendar': 7.1.5(temporal-polyfill@1.0.9)
+      '@fullcalendar/core': 7.1.5(@full-ui/headless-calendar@7.1.5(temporal-polyfill@1.0.9))(temporal-polyfill@1.0.9)
+      preact: 10.29.8
+      temporal-polyfill: 1.0.9
+    transitivePeerDependencies:
+      - preact-render-to-string
+
   function-bind@1.1.2: {}
 
   gensync@1.0.0-beta.2: {}
@@ -27878,6 +27887,8 @@ snapshots:
 
   preact@10.29.1: {}
 
+  preact@10.29.8: {}
+
   prelude-ls@1.2.1: {}
 
   prettier-plugin-svelte@3.5.2(prettier@3.8.3)(svelte@5.55.5(@typescript-eslint/types@8.59.2)):
@@ -28981,6 +28992,15 @@ snapshots:
   tabbable@6.5.0: {}
 
   tapable@2.3.3: {}
+
+  temporal-polyfill@1.0.9:
+    dependencies:
+      temporal-spec: 1.0.1
+      temporal-utils: 1.0.5
+
+  temporal-spec@1.0.1: {}
+
+  temporal-utils@1.0.5: {}
 
   term-size@2.2.1: {}
 

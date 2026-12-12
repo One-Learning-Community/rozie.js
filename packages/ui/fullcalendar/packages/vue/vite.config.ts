@@ -18,7 +18,7 @@ export default defineConfig({
       fileName: () => 'index.mjs',
     },
     rollupOptions: {
-      external: ['vue', /^@fullcalendar\//, /^vue\//],
+      external: ['vue', 'fullcalendar', /^fullcalendar\//, 'temporal-polyfill', /^vue\//],
     },
   },
 });

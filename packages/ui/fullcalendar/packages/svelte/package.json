@@ -46,25 +46,17 @@
   },
   "peerDependencies": {
     "svelte": "^5",
-    "@fullcalendar/core": "^6.1",
-    "@fullcalendar/daygrid": "^6.1",
-    "@fullcalendar/timegrid": "^6.1",
-    "@fullcalendar/interaction": "^6.1"
+    "fullcalendar": "^7.1",
+    "temporal-polyfill": "^1.0.7"
   },
   "peerDependenciesMeta": {
     "svelte": {
       "optional": false
     },
-    "@fullcalendar/core": {
+    "fullcalendar": {
       "optional": false
     },
-    "@fullcalendar/daygrid": {
-      "optional": false
-    },
-    "@fullcalendar/timegrid": {
-      "optional": false
-    },
-    "@fullcalendar/interaction": {
+    "temporal-polyfill": {
       "optional": false
     }
   },

@@ -14,9 +14,8 @@ export default defineConfig(solidLeafConfig({
   external: [
     'solid-js',
     '@rozie/runtime-solid',
-    '@fullcalendar/core',
-    '@fullcalendar/daygrid',
-    '@fullcalendar/timegrid',
-    '@fullcalendar/interaction',
+    'fullcalendar',
+    /^fullcalendar\//,
+    'temporal-polyfill',
   ],
 }));
