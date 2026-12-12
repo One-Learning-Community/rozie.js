@@ -353,18 +353,21 @@ for (const target of TARGETS) {
     await expectLiveMatchesDom(page, 'event', 'next x3');
     await expectLiveMatchesDom(page, 'dayCell', 'next x3');
     // A consumer's own options.eventWillUnmount still runs alongside the
-    // wrapper's dispose hook.
+    // wrapper's dispose hook, and runs FIRST: every call still finds the event
+    // fill's probe inside the cell (the wrapper disposes after it returns).
     await softExpect
       .poll(
         () =>
-          page.evaluate(
-            () =>
-              (globalThis as unknown as { __fcConsumerUnmounts?: number })
-                .__fcConsumerUnmounts ?? 0,
-          ),
-        { ...POLL, message: 'next x3: options.eventWillUnmount ran' },
+          page.evaluate(() => {
+            const g = globalThis as unknown as {
+              __fcConsumerUnmounts?: number;
+              __fcConsumerUnmountsWithFill?: number;
+            };
+            return `calls=${g.__fcConsumerUnmounts ?? 0} withFill=${g.__fcConsumerUnmountsWithFill ?? 0}`;
+          }),
+        { ...POLL, message: 'next x3: options.eventWillUnmount ran, before the dispose' },
       )
-      .toBeGreaterThan(0);
+      .toMatch(/^calls=([1-9]\d*) withFill=\1$/);
 
     // after view-week (dayCell hooks also run on timeGrid day lanes in v6, so
     // compare against the DOM rather than expecting zero)

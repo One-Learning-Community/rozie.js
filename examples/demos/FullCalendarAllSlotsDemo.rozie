@@ -140,10 +140,15 @@ const showEmptyList = () => { $data.events = []; $data.view = 'listWeek' }
 const bumpEvents = () => { $data.events = $data.events.map((e) => ({ ...e, title: e.title + '+' })) }
 
 // A consumer's own `options.eventWillUnmount`: the wrapper claims that key to
-// dispose event portals, and must still call this one. The live-portal spec
-// reads the counter.
-const onConsumerEventWillUnmount = () => {
+// dispose event portals, and must still call this one, BEFORE it disposes the
+// cell's fills. The live-portal spec reads both counters: every call should
+// still find the event fill's marker inside the cell. (The marker, not the
+// probe: on Lit the probe's <i> sits in the probe component's shadow root.)
+const onConsumerEventWillUnmount = (info) => {
   globalThis.__fcConsumerUnmounts = (globalThis.__fcConsumerUnmounts ?? 0) + 1
+  if (info?.el?.querySelector('[data-testid="slot-event"]')) {
+    globalThis.__fcConsumerUnmountsWithFill = (globalThis.__fcConsumerUnmountsWithFill ?? 0) + 1
+  }
 }
 
 const teardown = () => { $data.calendarMounted = false }
