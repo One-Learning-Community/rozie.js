@@ -19,12 +19,9 @@
 
   FullCalendar 7 no longer injects its CSS. The wrapper imports it for
   the consumer as three bare side-effect imports — `fullcalendar/
-  skeleton.css` plus the classic theme's `theme.css` and `palette.css`.
-  Five leaves leave them external, so the consumer's bundler (Vite,
-  webpack) resolves and ships them. The Angular leaf carries them as
-  component styles instead (Rozie's Angular emitter inlines a bare `.css`
-  import), because the Angular CLI builder does not link CSS imported
-  from TypeScript. The classic theme
+  skeleton.css` plus the classic theme's `theme.css` and `palette.css` —
+  which every leaf leaves external, so the consumer's bundler (Vite,
+  webpack, Angular CLI) resolves and ships them. The classic theme
   plugin is registered by default, so the calendar is styled with no
   setup. A v7 theme's CSS is inert unless its plugin is registered
   (it stamps hashed `fc-<theme>-*` classes).
@@ -240,9 +237,8 @@ import dayGridPlugin from 'fullcalendar/daygrid'
 import timeGridPlugin from 'fullcalendar/timegrid'
 import interactionPlugin from 'fullcalendar/interaction'
 import classicTheme from 'fullcalendar/themes/classic'
-// FullCalendar 7 injects no CSS. These stay external so the consumer's
-// bundler resolves them; the Angular leaf inlines them as component styles
-// (see the header comment).
+// FullCalendar 7 injects no CSS. These stay external in every leaf so the
+// consumer's bundler resolves them (see the header comment).
 import 'fullcalendar/skeleton.css'
 import 'fullcalendar/themes/classic/theme.css'
 import 'fullcalendar/themes/classic/palette.css'
