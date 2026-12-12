@@ -93,7 +93,7 @@ export default function Layer(_props: LayerProps): JSX.Element {
       reg.register(local.id, buildSpec());
     }
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     if (reg && registeredId != null) reg.unregister(registeredId);
     registeredId = null;

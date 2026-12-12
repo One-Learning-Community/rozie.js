@@ -59,7 +59,7 @@ export default function Toolbar(_props: ToolbarProps): JSX.Element {
     // child mount hooks fire before the parent's on React/Vue/Solid (see header).
     queueMicrotask(activate);
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     disposed = true;
     if (teardown) {

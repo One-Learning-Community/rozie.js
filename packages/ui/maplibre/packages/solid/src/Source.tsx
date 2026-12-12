@@ -71,7 +71,7 @@ export default function Source(_props: SourceProps): JSX.Element {
     }
     // unregister on unmount so the parent reaps this source (its layers first).
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     if (reg && registeredId != null) reg.unregister(registeredId);
     registeredId = null;

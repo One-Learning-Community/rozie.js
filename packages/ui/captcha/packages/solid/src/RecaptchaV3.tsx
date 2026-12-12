@@ -65,7 +65,7 @@ export default function RecaptchaV3(_props: RecaptchaV3Props): JSX.Element {
       });
     });
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     disposed = true;
   });

@@ -253,7 +253,13 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
     },
   };
   onCleanup(() => {
-    for (const dispose of portalDisposers) dispose();
+    for (const dispose of portalDisposers) {
+      try {
+        dispose();
+      } catch (err) {
+        console.error(err);
+      }
+    }
     portalDisposers.clear();
   });
   createEffect(on(() => (() => value())(), (v) => untrack(() => ((v: any) => writeDoc(v))(v)), { defer: true }));
@@ -288,7 +294,7 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       parent: hostElRef
     });
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => view?.destroy());
   });
   let hostElRef: HTMLElement | null = null;

@@ -28,7 +28,7 @@ export default function SearchInput(_props: SearchInputProps): JSX.Element {
     // Returning a function from $onMount registers a teardown — equivalent to
     // a separate $onUnmount, useful when setup and teardown logic belong together.
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     // e.g., abort an in-flight request initialized in this hook
   });

@@ -625,7 +625,7 @@ export class FullCalendar {
           if (!info.event.title && info.el && !info.el.hasAttribute('aria-label')) {
             info.el.setAttribute('aria-label', info.timeText ? `Untitled event, ${info.timeText}` : 'Untitled event');
           }
-          const own = __options?.eventDidMount;
+          const own = this.options()?.eventDidMount;
           if (typeof own === 'function') own(info);
         }
       };
@@ -643,7 +643,7 @@ export class FullCalendar {
       // consumer hook is read live, like eventDidMount above.
       const unmountHook = (hook: any) => (info: any) => {
         this.disposePortalsWithin(info.el);
-        const own = __options?.[hook];
+        const own = this.options()?.[hook];
         if (typeof own === 'function') own(info);
       };
 
@@ -790,7 +790,13 @@ export class FullCalendar {
       });
     });
     this.__rozieDestroyRef.onDestroy(() => {
-      for (const view of this._portalViews) view.destroy();
+      for (const view of this._portalViews) {
+        try {
+          view.destroy();
+        } catch (err) {
+          console.error(err);
+        }
+      }
       this._portalViews.clear();
     });
   }

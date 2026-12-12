@@ -26,7 +26,7 @@ export default function SolidNullWidenedPropObjectLiteral(_props: SolidNullWiden
       handle: local.handle ?? undefined
     });
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => engine?.destroy());
   });
   let containerRef: HTMLElement | null = null;

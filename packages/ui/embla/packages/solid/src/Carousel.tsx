@@ -312,7 +312,7 @@ export default function Carousel(_props: CarouselProps): JSX.Element {
     // symmetric — null before mount AND after unmount — instead of calling into a
     // destroyed engine.
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     if (remeasureRafOuter) cancelAnimationFrame(remeasureRafOuter);
     if (remeasureRafInner) cancelAnimationFrame(remeasureRafInner);

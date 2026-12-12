@@ -125,7 +125,13 @@ export default function Bar(_props: BarProps): JSX.Element {
     },
   };
   onCleanup(() => {
-    for (const dispose of portalDisposers) dispose();
+    for (const dispose of portalDisposers) {
+      try {
+        dispose();
+      } catch (err) {
+        console.error(err);
+      }
+    }
     portalDisposers.clear();
   });
   createEffect(() => { const __watchVal = (() => local.data)(); untrack(() => ((v: any) => {
@@ -196,7 +202,7 @@ export default function Bar(_props: BarProps): JSX.Element {
     canvasEl = canvasElRef;
     instance = new ChartJS(canvasEl, buildConfig());
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     tooltipDispose?.();
     tooltipEl?.remove();

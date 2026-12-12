@@ -72,7 +72,13 @@ export default function PortalListStyledScss(_props: PortalListStyledScssProps):
     },
   };
   onCleanup(() => {
-    for (const dispose of portalDisposers) dispose();
+    for (const dispose of portalDisposers) {
+      try {
+        dispose();
+      } catch (err) {
+        console.error(err);
+      }
+    }
     portalDisposers.clear();
   });
   onMount(() => {
@@ -91,7 +97,7 @@ export default function PortalListStyledScss(_props: PortalListStyledScssProps):
       }
     });
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => instance?.destroy());
   });
   let __rozieRootRef: HTMLElement | null = null;

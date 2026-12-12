@@ -365,7 +365,13 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
     },
   };
   onCleanup(() => {
-    for (const dispose of portalDisposers) dispose();
+    for (const dispose of portalDisposers) {
+      try {
+        dispose();
+      } catch (err) {
+        console.error(err);
+      }
+    }
     portalDisposers.clear();
   });
   createEffect(on(() => (() => center())(), (v) => untrack(() => ((v: any) => {
@@ -639,7 +645,7 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
       // sources/layers apply from the `style.load` listener above (styleReady gate).
     }
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     for (const [, entry] of markerEntries as any) {
       entry.handle.dispose();

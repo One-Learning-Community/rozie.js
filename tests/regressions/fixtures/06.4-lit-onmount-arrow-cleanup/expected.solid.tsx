@@ -15,7 +15,7 @@ export default function OnMountArrowCleanup(_props: OnMountArrowCleanupProps): J
     const _cleanup = (() => {
     window.addEventListener('resize', onResize);
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => window.removeEventListener('resize', onResize));
   });
 

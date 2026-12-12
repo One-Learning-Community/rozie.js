@@ -309,7 +309,7 @@ export default function Flatpickr(_props: FlatpickrProps): JSX.Element {
     });
     if (local.disabled) instance.input.disabled = true;
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => instance?.destroy());
   });
   let inputElRef: HTMLElement | null = null;

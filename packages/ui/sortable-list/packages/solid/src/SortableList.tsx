@@ -476,7 +476,7 @@ export default function SortableList(_props: SortableListProps): JSX.Element {
     // outside the setup IIFE. Closing over `instance` / `unregisterEntry`
     // (module-scope `let`s) works on every target.
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     instance?.destroy();
     // Unmounting while holding a keyboard lift ends it (its `end` comes from

@@ -129,7 +129,7 @@ export default function NumberField(_props: NumberFieldProps): JSX.Element {
     setText(n === null ? '' : String(n));
     // Tear down any running repeat / scrub on unmount.
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     stopHold();
     scrubbing = false;

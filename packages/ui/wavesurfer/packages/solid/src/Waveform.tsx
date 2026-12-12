@@ -285,7 +285,7 @@ export default function Waveform(_props: WaveformProps): JSX.Element {
     // $refs read ONLY here (ROZ123). The container is the engine's attach target.
     buildWaveSurfer();
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     if (ws) ws.destroy();
   });

@@ -87,7 +87,13 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
     },
   };
   onCleanup(() => {
-    for (const dispose of portalDisposers) dispose();
+    for (const dispose of portalDisposers) {
+      try {
+        dispose();
+      } catch (err) {
+        console.error(err);
+      }
+    }
     portalDisposers.clear();
   });
   createEffect(on(() => (() => local.type)(), (v) => untrack(() => (() => {
@@ -105,7 +111,7 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
       cv.registerType(local.type, buildSpec());
     }
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     // sweep any body projections still live at teardown (the canvas normally disposes
     // each per node unmount, but a component-level unmount must clean any stragglers).

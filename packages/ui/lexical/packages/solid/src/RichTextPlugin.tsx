@@ -29,7 +29,7 @@ export default function RichTextPlugin(_props: RichTextPluginProps): JSX.Element
     // "a plugin that mounts AFTER the shell reads the current instance" contract).
     queueMicrotask(activate);
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     disposed = true;
     if (teardown) {

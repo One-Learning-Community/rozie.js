@@ -393,7 +393,13 @@ export default function TipTap(_props: TipTapProps): JSX.Element {
     },
   };
   onCleanup(() => {
-    for (const dispose of portalDisposers) dispose();
+    for (const dispose of portalDisposers) {
+      try {
+        dispose();
+      } catch (err) {
+        console.error(err);
+      }
+    }
     portalDisposers.clear();
   });
   createEffect(on(() => (() => html())(), (v) => untrack(() => ((v: any) => {

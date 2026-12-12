@@ -2448,7 +2448,7 @@ export class DataTable {
             // virtual=false path are untouched (rowsWindowed()-guarded, as before this restructure).
             const pg = this.pagination();
             const pgConfigured = pg != null && !(pg.pageIndex === 0 && pg.pageSize === 10);
-            if (__manual !== true && pgConfigured) {
+            if (this.manual() !== true && pgConfigured) {
               console.warn('[rozie-data-table] virtual+pagination: client pagination is configured but virtual windowing replaces it — the pagination chrome is auto-suppressed. Remove the pagination prop or set manual to silence this.');
             }
           }

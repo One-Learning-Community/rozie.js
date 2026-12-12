@@ -144,7 +144,13 @@ export class PortalListStyled {
       this.__rozieDestroyRef.onDestroy(() => this.instance?.destroy());
     });
     this.__rozieDestroyRef.onDestroy(() => {
-      for (const view of this._portalViews) view.destroy();
+      for (const view of this._portalViews) {
+        try {
+          view.destroy();
+        } catch (err) {
+          console.error(err);
+        }
+      }
       this._portalViews.clear();
     });
   }

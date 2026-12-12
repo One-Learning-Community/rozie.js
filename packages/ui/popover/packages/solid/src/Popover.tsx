@@ -259,7 +259,7 @@ export default function Popover(_props: PopoverProps): JSX.Element {
       position();
     }
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     stopTracking();
   });

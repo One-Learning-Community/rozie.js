@@ -238,7 +238,7 @@ export default function TextField(_props: TextFieldProps): JSX.Element {
     resetForm = el && el.form ? el.form : null;
     if (resetForm) resetForm.addEventListener('reset', onFormReset);
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     unmounted = true;
     observeWidth(null);

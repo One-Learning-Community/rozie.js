@@ -28,7 +28,7 @@ export default function EngineDomEscape(_props: EngineDomEscapeProps): JSX.Eleme
     const _cleanup = (() => {
     instance = new MiniEngine(__rozieRootRef!);
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => instance?.destroy());
   });
   let __rozieRootRef: HTMLElement | null = null;

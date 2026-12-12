@@ -184,7 +184,7 @@ export default function Cropper(_props: CropperProps): JSX.Element {
     imgEl = imageElRef;
     buildCropper(null);
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     if (instance) instance.destroy();
   });

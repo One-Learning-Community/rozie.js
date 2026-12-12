@@ -31,7 +31,7 @@ export default function HistoryPlugin(_props: HistoryPluginProps): JSX.Element {
     // header for the full ordering note).
     queueMicrotask(activate);
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     disposed = true;
     if (teardown) {

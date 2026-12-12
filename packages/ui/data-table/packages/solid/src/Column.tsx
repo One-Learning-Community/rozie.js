@@ -125,7 +125,7 @@ export default function Column(_props: ColumnProps): JSX.Element {
       reg.registerColumn(lastId, buildSpec(), anchorEl);
     }
   })() as unknown;
-    if (_cleanup) onCleanup(_cleanup as () => void);
+    if (typeof _cleanup === 'function') onCleanup(_cleanup as () => void);
     onCleanup(() => {
     if (reg && lastId != null) reg.unregisterColumn(lastId);
     // The cleanup also runs when React replays effects with the SAME refs (StrictMode in dev,
