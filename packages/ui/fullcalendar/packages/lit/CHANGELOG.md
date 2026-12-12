@@ -1,5 +1,13 @@
 # @rozie-ui/fullcalendar-lit
 
+## 0.2.8
+
+### Patch Changes
+
+- 3099480: Slot content rendered into calendar cells is now unmounted when FullCalendar removes the cell, and when the calendar is destroyed. Previously it was never unmounted, so components inside those slots kept running and held on to their resources after the cell was gone. If one slot fill throws while it is being torn down, the others are still torn down.
+
+  Known limitation on Angular: a slot fill that throws while being destroyed can still disrupt teardown, because Angular destroys those views before the wrapper's cleanup runs. This is the same as any native Angular child that throws on destroy.
+
 ## 0.2.7
 
 ### Patch Changes

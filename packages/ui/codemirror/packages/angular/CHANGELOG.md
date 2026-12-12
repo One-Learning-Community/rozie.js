@@ -1,5 +1,11 @@
 # @rozie-ui/codemirror-angular
 
+## 0.2.3
+
+### Patch Changes
+
+- 640a0c2: Regenerated with the compiler fix for portal-slot teardown. When one portal fill throws while it is torn down, the other fills are still torn down and the error is reported with `console.error`. A fill whose teardown throws is torn down once, not twice. Public API is unchanged.
+
 ## 0.2.2
 
 ### Patch Changes

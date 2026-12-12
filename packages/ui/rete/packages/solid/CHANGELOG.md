@@ -1,5 +1,12 @@
 # @rozie-ui/rete-solid
 
+## 0.4.3
+
+### Patch Changes
+
+- 640a0c2: Regenerated with the compiler fix for portal-slot teardown. When one portal fill throws while it is torn down, the other fills are still torn down and the error is reported with `console.error`. A fill whose teardown throws is torn down once, not twice. Public API is unchanged.
+- 640a0c2: Regenerated with the compiler fix for `$onMount` cleanups. A value returned from an `$onMount` setup is now registered as a cleanup only when it is a function; before, any truthy value was registered and then called at unmount. Public API is unchanged.
+
 ## 0.4.2
 
 ### Patch Changes
