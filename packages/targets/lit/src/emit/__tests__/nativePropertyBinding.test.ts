@@ -1,0 +1,91 @@
+/**
+ * data-table 0.11.0 wave (item 4) — `:selected` on an `<option>` and `:indeterminate` on an
+ * `<input>` bind the PROPERTY on Lit, as `:checked` does since 631ac5bf7.
+ *
+ * `?selected=${x}` sets the attribute, which an `<option>` stops following once the user has
+ * picked another option (the attribute is only the default selection). `indeterminate` has no
+ * attribute at all: `indeterminate=${x}` never changed the checkbox. Vue sets the property for
+ * both. Custom elements and components keep their own binding rules.
+ */
+import { createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
+import { describe, expect, it } from 'vitest';
+import { emitLit } from '../../emitLit.js';
+import { emitTemplateAttribute } from '../emitTemplateAttribute.js';
+
+function lower(rozieSrc: string) {
+  const { ast } = parse(rozieSrc, { filename: 'Test.rozie' });
+  if (!ast) throw new Error('parse() returned null');
+  const { ir } = lowerToIR(ast, { modifierRegistry: createDefaultRegistry() });
+  if (!ir) throw new Error('lowerToIR() returned null');
+  return ir;
+}
+
+function compileLit(rozieSrc: string): string {
+  return emitLit(lower(rozieSrc), { filename: 'Test.rozie', source: rozieSrc }).code;
+}
+
+const SRC = `<rozie name="NativePropProbe">
+<props>{ on: { type: Boolean, default: false }, v: { type: String, default: '' } }</props>
+<template>
+<div>
+  <select><option :selected="$props.on">a</option><option>b</option></select>
+  <input type="checkbox" :indeterminate="$props.on" />
+  <input :value="$props.v" />
+  <textarea :value="$props.v"></textarea>
+  <select :value="$props.v"><option value="a">a</option></select>
+  <video :muted="$props.on"></video>
+  <my-widget :selected="$props.on" :indeterminate="$props.on"></my-widget>
+  <button :disabled="$props.on">b</button>
+</div>
+</template>
+</rozie>`;
+
+describe('Lit native property bindings', () => {
+  const code = compileLit(SRC);
+
+  it(':selected on an <option> binds the selected property', () => {
+    expect(code).toContain('<option .selected=${this.on}');
+    expect(code).not.toMatch(/<option \?selected=/);
+  });
+
+  it(':indeterminate on an <input> binds the indeterminate property', () => {
+    expect(code).toContain('<input type="checkbox" .indeterminate=${this.on}');
+  });
+
+  it(':value on input / textarea / select stays a property binding', () => {
+    expect(code).toContain('<input .value=${this.v}');
+    expect(code).toContain('<textarea .value=${this.v}');
+    expect(code).toContain('<select .value=${this.v}');
+  });
+
+  it('a custom element keeps attribute bindings for the same names', () => {
+    expect(code).toContain('<my-widget ?selected=${this.on} indeterminate=${this.on}');
+  });
+
+  it('other boolean attributes stay attributes', () => {
+    expect(code).toContain('?disabled=${this.on}');
+  });
+
+  it('the standalone attribute emitter agrees', () => {
+    const ir = lower(SRC);
+    // Walk the IR for the bindings rather than hand-building them.
+    const found: Array<{ tag: string; out: string }> = [];
+    const visit = (n: any) => {
+      if (!n || typeof n !== 'object') return;
+      if (n.type === 'TemplateElement') {
+        for (const a of n.attributes ?? []) {
+          if (a.kind === 'binding' && (a.name === 'selected' || a.name === 'indeterminate')) {
+            found.push({ tag: n.tagName, out: emitTemplateAttribute(a, ir, n.tagName) });
+          }
+        }
+      }
+      for (const v of Object.values(n)) {
+        if (Array.isArray(v)) v.forEach(visit);
+        else if (v && typeof v === 'object' && (v as any).type) visit(v);
+      }
+    };
+    visit(ir.template);
+    expect(found).toContainEqual({ tag: 'option', out: '.selected=${this.on}' });
+    expect(found).toContainEqual({ tag: 'input', out: '.indeterminate=${this.on}' });
+  });
+});

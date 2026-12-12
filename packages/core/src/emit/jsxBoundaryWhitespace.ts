@@ -51,9 +51,20 @@ export function jsxFormattingText(text: string): string {
  * Ordinary JSX text. A no-break space character is written as `&nbsp;`, which JSX decodes back
  * to U+00A0: Solid's JSX transform treats the bare character as whitespace and rendered an
  * ordinary space, while `&nbsp;` survives on both JSX targets as it does on the other four.
+ *
+ * `{` opens an expression in JSX text and a raw `}`, `<` or `>` is a syntax error, so static text
+ * such as `a { b } c` was read as code (data-table 0.11.0 wave). They are written as character
+ * references, which JSX decodes back to the literal character on React and Solid.
  */
+const JSX_TEXT_SPECIAL: Record<string, string> = {
+  '{': '&#123;',
+  '}': '&#125;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '\u00a0': '&nbsp;',
+};
 export function jsxText(text: string): string {
-  return text.includes('\u00a0') ? text.replace(/\u00a0/g, '&nbsp;') : text;
+  return text.replace(/[{}<>\u00a0]/g, (ch) => JSX_TEXT_SPECIAL[ch]!);
 }
 
 /**

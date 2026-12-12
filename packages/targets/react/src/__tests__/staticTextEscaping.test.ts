@@ -1,0 +1,92 @@
+/**
+ * data-table 0.11.0 wave (item 3) — static template text renders literally on React.
+ *
+ * JSX reads `{` as the start of an expression and rejects a raw `}`, `<` or `>` in text, so
+ * `<p>a { b } c</p>` emitted JSX that evaluated `b`. The JSX text boundary (`jsxText`) writes
+ * those four characters as character references, which JSX decodes back.
+ */
+import { parse as babelParse } from '@babel/parser';
+import { createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
+import { describe, expect, it } from 'vitest';
+import { emitReact } from '../emitReact.js';
+
+// Static template text with characters that are syntax in some target's template language
+// (data-table 0.11.0 wave, item 3). The same fixture is used by all six target suites; each
+// renders `<p class="tN">` to the text below (`#` marks a Rozie `{{ }}` interpolation).
+const SRC = `<rozie name="TextEscapeProbe">
+<data>{ x: 1, show: true }</data>
+<template>
+<div>
+  <p class="t1">a { b } c</p>
+  <p class="t2">a { b } {{ $data.x }}</p>
+  <p class="t3">lt &lt; gt &gt; amp &amp;</p>
+  <p class="t4">tick \` dollar \${ y } back \\ slash</p>
+  <p class="t5">mail a@b.c and @if (x) { y }</p>
+  <p class="t6">close }} and {</p>
+  <p class="t7">a { {{ $data.x }} }</p>
+  <p class="t8">raw > gt and 1 < 2</p>
+  <pre class="t9">{ pre } \`\${x}\` \\</pre>
+  <p class="t10" r-if="$data.show">inside { b } @else</p>
+</div>
+</template>
+</rozie>`;
+
+const EXPECTED: Record<string, string> = {
+  t1: 'a { b } c',
+  t2: 'a { b } #',
+  t3: 'lt < gt > amp &',
+  t4: 'tick ` dollar ${ y } back \\ slash',
+  t5: 'mail a@b.c and @if (x) { y }',
+  t6: 'close }} and {',
+  t7: 'a { # }',
+  t8: 'raw > gt and 1 < 2',
+  t9: '{ pre } `${x}` \\',
+  t10: 'inside { b } @else',
+};
+
+function compile(src: string): string {
+  const { ast } = parse(src, { filename: 'Test.rozie' });
+  if (!ast) throw new Error('parse() returned null');
+  const { ir } = lowerToIR(ast, { modifierRegistry: createDefaultRegistry() });
+  if (!ir) throw new Error('lowerToIR() returned null');
+  return emitReact(ir, { filename: 'Test.rozie', source: src }).code;
+}
+
+/** The text each `<p class="tN">` renders, read from the parsed JSX (`#` = an expression). */
+function renderedTexts(code: string): Record<string, string> {
+  const file = babelParse(code, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
+  const out: Record<string, string> = {};
+  const visit = (n: any): void => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) return n.forEach(visit);
+    if (n.type === 'JSXElement') {
+      const cls = n.openingElement.attributes.find((a: any) => a.name?.name === 'className');
+      const v = cls?.value;
+      const name = v?.type === 'StringLiteral' ? v.value : v?.expression?.type === 'StringLiteral' ? v.expression.value : null;
+      if (name && /^t\d+$/.test(name)) {
+        out[name] = n.children
+          .map((c: any) =>
+            c.type === 'JSXText'
+              ? c.value
+              : c.expression?.type === 'StringLiteral'
+                ? c.expression.value
+                : '#',
+          )
+          .join('');
+      }
+    }
+    for (const k of Object.keys(n)) if (k !== 'loc' && k !== 'extra') visit(n[k]);
+  };
+  visit(file.program);
+  return out;
+}
+
+describe('React static template text renders literally', () => {
+  const code = compile(SRC);
+  const texts = renderedTexts(code);
+  for (const [cls, text] of Object.entries(EXPECTED)) {
+    it(`<p class="${cls}"> renders ${JSON.stringify(text)}`, () => {
+      expect(texts[cls]).toBe(text);
+    });
+  }
+});

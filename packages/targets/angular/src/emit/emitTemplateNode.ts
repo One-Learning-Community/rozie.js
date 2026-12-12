@@ -319,14 +319,26 @@ function emitStaticText(node: TemplateStaticTextIR): string {
     // HTML drops one line break right after <pre>/<textarea>; written as `&#10;` Angular keeps it,
     // so drop it here (core keeps and flags it, final fix wave B6).
     const text = node.preLeadingNewline ? node.text.replace(/^\r?\n/, '') : node.text;
-    return text.replace(/\r?\n/g, '&#10;');
+    return angularText(text).replace(/\r?\n/g, '&#10;');
   }
   if (node.formatting) return foldingFormatting.has(node) ? '' : node.text;
   // HTML whitespace only (Vue's condense set): a no-break space is text, not whitespace.
   if (node.text !== '' && /^[\t\r\n\f ]+$/.test(node.text)) {
     return afterBlockText.has(node) ? '<ng-container>&ngsp;</ng-container>' : '&ngsp;';
   }
-  return node.text;
+  return angularText(node.text);
+}
+
+/**
+ * Static text as Angular template text. Under the control-flow syntax `@` before a name opens a
+ * block, `}` closes one and `{` opens an ICU expansion, so `<p>a { b } c</p>` did not compile
+ * (data-table 0.11.0 wave). They are written as character references, as Angular's own errors
+ * advise; Angular decodes them back to the literal character. (A Rozie `{{ }}` is a separate
+ * interpolation node, so no static text can form one.)
+ */
+const ANGULAR_TEXT_SPECIAL: Record<string, string> = { '{': '&#123;', '}': '&#125;', '@': '&#64;' };
+function angularText(text: string): string {
+  return text.replace(/[{}@]/g, (ch) => ANGULAR_TEXT_SPECIAL[ch]!);
 }
 
 /**

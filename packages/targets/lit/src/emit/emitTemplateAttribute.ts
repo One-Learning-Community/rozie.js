@@ -72,6 +72,22 @@ const BOOLEAN_ATTRS = new Set([
 
 const FORM_INPUT_TAGS = new Set(['input', 'textarea', 'select']);
 
+/**
+ * A binding on a NATIVE element that must set the DOM property, not the attribute, because the
+ * element stops following the attribute once the user has interacted (or has no attribute at
+ * all). Vue sets these as properties:
+ *   - `value` / `checked` on input / textarea / select (a clicked checkbox ignores `checked`);
+ *   - `selected` on option (the attribute is only the default selection);
+ *   - `indeterminate` on input (no such attribute exists).
+ * Called only for native (`html`) tags; components and custom elements keep their own rules.
+ */
+export function bindsNativeProperty(name: string, tagName: string): boolean {
+  if ((name === 'value' || name === 'checked') && FORM_INPUT_TAGS.has(tagName)) return true;
+  if (name === 'selected') return tagName === 'option';
+  if (name === 'indeterminate') return tagName === 'input';
+  return false;
+}
+
 export function emitTemplateAttribute(
   attr: AttributeBinding,
   ir: IRComponent,
@@ -136,7 +152,7 @@ export function emitTemplateAttribute(
     const expr = rewriteTemplateExpression(attr.expression, ir);
     // Form-input value/checked bind the property, before the boolean-attribute rule (see
     // emitTemplate.ts: a clicked checkbox stops following the `checked` attribute).
-    if ((attr.name === 'value' || attr.name === 'checked') && FORM_INPUT_TAGS.has(tagName)) {
+    if (bindsNativeProperty(attr.name, tagName)) {
       return `.${attr.name}=\${${expr}}`;
     }
     if (BOOLEAN_ATTRS.has(attr.name)) {

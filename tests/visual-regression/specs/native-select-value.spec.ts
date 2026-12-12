@@ -44,4 +44,44 @@ for (const target of TARGETS) {
     await expect(late.locator('option')).toHaveCount(3);
     await expect(late).toHaveValue('c'); // options arriving after the value
   });
+
+  // data-table 0.11.0 wave: `<option :selected>` and `<input :indeterminate>` set the DOM
+  // property, so they keep following state after the user has interacted (Lit bound the
+  // attributes: an option the user picked ignores its `selected` attribute, and `indeterminate`
+  // has no attribute at all).
+  runner(`native-select-value [${target}]: <option :selected> follows state after a user pick`, async ({ page }) => {
+    // FINDING (not fixed in this wave, owner decision pending): Svelte 5 itself sets `selected`
+    // on an <option> as an ATTRIBUTE (`set_selected`), so after a user pick the option no longer
+    // follows state. Asserted as a known failure so the cell turns red once it is fixed.
+    test.fail(target === 'svelte', 'Svelte 5 binds <option selected> as an attribute');
+    await page.goto(`/?example=NativeSelectValue&target=${target}`);
+    const sel = page.getByTestId('optsel');
+    await expect(sel).toHaveValue('a'); // first render
+    await sel.selectOption('c'); // the user picks c
+    await expect(page.getByTestId('opt-readout')).toHaveText('c');
+    await page.getByTestId('opt-a').click();
+    await expect(page.getByTestId('opt-readout')).toHaveText('a');
+    await expect(sel).toHaveValue('a');
+    await page.getByTestId('opt-c').click(); // back to the option the user picked
+    await expect(page.getByTestId('opt-readout')).toHaveText('c');
+    await expect(sel).toHaveValue('c');
+  });
+
+  runner(`native-select-value [${target}]: <input :indeterminate> follows state`, async ({ page }) => {
+    // FINDING (not fixed in this wave, owner decision pending): React has no `indeterminate`
+    // prop; `indeterminate={x}` never sets the property. Asserted as a known failure so the cell
+    // turns red once it is fixed.
+    test.fail(target === 'react', 'React does not set the indeterminate property');
+    await page.goto(`/?example=NativeSelectValue&target=${target}`);
+    const box = page.getByTestId('mixed');
+    const indeterminate = () => box.evaluate((el) => (el as HTMLInputElement).indeterminate);
+    await expect.poll(indeterminate).toBe(true); // first render
+    await box.click(); // a click clears indeterminate natively
+    await expect.poll(indeterminate).toBe(false);
+    await page.getByTestId('mixed-off').click();
+    await page.getByTestId('mixed-on').click();
+    await expect.poll(indeterminate).toBe(true);
+    await page.getByTestId('mixed-off').click();
+    await expect.poll(indeterminate).toBe(false);
+  });
 }

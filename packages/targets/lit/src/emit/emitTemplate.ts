@@ -66,6 +66,7 @@ import {
   stripKeynavSyntheticEvents,
 } from './emitKeynav.js';
 import { eventTypeFor } from './emitListeners.js';
+import { bindsNativeProperty } from './emitTemplateAttribute.js';
 // Phase 07.2 Plan 03 — consumer-side slot-fill emit for component-tag elements.
 import { type EmitSlotFillerCtx, emitSlotFiller, findTagClose } from './emitSlotFiller.js';
 import { collectMethodNamesFromIR } from './methodNames.js';
@@ -477,9 +478,11 @@ function emitStaticText(node: TemplateStaticTextIR, _opts: EmitTemplateOpts): st
   // Gate A: a whitespace-only node core marked `formatting` renders nothing under Vue's rules; a
   // lit-html template would render it, so it is omitted.
   if (node.formatting) return '';
-  // Static text — lit-html escapes interpolated values but leaves raw HTML
-  // characters in static segments alone. Preserve byte-for-byte.
-  return node.text;
+  // Static text — lit-html escapes interpolated values but leaves raw HTML characters in static
+  // segments alone, so the HTML is kept byte-for-byte. The template itself is a JS template
+  // literal, though: a backtick ended it, `${` opened an expression and a backslash started an
+  // escape (data-table 0.11.0 wave). Those three are escaped so the literal cooks back to the text.
+  return node.text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 }
 
 function attributeIsRModel(attr: AttributeBinding): boolean {
@@ -770,10 +773,12 @@ function emitAttribute(
       return `.${propName}=\${${expr}}`;
     }
 
-    // Property bindings: .prop = ${expr} for form-input value/checked. Before the boolean
-    // attribute rule: `?checked` sets the attribute, which a checkbox stops following once
-    // the user has clicked it, so a later false left the box ticked. Vue sets the property.
-    if ((attr.name === 'value' || attr.name === 'checked') && FORM_INPUT_TAGS.has(tagName)) {
+    // Property bindings: .prop = ${expr} for form-input value/checked, option selected and input
+    // indeterminate. Before the boolean attribute rule: `?checked` sets the attribute, which a
+    // checkbox stops following once the user has clicked it, so a later false left the box
+    // ticked; `?selected` likewise once the user picks another option, and `indeterminate` has
+    // no attribute at all. Vue sets the property.
+    if (bindsNativeProperty(attr.name, tagName)) {
       return `.${attr.name}=\${${expr}}`;
     }
 

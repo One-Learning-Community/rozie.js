@@ -164,11 +164,14 @@ function ctxRenames(ctx: EmitNodeCtx): readonly ScopeRename[] {
 }
 
 function emitStaticText(node: TemplateStaticTextIR): string {
-  // Svelte preserves whitespace inside elements; htmlparser2 already produced
-  // clean text. Curly braces in static text would be problematic, but our
-  // examples don't include them.
-  return node.text;
+  // Svelte preserves whitespace inside elements; htmlparser2 already produced clean text. Svelte
+  // reads `{` in text as an expression tag and a raw `<` as a tag, so `<p>a { b } c</p>` rendered
+  // `b`'s value or failed to compile (data-table 0.11.0 wave): they are written as character
+  // references, which Svelte decodes back to the literal character.
+  return node.text.replace(/[{}<]/g, (ch) => SVELTE_TEXT_SPECIAL[ch]!);
 }
+
+const SVELTE_TEXT_SPECIAL: Record<string, string> = { '{': '&#123;', '}': '&#125;', '<': '&lt;' };
 
 /**
  * Debug fix(33-04) (tiptap-nodeview svelte reflow) — drop insignificant

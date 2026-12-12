@@ -63,6 +63,17 @@ const CASES: ReadonlyArray<readonly [string, string]> = [
   ['slot-child-nbsp', '\u00a0'],
   ['pre-blank', '\nx'],
   ['slot-fb-nbsp', 'a\u00a0b'],
+  // data-table 0.11.0 wave: static text with `{ }` (JSX, Svelte, Angular), `@` (Angular blocks),
+  // and backtick / `${` / backslash (Lit's template literal) renders literally.
+  ['text-braces', 'a { b } c'],
+  ['text-braces-interp', 'a { b } 3'],
+  ['text-braces-around', 'a { 3 }'],
+  ['text-entities', 'lt < gt > amp &'],
+  ['text-template-literal', 'tick ` dollar ${ y } back \\ slash'],
+  ['text-at', 'mail a@b.c and @if (x) { y }'],
+  ['text-close', 'close }} and {'],
+  ['pre-braces', '{ pre } `${x}` \\'],
+  ['rif-braces', 'in { b } @else'],
 ];
 
 for (const target of TARGETS) {
