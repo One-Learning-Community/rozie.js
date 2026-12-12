@@ -1,14 +1,5 @@
 # @rozie/babel-plugin
 
-## 0.12.1
-
-### Patch Changes
-
-- Updated dependencies [2696baa]
-- Updated dependencies [27e63f2]
-- Updated dependencies [2696baa]
-  - @rozie/core@0.12.1
-
 ## 0.12.0
 
 ### Patch Changes

@@ -1,11 +1,5 @@
 # @rozie-ui/tiptap-angular
 
-## 0.6.2
-
-### Patch Changes
-
-- a60bdf1: Regenerated: a portal slot's view now carries its scope as the template context's `$implicit` as well as under its named keys, so a consumer `<ng-template let-scope>` (a whole-scope fill) receives the scope object. Destructured `let-x="x"` fills behave as before.
-
 ## 0.6.1
 
 ### Patch Changes

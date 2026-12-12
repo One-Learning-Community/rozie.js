@@ -1,14 +1,5 @@
 # @rozie-ui/rete-react
 
-## 0.4.3
-
-### Patch Changes
-
-- 4f235fd: Regenerated with the compiler's character-reference fix. Static text written with a character reference (`&#8203;` in the data-table placeholder skeleton, `&#8722;` and `&#9744;` on the rete controls) is now emitted as the character itself. What renders is unchanged.
-- Updated dependencies [4373be2]
-- Updated dependencies [27e63f2]
-  - @rozie/runtime-react@0.11.3
-
 ## 0.4.2
 
 ### Patch Changes

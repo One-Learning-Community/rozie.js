@@ -1,12 +1,5 @@
 # @rozie/runtime-react
 
-## 0.11.3
-
-### Patch Changes
-
-- 4373be2: `rozieNativeListeners` and `rozieIndeterminate` forward a React 19 callback ref's cleanup: when the element's own ref returns a cleanup function, it is called on detach instead of the ref being called again with `null`.
-- 27e63f2: New helpers used by components compiled with this `@rozie/core`: `rozieSelected` (Svelte action that keeps an `<option>`'s `selected` property in step with its `:selected` binding) and `rozieIndeterminate` (React ref callback that sets an `<input>`'s `indeterminate` property and forwards the element's ref).
-
 ## 0.11.2
 
 ### Patch Changes
