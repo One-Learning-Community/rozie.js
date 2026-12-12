@@ -61,6 +61,8 @@ Before 0.3.2 an editable non-grouping column would open an editor on a group-hea
 Before 0.9.2 (0.9.3 for `@rozie-ui/data-table-lit`) an editable column opened an editor on a `getSubRows` child row, and committing wrote the value onto whichever **top-level record** sat at the child's visible row position (and emitted `cell-edit-commit` for the child). Paste and fill-drag wrote through the same path. If your app edited a tree table, audit for records changed this way.
 :::
 
+**A parent that saves and refetches.** With one-way `data` and no `getRowId`, the table can only tell rows apart by position. When new data arrives while an editor is open (for example a refetch inside your `cell-edit-commit` handler, after a `Tab` has already opened the next editor), the editor stays open only if the row under it still holds a record equal to the one it opened on. Equal means the same data: a JSON or `structuredClone` round-trip of the records the table wrote counts as equal, with nested objects, arrays and `Date`s compared by value. Otherwise, for instance when the refetch comes back in another order or the server changed the record, the editor is cancelled and nothing is written. If your refetch may return changed or reordered records, pass `getRowId`: the open editor then follows its record by id.
+
 ## What an emptied cell commits
 
 Clearing a cell — deleting its text and committing, `Delete`/`Backspace` over a range, a `Cut`,
@@ -102,7 +104,7 @@ import { DataTable, Column, EditorText, EditorNumber, EditorSelect, EditorCheckb
 //  Lit: the single side-effect import registers the <rozie-editor-*> custom elements.)
 ```
 
-Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column, row, value, commit, cancel, autofocus }` (`rangeSize` is there too, for your own editors) — and `EditorSelect` additionally takes `options: [{ value, label }]` (the same shape as `<Column editorOptions>`). Mark the column `editor="custom"` so the slot drives rendering, then dispatch by `columnId` inside `#editor` and forward the scope to the matching drop-in. Use them **as-is**, or fork one as a template for a bespoke editor.
+Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column, row, value, commit, cancel, autofocus, typedText }` (`rangeSize` is there too, for your own editors; `EditorText` and `EditorNumber` read `typedText`, the others ignore it) — and `EditorSelect` additionally takes `options: [{ value, label }]` (the same shape as `<Column editorOptions>`). Mark the column `editor="custom"` so the slot drives rendering, then dispatch by `columnId` inside `#editor` and forward the scope to the matching drop-in. Use them **as-is**, or fork one as a template for a bespoke editor.
 
 | Component | Renders | Extra props |
 | --- | --- | --- |
@@ -114,7 +116,7 @@ Each drop-in takes the `#editor` slot scope as its props — `{ columnId, column
 
 ### Opening a custom editor by typing
 
-When a printable key opens a `custom` editor, the `#editor` scope carries `typedText`: the key that opened it, plus any keys typed before focus reaches your editor (Backspace removes the last one). It is `null` when the editor was opened any other way (`F2`, `Enter`, a click, `editCell`, a row edit), and for every cell except the one being opened. It is set before your editor first renders and updates during that short opening window, stops changing once focus is inside the editor's cell, and goes back to `null` when the edit ends. `value` is still the stored value. An `Escape` typed in the window cancels the edit; an `Enter` or `Tab` is delivered to your editor's focused control once it has focus (if nothing in the editor takes focus, the editor stays open with the typed text).
+When a printable key opens a `custom` editor, the `#editor` scope carries `typedText`: the key that opened it, plus any keys typed before focus reaches your editor (Backspace removes the last one). It is `null` when the editor was opened any other way (`F2`, `Enter`, a click, `editCell`, a row edit), and for every cell except the one being opened. It is set before your editor first renders and updates during that short opening window, stops changing once focus is inside the editor's cell, and goes back to `null` when the edit ends. `value` is still the stored value. An `Escape` typed in the window cancels the edit, unless your editor calls `preventDefault()` on it; an `Enter` or `Tab` is delivered to your editor's focused control once it has focus (if nothing in the editor takes focus, the editor stays open with the typed text, and the keys typed after the `Enter` or `Tab` are dropped; keys reach your editor again once it takes focus).
 
 `EditorText` and `EditorNumber` take `typedText` as a prop: given a string they start their draft from it instead of `value`, with the caret at the end, so typing `-5` and `Enter` on a number cell commits `-5`. Spreading the scope into them forwards it with no change:
 

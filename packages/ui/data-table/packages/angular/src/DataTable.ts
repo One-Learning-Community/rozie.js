@@ -2563,8 +2563,27 @@ export class DataTable {
   elementScroll = (offset: any, options: any, instance: any) => {
     if (instance.options.horizontal || instance.scrollState) return virtualElementScroll(offset, options, instance);
     this.noteScrollEnd();
-    if (!this.scrollEndHeld()) return virtualElementScroll(offset, options, instance);
-    this.holdScrollEnd();
+    if (this.scrollEndHeld()) {
+      this.vcScrollBase = -1;
+      this.holdScrollEnd();
+      return;
+    }
+    // Not held. A correction (`adjustments` set) is `offset` = the scroll offset virtual-core read
+    // at the last scroll EVENT, plus everything it has added since. If the view has been scrolled
+    // since that event (from script, between frames — the event comes with the next frame), that
+    // target is the old position plus the correction: the scroll is undone (measured: a 2,000px
+    // scroll up, made in the frame the rows under it were first measured, was put back exactly).
+    // So when the offset in the DOM is not the one virtual-core's arithmetic expects, apply only
+    // this correction's own share to where the view IS, until virtual-core reads the offset again.
+    if (!this.gridScrollEl || !options || options.adjustments === undefined) return virtualElementScroll(offset, options, instance);
+    const sameBase = offset === this.vcScrollBase;
+    const share = options.adjustments - (sameBase ? this.vcScrollAdj : 0);
+    if (!sameBase) this.vcScrollRebased = false;
+    if (!this.vcScrollRebased && Math.abs(this.gridScrollEl.scrollTop - (sameBase ? this.vcScrollTop : offset)) > 1) this.vcScrollRebased = true;
+    this.vcScrollBase = offset;
+    this.vcScrollAdj = options.adjustments;
+    if (this.vcScrollRebased) this.gridScrollEl.scrollTop = this.gridScrollEl.scrollTop + share;else virtualElementScroll(offset, options, instance);
+    this.vcScrollTop = this.gridScrollEl.scrollTop;
   };
   // table-core instance — top-level `let` referenced from hooks → React hoists to
   // useRef (hoistModuleLet). NULL until $onMount: constructTable lives in $onMount so its
@@ -2621,6 +2640,13 @@ export class DataTable {
   // scrollEndHolding: the shared engine is re-feeding the estimate and correcting the anchor row
   // (it writes scrollTop itself); the end-pin is not re-judged on that write.
   scrollEndHolding: boolean = false;
+  // The row virtualizer's last scroll correction, as elementScroll() saw it: the base offset it was
+  // computed from, the accumulated adjustment, the offset the DOM ended at, and whether the view
+  // was found scrolled away from virtual-core's arithmetic since that base was read.
+  vcScrollBase: number = -1;
+  vcScrollAdj: number = 0;
+  vcScrollTop: number = -1;
+  vcScrollRebased: boolean = false;
   // ── Grid interaction-mode constants + DOM root (phase 49, REQ-2/6) ────────────────────
   // Fixed PageUp/PageDown row step (D-06). Phase 53 swaps this for the visible-window size
   // via the same focusActiveCell() scroll-into-view seam — kept a top-level const so that
@@ -4120,7 +4146,10 @@ export class DataTable {
   //     the table looked (a scroll to the bottom reaches the maximum of THAT moment; rows measured
   //     before the scroll is judged may already have made the content taller — measured: a scroll
   //     made in the frame of the first measurement was judged 1,116px from the end and left
-  //     there), OR at the end of virtual-core's model (its total − viewport − offset).
+  //     there). Judged on the DOM only, never on virtual-core's model: while rendered rows are
+  //     still unmeasured the DOM is taller than the model, so an offset well short of the DOM end
+  //     is already past the model's — and the view would be carried to an end the user never
+  //     scrolled to.
   //   - Only a container that actually scrolls can be at its end: a table shorter than its box is
   //     at offset 0 = maximum 0, and must not jump to the bottom when its rows later grow.
   //   - Once pinned, growth never clears the pin: it leaves the offset where it was. Only a move
@@ -4132,8 +4161,14 @@ export class DataTable {
     const maxTop = this.gridScrollEl.scrollHeight - this.gridScrollEl.clientHeight;
     if (!this.virtualizer.scrollState && top !== this.scrollEndPinnedTop) {
       const count = this.windowSource().length;
-      const atEnd = maxTop > 1 && (maxTop - top <= 1 || this.scrollEndSeenMax > 1 && Math.abs(top - this.scrollEndSeenMax) <= 1 || this.virtualizer.getVirtualDistanceFromEnd() <= 1);
-      const movedUp = top < this.scrollEndPinnedTop - 1;
+      const atEnd = maxTop > 1 && (maxTop - top <= 1 || this.scrollEndSeenMax > 1 && Math.abs(top - this.scrollEndSeenMax) <= 1);
+      // Any decrease that did not land on the maximum is the user: the table only ever writes the
+      // maximum while it holds the end, and a browser clamp (content shrank) lands ON the new
+      // maximum, which `atEnd` already covers. No tolerance here — with one, a scroll that creeps
+      // up a pixel per event is never seen as a move (each step is within the tolerance of the
+      // offset recorded at the step before), the pin stays latched, and the next sweep puts the
+      // view back at the bottom.
+      const movedUp = top < this.scrollEndPinnedTop;
       this.scrollEndPinned = atEnd || this.scrollEndPinned && !movedUp && count === this.scrollEndPinnedCount;
       this.scrollEndPinnedTop = top;
       this.scrollEndPinnedCount = count;
@@ -9991,6 +10026,12 @@ export class DataTable {
     }
     return false;
   };
+  // The nearest `sel` ancestor of `node`, only when it belongs to THIS grid (fix round 2, G4): with
+  // two tables on a page, focus can sit in the other one's cell while a replay is pending.
+  ownClosest = (node: any, sel: any) => {
+    const hit = node && node.closest ? node.closest(sel) : null;
+    return hit && this.gridRoot && hit.closest('.rozie-data-table') === this.gridRoot ? hit : null;
+  };
   // Polls (after focusEditorWhenReady's own poll, in the same frame) until focus sits in the open
   // editor, built-in or drop-in, then ends the window and replays the closing key there. Gives up
   // with the editor gone (session changed) or after 60 frames.
@@ -10005,7 +10046,7 @@ export class DataTable {
       }
       let ae = this.gridRoot && this.gridRoot.getRootNode ? this.gridRoot.getRootNode().activeElement : null;
       while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
-      if (ae && (ae.closest && ae.closest('[data-editing-cell]') || ta.custom && this.insideEditingCell(ta, ae))) {
+      if (ae && (this.ownClosest(ae, '[data-editing-cell]') || ta.custom && this.insideEditingCell(ta, ae))) {
         this.typeAhead = null;
         this.replayTerminal(ae, ta);
         return;
@@ -10014,8 +10055,9 @@ export class DataTable {
       if (attempts >= 60 && ta.custom) {
         // Nothing in the custom editor's cell took focus. An Escape still cancels (replayed on the
         // drop-in wrapper, which cancels for it); an Enter/Tab cannot commit an editor the host does
-        // not own, so the editor stays open with its typed text. Fix round 1 (F6): the keys queued
-        // after the closing key go to the grid, as they would have with no window.
+        // not own, so the editor stays open with its typed text, and the keys queued after it are
+        // dropped (the grid ignores keys while an editor is open). After an Escape the queued keys
+        // follow the cancel to the grid (fix round 1, F6).
         this.typeAhead = null;
         const cellEl = this.typeAheadCellEl(ta);
         const wrapper = cellEl && cellEl.querySelector ? cellEl.querySelector('[data-custom-editor]') : null;
@@ -10025,11 +10067,6 @@ export class DataTable {
             after: ta.after,
             custom: true
           });
-        } else if (ta.after && ta.after.length) {
-          const ae = this.deepActiveElement();
-          if (ae && ae.closest && ae.closest('[data-grid-cell]')) {
-            for (let i = 0; i < ta.after.length; i++) this.keydownOn(this.deepActiveElement() || ae, ta.after[i]);
-          }
         }
         return;
       }
@@ -10083,13 +10120,13 @@ export class DataTable {
     const tick = () => {
       if (!this.gridRoot) return;
       const ae = this.deepActiveElement();
-      const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'));
+      const inEditor = !!this.ownClosest(ae, '[data-editing-cell]');
       if (inEditor && this.editSession !== fromSession) {
         this.typeIntoEditor(ae, keys);
         return;
       }
       const editorOpen = !!(this.gridRoot.querySelector && this.gridRoot.querySelector('[data-editing-cell]'));
-      if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+      if (!editorOpen && this.ownClosest(ae, '[data-grid-cell]')) {
         for (let i = 0; i < keys.length; i++) {
           const target = this.deepActiveElement() || ae;
           this.keydownOn(target, keys[i]);

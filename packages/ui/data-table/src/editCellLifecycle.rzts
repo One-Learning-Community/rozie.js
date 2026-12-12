@@ -429,6 +429,12 @@ const typeAheadKey = (e) => {
   }
   return false
 }
+// The nearest `sel` ancestor of `node`, only when it belongs to THIS grid (fix round 2, G4): with
+// two tables on a page, focus can sit in the other one's cell while a replay is pending.
+const ownClosest = (node, sel) => {
+  const hit = node && node.closest ? node.closest(sel) : null
+  return hit && gridRoot && hit.closest('.rozie-data-table') === gridRoot ? hit : null
+}
 // Polls (after focusEditorWhenReady's own poll, in the same frame) until focus sits in the open
 // editor, built-in or drop-in, then ends the window and replays the closing key there. Gives up
 // with the editor gone (session changed) or after 60 frames.
@@ -440,7 +446,7 @@ const flushTypeAheadWhenReady = () => {
     if (ta.session !== editSession) { typeAhead = null; return }
     let ae = gridRoot && gridRoot.getRootNode ? gridRoot.getRootNode().activeElement : null
     while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
-    if (ae && ((ae.closest && ae.closest('[data-editing-cell]')) || (ta.custom && insideEditingCell(ta, ae)))) {
+    if (ae && (ownClosest(ae, '[data-editing-cell]') || (ta.custom && insideEditingCell(ta, ae)))) {
       typeAhead = null
       replayTerminal(ae, ta)
       return
@@ -449,18 +455,14 @@ const flushTypeAheadWhenReady = () => {
     if (attempts >= 60 && ta.custom) {
       // Nothing in the custom editor's cell took focus. An Escape still cancels (replayed on the
       // drop-in wrapper, which cancels for it); an Enter/Tab cannot commit an editor the host does
-      // not own, so the editor stays open with its typed text. Fix round 1 (F6): the keys queued
-      // after the closing key go to the grid, as they would have with no window.
+      // not own, so the editor stays open with its typed text, and the keys queued after it are
+      // dropped (the grid ignores keys while an editor is open). After an Escape the queued keys
+      // follow the cancel to the grid (fix round 1, F6).
       typeAhead = null
       const cellEl = typeAheadCellEl(ta)
       const wrapper = cellEl && cellEl.querySelector ? cellEl.querySelector('[data-custom-editor]') : null
       if (wrapper && ta.terminal && ta.terminal.key === 'Escape') {
         replayTerminal(wrapper, { terminal: ta.terminal, after: ta.after, custom: true })
-      } else if (ta.after && ta.after.length) {
-        const ae = deepActiveElement()
-        if (ae && ae.closest && ae.closest('[data-grid-cell]')) {
-          for (let i = 0; i < ta.after.length; i++) keydownOn(deepActiveElement() || ae, ta.after[i])
-        }
       }
       return
     }
@@ -512,10 +514,10 @@ const replayQueuedKeys = (keys, fromSession) => {
   const tick = () => {
     if (!gridRoot) return
     const ae = deepActiveElement()
-    const inEditor = !!(ae && ae.closest && ae.closest('[data-editing-cell]'))
+    const inEditor = !!ownClosest(ae, '[data-editing-cell]')
     if (inEditor && editSession !== fromSession) { typeIntoEditor(ae, keys); return }
     const editorOpen = !!(gridRoot.querySelector && gridRoot.querySelector('[data-editing-cell]'))
-    if (!editorOpen && ae && ae.closest && ae.closest('[data-grid-cell]')) {
+    if (!editorOpen && ownClosest(ae, '[data-grid-cell]')) {
       for (let i = 0; i < keys.length; i++) {
         const target = deepActiveElement() || ae
         keydownOn(target, keys[i])

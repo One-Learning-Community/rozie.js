@@ -88,6 +88,19 @@
   lastActiveCell: '',
   activeCellCount: 0,
   getActiveResult: '',
+  // (C) D-19's "a table that does not scroll is not at its end": five short rows and two
+  // columns, present AT MOUNT (not seeded in $onMount), inside a 300px box they do not fill.
+  smallCols: [
+    { id: 'name', field: 'name', header: 'Name' },
+    { id: 'note', field: 'note', header: 'Note' },
+  ],
+  smallRows: [
+    { id: 0, name: 'r0', note: 'n0', tall: false },
+    { id: 1, name: 'r1', note: 'n1', tall: false },
+    { id: 2, name: 'r2', note: 'n2', tall: false },
+    { id: 3, name: 'r3', note: 'n3', tall: false },
+    { id: 4, name: 'r4', note: 'n4', tall: false },
+  ],
 }
 </data>
 
@@ -200,6 +213,18 @@ const unpinAll = (): void => {
   $data.colPinning = { start: [], end: [] }
 }
 
+// (C): the same five rows grow tall (the row COUNT is unchanged), so the table starts to
+// overflow its box; and 40 more rows are appended.
+const growSmall = (): void => {
+  $data.smallRows = $data.smallRows.map((r: Record<string, unknown>) => ({ ...r, tall: true }))
+}
+const addSmall = (): void => {
+  const next = $data.smallRows.slice()
+  const base = next.length
+  for (let i = 0; i < 40; i++) next.push({ id: base + i, name: 'r' + (base + i), note: 'n' + (base + i), tall: i % 5 === 0 })
+  $data.smallRows = next
+}
+
 const editCol5 = (): void => {
   const api = $refs.dt
   if (api && api.editCell) api.editCell(0, 5)
@@ -219,6 +244,8 @@ const editCol5 = (): void => {
     <button type="button" data-testid="pin-col3-start" @click="pinCol3Start">pin Col 3 start</button>
     <button type="button" data-testid="pin-col6-end" @click="pinCol6End">pin Col 6 end</button>
     <button type="button" data-testid="unpin-all" @click="unpinAll">unpin all</button>
+    <button type="button" data-testid="small-grow" @click="growSmall">small: grow rows</button>
+    <button type="button" data-testid="small-add" @click="addSmall">small: add rows</button>
     <span class="label">cols:</span>
     <span class="readout" data-testid="col-count">{{ $data.colCount }}</span>
     <span class="label">rows:</span>
@@ -270,6 +297,21 @@ const editCol5 = (): void => {
              seed) — a real multi-line block, not a CSS trick, so measureElement observes a
              genuinely different clientHeight. -->
         <span data-testid="cell-display-both" :class="{ 'dt-tall-cell': row && row.tall }">{{ value }}</span>
+      </template>
+    </DataTable>
+  </div>
+
+  <!-- (C) A table that does NOT fill its box (D-19: no end to be at). Rows windowed +
+       autoMeasure, data present at mount. -->
+  <div data-testid="grid-table-small" style="--rozie-data-table-max-height: 300px">
+    <DataTable
+      virtual="rows"
+      :autoMeasure="true"
+      :data="$data.smallRows"
+      :columns="$data.smallCols"
+    >
+      <template #cell="{ value, row }">
+        <span :class="{ 'dt-tall-cell': row && row.tall }">{{ value }}</span>
       </template>
     </DataTable>
   </div>

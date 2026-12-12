@@ -217,7 +217,10 @@ const REMEASURE_MAX_FRAMES = 10
 //     the table looked (a scroll to the bottom reaches the maximum of THAT moment; rows measured
 //     before the scroll is judged may already have made the content taller — measured: a scroll
 //     made in the frame of the first measurement was judged 1,116px from the end and left
-//     there), OR at the end of virtual-core's model (its total − viewport − offset).
+//     there). Judged on the DOM only, never on virtual-core's model: while rendered rows are
+//     still unmeasured the DOM is taller than the model, so an offset well short of the DOM end
+//     is already past the model's — and the view would be carried to an end the user never
+//     scrolled to.
 //   - Only a container that actually scrolls can be at its end: a table shorter than its box is
 //     at offset 0 = maximum 0, and must not jump to the bottom when its rows later grow.
 //   - Once pinned, growth never clears the pin: it leaves the offset where it was. Only a move
@@ -229,8 +232,14 @@ const noteScrollEnd = () => {
   const maxTop = gridScrollEl.scrollHeight - gridScrollEl.clientHeight
   if (!virtualizer.scrollState && top !== scrollEndPinnedTop) {
     const count = windowSource().length
-    const atEnd = maxTop > 1 && (maxTop - top <= 1 || (scrollEndSeenMax > 1 && Math.abs(top - scrollEndSeenMax) <= 1) || virtualizer.getVirtualDistanceFromEnd() <= 1)
-    const movedUp = top < scrollEndPinnedTop - 1
+    const atEnd = maxTop > 1 && (maxTop - top <= 1 || (scrollEndSeenMax > 1 && Math.abs(top - scrollEndSeenMax) <= 1))
+    // Any decrease that did not land on the maximum is the user: the table only ever writes the
+    // maximum while it holds the end, and a browser clamp (content shrank) lands ON the new
+    // maximum, which `atEnd` already covers. No tolerance here — with one, a scroll that creeps
+    // up a pixel per event is never seen as a move (each step is within the tolerance of the
+    // offset recorded at the step before), the pin stays latched, and the next sweep puts the
+    // view back at the bottom.
+    const movedUp = top < scrollEndPinnedTop
     scrollEndPinned = atEnd || (scrollEndPinned && !movedUp && count === scrollEndPinnedCount)
     scrollEndPinnedTop = top
     scrollEndPinnedCount = count

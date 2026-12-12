@@ -1627,6 +1627,46 @@ for (const target of TARGETS) {
     await expect.poll(async () => tt2Cell(page, 1, 2).getAttribute('tabindex'), { timeout: 10_000 }).toBe('0');
   });
 
+  runnerFor(target)(`data-table-dropins typedText [${target}]: G4 keys after an Enter for an editor that never takes focus are dropped, never sent to another grid`, async ({ page }) => {
+    const table = await openTyped2(page, target, 0, 2);
+    await expect(ttCell(page, 0, 0)).toHaveAttribute('tabindex', '0');
+    // The burst, then focus moves to a cell of ANOTHER table on the page before the opening
+    // window (60 frames) gives up.
+    await page.evaluate(() => {
+      let active: Element | null = document.activeElement;
+      while (active && (active as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot?.activeElement) {
+        active = (active as Element & { shadowRoot: ShadowRoot }).shadowRoot.activeElement;
+      }
+      if (!active) throw new Error('nothing focused');
+      for (const key of ['z', 'Enter', 'ArrowDown']) {
+        active.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }));
+      }
+      const deepFind = (root: Element | Document | ShadowRoot, sel: string): HTMLElement | null => {
+        const hit = root.querySelector(sel) as HTMLElement | null;
+        if (hit) return hit;
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) {
+            const inner = deepFind(sr, sel);
+            if (inner) return inner;
+          }
+        }
+        return null;
+      };
+      const other = deepFind(document, '[data-testid="typed-table"]');
+      const cell = other && deepFind(other, '[data-grid-cell][data-row="0"][data-col-index="0"]');
+      if (!cell) throw new Error('no cell in the other table');
+      cell.focus();
+    });
+    await settleFramesD(page, 75);
+    // The editor that never took focus is still open with its typed text, nothing was written,
+    // and the other table did not receive the ArrowDown.
+    await expect(table.getByTestId('typed-live')).toHaveText('z');
+    expect((await tt2Model(page))[0]?.nof).toBe('f1');
+    await expect(ttCell(page, 1, 0)).not.toHaveAttribute('tabindex', '0');
+    await expect(ttCell(page, 0, 0)).toHaveAttribute('tabindex', '0');
+  });
+
   runnerFor(target)(`data-table-dropins typedText [${target}]: F7 an editor that moved with its record during the opening window is still cancelled by Escape`, async ({ page }) => {
     const table = await openTyped2(page, target, 0, 2);
     await page.evaluate(() => {

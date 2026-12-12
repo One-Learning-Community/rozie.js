@@ -116,3 +116,34 @@ describe('structurallyEqualRecord (0.11.0 F2)', () => {
     expect(structurallyEqualRecord(deepA, deepB)).toBe(false)
   })
 })
+
+describe('structurallyEqualRecord (0.11.0 fix round 2, G5)', () => {
+  it('compares a top-level record by its own keys whatever its prototype (0.10.2 shallow rule)', () => {
+    class Row { constructor(public id: number, public b: string) {} }
+    expect(structurallyEqualRecord(new Row(1, 'x'), new Row(1, 'x'))).toBe(true)
+    expect(structurallyEqualRecord(new Row(1, 'x'), new Row(1, 'y'))).toBe(false)
+    class Money { constructor(public n: number) {} }
+    // Below the top level a class instance is still not plain data: same instance only.
+    expect(structurallyEqualRecord(new Row(1, 'x') as any, Object.assign(new Row(1, 'x'), {}))).toBe(true)
+    const m = new Money(1)
+    expect(structurallyEqualRecord({ m }, { m })).toBe(true)
+    expect(structurallyEqualRecord({ m }, { m: new Money(1) })).toBe(false)
+  })
+  it('compares shared substructure once (a depth-25 diamond is fast)', () => {
+    const diamond = (): any => {
+      let d: any = { leaf: 1 }
+      for (let i = 0; i < 25; i++) d = { l: d, r: d }
+      return d
+    }
+    const a = diamond()
+    const b = diamond()
+    const t0 = performance.now()
+    expect(structurallyEqualRecord(a, b)).toBe(true)
+    expect(performance.now() - t0).toBeLessThan(200)
+    // and an unequal leaf is still seen
+    let c: any = { leaf: 2 }
+    for (let i = 0; i < 25; i++) c = { l: c, r: c }
+    expect(structurallyEqualRecord(a, c)).toBe(false)
+  })
+})
+
