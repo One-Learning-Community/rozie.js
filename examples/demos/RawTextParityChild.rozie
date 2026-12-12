@@ -1,0 +1,11 @@
+<!--
+  RawTextParityChild.rozie — a child for RawTextParityDemo: it renders the string prop `label` its
+  parent passes, so the parent can check that a static prop value arrives decoded
+  (`label="a &amp; b"` is `a & b`) on every target (fix round 3).
+-->
+<rozie name="RawTextParityChild">
+<props>{ label: { type: String, default: '' } }</props>
+<template>
+<span class="rt-child">{{ $props.label }}</span>
+</template>
+</rozie>

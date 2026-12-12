@@ -23,7 +23,9 @@ function emit(body: string): string {
 
 describe('Angular default slot of a lone no-break space', () => {
   it('passes the no-break space as default-slot content', () => {
-    expect(emit('\u00a0')).toContain('<ng-template #defaultSlot>\u00a0</ng-template>');
+    // Static text is decoded and written again (fix round 3), and a no-break space is written as
+    // `&nbsp;` either way.
+    expect(emit('\u00a0')).toContain('<ng-template #defaultSlot>&nbsp;</ng-template>');
     expect(emit('&nbsp;')).toContain('<ng-template #defaultSlot>&nbsp;</ng-template>');
   });
 });

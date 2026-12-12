@@ -629,7 +629,7 @@ interface EditorCtx {
               @if ((placeholderTpl ?? __rozieFillMap()['placeholder'] ?? templates()?.['placeholder'])) {
     <ng-container *ngTemplateOutlet="(placeholderTpl ?? __rozieFillMap()['placeholder'] ?? templates()?.['placeholder']); context: { $implicit: { index: wr.vi.index, columnId: cell.column.id }, index: wr.vi.index, columnId: cell.column.id }" />
     } @else {
-                <span class="rdt-skeleton" aria-hidden="true">&#8203;</span>
+                <span class="rdt-skeleton" aria-hidden="true">​</span>
               }
             </span>
     } @else if (isExpanderColumn(cell.column.id)) {

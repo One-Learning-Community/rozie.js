@@ -26,7 +26,7 @@ import * as lexicalUtils from '@lexical/utils';
       <button type="button" class="rozie-lexical-toolbar-btn" [ngClass]="{ active: active().bold }" [attr.aria-pressed]="!!active().bold" aria-label="Bold" (mousedown)="$event.preventDefault()" (click)="formatBold()"><strong>B</strong></button>
       <button type="button" class="rozie-lexical-toolbar-btn" [ngClass]="{ active: active().italic }" [attr.aria-pressed]="!!active().italic" aria-label="Italic" (mousedown)="$event.preventDefault()" (click)="formatItalic()"><em>I</em></button>
       <button type="button" class="rozie-lexical-toolbar-btn" [ngClass]="{ active: active().link }" [attr.aria-pressed]="!!active().link" aria-label="Link" (mousedown)="$event.preventDefault()" (click)="toggleLink()">Link</button>
-      <button type="button" class="rozie-lexical-toolbar-btn" [ngClass]="{ active: active().list }" [attr.aria-pressed]="!!active().list" aria-label="Bullet list" (mousedown)="$event.preventDefault()" (click)="insertList()">&bull; List</button>
+      <button type="button" class="rozie-lexical-toolbar-btn" [ngClass]="{ active: active().list }" [attr.aria-pressed]="!!active().list" aria-label="Bullet list" (mousedown)="$event.preventDefault()" (click)="insertList()">• List</button>
     </div>
 
   `,

@@ -69,8 +69,8 @@ interface ReactivePortalHandle {
       @if (controls()) {
     <div class="rozie-flow-controls">
         <button type="button" class="rozie-flow-controls__btn" data-testid="flow-zoom-in" aria-label="Zoom in" (click)="controlZoomIn()">+</button>
-        <button type="button" class="rozie-flow-controls__btn" data-testid="flow-zoom-out" aria-label="Zoom out" (click)="controlZoomOut()">&#8722;</button>
-        <button type="button" class="rozie-flow-controls__btn" data-testid="flow-fit" aria-label="Fit view" (click)="controlFit()">&#9744;</button>
+        <button type="button" class="rozie-flow-controls__btn" data-testid="flow-zoom-out" aria-label="Zoom out" (click)="controlZoomOut()">−</button>
+        <button type="button" class="rozie-flow-controls__btn" data-testid="flow-fit" aria-label="Fit view" (click)="controlFit()">☐</button>
         
         @if (marquee()) {
     <button type="button" class="rozie-flow-controls__btn" [ngClass]="{ 'is-active': mode() === 'select' }" data-testid="flow-mode" [attr.aria-label]="rozieAttr(mode() === 'select' ? 'Select mode (click to pan)' : 'Pan mode (click to select)')" (click)="toggleMode()">{{ rozieDisplay(mode() === 'select' ? '▢' : '✥') }}</button>

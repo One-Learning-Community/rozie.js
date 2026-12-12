@@ -5095,8 +5095,8 @@ export default function FlowCanvas(_props: FlowCanvasProps): JSX.Element {
       
       {<Show when={local.controls}><div class={"rozie-flow-controls"} data-rozie-s-cd396d6a="">
         <button type="button" data-testid="flow-zoom-in" aria-label="Zoom in" class={"rozie-flow-controls__btn"} onClick={controlZoomIn} data-rozie-s-cd396d6a="">+</button>
-        <button type="button" data-testid="flow-zoom-out" aria-label="Zoom out" class={"rozie-flow-controls__btn"} onClick={controlZoomOut} data-rozie-s-cd396d6a="">&#8722;</button>
-        <button type="button" data-testid="flow-fit" aria-label="Fit view" class={"rozie-flow-controls__btn"} onClick={controlFit} data-rozie-s-cd396d6a="">&#9744;</button>
+        <button type="button" data-testid="flow-zoom-out" aria-label="Zoom out" class={"rozie-flow-controls__btn"} onClick={controlZoomOut} data-rozie-s-cd396d6a="">−</button>
+        <button type="button" data-testid="flow-fit" aria-label="Fit view" class={"rozie-flow-controls__btn"} onClick={controlFit} data-rozie-s-cd396d6a="">☐</button>
         
         {<Show when={local.marquee}><button type="button" data-testid="flow-mode" aria-label={rozieAttr(mode() === 'select' ? 'Select mode (click to pan)' : 'Pan mode (click to select)')} class={"rozie-flow-controls__btn" + " " + rozieClass({ 'is-active': mode() === 'select' })} onClick={toggleMode} data-rozie-s-cd396d6a="">{rozieDisplay(mode() === 'select' ? '▢' : '✥')}</button></Show>}
       </div></Show>}

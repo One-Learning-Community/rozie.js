@@ -41,6 +41,7 @@ import { RozieErrorCode } from '@rozie/core';
 // `[templates]`-getter mechanism as an `isDynamic` fill (see the dispatch
 // loop below); this is the per-module direct import (T-79-08).
 import { isSlotNameIdentifier } from '../../../../core/src/codegen/slotNameIdentifier.js';
+import { decodeCharacterReferences } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import {
   hoistNonPureTemplateExpression,
   rewriteTemplateExpression,
@@ -62,6 +63,7 @@ import {
 import { type EmitSlotFillerCtx, emitDynamicSlotFiller, emitSlotFiller } from './emitSlotFiller.js';
 import { emitSlotInvocation } from './emitSlotInvocation.js';
 import {
+  angularStringLiteral,
   emitAttributes,
   emitListenerSpread,
   emitPortalDirective,
@@ -337,11 +339,26 @@ function emitStaticText(node: TemplateStaticTextIR): string {
  * block, `}` closes one and `{` opens an ICU expansion, so `<p>a { b } c</p>` did not compile
  * (data-table 0.11.0 wave). They are written as character references, as Angular's own errors
  * advise; Angular decodes them back to the literal character. (A Rozie `{{ }}` is a separate
- * interpolation node, so no static text can form one.)
+ * interpolation node.)
+ *
+ * Fix round 3 (R3): the text is decoded first with HTML text rules (Angular's decoder is not
+ * HTML's: it rejects `&region=eu`, which HTML reads as `®ion=eu`), and `&` and `<` are written as
+ * references again. Angular finds `{{ }}` after it decodes, so static text that decodes to one
+ * (`&#123;&#123; x &#125;&#125;`) became a live interpolation; that text is written as an
+ * interpolation of a string literal instead, which renders it as written.
  */
-const ANGULAR_TEXT_SPECIAL: Record<string, string> = { '{': '&#123;', '}': '&#125;', '@': '&#64;' };
+const ANGULAR_TEXT_SPECIAL: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '{': '&#123;',
+  '}': '&#125;',
+  '@': '&#64;',
+  '\u00a0': '&nbsp;',
+};
 function angularText(text: string): string {
-  return text.replace(/[{}@]/g, (ch) => ANGULAR_TEXT_SPECIAL[ch]!);
+  const decoded = decodeCharacterReferences(text);
+  if (decoded.includes('{{')) return `{{ ${angularStringLiteral(decoded)} }}`;
+  return decoded.replace(/[&<{}@\u00a0]/g, (ch) => ANGULAR_TEXT_SPECIAL[ch]!);
 }
 
 /**

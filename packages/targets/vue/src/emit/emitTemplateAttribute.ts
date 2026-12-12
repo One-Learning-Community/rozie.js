@@ -38,6 +38,7 @@ import type {
 } from '@rozie/core';
 import { RozieErrorCode } from '@rozie/core';
 import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.js';
+import { decodeAttributeValue } from '../../../../core/src/emit/jsxBoundaryWhitespace.js';
 import type { ScriptInjection } from './emitTemplateEvent.js';
 
 export interface EmitAttrCtx {
@@ -471,13 +472,16 @@ function renderInterpolatedTemplateLiteralSafe(
   let out = '';
   for (const seg of segments) {
     if (seg.kind === 'static') {
-      // Escape backslash, backtick, and `${` sequences in static text. The literal sits inside a
-      // double-quoted template attribute, so a `"` is written as `&quot;` (fix round 2, G2/G3):
-      // Vue decodes references in an attribute value before it reads the expression.
-      out += seg.text
+      // The static part is HTML: decode it (attribute rules), escape it for the JS template
+      // literal (backslash, backtick, `${`), then escape `&` and `"` for the double-quoted template
+      // attribute, which Vue decodes before it reads the expression. In any other order a
+      // reference became JS syntax: `&#96;` ended the literal, `&#36;{x}` evaluated `x` and `&#92;`
+      // escaped the next character (fix round 3, R5).
+      out += decodeAttributeValue(seg.text)
         .replace(/\\/g, '\\\\')
         .replace(/`/g, '\\`')
         .replace(/\$\{/g, '\\${')
+        .replace(/&/g, '&amp;')
         .replace(/"/g, '&quot;');
     } else {
       out += '${' + rewriteTemplateExpression(seg.expression, ir) + '}';

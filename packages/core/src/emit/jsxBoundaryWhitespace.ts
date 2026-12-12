@@ -32,9 +32,40 @@ export function jsxPreservedText(
  * parser keeps them undecoded, which suits every output that is parsed as HTML or JSX text again;
  * a JS string literal is not, so `<pre>&lt;b&gt;</pre>` rendered `&lt;b&gt;` (final fix wave B2).
  */
+// HTML text rules: a legacy named reference decodes without its `;` (`&region` is `®ion`). The
+// text is static template text, never markup, so every `<` is written as `&lt;` first: parsed
+// raw, `a<b` was read as a tag and cut to `a` (fix round 3).
 export function decodeCharacterReferences(text: string): string {
   if (!text.includes('&')) return text;
-  return DomUtils.textContent(parseDocument(text, { decodeEntities: true }));
+  return DomUtils.textContent(parseDocument(text.replace(/</g, '&lt;'), { decodeEntities: true }));
+}
+
+/**
+ * Decode HTML character references in a static attribute value with HTML attribute rules (fix
+ * round 3): a legacy named reference with no `;` before `=` or an alphanumeric stays as written,
+ * so `href="?x=1&region=eu&times=2"` keeps `&region` and `&times` (text rules made them `®ion`
+ * and `×`). The value is read back from a parsed attribute, so it is exactly what a browser's
+ * HTML parser makes of it.
+ */
+export function decodeAttributeValue(value: string): string {
+  if (!value.includes('&')) return value;
+  const doc = parseDocument(`<a t="${value.replace(/"/g, '&quot;')}">`, { decodeEntities: true });
+  const el = doc.children[0] as { attribs?: Record<string, string> } | undefined;
+  return el?.attribs?.['t'] ?? '';
+}
+
+/**
+ * A static attribute value as a double-quoted JSX attribute string (React, Solid): the value an
+ * HTML parser reads, with `&`, `"` and a line break written as character references. JSX decodes
+ * only HTML4 names with a `;` (and Babel throws on `&#x110000;`), so the value is decoded here and
+ * only references JSX reads correctly are written (fix round 3, R4). A JSX attribute string has
+ * no backslash escapes, so `\` is written as is (fix round 1, F10); a line break as `&#10;` stays
+ * out of reach of the output's re-indent.
+ */
+export function jsxAttrString(value: string): string {
+  return decodeAttributeValue(value)
+    .replace(/[&"]/g, (ch) => (ch === '&' ? '&amp;' : '&quot;'))
+    .replace(/\r?\n/g, '&#10;');
 }
 
 /**
@@ -57,14 +88,18 @@ export function jsxFormattingText(text: string): string {
  * references, which JSX decodes back to the literal character on React and Solid.
  */
 const JSX_TEXT_SPECIAL: Record<string, string> = {
+  '&': '&amp;',
   '{': '&#123;',
   '}': '&#125;',
   '<': '&lt;',
   '>': '&gt;',
   '\u00a0': '&nbsp;',
 };
+// Fix round 3 (R4): JSX decodes only HTML4 names with a `;` (`&check;`, `&#x41`, `&copy x` stayed
+// literal), so the text is decoded here with HTML text rules and every `&` it then holds is
+// written as `&amp;`.
 export function jsxText(text: string): string {
-  return text.replace(/[{}<>\u00a0]/g, (ch) => JSX_TEXT_SPECIAL[ch]!);
+  return decodeCharacterReferences(text).replace(/[&{}<>\u00a0]/g, (ch) => JSX_TEXT_SPECIAL[ch]!);
 }
 
 /**

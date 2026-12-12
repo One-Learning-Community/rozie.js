@@ -135,7 +135,7 @@ export default function Toolbar(props: ToolbarProps): JSX.Element {
       <button type="button" className={clsx("rozie-lexical-toolbar-btn", { active: active.bold })} aria-pressed={!!active.bold} aria-label="Bold" onMouseDown={($event) => { $event.preventDefault(); }} onClick={formatBold} data-rozie-s-cf3602a2=""><strong data-rozie-s-cf3602a2="">B</strong></button>
       <button type="button" className={clsx("rozie-lexical-toolbar-btn", { active: active.italic })} aria-pressed={!!active.italic} aria-label="Italic" onMouseDown={($event) => { $event.preventDefault(); }} onClick={formatItalic} data-rozie-s-cf3602a2=""><em data-rozie-s-cf3602a2="">I</em></button>
       <button type="button" className={clsx("rozie-lexical-toolbar-btn", { active: active.link })} aria-pressed={!!active.link} aria-label="Link" onMouseDown={($event) => { $event.preventDefault(); }} onClick={toggleLink} data-rozie-s-cf3602a2="">Link</button>
-      <button type="button" className={clsx("rozie-lexical-toolbar-btn", { active: active.list })} aria-pressed={!!active.list} aria-label="Bullet list" onMouseDown={($event) => { $event.preventDefault(); }} onClick={insertList} data-rozie-s-cf3602a2="">&bull; List</button>
+      <button type="button" className={clsx("rozie-lexical-toolbar-btn", { active: active.list })} aria-pressed={!!active.list} aria-label="Bullet list" onMouseDown={($event) => { $event.preventDefault(); }} onClick={insertList} data-rozie-s-cf3602a2="">• List</button>
     </div>
     </>
   );
