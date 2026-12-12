@@ -2282,10 +2282,6 @@ const holdScrollEnd = () => {
 // to commit, while one is.
 let rowCommitObserver: any = null;
 let rowCommitPass: any = null;
-// See payRefeedRemainder(): the offset an estimate re-feed's clamped correction should have
-// reached, and the offset it left; null when nothing is owed.
-let refeedRemainderTop: number | null = null;
-let refeedRemainderFrom: number = -1;
 const scheduleRemeasure = () => {
   // 87-13: never arm a new sweep after teardown — an onChange can still fire from a
   // virtualizer whose own ResizeObserver cleanup has run but whose queued tick was already
@@ -2314,12 +2310,13 @@ const scheduleRemeasure = () => {
     const covered = remeasureWindow();
     rafAttempts = rafAttempts + 1;
     if (!covered && rafAttempts < REMEASURE_MAX_FRAMES && !remeasureDisposed && typeof requestAnimationFrame === 'function') {
+      // The row-commit observer may run the sweep once more before the next frame's pass.
+      rowCommitPass = microPass;
       remeasureRaf = requestAnimationFrame(rafPass);
       return;
     }
     remeasurePending = false;
     rowCommitPass = null;
-    refeedRemainderTop = null;
   };
   if (typeof queueMicrotask !== 'undefined') {
     ranMicro = true;
@@ -2344,10 +2341,16 @@ const scheduleRemeasure = () => {
 // up (measured per wheel tick up: 24–36px with fixed 34px rows estimated at 40, up to 54 with
 // variable heights; the other targets 0, with an occasional tick of 3–16.6 that this removes too).
 // rowCommitPass (declared above scheduleRemeasure) is the waiting sweep's own pass, so the
-// observer, created once at mount, never runs a closure from an older render.
+// observer, created once at mount, never runs a closure from an older render. The observer runs
+// that pass at most once per frame: it clears rowCommitPass, and only the sweep's next frame pass
+// re-arms it. Every row insert of a sweep would otherwise run a whole remeasureWindow() — with
+// its estimate re-feed — with no frame in between and no limit on how many: a window that kept
+// changing would hold the main thread. A later insert in the same frame (the rows the first
+// pass's measurements brought into the window) still has its own rows measured below: that costs
+// one measurement per inserted row, and a row measured again at the same size changes nothing.
 const onRowsCommitted = (records: any) => {
+  if (!remeasurePending || remeasureDisposed || !virtualizer || virtualizer.scrollState) return;
   const pass = rowCommitPass;
-  if (!pass || remeasureDisposed || !virtualizer || virtualizer.scrollState) return;
   const added = [];
   for (const r of records as any) {
     for (const n of r.addedNodes as any) {
@@ -2355,6 +2358,7 @@ const onRowsCommitted = (records: any) => {
     }
   }
   if (!added.length) return;
+  rowCommitPass = null;
   // virtual-core measures a row synchronously only when no scroll is in progress; during one it
   // waits for its ResizeObserver, which delivers after the next layout — after the scroll event
   // for the anchoring when the rows were committed after a frame was painted (React). Measure
@@ -2383,7 +2387,7 @@ const onRowsCommitted = (records: any) => {
       for (const [index, size] of measured as any) virtualizer.resizeItem(index, size);
     }
   }
-  pass();
+  if (pass) pass();
 };
 const watchRowCommits = () => {
   if (rowCommitObserver || !gridScrollEl || !virtualizer || typeof MutationObserver === 'undefined') return;
@@ -2480,7 +2484,6 @@ const remeasureWindow = () => {
   // D-19: judge a scroll the user made BEFORE measuring anything — the measuring below is what
   // makes the content taller than the maximum they scrolled to.
   noteScrollEnd();
-  payRefeedRemainder();
   const trs = gridRoot.querySelectorAll('tbody.rdt-tbody > tr[data-index]');
   const rendered = new Set();
   for (const tr of trs as any) {
@@ -2523,44 +2526,11 @@ const remeasureWindow = () => {
   //     user had scrolled 360px up from the end was pinned by this write and carried to the
   //     bottom).
   const topBeforeRefeed = gridScrollEl ? gridScrollEl.scrollTop : 0;
-  // The re-feed keeps the first row of the window where it was: what it should move the offset
-  // by is how far that row's start moves (the shared engine's own anchor; see refineRowEstimate).
-  const anchorItem = items.length ? items[0] : null;
   scrollEndHolding = true;
   if (afterRowRemeasure) afterRowRemeasure();
   scrollEndHolding = false;
-  if (scrollEndHeld()) holdScrollEnd();else if (gridScrollEl && gridScrollEl.scrollTop !== topBeforeRefeed) {
-    scrollEndPinnedTop = gridScrollEl.scrollTop;
-    // The write is clamped to the maximum of this moment, before the framework has committed
-    // the taller spacer (measured: a view the user had scrolled 300px up from the end landed
-    // 1,202px from it). Keep what it could not move, for payRefeedRemainder().
-    const fresh = anchorItem ? virtualizer.getMeasurements()[anchorItem.index] : null;
-    const want = fresh ? topBeforeRefeed + fresh.start - anchorItem.start : gridScrollEl.scrollTop;
-    if (want - gridScrollEl.scrollTop > 1) {
-      refeedRemainderTop = want;
-      refeedRemainderFrom = gridScrollEl.scrollTop;
-    }
-  }
-  return covered && refeedRemainderTop === null;
-};
-// payRefeedRemainder(): finish an estimate re-feed's correction that the container's maximum
-// clamped, once the taller spacer is committed — only while the offset is still the one the
-// clamped write left (anything that moved it since, the user or the browser's scroll anchoring
-// following the spacer, already decided where the view is) and the end is not held. Not onto
-// the maximum itself: that would read as the user scrolling to the end; it waits for a sweep
-// where the whole remainder fits. Dropped when the sweep that owes it ends (scheduleRemeasure).
-const payRefeedRemainder = () => {
-  if (refeedRemainderTop === null || !gridScrollEl) return;
-  const top = gridScrollEl.scrollTop;
-  if (top !== refeedRemainderFrom || scrollEndHeld()) {
-    refeedRemainderTop = null;
-    return;
-  }
-  const maxTop = gridScrollEl.scrollHeight - gridScrollEl.clientHeight;
-  if (refeedRemainderTop > maxTop - 1) return;
-  gridScrollEl.scrollTop = refeedRemainderTop;
-  scrollEndPinnedTop = gridScrollEl.scrollTop;
-  refeedRemainderTop = null;
+  if (scrollEndHeld()) holdScrollEnd();else if (gridScrollEl && gridScrollEl.scrollTop !== topBeforeRefeed) scrollEndPinnedTop = gridScrollEl.scrollTop;
+  return covered;
 };
 // D-04: this shell exports ONLY the impure, data-table-specific host pieces. The pure windowing
 // math (windowedRows / padTop / padBottom / pmIndexInWindow / rowIsOutsideWindow / virtualizerOptions

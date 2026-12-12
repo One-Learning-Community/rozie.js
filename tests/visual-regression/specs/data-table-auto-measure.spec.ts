@@ -809,7 +809,9 @@ for (const target of TARGETS) {
   //     their height, and the window followed (React: 670–9,120px from the end, i.e. up to the
   //     top; Angular, 'task': 1,378);
   //   - the estimate re-feed's correction for the rows above the view was clamped to the
-  //     maximum of the moment, before the taller spacer was committed (React, Linux: 1,202).
+  //     maximum of the moment, before the taller spacer was committed (React, Linux: 1,202,
+  //     traced once). The table does not complete a clamped correction; no run of this test has
+  //     reproduced the clamp, so it does not pin that case.
   for (const upAt of SCROLL_UP_MOMENTS) {
     runnerFor(target)(`data-table-auto-measure [${target}]: D-19 seed window (${upAt}) — a scroll up made as the end rows first measure ends as far from the end as it scrolled`, async ({ page }) => {
       await installEarlyScroll(page, 'scrollable', upAt);

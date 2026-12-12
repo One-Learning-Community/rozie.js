@@ -1091,6 +1091,77 @@ for (const target of TARGETS) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════
+// The row-commit observer (see the wheel test above) runs a waiting sweep at most once per
+// frame. A storm of row inserts inside one task — no frame can pass inside it — must not run
+// a whole re-measuring sweep per insert batch: a window that kept changing would hold the main
+// thread. The sweep is counted by its row query (`tbody.rdt-tbody > tr[data-index]`, made once
+// per sweep). The storm runs from a scroll listener added after the table's own, so the sweep
+// for that scroll is waiting (its microtask pass has already run) and its frame pass has not.
+// ════════════════════════════════════════════════════════════════════════════════════
+for (const target of TARGETS) {
+  runnerFor(target)(`data-table-virtual [${target}]: a storm of row inserts runs the waiting sweep at most once before the next frame`, async ({ page }) => {
+    await page.goto(`/?example=DataTableVirtual&target=${target}`);
+    await expect(page.locator('[data-testid="virtual-table"] .rdt-scroll')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid="virtual-table"] tbody tr[data-index]').first()).toBeVisible({ timeout: 15_000 });
+    const out = await page.evaluate(async () => {
+      const deep = (sel: string, root: Document | ShadowRoot | Element): Element | null => {
+        const direct = root.querySelector(sel);
+        if (direct) return direct;
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+          if (sr) { const inner = deep(sel, sr); if (inner) return inner; }
+        }
+        return null;
+      };
+      const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      const sc = deep('.rdt-scroll', deep('[data-testid="virtual-table"]', document)!) as HTMLElement;
+      for (let i = 0; i < 10; i++) await frame();
+      const SWEEP_QUERY = 'tbody.rdt-tbody > tr[data-index]';
+      let sweeps = 0;
+      let counting = false;
+      const qsa = Element.prototype.querySelectorAll;
+      Element.prototype.querySelectorAll = function (this: Element, sel: string) {
+        if (counting && sel === SWEEP_QUERY) sweeps++;
+        return qsa.call(this, sel);
+      } as typeof Element.prototype.querySelectorAll;
+      const STORM = 20;
+      const result = new Promise<{ sweeps: number; inserted: number }>((resolve) => {
+        const onScroll = async (): Promise<void> => {
+          sc.removeEventListener('scroll', onScroll);
+          const tbody = sc.querySelector('tbody.rdt-tbody') as HTMLElement;
+          const real = Array.from(qsa.call(tbody, ':scope > tr[data-index]')) as HTMLElement[];
+          const model = real[real.length - 1];
+          const clones: HTMLElement[] = [];
+          counting = true;
+          for (let k = 0; k < STORM; k++) {
+            const c = model.cloneNode(true) as HTMLElement;
+            tbody.appendChild(c);
+            clones.push(c);
+            // The observer's callback for this insert runs before this continuation.
+            await new Promise<void>((r) => queueMicrotask(r));
+          }
+          counting = false;
+          for (const c of clones) c.remove();
+          resolve({ sweeps, inserted: clones.length });
+        };
+        sc.addEventListener('scroll', onScroll);
+      });
+      // A jump: the window changes, so the table schedules a sweep for it.
+      sc.scrollTop = 2400;
+      const r = await result;
+      Element.prototype.querySelectorAll = qsa;
+      for (let i = 0; i < 10; i++) await frame();
+      return { ...r, rowsAfter: (qsa.call(sc, 'tbody.rdt-tbody > tr[data-index]') as NodeListOf<Element>).length };
+    });
+    const detail = JSON.stringify(out);
+    expect(out.inserted, detail).toBe(20);
+    expect(out.sweeps, detail).toBeLessThanOrEqual(1);
+    // The table still renders its window afterwards.
+    expect(out.rowsAfter, detail).toBeGreaterThan(0);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════
 // A #detail panel opened on a row above the view (its row scrolled just out of sight) leaves
 // the rows in view where they are: the panel grows the content above the view, and the view
 // follows it. The table re-focuses the expander after the toggle; a plain focus() scrolled it
