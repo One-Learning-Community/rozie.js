@@ -2,43 +2,75 @@
  * adoptDocumentStyles — bridge the document's global stylesheets INTO a Lit
  * component's shadow root (Item 3, the engine-CSS shadow bridge).
  *
- * Engine-wrapper components (Cropper.js, MapLibre GL, …) tell the consumer to
- * import the engine's CSS globally (`import 'cropperjs/dist/cropper.css'`).
- * That stylesheet lands in the LIGHT DOM (document head, via the bundler) and
- * styles the engine's DOM on the 5 light-DOM targets, where the engine builds
- * its chrome as light-DOM siblings. On the **Lit** target the engine builds
- * that same chrome INSIDE the wrapper's shadow root, and global CSS does not
- * cross a shadow boundary — so the engine DOM renders unstyled.
+ * Engine-wrapper components (Cropper.js, MapLibre GL, FullCalendar, …) rely on
+ * the engine's CSS being global (`import 'cropperjs/dist/cropper.css'`). That
+ * stylesheet lands in the LIGHT DOM (document head, via the bundler) and styles
+ * the engine's DOM on the 5 light-DOM targets, where the engine builds its
+ * chrome as light-DOM siblings. On the **Lit** target the engine builds that
+ * same chrome INSIDE the wrapper's shadow root, and global CSS does not cross a
+ * shadow boundary — so the engine DOM renders unstyled.
  *
  * The Rozie Lit emitter generates a `adoptDocumentStyles(this)` call in
  * `firstUpdated()` whenever the `<rozie adopt-document-styles>` envelope
  * attribute is present. This helper clones every SAME-ORIGIN document
- * stylesheet into a constructable `CSSStyleSheet` and appends them to the
- * host's `shadowRoot.adoptedStyleSheets`, so the global engine CSS reaches the
+ * stylesheet into a constructable `CSSStyleSheet` and adds them to the host's
+ * `shadowRoot.adoptedStyleSheets`, so the global engine CSS reaches the
  * shadow-rooted engine DOM. It is a no-op on the other 5 targets (the emitter
  * never calls it there — their engine DOM is in light DOM already).
  *
+ * **Live, not a snapshot.** A stylesheet can reach the document after a host
+ * mounted (a lazy chunk's CSS, a theme loaded on demand, an HMR update) or
+ * leave it. So every adopting host is kept in a registry while it is connected,
+ * and ONE shared `MutationObserver` on the document watches for `<style>` /
+ * `<link rel="stylesheet">` additions, removals and changes; each change re-syncs
+ * every registered host. A `<link>` is re-synced once it has loaded (its sheet
+ * is empty until then). The observer exists only while at least one host is
+ * registered: hosts register on connect and unregister on disconnect (through a
+ * Lit reactive controller), and the last one out disconnects the observer and
+ * drops any pending `<link>` load listeners, so nothing leaks.
+ *
  * Why clone rather than share: a `<style>`/`<link>`-backed `CSSStyleSheet` is
  * NOT constructable and cannot be placed into `adoptedStyleSheets`, so its
- * rules are re-serialized into a fresh constructable sheet.
+ * rules are re-serialized into a fresh constructable sheet. One clone per
+ * document sheet is shared by every host (a constructable sheet can be adopted
+ * by any number of shadow roots); when the source's rules change the clone is
+ * updated in place, so every host sees it at once.
  *
  * Cross-origin stylesheets (e.g. a CDN `<link>`) throw on `.cssRules` access
  * (CORS) — they are skipped silently. The consumer's bundled engine CSS is
- * same-origin, so it is reachable. Appending AFTER the component's own
- * `static styles` means document rules win on a selector tie, matching the
- * `adoptConsumerStyles` precedence convention.
+ * same-origin, so it is reachable. The clones sit AFTER the component's own
+ * `static styles` (first adoption appends them), so document rules win on a
+ * selector tie, matching the `adoptConsumerStyles` precedence convention; a
+ * re-sync replaces the clone block where it already sits, so sheets adopted
+ * after it keep their precedence too.
  *
- * Idempotent: the host is tagged after the first successful adoption so a
- * reconnect / re-render does not pile up duplicate sheets.
+ * Idempotent: a reconnect / re-render re-syncs rather than piling up
+ * duplicate sheets.
  *
  * @public — runtime API consumed by emitted Lit `.ts` files.
  */
 
 interface AdoptDocumentStylesHost {
   shadowRoot: ShadowRoot | null;
+  /** Lit's `ReactiveElement.addController` — present on every emitted Lit host. */
+  addController?: (controller: {
+    hostConnected?: () => void;
+    hostDisconnected?: () => void;
+  }) => void;
 }
 
-const ADOPTED_HOSTS = new WeakSet<object>();
+/** Every clone this module made — so a re-sync can tell ours from the host's own sheets. */
+const OUR_CLONES = new WeakSet<CSSStyleSheet>();
+/** Document sheet → its shared constructable clone and the rule text it was built from. */
+const CLONES = new WeakMap<CSSStyleSheet, { clone: CSSStyleSheet; text: string }>();
+/** Hosts that already carry the registering controller. */
+const CONTROLLED = new WeakSet<object>();
+/** Connected adopting hosts. */
+const LIVE_HOSTS = new Set<AdoptDocumentStylesHost>();
+
+let observer: MutationObserver | null = null;
+/** `<link>` elements whose load we're waiting on, with the listener to remove. */
+const pendingLinks = new Map<HTMLLinkElement, () => void>();
 
 export function adoptDocumentStyles(host: AdoptDocumentStylesHost): void {
   // SSR / non-browser guard.
@@ -58,10 +90,106 @@ export function adoptDocumentStyles(host: AdoptDocumentStylesHost): void {
     return;
   }
 
-  // Idempotency: bail if already adopted for this host (reconnect / re-render).
-  if (ADOPTED_HOSTS.has(host)) return;
+  if (!CONTROLLED.has(host) && typeof host.addController === 'function') {
+    CONTROLLED.add(host);
+    // Lit calls hostConnected at once when the host is already connected (the
+    // usual case: this runs from firstUpdated), and on every reconnect after.
+    host.addController({
+      hostConnected: () => register(host),
+      hostDisconnected: () => unregister(host),
+    });
+  }
+  register(host);
+}
 
-  const cloned: CSSStyleSheet[] = [];
+function register(host: AdoptDocumentStylesHost): void {
+  LIVE_HOSTS.add(host);
+  syncHost(host, documentClones());
+  if (observer === null && typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver(onMutations);
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['href', 'rel', 'media', 'disabled'],
+    });
+    watchPendingLinks();
+  }
+}
+
+function unregister(host: AdoptDocumentStylesHost): void {
+  LIVE_HOSTS.delete(host);
+  if (LIVE_HOSTS.size > 0) return;
+  observer?.disconnect();
+  observer = null;
+  for (const off of pendingLinks.values()) off();
+  pendingLinks.clear();
+}
+
+function isStyleNode(node: Node | null): boolean {
+  if (node === null || node.nodeType !== 1) return false;
+  const tag = (node as Element).tagName;
+  return tag === 'STYLE' || (tag === 'LINK' && /\bstylesheet\b/i.test((node as HTMLLinkElement).rel));
+}
+
+function onMutations(records: MutationRecord[]): void {
+  let relevant = false;
+  for (const r of records) {
+    if (r.type === 'childList') {
+      for (const n of Array.from(r.addedNodes)) if (isStyleNode(n)) relevant = true;
+      for (const n of Array.from(r.removedNodes)) if (isStyleNode(n)) relevant = true;
+      if (isStyleNode(r.target)) relevant = true; // a <style>'s text node replaced
+    } else if (r.type === 'characterData') {
+      if (isStyleNode(r.target.parentNode)) relevant = true;
+    } else if (r.type === 'attributes') {
+      if (r.target.nodeType === 1 && ((r.target as Element).tagName === 'LINK' || (r.target as Element).tagName === 'STYLE')) {
+        relevant = true;
+      }
+    }
+  }
+  if (!relevant) return;
+  watchPendingLinks();
+  syncAll();
+}
+
+/** Re-sync once each not-yet-loaded stylesheet `<link>` loads (or fails). */
+function watchPendingLinks(): void {
+  for (const link of Array.from(document.querySelectorAll<HTMLLinkElement>('link'))) {
+    if (!/\bstylesheet\b/i.test(link.rel) || pendingLinks.has(link)) continue;
+    if (link.sheet !== null && linkSheetLoaded(link)) continue;
+    const done = (): void => {
+      off();
+      if (observer !== null) syncAll();
+    };
+    const off = (): void => {
+      link.removeEventListener('load', done);
+      link.removeEventListener('error', done);
+      pendingLinks.delete(link);
+    };
+    link.addEventListener('load', done);
+    link.addEventListener('error', done);
+    pendingLinks.set(link, off);
+  }
+}
+
+/** A `<link>`'s sheet object can exist before its rules have arrived; treat an empty readable sheet as not loaded yet. */
+function linkSheetLoaded(link: HTMLLinkElement): boolean {
+  try {
+    return (link.sheet?.cssRules.length ?? 0) > 0;
+  } catch {
+    return true; // cross-origin — loaded, just unreadable (skipped anyway)
+  }
+}
+
+function syncAll(): void {
+  const clones = documentClones();
+  for (const host of LIVE_HOSTS) syncHost(host, clones);
+}
+
+/** One shared constructable clone per readable document sheet, in document order. */
+function documentClones(): CSSStyleSheet[] {
+  const out: CSSStyleSheet[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
     try {
@@ -81,18 +209,51 @@ export function adoptDocumentStyles(host: AdoptDocumentStylesHost): void {
       cssText += rule.cssText + '\n';
     }
     if (cssText.length === 0) continue;
+    const cached = CLONES.get(sheet);
+    if (cached !== undefined) {
+      if (cached.text !== cssText) {
+        try {
+          cached.clone.replaceSync(cssText);
+          cached.text = cssText;
+        } catch {
+          // Keep the last good clone rather than drop the sheet.
+        }
+      }
+      out.push(cached.clone);
+      continue;
+    }
     try {
-      const constructed = new CSSStyleSheet();
-      constructed.replaceSync(cssText);
-      cloned.push(constructed);
+      const clone = new CSSStyleSheet();
+      clone.replaceSync(cssText);
+      OUR_CLONES.add(clone);
+      CLONES.set(sheet, { clone, text: cssText });
+      out.push(clone);
     } catch {
       // A non-serialisable rule slipped through — skip this sheet rather than
       // abort the whole bridge.
       continue;
     }
   }
+  return out;
+}
 
-  if (cloned.length === 0) return;
-  root.adoptedStyleSheets = [...root.adoptedStyleSheets, ...cloned];
-  ADOPTED_HOSTS.add(host);
+/**
+ * Make the host's clone block equal `clones`: replace it where it sits, or
+ * append it after the host's own sheets on first adoption.
+ */
+function syncHost(host: AdoptDocumentStylesHost, clones: CSSStyleSheet[]): void {
+  const root = host.shadowRoot;
+  if (!root) return;
+  const current = root.adoptedStyleSheets;
+  const at = current.findIndex((s) => OUR_CLONES.has(s));
+  const others = current.filter((s) => !OUR_CLONES.has(s));
+  const insertAt = at === -1 ? others.length : current.slice(0, at).filter((s) => !OUR_CLONES.has(s)).length;
+  const next = [...others.slice(0, insertAt), ...clones, ...others.slice(insertAt)];
+  if (next.length === current.length && next.every((s, i) => s === current[i])) return;
+  root.adoptedStyleSheets = next;
+}
+
+/** Test seam: whether the shared observer is live, and how many hosts / pending links it holds. */
+export function __adoptDocumentStylesState(): { observing: boolean; hosts: number; pendingLinks: number } {
+  return { observing: observer !== null, hosts: LIVE_HOSTS.size, pendingLinks: pendingLinks.size };
 }
