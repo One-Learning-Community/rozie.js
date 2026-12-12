@@ -133,8 +133,8 @@ export default function Chart(_props: ChartProps): JSX.Element {
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
-        dispose();
         portalDisposers.delete(dispose);
+        dispose();
       };
     },
   };

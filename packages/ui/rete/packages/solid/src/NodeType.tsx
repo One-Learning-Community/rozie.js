@@ -80,8 +80,8 @@ export default function NodeType(_props: NodeTypeProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },

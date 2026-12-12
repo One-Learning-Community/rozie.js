@@ -327,8 +327,8 @@ export default function TipTap(_props: TipTapProps): JSX.Element {
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
-        dispose();
         portalDisposers.delete(dispose);
+        dispose();
       };
     },
     bubbleMenu: (container: HTMLElement, scope: { editor: unknown }): (() => void) => {
@@ -339,8 +339,8 @@ export default function TipTap(_props: TipTapProps): JSX.Element {
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
-        dispose();
         portalDisposers.delete(dispose);
+        dispose();
       };
     },
     floatingMenu: (container: HTMLElement, scope: { editor: unknown }): (() => void) => {
@@ -351,8 +351,8 @@ export default function TipTap(_props: TipTapProps): JSX.Element {
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
-        dispose();
         portalDisposers.delete(dispose);
+        dispose();
       };
     },
     linkEditor: (container: HTMLElement, scope: { editor: unknown; href: unknown; attrs: unknown; setLink: unknown; unsetLink: unknown; close: unknown }): ReactivePortalHandle => {
@@ -368,8 +368,8 @@ export default function TipTap(_props: TipTapProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },
@@ -386,8 +386,8 @@ export default function TipTap(_props: TipTapProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },

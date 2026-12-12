@@ -181,8 +181,8 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
-        dispose();
         portalDisposers.delete(dispose);
+        dispose();
       };
     },
     topPanel: (container: HTMLElement, scope: { view: unknown }): (() => void) => {
@@ -193,8 +193,8 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
-        dispose();
         portalDisposers.delete(dispose);
+        dispose();
       };
     },
     tooltip: (container: HTMLElement, scope: { view: unknown; pos: unknown }): ReactivePortalHandle => {
@@ -210,8 +210,8 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },
@@ -228,8 +228,8 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },
@@ -246,8 +246,8 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },

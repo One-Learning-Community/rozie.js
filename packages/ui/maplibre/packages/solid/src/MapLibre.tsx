@@ -328,8 +328,8 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },
@@ -346,8 +346,8 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },
@@ -359,8 +359,8 @@ export default function MapLibre(_props: MapLibreProps): JSX.Element {
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
-        dispose();
         portalDisposers.delete(dispose);
+        dispose();
       };
     },
   };

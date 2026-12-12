@@ -408,8 +408,8 @@ export class TipTap {
       for (const node of view.rootNodes as globalThis.Node[]) container.appendChild(node);
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return () => {
-        view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
+        view.destroy();
       };
       });
     },
@@ -425,8 +425,8 @@ export class TipTap {
       for (const node of view.rootNodes as globalThis.Node[]) container.appendChild(node);
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return () => {
-        view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
+        view.destroy();
       };
       });
     },
@@ -442,8 +442,8 @@ export class TipTap {
       for (const node of view.rootNodes as globalThis.Node[]) container.appendChild(node);
       this._portalViews.add(view as EmbeddedViewRef<unknown>);
       return () => {
-        view.destroy();
         this._portalViews.delete(view as EmbeddedViewRef<unknown>);
+        view.destroy();
       };
       });
     },
@@ -466,8 +466,8 @@ export class TipTap {
           });
         },
         dispose: (): void => {
-          view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
+          view.destroy();
         },
       };
       });
@@ -491,8 +491,8 @@ export class TipTap {
           });
         },
         dispose: (): void => {
-          view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
+          view.destroy();
         },
       };
       });

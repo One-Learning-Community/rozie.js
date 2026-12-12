@@ -122,8 +122,8 @@ export class NodeType {
           });
         },
         dispose: (): void => {
-          view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
+          view.destroy();
         },
       };
       });

@@ -119,8 +119,8 @@ export default function Line(_props: LineProps): JSX.Element {
       const dispose = __rozieRenderPortal(() => slot(scope), container);
       portalDisposers.add(dispose);
       return () => {
-        dispose();
         portalDisposers.delete(dispose);
+        dispose();
       };
     },
   };

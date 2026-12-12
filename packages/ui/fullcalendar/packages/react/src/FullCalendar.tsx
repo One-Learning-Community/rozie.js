@@ -589,8 +589,11 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
   // Portal-slot lifecycle. FullCalendar v6 drops the `dispose` a *Content hook
   // returns, so a filled slot's framework tree would outlive its cell. Two paths
   // end a fill:
-  //   1. The cell unmounts: the slot's paired *WillUnmount hook disposes every
-  //      fill inside `info.el`.
+  //   1. The cell unmounts: the slot's paired *WillUnmount hook disposes that
+  //      slot's fills inside `info.el`. Only that slot's: a day cell's hook must
+  //      not dispose the event fills nested in the cell, whose own
+  //      eventWillUnmount (and the consumer's `options.eventWillUnmount`) runs
+  //      after it and must still see them.
   //   2. The cell stays but its content re-renders (a changed title, a re-render
   //      with a fresh EventApi): FullCalendar detaches the old container node and
   //      appends a new one without any unmount hook. A sweep queued behind each
@@ -602,11 +605,11 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
   // otherwise escape into FullCalendar's own unmount (breaking navigation) or
   // abort the loop that disposes the other fills.
   function disposePortal(node: any) {
-    const dispose = livePortals.current.get(node);
-    if (!dispose) return;
+    const entry = livePortals.current.get(node);
+    if (!entry) return;
     livePortals.current.delete(node);
     try {
-      dispose();
+      entry.dispose();
     } catch (err: any) {
       console.error(err);
     }
@@ -619,10 +622,14 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
   }
 
   // `render` is the slot's own static `$portals.<name>` call: the emitter lowers
-  // only static member access on `$portals`, so the slot is not passed by name.
-  const mountPortal = useCallback((render: any) => {
+  // only static member access on `$portals`, so the slot is not passed by name
+  // there. `slot` only tags the entry for disposePortalsWithin.
+  const mountPortal = useCallback((slot: any, render: any) => {
     const node = document.createElement('div');
-    livePortals.current.set(node, render(node));
+    livePortals.current.set(node, {
+      slot,
+      dispose: render(node)
+    });
     if (!sweepQueued.current) {
       sweepQueued.current = true;
       queueMicrotask(sweepDetachedPortals);
@@ -631,10 +638,10 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
       domNodes: [node]
     };
   }, [sweepDetachedPortals]);
-  const disposePortalsWithin = useCallback((el: any) => {
+  const disposePortalsWithin = useCallback((el: any, slot: any) => {
     if (!el) return;
-    for (const node of [...livePortals.current.keys()] as any) {
-      if (el.contains(node)) disposePortal(node);
+    for (const [node, entry] of [...livePortals.current] as any) {
+      if (entry.slot === slot && el.contains(node)) disposePortal(node);
     }
   }, [disposePortal]);
   const disposeAllPortals = useCallback(() => {
@@ -850,13 +857,18 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     // FullCalendar's Number refiner would turn `undefined` into NaN.
     if (typeof _firstDayRef.current === 'number') curated.firstDay = _firstDayRef.current;
 
-    // The *WillUnmount hook paired with a filled slot: dispose the cell's fills,
-    // then run the consumer's own `options.<hook>`. Defined inside $onMount so the
-    // consumer hook is read live, like eventDidMount above.
-    const unmountHook = (hook: any) => (info: any) => {
-      _disposePortalsWithinRef.current(info.el);
-      const own = _optionsRef.current?.[hook];
-      if (typeof own === 'function') own(info);
+    // The *WillUnmount hook paired with a filled slot: run the consumer's own
+    // `options.<hook>` first, so it still sees the cell's slot content intact,
+    // then dispose the cell's fills (in `finally`, so a throwing consumer hook
+    // cannot leak them). Defined inside $onMount so the consumer hook is read
+    // live, like eventDidMount above.
+    const unmountHook = (slot: any, hook: any) => (info: any) => {
+      try {
+        const own = _optionsRef.current?.[hook];
+        if (typeof own === 'function') own(info);
+      } finally {
+        _disposePortalsWithinRef.current(info.el, slot);
+      }
     };
 
     // Portal-slot primitive (Spike 003) — when a consumer supplies an `event`
@@ -866,14 +878,14 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     // never disposes it, so `mountPortal` records it and the paired *WillUnmount
     // hook (plus the detached-node sweep) disposes it when the cell goes away.
     // `:options` cannot override a filled slot's unmount hook, but the consumer's
-    // own `options.<hook>` still runs after the dispose. Consumers that don't
+    // own `options.<hook>` still runs, before the dispose. Consumers that don't
     // fill the slot get FullCalendar's default rendering (title text) — guarded
     // by `$slots.event`.
     if ((props.renderEvent ?? props.slots?.["event"])) {
-      curated.eventContent = (arg: any) => _mountPortalRef.current((node: any) => portals.event(node, {
+      curated.eventContent = (arg: any) => _mountPortalRef.current('event', (node: any) => portals.event(node, {
         arg
       }));
-      curated.eventWillUnmount = unmountHook('eventWillUnmount');
+      curated.eventWillUnmount = unmountHook('event', 'eventWillUnmount');
     }
     // The 9 remaining *Content portal-slots — wired identically to `event`, one
     // per FullCalendar per-cell content hook. Each guarded by its own slot so
@@ -889,52 +901,52 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     // hard compile error (ROZ127 SLOT_PROP_NAME_COLLISION), because Svelte 5
     // unifies snippets and props into one `$props` namespace.
     if ((props.renderDayCell ?? props.slots?.["dayCell"])) {
-      curated.dayCellContent = (arg: any) => _mountPortalRef.current((node: any) => portals.dayCell(node, {
+      curated.dayCellContent = (arg: any) => _mountPortalRef.current('dayCell', (node: any) => portals.dayCell(node, {
         arg
       }));
-      curated.dayCellWillUnmount = unmountHook('dayCellWillUnmount');
+      curated.dayCellWillUnmount = unmountHook('dayCell', 'dayCellWillUnmount');
     }
     if ((props.renderDayHeader ?? props.slots?.["dayHeader"])) {
-      curated.dayHeaderContent = (arg: any) => _mountPortalRef.current((node: any) => portals.dayHeader(node, {
+      curated.dayHeaderContent = (arg: any) => _mountPortalRef.current('dayHeader', (node: any) => portals.dayHeader(node, {
         arg
       }));
-      curated.dayHeaderWillUnmount = unmountHook('dayHeaderWillUnmount');
+      curated.dayHeaderWillUnmount = unmountHook('dayHeader', 'dayHeaderWillUnmount');
     }
     if ((props.renderSlotLabel ?? props.slots?.["slotLabel"])) {
-      curated.slotLabelContent = (arg: any) => _mountPortalRef.current((node: any) => portals.slotLabel(node, {
+      curated.slotLabelContent = (arg: any) => _mountPortalRef.current('slotLabel', (node: any) => portals.slotLabel(node, {
         arg
       }));
-      curated.slotLabelWillUnmount = unmountHook('slotLabelWillUnmount');
+      curated.slotLabelWillUnmount = unmountHook('slotLabel', 'slotLabelWillUnmount');
     }
     if ((props.renderWeekNumber ?? props.slots?.["weekNumber"])) {
-      curated.weekNumberContent = (arg: any) => _mountPortalRef.current((node: any) => portals.weekNumber(node, {
+      curated.weekNumberContent = (arg: any) => _mountPortalRef.current('weekNumber', (node: any) => portals.weekNumber(node, {
         arg
       }));
-      curated.weekNumberWillUnmount = unmountHook('weekNumberWillUnmount');
+      curated.weekNumberWillUnmount = unmountHook('weekNumber', 'weekNumberWillUnmount');
     }
     if ((props.renderNowIndicatorContent ?? props.slots?.["nowIndicatorContent"])) {
-      curated.nowIndicatorContent = (arg: any) => _mountPortalRef.current((node: any) => portals.nowIndicatorContent(node, {
+      curated.nowIndicatorContent = (arg: any) => _mountPortalRef.current('nowIndicatorContent', (node: any) => portals.nowIndicatorContent(node, {
         arg
       }));
-      curated.nowIndicatorWillUnmount = unmountHook('nowIndicatorWillUnmount');
+      curated.nowIndicatorWillUnmount = unmountHook('nowIndicatorContent', 'nowIndicatorWillUnmount');
     }
     if ((props.renderMoreLink ?? props.slots?.["moreLink"])) {
-      curated.moreLinkContent = (arg: any) => _mountPortalRef.current((node: any) => portals.moreLink(node, {
+      curated.moreLinkContent = (arg: any) => _mountPortalRef.current('moreLink', (node: any) => portals.moreLink(node, {
         arg
       }));
-      curated.moreLinkWillUnmount = unmountHook('moreLinkWillUnmount');
+      curated.moreLinkWillUnmount = unmountHook('moreLink', 'moreLinkWillUnmount');
     }
     if ((props.renderAllDayContent ?? props.slots?.["allDayContent"])) {
-      curated.allDayContent = (arg: any) => _mountPortalRef.current((node: any) => portals.allDayContent(node, {
+      curated.allDayContent = (arg: any) => _mountPortalRef.current('allDayContent', (node: any) => portals.allDayContent(node, {
         arg
       }));
-      curated.allDayWillUnmount = unmountHook('allDayWillUnmount');
+      curated.allDayWillUnmount = unmountHook('allDayContent', 'allDayWillUnmount');
     }
     if ((props.renderSlotLaneContent ?? props.slots?.["slotLaneContent"])) {
-      curated.slotLaneContent = (arg: any) => _mountPortalRef.current((node: any) => portals.slotLaneContent(node, {
+      curated.slotLaneContent = (arg: any) => _mountPortalRef.current('slotLaneContent', (node: any) => portals.slotLaneContent(node, {
         arg
       }));
-      curated.slotLaneWillUnmount = unmountHook('slotLaneWillUnmount');
+      curated.slotLaneWillUnmount = unmountHook('slotLaneContent', 'slotLaneWillUnmount');
     }
     // noEventsContent — the list-view "no events to display" hook. Pre-declared
     // and wired like the other 9 *Content slots, but INERT unless the consumer
@@ -943,10 +955,10 @@ const FullCalendar = forwardRef<FullCalendarHandle, FullCalendarProps>(function 
     // the bundled-only plugin set there is no list view, so this hook never fires
     // — by design, documented, zero bundle cost.
     if ((props.renderNoEventsContent ?? props.slots?.["noEventsContent"])) {
-      curated.noEventsContent = (arg: any) => _mountPortalRef.current((node: any) => portals.noEventsContent(node, {
+      curated.noEventsContent = (arg: any) => _mountPortalRef.current('noEventsContent', (node: any) => portals.noEventsContent(node, {
         arg
       }));
-      curated.noEventsWillUnmount = unmountHook('noEventsWillUnmount');
+      curated.noEventsWillUnmount = unmountHook('noEventsContent', 'noEventsWillUnmount');
     }
 
     // `events` is curated too: the prop owns its own event source (below), so an

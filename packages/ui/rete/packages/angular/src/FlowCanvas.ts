@@ -671,8 +671,8 @@ export class FlowCanvas {
           });
         },
         dispose: (): void => {
-          view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
+          view.destroy();
         },
       };
       });
@@ -696,8 +696,8 @@ export class FlowCanvas {
           });
         },
         dispose: (): void => {
-          view.destroy();
           this._portalViews.delete(view as EmbeddedViewRef<unknown>);
+          view.destroy();
         },
       };
       });

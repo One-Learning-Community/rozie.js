@@ -571,8 +571,8 @@ export default function FlowCanvas(_props: FlowCanvasProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },
@@ -589,8 +589,8 @@ export default function FlowCanvas(_props: FlowCanvasProps): JSX.Element {
           setScopeSig(s);
         },
         dispose: (): void => {
-          dispose();
           portalDisposers.delete(dispose);
+          dispose();
         },
       };
     },
