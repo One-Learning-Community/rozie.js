@@ -183,6 +183,23 @@ describe('React: template / listeners / dep arrays follow the setter-collision r
     expect(make('chooseOpen')).toContain('const chooseOpen = useCallback(');
     expect(make('setOpen')).toContain('const setOpen$local = useCallback(');
   });
+
+  it('R12 a template reference to a binding renamed for a React-internal name follows', () => {
+    const attrs = emit(
+      wrap({
+        script: 'const attrs = 3',
+        template: '<div><span>{{ attrs }}</span></div>',
+      }),
+    );
+    expect(jsx(attrs)).toContain('rozieDisplay(attrs$local)');
+    const props = emit(
+      wrap({
+        script: 'const props = 4',
+        template: '<div><span>{{ props }}</span></div>',
+      }),
+    );
+    expect(jsx(props)).toContain('rozieDisplay(props$local)');
+  });
 });
 
 describe('R11 React render: the template and a listener reach the author function', () => {
