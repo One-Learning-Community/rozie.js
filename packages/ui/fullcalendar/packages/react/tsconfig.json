@@ -6,8 +6,8 @@
   // generated code, so it opts out of the author-strictness flags the codegen
   // does not satisfy while keeping the rest of strict mode.
   //
-  // No `paths` alias for `@fullcalendar/*`: unlike flatpickr's loose stub, the
-  // published @fullcalendar packages ship real types. (Add a minimal per-leaf
+  // No `paths` alias for `fullcalendar`: unlike flatpickr's loose stub, the
+  // published `fullcalendar` package ships real types. (Add a minimal per-leaf
   // stub only if a build surfaces an option-literal-union mismatch.)
   "extends": "../../../../../tsconfig.base.json",
   "compilerOptions": {

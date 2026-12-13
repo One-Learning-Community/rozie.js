@@ -79,15 +79,14 @@ function resolveCrossTreeBareImports(extraRoots: readonly string[]): Plugin {
       source = bareSource;
       // PREFER the ESM (`import`/`module`) entry over the CJS (`require`)
       // entry. `createRequire().resolve()` walks package.json `exports` with
-      // the `require` condition first and so picks a package's `.cjs` build
-      // (e.g. FullCalendar 6's `@fullcalendar/list` → `index.cjs`). For a *default* ES import
-      // (`import listPlugin from '@fullcalendar/list'`) the CJS module's
-      // esbuild interop yields `undefined` for the default binding — the
-      // engine then throws `Cannot read properties of undefined (reading
-      // 'name')` in `buildPluginHooks`. Resolving to the package's ESM `.`
-      // → `import` entry (or top-level `module` field) hands back the real
-      // default export, matching what Vite's own resolver does for the other
-      // (non-cross-tree) `@fullcalendar/*` imports.
+      // the `require` condition first and so picks a dual package's `.cjs`
+      // build. For a *default* ES import the CJS module's esbuild interop can
+      // yield `undefined` for the default binding (FullCalendar 6's
+      // `@fullcalendar/list` hit this: the engine then threw `Cannot read
+      // properties of undefined (reading 'name')`; FullCalendar 7 is ESM-only).
+      // Resolving to the package's ESM `.` → `import` entry (or top-level
+      // `module` field) hands back the real default export, matching what
+      // Vite's own resolver does for non-cross-tree imports.
       try {
         const pkgJsonPath = requireFromHere.resolve(`${source}/package.json`);
         const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as {

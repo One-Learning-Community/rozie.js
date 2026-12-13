@@ -55,7 +55,8 @@ name: Release (early subset)
 #     verification sweep came back clean on all five. react/solid/lit carry
 #     @rozie/runtime-<fw> and svelte carries @rozie/runtime-svelte (rewritten from
 #     `workspace:` at publish; live on npm at 0.2.1); angular carries no @rozie dep (tslib
-#     only). All six take @fullcalendar/* v6 as peer deps. Self-contained — no @rozie-ui
+#     only). All six take fullcalendar ^7.1 + temporal-polyfill as peer deps (FullCalendar 7
+#     from the 2026-12 minor on; earlier lines peered on @fullcalendar/* v6). Self-contained — no @rozie-ui
 #     workspace peer, so no ordering coupling to popover / combobox / data-table.
 #   - 6 @rozie-ui popover leaves: popover-{react,vue,solid,lit,svelte,angular}
 #     (all six aligned at 0.1.0 — the FIRST all-targets popover release line). react/solid/

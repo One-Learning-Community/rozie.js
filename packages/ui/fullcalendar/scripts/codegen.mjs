@@ -11,7 +11,7 @@
  *
  * Like @rozie-ui/flatpickr (and UNLIKE @rozie-ui/sortable-list) there is NO
  * `src/internal/` helper to vendor: FullCalendar.rozie imports the
- * `@fullcalendar/*` engine packages directly, so the leaves carry no colocated
+ * `fullcalendar` engine package (and its subpaths and CSS) directly, so the leaves carry no colocated
  * bridge and there is NO internal-helper copy step (unlike sortable-list).
  *
  * BUILD-ORDER CONTRACT: this script writes each leaf's src/FullCalendar.*, so it
