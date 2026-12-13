@@ -57,7 +57,7 @@
   calendarMounted: true,
   log: '(none)',
   enterLog: '(none)',
-  setLog: '(none)',
+  eventsSetLog: '(none)',
   verbLog: '(none)',
   selectLog: '(none)',
   verbEvents: [{ id: 'verb-seed', title: 'Verb seed', start: '2026-01-14' }],
@@ -88,7 +88,7 @@ const onEventMouseLeave = (p) => {
 }
 const onEventsSet = (p) => {
   const linked = (p?.events ?? []).find((ev) => ev.id === 'linked')
-  $data.setLog = linked ? `eventsSet:linked:url=${linked.url}:kind=${linked.extendedProps?.kind}` : 'eventsSet:no-linked'
+  $data.eventsSetLog = linked ? `eventsSet:linked:url=${linked.url}:kind=${linked.extendedProps?.kind}` : 'eventsSet:no-linked'
 }
 const onDateClick = (p) => {
   $data.log = `dateClick:${p?.dayEl?.tagName ?? '?'}:${p?.dateStr ?? '?'}:${p?.jsEvent?.type ?? '?'}`
@@ -176,7 +176,7 @@ const probeApi = () => {
     <code data-testid="tick">{{ $data.tick }}</code>
     <code data-testid="log">{{ $data.log }}</code>
     <code data-testid="enter-log">{{ $data.enterLog }}</code>
-    <code data-testid="set-log">{{ $data.setLog }}</code>
+    <code data-testid="set-log">{{ $data.eventsSetLog }}</code>
   </div>
 
   <div class="calendar-wrap" data-testid="main-calendar" r-if="$data.calendarMounted">
