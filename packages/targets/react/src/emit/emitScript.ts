@@ -52,10 +52,7 @@ import {
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { isMutableLiteralFactoryDefault } from '../../../../core/src/codegen/propDefaultFactory.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
-import {
-  applyProgramScopeRenames,
-  setterCollisionRenames,
-} from '../../../../core/src/rewrite/deconflict.js';
+import { applyProgramScopeRenames } from '../../../../core/src/rewrite/deconflict.js';
 import { cloneScriptProgram } from '../rewrite/cloneProgram.js';
 import type {
   ReactImportCollector,
@@ -65,6 +62,7 @@ import { hoistModuleLet } from '../rewrite/hoistModuleLet.js';
 import { partitionUserImports } from '../rewrite/partitionUserImports.js';
 import {
   deconflictDeclareThenAssignRef,
+  reactTopLevelRenames,
   rewriteRozieIdentifiers,
 } from '../rewrite/rewriteScript.js';
 import {
@@ -2510,7 +2508,7 @@ export function emitScript(
   //     (template, listeners, dependency lists) before this function ran, so every later
   //     analysis (hoistModuleLet, recordInjectTracking, computeEscapingNames) sees final names
   //     on both sides.
-  applyProgramScopeRenames(cloned, setterCollisionRenames(cloned, ir));
+  applyProgramScopeRenames(cloned, reactTopLevelRenames(cloned, ir));
 
   // 1b. Spike 001 B1 + quick task 260521-mj9 — partition user-authored
   //     top-level ImportDeclarations AND statement-position `interface`/`type`

@@ -46,7 +46,6 @@ import { synthesizeHandleType } from '../../../core/src/codegen/synthesizeHandle
 import {
   collectTopLevelFunctionNames,
   deconflictRefsAgainstUserBindings,
-  setterCollisionRenames,
 } from '../../../core/src/rewrite/deconflict.js';
 import { splitBlocks } from '../../../core/src/splitter/splitBlocks.js';
 import { emitListeners } from './emit/emitListeners.js';
@@ -61,6 +60,7 @@ import {
   ReactImportCollector,
   RuntimeReactImportCollector,
 } from './rewrite/collectReactImports.js';
+import { reactTopLevelRenames } from './rewrite/rewriteScript.js';
 import { composeSourceMap } from './sourcemap/compose.js';
 import { handleInterfaceName } from '../../../core/src/codegen/generatedTypeNames.js';
 import { REACT_ELEMENT_PORTAL_IMPORT, REACT_FLUSH_SYNC_IMPORT, REACT_NODE_TYPE_IMPORT, REACT_PORTAL_HOST_IMPORTS } from '../../../core/src/codegen/targetModuleImports.js';
@@ -115,11 +115,12 @@ export function emitReact(ir: IRComponent, opts: EmitReactOptions = {}): EmitRea
   deconflictRefsAgainstUserBindings(ir, collectTopLevelFunctionNames(ir.setupBody.scriptProgram));
 
   // Quick 261213-97y — a top-level `<script>` binding named like a generated setter
-  // (`function setOpen` beside `<data>` `open`) is renamed `setOpen$local` in the script clone
-  // (emitScript applies this SAME map). The template, `<listeners>` block and the dependency
+  // (`function setOpen` beside `<data>` `open`) or like a synthesized internal (`const attrs`)
+  // is renamed `setOpen$local` / `attrs$local` in the script clone (emitScript applies this
+  // SAME map). The template, `<listeners>` block and the dependency
   // lists are emitted from the IR, so they take the map here, before anything reads a name;
   // otherwise `@click="setOpen(true)"` would call the generated `useState` setter.
-  renameScriptBindingReferences(ir, setterCollisionRenames(ir.setupBody.scriptProgram, ir));
+  renameScriptBindingReferences(ir, reactTopLevelRenames(ir.setupBody.scriptProgram, ir));
 
   // Spike 004 — reuse the per-component `scopeHash` for the `@portal` closure
   // setAttribute so it matches the emitted `@portal` CSS selectors.

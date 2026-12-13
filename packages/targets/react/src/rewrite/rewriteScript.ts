@@ -41,7 +41,9 @@ import {
   deconflictGeneratedSymbols,
   generatedSetterNames,
   type GeneratedSymbolGroup,
+  setterCollisionRenames,
   subtreeReads,
+  topLevelBindingCollisionRenames,
 } from '../../../../core/src/rewrite/deconflict.js';
 import { getHoistableModuleLetNames } from './hoistModuleLet.js';
 import { lowerClassSelectorCall } from './lowerClassSelectorCall.js';
@@ -139,6 +141,29 @@ function toReactEventPropName(eventName: string): string {
 }
 
 /** Capitalize first letter of a name: `value` → `Value`, `hovering` → `Hovering`. */
+/**
+ * Quick 261213-97y — THE rename map for top-level `<script>` bindings on React: the union of
+ * - bindings named like a generated setter (`function setOpen` -> `setOpen$local`, an import ->
+ *   `setOpen$import`), and
+ * - bindings named like a synthesized internal this component mints (`const attrs`, `const
+ *   props` -> `$local`; `reactGeneratedBindingNames`).
+ * `$expose` verb names are never renamed. `emitScript` applies the map to the script clone and
+ * `emitReact` applies the same map to the IR (template, listeners, dependency lists), so the two
+ * can never diverge.
+ */
+export function reactTopLevelRenames(program: File, ir: IRComponent): Map<string, string> {
+  const renames = setterCollisionRenames(program, ir);
+  const exposeVerbs = new Set<string>((ir.expose ?? []).map((e) => e.name));
+  for (const [from, to] of topLevelBindingCollisionRenames(
+    program,
+    reactGeneratedBindingNames(ir),
+    exposeVerbs,
+  )) {
+    if (!renames.has(from)) renames.set(from, to);
+  }
+  return renames;
+}
+
 function capitalize(name: string): string {
   if (name.length === 0) return name;
   return name.charAt(0).toUpperCase() + name.slice(1);
