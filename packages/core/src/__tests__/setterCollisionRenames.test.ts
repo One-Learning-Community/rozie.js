@@ -122,7 +122,7 @@ describe('C3 applyProgramScopeRenames', () => {
     expect(code).toContain('function setOpen$local(v)');
     expect(code).toContain('setOpen$local(1)');
     expect(code).toContain("setMode$import('x')");
-    expect(code).toContain('(setOpen) => setOpen(2)');
+    expect(code).toMatch(/const nested = \(?setOpen\)? => setOpen\(2\)/);
   });
 
   it('with an empty map the program is untouched', () => {

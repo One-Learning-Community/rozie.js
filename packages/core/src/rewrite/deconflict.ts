@@ -1821,6 +1821,102 @@ export function deconflictReservedImportBindings(
 }
 
 /**
+ * Quick 261213-97y — the generated setter names of a component: `'set' + Capitalized(name)` for
+ * every `<data>` key and every `model: true` prop. React names them `useState` /
+ * `useControllableState` setters, Solid names them `createSignal` / controllable-state setters;
+ * both emitters, and the ROZ165 validator, share this spelling. An empty name stays empty.
+ */
+export function generatedSetterNames(ir: {
+  state: ReadonlyArray<{ name: string }>;
+  props: ReadonlyArray<{ name: string; isModel?: boolean }>;
+}): Set<string> {
+  const setterOf = (name: string): string =>
+    'set' + (name.length === 0 ? name : name.charAt(0).toUpperCase() + name.slice(1));
+  const names = new Set<string>();
+  for (const s of ir.state) names.add(setterOf(s.name));
+  for (const p of ir.props) if (p.isModel) names.add(setterOf(p.name));
+  return names;
+}
+
+/**
+ * Quick 261213-97y — the rename map for TOP-LEVEL `<script>` bindings that collide with `names`
+ * (an emitter's generated symbols): a `const` / `let` / `var` declarator (destructured ones too),
+ * a function declaration -> `<name>$local`; a VALUE import specifier -> `<name>$import` (the
+ * Phase 61 import-collision suffix, kept distinct so the two collision classes stay separable).
+ * Type-only imports erase and are skipped, as are `protectedNames` (`$expose` verbs: public
+ * contract). Pure: reads `program`, applies nothing. An emitter applies the ONE map to its script
+ * clone (`applyProgramScopeRenames`) and to every reference it reads from the IR
+ * (`renameScriptBindingReferences`), so the two can never diverge.
+ */
+export function topLevelBindingCollisionRenames(
+  program: File,
+  names: ReadonlySet<string>,
+  protectedNames: ReadonlySet<string> = new Set(),
+): Map<string, string> {
+  const renames = new Map<string, string>();
+  if (names.size === 0) return renames;
+  const collides = (name: string): boolean => names.has(name) && !protectedNames.has(name);
+  for (const stmt of program.program.body) {
+    if (t.isVariableDeclaration(stmt)) {
+      for (const decl of stmt.declarations) {
+        for (const name of Object.keys(t.getBindingIdentifiers(decl.id))) {
+          if (collides(name)) renames.set(name, alias(name));
+        }
+      }
+    } else if (t.isFunctionDeclaration(stmt)) {
+      if (stmt.id && collides(stmt.id.name)) renames.set(stmt.id.name, alias(stmt.id.name));
+    } else if (t.isImportDeclaration(stmt)) {
+      if (stmt.importKind === 'type' || stmt.importKind === 'typeof') continue;
+      for (const spec of stmt.specifiers) {
+        if (t.isImportSpecifier(spec) && (spec.importKind === 'type' || spec.importKind === 'typeof')) continue;
+        const local = spec.local.name;
+        if (collides(local)) renames.set(local, `${local}${IMPORT_DECONFLICT_SUFFIX}`);
+      }
+    }
+  }
+  return renames;
+}
+
+/**
+ * Quick 261213-97y — `topLevelBindingCollisionRenames` for the generated setters of `ir`
+ * (`generatedSetterNames`), protecting the component's `$expose` verb names.
+ */
+export function setterCollisionRenames(
+  program: File,
+  ir: {
+    state: ReadonlyArray<{ name: string }>;
+    props: ReadonlyArray<{ name: string; isModel?: boolean }>;
+    expose?: ReadonlyArray<{ name: string }>;
+  },
+): Map<string, string> {
+  return topLevelBindingCollisionRenames(
+    program,
+    generatedSetterNames(ir),
+    new Set((ir.expose ?? []).map((e) => e.name)),
+  );
+}
+
+/**
+ * Apply a top-level rename map (`topLevelBindingCollisionRenames` and friends) to `program`:
+ * each program-scope binding is renamed atomically with every reference (an import specifier
+ * gains its `as` alias), a nested binding of the same name is left alone. Returns before any
+ * traversal when the map is empty, so a component with no collision builds no scope cache and
+ * stays byte-identical. Mutates `program`; run it on the freshly cloned, not-yet-mutated Program.
+ */
+export function applyProgramScopeRenames(program: File, renames: ReadonlyMap<string, string>): void {
+  if (renames.size === 0) return;
+  traverse(program, {
+    Program(path) {
+      for (const [from, to] of renames) {
+        const binding = path.scope.getBinding(from);
+        if (binding && binding.scope === path.scope) path.scope.rename(from, to);
+      }
+      path.stop();
+    },
+  });
+}
+
+/**
  * Inherited `HTMLElement` / `Element` / `Node` instance members — reserved on
  * LIT ONLY (its component class `extends LitElement` → `HTMLElement`). A user
  * local that becomes a Lit class field named e.g. `focus`/`scrollTo`/`nodeType`

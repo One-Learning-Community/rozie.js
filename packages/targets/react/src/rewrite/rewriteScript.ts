@@ -39,6 +39,7 @@ import { portalKey } from '../../../../core/src/ir/types.js';
 import {
   DECONFLICT_SUFFIX,
   deconflictGeneratedSymbols,
+  generatedSetterNames,
   type GeneratedSymbolGroup,
   subtreeReads,
 } from '../../../../core/src/rewrite/deconflict.js';
@@ -1194,9 +1195,10 @@ export function rewriteRozieIdentifiers(program: File, ir: IRComponent): Rewrite
   //
   // PUBLIC-CONTRACT guard: `$expose` verb names + prop names are NEVER renamed,
   // even on a model-prop accessor collision.
-  const setterNames = new Set<string>();
-  for (const s of ir.state) setterNames.add('set' + capitalize(s.name));
-  for (const p of ir.props) if (p.isModel) setterNames.add('set' + capitalize(p.name));
+  // Shared spelling (core `generatedSetterNames`): the top-level collisions were already renamed
+  // by `emitScript` step 1a (and the IR by `emitReact`), so this group now only catches a
+  // nested param / local named like a setter, which the template cannot see.
+  const setterNames = generatedSetterNames(ir);
   // Protected = $expose verbs ONLY. Prop names are NOT protected — the accessor
   // groups rename a USER LOCAL shadowing a prop/ref, which shares that name and
   // IS the renameable side. (The exposed-function case `const open` is guarded

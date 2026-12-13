@@ -18,7 +18,8 @@
  * @experimental — shape may change before v1.0
  */
 import * as t from '@babel/types';
-import type { Listener, SlotFillerDecl, TemplateNode } from './types.js';
+import type { SignalRef } from '../reactivity/signalRef.js';
+import type { ComputedDecl, LifecycleHook, Listener, SlotFillerDecl, TemplateNode, WatchHook } from './types.js';
 
 /** The generated binding name for a whole-scope fill named `name`. */
 export function wholeScopeBindingName(name: string): string {
@@ -198,22 +199,66 @@ function renameInValue(holder: Record<string, unknown>, key: string, renames: Re
  */
 type Seen = WeakSet<TemplateNode>;
 
-function walkFiller(filler: SlotFillerDecl, outer: Renames, seen: Seen, bindWholeScope: boolean): void {
+/**
+ * What a walk does besides rewriting expressions: `bindWholeScope` binds whole-scope fills under
+ * their generated name; `renameDeps` also renames the closure SignalRefs of a template element's
+ * event listeners and listener spreads (their dependency arrays feed React's debounce / native
+ * listener wrappers).
+ */
+interface WalkMode {
+  bindWholeScope: boolean;
+  renameDeps: boolean;
+}
+
+const BIND_WHOLE_SCOPE: WalkMode = { bindWholeScope: true, renameDeps: false };
+const RENAME_REFERENCES: WalkMode = { bindWholeScope: false, renameDeps: false };
+const RENAME_REFERENCES_AND_DEPS: WalkMode = { bindWholeScope: false, renameDeps: true };
+
+/** The identifier a rename entry resolves to, or undefined when it is not a plain identifier. */
+function renamedIdentifier(renames: Renames, name: string): string | undefined {
+  const replacement = renames.get(name)?.();
+  return replacement && t.isIdentifier(replacement) ? replacement.name : undefined;
+}
+
+/**
+ * Replace (never mutate in place) every closure SignalRef of `deps` whose identifier `renames`
+ * maps to another identifier. Returns the original array when nothing changes.
+ */
+function renameClosureRefs(deps: SignalRef[], renames: Renames): SignalRef[] {
+  let out: SignalRef[] | null = null;
+  deps.forEach((dep, i) => {
+    if (dep.scope !== 'closure') return;
+    const to = renamedIdentifier(renames, dep.identifier);
+    if (to === undefined) return;
+    out ??= deps.slice();
+    out[i] = { scope: 'closure', identifier: to };
+  });
+  return out ?? deps;
+}
+
+function renameListenerDeps(listeners: unknown, renames: Renames): void {
+  if (!Array.isArray(listeners)) return;
+  for (const l of listeners as Array<{ deps?: SignalRef[] }>) {
+    if (l && Array.isArray(l.deps)) l.deps = renameClosureRefs(l.deps, renames);
+  }
+}
+
+function walkFiller(filler: SlotFillerDecl, outer: Renames, seen: Seen, mode: WalkMode): void {
   const holder = filler as unknown as Record<string, unknown>;
   // The dynamic slot name is evaluated outside the fill, in the outer scope.
   if (filler.dynamicNameExpr) renameInValue(holder, 'dynamicNameExpr', outer);
   const own = filler.params.map((p) => p.bindAs ?? p.name);
   if (filler.scopeAs !== undefined) own.push(filler.scopeAs);
   let inner = without(outer, own);
-  if (bindWholeScope && filler.scopeAs !== undefined) {
+  if (mode.bindWholeScope && filler.scopeAs !== undefined) {
     const generated = wholeScopeBindingName(filler.scopeAs);
     inner = new Map(inner).set(filler.scopeAs, () => t.identifier(generated));
     filler.scopeAs = generated;
   }
-  for (const child of filler.body) walkNode(child, inner, seen, bindWholeScope);
+  for (const child of filler.body) walkNode(child, inner, seen, mode);
 }
 
-function walkNode(node: TemplateNode, renames: Renames, seen: Seen, bindWholeScope: boolean): void {
+function walkNode(node: TemplateNode, renames: Renames, seen: Seen, mode: WalkMode): void {
   if (seen.has(node)) return;
   seen.add(node);
   const holder = node as unknown as Record<string, unknown>;
@@ -222,7 +267,7 @@ function walkNode(node: TemplateNode, renames: Renames, seen: Seen, bindWholeSco
       renameInValue(holder, 'iterableExpression', renames);
       const inner = without(renames, [node.itemAlias, ...(node.indexAlias ? [node.indexAlias] : [])]);
       renameInValue(holder, 'keyExpression', inner);
-      for (const child of node.body) walkNode(child, inner, seen, bindWholeScope);
+      for (const child of node.body) walkNode(child, inner, seen, mode);
       return;
     }
     case 'TemplateElement': {
@@ -230,14 +275,18 @@ function walkNode(node: TemplateNode, renames: Renames, seen: Seen, bindWholeSco
         if (key === 'children' || key === 'slotFillers' || SKIP_KEYS.has(key)) continue;
         renameInValue(holder, key, renames);
       }
-      for (const filler of node.slotFillers ?? []) walkFiller(filler, renames, seen, bindWholeScope);
-      for (const child of node.children) walkNode(child, renames, seen, bindWholeScope);
+      if (mode.renameDeps) {
+        renameListenerDeps(holder.events, renames);
+        renameListenerDeps(holder.listenerSpreads, renames);
+      }
+      for (const filler of node.slotFillers ?? []) walkFiller(filler, renames, seen, mode);
+      for (const child of node.children) walkNode(child, renames, seen, mode);
       return;
     }
     case 'TemplateConditional':
       for (const branch of node.branches) {
         renameInValue(branch as unknown as Record<string, unknown>, 'test', renames);
-        for (const child of branch.body) walkNode(child, renames, seen, bindWholeScope);
+        for (const child of branch.body) walkNode(child, renames, seen, mode);
       }
       return;
     case 'TemplateMatch':
@@ -248,19 +297,19 @@ function walkNode(node: TemplateNode, renames: Renames, seen: Seen, bindWholeSco
       for (const branch of node.branches) {
         const b = branch as unknown as Record<string, unknown>;
         for (const key of Object.keys(b)) if (key !== 'body' && !SKIP_KEYS.has(key)) renameInValue(b, key, renames);
-        for (const child of branch.body) walkNode(child, renames, seen, bindWholeScope);
+        for (const child of branch.body) walkNode(child, renames, seen, mode);
       }
-      if (node.hostElement) walkNode(node.hostElement, renames, seen, bindWholeScope);
+      if (node.hostElement) walkNode(node.hostElement, renames, seen, mode);
       return;
     case 'TemplateFragment':
-      for (const child of node.children) walkNode(child, renames, seen, bindWholeScope);
+      for (const child of node.children) walkNode(child, renames, seen, mode);
       return;
     case 'TemplateSlotInvocation':
       for (const key of Object.keys(holder)) {
         if (key === 'fallback' || SKIP_KEYS.has(key)) continue;
         renameInValue(holder, key, renames);
       }
-      for (const child of node.fallback) walkNode(child, renames, seen, bindWholeScope);
+      for (const child of node.fallback) walkNode(child, renames, seen, mode);
       return;
     case 'TemplateInterpolation':
       renameInValue(holder, 'expression', renames);
@@ -273,7 +322,7 @@ function walkNode(node: TemplateNode, renames: Renames, seen: Seen, bindWholeSco
 /** Bind every whole-scope fill in `template` under its generated name (mutates the IR). */
 export function renameWholeScopeBindings(template: TemplateNode | null): void {
   if (template === null) return;
-  walkNode(template, new Map(), new WeakSet(), true);
+  walkNode(template, new Map(), new WeakSet(), BIND_WHOLE_SCOPE);
 }
 
 /**
@@ -286,9 +335,17 @@ export function renameTemplateReferences(
   component: { template: TemplateNode | null; listeners: Listener[] },
   renames: ReadonlyMap<string, string>,
 ): void {
+  renameTemplateAndListeners(component, renames, RENAME_REFERENCES);
+}
+
+function renameTemplateAndListeners(
+  component: { template: TemplateNode | null; listeners: Listener[] },
+  renames: ReadonlyMap<string, string>,
+  mode: WalkMode,
+): void {
   if (renames.size === 0) return;
   const map: Renames = new Map([...renames].map(([from, to]) => [from, () => t.identifier(to)]));
-  if (component.template) walkNode(component.template, map, new WeakSet(), false);
+  if (component.template) walkNode(component.template, map, new WeakSet(), mode);
   // Template `@event` listeners are walked with their element above; the block's own entries
   // (`when`, `handler`, modifier args) are evaluated at component scope.
   for (const listener of component.listeners) {
@@ -296,6 +353,67 @@ export function renameTemplateReferences(
     const holder = listener as unknown as Record<string, unknown>;
     for (const key of Object.keys(holder)) if (!SKIP_KEYS.has(key)) renameInValue(holder, key, map);
   }
+}
+
+/** The part of the lowered component `renameScriptBindingReferences` rewrites. */
+export interface ScriptBindingReferenceHolder {
+  template: TemplateNode | null;
+  listeners: Listener[];
+  computed: ComputedDecl[];
+  lifecycle: LifecycleHook[];
+  watchers: WatchHook[];
+}
+
+/**
+ * Rename `body` (a `$computed` / lifecycle / watch body) as the function it is: its own
+ * parameters and block-level declarations hide an old name, exactly like a nested arrow would.
+ */
+function renameBodyIn(
+  holder: Record<string, unknown>,
+  key: string,
+  renames: Renames,
+  params: t.Function['params'] = [],
+): void {
+  const body = holder[key];
+  if (!body || typeof body !== 'object') return;
+  const asFunction = t.arrowFunctionExpression(params, body as t.BlockStatement | t.Expression);
+  renameInValue(holder, key, without(renames, functionBindings(asFunction)));
+}
+
+/**
+ * Quick 261213-97y — rename references to a top-level `<script>` binding that an emitter renamed
+ * in its script clone (old name → new name), everywhere the emitter reads the IR instead of the
+ * clone: the template and `<listeners>` block (as `renameTemplateReferences`), the `$computed`,
+ * lifecycle and `$watch` bodies, and the closure SignalRefs of computed / lifecycle / watcher
+ * dependency lists and of every listener (a template element's events and listener spreads too).
+ * Scope-aware: a parameter or local that rebinds the old name keeps it. Mutates the IR; rewritten
+ * expressions and dependency arrays are replaced with fresh objects, never edited in place.
+ */
+export function renameScriptBindingReferences(
+  component: ScriptBindingReferenceHolder,
+  renames: ReadonlyMap<string, string>,
+): void {
+  if (renames.size === 0) return;
+  const map: Renames = new Map([...renames].map(([from, to]) => [from, () => t.identifier(to)]));
+  renameTemplateAndListeners(component, renames, RENAME_REFERENCES_AND_DEPS);
+
+  for (const c of component.computed) {
+    renameBodyIn(c as unknown as Record<string, unknown>, 'body', map);
+    c.deps = renameClosureRefs(c.deps, map);
+  }
+  for (const h of component.lifecycle) {
+    const holder = h as unknown as Record<string, unknown>;
+    renameBodyIn(holder, 'setup', map);
+    renameInValue(holder, 'cleanup', map);
+    h.setupDeps = renameClosureRefs(h.setupDeps, map);
+  }
+  for (const w of component.watchers) {
+    const holder = w as unknown as Record<string, unknown>;
+    renameBodyIn(holder, 'getter', map);
+    renameBodyIn(holder, 'callback', map, w.callbackParams);
+    w.getterDeps = renameClosureRefs(w.getterDeps, map);
+  }
+  for (const listener of component.listeners) listener.deps = renameClosureRefs(listener.deps, map);
 }
 
 /**
@@ -312,5 +430,5 @@ export function inlineEmptyWholeScope(filler: SlotFillerDecl): void {
   const renames: Renames = new Map([[filler.scopeAs, () => t.parenthesizedExpression(t.objectExpression([]))]]);
   delete filler.scopeAs;
   const seen: Seen = new WeakSet();
-  for (const child of filler.body) walkNode(child, renames, seen, false);
+  for (const child of filler.body) walkNode(child, renames, seen, RENAME_REFERENCES);
 }

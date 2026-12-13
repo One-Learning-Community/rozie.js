@@ -52,6 +52,10 @@ import {
 import { computeTsCastWrapText, unwrapTsCast } from '../../../../core/src/ast/unwrapTsCast.js';
 import { isMutableLiteralFactoryDefault } from '../../../../core/src/codegen/propDefaultFactory.js';
 import { resolveComponentRefs } from '../../../../core/src/codegen/resolveComponentRefs.js';
+import {
+  applyProgramScopeRenames,
+  setterCollisionRenames,
+} from '../../../../core/src/rewrite/deconflict.js';
 import { cloneScriptProgram } from '../rewrite/cloneProgram.js';
 import type {
   ReactImportCollector,
@@ -2498,6 +2502,15 @@ export function emitScript(
 
   // 1. Clone the Babel Program (NEVER mutate ir.setupBody.scriptProgram).
   const cloned = cloneScriptProgram(ir.setupBody.scriptProgram);
+
+  // 1a. Quick 261213-97y — rename a top-level binding that collides with a generated setter
+  //     (`function setOpen` beside `<data>` `open` -> `setOpen$local`; a value import ->
+  //     `setOpen$import`) BEFORE the import partition, so the import specifier still sits in
+  //     the clone and takes its `as` alias. `emitReact` applied this same map to the IR
+  //     (template, listeners, dependency lists) before this function ran, so every later
+  //     analysis (hoistModuleLet, recordInjectTracking, computeEscapingNames) sees final names
+  //     on both sides.
+  applyProgramScopeRenames(cloned, setterCollisionRenames(cloned, ir));
 
   // 1b. Spike 001 B1 + quick task 260521-mj9 — partition user-authored
   //     top-level ImportDeclarations AND statement-position `interface`/`type`
