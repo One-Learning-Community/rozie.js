@@ -1,5 +1,21 @@
 # @rozie/babel-plugin
 
+## 0.13.0
+
+### Minor Changes
+
+- 83f05e5: New Angular compile option `angular.cssSideEffectImports` (`'keep'` by default, or `'omit'`). With `'omit'`, bare `import '<spec>.css'` side-effect imports in a component's `<script>` are left out of the Angular output. It is meant for published Angular libraries: Angular's webpack builders (`@angular-devkit/build-angular:browser`, which Karma uses) can't compile a `.css` imported from a library's TypeScript, so a library compiles with `'omit'` and documents that apps add the sheets to their global styles. Imports with bindings or a query (`?url`, `?inline`) and non-`.css` specifiers are never touched, and a comment on a dropped import moves to the nearest kept import. The default emits every import as written, so nothing changes unless you set the option. The option is available through the `compile()` API only; there is no CLI or unplugin flag yet.
+- e5f909e: Lifecycle return fixes for `$onMount` and `$onUpdate`.
+  - `$onMount(() => subscribe())` and other expression-bodied `$onMount` callbacks now behave exactly like `$onMount(() => { return subscribe() })` on all six targets. The expression runs once at mount, and its value becomes the cleanup if it is a function. Before, only Svelte registered it. React, Vue and Angular dropped the value. Solid and Lit called `$onMount(() => someFn)` as `someFn()` at mount, and Lit crashed at mount on `$onMount(() => undefined)`. `$onMount(() => 42)` and `$onMount(() => null)` now get the ROZ108 warning, as the block form does.
+  - Behavior change for React and Svelte: a function returned from `$onUpdate` is no longer run as a cleanup. `$onUpdate` has no cleanup on any target, which is how Vue's `onUpdated` works. A returned call such as `return track()` still runs on every update; only its result is ignored. Returning a function literal from `$onUpdate` now produces a new ROZ164 warning. To tear something down, return the cleanup from `$onMount` or use `$onUnmount`.
+  - Solid and Lit: `$onUpdate(() => off)` no longer calls `off` on every update. Lit no longer registers `$onUpdate(() => () => teardown())` as a disconnect cleanup.
+
+### Patch Changes
+
+- Updated dependencies [83f05e5]
+- Updated dependencies [e5f909e]
+  - @rozie/core@0.13.0
+
 ## 0.12.2
 
 ### Patch Changes
