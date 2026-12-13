@@ -33,6 +33,19 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *   - FC-C9: after unmount the handle's `getApi()` returns null (not Angular,
  *     where the component ref is the host ElementRef — see
  *     full-calendar-behavior.spec.ts);
+ *   - FC 7 handle verbs: every other exposed verb is called once on a third
+ *     calendar and its effect asserted — getDate / getEvents return values,
+ *     addEvent / removeEvent the rendered event, next / prev / nextYear /
+ *     prevYear / gotoDate / today the toolbar title, changeView the time grid,
+ *     scrollToTime the scroller position, selectRange / clearSelection the
+ *     `select` / `unselect` events. Not Angular, for the same handle reason as
+ *     FC-C9 (`$refs` to a component is the host ElementRef there; the verbs run
+ *     on Angular through the other five targets' shared source);
+ *   - locale week start: `locale="de"` with the `de` locale registered through
+ *     `options.locales` starts the week on Monday with no `firstDay`.
+ *     `locale="de"` alone gets German day names but still starts on Sunday:
+ *     FullCalendar 7 reads week rules from the registered locale object, not
+ *     from Intl (documented on the `firstDay` prop);
  *   - no uncaught page errors throughout.
  *
  * Per `feedback_vr_linux_baselines`: DOM/behavioral assertions only — no
@@ -68,7 +81,7 @@ for (const target of TARGETS) {
     resolve(__dirname, `../dist/${target}/host/entry.${target}.html`),
   );
   const runner = !built ? test.fixme : test;
-  runner(`full-calendar-contract [${target}]: options churn, curated keys, payloads, height, reconcile, teardown`, async ({
+  runner(`full-calendar-contract [${target}]: options churn, curated keys, payloads, height, reconcile, handle verbs, locale, teardown`, async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -185,6 +198,78 @@ for (const target of TARGETS) {
     await expect(untitled).toHaveCount(0);
     await expect(main.getByText('Feed event')).toBeVisible();
     expect(feedRequests).toBe(1);
+
+    // ---- Locale week start (all six targets) ----
+    const localeCal = page.getByTestId('locale-calendar');
+    await expect(localeCal.getByRole('columnheader').first()).toContainText('Montag', { timeout: 10_000 });
+    const unregistered = page.getByTestId('locale-unregistered-calendar');
+    await expect(unregistered.getByRole('columnheader').first()).toContainText('Sonntag', { timeout: 10_000 });
+
+    // ---- FullCalendar 7: every handle verb once (not Angular: see header) ----
+    if (target !== 'angular') {
+      const verbs = page.getByTestId('verbs-calendar');
+      const verbLog = page.getByTestId('verb-log');
+      const selectLog = page.getByTestId('select-log');
+      const title = verbs.getByRole('heading', { level: 2 }).first();
+      const verb = async (name: string) => page.getByTestId(`verb-${name}`).click();
+      await expect(title).toHaveText('January 2026', { timeout: 10_000 });
+
+      await verb('getDate');
+      await expect(verbLog).toHaveText('getDate:2026-01-15');
+      await verb('getEvents');
+      await expect(verbLog).toHaveText('getEvents:verb-seed');
+      await verb('addEvent');
+      await expect(verbLog).toHaveText('addEvent:added');
+      await expect(verbs.getByText('Added by verb')).toBeVisible();
+      await verb('getEvents');
+      await expect(verbLog).toHaveText('getEvents:verb-seed,added');
+      await verb('removeEvent');
+      await expect(verbLog).toHaveText('removeEvent:ok');
+      await expect(verbs.getByText('Added by verb')).toHaveCount(0);
+
+      await verb('next');
+      await expect(title).toHaveText('February 2026');
+      await verb('prev');
+      await expect(title).toHaveText('January 2026');
+      await verb('nextYear');
+      await expect(title).toHaveText('January 2027');
+      await verb('prevYear');
+      await expect(title).toHaveText('January 2026');
+      await verb('gotoDate');
+      await expect(title).toHaveText('March 2026');
+      await verb('today');
+      await expect(title).toHaveText('January 2026');
+      await expect(verbLog).toHaveText('today:ok');
+
+      await verb('changeView');
+      await expect(verbLog).toHaveText('changeView:ok');
+      // FullCalendar 7 titles a week by its month ("January 2026"), so the time
+      // grid shows in the day-by-day column headers of the week of Jan 15.
+      const weekCols = verbs.getByRole('columnheader');
+      await expect(weekCols).toHaveCount(7);
+      await expect(weekCols.first()).toContainText('January 11, 2026');
+      await expect(weekCols.last()).toContainText('January 17, 2026');
+      // The time grid's scroller: the largest scrollable box inside the calendar.
+      const scrollTop = () =>
+        verbs.locator('.rozie-fullcalendar').first().evaluate((root) => {
+          let best = 0;
+          for (const el of Array.from(root.querySelectorAll('*'))) {
+            if (el.scrollHeight > el.clientHeight + 1) best = Math.max(best, el.scrollTop);
+          }
+          return best;
+        });
+      const scrollBefore = await scrollTop();
+      await verb('scrollToTime');
+      await expect(verbLog).toHaveText('scrollToTime:ok');
+      await expect.poll(scrollTop, { timeout: 10_000 }).toBeGreaterThan(scrollBefore);
+
+      await verb('selectRange');
+      await expect(verbLog).toHaveText('selectRange:ok');
+      await expect(selectLog).toHaveText(/^select:2026-01-13T10:00:00.*:2026-01-13T12:00:00/);
+      await verb('clearSelection');
+      await expect(verbLog).toHaveText('clearSelection:ok');
+      await expect(selectLog).toHaveText('unselect:null');
+    }
 
     // ---- FullCalendar 7: the deprecated updateSize verb is a no-op that does not throw ----
     if (target !== 'angular') {

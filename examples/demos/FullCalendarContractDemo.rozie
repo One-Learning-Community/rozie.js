@@ -26,6 +26,17 @@
     - After unmount the handle's `getApi()` returns null (C9).
     - The deprecated `updateSize` verb is a no-op that does not throw
       (FullCalendar 7 removed `Calendar.updateSize`).
+    - Every other handle verb, once, on a third calendar (`ref="verbs"`):
+      getDate, getEvents, addEvent, removeEvent, next, prev, nextYear,
+      prevYear, gotoDate, today, changeView, scrollToTime, selectRange,
+      clearSelection. Each button records what the verb returned or caused.
+      `unselectAuto: false` keeps a click on the clearSelection button itself
+      from clearing the selection first (FullCalendar unselects on any
+      outside click by default), so the `unselect` seen is the verb's.
+    - Locale week start: `locale="de"` with the `de` locale registered through
+      `options.locales` starts weeks on Monday with no `firstDay`; `locale="de"`
+      alone gets German day names, but FullCalendar 7 takes the week rules from
+      the registered locale object, so that one still starts on Sunday.
 -->
 
 <rozie name="FullCalendarContractDemo">
@@ -42,6 +53,9 @@
   heightValue: 420,
   calendarMounted: true,
   log: '(none)',
+  verbLog: '(none)',
+  selectLog: '(none)',
+  verbEvents: [{ id: 'verb-seed', title: 'Verb seed', start: '2026-01-14' }],
   events: [
     { id: 'drag', title: 'Drag me', start: '2026-01-13' },
     { id: 'untitled', start: '2026-01-14' },
@@ -50,6 +64,8 @@
 </data>
 
 <script>
+import deLocale from 'fullcalendar/locales/de'
+
 // A consumer `options.eventClick` must never replace the wrapper's own.
 const leakedEventClick = () => {
   $data.log = 'options-eventClick-LEAKED'
@@ -86,6 +102,38 @@ const callUpdateSize = () => {
   } catch (e) {
     $data.log = `updateSize:threw:${e?.message ?? e}`
   }
+}
+
+// ---- every handle verb, once (the `verbs` calendar) ----
+const ymd = (d) =>
+  d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : String(d)
+const runVerb = (name, fn) => {
+  try {
+    const out = fn($refs.verbs)
+    $data.verbLog = out === undefined ? `${name}:ok` : `${name}:${out}`
+  } catch (e) {
+    $data.verbLog = `${name}:threw:${e?.message ?? e}`
+  }
+}
+const verbGetDate = () => runVerb('getDate', (h) => ymd(h.getDate()))
+const verbGetEvents = () => runVerb('getEvents', (h) => h.getEvents().map((e) => e.id).join(','))
+const verbAddEvent = () => runVerb('addEvent', (h) => h.addEvent({ id: 'added', title: 'Added by verb', start: '2026-01-22' })?.id)
+const verbRemoveEvent = () => runVerb('removeEvent', (h) => { h.removeEvent('added') })
+const verbNext = () => runVerb('next', (h) => { h.next() })
+const verbPrev = () => runVerb('prev', (h) => { h.prev() })
+const verbNextYear = () => runVerb('nextYear', (h) => { h.nextYear() })
+const verbPrevYear = () => runVerb('prevYear', (h) => { h.prevYear() })
+const verbGotoDate = () => runVerb('gotoDate', (h) => { h.gotoDate('2026-03-10') })
+const verbToday = () => runVerb('today', (h) => { h.today() })
+const verbChangeView = () => runVerb('changeView', (h) => { h.changeView('timeGridWeek') })
+const verbScrollToTime = () => runVerb('scrollToTime', (h) => { h.scrollToTime('18:00') })
+const verbSelectRange = () => runVerb('selectRange', (h) => { h.selectRange('2026-01-13T10:00:00', '2026-01-13T12:00:00') })
+const verbClearSelection = () => runVerb('clearSelection', (h) => { h.clearSelection() })
+const onVerbsSelect = (p) => {
+  $data.selectLog = `select:${p?.startStr ?? '?'}:${p?.endStr ?? '?'}`
+}
+const onVerbsUnselect = (p) => {
+  $data.selectLog = `unselect:${p?.jsEvent === null ? 'null' : p?.jsEvent?.type ?? '?'}`
 }
 
 let savedHandle = null
@@ -131,6 +179,44 @@ const probeApi = () => {
 
   <div class="calendar-wrap" data-testid="static-height-calendar">
     <FullCalendar height="600" :options="{ initialDate: '2026-01-15', now: '2026-01-15T09:00:00' }" />
+  </div>
+
+  <div class="controls">
+    <button type="button" data-testid="verb-getDate" @click="verbGetDate">getDate</button>
+    <button type="button" data-testid="verb-getEvents" @click="verbGetEvents">getEvents</button>
+    <button type="button" data-testid="verb-addEvent" @click="verbAddEvent">addEvent</button>
+    <button type="button" data-testid="verb-removeEvent" @click="verbRemoveEvent">removeEvent</button>
+    <button type="button" data-testid="verb-next" @click="verbNext">next</button>
+    <button type="button" data-testid="verb-prev" @click="verbPrev">prev</button>
+    <button type="button" data-testid="verb-nextYear" @click="verbNextYear">nextYear</button>
+    <button type="button" data-testid="verb-prevYear" @click="verbPrevYear">prevYear</button>
+    <button type="button" data-testid="verb-gotoDate" @click="verbGotoDate">gotoDate</button>
+    <button type="button" data-testid="verb-today" @click="verbToday">today</button>
+    <button type="button" data-testid="verb-changeView" @click="verbChangeView">changeView</button>
+    <button type="button" data-testid="verb-scrollToTime" @click="verbScrollToTime">scrollToTime</button>
+    <button type="button" data-testid="verb-selectRange" @click="verbSelectRange">selectRange</button>
+    <button type="button" data-testid="verb-clearSelection" @click="verbClearSelection">clearSelection</button>
+    <code data-testid="verb-log">{{ $data.verbLog }}</code>
+    <code data-testid="select-log">{{ $data.selectLog }}</code>
+  </div>
+
+  <div class="calendar-wrap" data-testid="verbs-calendar">
+    <FullCalendar
+      ref="verbs"
+      :selectable="true"
+      :events="$data.verbEvents"
+      :options="{ initialDate: '2026-01-15', now: '2026-01-15T09:00:00', unselectAuto: false }"
+      @select="onVerbsSelect"
+      @unselect="onVerbsUnselect"
+    />
+  </div>
+
+  <div class="calendar-wrap" data-testid="locale-calendar">
+    <FullCalendar locale="de" :options="{ initialDate: '2026-01-15', now: '2026-01-15T09:00:00', locales: [deLocale] }" />
+  </div>
+
+  <div class="calendar-wrap" data-testid="locale-unregistered-calendar">
+    <FullCalendar locale="de" :options="{ initialDate: '2026-01-15', now: '2026-01-15T09:00:00' }" />
   </div>
 </div>
 </template>
