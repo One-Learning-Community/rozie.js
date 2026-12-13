@@ -714,12 +714,15 @@ describe('emitReact — $expose forwardRef framing (Phase 21 Plan 02, REQ-5, D-0
     expect(code).toContain('reset(): void;');
     expect(code).toContain('setText(next: string): void;');
     // 260618-ao9 — dispatch-wrapper handle (was `({ reset, setText }), []`).
-    expect(code).toContain('const _rozieExposeRef = useRef({ reset, setText });');
+    // `setText` is also the generated `useState` setter of `<data>` `text`. The author's function
+    // is `setText$local` inside the component; the handle key stays `setText` (quick 261213-97y;
+    // before it, this emit declared `setText` twice and the handle pointed at the state setter).
+    expect(code).toContain('const _rozieExposeRef = useRef({ reset, setText: setText$local });');
     expect(code).toContain(
       'reset: (...args: Parameters<typeof reset>): ReturnType<typeof reset> => flushSync(() => _rozieExposeRef.current.reset(...args))',
     );
     expect(code).toContain(
-      'setText: (...args: Parameters<typeof setText>): ReturnType<typeof setText> => flushSync(() => _rozieExposeRef.current.setText(...args))',
+      'setText: (...args: Parameters<typeof setText$local>): ReturnType<typeof setText$local> => flushSync(() => _rozieExposeRef.current.setText(...args))',
     );
   });
 

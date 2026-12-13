@@ -127,7 +127,8 @@ export function emitSolid(ir: IRComponent, opts: EmitSolidOptions = {}): EmitSol
   // otherwise `@click="setOpen(true)"` or `$onMount(() => setOpen(true))` would call the
   // generated `createSignal` setter. Setter first, reserved second (below), the same order the
   // script side uses, so a name in both sets is renamed once.
-  renameScriptBindingReferences(ir, setterCollisionRenames(ir.setupBody.scriptProgram, ir));
+  const setterRenames = setterCollisionRenames(ir.setupBody.scriptProgram, ir);
+  renameScriptBindingReferences(ir, setterRenames);
 
   // Round 4e (E1) — `rewriteScript` renames a top-level `<script>` binding named like an emitter
   // local / bare solid-js or runtime import / `<ref>Ref` local to `X$local` (deconflictReserved-
@@ -246,7 +247,11 @@ export function emitSolid(ir: IRComponent, opts: EmitSolidOptions = {}): EmitSol
     const synthesized = synthesizeHandleType(ir, handleName);
     handleInterface = synthesized != null ? `export ${synthesized}` : undefined;
     exposeRefField = `ref?: (h: ${handleName}) => void;`;
-    const names = exposeMethods.map((e) => e.name).join(', ');
+    // A verb named like a generated setter (`$expose({ setOpen })`) keeps `setOpen` as its PUBLIC
+    // key; the author's function is `setOpen$local` inside the component (quick 261213-97y).
+    const names = exposeMethods
+      .map((e) => (setterRenames.has(e.name) ? `${e.name}: ${setterRenames.get(e.name)}` : e.name))
+      .join(', ');
     // local.ref is the splitProps-renamed `ref` prop (pushed into propKeys
     // below) — equivalent to D-05's `_props.ref?.(handle)` after the rename.
     exposeOnMount = `onMount(() => { local.ref?.({ ${names} }); });`;

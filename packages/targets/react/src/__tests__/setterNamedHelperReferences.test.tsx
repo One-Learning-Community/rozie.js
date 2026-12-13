@@ -264,7 +264,7 @@ $expose({ setOpen, toggle })
       'setOpen: (...args: Parameters<typeof setOpen$local>): ReturnType<typeof setOpen$local> => flushSync(() => _rozieExposeRef.current.setOpen(...args))',
     );
     expect(code).toMatch(/export interface ExposeHandle \{\s+setOpen: /);
-    expect(jsx(code)).toContain('setOpen$local(true)');
+    expect(code).toContain('onClick={($event) => { setOpen$local(true); }}');
   });
 
   it('the handle runs the author function, and the generated state setter still works', async () => {

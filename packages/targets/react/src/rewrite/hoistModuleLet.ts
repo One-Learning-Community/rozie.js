@@ -45,6 +45,7 @@ import type { File } from '@babel/types';
 import * as t from '@babel/types';
 import type { Diagnostic, IRComponent, IRTemplateNode as TemplateNode } from '@rozie/core';
 import { RozieErrorCode } from '@rozie/core';
+import { internalBindingName } from './topLevelRenames.js';
 
 type TraverseFn = typeof import('@babel/traverse').default;
 const traverse: TraverseFn =
@@ -414,7 +415,7 @@ function analyzeModuleLetReachability(program: File, ir: IRComponent): ModuleLet
   // hits case (b) and pulls in the helper's TRANSITIVE module-lets. This is a
   // scope-completeness fix — NO rename.
   for (const ex of ir.expose ?? []) {
-    classifyExpr(t.identifier(ex.name));
+    classifyExpr(t.identifier(internalBindingName(ir, ex.name)));
   }
   // Phase 73 item #11-b — a helper called ONLY from a template expression
   // (`:key="keyFor(item, index)"`, an `r-if` test, a slot-invocation arg, …)

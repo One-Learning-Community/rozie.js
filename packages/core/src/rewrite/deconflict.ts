@@ -1879,21 +1879,18 @@ export function topLevelBindingCollisionRenames(
 
 /**
  * Quick 261213-97y — `topLevelBindingCollisionRenames` for the generated setters of `ir`
- * (`generatedSetterNames`), protecting the component's `$expose` verb names.
+ * (`generatedSetterNames`). Nothing is protected: a setter-named `$expose` verb
+ * (`$expose({ setOpen })`) is renamed like any other binding, because the public handle key is
+ * the verb NAME (`ir.expose[].name`) and the emitters publish `{ setOpen: setOpen$local }`.
  */
 export function setterCollisionRenames(
   program: File,
   ir: {
     state: ReadonlyArray<{ name: string }>;
     props: ReadonlyArray<{ name: string; isModel?: boolean }>;
-    expose?: ReadonlyArray<{ name: string }>;
   },
 ): Map<string, string> {
-  return topLevelBindingCollisionRenames(
-    program,
-    generatedSetterNames(ir),
-    new Set((ir.expose ?? []).map((e) => e.name)),
-  );
+  return topLevelBindingCollisionRenames(program, generatedSetterNames(ir));
 }
 
 /**

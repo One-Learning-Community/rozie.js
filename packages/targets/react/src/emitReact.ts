@@ -61,6 +61,7 @@ import {
   RuntimeReactImportCollector,
 } from './rewrite/collectReactImports.js';
 import { reactTopLevelRenames } from './rewrite/rewriteScript.js';
+import { internalBindingName, recordTopLevelRenames } from './rewrite/topLevelRenames.js';
 import { composeSourceMap } from './sourcemap/compose.js';
 import { handleInterfaceName } from '../../../core/src/codegen/generatedTypeNames.js';
 import { REACT_ELEMENT_PORTAL_IMPORT, REACT_FLUSH_SYNC_IMPORT, REACT_NODE_TYPE_IMPORT, REACT_PORTAL_HOST_IMPORTS } from '../../../core/src/codegen/targetModuleImports.js';
@@ -120,7 +121,9 @@ export function emitReact(ir: IRComponent, opts: EmitReactOptions = {}): EmitRea
   // SAME map). The template, `<listeners>` block and the dependency
   // lists are emitted from the IR, so they take the map here, before anything reads a name;
   // otherwise `@click="setOpen(true)"` would call the generated `useState` setter.
-  renameScriptBindingReferences(ir, reactTopLevelRenames(ir.setupBody.scriptProgram, ir));
+  const topLevelRenames = reactTopLevelRenames(ir.setupBody.scriptProgram, ir);
+  recordTopLevelRenames(ir, topLevelRenames);
+  renameScriptBindingReferences(ir, topLevelRenames);
 
   // Spike 004 — reuse the per-component `scopeHash` for the `@portal` closure
   // setAttribute so it matches the emitted `@portal` CSS selectors.
@@ -326,8 +329,14 @@ export function emitReact(ir: IRComponent, opts: EmitReactOptions = {}): EmitRea
     // `Parameters<typeof X>` / `ReturnType<typeof X>` preserve each verb's exact
     // signature so the emitted handle stays type-clean against
     // `export interface <Name>Handle`.
-    const refInit = `const _rozieExposeRef = useRef({ ${exposeNames.join(', ')} });`;
-    const refSync = `_rozieExposeRef.current = { ${exposeNames.join(', ')} };`;
+    // A verb named like a generated setter (`$expose({ setOpen })`) keeps `setOpen` as its PUBLIC
+    // key; the author's function is `setOpen$local` inside the component (quick 261213-97y).
+    const verbRefs = exposeNames.map((n) => {
+      const internal = internalBindingName(ir, n);
+      return internal === n ? n : `${n}: ${internal}`;
+    });
+    const refInit = `const _rozieExposeRef = useRef({ ${verbRefs.join(', ')} });`;
+    const refSync = `_rozieExposeRef.current = { ${verbRefs.join(', ')} };`;
     // Each verb runs inside `flushSync`, so React commits what it changed —
     // and this component re-renders, re-syncing `_rozieExposeRef` — before the
     // caller's next statement. A verb reads its render's state: without the
@@ -340,7 +349,7 @@ export function emitReact(ir: IRComponent, opts: EmitReactOptions = {}): EmitRea
     const dispatchers = exposeNames
       .map(
         (n) =>
-          `${n}: (...args: Parameters<typeof ${n}>): ReturnType<typeof ${n}> => flushSync(() => _rozieExposeRef.current.${n}(...args))`,
+          `${n}: (...args: Parameters<typeof ${internalBindingName(ir, n)}>): ReturnType<typeof ${internalBindingName(ir, n)}> => flushSync(() => _rozieExposeRef.current.${n}(...args))`,
       )
       .join(', ');
     const handleLine = `useImperativeHandle(ref, () => ({ ${dispatchers} }), []);`;

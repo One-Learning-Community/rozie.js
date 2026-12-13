@@ -147,7 +147,8 @@ function toReactEventPropName(eventName: string): string {
  *   `setOpen$import`), and
  * - bindings named like a synthesized internal this component mints (`const attrs`, `const
  *   props` -> `$local`; `reactGeneratedBindingNames`).
- * `$expose` verb names are never renamed. `emitScript` applies the map to the script clone and
+ * A setter-named `$expose` verb IS renamed (the public handle key stays the verb name, see
+ * `topLevelRenames.ts`); a verb named like a synthesized internal is not. `emitScript` applies the map to the script clone and
  * `emitReact` applies the same map to the IR (template, listeners, dependency lists), so the two
  * can never diverge.
  */
