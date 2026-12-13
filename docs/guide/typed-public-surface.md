@@ -86,7 +86,7 @@ A consumer now sees `onStepped?: (payload: StepPayload) => void` on React and So
 
 ```rozie
 <types>
-import type { EventApi, DateInput } from '@fullcalendar/core'
+import type { EventApi, DateInput } from 'fullcalendar'
 export interface EventClickPayload { event: EventApi; jsEvent: MouseEvent; el: HTMLElement }
 export type VirtualElement = { getBoundingClientRect(): DOMRect; contextElement?: Element }
 </types>
@@ -182,7 +182,7 @@ Add `:param-types` to a `<slot>` to type the values it passes.
 
 ```rozie
 <slot name="row" :row="row" :index="i" :param-types="{ row: 'Row', index: 'number' }" />
-<slot name="event" portal :params="['arg']" :param-types="{ arg: 'EventContentArg' }" />
+<slot name="event" portal :params="['arg']" :param-types="{ arg: 'EventDisplayInfo' }" />
 ```
 
 - The value is an object literal whose values are string literals. Anything else is [ROZ154](/reference/diagnostics).

@@ -8,7 +8,13 @@ Idiomatic **react** `FullCalendar` — a cross-framework calendar/scheduler comp
 npm i @rozie-ui/fullcalendar-react
 ```
 
-Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + `react + react-dom`. Install them alongside this package. The wrapper imports FullCalendar's `skeleton.css` and the classic theme's CSS itself, and your bundler ships them — there is **no manual CSS import** to add.
+Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + `react + react-dom`. Install the FullCalendar peers alongside this package:
+
+```bash
+npm i @rozie-ui/fullcalendar-react fullcalendar temporal-polyfill
+```
+
+The component imports FullCalendar's CSS itself, so there is no stylesheet import to add; see [Styles](#styles).
 
 Also installed: `@rozie/runtime-react` — Rozie's small, tree-shaken runtime helper package (controllable state, keyboard navigation, event modifiers, and safe interpolation). It arrives as a regular dependency, so npm pulls it for you. Your bundler keeps only the helpers this component actually uses — typically a few hundred bytes to a few KB, minified and gzipped. [What's in it and what it costs](https://github.com/One-Learning-Community/rozie.js/blob/main/docs/guide/output-and-runtime.md).
 
@@ -31,6 +37,28 @@ export function Demo() {
   );
 }
 ```
+
+## Styles
+
+FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/skeleton.css` and the classic theme's `theme.css` and `palette.css` as bare side-effect imports, and registers the classic theme plugin. The imports are left external in the published package, so your bundler resolves them from your own `fullcalendar` install and the CSS always matches it. Vite and webpack client builds ship them with no setup: there is no stylesheet import to add.
+
+**SSR and Node test runners.** Server-side rendering and Node-environment tests load the component without a bundler, and Node cannot import `.css` files. Render the calendar on the client only, and in tests mock `.css` imports as you would for any library that imports CSS: point Jest's `moduleNameMapper` for `.css` files at a stub, or in Vitest add the package to `test.server.deps.inline` so Vite handles the CSS.
+
+## Themes and dark mode
+
+**Dark mode.** The classic palette switches to dark colors under any ancestor with `data-color-scheme="dark"`, so set it on `<html>` to follow your app's theme. To make one calendar dark on its own, pass `colorScheme`: `options={{ colorScheme: 'dark' }}`.
+
+**Another theme.** FullCalendar 7 ships five themes (classic, monarch, forma, breezy, pulse). To use one other than classic, import its plugin and CSS and pass the plugin through `options.plugins`. A theme plugin there replaces the default classic plugin, so the two never compete. The classic CSS is still bundled, but its classes no longer match anything.
+
+```ts
+import monarchTheme from 'fullcalendar/themes/monarch';
+import 'fullcalendar/themes/monarch/theme.css';
+import 'fullcalendar/themes/monarch/palettes/purple.css';
+
+// options={{ plugins: [monarchTheme] }}
+```
+
+The theme applies at mount only: `plugins` is read when the calendar is created, and a later change is ignored. To switch themes at runtime, remount the calendar by changing its `key`. A theme registered globally through its `global.js` script bypasses this detection, so classic is registered as well; pass the theme through `options.plugins` instead.
 
 ## Props
 
@@ -122,3 +150,47 @@ const api = cal.current?.getApi();
 **`loading` fires only for fetched sources.** It reflects event sources FullCalendar fetches itself (a URL/JSON feed or a function source). The `events` prop is always an in-memory array reconciled synchronously, so with `events` alone `loading` never fires; track your own fetch state instead. For FullCalendar-managed fetching, pass sources through `options` as `eventSources`: `options={{ eventSources: [{ url: '/api/events' }] }}`.
 
 **`noEventsContent` needs a list view.** The slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Recipe: `import listPlugin from 'fullcalendar/list'` (part of the `fullcalendar` package), pass `options={{ plugins: [listPlugin] }}` (the `plugins` key merges with the baked-in defaults), and set `view` to `listWeek`, `listDay` or `listMonth`. The slot then renders when the list is empty.
+
+**`updateSize` does nothing.** It is deprecated: FullCalendar 7 resizes itself when its container changes size, so the method is a no-op kept for compatibility and will be removed.
+
+**Background events skip the `event` slot.** FullCalendar 7 renders background events (`display: 'background'`) through `backgroundEventContent`, not `eventContent`. Pass `backgroundEventContent` through `options` to customize them.
+
+## Migrating from FullCalendar 6
+
+This release line of `@rozie-ui/fullcalendar-react` runs on FullCalendar 7 only. To stay on FullCalendar 6, keep the previous release line. To move up:
+
+1. **Packages.** Remove `@fullcalendar/core`, `@fullcalendar/daygrid`, `@fullcalendar/timegrid` and `@fullcalendar/interaction`, then install `fullcalendar` and `temporal-polyfill`. The list and multi-month views moved into the `fullcalendar` package: import `fullcalendar/list` instead of `@fullcalendar/list`, and `fullcalendar/multimonth` instead of `@fullcalendar/multimonth`. Add-ons that are still separate packages (`@fullcalendar/rrule`, `@fullcalendar/google-calendar`, …) need their 7.x versions.
+2. **CSS.** FullCalendar 7 no longer injects CSS; the component imports the classic theme for you (see Styles). Angular CLI apps add the three sheets to `angular.json` `styles`. FullCalendar 7 renders with hashed class names and renamed custom properties (`--fc-classic-*`), so CSS that targeted v6 `.fc-*` classes or `--fc-*` variables needs rewriting.
+3. **Slots** follow FullCalendar 7's hook names. Rename your slot fills (the per-framework binding changes with the name, e.g. React `renderDayCell` becomes `renderDayCellTop`):
+
+   | Old slot | New slot | FullCalendar 7 hook |
+   | --- | --- | --- |
+   | `event` | `event` (unchanged) | `eventContent` |
+   | `dayCell` | `dayCellTop` | `dayCellTopContent` |
+   | `dayHeader` | `dayHeader` (unchanged) | `dayHeaderContent` |
+   | `slotLabel` | `slotHeader` | `slotHeaderContent` |
+   | `weekNumber` | `inlineWeekNumber` (day grid) and `weekNumberHeader` (time grid) | `inlineWeekNumberContent`, `weekNumberHeaderContent` |
+   | `nowIndicatorContent` | `nowIndicatorHeader` (axis) and `nowIndicatorLine` (line) | `nowIndicatorHeaderContent`, `nowIndicatorLineContent` |
+   | `moreLink` | `moreLink` (unchanged) | `moreLinkContent` |
+   | `allDayContent` | `allDayHeader` | `allDayHeaderContent` |
+   | `slotLaneContent` | removed (FullCalendar 7 has no lane content hook) | — |
+   | `noEventsContent` | `noEventsContent` (unchanged) | `noEventsContent` |
+
+4. **Types.** The re-exported slot argument types follow FullCalendar 7's `*Arg` → `*Info` rename. The old names are not aliased, because the shapes changed:
+
+   | Old type | New type |
+   | --- | --- |
+   | `EventContentArg` | `EventDisplayInfo` |
+   | `DayCellContentArg` | `DayCellInfo` |
+   | `DayHeaderContentArg` | `DayHeaderInfo` |
+   | `SlotLabelContentArg` | `SlotHeaderInfo` |
+   | `WeekNumberContentArg` | `InlineWeekNumberInfo`, `WeekNumberHeaderInfo` |
+   | `NowIndicatorContentArg` | `NowIndicatorHeaderInfo`, `NowIndicatorLineInfo` |
+   | `MoreLinkContentArg` | `MoreLinkInfo` |
+   | `AllDayContentArg` | `AllDayHeaderInfo` |
+   | `SlotLaneContentArg` | (removed) |
+   | `FullCalendarNoEventsContentArg` | `NoEventsInfo` |
+
+   The emitted event payloads (`FullCalendarEventClick`, `FullCalendarDateClick`, …) keep their shapes.
+5. **`updateSize()`** is a deprecated no-op: FullCalendar 7 resizes itself when its container changes size. It stays on the handle so existing code still compiles, and will be removed later. Drop your calls.
+6. **Background events.** The `event` slot no longer renders background events (`display: 'background'`): FullCalendar 7 routes them through `backgroundEventContent`, which you can pass through `options`.

@@ -1,8 +1,8 @@
 # FullCalendar — the cross-framework calendar & scheduler
 
-`FullCalendar` is Rozie's data-bound port of [FullCalendar](https://fullcalendar.io/) — the vanilla-JS calendar/scheduler engine. FullCalendar already publishes four official wrappers ([@fullcalendar/react](https://www.npmjs.com/package/@fullcalendar/react), [@fullcalendar/vue3](https://www.npmjs.com/package/@fullcalendar/vue3), [@fullcalendar/angular](https://www.npmjs.com/package/@fullcalendar/angular), [@fullcalendar/svelte](https://www.npmjs.com/package/@fullcalendar/svelte)) — each one wraps the same `Calendar` engine, and Solid and Lit have none. Rozie ships the same `<FullCalendar>` (same props, events, two-way `view` binding, and imperative handle) in React, Vue, Svelte, Angular, Solid, and Lit.
+`FullCalendar` is Rozie's data-bound port of [FullCalendar](https://fullcalendar.io/) — the vanilla-JS calendar/scheduler engine. FullCalendar publishes three official framework connectors ([@fullcalendar/react](https://www.npmjs.com/package/@fullcalendar/react), [@fullcalendar/vue3](https://www.npmjs.com/package/@fullcalendar/vue3), [@fullcalendar/angular](https://www.npmjs.com/package/@fullcalendar/angular)) plus a generic web component, each wrapping the same `Calendar` engine; Svelte, Solid and Lit have no framework-native official connector. Rozie ships the same `<FullCalendar>` (same props, events, two-way `view` binding, and imperative handle) in React, Vue, Svelte, Angular, Solid, and Lit.
 
-This page is the **show-and-tell**: the API surface, per-framework quick starts, the imperative handle, the `:options` long-tail passthrough, the opt-in plugin-extension model, and the per-target recipe for the ten custom-content portal slots.
+This page is the **show-and-tell**: the API surface, per-framework quick starts, styles and themes, the imperative handle, the `:options` long-tail passthrough, the opt-in plugin-extension model, and the per-target recipe for the eleven custom-content portal slots. The `@rozie-ui/fullcalendar-*` packages run on FullCalendar 7; upgrading from the FullCalendar 6 line is covered in [Migrating from FullCalendar 6](/components/fullcalendar-usage#migrating-from-fullcalendar-6).
 
 The full source for `FullCalendar.rozie` lives in the [`@rozie-ui/fullcalendar` package](https://github.com/One-Learning-Community/rozie.js/blob/main/packages/ui/fullcalendar/src/FullCalendar.rozie).
 
@@ -19,14 +19,53 @@ The full source for `FullCalendar.rozie` lives in the [`@rozie-ui/fullcalendar` 
 | `@rozie-ui/fullcalendar-solid` | `npm i @rozie-ui/fullcalendar-solid` | [solid/README](https://github.com/One-Learning-Community/rozie.js/blob/main/packages/ui/fullcalendar/packages/solid/README.md) |
 | `@rozie-ui/fullcalendar-lit` | `npm i @rozie-ui/fullcalendar-lit` | [lit/README](https://github.com/One-Learning-Community/rozie.js/blob/main/packages/ui/fullcalendar/packages/lit/README.md) |
 
-Each package carries the **four `@fullcalendar/*` engine peers** — `@fullcalendar/core`, `@fullcalendar/daygrid`, `@fullcalendar/timegrid`, and `@fullcalendar/interaction` (all `^6.1`) — plus its framework peer (`react + react-dom`, `vue`, `svelte`, `@angular/core + @angular/common`, `solid-js`, or `lit`). Install the engine peers alongside the framework package:
+Each package carries **two engine peers**, `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`), plus its framework peer (`react + react-dom`, `vue`, `svelte`, `@angular/core + @angular/common`, `solid-js`, or `lit`). FullCalendar 7 ships as one package, with the day-grid, time-grid, interaction, list and multi-month plugins and the themes as subpaths. Install the engine peers alongside the framework package:
 
 ```bash
-npm i @rozie-ui/fullcalendar-react \
-  @fullcalendar/core @fullcalendar/daygrid @fullcalendar/timegrid @fullcalendar/interaction
+npm i @rozie-ui/fullcalendar-react fullcalendar temporal-polyfill
 ```
 
-**No manual stylesheet import is needed.** FullCalendar v6 auto-injects its own CSS at runtime — there is no `import 'fullcalendar/...css'` line to add (unlike the date-picker port, which requires a vendor stylesheet import). The wrapper's own `<style>` block carries only its layout box; the global `.fc-*` calendar styling comes from the engine itself.
+## Styles
+
+FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/skeleton.css` and the classic theme's `theme.css` and `palette.css` as bare side-effect imports, and registers the classic theme plugin, so it renders styled with no setup. The imports are left external in every published package: your bundler resolves them from your own `fullcalendar` install, so the CSS always matches the engine version. Vite and webpack client builds ship them as they are. The wrapper's own `<style>` block carries only its layout box.
+
+**Angular CLI apps** (the `@angular/build:application` builder) must list the three sheets in `angular.json` `styles`, because the CLI does not link CSS that a library imports from its JavaScript. Without this step the calendar renders unstyled. Angular apps built with Vite (analogjs) need nothing.
+
+```json
+"styles": [
+  "node_modules/fullcalendar/skeleton.css",
+  "node_modules/fullcalendar/themes/classic/theme.css",
+  "node_modules/fullcalendar/themes/classic/palette.css",
+  "src/styles.css"
+]
+```
+
+If you swap the theme, add that theme's CSS to `styles` too.
+
+**Lit** renders in a shadow root and adopts the page's stylesheets, so the bundled CSS reaches it. A stylesheet added after the element mounts (a lazily loaded chunk's CSS, a theme loaded on demand) is adopted as well, without a remount.
+
+**SSR and Node test runners** load the component without a bundler, and Node cannot import `.css` files. Render the calendar on the client only. In tests, mock `.css` imports as you would for any library that imports CSS: point Jest's `moduleNameMapper` for `.css` files at a stub, or in Vitest add the package to `test.server.deps.inline` so Vite handles the CSS.
+
+### Themes and dark mode
+
+**Dark mode.** The classic palette switches to dark colors under any ancestor with `data-color-scheme="dark"`, so setting it on `<html>` makes every calendar follow your app's theme. To make one calendar dark on its own, pass FullCalendar's `colorScheme` option: `:options="{ colorScheme: 'dark' }"`.
+
+**Another theme.** FullCalendar 7 ships five themes: classic, monarch, forma, breezy and pulse. To use one other than classic, import its plugin and its CSS and pass the plugin through `:options.plugins`. A theme plugin there replaces the default classic plugin, so two themes never compete. The classic CSS is still bundled, but its classes no longer match anything.
+
+```vue
+<script setup lang="ts">
+import FullCalendar from '@rozie-ui/fullcalendar-vue';
+import monarchTheme from 'fullcalendar/themes/monarch';
+import 'fullcalendar/themes/monarch/theme.css';
+import 'fullcalendar/themes/monarch/palettes/purple.css';
+</script>
+
+<template>
+  <FullCalendar :options="{ plugins: [monarchTheme] }" />
+</template>
+```
+
+The theme applies **at mount only**: `plugins` is read when the calendar is created, and a later change to `:options.plugins` is ignored. To switch themes at runtime, remount the calendar by changing its `:key`. A theme registered globally through its `global.js` script bypasses the wrapper's theme detection, so classic is registered as well; pass the theme through `:options.plugins` instead.
 
 ## Quick start
 
@@ -156,7 +195,7 @@ el.addEventListener('event-click', (e) => {
 | `slotDuration` | `String` | `"00:30:00"` | | Time-grid slot length in `HH:mm:ss`. Runtime-updatable. |
 | `nowIndicator` | `Boolean` | `false` | | Render the current-time indicator line in time-grid views. Runtime-updatable. |
 | `headerToolbar` | `Object` | `{…}` | | The toolbar layout (`{ left, center, right }`). A consumer-passed object **fully replaces** the built-in default. Runtime-updatable. |
-| `options` | `Object` | `{}` | | Long-tail passthrough — an arbitrary bag of FullCalendar options/callbacks the curated surface doesn't special-case (`businessHours`, `dayMaxEvents`, `*DidMount` hooks, locale objects, …). Curated keys (the props above, `events`, every wrapped callback and filled `*Content` slot) always **win**: `:options` never overrides them, at mount or later, and only fills gaps. Runtime-updatable per key via `setOption`, and only for keys whose value actually changed — plain arrays and objects compare by content, so an inline literal re-created on every parent render (an inline `eventSources` list, say) does not refetch; functions compare by identity. A removed key keeps its last applied value until remount; use `getApi()` for full imperative control. |
+| `options` | `Object` | `{}` | | Long-tail passthrough — an arbitrary bag of FullCalendar options/callbacks the curated surface doesn't special-case (`businessHours`, `dayMaxEvents`, `*DidMount` hooks, locale objects, …). Curated keys (the props above, `events`, every wrapped callback and filled `*Content` slot) always **win**: `:options` never overrides them, at mount or later, and only fills gaps. Runtime-updatable per key via `setOption`, and only for keys whose value actually changed — plain arrays and objects compare by content, so an inline literal re-created on every parent render (an inline `eventSources` list, say) does not refetch; functions compare by identity. A removed key keeps its last applied value until remount; use `getApi()` for full imperative control. The `plugins` key is the one exception: it **merges** with the baked-in defaults (see [Adding plugins](#adding-plugins)). A FullCalendar 7 theme plugin in `plugins` replaces the default classic theme. `plugins` applies at mount only, so remount (change `:key`) to switch themes; see [Themes and dark mode](#themes-and-dark-mode). |
 
 ### Events
 
@@ -191,7 +230,7 @@ Beyond props/events, the component exposes imperative methods declared once in t
 | `getDate` | Return the calendar's current anchor date (`null` before mount). The `view` model carries only the view type and `datesSet` only the visible range; this reads the current navigation date on demand. |
 | `getEvents` | Return the current event objects synchronously (`[]` before mount). The pull-based twin of the push-only `eventsSet` event. |
 | `scrollToTime` | Scroll a time-grid view to a given time: `scrollToTime(duration)`. |
-| `updateSize` | Recompute the calendar layout after its container resizes. |
+| `updateSize` | **Deprecated, does nothing.** FullCalendar 7 resizes itself when its container changes size, so this verb is a no-op kept so existing code compiles. It will be removed in a later release; drop your calls. (The deprecation is not marked in the generated handle types, so your editor will not flag it.) |
 | `prevYear` | Navigate to the previous year (mirrors `prev`). |
 | `nextYear` | Navigate to the next year (mirrors `next`). |
 | `selectRange` | Select a date/time range: `selectRange(start, end?)` (the `Calendar` API's `select`). Named `selectRange` because `select` is an emitted event. |
@@ -213,30 +252,33 @@ The selection verbs are named `selectRange` / `clearSelection` rather than bare 
 
 ## Slots
 
-The wrapper surfaces **ten** of FullCalendar's `*Content` render hooks as portal slots — one authoring surface each that the per-target compiler routes through the framework's native imperative-render API (React/Solid render prop, Vue scoped slot, Svelte snippet, Angular content-child `<ng-template>`, Lit property bridge). Each slot is **guarded** in the wrapper: fill it and your fragment renders; leave it unfilled and FullCalendar's default rendering stands. Every slot receives one scope param, `arg` — FullCalendar's render argument for that hook.
+The wrapper surfaces **eleven** of FullCalendar 7's `*Content` render hooks as portal slots: one authoring surface each that the per-target compiler routes through the framework's native imperative-render API (React/Solid render prop, Vue scoped slot, Svelte snippet, Angular content-child `<ng-template>`, Lit property bridge). Each slot is **guarded** in the wrapper: fill it and your fragment renders; leave it unfilled and FullCalendar's default rendering stands. Every slot receives one scope param, `arg`, which is FullCalendar's render info for that hook, typed with its FullCalendar 7 `*Info` type (re-exported from each package).
 
-| Slot | FullCalendar option | Renders | Demo-verified |
-| --- | --- | --- | :---: |
-| `event` | `eventContent` | Per-event cell content (`arg.event.title`, `arg.event.start`, …) | ✓ |
-| `dayCell` | `dayCellContent` | Day-grid cell content (`arg.date`, `arg.dayNumberText`, …) | ✓ |
-| `dayHeader` | `dayHeaderContent` | Column-header content (`arg.text`, `arg.date`, …) | ✓ |
-| `slotLabel` | `slotLabelContent` | Time-grid axis slot labels (`arg.text`, `arg.date`, …) | |
-| `weekNumber` | `weekNumberContent` | Week-number cell content (`arg.num`, `arg.text`, …) | |
-| `nowIndicatorContent` | `nowIndicatorContent` | Current-time indicator content (`arg.isAxis`, `arg.date`, …) | |
-| `moreLink` | `moreLinkContent` | "+N more" link content (`arg.num`, `arg.text`, …) | |
-| `allDayContent` | `allDayContent` | Time-grid all-day axis label content (`arg.text`, …) | |
-| `slotLaneContent` | `slotLaneContent` | Time-grid time-slot lane content (`arg.date`, `arg.time`, …) | |
-| `noEventsContent` | `noEventsContent` | List-view "no events to display" content (`arg.text`, …) — **inert** until you engage `@fullcalendar/list` via [`:options.plugins`](#adding-plugins) and show an empty list view | ✓ |
+| Slot | FullCalendar option | `arg` type | Renders | Demo-verified |
+| --- | --- | --- | --- | :---: |
+| `event` | `eventContent` | `EventDisplayInfo` | Per-event content (`arg.event.title`, `arg.timeText`, …). Not used for background events (see below). | ✓ |
+| `dayCellTop` | `dayCellTopContent` | `DayCellInfo` | The top of a day-grid cell, where the day number sits (`arg.dayNumberText`, `arg.date`, …) | ✓ |
+| `dayHeader` | `dayHeaderContent` | `DayHeaderInfo` | Column-header content (`arg.text`, `arg.date`, …) | ✓ |
+| `slotHeader` | `slotHeaderContent` | `SlotHeaderInfo` | Time-grid axis slot labels (`arg.text`, `arg.date`, …) | ✓ |
+| `inlineWeekNumber` | `inlineWeekNumberContent` | `InlineWeekNumberInfo` | Week numbers inside day-grid rows (`arg.num`, `arg.text`) | ✓ |
+| `weekNumberHeader` | `weekNumberHeaderContent` | `WeekNumberHeaderInfo` | The time-grid week-number header (`arg.num`, `arg.text`) | ✓ |
+| `nowIndicatorHeader` | `nowIndicatorHeaderContent` | `NowIndicatorHeaderInfo` | The current-time marker on the time axis (`arg.date`) | ✓ |
+| `nowIndicatorLine` | `nowIndicatorLineContent` | `NowIndicatorLineInfo` | The current-time line across the day columns (`arg.date`) | ✓ |
+| `moreLink` | `moreLinkContent` | `MoreLinkInfo` | The "+N more" link (`arg.num`, `arg.text`, …) | ✓ |
+| `allDayHeader` | `allDayHeaderContent` | `AllDayHeaderInfo` | The time-grid all-day axis label (`arg.text`) | ✓ |
+| `noEventsContent` | `noEventsContent` | `NoEventsInfo` | The list view's "no events to display" content (`arg.text`). **Inert** until you engage `fullcalendar/list` through [`:options.plugins`](#adding-plugins) and show an empty list view | ✓ |
 
-All ten share the **identical** per-target authoring shape shown below — the only thing that changes is the slot name and the `arg` payload (per FullCalendar's hook for that surface). The three pixel-baselined slots (`event`, `dayCell`, `dayHeader`) are wired into the VR matrix; the seven long-tail slots (`slotLabel`, `weekNumber`, `nowIndicatorContent`, `moreLink`, `allDayContent`, `slotLaneContent`, `noEventsContent`) use the same recipe with no extra ceremony. The all-slots behavioral spec mounts all ten — including `noEventsContent` via a consumer-supplied list plugin, which transitively proves the [plugin merge](#adding-plugins).
+All eleven share the **identical** per-target authoring shape shown below; only the slot name and the `arg` payload change. The `event`, `dayCellTop` and `dayHeader` slots are pixel-baselined in the VR matrix. The all-slots behavioral spec fills all eleven on every target, including `noEventsContent` through a consumer-supplied list plugin, which also proves the [plugin merge](#adding-plugins), and checks that each fill is disposed when its cell goes away.
 
-> The current-time-indicator **slot** is named `nowIndicatorContent` (after FullCalendar's `nowIndicatorContent` option) so it does **not** clash with the boolean `nowIndicator` **prop** — a slot whose name equals a declared prop name is a hard compile error in Rozie (Svelte 5 unifies snippets and props into one `$props` namespace). Fill `#nowIndicatorContent` to customize the indicator content, and set the `nowIndicator` prop to `true` to actually enable it.
+> The current-time-indicator slots are named `nowIndicatorHeader` and `nowIndicatorLine` (after FullCalendar's hooks), so they do **not** clash with the boolean `nowIndicator` **prop**: a slot whose name equals a declared prop name is a hard compile error in Rozie (Svelte 5 unifies snippets and props into one `$props` namespace). Fill them to customize the indicator, and set the `nowIndicator` prop to `true` to enable it.
+
+**Background events.** FullCalendar 7 renders background events (`display: 'background'`) through its `backgroundEventContent` hook, not `eventContent`, so the `event` slot does not reach them. Customize them by passing `backgroundEventContent` through `:options`.
 
 ### Custom event content
 
-FullCalendar's `eventContent` option lets you replace the default per-cell title text with your own markup. The wrapper surfaces it as the **`event` portal slot** — a single authoring surface that the per-target compiler routes through each framework's native imperative-render API. Consumers fill it the same way they fill any other named slot. The slot receives one scope param, `arg` (FullCalendar's event-render argument; `arg.event.title`, `arg.event.start`, etc.).
+FullCalendar's `eventContent` option lets you replace the default per-event title text with your own markup. The wrapper surfaces it as the **`event` portal slot**: a single authoring surface that the per-target compiler routes through each framework's native imperative-render API. Consumers fill it the same way they fill any other named slot. The slot receives one scope param, `arg` (FullCalendar's `EventDisplayInfo`: `arg.event.title`, `arg.event.start`, `arg.timeText`, …).
 
-Portal slots unlock the "foreign-engine cell rendering" pattern: FullCalendar owns the cell `<div>`, but the consumer's framework-native fragment is mounted inside it and disposed when the cell is torn down. See [the portal-slot primitive](/examples/portal-list) for the underlying mechanism. (Note: portal slots are not reactive after mount in v1 — FullCalendar re-invokes `eventContent` when the event data changes, which is how the engine works anyway.)
+Portal slots unlock the "foreign-engine cell rendering" pattern: FullCalendar owns the cell element, but the consumer's framework-native fragment is mounted inside it and disposed when the cell is torn down. See [the portal-slot primitive](/examples/portal-list) for the underlying mechanism. (Note: portal slots are not reactive after mount in v1. FullCalendar re-invokes `eventContent` when the event data changes, which is how the engine works anyway.)
 
 **React** (render prop):
 
@@ -244,7 +286,7 @@ Portal slots unlock the "foreign-engine cell rendering" pattern: FullCalendar ow
 <FullCalendar
   view={view}
   events={events}
-  renderEvent={({ arg }) => <span className="fc-event-title">{arg.event.title}</span>}
+  renderEvent={({ arg }) => <span className="my-event">{arg.event.title}</span>}
 />
 ```
 
@@ -254,7 +296,7 @@ Portal slots unlock the "foreign-engine cell rendering" pattern: FullCalendar ow
 <FullCalendar
   view={view()}
   events={events()}
-  eventSlot={({ arg }) => <span class="fc-event-title">{arg.event.title}</span>}
+  eventSlot={({ arg }) => <span class="my-event">{arg.event.title}</span>}
 />
 ```
 
@@ -263,7 +305,7 @@ Portal slots unlock the "foreign-engine cell rendering" pattern: FullCalendar ow
 ```vue
 <FullCalendar v-model:view="view" :events="events">
   <template #event="{ arg }">
-    <span class="fc-event-title">{{ arg.event.title }}</span>
+    <span class="my-event">{{ arg.event.title }}</span>
   </template>
 </FullCalendar>
 ```
@@ -273,7 +315,7 @@ Portal slots unlock the "foreign-engine cell rendering" pattern: FullCalendar ow
 ```svelte
 <FullCalendar bind:view {events}>
   {#snippet event({ arg })}
-    <span class="fc-event-title">{arg.event.title}</span>
+    <span class="my-event">{arg.event.title}</span>
   {/snippet}
 </FullCalendar>
 ```
@@ -283,7 +325,7 @@ Portal slots unlock the "foreign-engine cell rendering" pattern: FullCalendar ow
 ```html
 <rozie-full-calendar [(view)]="view" [events]="events">
   <ng-template #event let-arg="arg">
-    <span class="fc-event-title">{{ arg.event.title }}</span>
+    <span class="my-event">{{ arg.event.title }}</span>
   </ng-template>
 </rozie-full-calendar>
 ```
@@ -292,32 +334,32 @@ Portal slots unlock the "foreign-engine cell rendering" pattern: FullCalendar ow
 
 ```ts
 const el = document.querySelector('rozie-full-calendar');
-el.event = ({ arg }) => html`<span class="fc-event-title">${arg.event.title}</span>`;
+el.event = ({ arg }) => html`<span class="my-event">${arg.event.title}</span>`;
 ```
 
-On every target the wrapper's `$portals.event(node, { arg })` closure mounts the consumer's fragment into the engine-owned cell container. FullCalendar v6 ignores a dispose handle returned from a content hook, so the wrapper tracks each fill and disposes it itself: when the cell unmounts (from the slot's paired `*WillUnmount` hook, after your own `options.<hook>WillUnmount` has run), when FullCalendar replaces the cell's content, and when the calendar is destroyed.
+On every target the wrapper's `$portals.event(node, { arg })` closure mounts the consumer's fragment into the engine-owned cell container. FullCalendar ignores a dispose handle returned from a content hook, so the wrapper tracks each fill and disposes it itself: when the cell unmounts (from the slot's paired `*WillUnmount` hook, after your own `options.<hook>WillUnmount` has run), when FullCalendar replaces the cell's content, and when the calendar is destroyed.
 
 ### Custom day-cell content
 
-The **`dayCell` portal slot** (FullCalendar's `dayCellContent`) replaces a day-grid cell's default content. Same authoring shape as `event` — only the slot name and `arg` payload differ (`arg.date`, `arg.dayNumberText`, …):
+The **`dayCellTop` portal slot** (FullCalendar's `dayCellTopContent`) replaces the top of a day-grid cell, where the day number sits. Same authoring shape as `event`; only the slot name and `arg` payload differ (`arg.dayNumberText`, `arg.date`, …):
 
-**React / Solid** (render prop — `renderDayCell` on React, `dayCellSlot` on Solid):
+**React / Solid** (render prop — `renderDayCellTop` on React, `dayCellTopSlot` on Solid):
 
 ```tsx
 // React
 <FullCalendar view={view} events={events}
-  renderDayCell={({ arg }) => <span className="my-day">{arg.dayNumberText}</span>} />
+  renderDayCellTop={({ arg }) => <span className="my-day">{arg.dayNumberText}</span>} />
 
 // Solid
 <FullCalendar view={view()} events={events()}
-  dayCellSlot={({ arg }) => <span class="my-day">{arg.dayNumberText}</span>} />
+  dayCellTopSlot={({ arg }) => <span class="my-day">{arg.dayNumberText}</span>} />
 ```
 
 **Vue** (scoped slot):
 
 ```vue
 <FullCalendar v-model:view="view" :events="events">
-  <template #dayCell="{ arg }">
+  <template #dayCellTop="{ arg }">
     <span class="my-day">{{ arg.dayNumberText }}</span>
   </template>
 </FullCalendar>
@@ -327,7 +369,7 @@ The **`dayCell` portal slot** (FullCalendar's `dayCellContent`) replaces a day-g
 
 ```svelte
 <FullCalendar bind:view {events}>
-  {#snippet dayCell({ arg })}
+  {#snippet dayCellTop({ arg })}
     <span class="my-day">{arg.dayNumberText}</span>
   {/snippet}
 </FullCalendar>
@@ -337,7 +379,7 @@ The **`dayCell` portal slot** (FullCalendar's `dayCellContent`) replaces a day-g
 
 ```html
 <rozie-full-calendar [(view)]="view" [events]="events">
-  <ng-template #dayCell let-arg="arg">
+  <ng-template #dayCellTop let-arg="arg">
     <span class="my-day">{{ arg.dayNumberText }}</span>
   </ng-template>
 </rozie-full-calendar>
@@ -346,12 +388,14 @@ The **`dayCell` portal slot** (FullCalendar's `dayCellContent`) replaces a day-g
 **Lit** (property bridge):
 
 ```ts
-el.dayCell = ({ arg }) => html`<span class="my-day">${arg.dayNumberText}</span>`;
+el.dayCellTop = ({ arg }) => html`<span class="my-day">${arg.dayNumberText}</span>`;
 ```
+
+FullCalendar 7 renders `dayCellTop` only in day-grid views; time-grid day columns have no day-number top.
 
 ### Custom day-header content
 
-The **`dayHeader` portal slot** (FullCalendar's `dayHeaderContent`) replaces a column header's default text. Identical recipe — substitute `dayHeader` for the slot name and read `arg.text` / `arg.date`:
+The **`dayHeader` portal slot** (FullCalendar's `dayHeaderContent`) replaces a column header's default text. Identical recipe: substitute `dayHeader` for the slot name and read `arg.text` / `arg.date`:
 
 ```vue
 <!-- Vue -->
@@ -368,29 +412,29 @@ The **`dayHeader` portal slot** (FullCalendar's `dayHeaderContent`) replaces a c
   renderDayHeader={({ arg }) => <strong className="my-header">{arg.text}</strong>} />
 ```
 
-The Solid (`dayHeaderSlot={…}`), Svelte (`{#snippet dayHeader(…)}`), Angular (`<ng-template #dayHeader>`), and Lit (`el.dayHeader = …`) forms follow the exact shapes shown for `event`/`dayCell` above.
+The Solid (`dayHeaderSlot={…}`), Svelte (`{#snippet dayHeader(…)}`), Angular (`<ng-template #dayHeader>`), and Lit (`el.dayHeader = …`) forms follow the exact shapes shown for `event`/`dayCellTop` above.
 
 ### The long-tail slots
 
-`slotLabel`, `weekNumber`, `nowIndicatorContent`, `moreLink`, `allDayContent`, `slotLaneContent`, and `noEventsContent` use the **same shared recipe** — fill the like-named slot and read its `arg`. Each maps one-to-one to a FullCalendar `*Content` option:
+`slotHeader`, `inlineWeekNumber`, `weekNumberHeader`, `nowIndicatorHeader`, `nowIndicatorLine`, `moreLink`, `allDayHeader`, and `noEventsContent` use the **same shared recipe**: fill the like-named slot and read its `arg`. Where each one renders:
 
-| Slot | Option | Typical `arg` fields |
-| --- | --- | --- |
-| `slotLabel` | `slotLabelContent` | `arg.text`, `arg.date` |
-| `weekNumber` | `weekNumberContent` | `arg.num`, `arg.text` |
-| `nowIndicatorContent` | `nowIndicatorContent` | `arg.isAxis`, `arg.date` |
-| `moreLink` | `moreLinkContent` | `arg.num`, `arg.text` |
-| `allDayContent` | `allDayContent` | `arg.text` |
-| `slotLaneContent` | `slotLaneContent` | `arg.date`, `arg.time` |
-| `noEventsContent` | `noEventsContent` | `arg.text` |
+| Slot | Renders in |
+| --- | --- |
+| `slotHeader` | Time-grid views: the time-axis labels |
+| `inlineWeekNumber` | Day-grid views with `weekNumbers: true` (through `:options`) |
+| `weekNumberHeader` | Time-grid views with `weekNumbers: true` |
+| `nowIndicatorHeader` / `nowIndicatorLine` | Time-grid views showing the current time, with the `nowIndicator` prop on |
+| `moreLink` | Day-grid views where a day has more events than `dayMaxEvents` allows |
+| `allDayHeader` | Time-grid views: the all-day row's axis label |
+| `noEventsContent` | List views (`listWeek` / `listDay` / `listMonth`) with zero events |
 
-`allDayContent` and `slotLaneContent` render in time-grid views (`timeGridWeek` / `timeGridDay`) — the all-day axis label and the per-slot lane content respectively. Both work with the bundled `@fullcalendar/timegrid` plugin, no extra peer required. `noEventsContent` is **pre-declared but inert** with the bundled plugin set: it surfaces only in a list view (`listWeek` / `listDay` / `listMonth`) showing zero events, and list views exist only once you add the free `@fullcalendar/list` plugin — see [Adding plugins](#adding-plugins).
+FullCalendar 7 split two FullCalendar 6 hooks in two: the week number is `inlineWeekNumber` in day-grid rows and `weekNumberHeader` in the time-grid header, and the current-time indicator is `nowIndicatorHeader` on the axis and `nowIndicatorLine` across the columns. `noEventsContent` is **pre-declared but inert** with the bundled plugin set: list views exist only once you add `fullcalendar/list`; see [Adding plugins](#adding-plugins).
 
 For example, a custom week-number badge in Vue:
 
 ```vue
-<FullCalendar v-model:view="view" :events="events">
-  <template #weekNumber="{ arg }">
+<FullCalendar v-model:view="view" :events="events" :options="{ weekNumbers: true }">
+  <template #inlineWeekNumber="{ arg }">
     <span class="wk">W{{ arg.num }}</span>
   </template>
 </FullCalendar>
@@ -398,21 +442,17 @@ For example, a custom week-number badge in Vue:
 
 ### Adding plugins
 
-The wrapper ships **batteries-included, zero-config**: three FullCalendar plugins are baked in and always on — `@fullcalendar/daygrid`, `@fullcalendar/timegrid`, and `@fullcalendar/interaction`. Those cover month/week/day grids plus drag-select-resize out of the box, so the common case needs no plugin wiring at all.
+The wrapper ships **batteries-included, zero-config**: three FullCalendar plugins are baked in and always on, `fullcalendar/daygrid`, `fullcalendar/timegrid`, and `fullcalendar/interaction`, plus the classic theme. Those cover month/week/day grids plus drag-select-resize out of the box, so the common case needs no plugin wiring at all.
 
-When you need more, the wrapper is **consumer-extensible**: import any FullCalendar plugin and pass it through the `:options.plugins` passthrough. The wrapper **merges** your plugins with the baked-in defaults rather than replacing them (FullCalendar dedupes by identity, so re-passing a default is harmless). There is **no per-plugin wrapper code and no bundle cost** for plugins you don't engage — the extra plugin lives in *your* dependency tree, not the wrapper's.
+When you need more, the wrapper is **consumer-extensible**: import any FullCalendar plugin and pass it through the `:options.plugins` passthrough. The wrapper **merges** your plugins with the baked-in defaults rather than replacing them (FullCalendar dedupes plugins by name, so re-passing a default is harmless). The one exception is a theme plugin, which replaces the default classic theme (see [Themes and dark mode](#themes-and-dark-mode)). There is **no per-plugin wrapper code**, and a plugin you don't engage costs nothing in your bundle. `plugins` is read at mount; changing it later has no effect until the calendar remounts.
 
-The worked example is the list view + its `noEventsContent` slot. Add the free `@fullcalendar/list` plugin, pass it via `:options.plugins`, switch to a `listWeek`/`listDay`/`listMonth` view, and the `noEventsContent` portal slot becomes live (it renders when the list is empty):
-
-```bash
-npm i @fullcalendar/list
-```
+The worked example is the list view and its `noEventsContent` slot. The list plugin ships inside the `fullcalendar` package you already installed. Pass it through `:options.plugins`, switch to a `listWeek`/`listDay`/`listMonth` view, and the `noEventsContent` portal slot becomes live (it renders when the list is empty):
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
 import FullCalendar from '@rozie-ui/fullcalendar-vue';
-import listPlugin from '@fullcalendar/list';
+import listPlugin from 'fullcalendar/list';
 
 const view = ref('listWeek');
 const events = ref([]); // empty → noEventsContent fires
@@ -431,7 +471,7 @@ const events = ref([]); // empty → noEventsContent fires
 </template>
 ```
 
-The same opt-in mechanism engages every other FullCalendar plugin uniformly across all six targets — **`@fullcalendar/rrule`** (recurring events; recurring fields like `rrule` already pass through `:events` untouched), **`@fullcalendar/google-calendar`**, **`@fullcalendar/luxon3`** / time-zone plugins, and the bootstrap/theme plugins. The **premium** scheduler plugins (`@fullcalendar/resource-timeline`, `@fullcalendar/resource-timegrid`, …) work the same way — pass the plugin via `:options.plugins` and additionally supply your `schedulerLicenseKey` through `:options` (`:options="{ plugins: [resourceTimelinePlugin], schedulerLicenseKey: '…' }"`).
+The same opt-in mechanism engages every other FullCalendar plugin uniformly across all six targets: `fullcalendar/multimonth`, and the add-ons that remain separate packages in FullCalendar 7, such as **`@fullcalendar/rrule`** (recurring events; recurring fields like `rrule` already pass through `:events` untouched) and **`@fullcalendar/google-calendar`**. Install their 7.x versions. The **premium** scheduler views work the same way: pass the plugin via `:options.plugins` and supply your `schedulerLicenseKey` through `:options` (`:options="{ plugins: [resourceTimelinePlugin], schedulerLicenseKey: '…' }"`).
 
 If you'd rather drive a one-off option imperatively, the `:options` passthrough also forwards arbitrary non-plugin options, and `getApi()` returns the raw `Calendar` instance for full control.
 
@@ -457,7 +497,7 @@ const view = ref('dayGridMonth');
 
 ### Reconciling events at runtime
 
-Changing the `:events` array reconciles the live calendar without remounting — the wrapper runs FullCalendar's supported `removeAllEvents` + `addEvent` loop, normalizing each event on the way in (a missing `color` inherits `defaultColor`; a missing `title` stays empty — the wrapper never invents one from the event id). Just bind a reactive array and push/replace it:
+Changing the `:events` array reconciles the live calendar without remounting. The prop's events live in one event source the wrapper owns; on a change it removes that source and adds a new one, so events from `options.eventSources` or the `addEvent` verb are kept. Each event is normalized on the way in (a missing `color` inherits `defaultColor`; a missing `title` stays empty — the wrapper never invents one from the event id). Just bind a reactive array and push/replace it:
 
 ```vue
 <FullCalendar :events="events" v-model:view="view" />
@@ -501,7 +541,19 @@ Whenever an `eventClick` handler is registered, FullCalendar makes every event i
 
 ### `noEventsContent` needs a list view
 
-The `noEventsContent` slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Engage `@fullcalendar/list` and set `view` to `listWeek` / `listDay` / `listMonth` — see the worked example in [Adding plugins](#adding-plugins).
+The `noEventsContent` slot renders only in list views, and the baked-in daygrid/timegrid/interaction plugins provide none. Pass `fullcalendar/list` through `:options.plugins` and set `view` to `listWeek` / `listDay` / `listMonth`; see the worked example in [Adding plugins](#adding-plugins).
+
+### `updateSize` does nothing
+
+`updateSize()` is deprecated. FullCalendar 7 dropped it from the `Calendar` API because the calendar observes its own container and resizes itself. The handle keeps the verb as a no-op so existing code still compiles, and it will be removed in a later release. The generated handle types do not carry the deprecation, so nothing flags a remaining call.
+
+### Theme changes need a remount
+
+A theme plugin passed through `:options.plugins` is read when the calendar is created. Changing it later is ignored, so switch themes by changing the calendar's `:key`. See [Themes and dark mode](#themes-and-dark-mode).
+
+### Background events skip the `event` slot
+
+FullCalendar 7 renders background events (`display: 'background'`) through `backgroundEventContent`, not `eventContent`. Pass `backgroundEventContent` through `:options` to customize them.
 
 ## Cross-references
 

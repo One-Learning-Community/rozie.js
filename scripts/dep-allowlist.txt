@@ -230,9 +230,6 @@
 @floating-ui/utils
 @full-ui/headless-calendar
 @fullcalendar/core
-@fullcalendar/daygrid
-@fullcalendar/interaction
-@fullcalendar/timegrid
 @harperfast/extended-iterable
 @humanfs/core
 @humanfs/node

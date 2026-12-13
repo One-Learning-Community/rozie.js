@@ -10,8 +10,13 @@
  * Pure glue over the `@rozie/core` public IR — NO compiler/emitter surface.
  * (Mirror of packages/ui/flatpickr/scripts/readme.mjs, retargeted to the
  * calendar/scheduler surface: events-bound usage snippets, a live `event`
- * portal-slot, no vendor-CSS import, and NO Angular forms-accessor (CVA)
- * section — a calendar `view` name is not a form value, see the gating note.)
+ * portal-slot, CSS the component imports itself (plus the Angular CLI
+ * `styles` step), and NO Angular forms-accessor (CVA) section — a calendar
+ * `view` name is not a form value, see the gating note.)
+ *
+ * `STYLES_SECTION`, `THEMES_SECTION` and `MIGRATION_SECTION` are also exported
+ * as `USAGE_PAGE_SECTIONS`, which docs/scripts/gen-usage-pages.mjs appends to
+ * the generated docs usage page, so the README and the docs say the same thing.
  */
 
 import { printTSType } from '@rozie/core';
@@ -95,9 +100,10 @@ const SLOT_BINDING = {
 //
 // The two-way model prop is `view` (the active view name STRING). Events are
 // bound via `:events`; `@eventClick` surfaces the structured payload
-// `{ event, jsEvent, el }` (there is NO `view` key — see `<emits>`). FullCalendar
-// v6 AUTO-INJECTS its CSS — there is NO manual stylesheet import (the load-bearing
-// divergence from flatpickr).
+// `{ event, jsEvent, el }` (there is NO `view` key — see `<emits>`). The
+// component imports FullCalendar 7's CSS itself, so the snippets carry no
+// stylesheet import (Angular CLI apps add it to angular.json; see
+// STYLES_SECTION).
 // ---------------------------------------------------------------------------
 
 export const USAGE = {
@@ -212,6 +218,203 @@ export const OPTIONS_BINDING = {
   lit: (obj) => `el.options = ${obj};`,
 };
 
+// ---------------------------------------------------------------------------
+// Shared prose sections (README + docs usage page). Each takes the target, or
+// null for the docs page, which covers every target at once.
+// ---------------------------------------------------------------------------
+
+const CSS_FILES = [
+  'node_modules/fullcalendar/skeleton.css',
+  'node_modules/fullcalendar/themes/classic/theme.css',
+  'node_modules/fullcalendar/themes/classic/palette.css',
+];
+
+/** The styles section: bundled classic CSS, the Angular CLI step, SSR/tests. */
+export function stylesSection(target) {
+  const lines = [];
+  lines.push('## Styles');
+  lines.push('');
+  lines.push(
+    'FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/skeleton.css` ' +
+      'and the classic theme\'s `theme.css` and `palette.css` as bare side-effect imports, and ' +
+      'registers the classic theme plugin. The imports are left external in the published package, ' +
+      'so your bundler resolves them from your own `fullcalendar` install and the CSS always ' +
+      'matches it. Vite and webpack client builds ship them with no setup: there is no stylesheet ' +
+      'import to add.',
+  );
+  lines.push('');
+  if (target === null || target === 'angular') {
+    lines.push(
+      '**Angular CLI apps** (the `@angular/build:application` builder) must list the three ' +
+        'sheets in `angular.json`, because the CLI does not link CSS that a library imports ' +
+        'from its JavaScript. Without this step the calendar renders unstyled. Angular apps ' +
+        'built with Vite (analogjs) need nothing.',
+    );
+    lines.push('');
+    lines.push('```json');
+    lines.push('"styles": [');
+    lines.push(CSS_FILES.map((f) => `  "${f}",`).join('\n'));
+    lines.push('  "src/styles.css"');
+    lines.push(']');
+    lines.push('```');
+    lines.push('');
+    lines.push(
+      'This goes in `projects.<app>.architect.build.options.styles`. If you swap the theme ' +
+        '(see Themes and dark mode), add that theme\'s CSS to `styles` as well.',
+    );
+    lines.push('');
+  }
+  if (target === null || target === 'lit') {
+    lines.push(
+      '**Lit:** the custom element renders in a shadow root and adopts the page\'s stylesheets, ' +
+        'so the bundled CSS reaches it. A stylesheet added after the element mounts (a lazily ' +
+        'loaded chunk\'s CSS, a theme loaded on demand) is adopted too, without a remount.',
+    );
+    lines.push('');
+  }
+  lines.push(
+    '**SSR and Node test runners.** Server-side rendering and Node-environment tests load the ' +
+      'component without a bundler, and Node cannot import `.css` files. Render the calendar ' +
+      'on the client only, and in tests mock `.css` imports as you would for any library that ' +
+      'imports CSS: point Jest\'s `moduleNameMapper` for `.css` files at a stub, or in Vitest add the ' +
+      'package to `test.server.deps.inline` so Vite handles the CSS.',
+  );
+  lines.push('');
+  return lines.join('\n');
+}
+
+/** Theme swap (mount-only) and dark mode. */
+export function themesSection(target) {
+  const bind = target ? OPTIONS_BINDING[target] : OPTIONS_BINDING.vue;
+  const lines = [];
+  lines.push('## Themes and dark mode');
+  lines.push('');
+  lines.push(
+    '**Dark mode.** The classic palette switches to dark colors under any ancestor with ' +
+      '`data-color-scheme="dark"`, so set it on `<html>` to follow your app\'s theme. To make ' +
+      'one calendar dark on its own, pass `colorScheme`: `' +
+      bind("{ colorScheme: 'dark' }") + '`.',
+  );
+  lines.push('');
+  lines.push(
+    '**Another theme.** FullCalendar 7 ships five themes (classic, monarch, forma, breezy, pulse). ' +
+      'To use one other than classic, import its plugin and CSS and pass the plugin through ' +
+      '`options.plugins`. A theme plugin there replaces the default classic plugin, so the two ' +
+      'never compete. The classic CSS is still bundled, but its classes no longer match anything.',
+  );
+  lines.push('');
+  lines.push('```ts');
+  lines.push("import monarchTheme from 'fullcalendar/themes/monarch';");
+  lines.push("import 'fullcalendar/themes/monarch/theme.css';");
+  lines.push("import 'fullcalendar/themes/monarch/palettes/purple.css';");
+  lines.push('');
+  lines.push(`// ${bind('{ plugins: [monarchTheme] }')}`);
+  lines.push('```');
+  lines.push('');
+  lines.push(
+    'The theme applies at mount only: `plugins` is read when the calendar is created, and a later ' +
+      'change is ignored. To switch themes at runtime, remount the calendar by changing its `key`. ' +
+      'A theme registered globally through its `global.js` script bypasses this detection, so ' +
+      'classic is registered as well; pass the theme through `options.plugins` instead.',
+  );
+  lines.push('');
+  return lines.join('\n');
+}
+
+// The v6 → v7 slot renames (old name, new name(s), FullCalendar hook).
+const SLOT_RENAMES = [
+  ['event', '`event` (unchanged)', '`eventContent`'],
+  ['dayCell', '`dayCellTop`', '`dayCellTopContent`'],
+  ['dayHeader', '`dayHeader` (unchanged)', '`dayHeaderContent`'],
+  ['slotLabel', '`slotHeader`', '`slotHeaderContent`'],
+  ['weekNumber', '`inlineWeekNumber` (day grid) and `weekNumberHeader` (time grid)', '`inlineWeekNumberContent`, `weekNumberHeaderContent`'],
+  ['nowIndicatorContent', '`nowIndicatorHeader` (axis) and `nowIndicatorLine` (line)', '`nowIndicatorHeaderContent`, `nowIndicatorLineContent`'],
+  ['moreLink', '`moreLink` (unchanged)', '`moreLinkContent`'],
+  ['allDayContent', '`allDayHeader`', '`allDayHeaderContent`'],
+  ['slotLaneContent', 'removed (FullCalendar 7 has no lane content hook)', '—'],
+  ['noEventsContent', '`noEventsContent` (unchanged)', '`noEventsContent`'],
+];
+
+const TYPE_RENAMES = [
+  ['EventContentArg', 'EventDisplayInfo'],
+  ['DayCellContentArg', 'DayCellInfo'],
+  ['DayHeaderContentArg', 'DayHeaderInfo'],
+  ['SlotLabelContentArg', 'SlotHeaderInfo'],
+  ['WeekNumberContentArg', 'InlineWeekNumberInfo, WeekNumberHeaderInfo'],
+  ['NowIndicatorContentArg', 'NowIndicatorHeaderInfo, NowIndicatorLineInfo'],
+  ['MoreLinkContentArg', 'MoreLinkInfo'],
+  ['AllDayContentArg', 'AllDayHeaderInfo'],
+  ['SlotLaneContentArg', '(removed)'],
+  ['FullCalendarNoEventsContentArg', 'NoEventsInfo'],
+];
+
+/** Migrating from the FullCalendar 6 line of this package. */
+export function migrationSection(target) {
+  const pkg = target ? `@rozie-ui/fullcalendar-${target}` : '@rozie-ui/fullcalendar-*';
+  const lines = [];
+  lines.push('## Migrating from FullCalendar 6');
+  lines.push('');
+  lines.push(
+    `This release line of \`${pkg}\` runs on FullCalendar 7 only. To stay on FullCalendar 6, ` +
+      'keep the previous release line. To move up:',
+  );
+  lines.push('');
+  lines.push(
+    '1. **Packages.** Remove `@fullcalendar/core`, `@fullcalendar/daygrid`, `@fullcalendar/timegrid` ' +
+      'and `@fullcalendar/interaction`, then install `fullcalendar` and `temporal-polyfill`. The ' +
+      'list and multi-month views moved into the `fullcalendar` package: import ' +
+      '`fullcalendar/list` instead of `@fullcalendar/list`, and `fullcalendar/multimonth` ' +
+      'instead of `@fullcalendar/multimonth`. Add-ons that are still separate packages ' +
+      '(`@fullcalendar/rrule`, `@fullcalendar/google-calendar`, …) need their 7.x versions.',
+  );
+  lines.push(
+    '2. **CSS.** FullCalendar 7 no longer injects CSS; the component imports the classic theme ' +
+      'for you (see Styles). Angular CLI apps add the three sheets to `angular.json` `styles`. ' +
+      'FullCalendar 7 renders with hashed class names and renamed custom properties ' +
+      '(`--fc-classic-*`), so CSS that targeted v6 `.fc-*` classes or `--fc-*` variables needs ' +
+      'rewriting.',
+  );
+  lines.push(
+    '3. **Slots** follow FullCalendar 7\'s hook names. Rename your slot fills (the per-framework ' +
+      'binding changes with the name, e.g. React `renderDayCell` becomes `renderDayCellTop`):',
+  );
+  lines.push('');
+  lines.push('   | Old slot | New slot | FullCalendar 7 hook |');
+  lines.push('   | --- | --- | --- |');
+  for (const [from, to, hook] of SLOT_RENAMES) lines.push(`   | \`${from}\` | ${to} | ${hook} |`);
+  lines.push('');
+  lines.push(
+    '4. **Types.** The re-exported slot argument types follow FullCalendar 7\'s `*Arg` → `*Info` ' +
+      'rename. The old names are not aliased, because the shapes changed:',
+  );
+  lines.push('');
+  lines.push('   | Old type | New type |');
+  lines.push('   | --- | --- |');
+  for (const [from, to] of TYPE_RENAMES) {
+    const cell = to.startsWith('(') ? to : to.split(', ').map((t) => `\`${t}\``).join(', ');
+    lines.push(`   | \`${from}\` | ${cell} |`);
+  }
+  lines.push('');
+  lines.push(
+    '   The emitted event payloads (`FullCalendarEventClick`, `FullCalendarDateClick`, …) keep ' +
+      'their shapes.',
+  );
+  lines.push(
+    '5. **`updateSize()`** is a deprecated no-op: FullCalendar 7 resizes itself when its ' +
+      'container changes size. It stays on the handle so existing code still compiles, and will ' +
+      'be removed later. Drop your calls.',
+  );
+  lines.push(
+    '6. **Background events.** The `event` slot no longer renders background events ' +
+      '(`display: \'background\'`): FullCalendar 7 routes them through `backgroundEventContent`, ' +
+      'which you can pass through `options`.',
+  );
+  lines.push('');
+  return lines.join('\n');
+}
+
+export const USAGE_PAGE_SECTIONS = [stylesSection(null), themesSection(null), migrationSection(null)];
+
 const FRAMEWORK_PEER_LABEL = {
   react: 'react + react-dom',
   vue: 'vue',
@@ -320,9 +523,19 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
   lines.push(
     'Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + ' +
       `\`${FRAMEWORK_PEER_LABEL[target]}\`. ` +
-      'Install them alongside this package. The wrapper imports FullCalendar\'s ' +
-      '`skeleton.css` and the classic theme\'s CSS itself, and your bundler ships them — ' +
-      'there is **no manual CSS import** to add.',
+      'Install the FullCalendar peers alongside this package:',
+  );
+  lines.push('');
+  lines.push('```bash');
+  lines.push(`npm i ${pkgName} fullcalendar temporal-polyfill`);
+  lines.push('```');
+  lines.push('');
+  lines.push(
+    target === 'angular'
+      ? 'The component imports FullCalendar\'s CSS itself. Angular CLI apps also list it in ' +
+          '`angular.json`; see [Styles](#styles).'
+      : 'The component imports FullCalendar\'s CSS itself, so there is no stylesheet import ' +
+          'to add; see [Styles](#styles).',
   );
   lines.push('');
 
@@ -341,6 +554,9 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
   lines.push(usage.code);
   lines.push('```');
   lines.push('');
+
+  lines.push(stylesSection(target));
+  lines.push(themesSection(target));
 
   // NOTE: no Angular forms-accessor (CVA) section. flatpickr auto-renders one
   // for any single `model: true` prop, but FullCalendar's lone model prop is
@@ -461,6 +677,19 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
       '`listDay` or `listMonth`. The slot then renders when the list is empty.',
   );
   lines.push('');
+  lines.push(
+    '**`updateSize` does nothing.** It is deprecated: FullCalendar 7 resizes itself when its ' +
+      'container changes size, so the method is a no-op kept for compatibility and will be removed.',
+  );
+  lines.push('');
+  lines.push(
+    '**Background events skip the `event` slot.** FullCalendar 7 renders background events ' +
+      "(`display: 'background'`) through `backgroundEventContent`, not `eventContent`. " +
+      'Pass `backgroundEventContent` through `options` to customize them.',
+  );
+  lines.push('');
+
+  lines.push(migrationSection(target));
 
   return lines.join('\n');
 }

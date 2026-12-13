@@ -151,7 +151,7 @@ function relatedLinks(slug, name) {
   return links.join('\n');
 }
 
-function renderPage(slug, name, usage, handle) {
+function renderPage(slug, name, usage, handle, extraSections = []) {
   const nUsage = setCount(usage);
   if (nUsage === 0) throw new Error(`gen-usage-pages: no USAGE snippets for "${slug}"`);
   const partial = isPartialDebut(slug);
@@ -214,6 +214,13 @@ function renderPage(slug, name, usage, handle) {
     parts.push(handleGroup);
     parts.push('');
   }
+  // Optional family prose (e.g. fullcalendar's styles / themes / migration
+  // sections): markdown strings exported as `USAGE_PAGE_SECTIONS` by the same
+  // readme.mjs that renders them into the leaf READMEs.
+  for (const section of extraSections) {
+    parts.push(section.trimEnd());
+    parts.push('');
+  }
   parts.push('## See also');
   parts.push('');
   parts.push(relatedLinks(slug, name));
@@ -230,12 +237,12 @@ async function main() {
   const written = [];
   for (const slug of slugs) {
     const mod = pathToFileURL(resolve(UI_DIR, slug, 'scripts', 'readme.mjs')).href;
-    const { USAGE, HANDLE_USAGE } = await import(mod);
+    const { USAGE, HANDLE_USAGE, USAGE_PAGE_SECTIONS } = await import(mod);
     if (!USAGE) {
       throw new Error(`gen-usage-pages: ${slug}/scripts/readme.mjs does not export USAGE`);
     }
     const name = displayNameFor(slug);
-    const page = renderPage(slug, name, USAGE, HANDLE_USAGE);
+    const page = renderPage(slug, name, USAGE, HANDLE_USAGE, USAGE_PAGE_SECTIONS ?? []);
     const out = resolve(COMPONENTS_DIR, `${slug}-usage.md`);
     writeFileSync(out, page);
     written.push(`${slug} → ${name}`);

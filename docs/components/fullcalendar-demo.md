@@ -4,7 +4,12 @@ title: FullCalendar — live demo
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useData } from 'vitepress';
 import FullCalendar from '@rozie-ui/fullcalendar-vue';
+
+// Follow the site's dark mode: the classic palette turns dark under any
+// ancestor with data-color-scheme="dark".
+const { isDark } = useData();
 
 // In-memory events with FIXED dates — network-free (so the demo works offline
 // and in CI) and deterministic. Paired with a fixed `initialDate` (June 2026)
@@ -43,7 +48,7 @@ This is the **real `@rozie-ui/fullcalendar-vue` package** running on this page (
     <button :class="{ 'fc-live__primary': view === 'timeGridWeek' }" @click="setView('timeGridWeek')">Week</button>
   </div>
 
-  <div class="fc-live__stage">
+  <div class="fc-live__stage" :data-color-scheme="isDark ? 'dark' : 'light'">
     <FullCalendar
       ref="cal"
       v-model:view="view"
@@ -60,7 +65,7 @@ This is the **real `@rozie-ui/fullcalendar-vue` package** running on this page (
 </div>
 </ClientOnly>
 
-The active `view` is two-way bound with `v-model:view` — the readout updates whether you click the calendar's own toolbar or the **Month / Week** buttons above, which drive the imperative handle (`changeView`). The **Prev / Today / Next** buttons call the `prev`, `today`, and `next` handle verbs, and the current month/week label is read back off the raw `Calendar` instance via `getApi()`. See the [full API](/components/fullcalendar) for the complete prop/event/handle surface.
+The active `view` is two-way bound with `v-model:view` — the readout updates whether you click the calendar's own toolbar or the **Month / Week** buttons above, which drive the imperative handle (`changeView`). The **Prev / Today / Next** buttons call the `prev`, `today`, and `next` handle verbs, and the current month/week label is read back off the raw `Calendar` instance via `getApi()`. The calendar follows the site's light/dark switch through FullCalendar 7's `data-color-scheme` attribute. See the [full API](/components/fullcalendar) for the complete prop/event/handle surface.
 
 ## What ships for each framework
 
@@ -86,7 +91,7 @@ Each is a real component for its framework — React `forwardRef` + hooks, Vue `
 ## See also
 
 - [FullCalendar — showcase & API](/components/fullcalendar) — install, per-framework quick starts, the `:options` passthrough, the opt-in plugin model, and the full reference.
-- [The portal-slot primitive](/examples/portal-list) — how the ten `*Content` render hooks route a consumer fragment through each target's imperative-render API.
+- [The portal-slot primitive](/examples/portal-list) — how the eleven `*Content` render hooks route a consumer fragment through each target's imperative-render API.
 
 <style scoped>
 .fc-live {
@@ -144,28 +149,25 @@ Each is a real component for its framework — React `forwardRef` + hooks, Vue `
 }
 
 /*
- * FullCalendar renders its grid out of real <table>/<tr>/<td> elements, so
- * VitePress's `.vp-doc table|tr|td|th` rules bleed straight into it: the table
- * gets `display: block` + `overflow-x: auto` (which collapses the grid layout),
- * rows pick up the zebra striping + top borders, and cells get 8px/16px padding.
- * Neutralize just those declarations inside the calendar — FC's own injected CSS
- * then styles the grid as intended. `:deep()` is required because the calendar
- * DOM is rendered by the component, not authored in this (scoped) page; pairing
- * it with FC's `.fc` root class raises specificity above `.vp-doc tr:nth-child()`
- * so we win the cascade without `!important`. Cell borders are deliberately left
- * untouched so FullCalendar's own grid lines remain.
+ * FullCalendar 7 lays its grids out with flexbox, but any <table>/<tr>/<td> it
+ * does render would pick up VitePress's `.vp-doc table|tr|td|th` rules
+ * (`display: block`, zebra rows, 8px/16px cell padding). Neutralize just those
+ * declarations inside the calendar. `:deep()` is required because the calendar
+ * DOM is rendered by the component, not authored in this (scoped) page; the
+ * wrapper's `.rozie-fullcalendar` root class raises specificity above
+ * `.vp-doc tr:nth-child()` so we win the cascade without `!important`.
  */
-.fc-live__stage :deep(.fc table) {
+.fc-live__stage :deep(.rozie-fullcalendar table) {
   display: table;
   margin: 0;
   overflow: visible;
 }
-.fc-live__stage :deep(.fc tr) {
+.fc-live__stage :deep(.rozie-fullcalendar tr) {
   border-top: 0;
   background-color: transparent;
 }
-.fc-live__stage :deep(.fc td),
-.fc-live__stage :deep(.fc th) {
+.fc-live__stage :deep(.rozie-fullcalendar td),
+.fc-live__stage :deep(.rozie-fullcalendar th) {
   padding: 0;
 }
 </style>
