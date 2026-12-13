@@ -18,15 +18,18 @@ const require = createRequire(import.meta.url);
 // `svelte` is served too: svelte-emitted output imports `@rozie/runtime-svelte`
 // (emitSvelte.ts), so the svelte iframe needs a URL to map that bare specifier
 // to. `runtimeFile('svelte')` falls through to packages/runtime/svelte/dist.
-// Angular is deliberately absent — emitAngular.ts inlines everything and asserts
-// its output never imports `@rozie/runtime-angular`, so a served angular runtime
-// would be dead weight.
+// `angular` is served too: since the Angular runtime-helper extraction, emitted
+// Angular output imports `@rozie/runtime-angular` (RozieSlot, rozieModel, …), so
+// the angular iframe maps that bare specifier here. Its ng-packagr build has no
+// `dist/index.mjs`; `runtimeFile('angular')` points at the FESM bundle, whose
+// partial-Ivy declarations the iframe's JIT compiler links at runtime.
 const RUNTIME_FRAMEWORKS = [
   'react',
   'solid',
   'vue',
   'lit',
   'svelte',
+  'angular',
   'engine-helpers',
   'svelte-portal-host',
   'svelte-portal-host-reactive',
@@ -52,6 +55,12 @@ function runtimeFile(name: string): string {
     return resolve(
       __dirname,
       '../../packages/ui/sortable-list/src/internal/useSortableJS.ts',
+    );
+  }
+  if (name === 'angular') {
+    return resolve(
+      __dirname,
+      '../../packages/runtime/angular/dist/fesm2022/rozie-runtime-angular.mjs',
     );
   }
   return resolve(__dirname, `../../packages/runtime/${name}/dist/index.mjs`);
