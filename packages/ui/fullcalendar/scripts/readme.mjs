@@ -728,6 +728,38 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
   }
   lines.push('');
 
+  // Event refs (261212-v8e). The key list is derived from the `<types>` block so the
+  // paragraph cannot drift from the interface the consumer's types come from.
+  const refDecl = (ir.types?.statements ?? [])
+    .map((st) => (st.type === 'ExportNamedDeclaration' ? st.declaration : null))
+    .find((decl) => decl?.type === 'TSInterfaceDeclaration' && decl.id.name === 'FullCalendarEventRef');
+  if (!refDecl) {
+    throw new Error('renderReadme: FullCalendarEventRef not found in the <types> block');
+  }
+  const refKeys = refDecl.body.body.map((m) => m.key.name);
+  const clickEvent = target === 'lit' ? litEventName('eventClick') : 'eventClick';
+  lines.push(
+    `**Event refs.** The \`event\` and \`oldEvent\` fields, and each entry of \`events\`, are plain refs ` +
+      `\`{ ${refKeys.join(', ')} }\`. \`url\` is an empty string when the event has none; FullCalendar ` +
+      `renders an event that has a \`url\` as a link the browser follows on click, unless the \`${clickEvent}\` ` +
+      `handler calls \`jsEvent.preventDefault()\`. \`extendedProps\` is FullCalendar's own object for the ` +
+      `event, not a copy, so treat it as read-only. For anything else on the live event (\`setProp\`, ` +
+      `\`setExtendedProp\`, \`remove\`, ...), look it up through the imperative handle with ` +
+      `\`getApi()?.getEventById(event.id)\`.`,
+  );
+  lines.push('');
+  if (target === 'vue') {
+    lines.push(
+      '**Wrapping the calendar in your own Vue component.** If the wrapper re-emits the calendar\'s ' +
+        'events under the same names, declare them with `defineEmits` (or the `emits` option). Otherwise ' +
+        'Vue treats the parent\'s listener (for example `@event-click`) as a fallthrough attribute and ' +
+        'also hands it to the calendar, the wrapper\'s root, so it runs twice: once with the wrapper\'s ' +
+        'payload and a second time with the calendar\'s own payload, the bare event ref. This is ' +
+        'standard Vue attribute fallthrough, not a Rozie bug.',
+    );
+    lines.push('');
+  }
+
   // Imperative handle — driven by ir.expose (Phase 21 `$expose`); emit the
   // section only if the source exposes methods.
   if (ir.expose && ir.expose.length > 0) {

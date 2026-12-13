@@ -19,17 +19,19 @@
 <script lang="ts">
 // The typed public surface (always TypeScript, whatever the script lang).
 // Payload interfaces describe what the wrapper ACTUALLY emits (normalized
-// `{ id, title, start, end, allDay }` event refs, the view TYPE string, `{ isLoading }`),
+// `{ id, title, start, end, allDay, url, extendedProps }` event refs, the view TYPE string, `{ isLoading }`),
 // not FullCalendar's raw callback args. Engine types come from the
 // `fullcalendar` peer and are re-exported so consumers can name them.
 import type { DateInput, DateRangeInput, DateSpanInput, DurationInput, Duration, EventApi, EventInput, EventSourceApi, ViewApi, EventDisplayInfo, DayCellInfo, DayHeaderInfo, SlotHeaderInfo, InlineWeekNumberInfo, WeekNumberHeaderInfo, NowIndicatorHeaderInfo, NowIndicatorLineInfo, MoreLinkInfo, AllDayHeaderInfo, NoEventsInfo } from 'fullcalendar';
-/** The normalized event ref every event payload carries; `allDay` mirrors FullCalendar's `EventApi.allDay` (`true` for an all-day event, `false` for a timed one). */
+/** The normalized event ref every event payload carries; `allDay` mirrors FullCalendar's `EventApi.allDay` (`true` for an all-day event, `false` for a timed one), `url` is the event's `url` (an empty string when it has none), and `extendedProps` is FullCalendar's own `extendedProps` object for the event, not a copy: treat it as read-only and change a value through `getApi()?.getEventById(id)?.setExtendedProp(name, value)`. */
 export interface FullCalendarEventRef {
   id: string;
   title: string;
   start: Date | null;
   end: Date | null;
   allDay: boolean;
+  url: string;
+  extendedProps: Record<string, unknown>;
 }
 /** `eventClick` payload — `jsEvent` is a `KeyboardEvent` when the event is activated with Enter/Space. */
 export interface FullCalendarEventClick {
@@ -470,13 +472,16 @@ const normalizeEvent = (e: any) => {
     color: e.color || props.defaultColor
   };
 };
-// The normalized event ref every payload carries.
+// The normalized event ref every payload carries. `extendedProps` is passed by
+// reference (FullCalendar's own frozen object), never copied.
 const eventRef = (e: any) => ({
   id: e.id,
   title: e.title,
   start: e.start,
   end: e.end,
-  allDay: e.allDay
+  allDay: e.allDay,
+  url: e.url,
+  extendedProps: e.extendedProps
 });
 // Structural equality for plain option values (arrays and plain objects by
 // content, everything else — functions included — by identity). Lets an inline

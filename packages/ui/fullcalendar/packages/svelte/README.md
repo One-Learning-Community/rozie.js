@@ -105,6 +105,8 @@ A theme registered globally through its `global.js` script bypasses this detecti
 | `loading` | `FullCalendarLoading` | Fired when the calendar begins or finishes loading events. It fires only while FullCalendar fetches an event source itself (a URL/JSON feed or a function source); with only the `events` array bound it never fires (see Gotchas). |
 | `eventsSet` | `FullCalendarEventsSet` | Fired after the set of rendered events changes — the normalized current event set, for persistence/sync consumers. |
 
+**Event refs.** The `event` and `oldEvent` fields, and each entry of `events`, are plain refs `{ id, title, start, end, allDay, url, extendedProps }`. `url` is an empty string when the event has none; FullCalendar renders an event that has a `url` as a link the browser follows on click, unless the `eventClick` handler calls `jsEvent.preventDefault()`. `extendedProps` is FullCalendar's own object for the event, not a copy, so treat it as read-only. For anything else on the live event (`setProp`, `setExtendedProp`, `remove`, ...), look it up through the imperative handle with `getApi()?.getEventById(event.id)`.
+
 ## Imperative handle
 
 Beyond props/events, the component exposes imperative methods (declared once in the Rozie source via `$expose`). Grab a handle with the native ref mechanism and call them directly:
