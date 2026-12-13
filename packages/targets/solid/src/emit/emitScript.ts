@@ -14,6 +14,7 @@
 import type { EncodedSourceMap } from '@ampproject/remapping';
 import type { GeneratorOptions } from '@babel/generator';
 import _generate from '@babel/generator';
+import { parse as babelParse } from '@babel/parser';
 import * as t from '@babel/types';
 import type { Diagnostic, IRComponent } from '@rozie/core';
 import { classifyCleanupReturn, renderPropStaticType, tsTypeAdmitsNull } from '@rozie/core';
@@ -35,6 +36,7 @@ import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.
 import { emitContext } from './emitContext.js';
 import { emitPortals } from './emitPortals.js';
 import { renderType, zeroValueFor } from './emitPropsInterface.js';
+import { orderSetupByEagerDeps } from './orderByEagerDeps.js';
 
 // CJS interop normalization for @babel/generator default export.
 type GenerateFn = typeof import('@babel/generator').default;
@@ -384,6 +386,26 @@ function tryHoistArrowToFunction(stmt: t.Statement): t.Statement | null {
 }
 
 /**
+ * Quick 261213-auk — parse each movable hook line (a `createMemo` or `$inject` binder statement)
+ * back into exactly one loc-free statement, so it can be generated with the user section without
+ * adding source-map segments that point at nothing. Returns null on any surprise (the caller then
+ * keeps the order as it is).
+ */
+function parseMovableHookLines(lines: string[]): t.Statement[] | null {
+  const out: t.Statement[] = [];
+  for (const line of lines) {
+    try {
+      const file = babelParse(line, { sourceType: 'module', plugins: ['typescript', 'jsx'] });
+      if (file.program.body.length !== 1) return null;
+      out.push(t.cloneNode(file.program.body[0]!, true, true));
+    } catch {
+      return null;
+    }
+  }
+  return out;
+}
+
+/**
  * Phase 55-04 (literal byte-identity) — reproduce the inline-authored comment
  * doubling at a script-partial splice boundary.
  *
@@ -632,8 +654,13 @@ export function emitScript(
     { solid: collectors.solidImports, runtime: collectors.runtimeImports },
     rewriteResult.rewrittenProgram,
   );
-  if (contextEmit.injectLines.length > 0) {
-    hookLines.push(...contextEmit.injectLines);
+  // Quick 261213-auk — the hook-section statements that run user-visible reads at setup (the
+  // `$inject` fallback expression, each `createMemo` callback) are recorded by hookLines index so
+  // orderSetupByEagerDeps can move the ones that read a script binding declared below them.
+  const movableHookIdx: number[] = [];
+  for (const line of contextEmit.injectLines) {
+    movableHookIdx.push(hookLines.length);
+    hookLines.push(line);
   }
   if (contextEmit.contextDecls.length > 0) {
     hookLines.push(...contextEmit.contextDecls);
@@ -803,6 +830,7 @@ export function emitScript(
     // ROZ-cast-blindness fix — renderComputedArrow re-applies the author's
     // original TS wrapper around the callback's return value (see its doc).
     const cast = clonedComputedCasts.get(c.name);
+    movableHookIdx.push(hookLines.length);
     hookLines.push(`const ${c.name} = createMemo(${renderComputedArrow(rewrittenBody, cast)});`);
   }
 
@@ -1160,6 +1188,24 @@ export function emitScript(
     (stmt) => tryHoistArrowToFunction(stmt) ?? stmt,
   );
 
+  // Quick 261213-auk — `createMemo` runs its callback at creation and an `$inject` fallback is
+  // evaluated at setup, but both sit in hookSection above every residual user statement. Move the
+  // ones that read a top-level script binding declared below them to their topological place in
+  // the user section (a no-op, byte-identical output, when nothing reads ahead).
+  let userStmts = filteredStmts;
+  if (movableHookIdx.length > 0) {
+    const movableStmts = parseMovableHookLines(movableHookIdx.map((i) => hookLines[i]!));
+    if (movableStmts !== null) {
+      const reorder = orderSetupByEagerDeps(movableStmts, filteredStmts);
+      if (reorder !== null) {
+        for (const m of [...reorder.moved].sort((a, b) => b - a)) {
+          hookLines.splice(movableHookIdx[m]!, 1);
+        }
+        userStmts = reorder.tail;
+      }
+    }
+  }
+
   // Generate user statements as a single Babel program so we get one coherent
   // source map. The AST nodes already carry correct .rozie line numbers
   // (startLine was passed to @babel/parser in parseScript.ts), so the map
@@ -1169,9 +1215,9 @@ export function emitScript(
   let userArrowsSection = '';
   let scriptMap: EncodedSourceMap | null = null;
 
-  if (filteredStmts.length > 0) {
+  if (userStmts.length > 0) {
     const sourceFileName = collectors.filename ?? '<rozie>';
-    const genResult = generate(t.file(t.program(filteredStmts)), {
+    const genResult = generate(t.file(t.program(userStmts)), {
       ...GEN_OPTS_MAP,
       sourceFileName,
     });

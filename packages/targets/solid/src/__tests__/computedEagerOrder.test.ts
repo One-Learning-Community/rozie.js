@@ -115,7 +115,7 @@ describe('R: a Solid $computed / $inject mounts although it reads a top-level sc
     const t = mount(
       wrap({
         data: '{ n: 1 }',
-        script: ['const a = $computed(() => b() + 1)', 'const b = $computed(() => $data.n * 2)'].join('\n'),
+        script: ['const a = $computed(() => b + 1)', 'const b = $computed(() => $data.n * 2)'].join('\n'),
         template: '<div><output class="o">{{ a }}</output></div>',
       }),
     );
@@ -144,7 +144,7 @@ describe('R: a Solid $computed / $inject mounts although it reads a top-level sc
         script: [
           'const doubled = $computed(() => $data.n * factor)',
           'const factor = 2',
-          'const snapshot = doubled() + 1',
+          'const snapshot = doubled + 1',
         ].join('\n'),
         template: '<div><output class="o">{{ snapshot }}</output></div>',
       }),
