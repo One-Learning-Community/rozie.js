@@ -33,6 +33,7 @@
 import type { EncodedSourceMap } from '@ampproject/remapping';
 import type { GeneratorOptions } from '@babel/generator';
 import _generate from '@babel/generator';
+import { parse as babelParse } from '@babel/parser';
 import * as t from '@babel/types';
 import type {
   ComputedDecl,
@@ -66,6 +67,7 @@ import { rewriteTemplateExpression } from '../rewrite/rewriteTemplateExpression.
 import { dynamicSlotBindingName } from './dynamicSlotOrdinal.js';
 import { emitContext } from './emitContext.js';
 import { emitPortals } from './emitPortals.js';
+import { orderSetupByEagerDeps } from './orderByEagerDeps.js';
 import { portalSlotMergeName } from './portalSlotMergeName.js';
 import {
   buildSlotTypeFields,
@@ -1570,6 +1572,9 @@ function emitResidualScriptBody(
   // rule (core `exposedVerbSurface`): signature ⇒ it; author-typed ⇒ undefined;
   // untyped in an opt-in component ⇒ `(...args: any[]) => any`.
   exposedSurface: (name: string) => t.TSFunctionType | undefined = () => undefined,
+  // Quick 261213-auk — reorders the residual statements once they are collected (an `$inject`
+  // binder that reads a script const moves into them). Absent -> byte-identical.
+  reorderStmts?: (stmts: t.Statement[]) => t.Statement[],
 ): { code: string; stmts: t.Statement[] } {
   const stmts: t.Statement[] = [];
   const body = clonedProgram.program.body;
@@ -1657,6 +1662,7 @@ function emitResidualScriptBody(
   // Phase 55-04 — restore the inline-authored splice-boundary comment doubling
   // (and the boundary blank line) before per-statement generation below.
   mirrorSpliceBoundaryComments(stmts);
+  if (reorderStmts) stmts.splice(0, stmts.length, ...reorderStmts(stmts));
 
   // Phase 21 Plan 04 (REQ-6) — mark-and-export (RESEARCH §B.Svelte option b):
   // a top-level user function whose name is in the `$expose` set becomes a
@@ -1707,6 +1713,25 @@ function emitResidualScriptBody(
     })
     .join('\n');
   return { code, stmts };
+}
+
+/**
+ * Quick 261213-auk — parse each `$inject` binder line back into exactly one loc-free statement,
+ * so it can be generated with the residual script. Returns null on any surprise (the caller then
+ * keeps the preamble order).
+ */
+function parseInjectLines(lines: string[]): t.Statement[] | null {
+  const out: t.Statement[] = [];
+  for (const line of lines) {
+    try {
+      const file = babelParse(line, { sourceType: 'module', plugins: ['typescript'] });
+      if (file.program.body.length !== 1) return null;
+      out.push(t.cloneNode(file.program.body[0]!, true, true));
+    } catch {
+      return null;
+    }
+  }
+  return out;
 }
 
 /**
@@ -1853,11 +1878,26 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
   // `$expose(...)` call strip and the `export ` instance-export prefix in
   // emitResidualScriptBody. Empty set → byte-identical residual body.
   const exposeNames = new Set(ir.expose.map((e) => e.name));
+  // Quick 261213-auk — `const x = getContext('k') ?? FALLBACK` sits in the preamble, above the
+  // residual script, so a fallback reading a script const hit its TDZ when no provider was
+  // mounted. A binder that reads a binding declared below it moves into the residual script, at
+  // its topological place (a no-op, byte-identical output, when nothing reads ahead).
+  const injectStmts =
+    contextEmit.injectLines.length > 0 ? parseInjectLines(contextEmit.injectLines) : null;
+  const movedInjects = new Set<number>();
   const { code: residualCode, stmts: residualStmts } = emitResidualScriptBody(
     cloned,
     consumedIndices,
     exposeNames,
     (name) => exposedVerbSurface(ir, name),
+    injectStmts === null
+      ? undefined
+      : (stmts) => {
+          const reorder = orderSetupByEagerDeps(injectStmts, stmts);
+          if (reorder === null) return stmts;
+          for (const m of reorder.moved) movedInjects.add(m);
+          return reorder.tail;
+        },
   );
 
   // Bug B fix (260519 linechart-watch-recreate) — assemble the `'svelte'`
@@ -1887,8 +1927,9 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
   // component INIT scope (where `$state`/`$derived` declarations live) so user
   // script + the template can reference the injected `const`. Counted into
   // preambleSectionLines automatically (source-map offset stays correct).
-  if (contextEmit.injectLines.length > 0) {
-    preambleSections.push(contextEmit.injectLines.join('\n'));
+  const preambleInjectLines = contextEmit.injectLines.filter((_, i) => !movedInjects.has(i));
+  if (preambleInjectLines.length > 0) {
+    preambleSections.push(preambleInjectLines.join('\n'));
   }
 
   // Count lines in preamble sections so shell can compute userCodeLineOffset.
