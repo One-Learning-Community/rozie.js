@@ -10,7 +10,7 @@
  * Pure glue over the `@rozie/core` public IR — NO compiler/emitter surface.
  * (Mirror of packages/ui/flatpickr/scripts/readme.mjs, retargeted to the
  * calendar/scheduler surface: events-bound usage snippets, a live `event`
- * portal-slot, CSS the component imports itself (plus the Angular CLI
+ * portal-slot, CSS the component imports itself (Angular: the global-styles
  * `styles` step), and NO Angular forms-accessor (CVA) section — a calendar
  * `view` name is not a form value, see the gating note.)
  *
@@ -19,6 +19,8 @@
  * the generated docs usage page, so the README and the docs say the same thing.
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { printTSType } from '@rozie/core';
 import { litEventName, litEventNamesDiverge, LIT_EVENT_NOTE } from '../../lit-event-name.mjs';
 import { typeCodeCell } from '../../readme-type-cell.mjs';
@@ -229,26 +231,45 @@ const CSS_FILES = [
   'node_modules/fullcalendar/themes/classic/palette.css',
 ];
 
-/** The styles section: bundled classic CSS, the Angular CLI step, SSR/tests. */
+/** The styles section: bundled classic CSS, the Angular global-styles step, SSR/tests. */
 export function stylesSection(target) {
   const lines = [];
   lines.push('## Styles');
   lines.push('');
-  lines.push(
-    'FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/skeleton.css` ' +
-      'and the classic theme\'s `theme.css` and `palette.css` as bare side-effect imports, and ' +
-      'registers the classic theme plugin. The imports are left external in the published package, ' +
-      'so your bundler resolves them from your own `fullcalendar` install and the CSS always ' +
-      'matches it. Vite and webpack client builds ship them with no setup: there is no stylesheet ' +
-      'import to add.',
-  );
-  lines.push('');
+  if (target === null) {
+    lines.push(
+      'FullCalendar 7 injects no CSS of its own. The component registers the classic theme plugin, ' +
+        'and its stylesheets are `fullcalendar/skeleton.css` plus the classic theme\'s `theme.css` ' +
+        'and `palette.css`.',
+    );
+    lines.push('');
+    lines.push(
+      '**React, Vue, Svelte, Solid and Lit:** the component imports the three sheets itself, as bare ' +
+        'side-effect imports. They are left external in the published package, so your bundler ' +
+        'resolves them from your own `fullcalendar` install and the CSS always matches it. Vite and ' +
+        'webpack client builds ship them with no setup: there is no stylesheet import to add.',
+    );
+    lines.push('');
+  } else if (target !== 'angular') {
+    lines.push(
+      'FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/skeleton.css` ' +
+        'and the classic theme\'s `theme.css` and `palette.css` as bare side-effect imports, and ' +
+        'registers the classic theme plugin. The imports are left external in the published package, ' +
+        'so your bundler resolves them from your own `fullcalendar` install and the CSS always ' +
+        'matches it. Vite and webpack client builds ship them with no setup: there is no stylesheet ' +
+        'import to add.',
+    );
+    lines.push('');
+  }
   if (target === null || target === 'angular') {
     lines.push(
-      '**Angular CLI apps** (the `@angular/build:application` builder) must list the three ' +
-        'sheets in `angular.json`, because the CLI does not link CSS that a library imports ' +
-        'from its JavaScript. Without this step the calendar renders unstyled. Angular apps ' +
-        'built with Vite (analogjs) need nothing.',
+      (target === null ? '**Angular:** the Angular package carries no CSS imports. ' : 'FullCalendar 7 injects no CSS of its own, and this package carries no CSS imports. ') +
+        'Every Angular app adds FullCalendar\'s three stylesheets (`skeleton.css` and the classic ' +
+        'theme\'s `theme.css` and `palette.css`) to its global styles; the component registers the ' +
+        'classic theme plugin. Without this step the calendar renders unstyled. (Angular\'s webpack ' +
+        'builders, which Karma uses, can\'t compile a `.css` imported from a library, and the ' +
+        'application builder doesn\'t link one, so the package leaves the sheets to your app.) ' +
+        'With the Angular CLI, list them in `angular.json`:',
     );
     lines.push('');
     lines.push('```json');
@@ -259,9 +280,17 @@ export function stylesSection(target) {
     lines.push('```');
     lines.push('');
     lines.push(
-      'This goes in `projects.<app>.architect.build.options.styles`. If you swap the theme ' +
-        '(see Themes and dark mode), add that theme\'s CSS to `styles` as well.',
+      'This goes in `projects.<app>.architect.build.options.styles`, and in the `test` target\'s ' +
+        '`styles` too if your component tests render the calendar. With analogjs or another Vite ' +
+        'setup, import the three sheets from a global stylesheet instead (for example at the top ' +
+        'of `src/styles.css`):',
     );
+    lines.push('');
+    lines.push('```css');
+    lines.push(CSS_FILES.map((f) => `@import '${f.replace(/^node_modules\//, '')}';`).join('\n'));
+    lines.push('```');
+    lines.push('');
+    lines.push('If you swap the theme (see Themes and dark mode), add that theme\'s CSS the same way.');
     lines.push('');
   }
   if (target === null || target === 'lit') {
@@ -272,16 +301,76 @@ export function stylesSection(target) {
     );
     lines.push('');
   }
-  lines.push(
-    '**SSR and Node test runners.** Server-side rendering and Node-environment tests load the ' +
-      'component without a bundler, and Node cannot import `.css` files. Render the calendar ' +
-      'on the client only, and in tests mock `.css` imports as you would for any library that ' +
-      'imports CSS: point Jest\'s `moduleNameMapper` for `.css` files at a stub, or in Vitest add the ' +
-      'package to `test.server.deps.inline` so Vite handles the CSS.',
-  );
-  lines.push('');
+  if (target !== 'angular') {
+    const pkg = target ? `\`@rozie-ui/fullcalendar-${target}\`` : 'the package';
+    lines.push(
+      '**Server-side rendering.** Node cannot import `.css` files, so a server build that loads ' +
+        `${pkg} from \`node_modules\` without bundling it fails on the CSS imports ` +
+        '(`ERR_UNKNOWN_FILE_EXTENSION`), even if the calendar only renders on the client. With Vite ' +
+        `SSR (SvelteKit, SolidStart, Vite-based Vue and React setups), add ${pkg} ` +
+        'to `ssr.noExternal` so Vite bundles it and handles the CSS; in Nuxt, add it to ' +
+        '`build.transpile`. Or import the component dynamically on the client only, so the server ' +
+        'never loads it.',
+    );
+    lines.push('');
+    lines.push(
+      '**Tests.** In Vitest, add the package to `test.server.deps.inline` so Vite handles the CSS ' +
+        '(the simplest route). Jest needs two things: a `moduleNameMapper` that maps `.css` to a stub, ' +
+        'and, because `fullcalendar` 7 and its dependencies ship only ES modules, a ' +
+        '`transformIgnorePatterns` that lets Babel transform them:',
+    );
+    lines.push('');
+    lines.push('```js');
+    lines.push('// jest.config.js (with babel-jest and @babel/preset-env)');
+    lines.push('moduleNameMapper: { \'\\\\.css$\': \'<rootDir>/test/style-stub.js\' },');
+    lines.push(
+      'transformIgnorePatterns: [\'/node_modules/(?!(fullcalendar|@fullcalendar|@full-ui|preact|temporal-polyfill|temporal-utils)/)\'],',
+    );
+    lines.push('```');
+    lines.push('');
+    lines.push(
+      'With pnpm, packages sit under `node_modules/.pnpm/`, so adapt the pattern as the Jest docs ' +
+        'describe for pnpm.',
+    );
+    lines.push('');
+  } else {
+    lines.push(
+      '**Server-side rendering and tests.** The package imports no CSS, so Angular SSR and Karma ' +
+        'or Jest load it without CSS mocks. For Karma, list the three sheets in the `test` ' +
+        'target\'s `styles` if you need the calendar styled. Jest needs a `transformIgnorePatterns` ' +
+        'that lets `fullcalendar` 7 and its ES-module-only dependencies (`@fullcalendar/*`, ' +
+        '`@full-ui/*`, `preact`, `temporal-polyfill`, `temporal-utils`) be transformed.',
+    );
+    lines.push('');
+  }
   return lines.join('\n');
 }
+
+// Per-target way to remount a component (a theme switch applies at mount only).
+const REMOUNT = {
+  vue: { lang: 'vue', code: '<FullCalendar :key="themeKey" :options="{ plugins: [theme] }" />', note: 'change its `key`' },
+  react: { lang: 'tsx', code: '<FullCalendar key={themeKey} options={{ plugins: [theme] }} />', note: 'change its `key`' },
+  svelte: {
+    lang: 'svelte',
+    code: '{#key themeKey}\n  <FullCalendar options={{ plugins: [theme] }} />\n{/key}',
+    note: 'wrap it in a `{#key}` block',
+  },
+  solid: {
+    lang: 'tsx',
+    code: '<Show when={themeKey()} keyed>\n  {(k) => <FullCalendar options={{ plugins: [theme()] }} />}\n</Show>',
+    note: 'render it inside a keyed `<Show>`',
+  },
+  angular: {
+    lang: 'html',
+    code: '@for (k of [themeKey]; track k) {\n  <rozie-full-calendar [options]="{ plugins: [theme] }" />\n}',
+    note: 'render it in a one-item `@for` tracked by a key',
+  },
+  lit: {
+    lang: 'ts',
+    code: "import { keyed } from 'lit/directives/keyed.js';\n\n// in render():\nkeyed(this.themeKey, html`<rozie-full-calendar .options=${{ plugins: [this.theme] }}></rozie-full-calendar>`)",
+    note: 'recreate the element (in a Lit template, the `keyed` directive)',
+  },
+};
 
 /** Theme swap (mount-only) and dark mode. */
 export function themesSection(target) {
@@ -299,27 +388,56 @@ export function themesSection(target) {
   lines.push(
     '**Another theme.** FullCalendar 7 ships five themes (classic, monarch, forma, breezy, pulse). ' +
       'To use one other than classic, import its plugin and CSS and pass the plugin through ' +
-      '`options.plugins`. A theme plugin there replaces the default classic plugin, so the two ' +
-      'never compete. The classic CSS is still bundled, but its classes no longer match anything.',
+      '`options.plugins`' + (target === null ? ' (on Angular, add its CSS to your global styles instead)' : '') +
+      '. A theme plugin there replaces the default classic plugin, so the two ' +
+      'never compete. The classic CSS still loads, but its classes no longer match anything.',
   );
   lines.push('');
   lines.push('```ts');
   lines.push("import monarchTheme from 'fullcalendar/themes/monarch';");
-  lines.push("import 'fullcalendar/themes/monarch/theme.css';");
-  lines.push("import 'fullcalendar/themes/monarch/palettes/purple.css';");
+  if (target === 'angular') {
+    lines.push('// Add its CSS to your global styles, like the classic sheets (see Styles):');
+    lines.push('// fullcalendar/themes/monarch/theme.css and fullcalendar/themes/monarch/palettes/purple.css');
+  } else {
+    lines.push("import 'fullcalendar/themes/monarch/theme.css';");
+    lines.push("import 'fullcalendar/themes/monarch/palettes/purple.css';");
+  }
   lines.push('');
   lines.push(`// ${bind('{ plugins: [monarchTheme] }')}`);
   lines.push('```');
   lines.push('');
+  const remounts = target ? [[target, REMOUNT[target]]] : Object.entries(REMOUNT);
   lines.push(
     'The theme applies at mount only: `plugins` is read when the calendar is created, and a later ' +
-      'change is ignored. To switch themes at runtime, remount the calendar by changing its `key`. ' +
-      'A theme registered globally through its `global.js` script bypasses this detection, so ' +
+      'change is ignored. To switch themes at runtime, remount the calendar' +
+      (target ? `: ${REMOUNT[target].note}.` : ', the way your framework recreates a component:'),
+  );
+  lines.push('');
+  if (target) {
+    lines.push('```' + REMOUNT[target].lang);
+    lines.push(REMOUNT[target].code);
+    lines.push('```');
+  } else {
+    lines.push('::: code-group');
+    lines.push('');
+    for (const [t, r] of remounts) {
+      lines.push('```' + r.lang + ` [${TARGET_LABEL[t]}]`);
+      lines.push(r.code);
+      lines.push('```');
+      lines.push('');
+    }
+    lines.push(':::');
+  }
+  lines.push('');
+  lines.push(
+    'A theme registered globally through its `global.js` script bypasses this detection, so ' +
       'classic is registered as well; pass the theme through `options.plugins` instead.',
   );
   lines.push('');
   return lines.join('\n');
 }
+
+const TARGET_LABEL = { react: 'React', vue: 'Vue', svelte: 'Svelte', angular: 'Angular', solid: 'Solid', lit: 'Lit' };
 
 // The v6 → v7 slot renames (old name, new name(s), FullCalendar hook).
 const SLOT_RENAMES = [
@@ -369,7 +487,9 @@ export function migrationSection(target) {
   );
   lines.push(
     '2. **CSS.** FullCalendar 7 no longer injects CSS; the component imports the classic theme ' +
-      'for you (see Styles). Angular CLI apps add the three sheets to `angular.json` `styles`. ' +
+      'for you on React, Vue, Svelte, Solid and Lit (see Styles). The Angular package imports no ' +
+      'CSS: Angular apps add the three sheets to their global styles (`angular.json` `styles`, or ' +
+      'a global stylesheet for analogjs/Vite). ' +
       'FullCalendar 7 renders with hashed class names and renamed custom properties ' +
       '(`--fc-classic-*`), so CSS that targeted v6 `.fc-*` classes or `--fc-*` variables needs ' +
       'rewriting.',
@@ -415,14 +535,23 @@ export function migrationSection(target) {
 
 export const USAGE_PAGE_SECTIONS = [stylesSection(null), themesSection(null), migrationSection(null)];
 
-const FRAMEWORK_PEER_LABEL = {
-  react: 'react + react-dom',
-  vue: 'vue',
-  svelte: 'svelte',
-  angular: '@angular/core + @angular/common',
-  solid: 'solid-js',
-  lit: 'lit',
+// The framework's own packages, which an app already has; every other peer goes
+// in the install command.
+const FRAMEWORK_CORE = {
+  react: ['react', 'react-dom'],
+  vue: ['vue'],
+  svelte: ['svelte'],
+  angular: ['@angular/core', '@angular/common'],
+  solid: ['solid-js'],
+  lit: ['lit'],
 };
+const ENGINE_PEERS = ['fullcalendar', 'temporal-polyfill'];
+
+/** The leaf's real peerDependencies (package.json is the source of truth). */
+function leafPeers(target) {
+  const pkgPath = resolve(import.meta.dirname, '..', 'packages', target, 'package.json');
+  return Object.keys(JSON.parse(readFileSync(pkgPath, 'utf8')).peerDependencies ?? {});
+}
 
 // ---------------------------------------------------------------------------
 // Per-framework "how to obtain the imperative handle" snippets (Phase 21
@@ -520,20 +649,23 @@ export function renderReadme(target, ir, pkgName, handleManifest = {}) {
   lines.push(`npm i ${pkgName}`);
   lines.push('```');
   lines.push('');
+  const peers = leafPeers(target);
+  const frameworkPeers = peers.filter((p) => !ENGINE_PEERS.includes(p));
+  const toInstall = peers.filter((p) => !FRAMEWORK_CORE[target].includes(p));
   lines.push(
     'Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + ' +
-      `\`${FRAMEWORK_PEER_LABEL[target]}\`. ` +
-      'Install the FullCalendar peers alongside this package:',
+      frameworkPeers.map((p) => `\`${p}\``).join(' + ') +
+      '. Install the peers your app doesn\'t already have alongside this package:',
   );
   lines.push('');
   lines.push('```bash');
-  lines.push(`npm i ${pkgName} fullcalendar temporal-polyfill`);
+  lines.push(`npm i ${pkgName} ${toInstall.join(' ')}`);
   lines.push('```');
   lines.push('');
   lines.push(
     target === 'angular'
-      ? 'The component imports FullCalendar\'s CSS itself. Angular CLI apps also list it in ' +
-          '`angular.json`; see [Styles](#styles).'
+      ? 'Add FullCalendar\'s three stylesheets to your app\'s global styles (`angular.json` ' +
+          '`styles`, or a global stylesheet for analogjs/Vite); see [Styles](#styles).'
       : 'The component imports FullCalendar\'s CSS itself, so there is no stylesheet import ' +
           'to add; see [Styles](#styles).',
   );

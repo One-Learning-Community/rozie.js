@@ -8,13 +8,13 @@ Idiomatic **angular** `FullCalendar` — a cross-framework calendar/scheduler co
 npm i @rozie-ui/fullcalendar-angular
 ```
 
-Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + `@angular/core + @angular/common`. Install the FullCalendar peers alongside this package:
+Peer dependencies: `fullcalendar` (`^7.1`) and `temporal-polyfill` (`^1.0.7`) + `@angular/core` + `@angular/common`. Install the peers your app doesn't already have alongside this package:
 
 ```bash
 npm i @rozie-ui/fullcalendar-angular fullcalendar temporal-polyfill
 ```
 
-The component imports FullCalendar's CSS itself. Angular CLI apps also list it in `angular.json`; see [Styles](#styles).
+Add FullCalendar's three stylesheets to your app's global styles (`angular.json` `styles`, or a global stylesheet for analogjs/Vite); see [Styles](#styles).
 
 Also installed: `@rozie/runtime-angular` — Rozie's small, tree-shaken runtime helper package (controllable state, keyboard navigation, event modifiers, and safe interpolation). It arrives as a regular dependency, so npm pulls it for you. Your bundler keeps only the helpers this component actually uses — typically a few hundred bytes to a few KB, minified and gzipped. [What's in it and what it costs](https://github.com/One-Learning-Community/rozie.js/blob/main/docs/guide/output-and-runtime.md).
 
@@ -43,9 +43,7 @@ export class DemoComponent {
 
 ## Styles
 
-FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/skeleton.css` and the classic theme's `theme.css` and `palette.css` as bare side-effect imports, and registers the classic theme plugin. The imports are left external in the published package, so your bundler resolves them from your own `fullcalendar` install and the CSS always matches it. Vite and webpack client builds ship them with no setup: there is no stylesheet import to add.
-
-**Angular CLI apps** (the `@angular/build:application` builder) must list the three sheets in `angular.json`, because the CLI does not link CSS that a library imports from its JavaScript. Without this step the calendar renders unstyled. Angular apps built with Vite (analogjs) need nothing.
+FullCalendar 7 injects no CSS of its own, and this package carries no CSS imports. Every Angular app adds FullCalendar's three stylesheets (`skeleton.css` and the classic theme's `theme.css` and `palette.css`) to its global styles; the component registers the classic theme plugin. Without this step the calendar renders unstyled. (Angular's webpack builders, which Karma uses, can't compile a `.css` imported from a library, and the application builder doesn't link one, so the package leaves the sheets to your app.) With the Angular CLI, list them in `angular.json`:
 
 ```json
 "styles": [
@@ -56,25 +54,41 @@ FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/sk
 ]
 ```
 
-This goes in `projects.<app>.architect.build.options.styles`. If you swap the theme (see Themes and dark mode), add that theme's CSS to `styles` as well.
+This goes in `projects.<app>.architect.build.options.styles`, and in the `test` target's `styles` too if your component tests render the calendar. With analogjs or another Vite setup, import the three sheets from a global stylesheet instead (for example at the top of `src/styles.css`):
 
-**SSR and Node test runners.** Server-side rendering and Node-environment tests load the component without a bundler, and Node cannot import `.css` files. Render the calendar on the client only, and in tests mock `.css` imports as you would for any library that imports CSS: point Jest's `moduleNameMapper` for `.css` files at a stub, or in Vitest add the package to `test.server.deps.inline` so Vite handles the CSS.
+```css
+@import 'fullcalendar/skeleton.css';
+@import 'fullcalendar/themes/classic/theme.css';
+@import 'fullcalendar/themes/classic/palette.css';
+```
+
+If you swap the theme (see Themes and dark mode), add that theme's CSS the same way.
+
+**Server-side rendering and tests.** The package imports no CSS, so Angular SSR and Karma or Jest load it without CSS mocks. For Karma, list the three sheets in the `test` target's `styles` if you need the calendar styled. Jest needs a `transformIgnorePatterns` that lets `fullcalendar` 7 and its ES-module-only dependencies (`@fullcalendar/*`, `@full-ui/*`, `preact`, `temporal-polyfill`, `temporal-utils`) be transformed.
 
 ## Themes and dark mode
 
 **Dark mode.** The classic palette switches to dark colors under any ancestor with `data-color-scheme="dark"`, so set it on `<html>` to follow your app's theme. To make one calendar dark on its own, pass `colorScheme`: `[options]="{ colorScheme: 'dark' }"`.
 
-**Another theme.** FullCalendar 7 ships five themes (classic, monarch, forma, breezy, pulse). To use one other than classic, import its plugin and CSS and pass the plugin through `options.plugins`. A theme plugin there replaces the default classic plugin, so the two never compete. The classic CSS is still bundled, but its classes no longer match anything.
+**Another theme.** FullCalendar 7 ships five themes (classic, monarch, forma, breezy, pulse). To use one other than classic, import its plugin and CSS and pass the plugin through `options.plugins`. A theme plugin there replaces the default classic plugin, so the two never compete. The classic CSS still loads, but its classes no longer match anything.
 
 ```ts
 import monarchTheme from 'fullcalendar/themes/monarch';
-import 'fullcalendar/themes/monarch/theme.css';
-import 'fullcalendar/themes/monarch/palettes/purple.css';
+// Add its CSS to your global styles, like the classic sheets (see Styles):
+// fullcalendar/themes/monarch/theme.css and fullcalendar/themes/monarch/palettes/purple.css
 
 // [options]="{ plugins: [monarchTheme] }"
 ```
 
-The theme applies at mount only: `plugins` is read when the calendar is created, and a later change is ignored. To switch themes at runtime, remount the calendar by changing its `key`. A theme registered globally through its `global.js` script bypasses this detection, so classic is registered as well; pass the theme through `options.plugins` instead.
+The theme applies at mount only: `plugins` is read when the calendar is created, and a later change is ignored. To switch themes at runtime, remount the calendar: render it in a one-item `@for` tracked by a key.
+
+```html
+@for (k of [themeKey]; track k) {
+  <rozie-full-calendar [options]="{ plugins: [theme] }" />
+}
+```
+
+A theme registered globally through its `global.js` script bypasses this detection, so classic is registered as well; pass the theme through `options.plugins` instead.
 
 ## Props
 
@@ -175,7 +189,7 @@ export class DemoComponent {
 This release line of `@rozie-ui/fullcalendar-angular` runs on FullCalendar 7 only. To stay on FullCalendar 6, keep the previous release line. To move up:
 
 1. **Packages.** Remove `@fullcalendar/core`, `@fullcalendar/daygrid`, `@fullcalendar/timegrid` and `@fullcalendar/interaction`, then install `fullcalendar` and `temporal-polyfill`. The list and multi-month views moved into the `fullcalendar` package: import `fullcalendar/list` instead of `@fullcalendar/list`, and `fullcalendar/multimonth` instead of `@fullcalendar/multimonth`. Add-ons that are still separate packages (`@fullcalendar/rrule`, `@fullcalendar/google-calendar`, …) need their 7.x versions.
-2. **CSS.** FullCalendar 7 no longer injects CSS; the component imports the classic theme for you (see Styles). Angular CLI apps add the three sheets to `angular.json` `styles`. FullCalendar 7 renders with hashed class names and renamed custom properties (`--fc-classic-*`), so CSS that targeted v6 `.fc-*` classes or `--fc-*` variables needs rewriting.
+2. **CSS.** FullCalendar 7 no longer injects CSS; the component imports the classic theme for you on React, Vue, Svelte, Solid and Lit (see Styles). The Angular package imports no CSS: Angular apps add the three sheets to their global styles (`angular.json` `styles`, or a global stylesheet for analogjs/Vite). FullCalendar 7 renders with hashed class names and renamed custom properties (`--fc-classic-*`), so CSS that targeted v6 `.fc-*` classes or `--fc-*` variables needs rewriting.
 3. **Slots** follow FullCalendar 7's hook names. Rename your slot fills (the per-framework binding changes with the name, e.g. React `renderDayCell` becomes `renderDayCellTop`):
 
    | Old slot | New slot | FullCalendar 7 hook |

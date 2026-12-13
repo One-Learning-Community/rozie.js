@@ -27,9 +27,11 @@ npm i @rozie-ui/fullcalendar-react fullcalendar temporal-polyfill
 
 ## Styles
 
-FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/skeleton.css` and the classic theme's `theme.css` and `palette.css` as bare side-effect imports, and registers the classic theme plugin, so it renders styled with no setup. The imports are left external in every published package: your bundler resolves them from your own `fullcalendar` install, so the CSS always matches the engine version. Vite and webpack client builds ship them as they are. The wrapper's own `<style>` block carries only its layout box.
+FullCalendar 7 injects no CSS of its own. Its stylesheets are `fullcalendar/skeleton.css` plus the classic theme's `theme.css` and `palette.css`, and the component registers the classic theme plugin. The wrapper's own `<style>` block carries only its layout box.
 
-**Angular CLI apps** (the `@angular/build:application` builder) must list the three sheets in `angular.json` `styles`, because the CLI does not link CSS that a library imports from its JavaScript. Without this step the calendar renders unstyled. Angular apps built with Vite (analogjs) need nothing.
+**React, Vue, Svelte, Solid and Lit:** the component imports the three sheets as bare side-effect imports, so it renders styled with no setup. The imports are left external in the published packages: your bundler resolves them from your own `fullcalendar` install, so the CSS always matches the engine version. Vite and webpack client builds ship them as they are.
+
+**Angular:** the Angular package carries **no CSS imports**. Every Angular app adds the three sheets to its global styles; without this step the calendar renders unstyled. Angular's webpack builders (`@angular-devkit/build-angular:browser`, which Karma uses) can't compile a `.css` imported from a library, and the application builder doesn't link one, so the package leaves the sheets to your app. With the Angular CLI, list them in `angular.json` (in the `test` target's `styles` too if your component tests render the calendar):
 
 ```json
 "styles": [
@@ -40,17 +42,39 @@ FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/sk
 ]
 ```
 
-If you swap the theme, add that theme's CSS to `styles` too.
+With analogjs or another Vite setup, import them from a global stylesheet instead, for example at the top of `src/styles.css`:
+
+```css
+@import 'fullcalendar/skeleton.css';
+@import 'fullcalendar/themes/classic/theme.css';
+@import 'fullcalendar/themes/classic/palette.css';
+```
+
+If you swap the theme, add that theme's CSS to your global styles too.
 
 **Lit** renders in a shadow root and adopts the page's stylesheets, so the bundled CSS reaches it. A stylesheet added after the element mounts (a lazily loaded chunk's CSS, a theme loaded on demand) is adopted as well, without a remount.
 
-**SSR and Node test runners** load the component without a bundler, and Node cannot import `.css` files. Render the calendar on the client only. In tests, mock `.css` imports as you would for any library that imports CSS: point Jest's `moduleNameMapper` for `.css` files at a stub, or in Vitest add the package to `test.server.deps.inline` so Vite handles the CSS.
+**Server-side rendering** (React, Vue, Svelte, Solid, Lit). Node cannot import `.css` files, so a server build that loads the package from `node_modules` without bundling it fails on the CSS imports (`ERR_UNKNOWN_FILE_EXTENSION`), even if the calendar only renders on the client: the import itself is what fails. With Vite SSR (SvelteKit, SolidStart, Vite-based Vue and React setups), add the package to `ssr.noExternal` so Vite bundles it and handles the CSS; in Nuxt, add it to `build.transpile`. Or import the component dynamically on the client only, so the server never loads it. The Angular package imports no CSS, so Angular SSR needs none of this.
+
+**Tests.** In Vitest, add the package to `test.server.deps.inline` so Vite handles the CSS; it is the simplest route. Jest needs two things: a `moduleNameMapper` that maps `.css` to a stub, and, because `fullcalendar` 7 and its dependencies ship only ES modules, a `transformIgnorePatterns` that lets Babel transform them:
+
+```js
+// jest.config.js (with babel-jest and @babel/preset-env)
+module.exports = {
+  moduleNameMapper: { '\\.css$': '<rootDir>/test/style-stub.js' },
+  transformIgnorePatterns: [
+    '/node_modules/(?!(fullcalendar|@fullcalendar|@full-ui|preact|temporal-polyfill|temporal-utils)/)',
+  ],
+};
+```
+
+With pnpm, packages sit under `node_modules/.pnpm/`, so adapt the pattern as the Jest docs describe for pnpm. On Angular, only the `transformIgnorePatterns` part applies.
 
 ### Themes and dark mode
 
 **Dark mode.** The classic palette switches to dark colors under any ancestor with `data-color-scheme="dark"`, so setting it on `<html>` makes every calendar follow your app's theme. To make one calendar dark on its own, pass FullCalendar's `colorScheme` option: `:options="{ colorScheme: 'dark' }"`.
 
-**Another theme.** FullCalendar 7 ships five themes: classic, monarch, forma, breezy and pulse. To use one other than classic, import its plugin and its CSS and pass the plugin through `:options.plugins`. A theme plugin there replaces the default classic plugin, so two themes never compete. The classic CSS is still bundled, but its classes no longer match anything.
+**Another theme.** FullCalendar 7 ships five themes: classic, monarch, forma, breezy and pulse. To use one other than classic, import its plugin and its CSS and pass the plugin through `:options.plugins` (on Angular, add its CSS to your global styles instead of importing it). A theme plugin there replaces the default classic plugin, so two themes never compete. The classic CSS still loads, but its classes no longer match anything.
 
 ```vue
 <script setup lang="ts">
@@ -65,7 +89,7 @@ import 'fullcalendar/themes/monarch/palettes/purple.css';
 </template>
 ```
 
-The theme applies **at mount only**: `plugins` is read when the calendar is created, and a later change to `:options.plugins` is ignored. To switch themes at runtime, remount the calendar by changing its `:key`. A theme registered globally through its `global.js` script bypasses the wrapper's theme detection, so classic is registered as well; pass the theme through `:options.plugins` instead.
+The theme applies **at mount only**: `plugins` is read when the calendar is created, and a later change to `:options.plugins` is ignored. To switch themes at runtime, remount the calendar the way your framework recreates a component: Vue `:key`, React `key`, Svelte a `{#key themeKey}` block, Solid a keyed `<Show when={themeKey()} keyed>`, Angular a one-item `@for (k of [themeKey]; track k)`, and Lit a new element (in a Lit template, the `keyed` directive). The [usage page](./fullcalendar-usage#themes-and-dark-mode) shows each. A theme registered globally through its `global.js` script bypasses the wrapper's theme detection, so classic is registered as well; pass the theme through `:options.plugins` instead.
 
 ## Quick start
 
@@ -190,12 +214,12 @@ el.addEventListener('event-click', (e) => {
 | `selectable` | `Boolean` | `true` | | Allow date/time-range selection by click-drag. Runtime-updatable. |
 | `height` | `String \| Number` | `480` | | The calendar height: a pixel number (`480`) or any CSS height FullCalendar accepts (`'auto'`, `'100%'`, `'32rem'`, …). A purely numeric string (`'600'`, e.g. from a static attribute) is treated as pixels. An empty string, `null`, or a number that is not positive falls back to the default `480`. This curated prop wins over `options.height` at mount and after it (`:options` never applies a curated key), so size the calendar through `height` itself. Runtime-updatable. |
 | `defaultColor` | `String` | `"#3b82f6"` | | Fallback event color stamped onto events that omit their own `color`. |
-| `locale` | `String` | `"en"` | | FullCalendar locale code. Runtime-updatable. An object locale is an untyped runtime escape hatch — pass it through `setOption` via the handle if needed. |
-| `firstDay` | `Number` | `null` | | First day of the week (`0` = Sunday … `1` = Monday). Leave it unset (`null`, the default) to use the `locale`'s first day, e.g. Monday for `de`. Runtime-updatable; setting it back to `null` after mount keeps the last applied day until remount. |
+| `locale` | `String` | `"en"` | | FullCalendar locale code. Runtime-updatable. A code on its own localizes dates (through `Intl`), but FullCalendar's own strings and week rules (first day, week numbering) come from its locale object, so register that through `options.locales`: `import de from 'fullcalendar/locales/de'`, then `:options="{ locales: [de] }"`. An object locale is an untyped runtime escape hatch — pass it through `setOption` via the handle if needed. |
+| `firstDay` | `Number` | `null` | | First day of the week (`0` = Sunday … `1` = Monday). Leave it unset (`null`, the default) to use the registered locale's first day, e.g. Monday for `de` once `fullcalendar/locales/de` is in `options.locales` (see `locale`; a bare locale code keeps Sunday). Runtime-updatable; setting it back to `null` after mount keeps the last applied day until remount. |
 | `slotDuration` | `String` | `"00:30:00"` | | Time-grid slot length in `HH:mm:ss`. Runtime-updatable. |
 | `nowIndicator` | `Boolean` | `false` | | Render the current-time indicator line in time-grid views. Runtime-updatable. |
 | `headerToolbar` | `Object` | `{…}` | | The toolbar layout (`{ left, center, right }`). A consumer-passed object **fully replaces** the built-in default. Runtime-updatable. |
-| `options` | `Object` | `{}` | | Long-tail passthrough — an arbitrary bag of FullCalendar options/callbacks the curated surface doesn't special-case (`businessHours`, `dayMaxEvents`, `*DidMount` hooks, locale objects, …). Curated keys (the props above, `events`, every wrapped callback and filled `*Content` slot) always **win**: `:options` never overrides them, at mount or later, and only fills gaps. Runtime-updatable per key via `setOption`, and only for keys whose value actually changed — plain arrays and objects compare by content, so an inline literal re-created on every parent render (an inline `eventSources` list, say) does not refetch; functions compare by identity. A removed key keeps its last applied value until remount; use `getApi()` for full imperative control. The `plugins` key is the one exception: it **merges** with the baked-in defaults (see [Adding plugins](#adding-plugins)). A FullCalendar 7 theme plugin in `plugins` replaces the default classic theme. `plugins` applies at mount only, so remount (change `:key`) to switch themes; see [Themes and dark mode](#themes-and-dark-mode). |
+| `options` | `Object` | `{}` | | Long-tail passthrough — an arbitrary bag of FullCalendar options/callbacks the curated surface doesn't special-case (`businessHours`, `dayMaxEvents`, `*DidMount` hooks, locale objects, …). Curated keys (the props above, `events`, every wrapped callback and filled `*Content` slot) always **win**: `:options` never overrides them, at mount or later, and only fills gaps. Runtime-updatable per key via `setOption`, and only for keys whose value actually changed — plain arrays and objects compare by content, so an inline literal re-created on every parent render (an inline `eventSources` list, say) does not refetch; functions compare by identity. A removed key keeps its last applied value until remount; use `getApi()` for full imperative control. The `plugins` key is the one exception: it **merges** with the baked-in defaults (see [Adding plugins](#adding-plugins)). A FullCalendar 7 theme plugin in `plugins` replaces the default classic theme. `plugins` applies at mount only, so remount the calendar to switch themes; see [Themes and dark mode](#themes-and-dark-mode). |
 
 ### Events
 
@@ -230,7 +254,7 @@ Beyond props/events, the component exposes imperative methods declared once in t
 | `getDate` | Return the calendar's current anchor date (`null` before mount). The `view` model carries only the view type and `datesSet` only the visible range; this reads the current navigation date on demand. |
 | `getEvents` | Return the current event objects synchronously (`[]` before mount). The pull-based twin of the push-only `eventsSet` event. |
 | `scrollToTime` | Scroll a time-grid view to a given time: `scrollToTime(duration)`. |
-| `updateSize` | **Deprecated, does nothing.** FullCalendar 7 resizes itself when its container changes size, so this verb is a no-op kept so existing code compiles. It will be removed in a later release; drop your calls. (The deprecation is not marked in the generated handle types, so your editor will not flag it.) |
+| `updateSize` | **Deprecated, does nothing.** FullCalendar 7 resizes itself when its container changes size, so this verb is a no-op kept so existing code compiles. It will be removed in a later release; drop your calls. (The Angular and Lit handle types mark it `@deprecated`; on React, Vue, Solid and Svelte the generated types don't flag it.) |
 | `prevYear` | Navigate to the previous year (mirrors `prev`). |
 | `nextYear` | Navigate to the next year (mirrors `next`). |
 | `selectRange` | Select a date/time range: `selectRange(start, end?)` (the `Calendar` API's `select`). Named `selectRange` because `select` is an emitted event. |
@@ -261,7 +285,7 @@ The wrapper surfaces **eleven** of FullCalendar 7's `*Content` render hooks as p
 | `dayHeader` | `dayHeaderContent` | `DayHeaderInfo` | Column-header content (`arg.text`, `arg.date`, …) | ✓ |
 | `slotHeader` | `slotHeaderContent` | `SlotHeaderInfo` | Time-grid axis slot labels (`arg.text`, `arg.date`, …) | ✓ |
 | `inlineWeekNumber` | `inlineWeekNumberContent` | `InlineWeekNumberInfo` | Week numbers inside day-grid rows (`arg.num`, `arg.text`) | ✓ |
-| `weekNumberHeader` | `weekNumberHeaderContent` | `WeekNumberHeaderInfo` | The time-grid week-number header (`arg.num`, `arg.text`) | ✓ |
+| `weekNumberHeader` | `weekNumberHeaderContent` | `WeekNumberHeaderInfo` | The time-grid week-number header (`arg.text`, and `arg.num`, which is optional: `num?: number`) | ✓ |
 | `nowIndicatorHeader` | `nowIndicatorHeaderContent` | `NowIndicatorHeaderInfo` | The current-time marker on the time axis (`arg.date`) | ✓ |
 | `nowIndicatorLine` | `nowIndicatorLineContent` | `NowIndicatorLineInfo` | The current-time line across the day columns (`arg.date`) | ✓ |
 | `moreLink` | `moreLinkContent` | `MoreLinkInfo` | The "+N more" link (`arg.num`, `arg.text`, …) | ✓ |
@@ -545,11 +569,11 @@ The `noEventsContent` slot renders only in list views, and the baked-in daygrid/
 
 ### `updateSize` does nothing
 
-`updateSize()` is deprecated. FullCalendar 7 dropped it from the `Calendar` API because the calendar observes its own container and resizes itself. The handle keeps the verb as a no-op so existing code still compiles, and it will be removed in a later release. The generated handle types do not carry the deprecation, so nothing flags a remaining call.
+`updateSize()` is deprecated. FullCalendar 7 dropped it from the `Calendar` API because the calendar observes its own container and resizes itself. The handle keeps the verb as a no-op so existing code still compiles, and it will be removed in a later release. The Angular and Lit handle types carry `@deprecated`, so editors flag a remaining call there; the React, Vue, Solid and Svelte handle types don't flag it.
 
 ### Theme changes need a remount
 
-A theme plugin passed through `:options.plugins` is read when the calendar is created. Changing it later is ignored, so switch themes by changing the calendar's `:key`. See [Themes and dark mode](#themes-and-dark-mode).
+A theme plugin passed through `:options.plugins` is read when the calendar is created. Changing it later is ignored, so switch themes by remounting the calendar (per framework: see [Themes and dark mode](#themes-and-dark-mode)). See [Themes and dark mode](#themes-and-dark-mode).
 
 ### Background events skip the `event` slot
 
