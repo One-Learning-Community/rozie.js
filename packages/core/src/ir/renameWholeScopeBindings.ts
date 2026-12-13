@@ -372,7 +372,7 @@ function renameBodyIn(
   holder: Record<string, unknown>,
   key: string,
   renames: Renames,
-  params: t.Function['params'] = [],
+  params: Array<t.Identifier | t.Pattern | t.RestElement> = [],
 ): void {
   const body = holder[key];
   if (!body || typeof body !== 'object') return;
