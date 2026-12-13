@@ -20,10 +20,12 @@
   FullCalendar 7 no longer injects its CSS. The wrapper imports it for
   the consumer as three bare side-effect imports — `fullcalendar/
   skeleton.css` plus the classic theme's `theme.css` and `palette.css` —
-  which every leaf leaves external, so the consumer's bundler (Vite,
-  webpack, Angular CLI) resolves and ships them. The classic theme
-  plugin is registered by default, so the calendar is styled with no
-  setup. A v7 theme's CSS is inert unless its plugin is registered
+  which every leaf leaves external, so the consumer's bundler resolves
+  them and the CSS always matches the installed `fullcalendar`. Vite
+  (including analogjs) and webpack ship them with no setup. The Angular
+  CLI application builder does not link CSS imported from TypeScript, so
+  an Angular CLI app adds the three sheets to angular.json `styles`. The
+  classic theme plugin is registered by default. A v7 theme's CSS is inert unless its plugin is registered
   (it stamps hashed `fc-<theme>-*` classes).
 
   Swapping the theme: pass another theme plugin through `:options.plugins`
