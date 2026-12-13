@@ -373,6 +373,18 @@ export interface EmitAngularOptions {
    * — i.e. ON — without coordination.
    */
   cva?: boolean | undefined;
+  /**
+   * What to do with bare `import '<spec>.css'` side-effect imports in the
+   * component's `<script>`. `'keep'` (the default) emits them as written.
+   * `'omit'` drops them: Angular's webpack builders
+   * (`@angular-devkit/build-angular:browser`, Karma) cannot compile a `.css`
+   * imported from a library's TypeScript, so a published Angular library opts in
+   * and its apps add the sheets to their global styles (`angular.json` `styles`).
+   * Imports with bindings or a query (`?url`, `?inline`) and non-`.css`
+   * specifiers are never touched. Default-in-the-emitter keeps dist-parity
+   * byte-equal when the option is absent.
+   */
+  cssSideEffectImports?: 'keep' | 'omit' | undefined;
 }
 
 export interface EmitAngularResult {
@@ -572,6 +584,7 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
     portalScopeHash?: string;
     cvaModelProp?: PropDecl | null;
     keynavPlans?: ReturnType<typeof resolveKeynavPlans>;
+    omitCssSideEffectImports?: boolean;
   } = {
     portalScopeHash,
     // Phase 23 — thread the single CVA gate so emitScript appends the four CVA
@@ -580,6 +593,7 @@ export function emitAngular(ir: IRComponent, opts: EmitAngularOptions = {}): Emi
     keynavPlans,
   };
   if (opts.filename !== undefined) scriptOpts.filename = opts.filename;
+  if (opts.cssSideEffectImports === 'omit') scriptOpts.omitCssSideEffectImports = true;
   const scriptResult = emitScript(ir, scriptOpts);
 
   // 2. Template-side emission.

@@ -147,8 +147,16 @@ export interface CompileOptions {
    * `angular.cva` (default ON): when `false`, suppresses the auto
    * `ControlValueAccessor` emit (static shape + dynamic write-site hookup +
    * disabled merge) on single-model Angular components.
+   *
+   * `angular.cssSideEffectImports` (default `'keep'`): `'omit'` drops bare
+   * `import '<spec>.css'` side-effect imports from the Angular output. For
+   * published Angular libraries: Angular's webpack builders
+   * (`@angular-devkit/build-angular:browser`, Karma) cannot compile a `.css`
+   * imported from a library's TypeScript, so the library omits the imports and
+   * documents that apps add the sheets to their global styles. Imports with
+   * bindings or a query (`?url`, `?inline`) are never touched.
    */
-  angular?: { cva?: boolean };
+  angular?: { cva?: boolean; cssSideEffectImports?: 'keep' | 'omit' };
 }
 
 /**
@@ -445,6 +453,9 @@ export function compile(source: string, opts: CompileOptions): CompileResult {
       const r = emitAngular(ir, {
         ...emitOpts,
         ...(opts.angular?.cva !== undefined ? { cva: opts.angular.cva } : {}),
+        ...(opts.angular?.cssSideEffectImports !== undefined
+          ? { cssSideEffectImports: opts.angular.cssSideEffectImports }
+          : {}),
       });
       return guardEmpty({
         code: r.code,

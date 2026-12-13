@@ -221,6 +221,54 @@ function genImportsBlock(nodes: t.Statement[]): string {
   return generate(t.program(nodes), GEN_OPTS).code;
 }
 
+/** True for `import '<spec>.css'`: no bindings, not type-only, specifier ends in `.css` (so `?url` / `?inline` don't match). */
+function isBareCssSideEffectImport(n: t.ImportDeclaration): boolean {
+  return n.specifiers.length === 0 && n.importKind !== 'type' && n.source.value.endsWith('.css');
+}
+
+/**
+ * Remove bare `.css` side-effect imports (mutates `nodes` in place) for the
+ * `cssSideEffectImports: 'omit'` compile option. A comment that sat on a dropped
+ * import moves to the nearest kept import (trailing on the one before it, else
+ * leading on the one after) so the author's note survives; comments the
+ * neighbour already holds (Babel attaches an in-between comment to BOTH sides as
+ * the same object) are not added twice. With no kept import left the comment
+ * goes with the import.
+ */
+function dropCssSideEffectImports(nodes: t.ImportDeclaration[]): void {
+  const dropped = (n: t.ImportDeclaration): boolean => isBareCssSideEffectImport(n);
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]!;
+    if (!dropped(node)) continue;
+    const comments = [...(node.leadingComments ?? []), ...(node.trailingComments ?? [])];
+    if (comments.length === 0) continue;
+    let prev: t.ImportDeclaration | undefined;
+    for (let j = i - 1; j >= 0; j--) {
+      if (!dropped(nodes[j]!)) {
+        prev = nodes[j];
+        break;
+      }
+    }
+    let next: t.ImportDeclaration | undefined;
+    for (let j = i + 1; j < nodes.length; j++) {
+      if (!dropped(nodes[j]!)) {
+        next = nodes[j];
+        break;
+      }
+    }
+    const target = prev ?? next;
+    if (!target) continue;
+    const held = [...(target.leadingComments ?? []), ...(target.trailingComments ?? [])];
+    const fresh = comments.filter((c) => !held.includes(c));
+    if (fresh.length === 0) continue;
+    if (prev) target.trailingComments = [...(target.trailingComments ?? []), ...fresh];
+    else target.leadingComments = [...fresh, ...(target.leadingComments ?? [])];
+  }
+  const kept = nodes.filter((n) => !dropped(n));
+  nodes.length = 0;
+  nodes.push(...kept);
+}
+
 /**
  * Emit `() => body` for an Expression or BlockStatement body.
  *
@@ -992,6 +1040,12 @@ export interface EmitScriptResult {
  */
 export interface EmitScriptOptions {
   /**
+   * When true, bare `import '<spec>.css'` side-effect imports are dropped from
+   * the module-top import block (the `angular.cssSideEffectImports: 'omit'`
+   * compile option). Omitted / false → byte-identical emit.
+   */
+  omitCssSideEffectImports?: boolean;
+  /**
    * .rozie filename surfaced as `sourceFileName` on @babel/generator's
    * per-call output map (D-103). Defaults to '<rozie>' when omitted.
    */
@@ -1119,6 +1173,7 @@ export function emitScript(ir: IRComponent, opts: EmitScriptOptions = {}): EmitS
     valueImportNames,
   } = partitionUserImports(cloned);
   cloned.program.body = bodyStmts;
+  if (opts.omitCssSideEffectImports) dropCssSideEffectImports(userImportNodes);
   const userImports = userImportNodes.length > 0 ? genImportsBlock(userImportNodes) + '\n' : '';
 
   // 1b-bis. Phase 18 (Req 2) — normalize the producer-side two-way-write sigil
