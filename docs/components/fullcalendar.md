@@ -225,17 +225,21 @@ el.addEventListener('event-click', (e) => {
 
 | Event | Description |
 | --- | --- |
-| `eventClick` | An event was clicked, or activated with Enter/Space. Payload: `{ event: { id, title, start, end, allDay }, jsEvent, el }` — `jsEvent` is a `MouseEvent`, or a `KeyboardEvent` for keyboard activation. `el` is the clicked event's DOM element (use it as the anchor for a popover or tooltip). |
+| `eventClick` | An event was clicked, or activated with Enter/Space. Payload: `{ event: { id, title, start, end, allDay, url, extendedProps }, jsEvent, el }` — `jsEvent` is a `MouseEvent`, or a `KeyboardEvent` for keyboard activation. `el` is the clicked event's DOM element (use it as the anchor for a popover or tooltip). |
 | `dateClick` | A date/cell was clicked. Payload: `{ date, dateStr, allDay, dayEl, jsEvent }` — `dayEl` is the clicked day cell (an anchor for a popover). |
-| `eventDrop` | An event was dragged to a new date. Payload: `{ event: { id, title, start, end, allDay }, oldEvent, delta, revert }` — call `revert()` to reject the move. `oldEvent` has the same shape, so a drop onto or off the all-day row shows as `event.allDay !== oldEvent.allDay`. |
+| `eventDrop` | An event was dragged to a new date. Payload: `{ event: { id, title, start, end, allDay, url, extendedProps }, oldEvent, delta, revert }` — call `revert()` to reject the move. `oldEvent` has the same shape, so a drop onto or off the all-day row shows as `event.allDay !== oldEvent.allDay`. |
 | `select` | A date/time range was selected. Payload: `{ start, end, startStr, endStr, allDay }`. |
-| `eventResize` | An event was resized. Payload: `{ event: { id, title, start, end, allDay }, oldEvent, startDelta, endDelta, revert }` — call `revert()` to reject the resize. `oldEvent` has the same shape. |
+| `eventResize` | An event was resized. Payload: `{ event: { id, title, start, end, allDay, url, extendedProps }, oldEvent, startDelta, endDelta, revert }` — call `revert()` to reject the resize. `oldEvent` has the same shape. |
 | `datesSet` | The visible date range changed (navigation or view switch). Payload: `{ start, end, view }`. |
-| `eventMouseEnter` | The pointer entered a calendar event. Payload: `{ event: { id, title, start, end, allDay }, jsEvent, el }` (mirrors `eventClick`). |
-| `eventMouseLeave` | The pointer left a calendar event. Payload: `{ event: { id, title, start, end, allDay }, jsEvent, el }` (mirrors `eventMouseEnter`). |
+| `eventMouseEnter` | The pointer entered a calendar event. Payload: `{ event: { id, title, start, end, allDay, url, extendedProps }, jsEvent, el }` (mirrors `eventClick`). |
+| `eventMouseLeave` | The pointer left a calendar event. Payload: `{ event: { id, title, start, end, allDay, url, extendedProps }, jsEvent, el }` (mirrors `eventMouseEnter`). |
 | `unselect` | A previously selected date/time range was cleared. Payload: `{ jsEvent }` — the pointer/touch `UIEvent` that cleared it, or `null` when the selection was cleared programmatically (e.g. `clearSelection()`). |
 | `loading` | The calendar began or finished loading events (e.g. from an event source). Payload: `{ isLoading }` boolean. It fires only while FullCalendar fetches an event source itself; with only the `events` array bound it never fires — see [`loading` fires only for fetched sources](#loading-fires-only-for-fetched-sources). |
-| `eventsSet` | The set of rendered events changed. Payload: `{ events: [{ id, title, start, end, allDay }, …] }` — the normalized current event set, for persistence/sync consumers. |
+| `eventsSet` | The set of rendered events changed. Payload: `{ events: [{ id, title, start, end, allDay, url, extendedProps }, …] }` — the normalized current event set, for persistence/sync consumers. |
+
+**Event refs.** The `event` and `oldEvent` fields, and each entry of `events`, are plain refs `{ id, title, start, end, allDay, url, extendedProps }`. `url` is an empty string when the event has none; FullCalendar renders an event that has a `url` as a link the browser follows on click, unless the `eventClick` handler calls `jsEvent.preventDefault()`. `extendedProps` is FullCalendar's own object for the event, not a copy, so treat it as read-only. For anything else on the live event (`setProp`, `setExtendedProp`, `remove`, ...), look it up through the [Imperative handle](#imperative-handle) with `getApi()?.getEventById(event.id)`.
+
+**Vue: wrapping the calendar in your own component.** If the wrapper re-emits the calendar's events under the same names, declare them with `defineEmits` (or the `emits` option). Otherwise Vue treats the parent's listener (for example `@event-click`) as a fallthrough attribute and also hands it to the calendar, the wrapper's root, so it runs twice: once with the wrapper's payload and a second time with the calendar's own payload, the bare event ref. This is standard Vue attribute fallthrough, not a Rozie bug.
 
 ### Imperative handle
 
