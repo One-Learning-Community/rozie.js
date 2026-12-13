@@ -1,8 +1,8 @@
 // Renders the FullCalendar Angular leaf the way an Angular CLI app consumes it.
-// The leaf keeps FullCalendar's CSS as bare imports (so it always matches the
-// installed `fullcalendar`); the Angular CLI application builder does not link
-// CSS imported from TypeScript, so the app adds the three sheets to angular.json
-// `styles` (the documented setup). ../build-and-check.mjs asserts the result.
+// The Angular leaf carries no CSS imports, so the app adds the three
+// FullCalendar sheets to angular.json `styles` (the documented setup).
+// ../build-and-check.mjs builds it with the application and the webpack
+// `browser` builders and asserts the result.
 import { Component, provideExperimentalZonelessChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { FullCalendar } from '@rozie-ui/fullcalendar-angular';

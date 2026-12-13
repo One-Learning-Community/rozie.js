@@ -34,6 +34,36 @@
             }
           },
           "defaultConfiguration": "production"
+        },
+        "build-webpack": {
+          "builder": "@angular-devkit/build-angular:browser",
+          "options": {
+            "outputPath": "dist-webpack",
+            "index": "src/index.html",
+            "main": "src/main.ts",
+            "tsConfig": "tsconfig.json",
+            "styles": [
+              "../node_modules/fullcalendar/skeleton.css",
+              "../node_modules/fullcalendar/themes/classic/theme.css",
+              "../node_modules/fullcalendar/themes/classic/palette.css"
+            ],
+            "aot": true
+          },
+          "configurations": {
+            "production": {
+              "optimization": true,
+              "outputHashing": "all",
+              "budgets": []
+            },
+            "unstyled": {
+              "optimization": true,
+              "outputHashing": "all",
+              "budgets": [],
+              "styles": [],
+              "outputPath": "dist-webpack-unstyled"
+            }
+          },
+          "defaultConfiguration": "production"
         }
       }
     }

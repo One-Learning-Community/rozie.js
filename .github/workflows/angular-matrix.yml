@@ -326,20 +326,19 @@ jobs:
 
   # Angular CLI regression guard for the FullCalendar leaf's documented setup.
   #
-  # Every other Angular build in this repo goes through analogjs/Vite, which
-  # delivers a `.css` imported from a component's TypeScript. The Angular CLI
-  # application builder (`@angular/build:application`) does not: it bundles such
-  # a sheet into a `main-*.css` it never links. The FullCalendar leaf keeps its
-  # CSS as bare imports (so it matches the consumer's installed fullcalendar,
-  # whose class names are content hashes), and Angular CLI apps add the three
-  # sheets to angular.json `styles`. This job builds
-  # `examples/consumers/angular-ts/cli` with the real builder twice: with that
-  # setup the page must deliver the skeleton + classic-theme rules and render
-  # themed; without it, it must not (documents why the step exists). `needs:
-  # build` is ordering only — `!cancelled()` keeps it running (and building for
-  # real) when the producer is red.
+  # The FullCalendar Angular leaf carries no CSS imports (compiled with
+  # `angular.cssSideEffectImports: 'omit'`): Angular's webpack builders
+  # (`@angular-devkit/build-angular:browser`, Karma's default) can't compile a
+  # `.css` imported from a library, and the application builder
+  # (`@angular/build:application`) bundles one into a `main-*.css` it never
+  # links. Every Angular app adds the three sheets to angular.json `styles`.
+  # This job builds `examples/consumers/angular-ts/cli` with both real builders:
+  # with that setup the page must compile, deliver the skeleton + classic-theme
+  # rules and render themed; without it, it must not be themed (documents why
+  # the step exists). `needs: build` is ordering only — `!cancelled()` keeps it
+  # running (and building for real) when the producer is red.
   angular-cli-leaf-css:
-    name: Angular CLI + documented styles setup themes FullCalendar (@angular/build:application)
+    name: Angular CLI + documented styles setup themes FullCalendar (application + webpack browser builders)
     runs-on: ubuntu-24.04
     needs: build
     if: ${{ !cancelled() }}

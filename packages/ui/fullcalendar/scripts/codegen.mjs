@@ -261,7 +261,14 @@ function main() {
     const r = compile(source, {
       target,
       filename: FILENAME,
-      ...(target === 'angular' ? { angular: { cva: false } } : {}),
+      // The Angular leaf also omits the three bare `.css` side-effect imports
+      // (`angular.cssSideEffectImports: 'omit'`): Angular's webpack builders
+      // (`@angular-devkit/build-angular:browser`, Karma) can't compile a `.css`
+      // imported from a library, so every Angular app adds the sheets to its
+      // global styles instead (README "Styles"). The other five leaves keep them.
+      ...(target === 'angular'
+        ? { angular: { cva: false, cssSideEffectImports: 'omit' } }
+        : {}),
     });
     const errs = r.diagnostics.filter((d) => d.severity === 'error');
     if (errs.length) {

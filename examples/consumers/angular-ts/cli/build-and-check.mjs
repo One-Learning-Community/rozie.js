@@ -1,23 +1,27 @@
 // Angular CLI regression guard for the FullCalendar leaf's documented setup.
 //
-// The leaf keeps FullCalendar's CSS as bare `import 'fullcalendar/…css'` side
-// effects, so the CSS always matches the consumer's installed `fullcalendar`
-// (its `.fc-*` class names are content hashes that change between releases).
-// Vite/analogjs and webpack deliver those imports. The Angular CLI application
-// builder (`@angular/build:application`) does not: it bundles a `.css` imported
-// from TypeScript into a `main-*.css` it never links. So the documented Angular
-// CLI setup adds the three sheets to angular.json `styles`.
+// The Angular leaf carries NO CSS imports (it is compiled with
+// `angular.cssSideEffectImports: 'omit'`): Angular's webpack builders
+// (`@angular-devkit/build-angular:browser`, the Karma default in Angular 19) can't
+// compile a bare `.css` imported from a library ("no loaders are configured"), and
+// the application builder (`@angular/build:application`) bundles one into a
+// `main-*.css` it never links. So every Angular app adds the three FullCalendar
+// sheets to its global styles: angular.json `styles` for the Angular CLI.
 //
 // This builds ./src (renders @rozie-ui/fullcalendar-angular) through the real
-// builder, the same Architect path `ng build` takes, twice:
+// builders, the same Architect path `ng build` takes, four times:
 //
-//   1. `production` (with the `styles` entries): the page must DELIVER the
-//      skeleton, classic-theme and palette rules (in a stylesheet index.html links,
-//      or in the JS; a rule only in an unlinked `.css` file does not count), and
-//      the rendered calendar must be themed (toolbar button = the palette colour).
-//   2. `unstyled` (`styles: []`): the same checks must FAIL, which is why the
-//      setup step exists. If this ever starts passing, the builder links TS-imported
-//      CSS and the documented step can go.
+//   1. `build` / `production` (application builder, with the `styles` entries):
+//      the page must DELIVER the skeleton, classic-theme and palette rules (in a
+//      stylesheet index.html links, or in the JS; a rule only in an unlinked
+//      `.css` file does not count), and the rendered calendar must be themed
+//      (toolbar button = the palette colour).
+//   2. `build` / `unstyled` (`styles: []`): the same checks must FAIL, which is
+//      why the setup step exists.
+//   3. `build-webpack` / `production` (the webpack `browser` builder, same
+//      `styles`): must compile (a CSS import in the leaf breaks it) and render
+//      themed.
+//   4. `build-webpack` / `unstyled`: compiles, but unthemed.
 //
 // Selectors and the colour are read from the installed fullcalendar sheets, so a
 // FullCalendar update that rehashes its classes doesn't break the guard.
@@ -67,17 +71,19 @@ logger.subscribe((e) => {
   if (e.level === 'error' || e.level === 'fatal') console.error(e.message);
 });
 
-async function build(configuration, outDir) {
+async function build(target, configuration, outDir) {
   rmSync(join(root, outDir), { recursive: true, force: true });
   const run = await architect.scheduleTarget(
-    { project: 'app', target: 'build', configuration },
+    { project: 'app', target, configuration },
     {},
     { logger },
   );
   const out = await run.lastOutput;
   await run.stop();
-  if (!out.success) throw new Error(`the Angular CLI build (${configuration}) failed`);
-  return join(root, outDir, 'browser');
+  if (!out.success) throw new Error(`the Angular CLI build (${target}:${configuration}) failed`);
+  // The application builder writes to `<outputPath>/browser`, the webpack
+  // `browser` builder straight to `<outputPath>`.
+  return target === 'build' ? join(root, outDir, 'browser') : join(root, outDir);
 }
 
 function delivered(browserDir) {
@@ -121,7 +127,7 @@ const report = (ok, msg) => {
 };
 
 // 1. Documented setup: delivered and themed.
-const styled = await build('production', 'dist');
+const styled = await build('build', 'production', 'dist');
 for (const { name, label, hit } of delivered(styled)) {
   report(hit, `[with angular.json styles] ${name}: \`${label}\` ${hit ? 'delivered' : 'NOT delivered'}`);
 }
@@ -129,14 +135,34 @@ const styledColor = await renderedButtonColor(styled);
 report(styledColor === themedButton, `[with angular.json styles] toolbar button ${styledColor} (themed = ${themedButton})`);
 
 // 2. Without the step: not delivered and not themed (why the step exists).
-const unstyled = await build('unstyled', 'dist-unstyled');
+const unstyled = await build('build', 'unstyled', 'dist-unstyled');
 const missing = delivered(unstyled).filter((c) => !c.hit);
 report(
   missing.length === checks.length,
-  `[without styles] the leaf's CSS imports are not delivered by the builder (${missing.length}/${checks.length} missing)`,
+  `[without styles] the leaf's CSS is not delivered by the builder (${missing.length}/${checks.length} missing)`,
 );
 const unstyledColor = await renderedButtonColor(unstyled);
 report(unstyledColor !== themedButton, `[without styles] toolbar button ${unstyledColor} (unthemed)`);
 
+// 3. The webpack `browser` builder (Karma's default in Angular 19): the leaf must
+// compile there at all (a bare `.css` import in it fails with "no loaders are
+// configured"), and the documented `styles` must theme it.
+const webpackStyled = await build('build-webpack', 'production', 'dist-webpack');
+for (const { name, label, hit } of delivered(webpackStyled)) {
+  report(hit, `[webpack browser + styles] ${name}: \`${label}\` ${hit ? 'delivered' : 'NOT delivered'}`);
+}
+const webpackColor = await renderedButtonColor(webpackStyled);
+report(webpackColor === themedButton, `[webpack browser + styles] toolbar button ${webpackColor} (themed = ${themedButton})`);
+
+// 4. ...and without the step it compiles but is unthemed.
+const webpackUnstyled = await build('build-webpack', 'unstyled', 'dist-webpack-unstyled');
+const webpackMissing = delivered(webpackUnstyled).filter((c) => !c.hit);
+report(
+  webpackMissing.length === checks.length,
+  `[webpack browser, without styles] FullCalendar CSS not delivered (${webpackMissing.length}/${checks.length} missing)`,
+);
+const webpackUnstyledColor = await renderedButtonColor(webpackUnstyled);
+report(webpackUnstyledColor !== themedButton, `[webpack browser, without styles] toolbar button ${webpackUnstyledColor} (unthemed)`);
+
 if (failed) process.exit(1);
-console.log('Angular CLI: the documented angular.json `styles` setup delivers the FullCalendar CSS.');
+console.log('Angular CLI: the documented angular.json `styles` setup delivers the FullCalendar CSS (application and webpack browser builders).');

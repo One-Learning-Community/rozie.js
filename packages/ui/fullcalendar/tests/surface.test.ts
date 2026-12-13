@@ -184,15 +184,42 @@ describe('FullCalendar.rozie runs on FullCalendar 7 (single `fullcalendar` packa
     expect(code).not.toContain('@fullcalendar/');
   });
 
-  it.each(TARGETS)('compile(%s) keeps the three v7 CSS side-effect imports', (target) => {
-    const code = compileFor(target);
-    for (const css of [
-      'fullcalendar/skeleton.css',
-      'fullcalendar/themes/classic/theme.css',
-      'fullcalendar/themes/classic/palette.css',
-    ]) {
-      expect(code).toMatch(new RegExp(`^import ['"]${css.replace(/[./]/g, '\\$&')}['"];?$`, 'm'));
-    }
+  // The generated leaves (what codegen.mjs writes and the packages ship): five keep
+  // the three bare CSS imports (drop-in), the Angular leaf carries none, because
+  // Angular's webpack builders can't compile a `.css` imported from a library.
+  // Angular apps add the sheets to their global styles (owner decision, stage 2).
+  const LEAF_FILE = {
+    react: 'react/src/FullCalendar.tsx',
+    vue: 'vue/src/FullCalendar.vue',
+    svelte: 'svelte/src/FullCalendar.svelte',
+    angular: 'angular/src/FullCalendar.ts',
+    solid: 'solid/src/FullCalendar.tsx',
+    lit: 'lit/src/FullCalendar.ts',
+  } as const;
+  const CSS = [
+    'fullcalendar/skeleton.css',
+    'fullcalendar/themes/classic/theme.css',
+    'fullcalendar/themes/classic/palette.css',
+  ];
+  const leaf = (target: (typeof TARGETS)[number]) =>
+    readFileSync(resolve(HERE, '..', 'packages', LEAF_FILE[target]), 'utf8');
+
+  it.each(TARGETS.filter((t) => t !== 'angular'))(
+    'the %s leaf keeps the three v7 CSS side-effect imports',
+    (target) => {
+      const code = leaf(target);
+      for (const css of CSS) {
+        expect(code).toMatch(new RegExp(`^import ['"]${css.replace(/[./]/g, '\\$&')}['"];?$`, 'm'));
+      }
+    },
+  );
+
+  it('the angular leaf carries no CSS imports at all', () => {
+    const code = leaf('angular');
+    expect(code).not.toMatch(/^import\s[^\n]*\.css['"]/m);
+    for (const css of CSS) expect(code).not.toContain(css);
+    // ...and the engine imports are still there.
+    expect(code).toMatch(/import classicTheme from ['"]fullcalendar\/themes\/classic['"]/);
   });
 
   it.each(TARGETS)('compile(%s) registers the classic theme plugin by default', (target) => {

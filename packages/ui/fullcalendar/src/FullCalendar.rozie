@@ -20,11 +20,14 @@
   FullCalendar 7 no longer injects its CSS. The wrapper imports it for
   the consumer as three bare side-effect imports — `fullcalendar/
   skeleton.css` plus the classic theme's `theme.css` and `palette.css` —
-  which every leaf leaves external, so the consumer's bundler resolves
-  them and the CSS always matches the installed `fullcalendar`. Vite
-  (including analogjs) and webpack ship them with no setup. The Angular
-  CLI application builder does not link CSS imported from TypeScript, so
-  an Angular CLI app adds the three sheets to angular.json `styles`. The
+  which the React, Vue, Svelte, Solid and Lit leaves leave external, so
+  the consumer's bundler resolves them and the CSS always matches the
+  installed `fullcalendar`. The Angular leaf is compiled with
+  `angular.cssSideEffectImports: 'omit'` and carries no CSS imports:
+  Angular's webpack builders can't compile a `.css` imported from a
+  library, and the CLI application builder doesn't link one. Every
+  Angular app adds the three sheets to its global styles instead
+  (angular.json `styles`, or a global stylesheet for analogjs/Vite). The
   classic theme plugin is registered by default. A v7 theme's CSS is inert unless its plugin is registered
   (it stamps hashed `fc-<theme>-*` classes).
 
@@ -239,8 +242,9 @@ import dayGridPlugin from 'fullcalendar/daygrid'
 import timeGridPlugin from 'fullcalendar/timegrid'
 import interactionPlugin from 'fullcalendar/interaction'
 import classicTheme from 'fullcalendar/themes/classic'
-// FullCalendar 7 injects no CSS. These stay external in every leaf so the
-// consumer's bundler resolves them (see the header comment).
+// FullCalendar 7 injects no CSS. These stay external so the consumer's
+// bundler resolves them; the Angular leaf omits them and Angular apps add the
+// sheets to their global styles (see the header comment).
 import 'fullcalendar/skeleton.css'
 import 'fullcalendar/themes/classic/theme.css'
 import 'fullcalendar/themes/classic/palette.css'
