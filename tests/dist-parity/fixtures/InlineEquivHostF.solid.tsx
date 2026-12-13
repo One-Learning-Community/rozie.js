@@ -11,10 +11,9 @@ export default function InlineEquivHostF(_props: InlineEquivHostFProps): JSX.Ele
   const _merged = mergeProps({ base: 1 }, _props);
   const [local, attrs] = splitProps(_merged, ['base']);
 
+  const tickF = local.base * 2;
   const usedFirstF = createMemo(() => clamp(tickF + local.base));
   const usedSecondF = createMemo(() => clamp(usedFirstF() + 1));
-
-  const tickF = local.base * 2;
 
   return (
     <>
