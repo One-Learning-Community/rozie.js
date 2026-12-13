@@ -28,9 +28,12 @@ import type { Diagnostic, IRComponent } from '@rozie/core';
 import { isInTypePosition } from '@rozie/core';
 import { portalKey } from '../../../../core/src/ir/types.js';
 import {
+  applyProgramScopeRenames,
   deconflictGeneratedSymbols,
   deconflictReservedClassFields,
+  generatedSetterNames,
   type GeneratedSymbolGroup,
+  setterCollisionRenames,
 } from '../../../../core/src/rewrite/deconflict.js';
 import {
   SOLID_EMITTER_LOCALS,
@@ -898,9 +901,9 @@ export function rewriteRozieIdentifiers(
   // renamed at the GENERATED-state level by the shared deconflictStateExposeCollision
   // IR pass (uniform across all 6 targets). PUBLIC-CONTRACT guard: $expose verbs +
   // prop names are never renamed.
-  const solidSetters = new Set<string>();
-  for (const s of ir.state) solidSetters.add('set' + capitalize(s.name));
-  for (const p of ir.props) if (p.isModel) solidSetters.add('set' + capitalize(p.name));
+  // Shared spelling (core `generatedSetterNames`). Top-level collisions are renamed up front
+  // (below); the `binding` group then only catches a nested param / local named like a setter.
+  const solidSetters = generatedSetterNames(ir);
   const solidProps = new Set<string>([...modelProps, ...nonModelProps]);
   // Protected = $expose verbs ONLY (prop names are the collision target, not the
   // renameable side — see the React/Svelte rationale).
@@ -910,6 +913,11 @@ export function rewriteRozieIdentifiers(
     { names: solidProps, trigger: { kind: 'accessor', accessor: '$props' } },
     { names: solidSetters, trigger: { kind: 'binding' } },
   ];
+  // Quick 261213-97y — top-level bindings named like a generated setter take ONE map
+  // (`setterCollisionRenames`): `$local` for declarations, `$import` for value imports (the
+  // import specifier is still in this clone; `emitScript` partitions imports out afterwards).
+  // `emitSolid` applied the same map to the IR the template / listeners / lifecycle bodies read.
+  applyProgramScopeRenames(cloned, setterCollisionRenames(cloned, ir));
   deconflictGeneratedSymbols(cloned, solidGroups, solidProtected);
 
   // Phase 61 Plan 06 (SC-2, collision-solid §"NEW risks" 1/2) — a USER TOP-LEVEL

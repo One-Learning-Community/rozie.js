@@ -25,10 +25,14 @@ import { buildPartialLineOffsets } from '../../../core/src/codegen/composeMaps.j
 import { resolveComponentRefs } from '../../../core/src/codegen/resolveComponentRefs.js';
 import { rewriteRozieImport } from '../../../core/src/codegen/rewriteRozieImport.js';
 import { synthesizeHandleType } from '../../../core/src/codegen/synthesizeHandleType.js';
-import { renameTemplateReferences } from '../../../core/src/ir/renameWholeScopeBindings.js';
+import {
+  renameScriptBindingReferences,
+  renameTemplateReferences,
+} from '../../../core/src/ir/renameWholeScopeBindings.js';
 import {
   deconflictSolidGeneratedNames,
   reservedTopLevelBindingRenames,
+  setterCollisionRenames,
 } from '../../../core/src/rewrite/deconflict.js';
 import {
   SOLID_EMITTER_LOCALS,
@@ -117,6 +121,16 @@ export function emitSolid(ir: IRComponent, opts: EmitSolidOptions = {}): EmitSol
   // inside `rewriteScript`. Only-on-collision: the non-colliding corpus (the
   // entire existing example set) stays byte-identical.
   deconflictSolidRefSuffix(ir, collectSolidTopLevelBindingNames(ir.setupBody.scriptProgram));
+
+  // Quick 261213-97y — a top-level `<script>` binding named like a generated setter
+  // (`function setOpen` beside `<data>` `open`) is renamed `setOpen$local` (a value import is
+  // aliased `setOpen$import`) in the script clone (`rewriteScript` applies this SAME map). The
+  // template, `<listeners>` block and the `$computed` / lifecycle / `$watch` bodies are emitted
+  // from the IR, not from that clone, so they take the map here, before any name is read;
+  // otherwise `@click="setOpen(true)"` or `$onMount(() => setOpen(true))` would call the
+  // generated `createSignal` setter. Setter first, reserved second (below), the same order the
+  // script side uses, so a name in both sets is renamed once.
+  renameScriptBindingReferences(ir, setterCollisionRenames(ir.setupBody.scriptProgram, ir));
 
   // Round 4e (E1) — `rewriteScript` renames a top-level `<script>` binding named like an emitter
   // local / bare solid-js or runtime import / `<ref>Ref` local to `X$local` (deconflictReserved-
