@@ -195,6 +195,40 @@ describe('Solid: template / listeners / IR bodies follow the setter-collision re
   });
 });
 
+/** emitted TSX -> JS (types stripped, JSX compiled by Solid) evaluated against the real runtime. */
+function loadComponent(tsx: string, name: string): unknown {
+  const stripped = ts.transpileModule(tsx, {
+    fileName: `${name}.tsx`,
+    compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: false },
+  }).outputText;
+  let body = transformSync(stripped, {
+    filename: `${name}.jsx`,
+    babelrc: false,
+    configFile: false,
+    presets: [[solidPreset, {}]],
+  })!.code!;
+  const imports: Record<string, unknown> = {
+    'solid-js': solid,
+    'solid-js/web': solidWeb,
+    '@rozie/runtime-solid': runtimeSolid,
+  };
+  body = body.replace(
+    /^[\t ]*import\s+\{([^}]+)\}\s+from\s+['"]([^'"]+)['"];?[\t ]*$/gm,
+    (_m, names: string, spec: string) =>
+      `const { ${names.split(',').map((e) => e.trim().replace(/\s+as\s+/, ': ')).filter(Boolean).join(', ')} } = __imports[${JSON.stringify(spec)}];`,
+  );
+  body = body.replace(/^[\t ]*import\s+['"][^'"]+['"];?[\t ]*$/gm, '');
+  body = body.replace(/^[\t ]*export\s+default\s+/gm, '__exports.default = ');
+  const factory = new Function(`"use strict"; return (function (__imports, __exports) { ${body}\n return __exports; });`)();
+  return factory(imports, {}).default;
+}
+
+const disposers: Array<() => void> = [];
+afterEach(() => {
+  for (const d of disposers.splice(0)) d();
+  document.body.innerHTML = '';
+});
+
 describe('S10 Solid render: the template and a listener reach the author function', () => {
   const SRC = `<rozie name="Counter">
 <data>{ count: 0 }</data>
@@ -212,42 +246,8 @@ const setCount = (n) => { $data.count = n * 10 }
 </template>
 </rozie>`;
 
-  /** emitted TSX -> JS (types stripped, JSX compiled by Solid) evaluated against the real runtime. */
-  function load(tsx: string): unknown {
-    const stripped = ts.transpileModule(tsx, {
-      fileName: 'Counter.tsx',
-      compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: false },
-    }).outputText;
-    let body = transformSync(stripped, {
-      filename: 'Counter.jsx',
-      babelrc: false,
-      configFile: false,
-      presets: [[solidPreset, {}]],
-    })!.code!;
-    const imports: Record<string, unknown> = {
-      'solid-js': solid,
-      'solid-js/web': solidWeb,
-      '@rozie/runtime-solid': runtimeSolid,
-    };
-    body = body.replace(
-      /^[\t ]*import\s+\{([^}]+)\}\s+from\s+['"]([^'"]+)['"];?[\t ]*$/gm,
-      (_m, names: string, spec: string) =>
-        `const { ${names.split(',').map((e) => e.trim().replace(/\s+as\s+/, ': ')).filter(Boolean).join(', ')} } = __imports[${JSON.stringify(spec)}];`,
-    );
-    body = body.replace(/^[\t ]*import\s+['"][^'"]+['"];?[\t ]*$/gm, '');
-    body = body.replace(/^[\t ]*export\s+default\s+/gm, '__exports.default = ');
-    const factory = new Function(`"use strict"; return (function (__imports, __exports) { ${body}\n return __exports; });`)();
-    return factory(imports, {}).default;
-  }
-
-  const disposers: Array<() => void> = [];
-  afterEach(() => {
-    for (const d of disposers.splice(0)) d();
-    document.body.innerHTML = '';
-  });
-
   it('clicking runs the author function (20), Escape on document runs it too (50)', () => {
-    const Counter = load(emit(SRC, 'Counter'));
+    const Counter = loadComponent(emit(SRC, 'Counter'), 'Counter');
     const target = document.body.appendChild(document.createElement('div'));
     disposers.push(solidWeb.render(() => solid.createComponent(Counter as never, {} as never), target));
     const out = (): string | null => target.querySelector('.c')!.textContent;
@@ -256,5 +256,54 @@ const setCount = (n) => { $data.count = n * 10 }
     expect(out()).toBe('20');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(out()).toBe('50');
+  });
+});
+
+describe('X1 Solid: an $expose verb named like a generated setter', () => {
+  const SRC = `<rozie name="Expose">
+<data>{ open: false }</data>
+<script>
+function setOpen(v) { globalThis.__authorSetOpen?.(v); $data.open = v }
+function toggle() { $data.open = !$data.open }
+$expose({ setOpen, toggle })
+</script>
+<template>
+<div><button class="b" @click="setOpen(true)">o</button><output class="o">{{ $data.open ? 'yes' : 'no' }}</output></div>
+</template>
+</rozie>`;
+
+  it('renames the internal function, keeps the public handle key', () => {
+    const code = emit(SRC, 'Expose');
+    expect(code).toContain('function setOpen$local(v');
+    expect(code).toContain('const [open, setOpen] = createSignal(false)');
+    expect(code).toContain('local.ref?.({ setOpen: setOpen$local, toggle })');
+    expect(code).toMatch(/export interface ExposeHandle \{\s+setOpen: /);
+    expect(jsx(code)).toContain('setOpen$local(true)');
+  });
+
+  it('the handle runs the author function, and the generated state setter still works', () => {
+    const tsx = emit(SRC, 'Expose');
+    const Expose = loadComponent(tsx, 'Expose');
+    const calls: unknown[] = [];
+    (globalThis as Record<string, unknown>).__authorSetOpen = (v: unknown) => calls.push(v);
+    let handle: { setOpen: (v: boolean) => void; toggle: () => void } | undefined;
+    const target = document.body.appendChild(document.createElement('div'));
+    disposers.push(
+      solidWeb.render(
+        () => solid.createComponent(Expose as never, { ref: (h: typeof handle) => (handle = h) } as never),
+        target,
+      ),
+    );
+    const out = (): string | null => target.querySelector('.o')!.textContent;
+    expect(out()).toBe('no');
+    handle!.setOpen(true);
+    expect(calls).toEqual([true]);
+    expect(out()).toBe('yes');
+    handle!.toggle();
+    expect(out()).toBe('no');
+    target.querySelector('.b')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(calls).toEqual([true, true]);
+    expect(out()).toBe('yes');
+    delete (globalThis as Record<string, unknown>).__authorSetOpen;
   });
 });

@@ -240,3 +240,57 @@ const setCount = (n) => { $data.count = n * 10 }
     expect(out()).toBe('50');
   });
 });
+
+describe('X1 React: an $expose verb named like a generated setter', () => {
+  const SRC = `<rozie name="Expose">
+<data>{ open: false }</data>
+<script>
+function setOpen(v) { globalThis.__authorSetOpen?.(v); $data.open = v }
+function toggle() { $data.open = !$data.open }
+$expose({ setOpen, toggle })
+</script>
+<template>
+<div><button class="b" @click="setOpen(true)">o</button><output class="o">{{ $data.open ? 'yes' : 'no' }}</output></div>
+</template>
+</rozie>`;
+
+  it('renames the internal function, keeps the public handle key', () => {
+    const code = emit(SRC, 'Expose');
+    expect(code).toContain('function setOpen$local(v');
+    expect(code).toContain('const [open, setOpen] = useState(false)');
+    expect(code).toContain('useRef({ setOpen: setOpen$local, toggle })');
+    expect(code).toContain('_rozieExposeRef.current = { setOpen: setOpen$local, toggle };');
+    expect(code).toContain(
+      'setOpen: (...args: Parameters<typeof setOpen$local>): ReturnType<typeof setOpen$local> => flushSync(() => _rozieExposeRef.current.setOpen(...args))',
+    );
+    expect(code).toMatch(/export interface ExposeHandle \{\s+setOpen: /);
+    expect(jsx(code)).toContain('setOpen$local(true)');
+  });
+
+  it('the handle runs the author function, and the generated state setter still works', async () => {
+    const code = emit(SRC, 'Expose');
+    const dir = resolve(dirname(fileURLToPath(import.meta.url)), '.compiled');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(resolve(dir, '.gitignore'), '*\n');
+    const file = resolve(dir, 'SetterNamedExpose.tsx');
+    writeFileSync(file, code);
+    const Expose = (await import(/* @vite-ignore */ file)).default;
+    const calls: unknown[] = [];
+    (globalThis as Record<string, unknown>).__authorSetOpen = (v: unknown) => calls.push(v);
+    const ref = { current: null as null | { setOpen: (v: boolean) => void; toggle: () => void } };
+    const { container } = render(<Expose ref={ref} />);
+    const out = () => container.querySelector('.o')!.textContent;
+    expect(out()).toBe('no');
+    act(() => ref.current!.setOpen(true));
+    expect(calls).toEqual([true]);
+    expect(out()).toBe('yes');
+    act(() => ref.current!.toggle());
+    expect(out()).toBe('no');
+    act(() => {
+      container.querySelector('.b')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    expect(calls).toEqual([true, true]);
+    expect(out()).toBe('yes');
+    delete (globalThis as Record<string, unknown>).__authorSetOpen;
+  });
+});

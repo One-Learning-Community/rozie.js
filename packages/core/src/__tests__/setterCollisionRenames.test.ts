@@ -86,10 +86,20 @@ describe('C2 setterCollisionRenames', () => {
     });
   });
 
-  it('skips a protected ($expose verb) name', () => {
+  it('renames a setter-named $expose verb too (the emitter keeps the public handle key)', () => {
     const map = setterCollisionRenames(
       program,
       irLike({ state: ['open', 'log'], expose: ['setOpen'] }),
+    );
+    expect(map.get('setOpen')).toBe('setOpen$local');
+    expect(map.get('setLog')).toBe('setLog$local');
+  });
+
+  it('topLevelBindingCollisionRenames skips a protected name', () => {
+    const map = topLevelBindingCollisionRenames(
+      program,
+      new Set(['setOpen', 'setLog']),
+      new Set(['setOpen']),
     );
     expect(map.has('setOpen')).toBe(false);
     expect(map.get('setLog')).toBe('setLog$local');
