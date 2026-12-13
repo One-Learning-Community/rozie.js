@@ -220,6 +220,20 @@ The `ROZ162` warning fires when **all** of these hold: the variable is a top-lev
 
 Angular used to look like an exception: under zone.js any task running in the zone (a timer, a listener) triggered a change-detection pass, so a plain `let` written from one happened to re-render. Engine work started from `$onMount` and `$watch` now runs outside the zone ([details](/guide/for-angular-shops#zone-js-engine-work-runs-outside-the-zone)), so that accident is gone, and Angular behaves like the other five targets.
 
+## A binding can't take another binding's setter name (ROZ165)
+
+React and Solid give every `<data>` key and every `model: true` prop a setter named `set` plus the capitalized name: `log` gets `setLog`. A `<data>` key, model prop, `$computed` or `ref` with that exact name would be declared twice in their output, so it is a compile error on all six targets. Vue, Svelte, Angular and Lit could compile it, but a component that only works on four targets isn't portable.
+
+```rozie
+<data>{ log: '', setLog: '' }</data>   <!-- ROZ165: 'setLog' is also the setter generated for 'log' -->
+```
+
+Rename one of the two, for example `setLog` to `logSetter`.
+
+A ref collides the same way. React declares a ref under its own name, so `ref="setLog"` collides with `<data>` `log`. Solid stores a ref `x` as `xRef`, so `ref="setLog"` also collides with a `<data>` key `logRef`.
+
+Only an exact match counts. `settings` beside `tings` is fine, a lone `setLog` with no `log` is fine, `log` beside `setlog` is fine, and so is a non-model prop named `setLog`.
+
 ## `$watch(() => getter, cb)` — react to value transitions
 
 `$watch` is the primitive for "do something whenever this value changes." The getter is what the watcher subscribes to; the callback runs whenever a reactive read inside the getter flips:
