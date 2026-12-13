@@ -25,10 +25,7 @@ import { buildPartialLineOffsets } from '../../../core/src/codegen/composeMaps.j
 import { resolveComponentRefs } from '../../../core/src/codegen/resolveComponentRefs.js';
 import { rewriteRozieImport } from '../../../core/src/codegen/rewriteRozieImport.js';
 import { synthesizeHandleType } from '../../../core/src/codegen/synthesizeHandleType.js';
-import {
-  renameScriptBindingReferences,
-  renameTemplateReferences,
-} from '../../../core/src/ir/renameWholeScopeBindings.js';
+import { renameScriptBindingReferences } from '../../../core/src/ir/renameWholeScopeBindings.js';
 import {
   deconflictSolidGeneratedNames,
   reservedTopLevelBindingRenames,
@@ -134,11 +131,12 @@ export function emitSolid(ir: IRComponent, opts: EmitSolidOptions = {}): EmitSol
 
   // Round 4e (E1) — `rewriteScript` renames a top-level `<script>` binding named like an emitter
   // local / bare solid-js or runtime import / `<ref>Ref` local to `X$local` (deconflictReserved-
-  // ClassFields, on its script clone). The template and `<listeners>` are emitted from the IR, so
-  // their references to that binding take the same map here, or `{{ rozieAttr(2) }}` calls the
-  // runtime helper (or an unimported name) instead of the author's function. Same reserved /
+  // ClassFields, on its script clone). The template, `<listeners>` and the `$computed` / lifecycle /
+  // `$watch` bodies are emitted from the IR, so their references to that binding take the same
+  // map here, or `{{ rozieAttr(2) }}` calls the runtime helper (or an unimported name) instead of
+  // the author's function (quick 261213-97y: the bodies, not just the template). Same reserved /
   // protected sets as rewriteScript; runs after the ref-suffix pass so `<ref>Ref` names are final.
-  renameTemplateReferences(
+  renameScriptBindingReferences(
     ir,
     reservedTopLevelBindingRenames(
       ir.setupBody.scriptProgram,
