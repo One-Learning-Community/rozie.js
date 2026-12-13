@@ -78,9 +78,9 @@
 
 <script>
 // The list view ships inside the `fullcalendar` package the wrapper already
-// peers on, but the wrapper does NOT register it. The consumer imports it and passes it through the wrapper's now-merged
-// :options.plugins, which is the exact opt-in plugin-extension mechanism this
-// demo exercises.
+// peers on, but the wrapper does NOT register it. The consumer imports it and
+// passes it through the wrapper's merged :options.plugins, which is the exact
+// opt-in plugin-extension mechanism this demo exercises.
 //
 // `listPlugin` is referenced INLINE in the template's :options binding below —
 // the natural authoring form. This is now correct on all six targets: the
@@ -139,6 +139,9 @@ const showMonth = () => { $data.view = 'dayGridMonth' }
 // baked-in defaults via :options.plugins). The list view's empty state routes
 // through FullCalendar's noEventsContent hook → the noEventsContent portal-slot.
 const showEmptyList = () => { $data.events = []; $data.view = 'listWeek' }
+// Puts the seeded events back after the empty list, so the live-portal spec can
+// leave the list view and keep checking event fills.
+const restoreEvents = () => { $data.events = sampleEvents() }
 
 // Teardown control — flips the r-if gate so the spec can assert every slot
 // marker DISPOSES (the portal dispose path fires across all 6 targets).
@@ -182,6 +185,7 @@ const remount  = () => { $data.calendarMounted = true }
     <button type="button" data-testid="teardown" @click="teardown">Tear down</button>
     <button type="button" data-testid="remount"  @click="remount">Re-mount</button>
     <button type="button" data-testid="bump-events" @click="bumpEvents">Bump events</button>
+    <button type="button" data-testid="restore-events" @click="restoreEvents">Restore events</button>
   </div>
 
   <div class="calendar-wrap">

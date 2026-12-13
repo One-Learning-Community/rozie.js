@@ -467,6 +467,37 @@ for (const target of TARGETS) {
     await expectAllLiveMatchDom(page, 'next week');
     await expectSurfacedSlotsLive(page, WEEK_NO_EVENTS, 'next week');
 
+    // after the empty list (events cleared, listWeek): the noEventsContent fill
+    // is live, and every fill of the week view is gone.
+    await mount.getByTestId('view-empty-list').click();
+    await expect(mount.getByTestId('state-view')).toHaveText('listWeek', {
+      timeout: 10_000,
+    });
+    await expect(calendar.getByRole('status')).toContainText('nothing scheduled', {
+      timeout: 10_000,
+    });
+    await expectAllLiveMatchDom(page, 'empty list');
+    await expectSurfacedSlotsLive(page, ['noEventsContent'], 'empty list');
+
+    // Leave the list with the events back: noEventsWillUnmount must dispose the
+    // noEventsContent fill (live === 0 === dom).
+    await mount.getByTestId('restore-events').click();
+    await mount.getByTestId('view-month').click();
+    await expect(mount.getByTestId('state-view')).toHaveText('dayGridMonth', {
+      timeout: 10_000,
+    });
+    await expect(calendar.getByRole('status')).toHaveCount(0, { timeout: 10_000 });
+    await softExpect
+      .poll(
+        async () => {
+          const r = await liveMatchesDom(page, 'noEventsContent');
+          return `live=${r.live} dom=${r.dom}`;
+        },
+        { ...POLL, message: 'left the list: noEventsContent disposed' },
+      )
+      .toBe('live=0 dom=0');
+    await expectAllLiveMatchDom(page, 'left the list');
+
     // Back to the seeded month (the calendar date is now in June) so the event
     // cells are live again: bump-events must then re-render event content on
     // cells that stay on screen. The time grid's slotHeader / allDayHeader /
