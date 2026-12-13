@@ -119,3 +119,24 @@ describe('Solid: template references to an author binding renamed `$local` (roun
     expect(t).toContain('headSlot={(_rozieSlot) => (<>{rozieDisplay(_rozieSlot.on)}</>)}');
   });
 });
+
+describe('Solid: lifecycle / computed / watch bodies follow the reserved-name rename (quick 261213-97y, S11)', () => {
+  it('S11 a body reading a binding renamed for a Solid reserved name reads the author binding', () => {
+    const code = compile(`<rozie name="Helper">
+<data>{ n: 1 }</data>
+<script>
+const local = 7
+const attrs = 3
+const total = $computed(() => $data.n + attrs)
+$onMount(() => { console.log(local) })
+</script>
+<template>
+<div>{{ total }}</div>
+</template>
+</rozie>`);
+    expect(code).toContain('const local$local = 7');
+    expect(code).toContain('console.log(local$local)');
+    expect(code).not.toMatch(/console\.log\(local\)/);
+    expect(code).toContain('createMemo(() => n() + attrs$local)');
+  });
+});
