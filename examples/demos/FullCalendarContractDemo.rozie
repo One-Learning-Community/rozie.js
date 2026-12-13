@@ -20,7 +20,10 @@
       Lit attribute-converter path, end to end).
     - `el` + `jsEvent` on `eventClick` (pointer and Enter key) and
       `eventMouseLeave`; `dayEl` on `dateClick`; `revert()` on `eventDrop`, plus `allDay` on its
-      `event` and `oldEvent` refs (C7).
+      `event` and `oldEvent` refs (C7). `eventClick`, `eventMouseEnter`, `eventMouseLeave`
+      and `eventDrop` (both refs) also report the ref's `url` and `extendedProps`, `eventDrop`
+      proves `extendedProps` is the same object on both refs (FullCalendar's own, never a
+      copy), and each `eventsSet` entry carries them (261212-v8e).
     - An untitled event carries `aria-label="Untitled event"` (C6).
     - Replacing `events` keeps the feed's events (C8).
     - After unmount the handle's `getApi()` returns null (C9).
@@ -53,12 +56,15 @@
   heightValue: 420,
   calendarMounted: true,
   log: '(none)',
+  enterLog: '(none)',
+  setLog: '(none)',
   verbLog: '(none)',
   selectLog: '(none)',
   verbEvents: [{ id: 'verb-seed', title: 'Verb seed', start: '2026-01-14' }],
   events: [
-    { id: 'drag', title: 'Drag me', start: '2026-01-13' },
+    { id: 'drag', title: 'Drag me', start: '2026-01-13', extendedProps: { kind: 'meeting' } },
     { id: 'untitled', start: '2026-01-14' },
+    { id: 'linked', title: 'Linked', start: '2026-01-22', url: '/fc-linked', extendedProps: { kind: 'external' } },
   ],
 }
 </data>
@@ -72,10 +78,17 @@ const leakedEventClick = () => {
 }
 
 const onEventClick = (p) => {
-  $data.log = `eventClick:${p?.el?.tagName ?? '?'}:${p?.jsEvent?.type ?? '?'}:${p?.event?.id ?? '?'}`
+  $data.log = `eventClick:${p?.el?.tagName ?? '?'}:${p?.jsEvent?.type ?? '?'}:${p?.event?.id ?? '?'}:url=[${p?.event?.url}]:kind=${p?.event?.extendedProps?.kind}`
+}
+const onEventMouseEnter = (p) => {
+  $data.enterLog = `eventMouseEnter:${p?.event?.id ?? '?'}:url=[${p?.event?.url}]:kind=${p?.event?.extendedProps?.kind}`
 }
 const onEventMouseLeave = (p) => {
-  $data.log = `eventMouseLeave:${p?.el?.tagName ?? '?'}:${p?.event?.id ?? '?'}`
+  $data.log = `eventMouseLeave:${p?.el?.tagName ?? '?'}:${p?.event?.id ?? '?'}:url=[${p?.event?.url}]:kind=${p?.event?.extendedProps?.kind}`
+}
+const onEventsSet = (p) => {
+  const linked = (p?.events ?? []).find((ev) => ev.id === 'linked')
+  $data.setLog = linked ? `eventsSet:linked:url=${linked.url}:kind=${linked.extendedProps?.kind}` : 'eventsSet:no-linked'
 }
 const onDateClick = (p) => {
   $data.log = `dateClick:${p?.dayEl?.tagName ?? '?'}:${p?.dateStr ?? '?'}:${p?.jsEvent?.type ?? '?'}`
@@ -83,7 +96,7 @@ const onDateClick = (p) => {
 const onEventDrop = (p) => {
   const reverted = typeof p?.revert === 'function'
   if (reverted) p.revert()
-  $data.log = `eventDrop:${reverted ? 'reverted' : 'no-revert'}:old=${p?.oldEvent?.id ?? '?'}:allDay=${p?.event?.allDay}:oldAllDay=${p?.oldEvent?.allDay}`
+  $data.log = `eventDrop:${reverted ? 'reverted' : 'no-revert'}:old=${p?.oldEvent?.id ?? '?'}:allDay=${p?.event?.allDay}:oldAllDay=${p?.oldEvent?.allDay}:url=[${p?.event?.url}]:oldUrl=[${p?.oldEvent?.url}]:kind=${p?.event?.extendedProps?.kind}:oldKind=${p?.oldEvent?.extendedProps?.kind}:sameXp=${p?.event?.extendedProps != null && p.event.extendedProps === p?.oldEvent?.extendedProps}`
 }
 
 const rerender = () => { $data.tick = $data.tick + 1 }
@@ -162,6 +175,8 @@ const probeApi = () => {
     <button type="button" data-testid="probe-api" @click="probeApi">probe api</button>
     <code data-testid="tick">{{ $data.tick }}</code>
     <code data-testid="log">{{ $data.log }}</code>
+    <code data-testid="enter-log">{{ $data.enterLog }}</code>
+    <code data-testid="set-log">{{ $data.setLog }}</code>
   </div>
 
   <div class="calendar-wrap" data-testid="main-calendar" r-if="$data.calendarMounted">
@@ -171,7 +186,9 @@ const probeApi = () => {
       :height="$data.heightValue"
       :options="{ initialDate: '2026-01-15', now: '2026-01-15T09:00:00', firstDay: 1, height: 999, eventClick: leakedEventClick, eventSources: [{ url: '/fc-feed.json' }] }"
       @event-click="onEventClick"
+      @event-mouse-enter="onEventMouseEnter"
       @event-mouse-leave="onEventMouseLeave"
+      @events-set="onEventsSet"
       @date-click="onDateClick"
       @event-drop="onEventDrop"
     />

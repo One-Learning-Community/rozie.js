@@ -22,7 +22,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *   - FC-C7: `eventClick` carries `el` + `jsEvent` for a pointer click AND for
  *     Enter; `eventMouseLeave` carries `el`; `dateClick` carries `dayEl` +
  *     `jsEvent`; `eventDrop` carries `oldEvent`, `allDay` on both refs, and a
- *     working `revert()`;
+ *     working `revert()`; the event ref on eventClick, eventMouseEnter,
+ *     eventMouseLeave and eventDrop (both refs) carries `url` and `extendedProps`
+ *     (eventDrop: the very same `extendedProps` object on both refs), and each
+ *     `eventsSet` entry carries them too (261212-v8e);
  *   - FC-C6: the untitled event has `aria-label="Untitled event"`;
  *   - FC-C5: runtime `height` `'600'` → 600px, `''` → the 480 default,
  *     `'auto'` → content height; a STATIC `height="600"` attribute → 600px (the
@@ -118,6 +121,9 @@ for (const target of TARGETS) {
     await expect(main.getByText('Feed event')).toBeVisible({ timeout: 10_000 });
     await expect(main.getByText('Drag me')).toBeVisible();
 
+    // ---- FC-C7 (261212-v8e): each eventsSet entry carries url + extendedProps ----
+    await expect(page.getByTestId('set-log')).toHaveText('eventsSet:linked:url=/fc-linked:kind=external', { timeout: 10_000 });
+
     // ---- FC-C4: options.firstDay reaches the engine → weeks start Monday ----
     await expect(main.getByRole('columnheader').first()).toContainText('Monday');
 
@@ -145,18 +151,19 @@ for (const target of TARGETS) {
     // ---- FC-C7 + C3a: pointer eventClick carries el + jsEvent; wrapped handler wins ----
     const dragEvent = main.getByRole('button', { name: 'Drag me', exact: true }).first();
     await dragEvent.click();
-    await expect(log).toHaveText(/^eventClick:[A-Z]+:click:drag$/);
+    await expect(log).toHaveText(/^eventClick:[A-Z]+:click:drag:url=\[\]:kind=meeting$/);
 
     // ---- FC-C7: keyboard activation → jsEvent is the keydown ----
     await page.getByTestId('rerender').click();
     await dragEvent.focus();
     await page.keyboard.press('Enter');
-    await expect(log).toHaveText(/^eventClick:[A-Z]+:keydown:drag$/);
+    await expect(log).toHaveText(/^eventClick:[A-Z]+:keydown:drag:url=\[\]:kind=meeting$/);
 
     // ---- FC-C7: eventMouseLeave carries el ----
     await dragEvent.hover();
+    await expect(page.getByTestId('enter-log')).toHaveText('eventMouseEnter:drag:url=[]:kind=meeting');
     await page.getByRole('heading', { name: 'FullCalendar consumer contract' }).hover();
-    await expect(log).toHaveText(/^eventMouseLeave:[A-Z]+:drag$/);
+    await expect(log).toHaveText(/^eventMouseLeave:[A-Z]+:drag:url=\[\]:kind=meeting$/);
 
     // ---- FC-C7: dateClick carries dayEl + jsEvent ----
     // FullCalendar 7 renders the day cell as a `<div role="cell">` (v6: `<td>`);
@@ -167,7 +174,7 @@ for (const target of TARGETS) {
     await page.mouse.click(dayBox.x + dayBox.width / 2, dayBox.y + dayBox.height - 6);
     await expect(log).toHaveText(/^dateClick:DIV:2026-01-28:(click|mouseup|pointerup)$/);
 
-    // ---- FC-C7: eventDrop carries oldEvent, allDay on both refs, and revert(); the demo reverts ----
+    // ---- FC-C7: eventDrop carries oldEvent, allDay + url + extendedProps on both refs (same extendedProps object), and revert(); the demo reverts ----
     const fromCell = dayCell('2026-01-13');
     const toCell = dayCell('2026-01-16');
     const from = await centerOf(page, dragEvent);
@@ -177,7 +184,7 @@ for (const target of TARGETS) {
     await page.mouse.move(from.x + 10, from.y + 2, { steps: 4 });
     await page.mouse.move(to.x, to.y, { steps: 12 });
     await page.mouse.up();
-    await expect(log).toHaveText('eventDrop:reverted:old=drag:allDay=true:oldAllDay=true', { timeout: 10_000 });
+    await expect(log).toHaveText('eventDrop:reverted:old=drag:allDay=true:oldAllDay=true:url=[]:oldUrl=[]:kind=meeting:oldKind=meeting:sameXp=true', { timeout: 10_000 });
     await expect(fromCell.getByText('Drag me')).toBeVisible();
     await expect(toCell.getByText('Drag me')).toHaveCount(0);
 
