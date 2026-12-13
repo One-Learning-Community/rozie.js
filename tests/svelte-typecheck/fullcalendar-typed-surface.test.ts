@@ -33,7 +33,7 @@ const OK = `<script lang="ts">
   inst?.getApi()?.render();
   inst?.gotoDate('2026-01-01');
   inst?.changeView('dayGridMonth');
-  const onClick = (p: FullCalendarEventClick) => { const id: string = p.event.id; p.jsEvent.preventDefault(); void id; };
+  const onClick = (p: FullCalendarEventClick) => { const id: string = p.event.id; p.jsEvent.preventDefault(); void id; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; };
 </script>
 
 <FullCalendar
@@ -41,6 +41,10 @@ const OK = `<script lang="ts">
   oneventclick={onClick}
   ondatesset={(p) => { const v: string = p.view; void v; }}
   onloading={(p) => { const b: boolean = p.isLoading; void b; }}
+  oneventmouseenter={(p) => { const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; }}
+  oneventdrop={(p) => { const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; }}
+  oneventresize={(p) => { const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; }}
+  oneventsset={(p) => { const us: string[] = p.events.map((x) => x.url); const xs: Array<Record<string, unknown>> = p.events.map((x) => x.extendedProps); void us; void xs; }}
 >
   {#snippet event({ arg })}{(arg satisfies EventDisplayInfo).event.title}{/snippet}
   {#snippet slotHeader({ arg })}{(arg satisfies SlotHeaderInfo).text}{/snippet}
@@ -57,6 +61,11 @@ const NEGATIVES: Array<{ name: string; markup: string; script?: string; match: R
     name: 'eventClick jsEvent may be a KeyboardEvent (no clientX on the union)',
     markup: `<FullCalendar oneventclick={(p) => p.jsEvent.clientX} />`,
     match: /Property 'clientX' does not exist on type 'MouseEvent \| KeyboardEvent'/,
+  },
+  {
+    name: 'event ref extendedProps values are unknown',
+    markup: `<FullCalendar oneventclick={(p) => { const n: number = p.event.extendedProps['kind']; void n; }} />`,
+    match: /Type 'unknown' is not assignable to type 'number'/,
   },
   {
     name: 'event snippet arg is EventDisplayInfo',

@@ -321,3 +321,57 @@ describe('FullCalendar.rozie event ref carries allDay (261008-mmw)', () => {
     expect((code.match(/events\.map\((?:this\.)?eventRef\)/g) ?? []).length).toBe(1);
   });
 });
+
+describe('FullCalendar.rozie event ref carries url and extendedProps (261212-v8e)', () => {
+  const TARGETS = ['react', 'vue', 'svelte', 'angular', 'solid', 'lit'] as const;
+  const compileResult = (target: (typeof TARGETS)[number]) =>
+    compile(source, {
+      target,
+      filename: FILENAME,
+      ...(target === 'angular' ? { angular: { cva: false } } : {}),
+    });
+  const IFACE = /interface FullCalendarEventRef\s*\{([^}]*)\}/;
+  const memberNames = (code: string): string[] => {
+    const body = code.match(IFACE)?.[1] ?? '';
+    return body
+      .split(/[;\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => s.split(':')[0]!.trim());
+  };
+  const checkIface = (code: string) => {
+    expect(memberNames(code)).toEqual(['id', 'title', 'start', 'end', 'allDay', 'url', 'extendedProps']);
+    const body = code.match(IFACE)?.[1] ?? '';
+    expect(body).toMatch(/\burl:\s*string\b/);
+    expect(body).toMatch(/\bextendedProps:\s*Record<string,\s*unknown>/);
+    expect((code.match(/treat it as read-only/g) ?? []).length).toBe(1);
+  };
+
+  it.each(TARGETS)('compile(%s) FullCalendarEventRef is exactly the seven members with the locked types', (target) => {
+    checkIface(compileResult(target).code);
+  });
+
+  it('compile(react) .d.ts sidecar declares the same seven members', () => {
+    const types = compileResult('react').types ?? '';
+    expect((types.match(/treat it as read-only/g) ?? []).length).toBe(1);
+    expect(memberNames(types)).toEqual(['id', 'title', 'start', 'end', 'allDay', 'url', 'extendedProps']);
+    expect(types).toMatch(/\burl:\s*string\b/);
+    expect(types).toMatch(/\bextendedProps:\s*Record<string,\s*unknown>/);
+  });
+
+  // D-02: the ref hands over FullCalendar's own object, never a copy.
+  it.each(TARGETS)('compile(%s) the builder passes url and FullCalendar\'s own extendedProps once, no copy', (target) => {
+    const code = compileResult(target).code;
+    expect((code.match(/\burl:\s*e\.url\b/g) ?? []).length).toBe(1);
+    expect((code.match(/\bextendedProps:\s*e\.extendedProps\b/g) ?? []).length).toBe(1);
+    expect(
+      (code.match(/\.\.\.\s*e\.extendedProps|structuredClone\(\s*e\.extendedProps|Object\.assign\(\s*\{\s*\}\s*,\s*e\.extendedProps/g) ?? []).length,
+    ).toBe(0);
+  });
+
+  it('the .rozie builder line is exactly the seven-key form', () => {
+    expect(source).toMatch(
+      /const eventRef = \(e\) => \(\{ id: e\.id, title: e\.title, start: e\.start, end: e\.end, allDay: e\.allDay, url: e\.url, extendedProps: e\.extendedProps \}\)/,
+    );
+  });
+});

@@ -32,16 +32,19 @@ const h = ref<FullCalendarHandle | null>(null);
 h.value?.getApi()?.render();
 h.value?.gotoDate('2026-01-01');
 h.value?.changeView('dayGridMonth');
-const onClick = (p: FullCalendarEventClick) => { const id: string = p.event.id; p.jsEvent.preventDefault(); void id; };
+const onClick = (p: FullCalendarEventClick) => { const id: string = p.event.id; p.jsEvent.preventDefault(); void id; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; };
 </script>
 <template>
   <FullCalendar
     ref="h"
     @event-click="onClick"
-    @event-mouse-enter="(p: FullCalendarEventPointer) => { const x: number = p.jsEvent.clientX; void x; }"
+    @event-mouse-enter="(p: FullCalendarEventPointer) => { const x: number = p.jsEvent.clientX; void x; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; }"
     @dates-set="(p) => { const v: string = p.view; void v; }"
     @loading="(p) => { const b: boolean = p.isLoading; void b; }"
     @unselect="(p) => p.jsEvent?.preventDefault()"
+    @event-drop="(p) => { const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; }"
+    @event-resize="(p) => { const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; }"
+    @events-set="(p) => { const us: string[] = p.events.map((x) => x.url); const xs: Array<Record<string, unknown>> = p.events.map((x) => x.extendedProps); void us; void xs; }"
   >
     <template #event="{ arg }">{{ (arg satisfies EventDisplayInfo).event.title }}</template>
     <template #slotHeader="{ arg }">{{ (arg satisfies SlotHeaderInfo).text }}</template>
@@ -74,6 +77,11 @@ const NEGATIVES: Array<{ name: string; script?: string; template: string; match:
     name: 'slotHeader slot arg is SlotHeaderInfo',
     template: `<FullCalendar><template #slotHeader="{ arg }">{{ arg.nope }}</template></FullCalendar>`,
     match: /Property 'nope' does not exist on type 'SlotHeaderInfo'/,
+  },
+  {
+    name: 'event ref extendedProps values are unknown',
+    template: `<FullCalendar @event-click="(p) => { const n: number = p.event.extendedProps['kind']; void n; }" />`,
+    match: /Type 'unknown' is not assignable to type 'number'/,
   },
   {
     name: 'handle gotoDate() requires its date argument',

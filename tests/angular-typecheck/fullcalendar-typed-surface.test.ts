@@ -32,11 +32,14 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B 
 `;
 
 const OK = `${PRELUDE}
-c.eventClick.subscribe((p) => { const id: string = p.event.id; p.jsEvent.preventDefault(); const q: FullCalendarEventClick = p; void id; void q; });
-c.eventMouseEnter.subscribe((p) => { const x: number = p.jsEvent.clientX; const q: FullCalendarEventPointer = p; void x; void q; });
+c.eventClick.subscribe((p) => { const id: string = p.event.id; p.jsEvent.preventDefault(); const q: FullCalendarEventClick = p; void id; void q; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; });
+c.eventMouseEnter.subscribe((p) => { const x: number = p.jsEvent.clientX; const q: FullCalendarEventPointer = p; void x; void q; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; });
 c.datesSet.subscribe((p) => { const v: string = p.view; void v; });
 c.loading.subscribe((p) => { const b: boolean = p.isLoading; void b; });
 c.unselect.subscribe((p) => p.jsEvent?.preventDefault());
+c.eventDrop.subscribe((p) => { const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; });
+c.eventResize.subscribe((p) => { const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; });
+c.eventsSet.subscribe((p) => { const us: string[] = p.events.map((x) => x.url); const xs: Array<Record<string, unknown>> = p.events.map((x) => x.extendedProps); void us; void xs; });
 c.getApi()?.render();
 c.gotoDate('2026-01-01');
 c.changeView('dayGridMonth');
@@ -76,6 +79,11 @@ const NEGATIVES: Array<{ name: string; body: string; match: RegExp }> = [
     name: 'slotHeader slot ctx arg is SlotHeaderInfo',
     body: `declare const ctx: SlotHeaderCtx;\nctx.arg.nope;`,
     match: /TS2339: Property 'nope' does not exist on type 'SlotHeaderInfo'/,
+  },
+  {
+    name: 'event ref extendedProps values are unknown',
+    body: `c.eventClick.subscribe((p) => { const n: number = p.event.extendedProps['kind']; void n; });`,
+    match: /TS2322: Type 'unknown' is not assignable to type 'number'/,
   },
   {
     name: 'handle gotoDate() requires its date argument',

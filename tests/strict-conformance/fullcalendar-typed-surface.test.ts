@@ -11,7 +11,10 @@
  *     resolved from the leaf's node_modules),
  *   - typed handle verbs (`getApi()?.render()`, `gotoDate('2026-01-01')`),
  *   - `allDay: boolean` read on the eventDrop / eventResize event refs (`event` and
- *     `oldEvent`) with no getApi() lookup (261008-mmw).
+ *     `oldEvent`) with no getApi() lookup (261008-mmw),
+ *   - `url: string` + `extendedProps: Record<string, unknown>` read on every ref-carrying
+ *     payload (eventClick / eventMouseEnter / eventDrop / eventResize / eventsSet), with
+ *     extended-prop values typed `unknown` (261212-v8e).
  * Negatives are `@ts-expect-error` (TS2578 if one stops erroring) AND a separate
  * run of each negative WITHOUT the directive pins the specific TS error.
  * (vue / svelte / angular live in their own harness dirs.)
@@ -51,13 +54,14 @@ void d;
 export const ok = (
   <FullCalendar
     ref={h}
-    onEventClick={(p) => { const id: string = p.event.id; p.jsEvent.preventDefault(); const q: FullCalendarEventClick = p; void id; void q; }}
-    onEventMouseEnter={(p) => { const x: number = p.jsEvent.clientX; const q: FullCalendarEventPointer = p; void x; void q; }}
+    onEventClick={(p) => { const id: string = p.event.id; p.jsEvent.preventDefault(); const q: FullCalendarEventClick = p; void id; void q; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; }}
+    onEventMouseEnter={(p) => { const x: number = p.jsEvent.clientX; const q: FullCalendarEventPointer = p; void x; void q; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; }}
     onDatesSet={(p) => { const v: string = p.view; void v; }}
     onLoading={(p) => { const b: boolean = p.isLoading; void b; }}
-    onEventDrop={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; }}
-    onEventResize={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; }}
+    onEventDrop={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; }}
+    onEventResize={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; }}
     onUnselect={(p) => { p.jsEvent?.preventDefault(); }}
+    onEventsSet={(p) => { const us: string[] = p.events.map((x) => x.url); const xs: Array<Record<string, unknown>> = p.events.map((x) => x.extendedProps); void us; void xs; }}
     renderEvent={({ arg }) => { const a: EventDisplayInfo = arg; return arg.event.title + a.timeText; }}
     renderSlotHeader={({ arg }) => { const a: SlotHeaderInfo = arg; return a.text; }}
   />
@@ -70,6 +74,7 @@ const REACT_NEG = {
   slot: { line: `export const bad = <FullCalendar renderEvent={({ arg }) => arg.nope} />;`, match: /TS2339: Property 'nope' does not exist on type 'EventDisplayInfo'/ },
   slotHeader: { line: `export const bad = <FullCalendar renderSlotHeader={({ arg }) => arg.nope} />;`, match: /TS2339: Property 'nope' does not exist on type 'SlotHeaderInfo'/ },
   verb: { line: `h.current?.gotoDate();`, match: /TS2554: Expected 1 arguments, but got 0/ },
+  extendedPropsUnknown: { line: `export const bad = <FullCalendar onEventClick={(p) => { const n: number = p.event.extendedProps['kind']; void n; }} />;`, match: /TS2322: Type 'unknown' is not assignable to type 'number'/ },
 };
 
 const SOLID_PRELUDE = `import FullCalendar, { type FullCalendarHandle, type EventDisplayInfo, type SlotHeaderInfo, type FullCalendarEventPointer, type FullCalendarEventClick } from './index';
@@ -82,13 +87,14 @@ h?.changeView('dayGridMonth');
 export const ok = (
   <FullCalendar
     ref={(x) => { h = x; }}
-    onEventClick={(p) => { const id: string = p.event.id; p.jsEvent.preventDefault(); const q: FullCalendarEventClick = p; void id; void q; }}
-    onEventMouseEnter={(p) => { const x: number = p.jsEvent.clientX; const q: FullCalendarEventPointer = p; void x; void q; }}
+    onEventClick={(p) => { const id: string = p.event.id; p.jsEvent.preventDefault(); const q: FullCalendarEventClick = p; void id; void q; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; }}
+    onEventMouseEnter={(p) => { const x: number = p.jsEvent.clientX; const q: FullCalendarEventPointer = p; void x; void q; const u: string = p.event.url; const xp: Record<string, unknown> = p.event.extendedProps; void u; void xp; }}
     onDatesSet={(p) => { const v: string = p.view; void v; }}
     onLoading={(p) => { const b: boolean = p.isLoading; void b; }}
-    onEventDrop={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; }}
-    onEventResize={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; }}
+    onEventDrop={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; }}
+    onEventResize={(p) => { const a: boolean = p.event.allDay; const b: boolean = p.oldEvent.allDay; void a; void b; const u: string = p.event.url; const ou: string = p.oldEvent.url; const xp: Record<string, unknown> = p.event.extendedProps; const oxp: Record<string, unknown> = p.oldEvent.extendedProps; void u; void ou; void xp; void oxp; }}
     onUnselect={(p) => { p.jsEvent?.preventDefault(); }}
+    onEventsSet={(p) => { const us: string[] = p.events.map((x) => x.url); const xs: Array<Record<string, unknown>> = p.events.map((x) => x.extendedProps); void us; void xs; }}
     eventSlot={({ arg }) => { const a: EventDisplayInfo = arg; return <span>{arg.event.title + a.timeText}</span>; }}
     slotHeaderSlot={({ arg }) => { const a: SlotHeaderInfo = arg; return <span>{a.text}</span>; }}
   />
@@ -101,19 +107,21 @@ const SOLID_NEG = {
   slot: { line: `export const bad = <FullCalendar eventSlot={({ arg }) => <span>{arg.nope}</span>} />;`, match: /TS2339: Property 'nope' does not exist on type 'EventDisplayInfo'/ },
   slotHeader: { line: `export const bad = <FullCalendar slotHeaderSlot={({ arg }) => <span>{arg.nope}</span>} />;`, match: /TS2339: Property 'nope' does not exist on type 'SlotHeaderInfo'/ },
   verb: { line: `h?.gotoDate();`, match: /TS2554: Expected 1 arguments, but got 0/ },
+  extendedPropsUnknown: { line: `export const bad = <FullCalendar onEventClick={(p) => { const n: number = p.event.extendedProps['kind']; void n; }} />;`, match: /TS2322: Type 'unknown' is not assignable to type 'number'/ },
 };
 
 const LIT_PRELUDE = `import FullCalendar, { type EventDisplayInfo, type SlotHeaderInfo, type FullCalendarEventPointer, type FullCalendarEventClick, type RozieFullCalendarEventMap } from './index';
 declare const el: FullCalendar;
 `;
 const LIT_OK = `${LIT_PRELUDE}
-el.addEventListener('event-click', (e) => { const id: string = e.detail.event.id; e.detail.jsEvent.preventDefault(); const q: FullCalendarEventClick = e.detail; void id; void q; });
-el.addEventListener('event-mouse-enter', (e) => { const x: number = e.detail.jsEvent.clientX; const q: FullCalendarEventPointer = e.detail; void x; void q; });
+el.addEventListener('event-click', (e) => { const id: string = e.detail.event.id; e.detail.jsEvent.preventDefault(); const q: FullCalendarEventClick = e.detail; void id; void q; const u: string = e.detail.event.url; const xp: Record<string, unknown> = e.detail.event.extendedProps; void u; void xp; });
+el.addEventListener('event-mouse-enter', (e) => { const x: number = e.detail.jsEvent.clientX; const q: FullCalendarEventPointer = e.detail; void x; void q; const u: string = e.detail.event.url; const xp: Record<string, unknown> = e.detail.event.extendedProps; void u; void xp; });
 el.addEventListener('dates-set', (e) => { const v: string = e.detail.view; void v; });
 el.addEventListener('loading', (e) => { const b: boolean = e.detail.isLoading; void b; });
-el.addEventListener('event-drop', (e) => { const a: boolean = e.detail.event.allDay; const b: boolean = e.detail.oldEvent.allDay; void a; void b; });
-el.addEventListener('event-resize', (e) => { const a: boolean = e.detail.event.allDay; const b: boolean = e.detail.oldEvent.allDay; void a; void b; });
+el.addEventListener('event-drop', (e) => { const a: boolean = e.detail.event.allDay; const b: boolean = e.detail.oldEvent.allDay; void a; void b; const u: string = e.detail.event.url; const ou: string = e.detail.oldEvent.url; const xp: Record<string, unknown> = e.detail.event.extendedProps; const oxp: Record<string, unknown> = e.detail.oldEvent.extendedProps; void u; void ou; void xp; void oxp; });
+el.addEventListener('event-resize', (e) => { const a: boolean = e.detail.event.allDay; const b: boolean = e.detail.oldEvent.allDay; void a; void b; const u: string = e.detail.event.url; const ou: string = e.detail.oldEvent.url; const xp: Record<string, unknown> = e.detail.event.extendedProps; const oxp: Record<string, unknown> = e.detail.oldEvent.extendedProps; void u; void ou; void xp; void oxp; });
 el.addEventListener('unselect', (e) => { e.detail.jsEvent?.preventDefault(); });
+el.addEventListener('events-set', (e) => { const us: string[] = e.detail.events.map((x) => x.url); const xs: Array<Record<string, unknown>> = e.detail.events.map((x) => x.extendedProps); void us; void xs; });
 el.addEventListener('click', (e) => e.clientX.toFixed());
 const sel: RozieFullCalendarEventMap['select'] = new CustomEvent('select', { detail: { start: new Date(), end: new Date(), startStr: '', endStr: '', allDay: true } });
 void sel;
@@ -130,6 +138,7 @@ const LIT_NEG = {
   slot: { line: `el.event = ({ arg }) => arg.nope;`, match: /TS2339: Property 'nope' does not exist on type 'EventDisplayInfo'/ },
   slotHeader: { line: `el.slotHeader = ({ arg }) => arg.nope;`, match: /TS2339: Property 'nope' does not exist on type 'SlotHeaderInfo'/ },
   verb: { line: `el.gotoDate();`, match: /TS2554: Expected 1 arguments, but got 0/ },
+  extendedPropsUnknown: { line: `el.addEventListener('event-click', (e) => { const n: number = e.detail.event.extendedProps['kind']; void n; });`, match: /TS2322: Type 'unknown' is not assignable to type 'number'/ },
 };
 
 /** Mark a negative statement with @ts-expect-error (all negatives are top-level statements). */
