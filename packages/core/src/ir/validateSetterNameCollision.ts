@@ -81,6 +81,11 @@ export function validateSetterNameCollision(
     const modelPropByName = new Map(
       (ir.props ?? []).filter((p) => p.isModel).map((p) => [p.name, p]),
     );
+    const computedByName = new Map((ir.computed ?? []).map((c) => [c.name, c]));
+    const refByName = new Map((ir.refs ?? []).map((r) => [r.name, r]));
+    const refBySuffixedName = new Map((ir.refs ?? []).map((r) => [r.name + 'Ref', r]));
+
+    const seenSetters = new Map<string, Owner>();
 
     for (const owner of owners) {
       const S = owner.setter;
@@ -107,6 +112,7 @@ export function validateSetterNameCollision(
       const dataClaim = stateByName.get(S);
       if (dataClaim !== undefined) {
         push(dataClaim.sourceLoc, `it is also the <data> key '${S}'`, '', ownerRelated, owner.loc);
+        seenSetters.set(S, owner);
         continue;
       }
 
@@ -114,8 +120,65 @@ export function validateSetterNameCollision(
       const modelClaim = modelPropByName.get(S);
       if (modelClaim !== undefined) {
         push(modelClaim.sourceLoc, `it is also the model prop '${S}'`, '', ownerRelated, owner.loc);
+        seenSetters.set(S, owner);
         continue;
       }
+
+      // 3. a $computed.
+      const computedClaim = computedByName.get(S);
+      if (computedClaim !== undefined) {
+        push(computedClaim.sourceLoc, `it is also the $computed '${S}'`, '', ownerRelated, owner.loc);
+        seenSetters.set(S, owner);
+        continue;
+      }
+
+      // 4. a ref named exactly S (React declares a ref under its own name).
+      const refClaim = refByName.get(S);
+      if (refClaim !== undefined) {
+        push(
+          refClaim.sourceLoc,
+          `it is also the ref '${S}'`,
+          ` (React declares a ref under its own name)`,
+          ownerRelated,
+          owner.loc,
+        );
+        seenSetters.set(S, owner);
+        continue;
+      }
+
+      // 5. a ref R with R + 'Ref' === S (Solid declares it as `<R>Ref`).
+      const refSuffixClaim = refBySuffixedName.get(S);
+      if (refSuffixClaim !== undefined) {
+        push(
+          refSuffixClaim.sourceLoc,
+          `it is also the ref '${refSuffixClaim.name}'`,
+          ` (Solid declares it as '${S}')`,
+          ownerRelated,
+          owner.loc,
+        );
+        seenSetters.set(S, owner);
+        continue;
+      }
+
+      // 6. an EARLIER owner whose setter is also S (`log` and `Log`).
+      const earlier = seenSetters.get(S);
+      if (earlier !== undefined && earlier !== owner) {
+        diagnostics.push({
+          code: RozieErrorCode.STATE_SETTER_NAME_COLLISION,
+          severity: 'error',
+          message: `'${S}' is declared twice in the React and Solid output: it is the setter generated for the ${owner.kind} '${owner.name}', and it is also the setter generated for the ${earlier.kind} '${earlier.name}'.`,
+          loc: owner.loc,
+          hint: `Rename '${owner.name}' or '${earlier.name}' so their capitalized names differ. ROZ165 is an error on every target so the component compiles the same everywhere.`,
+          related: [
+            {
+              message: `${earlier.kind} '${earlier.name}' declared here (its setter is '${S}')`,
+              loc: earlier.loc,
+            },
+          ],
+        });
+        continue;
+      }
+      seenSetters.set(S, owner);
     }
   } catch {
     // D-08: a malformed or partial IR must never crash compile() or a Vite build.
