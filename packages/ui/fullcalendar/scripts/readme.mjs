@@ -357,8 +357,8 @@ const REMOUNT = {
   },
   solid: {
     lang: 'tsx',
-    code: '<Show when={themeKey()} keyed>\n  {(k) => <FullCalendar options={{ plugins: [theme()] }} />}\n</Show>',
-    note: 'render it inside a keyed `<Show>`',
+    code: '<For each={[themeKey()]}>\n  {() => <FullCalendar options={{ plugins: [theme()] }} />}\n</For>',
+    note: 'render it in a `<For>` over a one-item array holding the key (unlike a keyed `<Show>`, this still renders when the key is falsy, such as `0`)',
   },
   angular: {
     lang: 'html',

@@ -253,9 +253,9 @@ The theme applies at mount only: `plugins` is read when the calendar is created,
 ```
 
 ```tsx [Solid]
-<Show when={themeKey()} keyed>
-  {(k) => <FullCalendar options={{ plugins: [theme()] }} />}
-</Show>
+<For each={[themeKey()]}>
+  {() => <FullCalendar options={{ plugins: [theme()] }} />}
+</For>
 ```
 
 ```html [Angular]

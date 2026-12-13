@@ -68,12 +68,12 @@ import 'fullcalendar/themes/monarch/palettes/purple.css';
 // options={{ plugins: [monarchTheme] }}
 ```
 
-The theme applies at mount only: `plugins` is read when the calendar is created, and a later change is ignored. To switch themes at runtime, remount the calendar: render it inside a keyed `<Show>`.
+The theme applies at mount only: `plugins` is read when the calendar is created, and a later change is ignored. To switch themes at runtime, remount the calendar: render it in a `<For>` over a one-item array holding the key (unlike a keyed `<Show>`, this still renders when the key is falsy, such as `0`).
 
 ```tsx
-<Show when={themeKey()} keyed>
-  {(k) => <FullCalendar options={{ plugins: [theme()] }} />}
-</Show>
+<For each={[themeKey()]}>
+  {() => <FullCalendar options={{ plugins: [theme()] }} />}
+</For>
 ```
 
 A theme registered globally through its `global.js` script bypasses this detection, so classic is registered as well; pass the theme through `options.plugins` instead.

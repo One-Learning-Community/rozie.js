@@ -7,9 +7,10 @@ import dayGridPlugin from 'fullcalendar/daygrid';
 import timeGridPlugin from 'fullcalendar/timegrid';
 import interactionPlugin from 'fullcalendar/interaction';
 import classicTheme from 'fullcalendar/themes/classic';
-// FullCalendar 7 injects no CSS. These stay external so the consumer's
-// bundler resolves them; the Angular leaf omits them and Angular apps add the
-// sheets to their global styles (see the header comment).
+// FullCalendar 7 injects no CSS. Its three sheets (skeleton, classic theme,
+// classic palette) stay external so the consumer's bundler resolves them; the
+// Angular leaf omits them and Angular apps add them to their global styles (see
+// the header comment).
 
 // The typed public surface (always TypeScript, whatever the script lang).
 // Payload interfaces describe what the wrapper ACTUALLY emits (normalized

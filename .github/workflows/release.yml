@@ -45,8 +45,8 @@ name: Release (early subset)
 #     verification. A whole-repo build/typecheck/codegen-idempotency/family-test/VR sweep
 #     (2026-08-02) came back clean on all five, so they graduate as-is. react/solid/lit
 #     carry @rozie/runtime-<fw> and svelte carries @rozie/runtime-svelte (rewritten from
-#     `workspace:` at publish; live on npm at 0.2.1); angular carries no @rozie dep (tslib
-#     only). All six take cropperjs v1 as a peer dep. Self-contained — no @rozie-ui
+#     `workspace:` at publish; live on npm at 0.2.1); angular carries @rozie/runtime-angular (workspace:^ -> ^, rewritten at publish)
+#     (+ tslib). All six take cropperjs v1 as a peer dep. Self-contained — no @rozie-ui
 #     workspace peer, so no ordering coupling to popover / combobox / data-table.
 #   - 5 non-vue @rozie-ui fullcalendar leaves: fullcalendar-{react,solid,lit,svelte,angular}.
 #     Now IN scope alongside fullcalendar-vue (all six aligned at 0.1.2 — the FIRST
@@ -61,7 +61,7 @@ name: Release (early subset)
 #   - 6 @rozie-ui popover leaves: popover-{react,vue,solid,lit,svelte,angular}
 #     (all six aligned at 0.1.0 — the FIRST all-targets popover release line). react/solid/
 #     lit/vue carry @rozie/runtime-<fw> and svelte carries @rozie/runtime-svelte (rewritten
-#     from `workspace:` at publish; live on npm); angular carries no @rozie dep (tslib only).
+#     from `workspace:` at publish; live on npm); angular carries @rozie/runtime-angular (+ tslib).
 #     All six take @floating-ui/dom as a peer (plus their framework peer). This family is a
 #     hard PREREQUISITE of the data-table Option-A release below and is published first.
 #     Release-verified 2026-07-13: local `--gate` PASS (6/6 clean), all six build green.

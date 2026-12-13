@@ -1,8 +1,8 @@
 ---
-"@rozie/core": patch
-"@rozie/cli": patch
-"@rozie/unplugin": patch
-"@rozie/babel-plugin": patch
+"@rozie/core": minor
+"@rozie/cli": minor
+"@rozie/unplugin": minor
+"@rozie/babel-plugin": minor
 ---
 
 Lifecycle return fixes for `$onMount` and `$onUpdate`.

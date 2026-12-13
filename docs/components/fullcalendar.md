@@ -89,7 +89,7 @@ import 'fullcalendar/themes/monarch/palettes/purple.css';
 </template>
 ```
 
-The theme applies **at mount only**: `plugins` is read when the calendar is created, and a later change to `:options.plugins` is ignored. To switch themes at runtime, remount the calendar the way your framework recreates a component: Vue `:key`, React `key`, Svelte a `{#key themeKey}` block, Solid a keyed `<Show when={themeKey()} keyed>`, Angular a one-item `@for (k of [themeKey]; track k)`, and Lit a new element (in a Lit template, the `keyed` directive). The [usage page](./fullcalendar-usage#themes-and-dark-mode) shows each. A theme registered globally through its `global.js` script bypasses the wrapper's theme detection, so classic is registered as well; pass the theme through `:options.plugins` instead.
+The theme applies **at mount only**: `plugins` is read when the calendar is created, and a later change to `:options.plugins` is ignored. To switch themes at runtime, remount the calendar the way your framework recreates a component: Vue `:key`, React `key`, Svelte a `{#key themeKey}` block, Solid a `<For each={[themeKey()]}>` over a one-item array, Angular a one-item `@for (k of [themeKey]; track k)`, and Lit a new element (in a Lit template, the `keyed` directive). The [usage page](./fullcalendar-usage#themes-and-dark-mode) shows each. A theme registered globally through its `global.js` script bypasses the wrapper's theme detection, so classic is registered as well; pass the theme through `:options.plugins` instead.
 
 ## Quick start
 
