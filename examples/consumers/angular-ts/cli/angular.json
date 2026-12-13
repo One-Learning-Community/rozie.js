@@ -14,12 +14,23 @@
             "outputPath": "dist",
             "index": "src/index.html",
             "browser": "src/main.ts",
-            "tsConfig": "tsconfig.json"
+            "tsConfig": "tsconfig.json",
+            "styles": [
+              "../node_modules/fullcalendar/skeleton.css",
+              "../node_modules/fullcalendar/themes/classic/theme.css",
+              "../node_modules/fullcalendar/themes/classic/palette.css"
+            ]
           },
           "configurations": {
             "production": {
               "optimization": true,
               "outputHashing": "all"
+            },
+            "unstyled": {
+              "optimization": true,
+              "outputHashing": "all",
+              "styles": [],
+              "outputPath": "dist-unstyled"
             }
           },
           "defaultConfiguration": "production"

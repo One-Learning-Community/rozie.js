@@ -415,6 +415,9 @@ importers:
       '@angular/platform-browser':
         specifier: ^19
         version: 19.2.22(@angular/common@19.2.22(@angular/core@19.2.22(rxjs@7.8.2)(zone.js@0.15.1))(rxjs@7.8.2))(@angular/core@19.2.22(rxjs@7.8.2)(zone.js@0.15.1))
+      '@playwright/test':
+        specifier: ^1
+        version: 1.60.0
       rxjs:
         specifier: ^7
         version: 7.8.2

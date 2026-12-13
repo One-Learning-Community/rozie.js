@@ -324,20 +324,22 @@ jobs:
           path: examples/consumers/angular-analogjs/playwright-report
           retention-days: 7
 
-  # Angular CLI regression guard for engine CSS shipped by an Angular leaf.
+  # Angular CLI regression guard for the FullCalendar leaf's documented setup.
   #
   # Every other Angular build in this repo goes through analogjs/Vite, which
   # delivers a `.css` imported from a component's TypeScript. The Angular CLI
   # application builder (`@angular/build:application`) does not: it bundles such
-  # a sheet into a `main-*.css` it never links. The Angular emitter therefore
-  # ships a component's bare `.css` imports as component styles; this job builds
-  # `examples/consumers/angular-ts/cli` (renders @rozie-ui/fullcalendar-angular,
-  # sets up no CSS itself) with the real builder and fails unless FullCalendar's
-  # skeleton + classic-theme rules are delivered (in the JS, or in a stylesheet
-  # index.html links). `needs: build` is ordering only — `!cancelled()` keeps it
-  # running (and building for real) when the producer is red.
+  # a sheet into a `main-*.css` it never links. The FullCalendar leaf keeps its
+  # CSS as bare imports (so it matches the consumer's installed fullcalendar,
+  # whose class names are content hashes), and Angular CLI apps add the three
+  # sheets to angular.json `styles`. This job builds
+  # `examples/consumers/angular-ts/cli` with the real builder twice: with that
+  # setup the page must deliver the skeleton + classic-theme rules and render
+  # themed; without it, it must not (documents why the step exists). `needs:
+  # build` is ordering only — `!cancelled()` keeps it running (and building for
+  # real) when the producer is red.
   angular-cli-leaf-css:
-    name: Angular CLI build delivers leaf CSS (@angular/build:application)
+    name: Angular CLI + documented styles setup themes FullCalendar (@angular/build:application)
     runs-on: ubuntu-24.04
     needs: build
     if: ${{ !cancelled() }}
@@ -370,7 +372,10 @@ jobs:
       - name: Build packages
         run: pnpm turbo run build --filter='{./examples/consumers/*}...'
 
-      - name: Angular CLI build of the FullCalendar leaf + delivered-CSS check
+      - name: Install Playwright Chromium
+        run: pnpm --filter @rozie/consumer-angular-ts exec playwright install --with-deps chromium
+
+      - name: Angular CLI build of the FullCalendar leaf + delivered-CSS / themed-render check
         run: pnpm --filter @rozie/consumer-angular-ts run test:cli
 
   # Phase 5 success criterion #3 / ANGULAR-06 — analogjs CI integration.

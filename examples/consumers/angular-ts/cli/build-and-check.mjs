@@ -1,30 +1,57 @@
-// Angular CLI regression guard for engine CSS shipped by an Angular leaf.
+// Angular CLI regression guard for the FullCalendar leaf's documented setup.
 //
-// The Angular CLI application builder (`@angular/build:application`) bundles a
-// `.css` imported from TypeScript into a `main-*.css` that it never links, so a
-// leaf that left `import 'fullcalendar/skeleton.css'` in its JS rendered unstyled
-// there, while Vite/analogjs (the VR harness's Angular build) applied it fine.
-// The Angular emitter now ships such sheets as component styles. This builds
-// ./src (which renders @rozie-ui/fullcalendar-angular and sets up no CSS of its
-// own) through the real builder, the same Architect path `ng build` takes, and
-// asserts FullCalendar's skeleton and classic-theme rules are DELIVERED: present
-// in the JS (component styles) or in a stylesheet index.html links. A rule that
-// only sits in an unlinked `.css` file does not count.
+// The leaf keeps FullCalendar's CSS as bare `import 'fullcalendar/…css'` side
+// effects, so the CSS always matches the consumer's installed `fullcalendar`
+// (its `.fc-*` class names are content hashes that change between releases).
+// Vite/analogjs and webpack deliver those imports. The Angular CLI application
+// builder (`@angular/build:application`) does not: it bundles a `.css` imported
+// from TypeScript into a `main-*.css` it never links. So the documented Angular
+// CLI setup adds the three sheets to angular.json `styles`.
 //
-// The selectors checked are read from the installed fullcalendar's own sheets,
-// so a FullCalendar update that rehashes its class names doesn't break the guard.
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+// This builds ./src (renders @rozie-ui/fullcalendar-angular) through the real
+// builder, the same Architect path `ng build` takes, twice:
+//
+//   1. `production` (with the `styles` entries): the page must DELIVER the
+//      skeleton, classic-theme and palette rules (in a stylesheet index.html links,
+//      or in the JS; a rule only in an unlinked `.css` file does not count), and
+//      the rendered calendar must be themed (toolbar button = the palette colour).
+//   2. `unstyled` (`styles: []`): the same checks must FAIL, which is why the
+//      setup step exists. If this ever starts passing, the builder links TS-imported
+//      CSS and the documented step can go.
+//
+// Selectors and the colour are read from the installed fullcalendar sheets, so a
+// FullCalendar update that rehashes its classes doesn't break the guard.
+import { createServer } from 'node:http';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Architect } from '@angular-devkit/architect';
 import { WorkspaceNodeModulesArchitectHost } from '@angular-devkit/architect/node/index.js';
 import { logging, schema, workspaces } from '@angular-devkit/core';
 import { NodeJsSyncHost } from '@angular-devkit/core/node/index.js';
+import { chromium } from '@playwright/test';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const dist = join(root, 'dist');
-rmSync(dist, { recursive: true, force: true });
+const requireFromApp = createRequire(join(root, '..', 'package.json'));
+
+// ---- what must be delivered, from the installed sheets ----
+const sheet = (spec) => readFileSync(requireFromApp.resolve(spec), 'utf8');
+// A rule whose selector is a single class (`.fc-5r {`): a CSS rule, not the bare
+// class name the engine's own JS also contains.
+const ruleFor = (spec, prefix) => {
+  const m = sheet(spec).match(new RegExp(`(?:^|\\n)\\.(${prefix}[A-Za-z0-9_-]+)\\s*\\{`));
+  if (!m) throw new Error(`no single-class .${prefix}* rule in ${spec}`);
+  return { label: `.${m[1]} {`, re: new RegExp(`\\.${m[1]}\\s*\\{`) };
+};
+const checks = [
+  ['fullcalendar/skeleton.css', ruleFor('fullcalendar/skeleton.css', 'fc-')],
+  ['fullcalendar/themes/classic/theme.css', ruleFor('fullcalendar/themes/classic/theme.css', 'fc-classic-')],
+  ['fullcalendar/themes/classic/palette.css', { label: '--fc-classic-button: #…', re: /--fc-classic-button\s*:\s*#/ }],
+];
+const hex = sheet('fullcalendar/themes/classic/palette.css').match(/--fc-classic-button\s*:\s*#([0-9a-f]{6})\b/i);
+if (!hex) throw new Error('no --fc-classic-button hex in palette.css');
+const themedButton = `rgb(${[0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)).join(', ')})`;
 
 // ---- build (what `ng build` runs; @angular/cli itself is not needed) ----
 const { workspace } = await workspaces.readWorkspace(
@@ -36,58 +63,80 @@ registry.addPostTransform(schema.transforms.addUndefinedDefaults);
 registry.useXDeprecatedProvider((msg) => console.warn(msg));
 const architect = new Architect(new WorkspaceNodeModulesArchitectHost(workspace, root), registry);
 const logger = new logging.IndentLogger('ng');
-logger.subscribe((e) => console.log(e.message));
-const run = await architect.scheduleTarget({ project: 'app', target: 'build' }, {}, { logger });
-const out = await run.lastOutput;
-await run.stop();
-if (!out.success) {
-  console.error('FAIL: the Angular CLI build failed');
-  process.exit(1);
+logger.subscribe((e) => {
+  if (e.level === 'error' || e.level === 'fatal') console.error(e.message);
+});
+
+async function build(configuration, outDir) {
+  rmSync(join(root, outDir), { recursive: true, force: true });
+  const run = await architect.scheduleTarget(
+    { project: 'app', target: 'build', configuration },
+    {},
+    { logger },
+  );
+  const out = await run.lastOutput;
+  await run.stop();
+  if (!out.success) throw new Error(`the Angular CLI build (${configuration}) failed`);
+  return join(root, outDir, 'browser');
 }
 
-// ---- what the page actually delivers ----
-const browser = join(dist, 'browser');
-const files = readdirSync(browser);
-const html = readFileSync(join(browser, 'index.html'), 'utf8');
-const linked = files.filter((f) => f.endsWith('.css') && html.includes(f));
-const unlinked = files.filter((f) => f.endsWith('.css') && !html.includes(f));
-const delivered = [
-  ...files.filter((f) => f.endsWith('.js')),
-  ...linked,
-].map((f) => readFileSync(join(browser, f), 'utf8'));
+function delivered(browserDir) {
+  const files = readdirSync(browserDir);
+  const html = readFileSync(join(browserDir, 'index.html'), 'utf8');
+  const texts = files
+    .filter((f) => f.endsWith('.js') || (f.endsWith('.css') && html.includes(f)))
+    .map((f) => readFileSync(join(browserDir, f), 'utf8'));
+  return checks.map(([name, { label, re }]) => ({ name, label, hit: texts.some((t) => re.test(t)) }));
+}
 
-// ---- the rules that must be delivered, from the installed sheets ----
-// Read from the fullcalendar this app installs (the leaf's peer).
-const leafRequire = createRequire(join(root, '..', 'package.json'));
-// A rule whose selector is a single class (`.fc-5r {`), so the needle is a CSS
-// rule, not the bare class name the engine's own JS also contains.
-const ruleFor = (spec, prefix) => {
-  const css = readFileSync(leafRequire.resolve(spec), 'utf8');
-  const m = css.match(new RegExp(`(?:^|\\n)\\.(${prefix}[A-Za-z0-9_-]+)\\s*\\{`));
-  if (!m) throw new Error(`no single-class .${prefix}* rule in ${spec}`);
-  return { label: `.${m[1]} {`, re: new RegExp(`\\.${m[1]}\\s*\\{`) };
-};
-const checks = [
-  ['fullcalendar/skeleton.css', ruleFor('fullcalendar/skeleton.css', 'fc-')],
-  ['fullcalendar/themes/classic/theme.css', ruleFor('fullcalendar/themes/classic/theme.css', 'fc-classic-')],
-  ['fullcalendar/themes/classic/palette.css', { label: '--fc-classic-button: #…', re: /--fc-classic-button\s*:\s*#/ }],
-];
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+async function renderedButtonColor(browserDir) {
+  const server = createServer((req, res) => {
+    let p = join(browserDir, decodeURIComponent((req.url ?? '/').split('?')[0]));
+    if (p.endsWith('/') || !existsSync(p)) p = join(browserDir, 'index.html');
+    res.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream' });
+    res.end(readFileSync(p));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const next = page.getByRole('button', { name: /^Next / });
+    await next.waitFor({ timeout: 15_000 });
+    if (errors.length > 0) throw new Error(`page errors: ${errors.join('; ')}`);
+    return await next.evaluate((el) => getComputedStyle(el).backgroundColor);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
 
 let failed = false;
-for (const [sheet, { label, re }] of checks) {
-  const hit = delivered.some((text) => re.test(text));
-  console.log(`${hit ? 'ok  ' : 'FAIL'} ${sheet}: \`${label}\` ${hit ? 'delivered' : 'NOT delivered'}`);
-  if (!hit) failed = true;
+const report = (ok, msg) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`);
+  if (!ok) failed = true;
+};
+
+// 1. Documented setup: delivered and themed.
+const styled = await build('production', 'dist');
+for (const { name, label, hit } of delivered(styled)) {
+  report(hit, `[with angular.json styles] ${name}: \`${label}\` ${hit ? 'delivered' : 'NOT delivered'}`);
 }
-// The leaf ships its imported sheets `::ng-deep`-prefixed; the consumer's Angular
-// linker must compile that away (a browser drops a rule it can't parse).
-const ngDeep = delivered.some((text) => text.includes('::ng-deep'));
-console.log(`${ngDeep ? 'FAIL' : 'ok  '} no raw \`::ng-deep\` reaches the browser`);
-if (ngDeep) failed = true;
-if (failed) {
-  if (unlinked.length > 0) {
-    console.error(`(unlinked stylesheets in the output, which the page never loads: ${unlinked.join(', ')})`);
-  }
-  process.exit(1);
-}
-console.log('Angular CLI build delivers the FullCalendar leaf CSS.');
+const styledColor = await renderedButtonColor(styled);
+report(styledColor === themedButton, `[with angular.json styles] toolbar button ${styledColor} (themed = ${themedButton})`);
+
+// 2. Without the step: not delivered and not themed (why the step exists).
+const unstyled = await build('unstyled', 'dist-unstyled');
+const missing = delivered(unstyled).filter((c) => !c.hit);
+report(
+  missing.length === checks.length,
+  `[without styles] the leaf's CSS imports are not delivered by the builder (${missing.length}/${checks.length} missing)`,
+);
+const unstyledColor = await renderedButtonColor(unstyled);
+report(unstyledColor !== themedButton, `[without styles] toolbar button ${unstyledColor} (unthemed)`);
+
+if (failed) process.exit(1);
+console.log('Angular CLI: the documented angular.json `styles` setup delivers the FullCalendar CSS.');

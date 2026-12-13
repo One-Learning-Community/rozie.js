@@ -31,11 +31,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *     on the light-DOM targets it is ordinary document CSS;
  *   - no uncaught page errors throughout.
  *
- * Angular is proven here through the VR harness's analogjs/Vite build. The
- * Angular CLI application builder (`@angular/build:application`) is proven
- * elsewhere: `examples/consumers/angular-ts/cli` builds the FullCalendar leaf
- * with it and checks the CSS the page is delivered (`build-and-check.mjs`, run
- * by the `angular-cli-leaf-css` job in angular-matrix.yml).
+ * Angular is proven here through the VR harness's analogjs/Vite build, which
+ * delivers the leaf's bare CSS imports. The Angular CLI application builder
+ * (`@angular/build:application`) does not link CSS imported from TypeScript;
+ * its documented setup (the three sheets in angular.json `styles`) is proven
+ * elsewhere: `examples/consumers/angular-ts/cli/build-and-check.mjs`, run by the
+ * `angular-cli-leaf-css` job in angular-matrix.yml.
  *
  * Per `feedback_vr_linux_baselines`: computed-style assertions only — no
  * `toHaveScreenshot`, so there are no PNG baselines.
