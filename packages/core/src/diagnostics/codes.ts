@@ -701,8 +701,14 @@ export const RozieErrorCode = {
   // ignored on every target. React's `useEffect` and Svelte's `$effect` used to run a returned
   // function as a cleanup while the other four dropped it. Warned only for a statically known
   // function (a function literal); a returned call or identifier is evaluated and ignored, silently.
-  // ROZ165 is the next free code after ROZ164.
   UPDATE_CLEANUP_RETURN: 'ROZ164', // warning — $onUpdate(() => { …; return () => teardown() }): $onUpdate does not support a cleanup return, so the function is never called. Return the cleanup from $onMount, or tear down in $onUnmount.
+  // ROZ165 — React and Solid name the setter of every `<data>` key and every `model: true` prop
+  // `set` + the capitalized name (`log` → `setLog`). A binding with that exact name (another
+  // `<data>` key, a model prop, a `$computed`, a ref) is declared twice in their output, while the
+  // other four targets compile it. An error on every target keeps the source portable. A top-level
+  // `<script>` helper named like a setter is renamed by the emitters and stays ROZ524's internal
+  // assertion. ROZ166 is the next free code after ROZ165.
+  STATE_SETTER_NAME_COLLISION: 'ROZ165', // error — a `<data>` key, model prop, `$computed` or ref is named like the setter React and Solid generate for another `<data>` key or model prop (`log` + `setLog`), so it would be declared twice there. Rename one of the two.
 
   // ---- Compile-time correctness errors (Phase 2 Plan 02) — ROZ200..ROZ299 ----
   WRITE_TO_NON_MODEL_PROP: 'ROZ200', // error — SEM-02: $props.foo = … where foo lacks model: true (Phase 2 success criterion 2)

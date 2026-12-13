@@ -55,6 +55,7 @@ import { validateSlotPropCollision } from './validateSlotPropCollision.js';
 import { validateSlotRecordPropCollision } from './validateSlotRecordPropCollision.js';
 import { validateEmitNameCollision } from './validateEmitNameCollision.js';
 import { validateDefaultPortalCollision } from './validateDefaultPortalCollision.js';
+import { validateSetterNameCollision } from './validateSetterNameCollision.js';
 import { annotateDisplayWrap } from './annotateDisplayWrap.js';
 import { validateRestoreFocus } from './validateRestoreFocus.js';
 import { validateClone } from './validateClone.js';
@@ -543,6 +544,13 @@ export function lowerToIR(ast: RozieAST, opts: LowerOptions): LowerResult {
   // every `{scope:'data', path:[key]}` SignalRef dep is rewritten consistently.
   // Only-on-collision: a non-colliding state key is byte-identical (D-02).
   deconflictStateExposeCollision(ir);
+
+  // quick 261213-8pe — ROZ165. React and Solid generate `set<Name>` for every `<data>`
+  // key and model prop; a binding named exactly like one is declared twice there. Runs
+  // AFTER the `$expose` deconfliction so it sees the post-rename state/computed names the
+  // emitters see, and here (the chokepoint ROZ127 uses) so `compile()` and
+  // `@rozie/unplugin` both report it.
+  validateSetterNameCollision(ir, diagnostics);
 
   stampMissingFilename(diagnostics, opts.filename);
   return { ir, diagnostics, depGraph, bindings };
