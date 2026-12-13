@@ -197,7 +197,17 @@ function syncAll(): void {
 /** One shared constructable clone per readable document sheet, in document order. */
 function documentClones(): CSSStyleSheet[] {
   const out: CSSStyleSheet[] = [];
+  // A disabled sheet doesn't apply to the document, so it mustn't apply in the
+  // shadow root either. A `<link disabled>` is matched through the element as
+  // well as the sheet's own flag, and the observer re-syncs when that attribute
+  // toggles. (Setting `sheet.disabled` from script fires no mutation; it is
+  // picked up at the next re-sync.)
+  const disabledLinkSheets = new Set<CSSStyleSheet>();
+  for (const link of Array.from(document.querySelectorAll<HTMLLinkElement>('link[disabled]'))) {
+    if (link.sheet) disabledLinkSheets.add(link.sheet);
+  }
   for (const sheet of Array.from(document.styleSheets)) {
+    if (sheet.disabled || disabledLinkSheets.has(sheet)) continue;
     let rules: CSSRuleList;
     try {
       // Cross-origin sheets throw here (CORS) — skip them.

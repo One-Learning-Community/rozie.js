@@ -165,4 +165,28 @@ describe('adoptDocumentStyles', () => {
     el.remove();
     expect(__adoptDocumentStylesState()).toEqual({ observing: false, hosts: 0, pendingLinks: 0 });
   });
+  it('skips a disabled stylesheet at mount', async () => {
+    const s = addStyle('.engine { color: rgb(11, 12, 13); }');
+    s.sheet!.disabled = true;
+    const el = await mount();
+    expect(adopted(el)).not.toContain('rgb(11, 12, 13)');
+  });
+
+  it('follows a <link> whose `disabled` attribute toggles after mount', async () => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'data:text/css,.engine%7Bcolor:rgb(21,22,23)%7D';
+    const loaded = new Promise((r) => link.addEventListener('load', r, { once: true }));
+    document.head.appendChild(link);
+    added.push(link);
+    await loaded;
+    const el = await mount();
+    await vi.waitFor(() => expect(adopted(el)).toContain('rgb(21, 22, 23)'));
+
+    link.setAttribute('disabled', '');
+    await vi.waitFor(() => expect(adopted(el)).not.toContain('rgb(21, 22, 23)'));
+
+    link.removeAttribute('disabled');
+    await vi.waitFor(() => expect(adopted(el)).toContain('rgb(21, 22, 23)'));
+  });
 });
