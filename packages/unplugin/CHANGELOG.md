@@ -1,5 +1,13 @@
 # @rozie/unplugin
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [5f8b968]
+- Updated dependencies [7b9f733]
+  - @rozie/core@0.13.1
+
 ## 0.13.0
 
 ### Minor Changes

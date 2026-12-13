@@ -1,5 +1,17 @@
 # @rozie/core
 
+## 0.13.1
+
+### Patch Changes
+
+- 5f8b968: New compile error ROZ165. It fires when a `<data>` key, model prop, `$computed` or ref is named like the setter React and Solid generate for another `<data>` key or model prop. For example `log` and `setLog` in the same `<data>` block.
+
+  Before, the React and Solid output failed to build with `Identifier 'setLog' has already been declared` and the compiler reported nothing, while Vue, Svelte, Angular and Lit compiled the same source. Now it fails on every target at compile time, with a message that names both bindings. Rename one of the two.
+
+- 7b9f733: On React and Solid, a `<script>` function, const, `$inject` binding or import named like a generated setter (`setOpen` beside `<data>` `open`) is now the thing the template, `<listeners>` and Solid's `$computed`, `$onMount`, `$onUnmount` and `$watch` bodies call. Before, they called the raw state setter instead, while the script clone had already renamed the author's binding to `setOpen$local` (an import is now aliased `setOpen$import`). An `$expose` verb named like a setter keeps its public name on the handle and points at the author's function.
+
+  React template references to a binding named like a React-internal name (`attrs`, `props`), and Solid lifecycle, computed and watch bodies that read a binding renamed for a Solid reserved name (`local`, `attrs`), now read the author's binding as well.
+
 ## 0.13.0
 
 ### Minor Changes
