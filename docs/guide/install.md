@@ -185,6 +185,26 @@ pnpm rozie build src/Counter.rozie --target react   # writes Counter.d.rozie.ts 
 pnpm rozie watch src/                                # refreshes sidecars on change
 ```
 
+### Turning sidecar generation off
+
+If you do not want generated files in your source tree, or you type `.rozie` imports some other way, pass `sidecar: false`:
+
+```ts
+Rozie({ target: 'react', sidecar: false })
+```
+
+With that set, the build stops writing `<Name>.d.rozie.ts` next to your `.rozie` files, both at build start and on Vite hot updates, for every bundler. Leaving the option out is the same as `sidecar: true`. A value that is not a boolean (for example the string `'false'`) fails at config load with `ROZ405`.
+
+What you give up: `.rozie` imports no longer get per-module types from Rozie, so you need your own declarations for them.
+
+Sidecars that already exist are not deleted. They are gitignored build artefacts, so remove them yourself once you have opted out.
+
+Angular is unaffected. It never writes sidecars, and it still deletes stale ones, whatever the option says.
+
+The CLI has the matching flag. `rozie build --no-sidecar` and `rozie watch --no-sidecar` skip only the `.d.rozie.ts` files. `--no-types` skips those as well as React's `.d.ts`.
+
+A package that opted out will fail `node scripts/check-sidecar-staleness.mjs --require-complete`, which reports the missing sidecars. Do not pass `--require-complete` for that package.
+
 ## Standalone CLI
 
 For one-shot codegen (CI, doc builds, ahead-of-time emit):

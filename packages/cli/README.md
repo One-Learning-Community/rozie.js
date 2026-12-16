@@ -32,7 +32,8 @@ rozie watch src/components/ --target react --out dist/
 | `-t, --target <names>` | Comma-separated list of `vue\|react\|svelte\|angular\|solid\|lit` (default `vue`). |
 | `-o, --out <path>` | Output directory. Required when compiling multiple files or multiple targets (`ROZ852`); required for `target=react` because it emits sidecars (`ROZ855`); always required for `watch` (`ROZ856`). |
 | `--source-map` | Emit `.map` sidecars (off by default). |
-| `--no-types` | Skip `.d.ts` emission (React-only — inline-typed for Vue/Svelte/Angular). |
+| `--no-types` | Skip React's `.d.ts` and the `.d.rozie.ts` type sidecar (every target). |
+| `--no-sidecar` | Skip only the `<Name>.d.rozie.ts` type sidecar, for every target. React's `.d.ts` still emits unless `--no-types` is given. |
 | `--pretty` | Format emitted artefacts with Prettier before write (off by default). |
 | `--no-cva` | Angular-only: suppress the auto `ControlValueAccessor` emit on single-`model` components. No-op for other targets. |
 | `--solid-style-target <head\|root>` | Solid-only: where component styles go. `head` (default) injects into `document.head`; `root` puts them in the shadow root or document the component renders in. No-op for other targets. |
