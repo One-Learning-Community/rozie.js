@@ -8,7 +8,11 @@ Shipped. The `rozie` binary exposes `build` and `watch` commands across all six 
 
 ## Install
 
-Not yet published to npm (current version `0.1.0`; publishing is gated on the public release workflow). Inside the monorepo it is available as the `rozie` bin.
+```bash
+pnpm add -D @rozie/cli
+```
+
+This provides the `rozie` bin. Inside this monorepo the packages are linked with `workspace:*`.
 
 ## Usage
 

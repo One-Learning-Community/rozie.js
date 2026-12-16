@@ -8,16 +8,11 @@ Shipped. The full parse → semantic-analysis → reactivity → IR-lowering pip
 
 ## Install
 
-Not yet published to npm (current version `0.1.0`; publishing is gated on the public release workflow). Inside the monorepo:
-
-```jsonc
-// package.json
-{
-  "dependencies": {
-    "@rozie/core": "workspace:*"
-  }
-}
+```bash
+pnpm add @rozie/core
 ```
+
+Inside this monorepo the packages are linked with `workspace:*`.
 
 ## Usage
 

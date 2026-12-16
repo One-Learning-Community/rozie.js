@@ -8,18 +8,11 @@ Shipped for all six targets — `vue`, `react`, `svelte`, `angular`, `solid`, an
 
 ## Install
 
-Not yet published to npm (current version `0.1.0`; publishing is gated on the public release workflow). Inside the monorepo, depend on it plus the runtime package for your target:
-
-```jsonc
-// package.json
-{
-  "dependencies": {
-    "@rozie/unplugin": "workspace:*",
-    "@rozie/runtime-react": "workspace:*", // or -vue / -svelte / -solid / -lit
-    "react": "^18"
-  }
-}
+```bash
+pnpm add -D @rozie/unplugin
 ```
+
+Add the runtime package for your target (`@rozie/runtime-react`, `-vue`, `-svelte`, `-solid`, `-lit` or `-angular`) as a normal dependency. Inside this monorepo the packages are linked with `workspace:*`.
 
 ## Usage
 

@@ -49,6 +49,19 @@ On Angular the package's `.rozie.ts` disk-cache files have to be written before 
 
 The sidecar walk stops at `node_modules` and nested packages (see [Sidecar generation stops at nested-package boundaries](#sidecar-generation-stops-at-nested-package-boundaries)), so type these imports through the package's own declarations or a `declare module '*.rozie'` fallback.
 
+**With `@rozie/babel-plugin`**, the plugin resolves the specifier the way the compiler resolves `<components>`: through the package's `exports` (a plain string target, or a `rozie`, `import` or `default` condition) and workspace symlinks. Because the plugin writes a compiled file for every `.rozie` it handles, the rules differ from the bundler-based plugins:
+
+- The compiled file is written next to the real `.rozie`, inside the workspace-linked package's own source folder, and the import is rewritten to a relative path to it.
+- A real path inside `node_modules` (installed packages, including pnpm's `.pnpm` folder) stops the build with **ROZ825** instead of writing there. Use the package's pre-compiled build for your framework, or `@rozie/unplugin`, which compiles in memory.
+- A specifier that does not resolve stops the build with **ROZ824**. A name without `./` that exists next to the importing file still compiles from there.
+- A package that maps the subpath to a non-`.rozie` file is left to your bundler.
+- Angular follows the same rules. There is no `prebuildExtraRoots` on this path, because the plugin's Angular output is already a `.ts` file on disk.
+- Relative and absolute imports behave as before.
+
+The Babel plugin also compiles the local children a component declares in `<components>`, recursively, so the parent's emitted child import points at a file that exists. A child that comes from a published package goes to that package's per-framework build instead, as the emitter already arranges. A child that resolves into `node_modules` is refused with ROZ825, and one that cannot be found with ROZ824.
+
+The plugin records the target and options behind each generated file in a hidden `.<file>.rozie-babel.json` next to it (for example `.WordPick.tsx.rozie-babel.json`) and rebuilds the file when either changes. So React and Solid builds (both `.tsx`), or Lit and Angular builds (both `.ts`), can take turns on one folder. Two such builds must not run at the same time against it. Add `.*.rozie-babel.json` to your ignore rules next to the generated files.
+
 ### Per-target options: `angular: { cva }`
 
 On the Angular target, components with exactly one `model: true` prop automatically implement `ControlValueAccessor` so they bind to `[(ngModel)]` / `formControlName` like native form controls (see [the forms-integration contract](/guide/props-and-two-way#angular-a-single-model-component-is-a-real-form-control)). This is **on by default**. To turn it off:
@@ -95,7 +108,7 @@ rozie build src/Card.rozie -t solid -o dist --solid-style-target root
 compile(source, { target: 'solid', solid: { styleTarget: 'root' } })
 ```
 
-Leaving the option out, or passing `'head'`, produces the same output as before. A malformed value (a non-object `solid`, or a `styleTarget` other than `'head'` or `'root'`) fails fast at plugin-construction time with **ROZ406**, before any build hook runs. The option is a no-op for the other five targets. The babel plugin only rebuilds an already-generated sibling file when its `.rozie` is newer, so after changing `solid.styleTarget` touch (or delete the sibling of) the `.rozie` files, the same as for `angular.cva`.
+Leaving the option out, or passing `'head'`, produces the same output as before. A malformed value (a non-object `solid`, or a `styleTarget` other than `'head'` or `'root'`) fails fast at plugin-construction time with **ROZ406**, before any build hook runs. The option is a no-op for the other five targets. The babel plugin notices a changed `solid.styleTarget` (and a changed `angular.cva`) and rebuilds the generated sibling file, so there is nothing to touch or delete.
 
 ## Typed `.rozie` imports (per-framework setup)
 
