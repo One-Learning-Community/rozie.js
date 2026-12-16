@@ -123,8 +123,14 @@ export interface KeynavActionOpts {
   getActive: () => number;
   /** Writes the active index — the SAME binding's setter (two-way, mirrors `r-model`). */
   setActive: (i: number) => void;
-  /** `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never selection). */
-  onCommit: (i: number) => void;
+  /**
+   * `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never
+   * selection). OPTIONAL: absent means the author bound no commit handler, so
+   * Enter is left to the browser (not `preventDefault`-ed — a native `<button>`
+   * inside the group activates) and a click only sets active. Presence is
+   * snapshotted once at mount, like `onPage`.
+   */
+  onCommit?: (i: number) => void;
   /**
    * `r-keynav-active-class="…"` (SPEC §9) — additive class tokens toggled on
    * the active item via `classList.add`/`.remove`, on top of the always-
@@ -261,7 +267,7 @@ function applyActiveEffects(
 
 /**
  * Svelte 5 action: `use:keynav={{ config, active, getSource, getActive,
- * setActive, onCommit, activeClass?, windower?, onPage?, gridColumns? }}` on
+ * setActive, onCommit?, activeClass?, windower?, onPage?, gridColumns? }}` on
  * the `r-keynav` root element. Attaches a single root
  * `keydown`/`pointerdown` delegation (no per-item listeners, SPEC §8)
  * driving `@rozie/runtime-keynav-core`'s state machine, and applies the
@@ -283,8 +289,14 @@ export function keynav(
     getSource: () => currentOpts.getSource(),
     getActive: () => currentOpts.getActive(),
     setActive: (i) => currentOpts.setActive(i),
-    commit: (i) => currentOpts.onCommit(i),
   };
+  // 261216-51h — `onCommit` presence snapshotted once at mount (same
+  // convention as `onPage` below); the call delegates through `currentOpts`
+  // so `update()` still swaps the handler. Absent => `host.commit` stays unset
+  // and the machine leaves Enter to the browser.
+  if (opts.onCommit !== undefined) {
+    host.commit = (i) => currentOpts.onCommit?.(i);
+  }
   // `exactOptionalPropertyTypes` — build `windower` via conditional property
   // assignment rather than an object-literal `windower: possiblyUndefined`
   // (mirrors 71-03's `itemMetaAt` / the React and Vue references' identical

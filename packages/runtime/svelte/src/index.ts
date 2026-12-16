@@ -23,7 +23,7 @@
  *   - `keynav` (Phase 71 — `r-keynav` Svelte target-pair) — the Svelte 5
  *     action driving `@rozie/runtime-keynav-core`'s framework-neutral state
  *     machine. Emitted as `use:keynav={{ config, active, getSource,
- *     getActive, setActive, onCommit, activeClass?, windower? }}` on the
+ *     getActive, setActive, onCommit?, activeClass?, windower? }}` on the
  *     `r-keynav` root element. See `keynav.ts`'s module doc comment for why
  *     this is an action `update()`, not a separate `$effect` block.
  *

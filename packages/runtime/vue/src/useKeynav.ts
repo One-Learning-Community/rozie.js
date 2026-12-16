@@ -123,8 +123,14 @@ export interface UseKeynavOpts {
   getActive: () => number;
   /** Writes the active index — the SAME binding's setter (two-way, mirrors `r-model`). */
   setActive: (i: number) => void;
-  /** `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never selection). */
-  onCommit: (i: number) => void;
+  /**
+   * `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never
+   * selection). OPTIONAL: absent means the author bound no commit handler, so
+   * Enter is left to the browser (not `preventDefault`-ed — a native `<button>`
+   * inside the group activates) and a click only sets active. Presence is
+   * snapshotted when the root attaches, like `onPage`.
+   */
+  onCommit?: (i: number) => void;
   /**
    * `r-keynav-active-class="…"` (SPEC §9) — additive class tokens toggled on
    * the active item via `classList.add`/`.remove`, on top of the always-
@@ -214,8 +220,13 @@ export function useKeynav(
           getSource: () => opts.getSource(),
           getActive: () => opts.getActive(),
           setActive: (i) => opts.setActive(i),
-          commit: (i) => opts.onCommit(i),
         };
+        // 261216-51h — `onCommit` forwards to `host.commit` only when the
+        // author wired `@keynav-commit`; absent => `host.commit` stays unset
+        // and the machine leaves Enter to the browser.
+        if (opts.onCommit !== undefined) {
+          host.commit = (i) => opts.onCommit?.(i);
+        }
         if (opts.windower !== undefined) {
           host.windower = opts.windower;
         }
