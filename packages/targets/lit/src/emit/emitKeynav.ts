@@ -369,9 +369,15 @@ function buildHandlerCode(
   return `(${paramName}) => { ${handlerCode}; }`;
 }
 
-/** `onCommit: (i: number) => void`. See `buildHandlerCode`'s doc comment. */
-function buildOnCommitCode(root: TemplateElementIR, ir: IRComponent): string {
-  return buildHandlerCode(root, ir, 'keynav-commit', 'i') ?? '() => {}';
+/**
+ * `onCommit: (i: number) => void`. See `buildHandlerCode`'s doc comment.
+ * Returns `null` (not a no-op fallback) when `@keynav-commit` isn't authored
+ * on this root (261216-51h) — the caller OMITS the `onCommit` option, the
+ * same shape as `onPage`, so the runtime can tell "unbound" from "bound" and
+ * leave Enter to the browser instead of `preventDefault`-ing it.
+ */
+function buildOnCommitCode(root: TemplateElementIR, ir: IRComponent): string | null {
+  return buildHandlerCode(root, ir, 'keynav-commit', 'i');
 }
 
 /**
@@ -415,8 +421,14 @@ export function buildKeynavFieldDecls(
     `    getSource: ${buildGetSourceCode(plan, ir)},`,
     `    getActive: () => ${plan.activeGet},`,
     `    setActive: (i: number) => { ${plan.activeGet} = i; },`,
-    `    onCommit: ${buildOnCommitCode(plan.rootElement, ir)},`,
   ];
+  // 261216-51h — `onCommit` is omitted entirely when no `@keynav-commit` is
+  // bound (same shape as `onPage`); pushed here so a bound root's output keeps
+  // its byte order.
+  const onCommitCode = buildOnCommitCode(plan.rootElement, ir);
+  if (onCommitCode !== null) {
+    optsLines.push(`    onCommit: ${onCommitCode},`);
+  }
   if (plan.keynavRoot.activeClassExpression) {
     optsLines.push(
       `    activeClass: ${rewriteTemplateExpression(plan.keynavRoot.activeClassExpression, ir)},`,

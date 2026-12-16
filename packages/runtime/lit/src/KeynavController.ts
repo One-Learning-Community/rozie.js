@@ -96,8 +96,14 @@ export interface KeynavControllerOpts {
   getActive: () => number;
   /** Writes the active index — the SAME binding's setter (two-way, mirrors `r-model`). */
   setActive: (i: number) => void;
-  /** `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never selection). */
-  onCommit: (i: number) => void;
+  /**
+   * `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never
+   * selection). OPTIONAL: absent means the author bound no commit handler, so
+   * Enter is left to the browser (not `preventDefault`-ed — a native `<button>`
+   * inside the group activates) and a click only sets active. Presence is
+   * snapshotted in `hostConnected`, like `onPage`.
+   */
+  onCommit?: (i: number) => void;
   /**
    * `r-keynav-active-class="…"` (SPEC §9) — additive class tokens toggled on
    * the active item via `classList.add`/`.remove`, on top of the always-
@@ -332,8 +338,13 @@ export class KeynavController implements ReactiveController {
       getSource: () => this.opts.getSource(),
       getActive: () => this.opts.getActive(),
       setActive: (i) => this.opts.setActive(i),
-      commit: (i) => this.opts.onCommit(i),
     };
+    // 261216-51h — `onCommit` presence snapshotted at connect (same
+    // convention as `onPage` below). Absent => `host.commit` stays unset and
+    // the machine leaves Enter to the browser.
+    if (this.opts.onCommit !== undefined) {
+      host.commit = (i) => this.opts.onCommit?.(i);
+    }
     // `exactOptionalPropertyTypes` — conditional assignment, mirrors 71-03's
     // `itemMetaAt` fix / the React reference's identical `windower` build.
     if (this.opts.windower !== undefined) {

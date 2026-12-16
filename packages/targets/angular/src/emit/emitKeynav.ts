@@ -480,13 +480,19 @@ function buildHandlerCode(
   return `(${paramName}) => { ${handlerCode}; }`;
 }
 
-/** `commit: (i: number) => void`. See `buildHandlerCode`'s doc comment. */
+/**
+ * `commit: (i: number) => void`. See `buildHandlerCode`'s doc comment.
+ * Returns `null` (not a no-op fallback) when `@keynav-commit` isn't authored
+ * on this root (261216-51h) — the caller OMITS the `commit` host field, the
+ * same shape as `page`, so keynav-core can tell "unbound" from "bound" and
+ * leave Enter to the browser instead of `preventDefault`-ing it.
+ */
 function buildCommitCode(
   root: TemplateElementIR,
   ir: IRComponent,
   listenerOpts: RewriteListenerOpts,
-): string {
-  return buildHandlerCode(root, ir, listenerOpts, 'keynav-commit', 'i') ?? '() => {}';
+): string | null {
+  return buildHandlerCode(root, ir, listenerOpts, 'keynav-commit', 'i');
 }
 
 /**
@@ -792,8 +798,13 @@ export function buildKeynavClassEmission(
       `  getSource: ${getSourceCode},`,
       `  getActive: () => ${active.get},`,
       `  setActive: ${active.set},`,
-      `  commit: ${commitCode},`,
     ];
+    // 261216-51h — the `commit` host field is omitted entirely when no
+    // `@keynav-commit` is bound (same shape as `page`); pushed here so a bound
+    // root's output keeps its byte order.
+    if (commitCode !== null) {
+      hostLines.push(`  commit: ${commitCode},`);
+    }
     if (pageCode !== null) {
       hostLines.push(`  page: ${pageCode},`);
     }

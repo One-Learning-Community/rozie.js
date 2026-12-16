@@ -117,7 +117,7 @@ r-keynav-active-class="<class spec>"                             (optional, on t
 
 - **`r-keynav-item="{ label?, disabled? }"`** — tags each rendered row. `label` feeds typeahead matching; `disabled` feeds `.skipdisabled`. The item's index comes from its enclosing `r-for`.
 - **`:source="<items array>"`** — the data array the primitive navigates (not the rendered DOM — required because the list may be virtualized). **Sugar:** omit `:source` and the compiler synthesizes it from the co-located `r-for` producing the `r-keynav-item` elements — a static menu never has to mention a source at all.
-- **`@keynav-commit="…"`** — fires on Enter or a click on an item, with the active index. `r-keynav` manages the active index and focus; **you** own selection semantics (single vs. multiple, toggle vs. replace) via this event — navigation and selection are deliberately separate concerns.
+- **`@keynav-commit="…"`** — fires on Enter or a click on an item, with the active index. When no `@keynav-commit` is bound, Enter is not handled by `r-keynav` at all, so it keeps its native behavior (a `<button>` inside the group activates from the keyboard) and a click only sets active. `r-keynav` manages the active index and focus; **you** own selection semantics (single vs. multiple, toggle vs. replace) via this event — navigation and selection are deliberately separate concerns.
 - **`r-keynav-active-class`** — optional; see [Active-item styling](#active-item-styling) below.
 
 ## Two examples
@@ -184,9 +184,9 @@ The combobox example is the proof that association is **shared reactive state** 
 | --- | --- |
 | Arrow (per orientation) | move active ±1 (wrap if `.loop`, skip disabled if `.skipdisabled`) |
 | Home / End | move to first / last enabled |
-| Enter | fires `@keynav-commit` with the active index |
+| Enter | fires `@keynav-commit` with the active index and prevents the browser default, only when a `@keynav-commit` handler is bound; otherwise Enter is left to the browser |
 | printable characters | typeahead to a matching `label` (if `.typeahead`) — case-insensitive prefix match, ~500ms buffer reset |
-| click on an item | sets active to it and fires `@keynav-commit` |
+| click on an item | sets active to it and fires `@keynav-commit` when one is bound |
 
 `Escape`, `Tab`, and open/close semantics stay with you — they belong to the surrounding widget (a popover, a dialog), not to navigation.
 
@@ -248,7 +248,7 @@ The argument is the column-count expression — a numeric literal (`7`) or a rea
 | `Home` / `End` | first / last cell **of the active row** |
 | `Ctrl`+`Home` / `Ctrl`+`End` | first / last cell **of the whole grid** |
 | `PageUp` / `PageDown` | no active change; fires `@keynav-page { reason: 'pageup' \| 'pagedown', axis: 'column' }` |
-| `Enter` | commit — a no-op when the active cell is disabled |
+| `Enter` | commit — a no-op when the active cell is disabled; with no `@keynav-commit` bound, Enter is left to the browser |
 
 A ragged last row (`count % columns !== 0`, e.g. a trailing partial week) is legal: `↓` from the row above a missing trailing cell fires a column-axis `@keynav-page` boundary event rather than landing out of bounds, `End` on that row resolves to the last cell that actually exists, and `Ctrl`+`End` always resolves to `count - 1`.
 
