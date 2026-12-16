@@ -1,8 +1,8 @@
 ---
-"@rozie/core": patch
-"@rozie/unplugin": patch
-"@rozie/cli": patch
-"@rozie/babel-plugin": patch
+"@rozie/core": minor
+"@rozie/unplugin": minor
+"@rozie/cli": minor
+"@rozie/babel-plugin": minor
 "@rozie/runtime-solid": patch
 ---
 
