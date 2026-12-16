@@ -223,6 +223,8 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
    */
   function onKeydownGrid(e: KeynavKeyboardEvent): void {
     if (e.key === 'Enter') {
+      // No `@keynav-commit` bound: Enter is not ours, leave it to the browser.
+      if (host.commit === undefined) return;
       e.preventDefault();
       const active = host.getActive();
       // Grid mode is inert-by-default (SPEC §5): a disabled active cell
@@ -327,6 +329,9 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
       return;
     }
     if (e.key === 'Enter') {
+      // No `@keynav-commit` bound: Enter is not ours, leave it to the browser
+      // (a native <button> inside the group activates).
+      if (host.commit === undefined) return;
       e.preventDefault();
       host.commit(host.getActive());
       return;
@@ -365,9 +370,9 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
     host.setActive(idx);
     // Grid mode: pointer activation on a disabled cell sets active
     // (consistent with keyboard landing) but does not commit (SPEC §5).
-    // The 1D path keeps its unconditional commit.
+    // The 1D path commits unconditionally whenever a handler is bound.
     if (config.grid && isDisabled(idx)) return;
-    host.commit(idx);
+    host.commit?.(idx);
   }
 
   function moveTo(i: number): void {

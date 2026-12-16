@@ -131,8 +131,14 @@ export interface UseKeynavOpts {
   getActive: () => number;
   /** Writes the active index — the SAME binding's setter (two-way, mirrors `r-model`). */
   setActive: (i: number) => void;
-  /** `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never selection). */
-  onCommit: (i: number) => void;
+  /**
+   * `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never
+   * selection). OPTIONAL: absent means the author bound no commit handler, so
+   * Enter is left to the browser (not `preventDefault`-ed — a native `<button>`
+   * inside the group activates) and a click only sets active. Presence is
+   * snapshotted at (re)attachment, like `onPage`.
+   */
+  onCommit?: (i: number) => void;
   /**
    * `r-keynav-active-class="…"` (SPEC §9) — additive class tokens toggled on
    * the active item via `classList.add`/`.remove`, on top of the always-
@@ -284,8 +290,13 @@ export function useKeynav(
       getSource: () => optsRef.current.getSource(),
       getActive: () => optsRef.current.getActive(),
       setActive: (i) => optsRef.current.setActive(i),
-      commit: (i) => optsRef.current.onCommit(i),
     };
+    // 261216-51h — `onCommit` presence snapshotted at (re)attachment (same
+    // convention as `onPage` below). Absent => `host.commit` stays unset and
+    // the machine leaves Enter to the browser.
+    if (optsRef.current.onCommit !== undefined) {
+      host.commit = (i) => optsRef.current.onCommit?.(i);
+    }
     // Snapshot at (re)attachment — no v1 fixture swaps a windower's identity
     // mid-lifecycle (SPEC §10 wiring lands with a future virtualized-list
     // plan); revisit if that changes.

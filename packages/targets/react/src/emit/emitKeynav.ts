@@ -421,9 +421,14 @@ function buildHandlerCode(
  * examples: `run(items[$data.active])`) is wrapped in `(i) => { ...; }` —
  * `i` is exposed but unused by SPEC's examples, which read `$data.active`
  * themselves instead; either style works.
+ *
+ * Returns `null` (not a no-op fallback) when `@keynav-commit` isn't authored
+ * on this root (261216-51h) — the caller OMITS the `onCommit` opts line, the
+ * same shape as `onPage`, so the runtime can tell "unbound" from "bound" and
+ * leave Enter to the browser instead of `preventDefault`-ing it.
  */
-function buildOnCommitCode(root: TemplateElementIR, ir: IRComponent): string {
-  return buildHandlerCode(root, ir, 'keynav-commit', 'i') ?? '() => {}';
+function buildOnCommitCode(root: TemplateElementIR, ir: IRComponent): string | null {
+  return buildHandlerCode(root, ir, 'keynav-commit', 'i');
 }
 
 /**
@@ -504,8 +509,14 @@ export function buildKeynavScriptInjections(
     `  getSource: ${buildGetSourceCode(plan, ir)},`,
     `  getActive: () => ${plan.activeGet},`,
     `  setActive: ${plan.activeSet},`,
-    `  onCommit: ${buildOnCommitCode(plan.rootElement, ir)},`,
   ];
+  // 261216-51h — `onCommit` is omitted entirely when no `@keynav-commit` is
+  // bound (same shape as `onPage`); pushed here so a bound root's output keeps
+  // its byte order.
+  const onCommitCode = buildOnCommitCode(plan.rootElement, ir);
+  if (onCommitCode !== null) {
+    optsLines.push(`  onCommit: ${onCommitCode},`);
+  }
   if (plan.keynavRoot.activeClassExpression) {
     optsLines.push(
       `  activeClass: ${rewriteTemplateExpression(plan.keynavRoot.activeClassExpression, ir)},`,

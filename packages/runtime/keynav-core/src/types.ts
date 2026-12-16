@@ -88,7 +88,16 @@ export interface KeynavHost {
   getSource(): unknown[];
   getActive(): number;
   setActive(i: number): void;
-  commit(i: number): void;
+  /**
+   * Optional `@keynav-commit` hook. ABSENT means the author bound no commit
+   * handler: Enter is then not a keynav key at all (the machine returns
+   * without `preventDefault()`, so the browser's own Enter behavior runs and a
+   * native `<button>` inside the group activates), and pointer activation only
+   * sets active. Additive in the same way as `page?`: every host literal that
+   * already supplies `commit` keeps satisfying `KeynavHost` and behaves exactly
+   * as before.
+   */
+  commit?(i: number): void;
   /** Optional full-dataset addressing for virtualized lists (SPEC §10). */
   windower?: import('./windower.js').KeynavWindower;
   /**
