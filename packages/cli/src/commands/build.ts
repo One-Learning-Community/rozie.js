@@ -9,6 +9,8 @@
 //     (D-93 byte-identical contract; Plan 06-06 parity gate enforces drift)
 //   • Writes `dist/{target}/{source-rel}/Foo.{ext}` per D-89
 //   • Emits .d.ts sidecars by default (D-90); --no-types opts out
+//   • Writes a .d.rozie.ts type sidecar per output by default; --no-sidecar skips only that
+//     file (261216-51f), --no-types skips it together with React's .d.ts
 //   • Suppresses .map sidecars by default (D-91); --source-map opts in
 //   • Errors with ROZ855 when target=react and --out is null (sidecars cannot
 //     stream to stdout)
@@ -65,6 +67,11 @@ export interface BuildOptionsExt {
   sourceMap?: boolean;
   /** D-90 default true — emit .d.ts sidecars; --no-types maps to false. */
   types?: boolean;
+  /**
+   * Quick 261216-51f — default true. `false` skips the `<Name>.d.rozie.ts` type sidecar for
+   * every target; React's `.d.ts` is still governed by `types`. `--no-sidecar` maps to `false`.
+   */
+  sidecar?: boolean;
   /** Project root used for source-rel-path computation; defaults to process.cwd(). */
   root?: string;
   /**
@@ -227,6 +234,7 @@ export async function runBuildMatrix(
   const outDir = opts.out !== undefined ? pathResolve(opts.out) : null;
   const rootDir = opts.root ?? process.cwd();
   const wantTypes = opts.types !== false; // D-90 default true
+  const wantSidecar = wantTypes && opts.sidecar !== false; // 261216-51f; --no-types drops both
   const wantSourceMap = opts.sourceMap === true; // D-91 default false
   const wantPretty = opts.pretty === true; // off by default per PROJECT.md
 
@@ -342,7 +350,7 @@ export async function runBuildMatrix(
       // REQ-7 (LOCKED GITIGNORED): `*.d.rozie.ts` is already matched by the
       // existing `.gitignore:29 *.rozie.ts` rule — these are generated artefacts,
       // ignore-not-commit. NO new gitignore rule is added.
-      const sidecarText = wantTypes ? renderSidecar(source, target, input) : null;
+      const sidecarText = wantSidecar ? renderSidecar(source, target, input) : null;
       const sidecarPath =
         sidecarText !== null
           ? outPath.slice(0, outPath.length - TARGET_EXTENSIONS[target].length) + '.d.rozie.ts'

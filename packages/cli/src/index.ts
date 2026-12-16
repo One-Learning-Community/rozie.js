@@ -34,6 +34,11 @@ interface BuildCliOpts {
   out?: string;
   sourceMap?: boolean;
   types?: boolean;
+  /**
+   * Quick 261216-51f — commander's `--no-sidecar` inverted boolean: present on argv →
+   * `opts.sidecar === false`; absent → `true`. Skips the `<Name>.d.rozie.ts` sidecar.
+   */
+  sidecar?: boolean;
   pretty?: boolean;
   /**
    * Phase 23 — Angular-only. Commander's `--no-cva` inverted boolean: present
@@ -102,7 +107,12 @@ export async function runCli(argv: readonly string[]): Promise<void> {
     // creates the inverted boolean: `--no-types` on argv → opts.types === false.
     .option(
       '--no-types',
-      'skip .d.ts emission (React-only — no-op for inline-typed Vue/Svelte/Angular)',
+      'skip type emission: React\'s .d.ts and the .d.rozie.ts sidecar for every target',
+    )
+    // Quick 261216-51f — skip only the .d.rozie.ts sidecar (default ON).
+    .option(
+      '--no-sidecar',
+      'skip the <Name>.d.rozie.ts type sidecar for every target (React\'s .d.ts still emits unless --no-types is given)',
     )
     // PROJECT.md "Out of Scope" carve-out: --pretty IS in scope for the
     // CLI specifically; just not v1's default. Off by default so the
@@ -134,6 +144,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
         ...(opts.out !== undefined ? { out: opts.out } : {}),
         ...(opts.sourceMap === true ? { sourceMap: true } : {}),
         ...(opts.types === false ? { types: false } : {}),
+        ...(opts.sidecar === false ? { sidecar: false } : {}),
         ...(opts.pretty === true ? { pretty: true } : {}),
         ...(opts.cva === false ? { cva: false } : {}),
         ...(opts.safeInterpolation === false ? { safeInterpolation: false } : {}),
@@ -167,7 +178,12 @@ export async function runCli(argv: readonly string[]): Promise<void> {
     )
     .option(
       '--no-types',
-      'skip .d.ts emission (React-only — no-op for inline-typed Vue/Svelte/Angular)',
+      'skip type emission: React\'s .d.ts and the .d.rozie.ts sidecar for every target',
+    )
+    // Quick 261216-51f — skip only the .d.rozie.ts sidecar (default ON).
+    .option(
+      '--no-sidecar',
+      'skip the <Name>.d.rozie.ts type sidecar for every target (React\'s .d.ts still emits unless --no-types is given)',
     )
     .option(
       '--pretty',
@@ -190,6 +206,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
         ...(opts.out !== undefined ? { out: opts.out } : {}),
         ...(opts.sourceMap === true ? { sourceMap: true } : {}),
         ...(opts.types === false ? { types: false } : {}),
+        ...(opts.sidecar === false ? { sidecar: false } : {}),
         ...(opts.pretty === true ? { pretty: true } : {}),
         ...(opts.cva === false ? { cva: false } : {}),
         ...(opts.safeInterpolation === false ? { safeInterpolation: false } : {}),

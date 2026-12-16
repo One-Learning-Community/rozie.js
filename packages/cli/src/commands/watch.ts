@@ -1,7 +1,7 @@
 // `rozie watch` subcommand — chokidar-driven incremental recompile.
 //
 // Mirrors `rozie build`'s flag surface (--target, --out, --source-map,
-// --no-types) but is long-running. Intended for a component-library
+// --no-types, --no-sidecar) but is long-running. Intended for a component-library
 // author iterating on a .rozie file while a live framework dev server
 // in another terminal consumes the emitted .tsx/.vue/.svelte/etc.
 //
@@ -46,6 +46,11 @@ export interface WatchOptions {
   sourceMap?: boolean;
   /** D-90 default true. */
   types?: boolean;
+  /**
+   * Quick 261216-51f — default true. `false` skips the `<Name>.d.rozie.ts` type sidecar for
+   * every target; React's `.d.ts` is still governed by `types`. Mirrors the `rozie build` flag.
+   */
+  sidecar?: boolean;
   /** Project root for source-rel-path computation; defaults to process.cwd(). */
   root?: string;
   /**
@@ -151,6 +156,7 @@ export async function runWatch(
   const outDir = pathResolve(opts.out);
   const rootDir = opts.root ?? process.cwd();
   const wantTypes = opts.types !== false;
+  const wantSidecar = wantTypes && opts.sidecar !== false; // 261216-51f; --no-types drops both
   const wantSourceMap = opts.sourceMap === true;
   const wantPretty = opts.pretty === true;
   const cvaOff = opts.cva === false; // Phase 23 — Angular CVA opt-out
@@ -173,7 +179,7 @@ export async function runWatch(
   }
 
   for (const input of inputs) {
-    await compileOne(input, targets, outDir, rootDir, wantTypes, wantSourceMap, wantPretty, cvaOff, safeInterpOff, solidStyleTarget, stderrWrite, stdoutWrite);
+    await compileOne(input, targets, outDir, rootDir, wantTypes, wantSidecar, wantSourceMap, wantPretty, cvaOff, safeInterpOff, solidStyleTarget, stderrWrite, stdoutWrite);
   }
 
   stdoutWrite(
@@ -208,7 +214,7 @@ export async function runWatch(
   const onUpsert = async (changedPath: string): Promise<void> => {
     if (!changedPath.endsWith('.rozie')) return;
     const abs = pathResolve(changedPath);
-    await compileOne(abs, targets, outDir, rootDir, wantTypes, wantSourceMap, wantPretty, cvaOff, safeInterpOff, solidStyleTarget, stderrWrite, stdoutWrite);
+    await compileOne(abs, targets, outDir, rootDir, wantTypes, wantSidecar, wantSourceMap, wantPretty, cvaOff, safeInterpOff, solidStyleTarget, stderrWrite, stdoutWrite);
   };
 
   watcher.on('add', onUpsert);
@@ -263,6 +269,7 @@ async function compileOne(
   outDir: string,
   rootDir: string,
   wantTypes: boolean,
+  wantSidecar: boolean,
   wantSourceMap: boolean,
   wantPretty: boolean,
   cvaOff: boolean,
@@ -335,7 +342,7 @@ async function compileOne(
       // (REQ-5). Same `renderSidecar` dispatch as build.ts / the unplugin, so
       // a watch-driven re-emit produces byte-identical sidecars. Written RAW
       // (never prettied) to preserve the do-not-edit hash header.
-      const sidecarText = wantTypes ? renderSidecar(source, target, inputAbs) : null;
+      const sidecarText = wantSidecar ? renderSidecar(source, target, inputAbs) : null;
       const sidecarPath =
         sidecarText !== null
           ? outPath.slice(0, outPath.length - TARGET_EXTENSIONS[target].length) + '.d.rozie.ts'
