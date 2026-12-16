@@ -265,6 +265,19 @@ export function isLitVirtualId(id: string): boolean {
 type AnyContext = any;
 
 /**
+ * Shape of the resolveId hook. Plain (non-arrow) functions: the bundler binds
+ * its plugin context as `this`, which the bare-specifier branch reads to reach
+ * the host's own resolver (quick 261216-51g). Relative / absolute / entry ids
+ * still return synchronously; only bare `.rozie` specifiers return a Promise.
+ */
+type ResolveIdHook = (
+  this: AnyContext,
+  id: string,
+  importer: string | undefined,
+  options?: unknown,
+) => string | null | Promise<string | null>;
+
+/**
  * resolveId hook (path-virtual). The returned id is what later hooks see in
  * `load` and `transform`.
  *
@@ -272,9 +285,7 @@ type AnyContext = any;
  *   React path uses `.rozie.tsx` plus sibling `.rozie.css` (plain scoped CSS) /
  *   `.rozie.global.css` rewrites (Phase 25 — no `.module.css` route survives).
  */
-export function createResolveIdHook(
-  target: TargetValue = 'vue',
-): (id: string, importer: string | undefined) => string | null {
+export function createResolveIdHook(target: TargetValue = 'vue'): ResolveIdHook {
   if (target === 'angular') {
     return function resolveIdAngular(id: string, importer: string | undefined): string | null {
       // Phase 54 negative route: never resolve a `.rzts`/`.rzjs` partial to a
@@ -365,7 +376,12 @@ export function createResolveIdHook(
     };
   }
   if (target === 'lit') {
-    return function resolveIdLit(id: string, importer: string | undefined): string | null {
+    return function resolveIdLit(
+      this: AnyContext,
+      id: string,
+      importer: string | undefined,
+      options?: unknown,
+    ): string | null | Promise<string | null> {
       // Phase 54 negative route: a `.rzts`/`.rzjs` partial is inlined at
       // lowerToIR, never resolved to a synthetic id.
       if (isPartialExtension(id)) return null;
@@ -373,6 +389,10 @@ export function createResolveIdHook(
       if (id.endsWith(VIRTUAL_SUFFIX_LIT)) return id;
       // 2) Bare `.rozie` import → `<abs>/Foo.rozie.ts`.
       if (id.endsWith('.rozie')) {
+        // Package specifier (`some-pkg/Foo.rozie`): the host bundler resolves it.
+        if (isBareRozieSpecifier(id, importer)) {
+          return resolveBareRozieSpecifier(this, id, importer, options, '.ts');
+        }
         const abs = absolutize(id, importer);
         return abs + '.ts';
       }
@@ -508,6 +528,99 @@ function absolutize(id: string, importer: string | undefined): string {
   if (isAbsolute(bare)) return bare;
   if (importer) return pathResolve(dirname(importer), bare);
   return pathResolve(bare);
+}
+
+/**
+ * Quick 261216-51g — marker carried on the `importer` of a resolver call that
+ * Rozie itself makes against the host bundler (esbuild `build.resolve`, webpack
+ * `resolverFactory`). Those hosts re-enter plugin resolve hooks for nested
+ * calls, so the hook returns null for any call whose importer carries the
+ * marker and the host's own resolver (which honours `exports`, aliases and
+ * workspace symlinks) answers. `\0`-prefixed so it can never collide with a
+ * real path.
+ */
+export const ROZIE_SELF_RESOLVE_MARKER = '\0rozie-self-resolve:';
+
+/**
+ * A "bare" `.rozie` specifier is a package specifier such as
+ * `some-pkg/WordPick.rozie`: it has an importer, ends in `.rozie`, and is
+ * neither relative (`./`, `../`), absolute, nor carries a null byte. Entry ids
+ * (no importer), relative and absolute ids keep the importer-relative
+ * `absolutize` path unchanged. Ids with `\0` stay on that path too so
+ * `absolutize`'s refusal still fires.
+ */
+function isBareRozieSpecifier(id: string, importer: string | undefined): importer is string {
+  return (
+    !!importer &&
+    id.endsWith('.rozie') &&
+    !id.startsWith('.') &&
+    !isAbsolute(id) &&
+    !id.includes('\0')
+  );
+}
+
+/**
+ * Ask the host bundler's own resolver for the real file behind a bare `.rozie`
+ * specifier. Returns the absolute path of a `.rozie` file; `null` when the
+ * bundler resolved it to something that is not Rozie's to handle (external,
+ * not a `.rozie` file, or another plugin's `\0` virtual id); `undefined` when
+ * no resolver is available or it resolved nothing. Errors thrown by the
+ * bundler's resolver propagate unchanged (they carry the bundler's own
+ * message).
+ */
+async function resolveBareRozieViaHost(
+  ctx: AnyContext,
+  id: string,
+  importer: string,
+  options: unknown,
+): Promise<string | null | undefined> {
+  let resolved: string | undefined;
+  if (typeof ctx?.resolve === 'function') {
+    // Vite / Rollup / Rolldown. `skipSelf` keeps the nested call out of this
+    // very hook.
+    const result = await ctx.resolve(id, importer, {
+      ...((options as Record<string, unknown> | undefined) ?? {}),
+      skipSelf: true,
+    });
+    if (!result) return undefined;
+    if (result.external) return null;
+    resolved = typeof result.id === 'string' ? result.id : undefined;
+  }
+  if (resolved === undefined) return undefined;
+  // Vite dev can append `?v=<hash>`; strip query / hash.
+  const cut = resolved.search(/[?#]/);
+  if (cut !== -1) resolved = resolved.slice(0, cut);
+  if (resolved.startsWith('\0') || !resolved.endsWith('.rozie')) return null;
+  return resolved;
+}
+
+/**
+ * Shared bare-specifier branch for every target's resolveId hook.
+ *
+ * - Importer carries the self-resolve marker: this is Rozie's own nested
+ *   resolver call, return null so the host's resolver answers.
+ * - The host resolves it to a `.rozie` file: `mapResolved(path)` produces the
+ *   final id (the target's virtual id).
+ * - The host resolves it to something that is not ours (external, a non-`.rozie`
+ *   file, a `\0` virtual id): null, the bundler keeps it.
+ * - The host resolves nothing: HEAD fallback, the importer-relative path, but
+ *   only when that file exists on disk; otherwise null.
+ */
+function resolveBareRozieSpecifier(
+  ctx: AnyContext,
+  id: string,
+  importer: string,
+  options: unknown,
+  suffix: string,
+  mapResolved: (path: string) => string | null = (path) => path + suffix,
+): string | null | Promise<string | null> {
+  if (importer.startsWith(ROZIE_SELF_RESOLVE_MARKER)) return null;
+  return resolveBareRozieViaHost(ctx, id, importer, options).then((path) => {
+    if (path === null) return null;
+    if (path !== undefined) return mapResolved(path);
+    const abs = absolutize(id, importer);
+    return existsSync(abs) ? abs + suffix : null;
+  });
 }
 
 /**
