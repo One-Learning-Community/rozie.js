@@ -232,11 +232,15 @@ export interface EmitNodeCtx {
   styleAnchors?: { count: number };
   /**
    * Quick 261216-51e — true while emitting the children of an HTML host element.
-   * Anchor rule (root mode): an HTML element that is not nested inside another
-   * HTML host element of the same template. Control-flow wrappers
-   * (`r-if` / `r-for` / `r-match`, fragments, `<slot>` fallbacks) are transparent,
-   * because a `ref` on every element would force Solid to walk every node of its
-   * cloned templates and the outermost element already resolves the root.
+   * Anchor rule (root mode), an HTML element that is either
+   *   - not nested inside another HTML host element of the same template,
+   *   - an `r-portal` element (teleported to another root), or
+   *   - a top element of slot-fill content handed to a child component (the child
+   *     may render it anywhere; the flag is reset at every component boundary).
+   * Control-flow wrappers (`r-if` / `r-for` / `r-match`, fragments, `<slot>`
+   * fallbacks) are transparent, because a `ref` on every element would force Solid
+   * to walk every node of its cloned templates and the outermost element already
+   * resolves the root.
    */
   insideHostElement?: boolean;
 }
@@ -1136,8 +1140,17 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
   // Counted once per emitted element; `emitPortalWrap` reuses the markup twice but only one
   // copy renders at a time.
   const isStyleAnchor =
-    ctx.styleSinkVar !== undefined && node.tagKind === 'html' && ctx.insideHostElement !== true;
+    ctx.styleSinkVar !== undefined &&
+    node.tagKind === 'html' &&
+    (ctx.insideHostElement !== true || node.portalTo !== undefined);
   if (isStyleAnchor && ctx.styleAnchors) ctx.styleAnchors.count++;
+  // A child component may render slot-fill content anywhere (a portal, a popover), so the top
+  // elements of the content handed to it must resolve their own root: reset the host-nesting
+  // flag at a component boundary. Identity-preserving (ctx itself) in head mode and for HTML.
+  const fillCtx: EmitNodeCtx =
+    ctx.styleSinkVar !== undefined && node.tagKind !== 'html'
+      ? { ...ctx, insideHostElement: false }
+      : ctx;
   // Phase 71 (r-keynav), extended Phase 77 (multi-root) — root
   // `ref={...}`/`aria-activedescendant` and item
   // `id`/`data-rozie-keynav-item`/`data-rozie-keynav-active`/`tabIndex`
@@ -1306,14 +1319,14 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
     const childrenParts: string[] = [];
     for (const filler of node.slotFillers) {
       if (filler.isDynamic) continue; // merged into a single slots={…} below
-      const out = emitSlotFiller(filler, ctx);
+      const out = emitSlotFiller(filler, fillCtx);
       if (out.kind === 'prop') {
         fillerProps.push(out.text);
       } else {
         childrenParts.push(out.text);
       }
     }
-    const dynamicSlotsAttr = emitDynamicSlotsProp(node.slotFillers, ctx);
+    const dynamicSlotsAttr = emitDynamicSlotsProp(node.slotFillers, fillCtx);
     if (dynamicSlotsAttr !== null) fillerProps.push(dynamicSlotsAttr);
 
     const headWithFills = [...headParts.filter(Boolean), ...fillerProps].join(' ');
@@ -1355,7 +1368,7 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
     node.children,
     ctx.styleSinkVar !== undefined && node.tagKind === 'html'
       ? { ...ctx, insideHostElement: true }
-      : ctx,
+      : fillCtx,
   );
   return `<${node.tagName}${headOut}>${inner}</${node.tagName}>`;
 }

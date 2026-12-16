@@ -628,7 +628,7 @@ describe('E: portaled and slot-filled elements resolve their own root', () => {
     let from = 0;
     let seen = 0;
     for (;;) {
-      const at = popCode.indexOf('class="pop"', from);
+      const at = popCode.indexOf('class={"pop"}', from);
       if (at < 0) break;
       const t = openingTag(popCode, 'div', popCode.lastIndexOf('<div', at));
       expect(refBody(t).startsWith('(el) => { __rozieStyle(el);')).toBe(true);

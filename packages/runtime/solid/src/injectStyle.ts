@@ -53,8 +53,10 @@
  * has mounted, the sink asks each anchor for `getRootNode()` and routes the CSS:
  *
  *   - Shadow root: one shared constructable `CSSStyleSheet` per component
- *     (`local + engine`) is adopted into the root, once per root. A flat
- *     `:root { }` rule can never match inside a shadow tree, but custom
+ *     (`local + engine`) is adopted into the root, once per root. Without
+ *     constructable stylesheets, or when adoption throws, a deduped
+ *     `<style data-rozie-style="<key>">` inside the shadow root takes its place.
+ *     A flat `:root { }` rule can never match inside a shadow tree, but custom
  *     properties inherit into it, so `document + engine` goes to document.head
  *     as `<style data-rozie-style="<key>:global">`. Engine rules therefore land
  *     in BOTH sinks (the dual sink Lit ships). Scoped and `@portal` rules never
@@ -213,12 +215,60 @@ function adoptSheet(entry: RegisteredStyle, root: ShadowRoot): void {
   root.adoptedStyleSheets = next;
 }
 
+/**
+ * Constructable stylesheets are usable: the constructor and `replaceSync` exist and the root
+ * has an `adoptedStyleSheets` property (older engines and some DOM shims lack them).
+ */
+function canAdopt(root: ShadowRoot): boolean {
+  return (
+    typeof CSSStyleSheet === 'function' &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function' &&
+    'adoptedStyleSheets' in root
+  );
+}
+
+/** Adopt, reporting failure instead of throwing (a sheet built in another document is refused). */
+function tryAdopt(entry: RegisteredStyle, root: ShadowRoot): boolean {
+  try {
+    adoptSheet(entry, root);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * No constructable stylesheets (or adoption was refused): one deduped
+ * `<style data-rozie-style="<key>">` inside the shadow root, positioned by registration order
+ * like the adopted sheets. The lookup compares `getAttribute` values rather than building a
+ * selector from the key. Dedupe by presence also heals a style that Solid's container
+ * reconciliation removed: the next attach re-inserts it. After an HMR re-register the text is
+ * refreshed on the next attach (the fallback elements are not tracked globally).
+ */
+function fallbackStyle(entry: RegisteredStyle, key: string, root: ShadowRoot): void {
+  const css = sheetCss(entry);
+  let before: Element | null = null;
+  for (const other of root.querySelectorAll('style[data-rozie-style]')) {
+    if (other.getAttribute('data-rozie-style') === key) {
+      if (other.textContent !== css) other.textContent = css;
+      return;
+    }
+    const o = __ROZIE_ELEMENT_ORDER.get(other);
+    if (before === null && o !== undefined && o > entry.order) before = other;
+  }
+  const el = document.createElement('style');
+  el.setAttribute('data-rozie-style', key);
+  el.textContent = css;
+  __ROZIE_ELEMENT_ORDER.set(el, entry.order);
+  root.insertBefore(el, before);
+}
+
 function attachStyle(key: string, el: Element): void {
   const entry = __ROZIE_REGISTRY.get(key);
   if (!entry) return;
   const root = el.getRootNode();
   if (isShadowRoot(root)) {
-    adoptSheet(entry, root);
+    if (!canAdopt(root) || !tryAdopt(entry, root)) fallbackStyle(entry, key, root);
     const global = globalCss(entry);
     if (global.length > 0) ensureHeadStyle(`${key}:global`, global, entry.order);
   } else {
