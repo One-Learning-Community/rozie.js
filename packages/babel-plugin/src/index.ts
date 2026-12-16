@@ -2,7 +2,10 @@
 //
 // Replaces the Phase 1 placeholder with a thin Babel plugin that:
 //   1. Visits each `import Foo from './Foo.rozie'` declaration.
-//   2. Resolves the absolute .rozie path via the importer's `state.filename`.
+//   2. Resolves the absolute .rozie path via the importer's `state.filename`
+//      (relative / absolute specifiers), or through package resolution
+//      (`exports`, workspace symlinks, tsconfig paths) for package specifiers —
+//      the sibling then lands beside the real .rozie (quick 261216-b5l).
 //   3. Calls compileImport() → writeSiblingIfStale() → @rozie/core.compile()
 //      to emit a sibling `Foo.{ext}` (and React sidecars when target='react').
 //   4. Rewrites the import source to the sibling extension so downstream
@@ -26,6 +29,7 @@ import { declare } from '@babel/helper-plugin-utils';
 import type { PluginObj } from '@babel/core';
 import { resolve as pathResolve, dirname } from 'node:path';
 import { compileImport } from './compileImport.js';
+import { isBareRozieSpecifier, resolveBareRozieImport } from './resolveBareImport.js';
 import type { RozieBabelTarget } from './writeSibling.js';
 
 export interface RozieBabelPluginOptions {
@@ -120,8 +124,25 @@ export default declare((api, options: RozieBabelPluginOptions): PluginObj => {
             `[ROZ821] @rozie/babel-plugin: cannot resolve relative .rozie import without state.filename`,
           );
         }
-        const roziePath = pathResolve(dirname(importerFile), src);
-        const siblingPath = roziePath.slice(0, -ROZIE_EXT.length) + ext;
+        let roziePath: string;
+        let siblingPath: string;
+        let newSrc: string;
+        if (isBareRozieSpecifier(src)) {
+          // Quick 261216-b5l — package specifier: resolve through package resolution,
+          // write beside the real .rozie, rewrite the import relative to it.
+          let bare: ReturnType<typeof resolveBareRozieImport>;
+          try {
+            bare = resolveBareRozieImport(src, importerFile, ext);
+          } catch (err) {
+            throw path.buildCodeFrameError(`${(err as Error).message}`);
+          }
+          if (bare === null) return;
+          ({ roziePath, siblingPath, newSrc } = bare);
+        } else {
+          roziePath = pathResolve(dirname(importerFile), src);
+          siblingPath = roziePath.slice(0, -ROZIE_EXT.length) + ext;
+          newSrc = src.slice(0, -ROZIE_EXT.length) + ext;
+        }
 
         try {
           compileImport(roziePath, siblingPath, target, cva, solidStyleTarget);
@@ -133,7 +154,6 @@ export default declare((api, options: RozieBabelPluginOptions): PluginObj => {
 
         // Rewrite the import source so downstream Babel passes + the
         // consumer's bundler resolve the sibling artifact naturally.
-        const newSrc = src.slice(0, -ROZIE_EXT.length) + ext;
         path.node.source.value = newSrc;
       },
     },

@@ -893,6 +893,7 @@ export const RozieErrorCode = {
   BABEL_PLUGIN_NO_FILENAME: 'ROZ821', // error — cannot resolve relative .rozie path without state.filename / file.opts.filename
   BABEL_PLUGIN_COMPILE_ERROR: 'ROZ822', // compile() returned severity:'error' diagnostics during sibling write
   BABEL_PLUGIN_SIBLING_WRITE_FAIL: 'ROZ823', // error — fs writeFileSync failed when emitting sibling .{ext}/.d.ts/.module.css/.global.css
+  BABEL_PLUGIN_NODE_MODULES_SOURCE: 'ROZ825', // error — a .rozie the babel plugin would compile resolves to a real path inside node_modules; it does not write compiled siblings into installed packages
   // ROZ824..ROZ829 reserved for future @rozie/babel-plugin needs (ROZ830..ROZ849 reallocated to Lit per D-LIT-19)
   // ---- @rozie/unplugin Lit-branch + @rozie/target-lit + @rozie/runtime-lit (Phase 06.4 — D-LIT-19 Option A) — ROZ830..ROZ849 ----
   // NOTE: This block sits inside the broader ROZ820..ROZ849 babel-plugin reserved range from Phase 6.
