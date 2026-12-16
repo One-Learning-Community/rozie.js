@@ -50,6 +50,20 @@ Then anywhere in your app:
 import Counter from './Counter.rozie';
 ```
 
+### Importing `.rozie` files from another package
+
+A package specifier works too, as long as the package exposes the file through `exports`:
+
+```ts
+import WordPick from 'some-pkg/WordPick.rozie';
+```
+
+Rozie does not resolve the specifier itself. It asks your bundler's own resolver (`this.resolve` on Vite, Rollup and Rolldown, `build.resolve` on esbuild, the normal resolver on webpack and Rspack), so `exports`, aliases and workspace symlinks behave as they do for any other import, and the file it finds compiles like a local one. Plain Rollup has no package resolution of its own, so it needs a resolver plugin such as `@rollup/plugin-node-resolve`, the same as for any bare import. Relative and absolute `.rozie` imports resolve exactly as before.
+
+On Angular the compiled `.rozie.ts` has to exist on disk before the build reads it. Add the directory that holds the package's `.rozie` files (its real path, not the `node_modules` symlink) to `prebuildExtraRoots`, and its `**/*.rozie.ts` to the `include` of `tsconfig.app.json`. If the file is missing, the build stops with an error that names the specifier, the resolved path and `prebuildExtraRoots`. The resolver never writes files itself.
+
+For types, note that the sidecar walk does not visit `node_modules` or nested packages. Type such imports through the package's own declarations, or fall back to a `declare module '*.rozie'` wildcard.
+
 ## Options — `RozieOptions`
 
 | Option | Type | Default | Notes |
@@ -59,7 +73,7 @@ import Counter from './Counter.rozie';
 | `sidecar` | `boolean` | `true` | When `false`, the build stops writing `<Name>.d.rozie.ts` type sidecars next to `.rozie` sources (in `buildStart` and on Vite HMR, for every adapter). Sidecars already on disk are left alone. No effect for Angular, which never writes one and still deletes stale ones. A non-boolean value throws `ROZ405`. See [Turning sidecar generation off](../../docs/guide/install.md#turning-sidecar-generation-off). |
 | `angular` | `{ cva?: boolean }` | `{ cva: true }` | Angular-only. `cva: false` suppresses the auto `ControlValueAccessor` emit on single-`model` components. No-op for other targets. |
 | `solid` | `{ styleTarget?: 'head' \| 'root' }` | `{ styleTarget: 'head' }` | Solid-only. `styleTarget: 'root'` puts each component's CSS in the root its elements render in (an adopted stylesheet in a shadow root, the head `<style>` in the light DOM). A malformed value throws `ROZ406`. No-op for other targets. |
-| `prebuildExtraRoots` | `readonly string[]` | — | Angular-only. Extra source roots to walk during the Angular disk-cache prebuild. No-op for other targets. |
+| `prebuildExtraRoots` | `readonly string[]` | — | Angular-only. Extra source roots to walk during the Angular disk-cache prebuild. Also the way to make `.rozie` files imported from another package work on Angular: list the directory that holds them (its real path). No-op for other targets. |
 
 Invalid option shapes throw a code-bearing error **before** any build hook runs.
 

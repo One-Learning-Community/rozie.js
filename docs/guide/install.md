@@ -35,6 +35,20 @@ Import `.rozie` files as normal components:
 import Counter from './Counter.rozie';
 ```
 
+### Importing `.rozie` files from another package
+
+A package specifier works as well, when the package exposes the file through `exports`:
+
+```ts
+import WordPick from 'some-pkg/WordPick.rozie';
+```
+
+Your bundler's own resolver finds the file, so `exports`, aliases and workspace symlinks behave as they do for any other import. This covers Vite, Rollup, Rolldown, esbuild, webpack and Rspack, on all six targets. Plain Rollup needs a package-resolver plugin such as `@rollup/plugin-node-resolve`, as for any bare import. Relative and absolute `.rozie` imports resolve exactly as before.
+
+On Angular the package's `.rozie.ts` disk-cache files have to be written before the build reads them (see [The Angular exception](#the-angular-exception-no-sidecars)). Pass the real directory that holds the package's `.rozie` files as `prebuildExtraRoots`, and add its `**/*.rozie.ts` to the `include` of `tsconfig.app.json`. Without that, the build fails with an error naming the specifier, the resolved path and `prebuildExtraRoots`.
+
+The sidecar walk stops at `node_modules` and nested packages (see [Sidecar generation stops at nested-package boundaries](#sidecar-generation-stops-at-nested-package-boundaries)), so type these imports through the package's own declarations or a `declare module '*.rozie'` fallback.
+
 ### Per-target options: `angular: { cva }`
 
 On the Angular target, components with exactly one `model: true` prop automatically implement `ControlValueAccessor` so they bind to `[(ngModel)]` / `formControlName` like native form controls (see [the forms-integration contract](/guide/props-and-two-way#angular-a-single-model-component-is-a-real-form-control)). This is **on by default**. To turn it off:
