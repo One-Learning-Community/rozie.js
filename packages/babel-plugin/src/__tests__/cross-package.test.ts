@@ -199,3 +199,32 @@ describe.each(TARGETS)('cross-package — importer-relative fallback — %s (FB1
     );
   });
 });
+
+describe.each(TARGETS)('cross-package — unresolved and non-.rozie specifiers — %s (E1, E2, P1)', (target) => {
+  it('E1: a subpath the package does not export fails with ROZ824; nothing written', async () => {
+    const spec = '@rozie-fixture/cross-pkg/NotExported.rozie';
+    const msg = await rejection(run(`import X from '${spec}';\n`, fx.IMPORTER, target));
+    expect(msg).toContain('ROZ824');
+    expect(msg).toContain(spec);
+    expect(msg).toContain('exports');
+    expect(ls(join(fx.CROSS_PKG_DIR, 'src'))).toEqual(['WordPick.rozie']);
+    expect(ls(fx.APP_SRC)).toEqual(['consumer.ts']);
+  });
+
+  it('E2: a missing package fails with ROZ824; nothing written', async () => {
+    const spec = '@rozie-fixture/missing/WordPick.rozie';
+    const msg = await rejection(run(`import X from '${spec}';\n`, fx.IMPORTER, target));
+    expect(msg).toContain('ROZ824');
+    expect(msg).toContain(spec);
+    expect(ls(fx.APP_SRC)).toEqual(['consumer.ts']);
+  });
+
+  it('P1: an export target that is not a .rozie file is left to the bundler', async () => {
+    const spec = '@rozie-fixture/compiled-pkg/WordPick.rozie';
+    const before = [ls(fx.COMPILED_PKG_DIR), ls(join(fx.COMPILED_PKG_DIR, 'dist'))];
+    const out = await run(`import WordPick from '${spec}';\n`, fx.IMPORTER, target);
+    expect(out).toBe(`import WordPick from "${spec}";`);
+    expect([ls(fx.COMPILED_PKG_DIR), ls(join(fx.COMPILED_PKG_DIR, 'dist'))]).toEqual(before);
+    expect(ls(fx.APP_SRC)).toEqual(['consumer.ts']);
+  });
+});
