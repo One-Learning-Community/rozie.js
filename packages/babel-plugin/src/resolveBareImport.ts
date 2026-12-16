@@ -49,16 +49,28 @@ export function resolveBareRozieImport(
   const resolved = resolver.resolveProducerPath(src, pathResolve(importerFile));
 
   if (resolved === null) {
-    // HEAD behaviour: resolve against the importer's directory.
-    const roziePath = pathResolve(dirname(importerFile), src);
-    return {
-      roziePath,
-      siblingPath: roziePath.slice(0, -ROZIE_EXT.length) + ext,
-      newSrc: src.slice(0, -ROZIE_EXT.length) + ext,
-    };
+    // HEAD behaviour: a file next to the importer (`import X from 'X.rozie'`) still compiles
+    // from there. Without one, the specifier is unresolvable.
+    const headRozie = pathResolve(dirname(importerFile), src);
+    if (existsSync(headRozie)) {
+      return {
+        roziePath: headRozie,
+        siblingPath: headRozie.slice(0, -ROZIE_EXT.length) + ext,
+        newSrc: src.slice(0, -ROZIE_EXT.length) + ext,
+      };
+    }
+    throw new Error(
+      `[ROZ824] @rozie/babel-plugin: cannot resolve '${src}' from ${importerFile}. ` +
+        `A package .rozie import resolves through the package's \`exports\` (a plain string target, ` +
+        `or a \`rozie\`, \`import\` or \`default\` condition) or a tsconfig \`paths\` alias; ` +
+        `a file next to the importer needs a leading './'.`,
+    );
   }
 
   const roziePath = realpathSync(resolved);
+  // The package maps the subpath to something else (e.g. a pre-compiled .js): not ours;
+  // the bundler resolves it as written.
+  if (!roziePath.endsWith(ROZIE_EXT)) return null;
   if (hasNodeModulesSegment(roziePath)) {
     throw new Error(
       `[ROZ825] @rozie/babel-plugin: '${src}' (imported from ${importerFile}) resolves to ${roziePath}, ` +

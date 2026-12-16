@@ -893,11 +893,12 @@ export const RozieErrorCode = {
   BABEL_PLUGIN_NO_FILENAME: 'ROZ821', // error — cannot resolve relative .rozie path without state.filename / file.opts.filename
   BABEL_PLUGIN_COMPILE_ERROR: 'ROZ822', // compile() returned severity:'error' diagnostics during sibling write
   BABEL_PLUGIN_SIBLING_WRITE_FAIL: 'ROZ823', // error — fs writeFileSync failed when emitting sibling .{ext}/.d.ts/.module.css/.global.css
+  BABEL_PLUGIN_UNRESOLVED_SPECIFIER: 'ROZ824', // error — a package .rozie import, or a <components> child the babel plugin compiles, did not resolve and no importer-relative file exists
   BABEL_PLUGIN_NODE_MODULES_SOURCE: 'ROZ825', // error — a .rozie the babel plugin would compile resolves to a real path inside node_modules; it does not write compiled siblings into installed packages
-  // ROZ824..ROZ829 reserved for future @rozie/babel-plugin needs (ROZ830..ROZ849 reallocated to Lit per D-LIT-19)
+  // ROZ826..ROZ829 reserved for future @rozie/babel-plugin needs (ROZ830..ROZ849 reallocated to Lit per D-LIT-19)
   // ---- @rozie/unplugin Lit-branch + @rozie/target-lit + @rozie/runtime-lit (Phase 06.4 — D-LIT-19 Option A) — ROZ830..ROZ849 ----
   // NOTE: This block sits inside the broader ROZ820..ROZ849 babel-plugin reserved range from Phase 6.
-  // Babel-plugin currently uses ROZ820..ROZ823; ROZ824..ROZ829 stay reserved for future babel-plugin needs.
+  // Babel-plugin currently uses ROZ820..ROZ825; ROZ826..ROZ829 stay reserved for future babel-plugin needs.
   // ROZ830..ROZ849 is hereby reallocated for Lit. The 850-range CLI block is untouched.
   UNPLUGIN_LIT_PEER_DEP_MISSING: 'ROZ830', // error — lit (^3.2) not resolvable from cwd
   UNPLUGIN_LIT_SIGNALS_PEER_DEP_MISSING: 'ROZ831', // error — @lit-labs/preact-signals (^1) not resolvable from cwd

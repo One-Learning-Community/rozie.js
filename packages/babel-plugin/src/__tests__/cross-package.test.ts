@@ -223,7 +223,8 @@ describe.each(TARGETS)('cross-package â€” unresolved and non-.rozie specifiers â
     const spec = '@rozie-fixture/compiled-pkg/WordPick.rozie';
     const before = [ls(fx.COMPILED_PKG_DIR), ls(join(fx.COMPILED_PKG_DIR, 'dist'))];
     const out = await run(`import WordPick from '${spec}';\n`, fx.IMPORTER, target);
-    expect(out).toBe(`import WordPick from "${spec}";`);
+    // Untouched node: Babel keeps the author's quote style ("left exactly as written").
+    expect(out).toBe(`import WordPick from '${spec}';`);
     expect([ls(fx.COMPILED_PKG_DIR), ls(join(fx.COMPILED_PKG_DIR, 'dist'))]).toEqual(before);
     expect(ls(fx.APP_SRC)).toEqual(['consumer.ts']);
   });
