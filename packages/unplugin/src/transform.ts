@@ -619,7 +619,8 @@ function isBareRozieSpecifier(id: string, importer: string | undefined): importe
 
 /**
  * Ask the host bundler's own resolver for the real file behind a bare `.rozie`
- * specifier. Returns the absolute path of a `.rozie` file; `null` when the
+ * specifier: `this.resolve` (Vite / Rollup / Rolldown), `build.resolve`
+ * (esbuild) or `compiler.resolverFactory` (webpack / Rspack). Returns the absolute path of a `.rozie` file; `null` when the
  * bundler resolved it to something that is not Rozie's to handle (external,
  * not a `.rozie` file, or another plugin's `\0` virtual id); `undefined` when
  * no resolver is available or it resolved nothing. Errors thrown by the
@@ -643,6 +644,42 @@ async function resolveBareRozieViaHost(
     if (!result) return undefined;
     if (result.external) return null;
     resolved = typeof result.id === 'string' ? result.id : undefined;
+  } else {
+    // esbuild / webpack / Rspack: unplugin's hook context has no `resolve`,
+    // but exposes the host build object. Nested resolver calls carry the
+    // self-resolve marker on the importer so the hook returns null for them.
+    const native =
+      typeof ctx?.getNativeBuildContext === 'function' ? ctx.getNativeBuildContext() : undefined;
+    if (native?.framework === 'esbuild' && typeof native.build?.resolve === 'function') {
+      const result = await native.build.resolve(id, {
+        kind: 'import-statement',
+        importer: ROZIE_SELF_RESOLVE_MARKER + importer,
+        resolveDir: dirname(importer),
+      });
+      if (!result || (result.errors && result.errors.length > 0)) return undefined;
+      if (result.external) return null;
+      if (!result.path || (result.namespace && result.namespace !== 'file')) return undefined;
+      resolved = result.path;
+    } else if (
+      (native?.framework === 'webpack' || native?.framework === 'rspack') &&
+      typeof native.compiler?.resolverFactory?.get === 'function'
+    ) {
+      // Webpack and Rspack share `Resolver.resolve(context, path, request,
+      // resolveContext, callback)` (Rspack 1.6 `dist/Resolver.d.ts`).
+      const resolver = native.compiler.resolverFactory.get('normal', { dependencyType: 'esm' });
+      if (typeof resolver?.resolve !== 'function') return undefined;
+      const result = await new Promise<string | false | undefined>((done) => {
+        resolver.resolve(
+          { issuer: ROZIE_SELF_RESOLVE_MARKER + importer },
+          dirname(importer),
+          id,
+          {},
+          (err: Error | null, res?: string | false) => done(err ? undefined : res),
+        );
+      });
+      if (!result) return undefined;
+      resolved = result;
+    }
   }
   if (resolved === undefined) return undefined;
   // Vite dev can append `?v=<hash>`; strip query / hash.
