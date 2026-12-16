@@ -10,7 +10,11 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ModifierRegistry, registerBuiltins } from '@rozie/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createResolveIdHook, prebuildAngularRozieFiles } from '../transform.js';
+import {
+  createResolveIdHook,
+  prebuildAngularRozieFiles,
+  ROZIE_SELF_RESOLVE_MARKER,
+} from '../transform.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../../../..');
@@ -473,5 +477,147 @@ describe('Rollup + resolver plugin — lit (R1)', () => {
     } finally {
       await bundle.close();
     }
+  });
+});
+
+// ── esbuild, webpack, Rspack ───────────────────────────────────────────────
+describe('esbuild build — lit (E1)', () => {
+  it('E1: builds a cross-package .rozie import through esbuild\'s own resolver', async () => {
+    const esbuild = await import('esbuild');
+    const rozieEsbuild = (await import('../esbuild.js')).default;
+    const result = await esbuild.build({
+      entryPoints: [IMPORTER],
+      plugins: [rozieEsbuild({ target: 'lit' })],
+      bundle: true,
+      write: false,
+      format: 'esm',
+      target: 'es2022',
+      external: ['lit', 'lit/*', '@lit-labs/*', '@rozie/runtime-lit'],
+      logLevel: 'silent',
+    });
+    const text = (result.outputFiles ?? []).map((f) => f.text).join('\n');
+    expect(text).toMatch(LIT_MARKER);
+    expect(text).toMatch(WORDPICK_MARKER);
+  });
+});
+
+describe('webpack build — lit (W1)', () => {
+  it('W1: builds a cross-package .rozie import through webpack\'s resolver', async () => {
+    const webpack = (await import('webpack')).default;
+    const { createFsFromVolume, Volume } = await import('memfs');
+    const rozieWebpack = (await import('../webpack.js')).default;
+    const outFs = createFsFromVolume(new Volume());
+
+    const loaderPath = resolve(APP, 'inline-ts-loader.cjs');
+    writeFileSync(
+      loaderPath,
+      `const esbuild = require('esbuild');
+module.exports = function (source) {
+  const callback = this.async();
+  esbuild.transform(source, { loader: 'ts', target: 'es2022', format: 'esm', sourcefile: this.resourcePath }).then(
+    (out) => callback(null, out.code, out.map ? JSON.parse(out.map) : undefined),
+    (err) => callback(err),
+  );
+};
+`,
+    );
+
+    const compiler = webpack({
+      entry: IMPORTER,
+      mode: 'production',
+      context: APP,
+      output: { path: '/dist', filename: 'bundle.js', library: { type: 'module' } },
+      experiments: { outputModule: true },
+      resolve: { extensions: ['.ts', '.js', '.rozie'] },
+      module: { rules: [{ test: /\.ts$|\.rozie$/, use: { loader: loaderPath } }] },
+      plugins: [rozieWebpack({ target: 'lit' }) as never],
+      externals: [
+        ({ request }, callback) => {
+          if (
+            request === 'lit' ||
+            (request && request.startsWith('lit/')) ||
+            (request && request.startsWith('@lit-labs/')) ||
+            (request && request.startsWith('@rozie/runtime-lit'))
+          ) {
+            return callback(null, 'module ' + request);
+          }
+          callback();
+        },
+      ],
+      optimization: { minimize: false },
+      ignoreWarnings: [() => true],
+    });
+    (compiler as unknown as { outputFileSystem: unknown }).outputFileSystem = outFs;
+    const stats = await new Promise<import('webpack').Stats | undefined>((res, rej) => {
+      compiler.run((err, statsArg) => (err ? rej(err) : res(statsArg)));
+    });
+    await new Promise<void>((res) => compiler.close(() => res()));
+    const errors = stats?.compilation.errors.map((e) => e.message) ?? [];
+    expect(errors).toEqual([]);
+    expect(outFs.existsSync('/dist/bundle.js')).toBe(true);
+    const text = outFs.readFileSync('/dist/bundle.js', 'utf8') as string;
+    expect(text).toMatch(LIT_MARKER);
+    expect(text).toMatch(WORDPICK_MARKER);
+  }, 30_000);
+});
+
+describe('host resolver contracts (N1-N3)', () => {
+  const lit = createResolveIdHook('lit');
+
+  it('N1: esbuild — calls build.resolve with a marked importer; rejects errors / non-file / external', async () => {
+    const buildResolve = vi.fn(async () => ({ path: REAL, namespace: 'file', errors: [], external: false }));
+    const ctx = { getNativeBuildContext: () => ({ framework: 'esbuild', build: { resolve: buildResolve } }) };
+    const out = await (lit as AnyCtx).call(ctx, SPEC, IMPORTER, {});
+    expect(out).toBe(`${REAL}.ts`);
+    expect(buildResolve).toHaveBeenCalledTimes(1);
+    const [spec, opts] = buildResolve.mock.calls[0] as unknown as [string, Record<string, string>];
+    expect(spec).toBe(SPEC);
+    expect(opts.kind).toBe('import-statement');
+    expect(opts.resolveDir).toBe(dirname(IMPORTER));
+    expect(opts.importer.startsWith(ROZIE_SELF_RESOLVE_MARKER)).toBe(true);
+
+    for (const bad of [
+      { path: REAL, namespace: 'file', errors: [{ text: 'nope' }], external: false },
+      { path: REAL, namespace: 'rozie', errors: [], external: false },
+      { path: REAL, namespace: 'file', errors: [], external: true },
+    ]) {
+      const badCtx = {
+        getNativeBuildContext: () => ({ framework: 'esbuild', build: { resolve: vi.fn(async () => bad) } }),
+      };
+      expect(await (lit as AnyCtx).call(badCtx, 'Absent.rozie', IMPORTER, {})).toBeNull();
+    }
+  });
+
+  it.each(['webpack', 'rspack'])('N2: %s — resolverFactory normal/esm resolver', async (framework) => {
+    const resolveFn = vi.fn((_c: unknown, _d: string, _r: string, _rc: unknown, cb: (e: Error | null, r?: string | false) => void) => cb(null, REAL));
+    const get = vi.fn(() => ({ resolve: resolveFn }));
+    const ctx = { getNativeBuildContext: () => ({ framework, compiler: { resolverFactory: { get } } }) };
+    const out = await (lit as AnyCtx).call(ctx, SPEC, IMPORTER, {});
+    expect(out).toBe(`${REAL}.ts`);
+    expect(get).toHaveBeenCalledWith('normal', expect.objectContaining({ dependencyType: 'esm' }));
+    const [ctxInfo, dir, req] = resolveFn.mock.calls[0] as unknown as [{ issuer: string }, string, string];
+    expect(dir).toBe(dirname(IMPORTER));
+    expect(req).toBe(SPEC);
+    expect(ctxInfo.issuer.startsWith(ROZIE_SELF_RESOLVE_MARKER)).toBe(true);
+
+    for (const cbArgs of [[new Error('boom')], [null, false]] as const) {
+      const badGet = vi.fn(() => ({
+        resolve: (_c: unknown, _d: string, _r: string, _rc: unknown, cb: (...a: unknown[]) => void) => cb(...cbArgs),
+      }));
+      const badCtx = { getNativeBuildContext: () => ({ framework, compiler: { resolverFactory: { get: badGet } } }) };
+      expect(await (lit as AnyCtx).call(badCtx, 'Absent.rozie', IMPORTER, {})).toBeNull();
+    }
+  });
+
+  it.each(TARGETS)('N3: %s — a marked importer returns null and no resolver runs', (target) => {
+    const hook = createResolveIdHook(target);
+    const ctx = {
+      resolve: vi.fn(),
+      getNativeBuildContext: vi.fn(),
+    };
+    const out = (hook as AnyCtx).call(ctx, SPEC, ROZIE_SELF_RESOLVE_MARKER + IMPORTER, {});
+    expect(out).toBeNull();
+    expect(ctx.resolve).not.toHaveBeenCalled();
+    expect(ctx.getNativeBuildContext).not.toHaveBeenCalled();
   });
 });
