@@ -19,7 +19,7 @@ interface FakeGridHost extends KeynavHost {
   paged: KeynavPageDetail[];
 }
 
-function makeGridHost(source: FakeItem[], initialActive = 0, opts: { withPage?: boolean } = {}): FakeGridHost {
+function makeGridHost(source: FakeItem[], initialActive = 0, opts: { withPage?: boolean; withCommit?: boolean } = {}): FakeGridHost {
   const paged: KeynavPageDetail[] = [];
   const host: FakeGridHost = {
     active: initialActive,
@@ -30,10 +30,13 @@ function makeGridHost(source: FakeItem[], initialActive = 0, opts: { withPage?: 
     setActive: (i: number) => {
       host.active = i;
     },
-    commit: (i: number) => {
-      host.committed.push(i);
-    },
   };
+  // exactOptionalPropertyTypes: a commit-less host must not carry the key.
+  if (opts.withCommit !== false) {
+    host.commit = (i: number) => {
+      host.committed.push(i);
+    };
+  }
   if (opts.withPage !== false) {
     host.page = (detail: KeynavPageDetail) => {
       paged.push(detail);
@@ -196,13 +199,36 @@ describe('createKeynavStateMachine — grid branch', () => {
     const items = makeRaggedItems([8]);
     const hostDisabled = makeGridHost(items, 8);
     const smDisabled = createKeynavStateMachine(hostDisabled, makeGridConfig(RAGGED_COLUMNS));
-    smDisabled.onKeydown(key('Enter'));
+    const disabledEnter = key('Enter');
+    smDisabled.onKeydown(disabledEnter);
     expect(hostDisabled.committed).toEqual([]);
+    expect(disabledEnter.prevented).toBe(true); // bound: still claimed, just inert
 
     const hostEnabled = makeGridHost(items, 7);
     const smEnabled = createKeynavStateMachine(hostEnabled, makeGridConfig(RAGGED_COLUMNS));
-    smEnabled.onKeydown(key('Enter'));
+    const enabledEnter = key('Enter');
+    smEnabled.onKeydown(enabledEnter);
     expect(hostEnabled.committed).toEqual([7]);
+    expect(enabledEnter.prevented).toBe(true);
+  });
+
+  it('no commit handler: Enter on an enabled cell and on a disabled cell is left to the browser (not prevented), no throw', () => {
+    const items = makeRaggedItems([8]);
+    for (const active of [7, 8]) {
+      const host = makeGridHost(items, active, { withCommit: false });
+      const sm = createKeynavStateMachine(host, makeGridConfig(RAGGED_COLUMNS));
+      const enter = key('Enter');
+      expect(() => sm.onKeydown(enter)).not.toThrow();
+      expect(enter.prevented).toBe(false);
+      expect(host.active).toBe(active);
+    }
+  });
+
+  it('no commit handler: pointer activation sets active and does not throw', () => {
+    const host = makeGridHost(makeRaggedItems([8]), 0, { withCommit: false });
+    const sm = createKeynavStateMachine(host, makeGridConfig(RAGGED_COLUMNS));
+    expect(() => sm.onPointerActivate(9)).not.toThrow();
+    expect(host.active).toBe(9);
   });
 
   it('pointer activation on a disabled index sets active but does not commit', () => {

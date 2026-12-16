@@ -10,8 +10,12 @@ interface FakeItem {
   disabled?: boolean;
 }
 
-function makeHost(source: FakeItem[], initialActive = 0): KeynavHost & { active: number; committed: number[] } {
-  const host = {
+function makeHost(
+  source: FakeItem[],
+  initialActive = 0,
+  opts: { withCommit?: boolean } = {},
+): KeynavHost & { active: number; committed: number[] } {
+  const host: KeynavHost & { active: number; committed: number[] } = {
     active: initialActive,
     committed: [] as number[],
     getSource: () => source,
@@ -19,10 +23,14 @@ function makeHost(source: FakeItem[], initialActive = 0): KeynavHost & { active:
     setActive: (i: number) => {
       host.active = i;
     },
-    commit: (i: number) => {
-      host.committed.push(i);
-    },
   };
+  // exactOptionalPropertyTypes: a commit-less host must not carry the key at
+  // all (an explicit `commit: undefined` is a different shape).
+  if (opts.withCommit !== false) {
+    host.commit = (i: number) => {
+      host.committed.push(i);
+    };
+  }
   return host;
 }
 
@@ -178,11 +186,30 @@ describe('createKeynavStateMachine', () => {
   it('Enter returns a COMMIT intent carrying the active index, never mutates selection', () => {
     const host = makeHost([{}, {}, {}], 1);
     const sm = createKeynavStateMachine(host, baseConfig);
-    sm.onKeydown(key('Enter'));
+    const enter = key('Enter');
+    sm.onKeydown(enter);
     expect(host.committed).toEqual([1]);
+    expect(enter.prevented).toBe(true); // bound commit: Enter is claimed
     expect(host.active).toBe(1); // unchanged — Enter does not move
     // the fake host exposes no selection API at all; commit firing is the
     // only observable effect, proving the machine never reaches for one.
+  });
+
+  it('no commit handler: Enter is left to the browser (not prevented), active unchanged, no throw', () => {
+    const host = makeHost([{}, {}, {}], 1, { withCommit: false });
+    const sm = createKeynavStateMachine(host, baseConfig);
+    const enter = key('Enter');
+    expect(() => sm.onKeydown(enter)).not.toThrow();
+    expect(enter.prevented).toBe(false);
+    expect(host.active).toBe(1);
+    expect(host.committed).toEqual([]);
+  });
+
+  it('no commit handler: pointer activation sets active and does not throw', () => {
+    const host = makeHost([{}, {}, {}], 0, { withCommit: false });
+    const sm = createKeynavStateMachine(host, baseConfig);
+    expect(() => sm.onPointerActivate(2)).not.toThrow();
+    expect(host.active).toBe(2);
   });
 
   it('pointer/click on index i sets active to i and fires commit', () => {

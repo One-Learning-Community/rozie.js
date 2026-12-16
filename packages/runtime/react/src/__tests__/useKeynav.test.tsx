@@ -43,7 +43,7 @@ function Menu({
   items = ITEMS,
 }: {
   config: KeynavConfig;
-  onCommit: (i: number) => void;
+  onCommit?: (i: number) => void;
   activeClass?: string;
   items?: Item[];
 }) {
@@ -54,7 +54,7 @@ function Menu({
     getSource: () => items,
     getActive: () => active,
     setActive,
-    onCommit,
+    ...(onCommit !== undefined ? { onCommit } : {}),
     ...(activeClass !== undefined ? { activeClass } : {}),
   });
   return (
@@ -772,5 +772,37 @@ describe('useKeynav — drill-exit sibling-group race (Plan 260806-lz7)', () => 
     } finally {
       raf.restore();
     }
+  });
+});
+
+describe('useKeynav — Enter without a @keynav-commit handler (Plan 261216-51h)', () => {
+  // The shared fireEvent.keyDown helper builds a NON-cancelable event, where
+  // defaultPrevented can never become true; build the event explicitly.
+  function pressEnterOn(el: HTMLElement): KeyboardEvent {
+    const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    act(() => {
+      el.dispatchEvent(e);
+    });
+    return e;
+  }
+
+  it('unbound: Enter on the active item is NOT preventDefault-ed (a native button can activate)', () => {
+    render(<Menu config={BASE_CONFIG} />);
+    const e = pressEnterOn(screen.getByText('Alpha'));
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    const e = pressEnterOn(screen.getByText('Alpha'));
+    expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledWith(0);
+  });
+
+  it('unbound: pointerdown on an item sets active and does not throw', () => {
+    render(<Menu config={BASE_CONFIG} />);
+    expect(() => fireEvent.pointerDown(screen.getByText('Charlie'))).not.toThrow();
+    expect(isActive(screen.getByText('Charlie'))).toBe(true);
   });
 });
