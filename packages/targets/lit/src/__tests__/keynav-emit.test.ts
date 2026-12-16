@@ -534,3 +534,28 @@ describe('Lit r-keynav emitter — multi-root, grid, page, explicit index (Plan 
     );
   });
 });
+
+// Plan 261216-51h — a group with NO @keynav-commit bound. The emitter must
+// OMIT the commit option (same shape as the optional @keynav-page) so the
+// runtime can tell "unbound" from "bound" and leave Enter to the browser.
+// The component name deliberately avoids the word "Commit" so a negative
+// match cannot hit the class/component name.
+const TOOLBAR_SRC = `<rozie name="KeynavToolbar">
+<data>
+{ active: 0 }
+</data>
+<template>
+<div role="toolbar" r-keynav:tabindex.horizontal="$data.active">
+  <button r-for="(it, i) in ['a', 'b']" :key="it" r-keynav-item="{ label: it }">{{ it }}</button>
+</div>
+</template>
+</rozie>`;
+
+describe('Lit r-keynav emitter — no @keynav-commit bound (Plan 261216-51h)', () => {
+  it('omits the commit option entirely when no @keynav-commit is bound', () => {
+    const ir = compile(TOOLBAR_SRC, 'KeynavToolbar.rozie');
+    const { code } = emitLit(ir, { filename: 'KeynavToolbar.rozie', source: TOOLBAR_SRC });
+    expect(code).toContain('new KeynavController(this, {');
+    expect(code).not.toMatch(/onCommit/);
+  });
+});

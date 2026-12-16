@@ -68,8 +68,6 @@ function defineMenuEl(opts: {
   const tag = `keynav-test-menu-${tagCounter++}`;
   const items = opts.items ?? ITEMS;
   const config = opts.config ?? BASE_CONFIG;
-  const onCommit = opts.onCommit ?? (() => {});
-
   class MenuEl extends LitElement {
     static override properties = { active: { type: Number } };
     declare active: number;
@@ -85,8 +83,12 @@ function defineMenuEl(opts: {
         setActive: (i) => {
           this.active = i;
         },
-        onCommit,
       };
+      // Forward onCommit ONLY when given — an empty-arrow fallback here would
+      // make the unbound (no @keynav-commit) case inexpressible.
+      if (opts.onCommit !== undefined) {
+        controllerOpts.onCommit = opts.onCommit;
+      }
       if (opts.activeClass !== undefined) {
         controllerOpts.activeClass = opts.activeClass;
       }
@@ -1185,5 +1187,43 @@ describe('KeynavController — conditionally-rendered multi-root groups (lit-dri
     const groupBItems = Array.from(el.shadowRoot.querySelectorAll('[data-group="b"]'));
     expect(el.activeB).toBe(2);
     expect(el.shadowRoot.activeElement).toBe(groupBItems[2]);
+  });
+});
+
+describe('KeynavController — Enter without a @keynav-commit handler (Plan 261216-51h)', () => {
+  // dispatchKey() builds a NON-cancelable event, where defaultPrevented can
+  // never become true; build the event explicitly with cancelable: true.
+  function pressEnterOn(target: Element): KeyboardEvent {
+    const e = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    target.dispatchEvent(e);
+    return e;
+  }
+
+  it('unbound: Enter on the active item is NOT preventDefault-ed (a native button can activate)', async () => {
+    const el = await mount(defineMenuEl({ initialActive: 0 }));
+    const e = pressEnterOn(items(el)[0]!);
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    const e = pressEnterOn(items(el)[0]!);
+    expect(e.defaultPrevented).toBe(true);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it('unbound: pointerdown on an item sets active and does not throw', async () => {
+    const el = await mount(defineMenuEl({ initialActive: 0 }));
+    expect(() =>
+      items(el)[2]!.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })),
+    ).not.toThrow();
+    await el.updateComplete;
+    expect(el.active).toBe(2);
   });
 });
