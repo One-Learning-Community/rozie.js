@@ -277,6 +277,15 @@ const EXAMPLE_SIBLING_ROZIE: Record<string, string[]> = {
   // the producer resolver can find it (same pattern as ThemedButtonConsumer).
   BareAttrComponent: ['BareAttrChild.rozie'],
 };
+// Quick 261216-b5l — the babel-plugin now compiles every local `<components>` child a parent
+// declares (and fails with ROZ824 when the child file is missing). Leg 3 therefore stages the
+// children that EXAMPLE_SIBLING_ROZIE does not already list. Staged as compile INPUTS only:
+// Leg 3 still compares the parent's sibling bytes. Kept separate from EXAMPLE_SIBLING_ROZIE
+// because that map also switches the other legs to an absolute filename + resolverRoot.
+const EXAMPLE_BABEL_CHILD_ROZIE: Record<string, string[]> = {
+  Card: ['CardHeader.rozie'],
+  ThemedButtonConsumer: ['ThemedButtonListenersManual.rozie', 'ThemedButtonAllManual.rozie'],
+};
 // Phase 06.4 P3 (D-LIT-22): TARGETS extended with 'lit' — additive only.
 // 8 examples × 1 target × 3 entrypoints excl. babel-plugin sidecar parity
 // totals 24 net-new byte-equal assertions (24 of the 32 leg-tuples below are
@@ -615,7 +624,10 @@ describe('DIST-05 strict-bytes parity gate (D-93) — 18 examples × 6 targets �
           // additionally stage the sibling .rozie producers so the
           // babel-plugin's compile() can resolve `<components>` imports
           // through the IR cache + ProducerResolver.
-          const siblings = EXAMPLE_SIBLING_ROZIE[name] ?? [];
+          const siblings = [
+            ...(EXAMPLE_SIBLING_ROZIE[name] ?? []),
+            ...(EXAMPLE_BABEL_CHILD_ROZIE[name] ?? []),
+          ];
           for (const sibling of siblings) {
             const srcPath = resolve(ROOT, 'examples', sibling);
             writeFileSync(join(tmpDir, sibling), readFileSync(srcPath, 'utf8'), 'utf8');

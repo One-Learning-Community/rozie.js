@@ -64,24 +64,34 @@ function freshnessKey(
   return {};
 }
 
-function markerMatches(
+/**
+ * Read a marker and return its declared `<components>` import paths when it matches the
+ * requested target and options; `null` when it is missing, malformed or mismatched (stale).
+ */
+function readMatchingMarker(
   markerPath: string,
   target: RozieBabelTarget,
   key: Record<string, unknown>,
-): boolean {
+): string[] | null {
   try {
     const marker = JSON.parse(readFileSync(markerPath, 'utf8')) as {
       version?: unknown;
       target?: unknown;
       options?: unknown;
+      components?: unknown;
     };
-    return (
+    if (
       marker.version === 1 &&
       marker.target === target &&
-      JSON.stringify(marker.options) === JSON.stringify(key)
-    );
+      JSON.stringify(marker.options) === JSON.stringify(key) &&
+      Array.isArray(marker.components) &&
+      marker.components.every((c) => typeof c === 'string')
+    ) {
+      return marker.components as string[];
+    }
+    return null;
   } catch {
-    return false; // missing or malformed marker == stale
+    return null; // missing or malformed marker == stale
   }
 }
 
@@ -92,6 +102,9 @@ function markerMatches(
  * @param roziePath  Absolute path to the source .rozie file on disk.
  * @param siblingPath Absolute path to the target sibling (e.g. Foo.tsx).
  * @param target Target framework — selects emit branch and sidecar layout.
+ *
+ * @returns the import paths the parent declares in `<components>` (from `compile()` when it
+ *          compiled, from the marker when it skipped) so the caller can walk the children.
  *
  * @throws Error with `[ROZ822]` prefix when compile() reports any error
  *         severity diagnostic. The message embeds each [ROZxxx] code so the
@@ -107,7 +120,7 @@ export function writeSiblingIfStale(
   cva?: boolean,
   // Quick 261216-51e — Solid `solid.styleTarget`. Undefined → emitter default `'head'`.
   solidStyleTarget?: 'head' | 'root',
-): void {
+): string[] {
   // Idempotency check — if sibling is fresher than .rozie (or within the
   // 100ms tolerance window), skip. Saves the compile() cost on hot paths
   // (HMR, rebuild after unrelated edit, etc).
@@ -116,11 +129,11 @@ export function writeSiblingIfStale(
   const key = freshnessKey(target, cva, solidStyleTarget);
   if (existsSync(siblingPath)) {
     const sibStat = statSync(siblingPath);
-    if (
-      sibStat.mtimeMs >= rozieStat.mtimeMs - MTIME_TOLERANCE_MS &&
-      markerMatches(markerPath, target, key)
-    ) {
-      return; // up-to-date within tolerance, same target + options
+    if (sibStat.mtimeMs >= rozieStat.mtimeMs - MTIME_TOLERANCE_MS) {
+      const components = readMatchingMarker(markerPath, target, key);
+      if (components !== null) {
+        return components; // up-to-date within tolerance, same target + options
+      }
     }
   }
 
@@ -140,6 +153,8 @@ export function writeSiblingIfStale(
     const detail = errors.map((d) => `[${d.code}] ${d.message}`).join('; ');
     throw new Error(`[ROZ822] @rozie/babel-plugin: compile failed: ${detail}`);
   }
+
+  const components = result.componentDeps?.map((d) => d.importPath) ?? [];
 
   // Write phase — primary artifact + react sidecars in a single try/catch.
   try {
@@ -175,10 +190,11 @@ export function writeSiblingIfStale(
       }
     }
     // Marker last: its presence means the siblings beside it are complete.
-    writeFileSync(markerPath, JSON.stringify({ version: 1, target, options: key }) + '\n', 'utf8');
+    writeFileSync(markerPath, JSON.stringify({ version: 1, target, options: key, components }) + '\n', 'utf8');
   } catch (err) {
     throw new Error(
       `[ROZ823] @rozie/babel-plugin: failed to write sibling ${siblingPath}: ${(err as Error).message}`,
     );
   }
+  return components;
 }
