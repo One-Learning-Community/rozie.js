@@ -57,7 +57,7 @@ interface MenuHarness {
  */
 function buildMenu(opts: {
   config: KeynavConfig;
-  onCommit: (i: number) => void;
+  onCommit?: (i: number) => void;
   activeClass?: string;
   items?: Item[];
 }): MenuHarness {
@@ -102,7 +102,7 @@ function buildMenu(opts: {
       getSource: () => items,
       getActive: () => active(),
       setActive,
-      onCommit: opts.onCommit,
+      ...(opts.onCommit !== undefined ? { onCommit: opts.onCommit } : {}),
       ...(opts.activeClass !== undefined ? { activeClass: opts.activeClass } : {}),
     });
   });
@@ -959,5 +959,43 @@ describe('createKeynav (Solid) — drill-exit sibling-group race (Plan 260806-lz
     } finally {
       raf.restore();
     }
+  });
+});
+
+describe('createKeynav (Solid) — Enter without a @keynav-commit handler (Plan 261216-51h)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  // The other tests dispatch NON-cancelable events, where defaultPrevented can
+  // never become true; build the event explicitly with cancelable: true.
+  function pressEnterOn(el: HTMLElement): KeyboardEvent {
+    const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    el.dispatchEvent(e);
+    return e;
+  }
+
+  it('unbound: Enter on the active item is NOT preventDefault-ed (a native button can activate)', () => {
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG });
+    const e = pressEnterOn(byLabel(items, 'Alpha'));
+    expect(e.defaultPrevented).toBe(false);
+    dispose();
+  });
+
+  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', () => {
+    const commit = vi.fn();
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    const e = pressEnterOn(byLabel(items, 'Alpha'));
+    expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledWith(0);
+    dispose();
+  });
+
+  it('unbound: pointerdown on an item sets active and does not throw', () => {
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG });
+    const charlie = byLabel(items, 'Charlie');
+    expect(() => charlie.dispatchEvent(new Event('pointerdown', { bubbles: true }))).not.toThrow();
+    expect(isActive(charlie)).toBe(true);
+    dispose();
   });
 });

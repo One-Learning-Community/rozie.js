@@ -46,7 +46,7 @@ const BASE_CONFIG: KeynavConfig = {
 
 function mountMenu(opts: {
   config: KeynavConfig;
-  onCommit: (i: number) => void;
+  onCommit?: (i: number) => void;
   activeClass?: string;
   items?: Item[];
 }) {
@@ -88,7 +88,7 @@ function mountMenu(opts: {
         active = i;
         render();
       },
-      onCommit: opts.onCommit,
+      ...(opts.onCommit !== undefined ? { onCommit: opts.onCommit } : {}),
       ...(opts.activeClass !== undefined ? { activeClass: opts.activeClass } : {}),
     };
   }
@@ -815,5 +815,40 @@ describe('keynav (Svelte) — grid config, @keynav-page, deferred focus (Plan 77
     } finally {
       raf.restore();
     }
+  });
+});
+
+describe('keynav (Svelte) — Enter without a @keynav-commit handler (Plan 261216-51h)', () => {
+  // The shared keydown() helper builds a NON-cancelable event, where
+  // defaultPrevented can never become true; build the event explicitly.
+  function pressEnterOn(el: HTMLElement): KeyboardEvent {
+    const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    el.dispatchEvent(e);
+    return e;
+  }
+
+  it('unbound: Enter on the active item is NOT preventDefault-ed (a native button can activate)', () => {
+    const menu = mountMenu({ config: BASE_CONFIG });
+    const e = pressEnterOn(byText(menu.root, 'Alpha'));
+    expect(e.defaultPrevented).toBe(false);
+    menu.unmount();
+  });
+
+  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const e = pressEnterOn(byText(menu.root, 'Alpha'));
+    expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledWith(0);
+    menu.unmount();
+  });
+
+  it('unbound: pointerdown on an item sets active and does not throw', () => {
+    const menu = mountMenu({ config: BASE_CONFIG });
+    const charlie = byText(menu.root, 'Charlie');
+    expect(() => charlie.dispatchEvent(new Event('pointerdown', { bubbles: true }))).not.toThrow();
+    menu.sync();
+    expect(isActive(byText(menu.root, 'Charlie'))).toBe(true);
+    menu.unmount();
   });
 });

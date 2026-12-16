@@ -38,7 +38,7 @@ const BASE_CONFIG: KeynavConfig = {
 
 function mountMenu(opts: {
   config: KeynavConfig;
-  onCommit: (i: number) => void;
+  onCommit?: (i: number) => void;
   activeClass?: string;
   items?: Item[];
 }) {
@@ -54,7 +54,7 @@ function mountMenu(opts: {
         setActive: (i) => {
           active.value = i;
         },
-        onCommit: opts.onCommit,
+        ...(opts.onCommit !== undefined ? { onCommit: opts.onCommit } : {}),
         ...(opts.activeClass !== undefined ? { activeClass: opts.activeClass } : {}),
       });
       return () =>
@@ -707,5 +707,40 @@ describe('useKeynav (Vue) — grid config, @keynav-page, deferred focus (Plan 77
     } finally {
       raf.restore();
     }
+  });
+});
+
+describe('useKeynav (Vue) — Enter without a @keynav-commit handler (Plan 261216-51h)', () => {
+  // A plain `trigger('keydown')` event is non-cancelable, so defaultPrevented
+  // could never become true; build the event explicitly with cancelable: true.
+  function pressEnterOn(el: HTMLElement): KeyboardEvent {
+    const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    el.dispatchEvent(e);
+    return e;
+  }
+
+  it('unbound: Enter on the active item is NOT preventDefault-ed (a native button can activate)', () => {
+    const wrapper = mountMenu({ config: BASE_CONFIG });
+    const e = pressEnterOn(byText(wrapper, 'Alpha'));
+    expect(e.defaultPrevented).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const e = pressEnterOn(byText(wrapper, 'Alpha'));
+    expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledWith(0);
+    wrapper.unmount();
+  });
+
+  it('unbound: pointerdown on an item sets active and does not throw', async () => {
+    const wrapper = mountMenu({ config: BASE_CONFIG });
+    const charlie = byText(wrapper, 'Charlie');
+    expect(() => charlie.dispatchEvent(new Event('pointerdown', { bubbles: true }))).not.toThrow();
+    await nextTick();
+    expect(isActive(byText(wrapper, 'Charlie'))).toBe(true);
+    wrapper.unmount();
   });
 });

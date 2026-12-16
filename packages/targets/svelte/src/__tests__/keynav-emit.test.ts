@@ -564,3 +564,28 @@ describe('Svelte r-keynav emitter — strict-containment focus scope (Plan 26080
     expect(code).not.toContain('__rozieKeynavScopeRef');
   });
 });
+
+// Plan 261216-51h — a group with NO @keynav-commit bound. The emitter must
+// OMIT the commit option (same shape as the optional @keynav-page) so the
+// runtime can tell "unbound" from "bound" and leave Enter to the browser.
+// The component name deliberately avoids the word "Commit" so a negative
+// match cannot hit the class/component name.
+const TOOLBAR_SRC = `<rozie name="KeynavToolbar">
+<data>
+{ active: 0 }
+</data>
+<template>
+<div role="toolbar" r-keynav:tabindex.horizontal="$data.active">
+  <button r-for="(it, i) in ['a', 'b']" :key="it" r-keynav-item="{ label: it }">{{ it }}</button>
+</div>
+</template>
+</rozie>`;
+
+describe('Svelte r-keynav emitter — no @keynav-commit bound (Plan 261216-51h)', () => {
+  it('omits the commit option entirely when no @keynav-commit is bound', () => {
+    const ir = compile(TOOLBAR_SRC, 'KeynavToolbar.rozie');
+    const { code } = emitSvelte(ir, { filename: 'KeynavToolbar.rozie', source: TOOLBAR_SRC });
+    expect(code).toContain('use:keynav={{');
+    expect(code).not.toMatch(/onCommit/);
+  });
+});
