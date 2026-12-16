@@ -287,7 +287,12 @@ type ResolveIdHook = (
  */
 export function createResolveIdHook(target: TargetValue = 'vue'): ResolveIdHook {
   if (target === 'angular') {
-    return function resolveIdAngular(id: string, importer: string | undefined): string | null {
+    return function resolveIdAngular(
+      this: AnyContext,
+      id: string,
+      importer: string | undefined,
+      options?: unknown,
+    ): string | null | Promise<string | null> {
       // Phase 54 negative route: never resolve a `.rzts`/`.rzjs` partial to a
       // virtual/synthetic id — it inlines into the host at lowerToIR.
       if (isPartialExtension(id)) return null;
@@ -309,6 +314,23 @@ export function createResolveIdHook(target: TargetValue = 'vue'): ResolveIdHook 
       // is written by prebuildAngularRozieFiles before any transform hook
       // runs.
       if (id.endsWith('.rozie')) {
+        // Package specifier (`some-pkg/Foo.rozie`): the host bundler resolves
+        // it. Angular only routes to a `.rozie.ts` the prebuild already wrote
+        // (never writes from resolveId — that would bypass the
+        // emitRozieTsToDisk trust boundary), else fails with guidance.
+        if (isBareRozieSpecifier(id, importer)) {
+          return resolveBareRozieSpecifier(this, id, importer, options, '.ts', (path) => {
+            const cached = path + '.ts';
+            if (existsSync(cached)) return cached;
+            throw new Error(
+              `@rozie/unplugin: cross-package import '${id}' resolved to ${path}, but its Angular ` +
+                `disk-cache file ${cached} does not exist. Angular AOT reads .rozie.ts from disk, so ` +
+                `add the directory that holds the file (its real path, not a node_modules symlink) to ` +
+                `prebuildExtraRoots and its **/*.rozie.ts to the tsconfig.app.json "include", or ` +
+                `depend on the package's pre-compiled Angular build.`,
+            );
+          });
+        }
         const abs = absolutize(id, importer);
         return abs + '.ts';
       }
@@ -328,7 +350,12 @@ export function createResolveIdHook(target: TargetValue = 'vue'): ResolveIdHook 
     };
   }
   if (target === 'svelte') {
-    return function resolveIdSvelte(id: string, importer: string | undefined): string | null {
+    return function resolveIdSvelte(
+      this: AnyContext,
+      id: string,
+      importer: string | undefined,
+      options?: unknown,
+    ): string | null | Promise<string | null> {
       // Phase 54 negative route: a `.rzts`/`.rzjs` partial is inlined at
       // lowerToIR, never resolved to a synthetic id.
       if (isPartialExtension(id)) return null;
@@ -336,6 +363,10 @@ export function createResolveIdHook(target: TargetValue = 'vue'): ResolveIdHook 
       if (id.endsWith(VIRTUAL_SUFFIX_SVELTE)) return id;
       // Bare `.rozie` import → `<abs>/Foo.rozie.svelte`.
       if (id.endsWith('.rozie')) {
+        // Package specifier (`some-pkg/Foo.rozie`): the host bundler resolves it.
+        if (isBareRozieSpecifier(id, importer)) {
+          return resolveBareRozieSpecifier(this, id, importer, options, '.svelte');
+        }
         const abs = absolutize(id, importer);
         return abs + '.svelte';
       }
@@ -354,12 +385,21 @@ export function createResolveIdHook(target: TargetValue = 'vue'): ResolveIdHook 
     };
   }
   if (target === 'solid') {
-    return function resolveIdSolid(id: string, importer: string | undefined): string | null {
+    return function resolveIdSolid(
+      this: AnyContext,
+      id: string,
+      importer: string | undefined,
+      options?: unknown,
+    ): string | null | Promise<string | null> {
       // Phase 54 negative route: a `.rzts`/`.rzjs` partial is inlined at
       // lowerToIR, never resolved to a synthetic id.
       if (isPartialExtension(id)) return null;
       // 1) Bare `.rozie` import → `<abs>/Foo.rozie.tsx` (same shape as React).
       if (id.endsWith('.rozie')) {
+        // Package specifier (`some-pkg/Foo.rozie`): the host bundler resolves it.
+        if (isBareRozieSpecifier(id, importer)) {
+          return resolveBareRozieSpecifier(this, id, importer, options, '.tsx');
+        }
         const abs = absolutize(id, importer);
         return abs + '.tsx';
       }
@@ -410,12 +450,21 @@ export function createResolveIdHook(target: TargetValue = 'vue'): ResolveIdHook 
     };
   }
   if (target === 'react') {
-    return function resolveIdReact(id: string, importer: string | undefined): string | null {
+    return function resolveIdReact(
+      this: AnyContext,
+      id: string,
+      importer: string | undefined,
+      options?: unknown,
+    ): string | null | Promise<string | null> {
       // Phase 54 negative route: a `.rzts`/`.rzjs` partial is inlined at
       // lowerToIR, never resolved to a synthetic id.
       if (isPartialExtension(id)) return null;
       // 1) Bare `.rozie` import → `<abs>/Foo.rozie.tsx`.
       if (id.endsWith('.rozie')) {
+        // Package specifier (`some-pkg/Foo.rozie`): the host bundler resolves it.
+        if (isBareRozieSpecifier(id, importer)) {
+          return resolveBareRozieSpecifier(this, id, importer, options, '.tsx');
+        }
         const abs = absolutize(id, importer);
         return abs + '.tsx';
       }
@@ -475,11 +524,20 @@ export function createResolveIdHook(target: TargetValue = 'vue'): ResolveIdHook 
     };
   }
   // Vue (default) — Phase 3 behaviour preserved verbatim.
-  return function resolveIdVue(id: string, importer: string | undefined): string | null {
+  return function resolveIdVue(
+    this: AnyContext,
+    id: string,
+    importer: string | undefined,
+    options?: unknown,
+  ): string | null | Promise<string | null> {
     // Phase 54 negative route: a `.rzts`/`.rzjs` partial is inlined at
     // lowerToIR, never resolved to a synthetic id.
     if (isPartialExtension(id)) return null;
     if (id.endsWith('.rozie')) {
+      // Package specifier (`some-pkg/Foo.rozie`): the host bundler resolves it.
+      if (isBareRozieSpecifier(id, importer)) {
+        return resolveBareRozieSpecifier(this, id, importer, options, '.vue');
+      }
       const abs = absolutize(id, importer);
       return abs + '.vue';
     }

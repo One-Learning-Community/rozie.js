@@ -369,7 +369,7 @@ describe('Vite build — lit (V1)', () => {
       message = (e as Error).message;
     }
     expect(message).toContain('NotExported.rozie');
-    console.log('[V4 error text]', message.split('\n')[0]);
+    console.log('[V4 error text]', message.replace(/\n/g, ' | '));
   });
 });
 
