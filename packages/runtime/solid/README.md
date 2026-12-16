@@ -39,7 +39,8 @@ const [value, setValue] = createControllableSignal({ prop, defaultValue, onChang
 
 - **Reactive primitives:** `createControllableSignal`, `createOutsideClick`, `createDebouncedHandler`, `createThrottledHandler`
 - **Interpolation:** `rozieDisplay` (Phase 26 safe non-primitive interpolation — `toDisplayString` semantics, crash-safe)
-- **Style/attr/listener normalization:** `parseInlineStyle`, `toStyleObjectKey`, `normalizeAttrs`, `normalizeComponentAttrs`, `SOLID_ATTR_KEY_MAP`, `normalizeListeners`, `SOLID_LISTENER_KEY_MAP`, `mergeListeners`, `__rozieInjectStyle`
+- **Style/attr/listener normalization:** `parseInlineStyle`, `toStyleObjectKey`, `normalizeAttrs`, `normalizeComponentAttrs`, `SOLID_ATTR_KEY_MAP`, `normalizeListeners`, `SOLID_LISTENER_KEY_MAP`, `mergeListeners`, `__rozieInjectStyle`, `__rozieRegisterStyle`, `__rozieStyleSink`
+- **Style injection:** `__rozieInjectStyle` is the default: one `<style>` per component in `document.head`. With `solid: { styleTarget: 'root' }` the compiler emits `__rozieRegisterStyle` (records the CSS at module load) and `__rozieStyleSink` (a per-instance closure the template's top elements call from their `ref`), which attach the CSS to the root node the component renders in: an adopted stylesheet in a shadow root, the head `<style>` in the light DOM.
 - **Key filters:** `isEnter`, `isEscape`, `isTab`, `isSpace`, `isUp`, `isDown`, `isLeft`, `isRight`, `isCtrl`, `isAlt`, `isShift`, `isMeta`
 
 ## Links

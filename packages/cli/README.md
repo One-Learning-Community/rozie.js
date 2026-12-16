@@ -35,6 +35,7 @@ rozie watch src/components/ --target react --out dist/
 | `--no-types` | Skip `.d.ts` emission (React-only — inline-typed for Vue/Svelte/Angular). |
 | `--pretty` | Format emitted artefacts with Prettier before write (off by default). |
 | `--no-cva` | Angular-only: suppress the auto `ControlValueAccessor` emit on single-`model` components. No-op for other targets. |
+| `--solid-style-target <head\|root>` | Solid-only: where component styles go. `head` (default) injects into `document.head`; `root` puts them in the shadow root or document the component renders in. No-op for other targets. |
 | `--no-safe-interpolation` | Suppress the safe-interpolation `rozieDisplay` wrap (raw per-target emit; re-exposes the React object-child crash on non-primitive interpolation). No-op for Vue. |
 
 ## Public exports

@@ -57,6 +57,7 @@ import Counter from './Counter.rozie';
 | `target` | `'vue' \| 'react' \| 'svelte' \| 'angular' \| 'solid' \| 'lit'` | — | **Required.** Validated synchronously at config-load (`ROZ400`/`ROZ401`/`ROZ402`). |
 | `safeInterpolation` | `boolean` | `true` | Phase 26. When `false`, non-primitive `{{ }}` interpolation reverts to raw per-target emit (re-exposes the React object-child crash). No-op for Vue. See [Safe non-primitive interpolation](../../docs/guide/features.md). |
 | `angular` | `{ cva?: boolean }` | `{ cva: true }` | Angular-only. `cva: false` suppresses the auto `ControlValueAccessor` emit on single-`model` components. No-op for other targets. |
+| `solid` | `{ styleTarget?: 'head' \| 'root' }` | `{ styleTarget: 'head' }` | Solid-only. `styleTarget: 'root'` puts each component's CSS in the root its elements render in (an adopted stylesheet in a shadow root, the head `<style>` in the light DOM). A malformed value throws `ROZ406`. No-op for other targets. |
 | `prebuildExtraRoots` | `readonly string[]` | — | Angular-only. Extra source roots to walk during the Angular disk-cache prebuild. No-op for other targets. |
 
 Invalid option shapes throw a code-bearing error **before** any build hook runs.

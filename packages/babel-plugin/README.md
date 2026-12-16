@@ -29,6 +29,7 @@ Place it before `@babel/preset-typescript` / `@babel/preset-react` so the siblin
 | --- | --- | --- | --- |
 | `target` | `'vue' \| 'react' \| 'svelte' \| 'angular' \| 'solid' \| 'lit'` | — | **Required.** Selects the emit branch and the sibling-file extension. |
 | `angular` | `{ cva?: boolean }` | `{ cva: true }` | Angular-only. `cva: false` suppresses the auto `ControlValueAccessor` emit. No-op for other targets. |
+| `solid` | `{ styleTarget?: 'head' \| 'root' }` | `{ styleTarget: 'head' }` | Solid-only. `styleTarget: 'root'` puts each component's CSS in the root its elements render in (an adopted stylesheet in a shadow root, the head `<style>` in the light DOM). A malformed value throws `ROZ406` at instantiation. No-op for other targets. |
 
 ## Public exports
 

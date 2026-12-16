@@ -67,6 +67,8 @@ A real example from the TipTap wrapper styles the Placeholder extension's ghost 
 
 Per-target emission of the nested rules mirrors the flat case but for selector rules rather than custom properties: React emits a `.global.css` sidecar, Vue an unscoped second `<style>` block, Svelte a `:global { … }` wrapper, Angular bare `::ng-deep`, Solid a `__rozieInjectStyle` head-inject, and Lit a **dual-sink** — the rules land in both `static styles` (for the shadow root) and `injectGlobalStyles` (for engine DOM that escapes the shadow boundary, e.g. a body-appended calendar).
 
+On Solid, `solid: { styleTarget: 'root' }` changes where these land: scoped rules go to the component's own shadow root, flat `:root { }` rules go to the document, and nested engine rules go to both (see [Per-target options: `solid`](/guide/install#per-target-options-solid-styletarget)).
+
 This injection is intentionally **page-wide** — the rules go in as authored, with no anchoring or containment enforcement. If you want containment, scope the inner selectors under a wrapper class yourself (e.g. `:root { .my-editor .cm-editor { … } }`).
 
 ### `:global()` is forbidden (ROZ128)
