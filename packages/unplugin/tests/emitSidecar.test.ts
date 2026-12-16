@@ -23,7 +23,15 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  rmSync,
+  realpathSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { emitSidecar, renderSidecar, SIDECAR_HEADER_PREFIX } from '../src/emitSidecar.js';
@@ -197,8 +205,10 @@ describe('emitSidecarsForRoot (buildStart) — WR-04 failure aggregation + WR-05
    * rollup-shaped plugin (vue target — warn-only peer-dep checks, no throw at
    * factory-call time) with cwd chdir'd into a temp project.
    */
-  function runBuildStart(): void {
-    const plugin = unplugin.rollup({ target: 'vue' });
+  function runBuildStart(
+    options: Parameters<typeof unplugin.rollup>[0] = { target: 'vue' },
+  ): void {
+    const plugin = unplugin.rollup(options);
     const first = Array.isArray(plugin) ? plugin[0] : plugin;
     process.chdir(tmpDir);
     // Rollup buildStart is a (this, options) method; we don't need either here.
@@ -231,6 +241,100 @@ describe('emitSidecarsForRoot (buildStart) — WR-04 failure aggregation + WR-05
     writeFileSync(join(tmpDir, 'Counter.rozie'), COUNTER_ROZIE);
     expect(() => runBuildStart()).not.toThrow();
     expect(existsSync(join(tmpDir, 'Counter.d.rozie.ts'))).toBe(true);
+  });
+});
+
+describe('sidecar opt-out (261216-51f)', () => {
+  let tmpDir: string;
+  let prevCwd: string;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'rozie-sidecar-optout-'));
+    prevCwd = process.cwd();
+  });
+
+  afterEach(() => {
+    process.chdir(prevCwd);
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  // Build the plugin BEFORE chdir: the Angular factory resolves peer deps from the cwd at factory time.
+  function runBuildStart(options: Parameters<typeof unplugin.rollup>[0]): void {
+    const plugin = unplugin.rollup(options);
+    const first = Array.isArray(plugin) ? plugin[0] : plugin;
+    process.chdir(tmpDir);
+    (first as { buildStart: () => void }).buildStart();
+  }
+
+  const sidecarPath = () => join(tmpDir, 'Counter.d.rozie.ts');
+
+  it('S1: sidecar:false writes no sidecar and does not throw', () => {
+    writeFileSync(join(tmpDir, 'Counter.rozie'), COUNTER_ROZIE);
+    expect(() => runBuildStart({ target: 'vue', sidecar: false })).not.toThrow();
+    expect(existsSync(sidecarPath())).toBe(false);
+  });
+
+  it('S2: sidecar:false leaves a pre-existing sidecar byte-for-byte unchanged', () => {
+    writeFileSync(join(tmpDir, 'Counter.rozie'), COUNTER_ROZIE);
+    writeFileSync(sidecarPath(), '// SENTINEL\n');
+    runBuildStart({ target: 'vue', sidecar: false });
+    expect(readFileSync(sidecarPath(), 'utf8')).toBe('// SENTINEL\n');
+  });
+
+  it('S3: omitting the option writes exactly the renderSidecar bytes', () => {
+    writeFileSync(join(tmpDir, 'Counter.rozie'), COUNTER_ROZIE);
+    runBuildStart({ target: 'vue' });
+    const expected = renderSidecar(
+      COUNTER_ROZIE,
+      'vue',
+      realpathSync(join(tmpDir, 'Counter.rozie')),
+    );
+    expect(readFileSync(sidecarPath(), 'utf8')).toBe(expected);
+  });
+
+  it('S4: sidecar:true is byte-identical to omission', () => {
+    writeFileSync(join(tmpDir, 'Counter.rozie'), COUNTER_ROZIE);
+    runBuildStart({ target: 'vue', sidecar: true });
+    const expected = renderSidecar(
+      COUNTER_ROZIE,
+      'vue',
+      realpathSync(join(tmpDir, 'Counter.rozie')),
+    );
+    expect(readFileSync(sidecarPath(), 'utf8')).toBe(expected);
+  });
+
+  it('S5: sidecar:false on lit writes no sidecar', () => {
+    writeFileSync(join(tmpDir, 'Counter.rozie'), COUNTER_ROZIE);
+    runBuildStart({ target: 'lit', sidecar: false });
+    expect(existsSync(sidecarPath())).toBe(false);
+  });
+
+  it('S6: angular + sidecar:false still deletes a stale sidecar (heal keeps running)', () => {
+    writeFileSync(join(tmpDir, 'Counter.rozie'), COUNTER_ROZIE);
+    writeFileSync(sidecarPath(), '// stale\n');
+    runBuildStart({ target: 'angular', sidecar: false });
+    expect(existsSync(sidecarPath())).toBe(false);
+  });
+
+  it('S7: Vite handleHotUpdate honours sidecar:false; omitted option still refreshes', () => {
+    const file = join(tmpDir, 'Counter.rozie');
+    writeFileSync(file, COUNTER_ROZIE);
+    const server = {
+      config: { root: tmpDir },
+      moduleGraph: { getModuleById: () => undefined, invalidateModule: () => {} },
+    };
+    const hot = (options: Parameters<typeof unplugin.vite>[0]) => {
+      const plugin = unplugin.vite(options);
+      const first = Array.isArray(plugin) ? plugin[0] : plugin;
+      (first as unknown as { handleHotUpdate: (c: unknown) => unknown }).handleHotUpdate({
+        file,
+        server,
+      });
+    };
+    hot({ target: 'vue', sidecar: false });
+    expect(existsSync(sidecarPath())).toBe(false);
+    hot({ target: 'vue' });
+    expect(existsSync(sidecarPath())).toBe(true);
   });
 });
 

@@ -55,6 +55,42 @@ describe('validateOptions — D-49 / ROZ400+', () => {
   });
 });
 
+describe('validateOptions — sidecar opt-out (261216-51f)', () => {
+  function codeOf(fn: () => unknown): { code?: string; message: string } {
+    try {
+      fn();
+    } catch (e) {
+      const err = e as Error & { code?: string };
+      return { code: err.code, message: err.message };
+    }
+    throw new Error('expected throw');
+  }
+
+  it('O1: a non-boolean `sidecar` throws ROZ405 naming the option', () => {
+    for (const bad of ['false', 0, null]) {
+      const r = codeOf(() =>
+        validateOptions({ target: 'vue', sidecar: bad } as unknown as Parameters<typeof validateOptions>[0]),
+      );
+      expect(r.code).toBe('ROZ405');
+      expect(r.message).toMatch(/sidecar/);
+    }
+  });
+
+  it('O2: a boolean `sidecar` is preserved through validation', () => {
+    expect(validateOptions({ target: 'vue', sidecar: false }).sidecar).toBe(false);
+    expect(validateOptions({ target: 'vue', sidecar: true }).sidecar).toBe(true);
+  });
+
+  it('O3: omitting `sidecar` returns no `sidecar` key', () => {
+    expect(validateOptions({ target: 'vue' })).not.toHaveProperty('sidecar');
+  });
+
+  it('O4: unplugin.vite throws ROZ405 at factory-call time for a non-boolean `sidecar`', () => {
+    const r = codeOf(() => unplugin.vite({ target: 'vue', sidecar: 'false' } as any));
+    expect(r.code).toBe('ROZ405');
+  });
+});
+
 describe('assertReactPeerDeps — D-59 / ROZ500..501', () => {
   it('does NOT throw in our monorepo (plugin-react + react are workspace devDeps)', () => {
     // The unplugin package's devDeps include @vitejs/plugin-react via the
