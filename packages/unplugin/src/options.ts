@@ -113,6 +113,19 @@ export interface RozieOptions {
    * @experimental
    */
   safeInterpolation?: boolean;
+  /**
+   * Quick 261216-51f — opt out of the `.d.rozie.ts` type sidecars. Default `true`.
+   *
+   * `false` stops the build writing `<Name>.d.rozie.ts` next to `.rozie` sources, both in
+   * `buildStart` and on Vite HMR, for every bundler adapter. Sidecars already on disk are left
+   * untouched (not rewritten, not deleted). No effect for `target: 'angular'`: it never writes a
+   * sidecar, and it still deletes stale ones. OMITTING this is identical to `true`. The shape is
+   * validated at factory-call time (ROZ405) — a non-boolean value throws a code-bearing Error
+   * BEFORE any bundler hook runs.
+   *
+   * @experimental
+   */
+  sidecar?: boolean;
 }
 
 export type TargetValue = RozieOptions['target'];
@@ -256,6 +269,17 @@ export function validateOptions(options: Partial<RozieOptions> | undefined): Roz
     );
   }
 
+  // Quick 261216-51f — validate the flat top-level `sidecar` opt-out the same way as
+  // `safeInterpolation` (ROZ405, strict boolean so a string 'false' from env-driven config
+  // cannot read as enabled). A valid or absent value is preserved via conditional-spread so
+  // omission returns no key.
+  if (options.sidecar !== undefined && typeof options.sidecar !== 'boolean') {
+    throw rozieError(
+      RozieErrorCode.UNPLUGIN_ANGULAR_OPTIONS_INVALID,
+      `The 'sidecar' option must be a boolean (received ${typeof options.sidecar}). Use { sidecar: false } to stop writing .d.rozie.ts type sidecars next to .rozie sources.`,
+    );
+  }
+
   // Quick task 260515-1y4: preserve prebuildExtraRoots through validation.
   // Shape is intentionally NOT validated here — runtime safety lives in
   // emitRozieTsToDisk's trust-boundary check. Pass-through only.
@@ -268,6 +292,7 @@ export function validateOptions(options: Partial<RozieOptions> | undefined): Roz
     ...(options.safeInterpolation !== undefined
       ? { safeInterpolation: options.safeInterpolation }
       : {}),
+    ...(options.sidecar !== undefined ? { sidecar: options.sidecar } : {}),
   };
 }
 

@@ -122,6 +122,13 @@ export const unplugin = createUnpluginV3<Partial<RozieOptions>>((rawOptions) => 
   // convention.
   let viteResolvedRoot: string | null = null;
 
+  // Quick 261216-51f — `sidecar: false` opt-out. Checked once here (the value is already proven
+  // boolean-or-undefined by validateOptions). Angular keeps its walk whatever the option says:
+  // for Angular the walk only HEALS (deletes stale sidecars that would shadow the disk-cache
+  // `.rozie.ts` and kill AOT), it never writes one.
+  const writeSidecars = options.sidecar !== false;
+  const sidecarWalkEnabled = writeSidecars || options.target === 'angular';
+
   // Phase 22 Plan 22-05 — `.d.rozie.ts` sidecar generation.
   //
   // Walk the project roots and emit a `<Name>.d.rozie.ts` sidecar next to each
@@ -141,7 +148,11 @@ export const unplugin = createUnpluginV3<Partial<RozieOptions>>((rawOptions) => 
   // esbuild/Rolldown/Rspack adapters emit sidecars too — NOT a Vite-only API
   // (RESEARCH Anti-Pattern: "Vite-only API for generation"). `handleHotUpdate`
   // adds a Vite-only single-file refresh ON TOP of this primary path.
+  //
+  // Opt-out (261216-51f): with `sidecar: false` (non-Angular) this walk is skipped entirely, so
+  // an opted-out build never reads, renders or writes a sidecar and leaves existing ones alone.
   const emitSidecarsForRoot = (root: string): void => {
+    if (!sidecarWalkEnabled) return;
     const allowedRoots = [root, ...(options.prebuildExtraRoots ?? [])];
     // WR-05: dedupe discovered paths across roots. When `prebuildExtraRoots`
     // overlaps the primary root (or roots nest), the same `.rozie` would
@@ -192,6 +203,7 @@ export const unplugin = createUnpluginV3<Partial<RozieOptions>>((rawOptions) => 
 
   // Single-file sidecar refresh (Vite HMR optimization — see handleHotUpdate).
   const emitSidecarFor = (roziePath: string, root: string): void => {
+    if (!sidecarWalkEnabled) return;
     const allowedRoots = [root, ...(options.prebuildExtraRoots ?? [])];
     try {
       const source = readFileSync(roziePath, 'utf8');
@@ -223,7 +235,8 @@ export const unplugin = createUnpluginV3<Partial<RozieOptions>>((rawOptions) => 
     // tsc resolves any `.rozie` import (SPEC-R5/R6). The walk root is the Vite
     // resolved root when available (see viteResolvedRoot above), else the
     // process cwd (the bundler's invocation dir), unioned with the consumer's
-    // optional `prebuildExtraRoots` allowlist.
+    // optional `prebuildExtraRoots` allowlist. `sidecar: false` skips the walk (261216-51f;
+    // Angular still runs it to heal).
     buildStart(): void {
       emitSidecarsForRoot(viteResolvedRoot ?? process.cwd());
     },
@@ -368,7 +381,7 @@ export const unplugin = createUnpluginV3<Partial<RozieOptions>>((rawOptions) => 
         // sees fresh types without a full rebuild. The idempotent skip inside
         // emitSidecar means an unchanged source is a no-op (no HMR loop).
         // (For target:'angular' this is a heal/no-op — see emitSidecar.ts
-        // ANGULAR EXCEPTION.)
+        // ANGULAR EXCEPTION.) `sidecar: false` skips this refresh (261216-51f).
         {
           const hmrRoot = server?.config?.root ?? process.cwd();
           emitSidecarFor(file, hmrRoot);
