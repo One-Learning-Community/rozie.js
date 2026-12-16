@@ -9,6 +9,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { BuildExit, runBuildMatrix } from '../commands/build.js';
+import { runCli } from '../index.js';
+import { renderSidecar } from '../../../unplugin/src/emitSidecar.js';
 import type { Target } from '../utils/parseTargets.js';
 
 const REPO_ROOT = resolve(__dirname, '../../../..');
@@ -258,5 +260,77 @@ describe('runBuildMatrix — multi-input multi-target combined (M2 cross-check)'
     expect(existsSync(join(tmp, 'vue', 'examples', 'SearchInput.vue'))).toBe(true);
     expect(existsSync(join(tmp, 'svelte', 'examples', 'Counter.svelte'))).toBe(true);
     expect(existsSync(join(tmp, 'svelte', 'examples', 'SearchInput.svelte'))).toBe(true);
+  });
+});
+
+describe('runBuildMatrix — --no-sidecar skips .d.rozie.ts (261216-51f)', () => {
+  const ALL_SIX: Target[] = ['vue', 'react', 'svelte', 'angular', 'solid', 'lit'];
+
+  it('M1: { sidecar: false } keeps React .tsx + .d.ts but writes no .d.rozie.ts', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'rozie-cli-nosc1-'));
+    const { ctx } = makeBufs();
+    await runBuildMatrix(
+      [COUNTER_PATH],
+      { target: ['react'], out: tmp, sidecar: false, root: REPO_ROOT },
+      ctx,
+    );
+    expect(existsSync(join(tmp, 'react', 'examples', 'Counter.tsx'))).toBe(true);
+    expect(existsSync(join(tmp, 'react', 'examples', 'Counter.d.ts'))).toBe(true);
+    expect(existsSync(join(tmp, 'react', 'examples', 'Counter.d.rozie.ts'))).toBe(false);
+  });
+
+  it('M2: { sidecar: false } leaves no .d.rozie.ts for any of the six targets', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'rozie-cli-nosc2-'));
+    const { ctx } = makeBufs();
+    await runBuildMatrix(
+      [COUNTER_PATH],
+      { target: ALL_SIX, out: tmp, sidecar: false, root: REPO_ROOT },
+      ctx,
+    );
+    const files = listFiles(tmp);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((f) => f.endsWith('.d.rozie.ts'))).toEqual([]);
+  });
+
+  it('M3: omitting the option, or sidecar:true, writes exactly the renderSidecar bytes', async () => {
+    const expected = renderSidecar(readFileSync(COUNTER_PATH, 'utf8'), 'react', COUNTER_PATH);
+    expect(expected).not.toBeNull();
+    for (const extra of [{}, { sidecar: true }]) {
+      const tmp = mkdtempSync(join(tmpdir(), 'rozie-cli-nosc3-'));
+      const { ctx } = makeBufs();
+      await runBuildMatrix(
+        [COUNTER_PATH],
+        { target: ['react'], out: tmp, root: REPO_ROOT, ...extra },
+        ctx,
+      );
+      expect(readFileSync(join(tmp, 'react', 'examples', 'Counter.d.rozie.ts'), 'utf8')).toBe(
+        expected,
+      );
+    }
+  });
+
+  it('M4: { types: false } still suppresses both .d.ts and .d.rozie.ts', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'rozie-cli-nosc4-'));
+    const { ctx } = makeBufs();
+    await runBuildMatrix(
+      [COUNTER_PATH],
+      { target: ['react'], out: tmp, types: false, root: REPO_ROOT },
+      ctx,
+    );
+    expect(existsSync(join(tmp, 'react', 'examples', 'Counter.tsx'))).toBe(true);
+    expect(existsSync(join(tmp, 'react', 'examples', 'Counter.d.ts'))).toBe(false);
+    expect(existsSync(join(tmp, 'react', 'examples', 'Counter.d.rozie.ts'))).toBe(false);
+  });
+
+  it('M5: rozie build --no-sidecar (through runCli) writes the component but no .d.rozie.ts', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'rozie-cli-nosc5-'));
+    await runCli([
+      'node', 'rozie', 'build', COUNTER_PATH, '-t', 'react', '-o', tmp, '--no-sidecar',
+    ]);
+    // D-89 layout: the input may land flat or under <source-rel>/ depending on cwd.
+    const dirs = [join(tmp, 'react'), join(tmp, 'react', 'examples')];
+    const dir = dirs.find((d) => existsSync(join(d, 'Counter.tsx')));
+    expect(dir).toBeDefined();
+    expect(existsSync(join(dir!, 'Counter.d.rozie.ts'))).toBe(false);
   });
 });
