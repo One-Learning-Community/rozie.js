@@ -523,3 +523,119 @@ describe('R: styleTarget root puts a Solid component styles in the root it rende
     }
   }, 90_000);
 });
+
+// ---------------------------------------------------------------------------------------------
+// E: styles follow portaled and slot-filled elements
+// ---------------------------------------------------------------------------------------------
+
+describe('E: portaled and slot-filled elements resolve their own root', () => {
+  const PORTAL_INNER = rozie({
+    name: 'PortalInner',
+    script: 'const target = () => document.body',
+    template:
+      '<div class="inner-host"><div r-portal="target()" class="inner-pop"><slot /></div></div>',
+    style: '.inner-host { color: blue; }',
+  });
+  const FILL_CONSUMER = rozie({
+    name: 'FillConsumer',
+    components: "{ PortalInner: './PortalInner.rozie' }",
+    template:
+      '<div class="outer"><p class="plain">q</p><PortalInner><span class="fill">f</span></PortalInner></div>',
+    style: '.fill { color: red; }',
+  });
+
+  it('E1 slot content rendered elsewhere is styled where it lands', () => {
+    const { registry, codes } = compileGraph([
+      ['PortalInner', PORTAL_INNER],
+      ['FillConsumer', FILL_CONSUMER],
+    ]);
+    const { root } = mountShadow(registry.FillConsumer);
+    const fill = document.body.querySelector('.fill');
+    expect(fill).not.toBeNull();
+    expect(root.querySelector('.fill')).toBeNull();
+    expect(color(fill!)).toBe('red');
+    const key = /__rozieRegisterStyle\('([^']+)'/.exec(codes.FillConsumer!)![1]!;
+    expect(headStyle(key)).toBeDefined();
+  });
+
+  it('E2 an r-portal element is styled where it lands, its host in the shadow root', () => {
+    const { Comp } = load(
+      'PortalProbe',
+      rozie({
+        name: 'PortalProbe',
+        script: 'const target = () => document.body',
+        template: '<div class="host"><div r-portal="target()" class="pop">p</div></div>',
+        style: '.host { color: blue; }\n.pop { color: red; }',
+      }),
+    );
+    const { root } = mountShadow(Comp);
+    const pop = document.body.querySelector('.pop');
+    expect(pop).not.toBeNull();
+    expect(root.querySelector('.pop')).toBeNull();
+    expect(color(pop!)).toBe('red');
+    expect(color(root.querySelector('.host')!)).toBe('blue');
+  });
+
+  it('E3 an element added after mount (r-if) is styled when it appears', () => {
+    const { Comp } = load(
+      'LateProbe',
+      rozie({
+        name: 'LateProbe',
+        props: '{ open: { type: Boolean, default: false } }',
+        template: '<div r-if="$props.open" class="late">x</div>',
+        style: '.late { color: red; }',
+      }),
+    );
+    const [open, setOpen] = solid.createSignal(false);
+    const { root } = mountShadow(Comp, {
+      get open() {
+        return open();
+      },
+    });
+    expect(sheets(root)).toHaveLength(0);
+    setOpen(true);
+    expect(sheets(root)).toHaveLength(1);
+    expect(color(root.querySelector('.late')!)).toBe('red');
+  });
+
+  it('E4 shape: fill and portal elements carry the sink ref, nested plain elements do not', () => {
+    const { codes } = compileGraph([
+      ['PortalInner', PORTAL_INNER],
+      ['FillConsumer', FILL_CONSUMER],
+    ]);
+    const code = codes.FillConsumer!;
+    for (const [tag, marker] of [
+      ['span', 'class="fill"'],
+      ['div', 'class="outer"'],
+    ] as const) {
+      const at = code.indexOf(marker);
+      const tagStart = code.lastIndexOf(`<${tag}`, at);
+      const t = openingTag(code, tag, tagStart);
+      expect(refCount(t), marker).toBe(1);
+      expect(refBody(t).startsWith('(el) => { __rozieStyle(el);'), marker).toBe(true);
+    }
+    expect(refCount(openingTag(code, 'p', code.lastIndexOf('<p', code.indexOf('class="plain"'))))).toBe(0);
+
+    const { code: popCode } = load(
+      'PortalShape',
+      rozie({
+        name: 'PortalShape',
+        script: 'const target = () => document.body',
+        template: '<div class="host"><div r-portal="target()" class="pop">p</div></div>',
+        style: '.pop { color: red; }',
+      }),
+    );
+    let from = 0;
+    let seen = 0;
+    for (;;) {
+      const at = popCode.indexOf('class="pop"', from);
+      if (at < 0) break;
+      const t = openingTag(popCode, 'div', popCode.lastIndexOf('<div', at));
+      expect(refBody(t).startsWith('(el) => { __rozieStyle(el);')).toBe(true);
+      seen++;
+      from = at + 1;
+    }
+    // both copies inside emitPortalWrap (Show fallback + Portal)
+    expect(seen).toBe(2);
+  });
+});

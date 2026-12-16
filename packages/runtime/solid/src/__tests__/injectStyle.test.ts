@@ -190,3 +190,63 @@ describe('__rozieRegisterStyle + __rozieStyleSink', () => {
     expect(all[0]!.textContent).toBe('.k9{color:blue}');
   });
 });
+
+describe('shadow-root fallback without constructable stylesheets', () => {
+  const rozieStyles = (root: ShadowRoot): HTMLStyleElement[] =>
+    [...root.querySelectorAll<HTMLStyleElement>('style[data-rozie-style]')];
+
+  it('U10 a deduped <style> inside the shadow root, in registration order, healed when removed', () => {
+    vi.stubGlobal('CSSStyleSheet', undefined);
+    __rozieRegisterStyle('K10', '.k10{color:red}', ':root{--k10:1}', '.e10{color:blue}');
+    __rozieRegisterStyle('K10a', '.k10a{color:red}', '', '');
+    __rozieRegisterStyle('K10b', '.k10b{color:red}', '', '');
+    const root = mkRoot();
+    attach('K10', root);
+    attach('K10', root);
+    const own = rozieStyles(root).filter((e) => e.getAttribute('data-rozie-style') === 'K10');
+    expect(own).toHaveLength(1);
+    expect(own[0]!.textContent).toBe('.k10{color:red}\n.e10{color:blue}');
+    expect(sheets(root)).toHaveLength(0);
+    // the :global head path is unchanged
+    expect(headEl('K10:global')!.textContent).toBe(':root{--k10:1}\n.e10{color:blue}');
+    expect(headEl('K10')).toBeUndefined();
+
+    const root2 = mkRoot();
+    attach('K10b', root2);
+    attach('K10a', root2);
+    expect(rozieStyles(root2).map((e) => e.getAttribute('data-rozie-style'))).toEqual(['K10a', 'K10b']);
+
+    own[0]!.remove();
+    attach('K10', root);
+    expect(rozieStyles(root).filter((e) => e.getAttribute('data-rozie-style') === 'K10')).toHaveLength(1);
+  });
+
+  it('U11 adoption that throws falls back to a <style> and nothing propagates', () => {
+    __rozieRegisterStyle('K11', '.k11{color:red}', '', '');
+    const root = mkRoot();
+    Object.defineProperty(root, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new Error('adoption refused');
+      },
+    });
+    expect(() => attach('K11', root)).not.toThrow();
+    const styles = rozieStyles(root);
+    expect(styles).toHaveLength(1);
+    expect(styles[0]!.textContent).toBe('.k11{color:red}');
+  });
+
+  it('U12 HMR with the fallback: the next attach refreshes the root <style> text', () => {
+    vi.stubGlobal('CSSStyleSheet', undefined);
+    __rozieRegisterStyle('K12', '.k12{color:red}', '', '');
+    const root = mkRoot();
+    attach('K12', root);
+    expect(rozieStyles(root)[0]!.textContent).toBe('.k12{color:red}');
+    __rozieRegisterStyle('K12', '.k12{color:blue}', '', '.e12{color:green}');
+    attach('K12', root);
+    const styles = rozieStyles(root);
+    expect(styles).toHaveLength(1);
+    expect(styles[0]!.textContent).toBe('.k12{color:blue}\n.e12{color:green}');
+  });
+});
