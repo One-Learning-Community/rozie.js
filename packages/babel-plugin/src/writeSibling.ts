@@ -6,6 +6,16 @@
 // sibling as up-to-date. False negatives (an unnecessary recompile) are
 // preferred over false positives (silent stale output).
 //
+// Quick 261216-b5l (D-05) — the mtime check alone is target-blind: React and
+// Solid both emit `.tsx`, Lit and Angular both `.ts`, so a shared source folder
+// kept whichever target wrote first. A hidden marker beside each sibling,
+// `.<sibling name>.rozie-babel.json`, records `{ version, target, options }`
+// (options = the normalized set that changes THIS target's output: angular `cva`,
+// solid `styleTarget`). A sibling is fresh only when the mtime check passes AND
+// the marker matches the requested target and options. A sibling with no marker
+// (older plugin, hand-written, unplugin's Angular prebuild shim) is rebuilt once.
+// The marker is written last, so its presence means the siblings are complete.
+//
 // Recovery: consumers can `rm Foo.{ext}` to force a fresh compile. The v2
 // path is a content-hash sidecar (deferred per CONTEXT.md).
 //
@@ -19,6 +29,7 @@
 // through CSS Modules). Other targets only receive the primary artifact
 // (D-84 inline-typed).
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 // WR-03 — import compile() via RELATIVE path into the sibling workspace package,
 // matching every other compile() entrypoint (compile.ts, unplugin/transform.ts,
 // cli/commands/*, dist-parity). The package-name form (`@rozie/core`) can
@@ -33,6 +44,46 @@ import { compile } from '../../core/src/compile.js';
 const MTIME_TOLERANCE_MS = 100;
 
 export type RozieBabelTarget = 'vue' | 'react' | 'svelte' | 'angular' | 'solid' | 'lit';
+
+/** Marker path beside a sibling: `.<sibling basename>.rozie-babel.json`. */
+export function markerPathFor(siblingPath: string): string {
+  return join(dirname(siblingPath), '.' + basename(siblingPath) + '.rozie-babel.json');
+}
+
+/**
+ * The normalized emit options that change THIS target's output. An omitted option
+ * equals its default, so toggling to an explicit default does not rebuild.
+ */
+function freshnessKey(
+  target: RozieBabelTarget,
+  cva: boolean | undefined,
+  solidStyleTarget: 'head' | 'root' | undefined,
+): Record<string, unknown> {
+  if (target === 'angular') return { cva: cva !== false };
+  if (target === 'solid') return { styleTarget: solidStyleTarget ?? 'head' };
+  return {};
+}
+
+function markerMatches(
+  markerPath: string,
+  target: RozieBabelTarget,
+  key: Record<string, unknown>,
+): boolean {
+  try {
+    const marker = JSON.parse(readFileSync(markerPath, 'utf8')) as {
+      version?: unknown;
+      target?: unknown;
+      options?: unknown;
+    };
+    return (
+      marker.version === 1 &&
+      marker.target === target &&
+      JSON.stringify(marker.options) === JSON.stringify(key)
+    );
+  } catch {
+    return false; // missing or malformed marker == stale
+  }
+}
 
 /**
  * Compile the .rozie at `roziePath` and write its sibling `siblingPath`,
@@ -61,10 +112,15 @@ export function writeSiblingIfStale(
   // 100ms tolerance window), skip. Saves the compile() cost on hot paths
   // (HMR, rebuild after unrelated edit, etc).
   const rozieStat = statSync(roziePath);
+  const markerPath = markerPathFor(siblingPath);
+  const key = freshnessKey(target, cva, solidStyleTarget);
   if (existsSync(siblingPath)) {
     const sibStat = statSync(siblingPath);
-    if (sibStat.mtimeMs >= rozieStat.mtimeMs - MTIME_TOLERANCE_MS) {
-      return; // up-to-date within tolerance
+    if (
+      sibStat.mtimeMs >= rozieStat.mtimeMs - MTIME_TOLERANCE_MS &&
+      markerMatches(markerPath, target, key)
+    ) {
+      return; // up-to-date within tolerance, same target + options
     }
   }
 
@@ -118,6 +174,8 @@ export function writeSiblingIfStale(
         writeFileSync(`${stem}.global.css`, result.globalCss, 'utf8');
       }
     }
+    // Marker last: its presence means the siblings beside it are complete.
+    writeFileSync(markerPath, JSON.stringify({ version: 1, target, options: key }) + '\n', 'utf8');
   } catch (err) {
     throw new Error(
       `[ROZ823] @rozie/babel-plugin: failed to write sibling ${siblingPath}: ${(err as Error).message}`,
