@@ -526,6 +526,9 @@ export function createLoadHook(
   // (`?? true`), byte-identical when omitted. No-op for the Vue target (Vue is
   // never wrapped).
   safeInterpolation?: boolean,
+  // Quick 261216-51e — Solid `solid.styleTarget`, forwarded into runSolidPipeline. Undefined →
+  // emitter default `'head'` (byte-identical when omitted). Only the solid branch reads it.
+  solidStyleTarget?: 'head' | 'root',
 ) {
   if (target === 'angular') {
     return function loadAngular(
@@ -573,7 +576,7 @@ export function createLoadHook(
       // Strip `.tsx` only — leaves `.rozie`.
       const filePath = id.slice(0, -'.tsx'.length);
       const source = readFileSync(filePath, 'utf8');
-      return runSolidPipeline.call(this, source, filePath, registry, safeInterpolation);
+      return runSolidPipeline.call(this, source, filePath, registry, safeInterpolation, solidStyleTarget);
     };
   }
   if (target === 'lit') {
@@ -672,6 +675,8 @@ export function createTransformHook(
   // Phase 26 (D-11) — GLOBAL safe-interpolation opt-out forwarded into the five
   // non-Vue pipelines' lowerToIR call. Defaults undefined → lowerer default-ON.
   safeInterpolation?: boolean,
+  // Quick 261216-51e — Solid `solid.styleTarget` (see createLoadHook).
+  solidStyleTarget?: 'head' | 'root',
 ) {
   if (target === 'angular') {
     return function transformAngular(
@@ -697,7 +702,7 @@ export function createTransformHook(
       code: string,
       id: string,
     ): { code: string; map: EmitSolidResult['map'] } | null {
-      return runSolidPipeline.call(this, code, id, registry, safeInterpolation);
+      return runSolidPipeline.call(this, code, id, registry, safeInterpolation, solidStyleTarget);
     };
   }
   if (target === 'lit') {
@@ -1163,6 +1168,8 @@ function runSolidPipeline(
   registry: ModifierRegistry,
   // Phase 26 (D-11) — GLOBAL safe-interpolation opt-out (see runReactPipeline).
   safeInterpolation?: boolean,
+  // Quick 261216-51e — Solid `solid.styleTarget`; spread only when defined.
+  solidStyleTarget?: 'head' | 'root',
 ): { code: string; map: EmitSolidResult['map'] } {
   this?.addWatchFile?.(filePath);
   // 1. parse
@@ -1218,6 +1225,7 @@ function runSolidPipeline(
     source: emitSource,
     modifierRegistry: registry,
     blockOffsets,
+    ...(solidStyleTarget !== undefined ? { styleTarget: solidStyleTarget } : {}),
   });
   const emitErrors = result.diagnostics.filter((d) => d.severity === 'error');
   if (emitErrors.length > 0) {

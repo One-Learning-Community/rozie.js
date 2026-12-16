@@ -49,6 +49,8 @@ export interface BuildOptions {
   target?: string;
   out?: string;
   sourceMap?: boolean;
+  /** Quick 261216-51e — Solid-only style target; see `BuildOptionsExt.solidStyleTarget`. */
+  solidStyleTarget?: 'head' | 'root';
 }
 
 /**
@@ -93,6 +95,13 @@ export interface BuildOptionsExt {
    * byte-identical to the unplugin/babel-plugin default-ON path. No-op for Vue.
    */
   safeInterpolation?: boolean;
+  /**
+   * Quick 261216-51e — Solid-only `--solid-style-target <head|root>`. Maps to
+   * `compile({ solid: { styleTarget } })`. Omitting it exercises the emitter default
+   * (`'head'`) — byte-identical to the unplugin/babel-plugin default path. No-op for
+   * other targets.
+   */
+  solidStyleTarget?: 'head' | 'root';
 }
 
 /**
@@ -261,6 +270,10 @@ export async function runBuildMatrix(
         // OUT (--no-safe-interpolation → false). Omitting it preserves the
         // lowerer-side `?? true` default-ON path (dist-parity byte-identity).
         ...(opts.safeInterpolation === false ? { safeInterpolation: false } : {}),
+        // Quick 261216-51e — attach the `solid` namespace only when the flag was given.
+        ...(opts.solidStyleTarget !== undefined
+          ? { solid: { styleTarget: opts.solidStyleTarget } }
+          : {}),
       };
       const result = compile(source, compileOpts);
       return { input, target, source, result };
@@ -411,6 +424,7 @@ export async function runBuild(
     target,
     ...(opts.out !== undefined ? { out: opts.out } : {}),
     ...(opts.sourceMap === true ? { sourceMap: true } : {}),
+    ...(opts.solidStyleTarget !== undefined ? { solidStyleTarget: opts.solidStyleTarget } : {}),
   };
   return runBuildMatrix([input], ext, ctx);
 }
@@ -430,6 +444,7 @@ export async function runBuildMany(
     target,
     ...(opts.out !== undefined ? { out: opts.out } : {}),
     ...(opts.sourceMap === true ? { sourceMap: true } : {}),
+    ...(opts.solidStyleTarget !== undefined ? { solidStyleTarget: opts.solidStyleTarget } : {}),
   };
   return runBuildMatrix(inputs, ext, ctx);
 }

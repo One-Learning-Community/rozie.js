@@ -39,6 +39,14 @@ export interface RozieBabelPluginOptions {
    * No-op for non-Angular targets.
    */
   angular?: { cva?: boolean };
+  /**
+   * Quick 261216-51e — Solid per-target emit-semantics namespace (mirrors
+   * `CompileOptions.solid`). `solid.styleTarget` (default `'head'`): `'root'` puts a
+   * component's CSS in the root node its elements render in (shadow root or document).
+   * Omission and `'head'` are byte-identical. Validated at plugin instantiation (ROZ406).
+   * No-op for non-Solid targets.
+   */
+  solid?: { styleTarget?: 'head' | 'root' };
 }
 
 /** D-92 sibling-extension dispatch table. */
@@ -60,12 +68,31 @@ export default declare((api, options: RozieBabelPluginOptions): PluginObj => {
   // Phase 23 — Angular CVA opt-out forwarded into the compile chain. Undefined
   // when omitted → emitter default-ON (byte-identical to the other entrypoints).
   const cva = options.angular?.cva;
+  // Quick 261216-51e — Solid style target forwarded into the compile chain. Undefined when
+  // omitted → emitter default `'head'` (byte-identical to the other entrypoints).
+  const solidStyleTarget = options.solid?.styleTarget;
   if (!target || !(target in TARGET_EXTENSIONS)) {
     // ROZ820 — invalid target option. Thrown at plugin instantiation so
     // misconfigurations fail fast (before any visitor runs).
     throw new Error(
       `[ROZ820] @rozie/babel-plugin: 'target' option is required and must be one of vue|react|svelte|angular|solid|lit (got ${JSON.stringify(target)})`,
     );
+  }
+  // ROZ406 — malformed `solid` option; thrown at instantiation like ROZ820 (same messages as
+  // @rozie/unplugin).
+  if (options.solid !== undefined) {
+    const sol = options.solid as unknown;
+    if (typeof sol !== 'object' || sol === null || Array.isArray(sol)) {
+      throw new Error(
+        `[ROZ406] @rozie/babel-plugin: the 'solid' option must be an object (e.g. { styleTarget: 'root' }). Received ${sol === null ? 'null' : Array.isArray(sol) ? 'array' : typeof sol}.`,
+      );
+    }
+    const st = (sol as { styleTarget?: unknown }).styleTarget;
+    if (st !== undefined && st !== 'head' && st !== 'root') {
+      throw new Error(
+        `[ROZ406] @rozie/babel-plugin: the 'solid.styleTarget' option must be 'head' or 'root' (received ${JSON.stringify(st)}).`,
+      );
+    }
   }
   const ext = TARGET_EXTENSIONS[target];
 
@@ -97,7 +124,7 @@ export default declare((api, options: RozieBabelPluginOptions): PluginObj => {
         const siblingPath = roziePath.slice(0, -ROZIE_EXT.length) + ext;
 
         try {
-          compileImport(roziePath, siblingPath, target, cva);
+          compileImport(roziePath, siblingPath, target, cva, solidStyleTarget);
         } catch (err) {
           // Re-shape any error from compileImport (ROZ822 compile error
           // or ROZ823 fs error) as a Babel error with code-frame per D-97.

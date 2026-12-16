@@ -66,6 +66,12 @@ export interface WatchOptions {
    * `rozie build` flag. No-op for the Vue target.
    */
   safeInterpolation?: boolean;
+  /**
+   * Quick 261216-51e — Solid-only `--solid-style-target <head|root>`; maps to
+   * `compile({ solid: { styleTarget } })`. Mirrors the `rozie build` flag. No-op for
+   * other targets.
+   */
+  solidStyleTarget?: 'head' | 'root';
 }
 
 export interface RunWatchContext {
@@ -149,6 +155,7 @@ export async function runWatch(
   const wantPretty = opts.pretty === true;
   const cvaOff = opts.cva === false; // Phase 23 — Angular CVA opt-out
   const safeInterpOff = opts.safeInterpolation === false; // Phase 26 — opt-out
+  const solidStyleTarget = opts.solidStyleTarget; // Quick 261216-51e — undefined = head
 
   // ----- Initial expansion + build -------------------------------------
   let inputs: string[];
@@ -166,7 +173,7 @@ export async function runWatch(
   }
 
   for (const input of inputs) {
-    await compileOne(input, targets, outDir, rootDir, wantTypes, wantSourceMap, wantPretty, cvaOff, safeInterpOff, stderrWrite, stdoutWrite);
+    await compileOne(input, targets, outDir, rootDir, wantTypes, wantSourceMap, wantPretty, cvaOff, safeInterpOff, solidStyleTarget, stderrWrite, stdoutWrite);
   }
 
   stdoutWrite(
@@ -201,7 +208,7 @@ export async function runWatch(
   const onUpsert = async (changedPath: string): Promise<void> => {
     if (!changedPath.endsWith('.rozie')) return;
     const abs = pathResolve(changedPath);
-    await compileOne(abs, targets, outDir, rootDir, wantTypes, wantSourceMap, wantPretty, cvaOff, safeInterpOff, stderrWrite, stdoutWrite);
+    await compileOne(abs, targets, outDir, rootDir, wantTypes, wantSourceMap, wantPretty, cvaOff, safeInterpOff, solidStyleTarget, stderrWrite, stdoutWrite);
   };
 
   watcher.on('add', onUpsert);
@@ -260,6 +267,7 @@ async function compileOne(
   wantPretty: boolean,
   cvaOff: boolean,
   safeInterpOff: boolean,
+  solidStyleTarget: 'head' | 'root' | undefined,
   stderrWrite: (s: string) => void,
   stdoutWrite: (s: string) => void,
 ): Promise<void> {
@@ -305,6 +313,8 @@ async function compileOne(
         // Phase 26 (D-11) — attach `safeInterpolation` only on opt-out, so the
         // default-ON path stays byte-identical (dist-parity).
         ...(safeInterpOff ? { safeInterpolation: false } : {}),
+        // Quick 261216-51e — attach the `solid` namespace only when the flag was given.
+        ...(solidStyleTarget !== undefined ? { solid: { styleTarget: solidStyleTarget } } : {}),
       });
 
       const errors = result.diagnostics.filter((d) => d.severity === 'error');

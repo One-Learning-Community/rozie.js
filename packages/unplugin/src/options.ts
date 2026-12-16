@@ -78,6 +78,24 @@ export interface RozieOptions {
    */
   angular?: { cva?: boolean };
   /**
+   * Quick 261216-51e — Solid per-target emit-semantics namespace. Mirrors
+   * `CompileOptions.solid` in @rozie/core so unplugin and compile() expose an
+   * identical surface (the `angular` namespace above is the precedent).
+   *
+   * `solid.styleTarget` (default `'head'`): where a component's CSS goes at
+   * runtime. `'root'` puts it in the root node the component's elements render
+   * in (an adopted stylesheet in a shadow root, the usual head `<style>` in the
+   * light DOM). OMITTING this namespace, or passing `'head'`, is byte-identical
+   * to compile()/CLI omitting it. The shape is validated at factory-call time
+   * (ROZ406) — a non-object `solid` or a `styleTarget` other than `'head'` /
+   * `'root'` throws a code-bearing Error BEFORE any Vite hook runs.
+   *
+   * No-op for non-Solid targets.
+   *
+   * @experimental
+   */
+  solid?: { styleTarget?: 'head' | 'root' };
+  /**
    * Phase 26 (D-11) — the GLOBAL, cross-target safe-interpolation opt-out.
    * Mirrors `CompileOptions.safeInterpolation` in @rozie/core so unplugin and
    * compile() expose an identical surface. Default ON: non-provably-primitive
@@ -206,6 +224,26 @@ export function validateOptions(options: Partial<RozieOptions> | undefined): Roz
     }
   }
 
+  // Quick 261216-51e — validate the `solid` per-target namespace at factory-call time, the
+  // same way as `angular` above (ROZ406, thrown before any Vite hook runs). A valid or absent
+  // namespace is preserved through via conditional-spread so omission stays byte-identical.
+  if (options.solid !== undefined) {
+    const sol = options.solid as unknown;
+    if (typeof sol !== 'object' || sol === null || Array.isArray(sol)) {
+      throw rozieError(
+        RozieErrorCode.UNPLUGIN_SOLID_OPTIONS_INVALID,
+        `The 'solid' option must be an object (e.g. { styleTarget: 'root' }). Received ${sol === null ? 'null' : Array.isArray(sol) ? 'array' : typeof sol}.`,
+      );
+    }
+    const styleTarget = (sol as { styleTarget?: unknown }).styleTarget;
+    if (styleTarget !== undefined && styleTarget !== 'head' && styleTarget !== 'root') {
+      throw rozieError(
+        RozieErrorCode.UNPLUGIN_SOLID_OPTIONS_INVALID,
+        `The 'solid.styleTarget' option must be 'head' or 'root' (received ${JSON.stringify(styleTarget)}).`,
+      );
+    }
+  }
+
   // Phase 26 (D-11) — validate the flat top-level `safeInterpolation` opt-out at
   // factory-call time (T-26-06-OPTINJECT, mirror the angular.cva check above): a
   // non-boolean value throws a code-bearing ROZ405 BEFORE any Vite hook runs. A
@@ -226,6 +264,7 @@ export function validateOptions(options: Partial<RozieOptions> | undefined): Roz
     target,
     ...(options.prebuildExtraRoots ? { prebuildExtraRoots: options.prebuildExtraRoots } : {}),
     ...(options.angular !== undefined ? { angular: options.angular } : {}),
+    ...(options.solid !== undefined ? { solid: options.solid } : {}),
     ...(options.safeInterpolation !== undefined
       ? { safeInterpolation: options.safeInterpolation }
       : {}),

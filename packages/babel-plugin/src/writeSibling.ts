@@ -54,6 +54,8 @@ export function writeSiblingIfStale(
   // Phase 23 — Angular CVA opt-out. Undefined → emitter default-ON path,
   // byte-identical to compile()/CLI/unplugin when omitted.
   cva?: boolean,
+  // Quick 261216-51e — Solid `solid.styleTarget`. Undefined → emitter default `'head'`.
+  solidStyleTarget?: 'head' | 'root',
 ): void {
   // Idempotency check — if sibling is fresher than .rozie (or within the
   // 100ms tolerance window), skip. Saves the compile() cost on hot paths
@@ -74,6 +76,8 @@ export function writeSiblingIfStale(
     // Phase 23 — attach the `angular` namespace only on opt-out so the
     // default-ON path stays byte-identical to the other entrypoints.
     ...(cva === false ? { angular: { cva: false } } : {}),
+    // Quick 261216-51e — attach the `solid` namespace only when the option was given.
+    ...(solidStyleTarget !== undefined ? { solid: { styleTarget: solidStyleTarget } } : {}),
   });
   const errors = result.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length > 0) {

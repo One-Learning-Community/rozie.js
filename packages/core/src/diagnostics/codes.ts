@@ -819,6 +819,7 @@ export const RozieErrorCode = {
   UNPLUGIN_PEER_DEP_MISSING: 'ROZ403', // reserved — never emitted; allocated for: @rozie/runtime-vue or @vitejs/plugin-vue not resolvable (Pitfall 8)
   UNPLUGIN_PLUGIN_CHAIN_MISORDER: 'ROZ404', // reserved — never emitted; allocated for: detected vite-plugin-vue lacking; D-25 chain broken
   UNPLUGIN_ANGULAR_OPTIONS_INVALID: 'ROZ405', // error — Phase 23 — malformed `angular` config shape (e.g. angular.cva not boolean); thrown at factory-call time before Vite hooks (T-23-04-OPT)
+  UNPLUGIN_SOLID_OPTIONS_INVALID: 'ROZ406', // error — quick 261216-51e — malformed `solid` per-target option (non-object `solid`, or `styleTarget` not 'head' or 'root'); thrown at plugin construction by @rozie/unplugin and @rozie/babel-plugin
 
   // ---- @rozie/target-vue lowering errors (Phase 3 D-52) — ROZ420..ROZ449 ----
   // (Reserved as safety net per CONTEXT D-52 — none anticipated for v1.)

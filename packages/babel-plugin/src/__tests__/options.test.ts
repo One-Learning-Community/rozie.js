@@ -6,10 +6,14 @@
 // passed to transformAsync) and uses path.buildCodeFrameError → ROZ821.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { transformAsync } from '@babel/core';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { compile } from '../../../core/src/compile.js';
 import rozieBabelPlugin from '../index.js';
+
+const EXAMPLES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../examples');
 
 describe('rozieBabelPlugin options — validation (DIST-03)', () => {
   let tmpDir: string;
@@ -72,5 +76,52 @@ describe('rozieBabelPlugin options — validation (DIST-03)', () => {
         configFile: false,
       }),
     ).rejects.toThrow(/ROZ821/);
+  });
+});
+
+describe('rozieBabelPlugin options — solid.styleTarget (quick 261216-51e, P4)', () => {
+  let tmpDir: string;
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'rozie-babel-solid-style-'));
+  });
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const run = async (options: Record<string, unknown>) => {
+    copyFileSync(resolve(EXAMPLES_DIR, 'Counter.rozie'), join(tmpDir, 'Counter.rozie'));
+    const importer = join(tmpDir, 'consumer.ts');
+    writeFileSync(importer, "import Counter from './Counter.rozie';\n", 'utf8');
+    return transformAsync(readFileSync(importer, 'utf8'), {
+      filename: importer,
+      plugins: [[rozieBabelPlugin, options]],
+      babelrc: false,
+      configFile: false,
+    });
+  };
+
+  it('rejects a bad styleTarget with ROZ406 at instantiation', async () => {
+    await expect(run({ target: 'solid', solid: { styleTarget: 'bogus' } })).rejects.toThrow(/ROZ406/);
+  });
+
+  it('rejects a non-object solid option with ROZ406', async () => {
+    await expect(run({ target: 'solid', solid: 'root' })).rejects.toThrow(/ROZ406/);
+  });
+
+  it('root writes a sibling equal to compile() root output', async () => {
+    await run({ target: 'solid', solid: { styleTarget: 'root' } });
+    const sibling = readFileSync(join(tmpDir, 'Counter.tsx'), 'utf8');
+    const expected = compile(readFileSync(join(tmpDir, 'Counter.rozie'), 'utf8'), {
+      target: 'solid',
+      filename: join(tmpDir, 'Counter.rozie'),
+      solid: { styleTarget: 'root' },
+    } as never).code;
+    expect(sibling).toContain('__rozieStyleSink(');
+    expect(sibling).toBe(expected);
+  });
+
+  it('omitting the option writes a head-mode sibling', async () => {
+    await run({ target: 'solid' });
+    expect(readFileSync(join(tmpDir, 'Counter.tsx'), 'utf8')).toContain('__rozieInjectStyle(');
   });
 });

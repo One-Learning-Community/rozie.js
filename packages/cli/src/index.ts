@@ -9,7 +9,7 @@
 //
 // runCli is exported separately from the bin shebang so tests can drive the
 // CLI in-process without spawning a child node.
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import {
   runBuild,
   runBuildMany,
@@ -49,6 +49,19 @@ interface BuildCliOpts {
    * to the five non-Vue targets).
    */
   safeInterpolation?: boolean;
+  /**
+   * Quick 261216-51e — Solid-only `--solid-style-target <head|root>` (commander
+   * `.choices` rejects anything else). Maps to `compile({ solid: { styleTarget } })`.
+   */
+  solidStyleTarget?: 'head' | 'root';
+}
+
+/** Quick 261216-51e — the Solid-only style-target flag, shared by `build` and `watch`. */
+function solidStyleTargetOption(): Option {
+  return new Option(
+    '--solid-style-target <mode>',
+    'Solid-only: where component styles go; head (default) or root (the shadow root or document the component renders in); no-op for other targets',
+  ).choices(['head', 'root']);
 }
 
 /**
@@ -114,6 +127,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
       '--no-safe-interpolation',
       'suppress the safe-interpolation rozieDisplay wrap (raw per-target emit; re-exposes the React object-child crash if a non-primitive is interpolated; no-op for Vue)',
     )
+    .addOption(solidStyleTargetOption())
     .action(async (inputs: string[], opts: BuildCliOpts) => {
       const ext: BuildOptionsExt = {
         target: opts.target,
@@ -123,6 +137,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
         ...(opts.pretty === true ? { pretty: true } : {}),
         ...(opts.cva === false ? { cva: false } : {}),
         ...(opts.safeInterpolation === false ? { safeInterpolation: false } : {}),
+        ...(opts.solidStyleTarget !== undefined ? { solidStyleTarget: opts.solidStyleTarget } : {}),
       };
       await runBuildMatrix(inputs, ext);
     });
@@ -168,6 +183,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
       '--no-safe-interpolation',
       'suppress the safe-interpolation rozieDisplay wrap (raw per-target emit; re-exposes the React object-child crash if a non-primitive is interpolated; no-op for Vue)',
     )
+    .addOption(solidStyleTargetOption())
     .action(async (inputs: string[], opts: BuildCliOpts) => {
       const ext: WatchOptions = {
         target: opts.target,
@@ -177,6 +193,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
         ...(opts.pretty === true ? { pretty: true } : {}),
         ...(opts.cva === false ? { cva: false } : {}),
         ...(opts.safeInterpolation === false ? { safeInterpolation: false } : {}),
+        ...(opts.solidStyleTarget !== undefined ? { solidStyleTarget: opts.solidStyleTarget } : {}),
       };
       await runWatch(inputs, ext);
     });

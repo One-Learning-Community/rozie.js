@@ -104,6 +104,9 @@ export const unplugin = createUnpluginV3<Partial<RozieOptions>>((rawOptions) => 
     options.target,
     options.angular?.cva,
     options.safeInterpolation,
+    // Quick 261216-51e — Solid `solid.styleTarget`; undefined when omitted (byte-identical to
+    // compile()). Only the solid load path reads it.
+    options.solid?.styleTarget,
   );
 
   // Captured by the Vite adapter's configResolved (the only adapter with a

@@ -17,6 +17,8 @@ export function compileImport(
   target: RozieBabelTarget,
   // Phase 23 — Angular CVA opt-out forwarded to writeSiblingIfStale → compile().
   cva?: boolean,
+  // Quick 261216-51e — Solid style target forwarded to writeSiblingIfStale → compile().
+  solidStyleTarget?: 'head' | 'root',
 ): void {
-  writeSiblingIfStale(roziePath, siblingPath, target, cva);
+  writeSiblingIfStale(roziePath, siblingPath, target, cva, solidStyleTarget);
 }

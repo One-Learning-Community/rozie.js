@@ -9,6 +9,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { BuildExit, runBuild, runBuildMany } from '../commands/build.js';
+import { runCli } from '../index.js';
+import { compile } from '../../../core/src/compile.js';
 
 const COUNTER_PATH = resolve(__dirname, '../../../../examples/Counter.rozie');
 
@@ -305,5 +307,51 @@ describe('runBuild — diagnostic rendering', () => {
     expect(err()).toMatch(/ROZ200/);
     // The code-frame renders the offending line with a caret marker.
     expect(err()).toMatch(/\$props\.step/);
+  });
+});
+
+describe('runBuild — solid.styleTarget (quick 261216-51e, P3)', () => {
+  const viaCompile = (styleTarget?: 'root'): string =>
+    compile(readFileSync(COUNTER_PATH, 'utf8'), {
+      target: 'solid',
+      filename: COUNTER_PATH,
+      sourceMap: false,
+      ...(styleTarget ? { solid: { styleTarget } } : {}),
+    } as never).code;
+
+  it('solidStyleTarget root streams root-mode code equal to compile()', async () => {
+    const { ctx, out } = makeBufs();
+    await runBuild(COUNTER_PATH, { target: 'solid', solidStyleTarget: 'root' } as never, ctx);
+    expect(out()).toContain('__rozieStyleSink(');
+    expect(out().trimEnd()).toBe(viaCompile('root').trimEnd());
+  });
+
+  it('omitting solidStyleTarget keeps head mode', async () => {
+    const { ctx, out } = makeBufs();
+    await runBuild(COUNTER_PATH, { target: 'solid' }, ctx);
+    expect(out()).toContain('__rozieInjectStyle(');
+    expect(out()).not.toContain('__rozieStyleSink');
+  });
+
+  it('--solid-style-target root writes root-mode output through runCli', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'rozie-cli-solid-root-'));
+    await runCli([
+      'node', 'rozie', 'build', COUNTER_PATH, '-t', 'solid', '-o', tmp, '--solid-style-target', 'root',
+    ]);
+    // D-89 layout: <out>/<target>/[<source-rel>/]Counter.tsx
+    const candidates = [
+      join(tmp, 'solid', 'Counter.tsx'),
+      join(tmp, 'solid', 'examples', 'Counter.tsx'),
+    ];
+    const found = candidates.find((p) => {
+      try {
+        readFileSync(p, 'utf8');
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(found).toBeDefined();
+    expect(readFileSync(found!, 'utf8')).toContain('__rozieRegisterStyle(');
   });
 });
