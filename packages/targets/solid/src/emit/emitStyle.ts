@@ -30,6 +30,15 @@
  *     keeps one injection-per-component for simplicity.
  *   - When the component has NO styles, no injection is emitted.
  *
+ * Root mode (quick 261216-51e, `solid: { styleTarget: 'root' }`) — instead of the
+ * single head injection, the module top gets
+ * `__rozieRegisterStyle(<key>, <local>, <document>, <engine>)`, where `<local>` is
+ * the scoped rules then the `@portal` rules, `<document>` the flat `:root { }`
+ * rules and `<engine>` the nested `:root { .sel { } }` engine children. The three
+ * parts joined with `\n`, empties dropped, equal the head-mode CSS text. The
+ * runtime routes each part to the root node the component renders in (see
+ * `injectStyle.ts` in @rozie/runtime-solid).
+ *
  * CSS Rule Serialization:
  *   Same byte-slice approach as the React/Vue/Svelte/Lit targets — slices
  *   each rule's bytes from the original `.rozie` source by absolute
@@ -64,19 +73,28 @@ export interface EmitStyleResult {
   /**
    * Module-top side-effect statement that injects the component's CSS into
    * `document.head`, e.g. `__rozieInjectStyle('ThemedButton-7914ecaa',
-   * '.btn[data-rozie-s-7914ecaa] { ... }');`. Empty string when the
-   * component has no styles. The shell splices this into the module
-   * preamble (after imports, before the component function declaration)
-   * so it runs ONCE at module-load time per component class.
+   * '.btn[data-rozie-s-7914ecaa] { ... }');`. In root mode it is the
+   * `__rozieRegisterStyle('<key>', `<local>`, `<document>`, `<engine>`);`
+   * statement instead. Empty string when the component has no styles. The
+   * shell splices this into the module preamble (after imports, before the
+   * component function declaration) so it runs ONCE at module-load time per
+   * component class.
    */
   injectStatement: string;
   /**
-   * True when `injectStatement` references `__rozieInjectStyle` — the
-   * shell uses this signal to add the import to the runtime collector.
-   * (Cheaper than `injectStatement.includes(...)` and avoids the
+   * True when the component has styles, i.e. `injectStatement` references a
+   * runtime helper (`__rozieInjectStyle`, or `__rozieRegisterStyle` in root
+   * mode) — the shell uses this signal to add the import to the runtime
+   * collector. (Cheaper than `injectStatement.includes(...)` and avoids the
    * collector hearing about every empty-style component.)
    */
   needsInjectHelper: boolean;
+  /**
+   * The quote-escaped `'<componentName>-<scopeHash>'` key the statement uses
+   * (the `<style data-rozie-style>` id). Empty string when there are no styles.
+   * Root mode passes the same key to `__rozieStyleSink(...)`.
+   */
+  cacheKey: string;
   diagnostics: Diagnostic[];
 }
 
@@ -105,7 +123,8 @@ function escapeCssForTemplateLiteral(css: string): string {
 
 /**
  * Re-stringify a StyleSection into a module-top `__rozieInjectStyle(...)`
- * side-effect statement.
+ * side-effect statement (head mode) or `__rozieRegisterStyle(...)` statement
+ * (root mode).
  *
  * @param componentName — IR component name, used as the human-readable half
  *                        of the injection cache key (`'<name>-<hash>'`).
@@ -116,12 +135,16 @@ function escapeCssForTemplateLiteral(css: string): string {
  *                     `[data-rozie-s-<scopeHash>]`. When omitted (empty), the
  *                     emitter falls back to the unscoped byte-slice — kept for
  *                     back-compat with old callers that don't thread a hash.
+ * @param styleTarget — `'head'` (default): one head injection per component,
+ *                     byte-identical to every pre-261216-51e emit. `'root'`: the
+ *                     three-part `__rozieRegisterStyle` statement.
  */
 export function emitStyle(
   componentName: string,
   styles: StyleSection,
   source: string,
   scopeHash: string = '',
+  styleTarget: 'head' | 'root' = 'head',
 ): EmitStyleResult {
   const diagnostics: Diagnostic[] = [];
 
@@ -161,7 +184,7 @@ export function emitStyle(
   if (globalCss.length > 0) sections.push(globalCss);
 
   if (sections.length === 0) {
-    return { injectStatement: '', needsInjectHelper: false, diagnostics };
+    return { injectStatement: '', needsInjectHelper: false, cacheKey: '', diagnostics };
   }
 
   const combined = sections.join('\n');
@@ -172,13 +195,28 @@ export function emitStyle(
   // disambiguates and aids debugging in DevTools' Elements panel
   // (`<style data-rozie-style="ThemedButton-7914ecaa">`).
   const cacheKey = scopeHash.length > 0 ? `${componentName}-${scopeHash}` : componentName;
-  const escapedCss = escapeCssForTemplateLiteral(combined);
   const escapedKey = cacheKey.replace(/'/g, "\\'");
+
+  if (styleTarget === 'root') {
+    // Quick 261216-51e — the same three sections, kept apart so the runtime can route
+    // each to the root the component renders in. `local` = scoped then `@portal`.
+    const localCss = [scopedCss, portalCss].filter((c) => c.length > 0).join('\n');
+    const lit = (css: string): string => `\`${escapeCssForTemplateLiteral(css)}\``;
+    return {
+      injectStatement: `__rozieRegisterStyle('${escapedKey}', ${lit(localCss)}, ${lit(rootCss)}, ${lit(engineCss)});`,
+      needsInjectHelper: true,
+      cacheKey: escapedKey,
+      diagnostics,
+    };
+  }
+
+  const escapedCss = escapeCssForTemplateLiteral(combined);
   const injectStatement = `__rozieInjectStyle('${escapedKey}', \`${escapedCss}\`);`;
 
   return {
     injectStatement,
     needsInjectHelper: true,
+    cacheKey: escapedKey,
     diagnostics,
   };
 }

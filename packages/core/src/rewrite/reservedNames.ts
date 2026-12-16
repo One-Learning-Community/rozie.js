@@ -314,11 +314,13 @@ export const SVELTE_IMPORT_NAMES: ReadonlySet<string> = new Set(SVELTE_IMPORTS);
 // §4). A linter must NOT flag DOM-member names for the Solid leg.
 
 // collision-solid — emitter-minted function-scope locals (+ the `render` /
-// `__rozieInjectStyle` module-top names). An author helper/<data>/<computed>/ref
-// equal to one of these collides with an emitter-minted binding → TS2451.
+// `__rozieInjectStyle` module-top names; `__rozieStyle` is the body-local style sink
+// minted by `solid: { styleTarget: 'root' }`, quick 261216-51e). An author
+// helper/<data>/<computed>/ref equal to one of these collides with an
+// emitter-minted binding → TS2451.
 export const SOLID_EMITTER_LOCALS: ReadonlySet<string> = new Set([
   'local', 'attrs', '_props', '_merged', 'resolved', 'portals',
-  '__rozieRoot', '__rozieInjectStyle', 'render',
+  '__rozieRoot', '__rozieInjectStyle', '__rozieStyle', 'render',
 ]);
 
 // collision-solid — solid-js + @rozie/runtime-solid imports done by BARE name

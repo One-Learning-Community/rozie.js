@@ -30,7 +30,7 @@ export { normalizeAttrs, normalizeComponentAttrs, SOLID_ATTR_KEY_MAP } from './n
 export { normalizeListeners, SOLID_LISTENER_KEY_MAP } from './normalizeListeners.js';
 export { mergeListeners } from './mergeListeners.js';
 export { pickListeners } from './pickListeners.js';
-export { __rozieInjectStyle } from './injectStyle.js';
+export { __rozieInjectStyle, __rozieRegisterStyle, __rozieStyleSink } from './injectStyle.js';
 export { rozieDisplay } from './rozieDisplay.js';
 export { rozieAttr } from './rozieAttr.js';
 export type { RozieAttrValue } from './rozieAttr.js';

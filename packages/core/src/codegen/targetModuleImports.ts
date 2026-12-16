@@ -234,6 +234,19 @@ export const SOLID_RUNTIME_IMPORTS = [
    * own `<style>` element AFTER the consumer's in the DOM).
    */
   '__rozieInjectStyle',
+  /**
+   * Quick 261216-51e — root-mode style registration (`solid: { styleTarget:
+   * 'root' }`). Emitted at module top in place of `__rozieInjectStyle` when the
+   * component has CSS and at least one anchor element. Records the CSS parts;
+   * touches no DOM.
+   */
+  '__rozieRegisterStyle',
+  /**
+   * Quick 261216-51e — root-mode per-instance style sink, paired with
+   * `__rozieRegisterStyle`. The component body calls it once and each anchor
+   * element's `ref` hands the element to the returned closure.
+   */
+  '__rozieStyleSink',
 ] as const;
 
 /** Module + slot-bearing sidecar (`JSX.Element`); the name is `SOLID_JSX_TYPE_NAME`. */

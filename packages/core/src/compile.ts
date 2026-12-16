@@ -157,6 +157,19 @@ export interface CompileOptions {
    * bindings or a query (`?url`, `?inline`) are never touched.
    */
   angular?: { cva?: boolean; cssSideEffectImports?: 'keep' | 'omit' };
+  /**
+   * Quick 261216-51e — Solid per-target emit-semantics namespace (same shape idea as
+   * `angular`). Threaded into `emitSolid` ONLY for the solid target; a no-op for the other
+   * five targets.
+   *
+   * `solid.styleTarget` (default `'head'`): where a component's CSS goes at runtime.
+   * `'head'` is today's behavior, one `<style>` per component in `document.head` at module
+   * load. `'root'` puts the CSS in the root node the component's elements render in: an
+   * adopted stylesheet (shared per component) in a shadow root, the usual head `<style>` in
+   * the light DOM; flat `:root { }` rules always go to `document.head`. Omission and
+   * `'head'` produce byte-identical output.
+   */
+  solid?: { styleTarget?: 'head' | 'root' };
 }
 
 /**
@@ -466,7 +479,13 @@ export function compile(source: string, opts: CompileOptions): CompileResult {
       });
     }
     case 'solid': {
-      const r = emitSolid(ir, emitOpts);
+      // Quick 261216-51e — thread the per-target `solid.styleTarget` option into emitSolid ONLY
+      // for the solid branch. Conditional-spread per exactOptionalPropertyTypes so omission
+      // leaves the emitter default (`'head'`) — byte-identical to today.
+      const r = emitSolid(ir, {
+        ...emitOpts,
+        ...(opts.solid?.styleTarget !== undefined ? { styleTarget: opts.solid.styleTarget } : {}),
+      });
       return guardEmpty({
         code: r.code,
         map: wantSourceMap ? r.map : null,

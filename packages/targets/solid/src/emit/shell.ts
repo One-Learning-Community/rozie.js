@@ -120,8 +120,18 @@ export interface SolidShellParts {
    * `<style>` JSX emit, which broke same-specificity cascade when a
    * consumer composed a wrapper (wrapper's `<style>` rendered AFTER
    * consumer's because it lived in the rendered tree as a sibling).
+   *
+   * Quick 261216-51e — in root mode (`solid: { styleTarget: 'root' }`) this is the
+   * `__rozieRegisterStyle(...)` register statement instead; its per-instance
+   * counterpart is `styleSinkDecl`.
    */
   styleInjectStatement?: string;
+  /**
+   * Quick 261216-51e — root-mode `const __rozieStyle = __rozieStyleSink('<key>');`
+   * line (with trailing newline), placed immediately after `splitPropsCall` so the
+   * sink's `onMount` is created before every author hook. Undefined in head mode.
+   */
+  styleSinkDecl?: string;
   /** JSX body string (e.g., '<div>...</div>' or '(\n  <div>...</div>\n)') */
   jsx: string;
   /**
@@ -291,6 +301,9 @@ export function buildShell(parts: SolidShellParts): BuildShellResult {
   }
   // splitPropsCall immediately after function open (D-141).
   moduleParts.push('  ' + parts.splitPropsCall);
+  if (parts.styleSinkDecl && parts.styleSinkDecl.length > 0) {
+    moduleParts.push('  ' + parts.styleSinkDecl);
+  }
 
   // Phase 15 D-19 — $listeners alias of attrs (when referenced; gated by
   // emitSolid.ts to avoid unused-binding noise for components that don't
@@ -459,6 +472,9 @@ function buildShellLegacy(parts: SolidShellParts): BuildShellResult {
   }
   // splitPropsCall (D-141).
   ms.append('  ' + parts.splitPropsCall);
+  if (parts.styleSinkDecl && parts.styleSinkDecl.length > 0) {
+    ms.append('  ' + parts.styleSinkDecl);
+  }
 
   // Phase 15 D-19 — $listeners alias of attrs (mirrors moduleParts branch above).
   if (parts.listenersDecl && parts.listenersDecl.length > 0) {

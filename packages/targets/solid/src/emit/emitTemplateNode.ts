@@ -221,6 +221,24 @@ export interface EmitNodeCtx {
    * to inject `import { Portal } from 'solid-js/web';`. Optional/back-compat.
    */
   elementPortalImport?: { needed: boolean };
+  /**
+   * Quick 261216-51e — the style-sink closure name (`__rozieStyle`) when the
+   * component is compiled with `solid: { styleTarget: 'root' }`; undefined in
+   * head mode, where nothing below changes. Anchor elements get
+   * `<styleSinkVar>(el);` composed into their single `ref=`.
+   */
+  styleSinkVar?: string;
+  /** Shared count of anchors that received the sink `ref` (object, survives ctx spreads). */
+  styleAnchors?: { count: number };
+  /**
+   * Quick 261216-51e — true while emitting the children of an HTML host element.
+   * Anchor rule (root mode): an HTML element that is not nested inside another
+   * HTML host element of the same template. Control-flow wrappers
+   * (`r-if` / `r-for` / `r-match`, fragments, `<slot>` fallbacks) are transparent,
+   * because a `ref` on every element would force Solid to walk every node of its
+   * cloned templates and the outermost element already resolves the root.
+   */
+  insideHostElement?: boolean;
 }
 
 /** Solid's JSX transform inlines a constant string child into its template HTML. */
@@ -803,6 +821,24 @@ function withNativeListenersRef(
 }
 
 /**
+ * Quick 261216-51e — compose the style-sink call into an anchor element's `ref=`: prepended
+ * into the first part carrying a `ref={(el) => { `, else a new `ref=` part is added. Solid JSX
+ * allows one `ref=` per element, so this never produces a second one. Mutates `parts`.
+ */
+function withStyleSinkRef(parts: string[], sinkVar: string): void {
+  const call = `${sinkVar}(el);`;
+  const head = 'ref={(el) => { ';
+  const re = /(^|\s)ref=\{\(el\) => \{ /;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (part === undefined || !re.test(part)) continue;
+    parts[i] = part.replace(re, (_m, pre: string) => `${pre}${head}${call} `);
+    return;
+  }
+  parts.unshift(`${head}${call} }}`);
+}
+
+/**
  * Emit all @event listeners on an element, merging multiple listeners that
  * map to the same JSX prop (e.g., @keydown.enter + @keydown.escape → onKeyDown).
  *
@@ -1096,6 +1132,12 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
   let workingAttrs: AttributeBinding[] = [...node.attributes];
 
   const scopeAttrJsx = scopeAttrForElement(node, ctx);
+  // Quick 261216-51e — root-mode style-sink anchor (see `EmitNodeCtx.insideHostElement`).
+  // Counted once per emitted element; `emitPortalWrap` reuses the markup twice but only one
+  // copy renders at a time.
+  const isStyleAnchor =
+    ctx.styleSinkVar !== undefined && node.tagKind === 'html' && ctx.insideHostElement !== true;
+  if (isStyleAnchor && ctx.styleAnchors) ctx.styleAnchors.count++;
   // Phase 71 (r-keynav), extended Phase 77 (multi-root) — root
   // `ref={...}`/`aria-activedescendant` and item
   // `id`/`data-rozie-keynav-item`/`data-rozie-keynav-active`/`tabIndex`
@@ -1167,6 +1209,7 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
       ...keynavAttrs,
     ].filter(Boolean);
     withNativeListenersRef(headParts, listenerResult.nativeListeners, ctx);
+    if (isStyleAnchor) withStyleSinkRef(headParts, ctx.styleSinkVar!);
     if (scopeAttrJsx) headParts.push(scopeAttrJsx);
     const head = headParts.length > 0 ? ' ' + headParts.join(' ') : '';
     return `<${node.tagName}${head} />`;
@@ -1246,6 +1289,7 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
     ...keynavAttrs,
   ];
   withNativeListenersRef(headParts, listenerResult.nativeListeners, ctx);
+  if (isStyleAnchor) withStyleSinkRef(headParts, ctx.styleSinkVar!);
   if (rShowStyleAttr) headParts.push(rShowStyleAttr);
   if (scopeAttrJsx) headParts.push(scopeAttrJsx);
 
@@ -1307,7 +1351,12 @@ function emitElementInner(origNode: TemplateElementIR, ctx: EmitNodeCtx): string
     return `<${node.tagName}${headOut} textContent={${JSON.stringify(text)}} />`;
   }
 
-  const inner = emitChildren(node.children, ctx);
+  const inner = emitChildren(
+    node.children,
+    ctx.styleSinkVar !== undefined && node.tagKind === 'html'
+      ? { ...ctx, insideHostElement: true }
+      : ctx,
+  );
   return `<${node.tagName}${headOut}>${inner}</${node.tagName}>`;
 }
 

@@ -72,6 +72,17 @@ export interface EmitSolidOptions {
    * the legacy fallback path is taken.
    */
   blockOffsets?: BlockMap;
+  /**
+   * Quick 261216-51e — where the component's CSS goes at runtime. `'head'` (default, and the
+   * result of any other value or omission): one `<style>` per component in `document.head`
+   * at module load via `__rozieInjectStyle`, byte-identical to every earlier emit. `'root'`:
+   * `__rozieRegisterStyle(...)` at module top plus a per-instance `__rozieStyleSink(...)`, so
+   * the CSS lands in the root node the component's elements render in (an adopted stylesheet
+   * in a shadow root, the usual head `<style>` in the light DOM). Root mode applies only to a
+   * component that has CSS and at least one anchor element in its template; any other
+   * component keeps head mode.
+   */
+  styleTarget?: 'head' | 'root';
 }
 
 export interface EmitSolidResult {
@@ -272,29 +283,50 @@ export function emitSolid(ir: IRComponent, opts: EmitSolidOptions = {}): EmitSol
   // Thread scopeAttr through so every HTML host element gets the matching
   // attribute. Component tags (tagKind 'component'/'self') skip the attribute —
   // their own bundles carry their own scope.
+  // Quick 261216-51e — root-mode style sink. Probe emitStyle first: only a component that has
+  // CSS gets sink refs on its template's anchor elements. Root mode stays active only when the
+  // template really produced an anchor (a template that renders just slots / child components
+  // cannot resolve its root, so it keeps head mode, byte-identical to omission).
+  const styles = ir.styles ?? { scopedRules: [], rootRules: [] };
+  const styleSinkVar =
+    opts.styleTarget === 'root' &&
+    emitStyle(ir.name, styles, opts.source ?? '', scopeHash).needsInjectHelper
+      ? '__rozieStyle'
+      : undefined;
   const templateResult = emitTemplate(
     ir,
     { solid: solidImports, runtime: runtimeImports },
     registry,
-    { scopeAttr },
+    { scopeAttr, ...(styleSinkVar !== undefined ? { styleSinkVar } : {}) },
   );
   const listenersResult = emitListeners(
     ir,
     { solid: solidImports, runtime: runtimeImports },
     registry,
   );
+  const rootStyleMode = styleSinkVar !== undefined && templateResult.styleAnchorCount > 0;
   const styleResult = emitStyle(
     ir.name,
-    ir.styles ?? { scopedRules: [], rootRules: [] },
+    styles,
     opts.source ?? '',
     scopeHash,
+    rootStyleMode ? 'root' : 'head',
   );
   // Item-1-residual: register the `__rozieInjectStyle` runtime import when
   // this component has any styles. The shell splices the side-effect
   // statement at module top (after imports, before the component function).
+  // Root mode imports the register + sink helpers instead.
   if (styleResult.needsInjectHelper) {
-    runtimeImports.add('__rozieInjectStyle');
+    if (rootStyleMode) {
+      runtimeImports.add('__rozieRegisterStyle');
+      runtimeImports.add('__rozieStyleSink');
+    } else {
+      runtimeImports.add('__rozieInjectStyle');
+    }
   }
+  const styleSinkDecl = rootStyleMode
+    ? `const ${styleSinkVar} = __rozieStyleSink('${styleResult.cacheKey}');\n`
+    : undefined;
 
   // 6. splitPropsCall — D-141 universal.
   // D-131: when a default slot is present, 'children' must also be split so
@@ -413,6 +445,7 @@ export function emitSolid(ir: IRComponent, opts: EmitSolidOptions = {}): EmitSol
     ctxInterfaces: slotResult.ctxInterfaces,
     mergePropsCall: scriptResult.mergePropsCall ?? undefined,
     splitPropsCall,
+    ...(styleSinkDecl !== undefined ? { styleSinkDecl } : {}),
     listenersDecl,
     hasDefaultSlot,
     // First genuine default slot wins (same rule as emitSlotDecl's dedup).

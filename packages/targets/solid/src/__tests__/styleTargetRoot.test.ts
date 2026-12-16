@@ -443,7 +443,9 @@ describe('R: styleTarget root puts a Solid component styles in the root it rende
     const text = sheetText(adopted[0]!);
     expect(text).toContain('.rozie-engine-host[data-rozie-s-');
     expect(text).toContain('.cm-editor');
-    expect(text).not.toContain('--rozie-engine-accent');
+    // the flat :root custom-property DECLARATION stays in head (the engine rule only reads it)
+    expect(text).not.toContain(':root');
+    expect(text).not.toContain('--rozie-engine-accent:');
     const editor = root.querySelector('.cm-editor')!;
     expect(editor).not.toBeNull();
     expect(getComputedStyle(editor).fontSize).toBe('13px');

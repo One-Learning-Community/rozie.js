@@ -44,6 +44,12 @@ export interface EmitTemplateResult {
    * part, mirroring `needsKeyedImport`.
    */
   hasElementPortal: boolean;
+  /**
+   * Quick 261216-51e — number of anchor elements that received the style-sink
+   * `ref` (`EmitTemplateOptions.styleSinkVar`). 0 when the option was not set or
+   * the template has no anchor element; emitSolid then keeps head-mode styles.
+   */
+  styleAnchorCount: number;
 }
 
 export interface EmitTemplateOptions {
@@ -53,6 +59,14 @@ export interface EmitTemplateOptions {
    * `[<attr>]` selector tail injected by `scopeCss` actually matches.
    */
   scopeAttr?: string;
+  /**
+   * Quick 261216-51e — name of the component-body style-sink closure
+   * (`solid: { styleTarget: 'root' }`). When set, every anchor element (see
+   * `EmitNodeCtx.insideHostElement`) gets `<styleSinkVar>(el);` composed into its
+   * single `ref=`. Unset (head mode): no `ref` is added and the output is
+   * byte-identical to before.
+   */
+  styleSinkVar?: string;
 }
 
 export function emitTemplate(
@@ -70,6 +84,7 @@ export function emitTemplate(
       needsKeyedImport: false,
       diagnostics: [],
       hasElementPortal: false,
+      styleAnchorCount: 0,
     };
   }
 
@@ -83,6 +98,9 @@ export function emitTemplate(
   // command-palette-portal-overlay phase — mirrors keyedImport's pattern for
   // `<Portal>` (solid-js/web).
   const elementPortalImport = { needed: false };
+  // Quick 261216-51e — shared counter of style-sink anchors (object, so the count survives the
+  // spread-copy of every child ctx, like the two flags above).
+  const styleAnchors = { count: 0 };
 
   // Phase 71 (r-keynav) — resolved ONCE per component (not per element; see
   // emitKeynav.ts's module doc comment). Phase 77 — one plan PER root, `[]`
@@ -108,6 +126,9 @@ export function emitTemplate(
     keynav: keynavPlans,
     keynavScope: keynavScopeRefs,
     ...(opts.scopeAttr !== undefined ? { scopeAttr: opts.scopeAttr } : {}),
+    ...(opts.styleSinkVar !== undefined
+      ? { styleSinkVar: opts.styleSinkVar, styleAnchors: styleAnchors }
+      : {}),
   };
 
   const jsx = emitNode(ir.template, ctx);
@@ -131,5 +152,6 @@ export function emitTemplate(
     needsKeyedImport: keyedImport.needed,
     diagnostics,
     hasElementPortal: elementPortalImport.needed,
+    styleAnchorCount: styleAnchors.count,
   };
 }
