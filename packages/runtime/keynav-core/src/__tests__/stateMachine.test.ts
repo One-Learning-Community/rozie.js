@@ -176,6 +176,79 @@ describe('createKeynavStateMachine', () => {
     }
   });
 
+  it('typeahead: Space with a LIVE buffer is taken by typeahead (prevented, appended, no commit)', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      const host = makeHost([{ label: 'Save' }, { label: 'Save as' }, { label: 'Share' }], 0);
+      const sm = createKeynavStateMachine(host, { ...baseConfig, typeahead: true });
+      sm.onKeydown(key('s'));
+      sm.onKeydown(key('a'));
+      vi.setSystemTime(100);
+      const space = key(' ');
+      sm.onKeydown(space);
+      // Prevented: on a native <button> item this cancels the browser click,
+      // so the space typed mid-label can never commit.
+      expect(space.prevented).toBe(true);
+      expect(host.committed).toEqual([]);
+      // And APPENDED to the buffer (proved below).
+      const host2 = makeHost([{ label: 'Save' }, { label: 'Save as' }, { label: 'Share' }], 0);
+      const sm2 = createKeynavStateMachine(host2, { ...baseConfig, typeahead: true });
+      vi.setSystemTime(1000);
+      for (const k of ['s', 'a', 'v', 'e']) sm2.onKeydown(key(k));
+      sm2.onKeydown(key(' '));
+      sm2.onKeydown(key('a'));
+      expect(host2.active).toBe(1); // 'save a' only matches 'Save as'
+      expect(host2.committed).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('typeahead: Space with an EMPTY or EXPIRED buffer is not taken (not prevented), so a native click commits', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      const host = makeHost([{ label: 'Save' }, { label: 'Share' }], 0);
+      const sm = createKeynavStateMachine(host, { ...baseConfig, typeahead: true });
+      const empty = key(' ');
+      sm.onKeydown(empty);
+      expect(empty.prevented).toBe(false);
+      sm.onKeydown(key('s'));
+      vi.setSystemTime(900); // beyond the 500ms window
+      const expired = key(' ');
+      sm.onKeydown(expired);
+      expect(expired.prevented).toBe(false);
+      expect(host.active).toBe(0);
+      expect(host.committed).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('typeahead (grid mode): Space with a live buffer is prevented; with an empty buffer it is not', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      const host = makeHost([{ label: 'Save' }, { label: 'Share' }], 0);
+      const sm = createKeynavStateMachine(host, {
+        ...baseConfig,
+        typeahead: true,
+        grid: { columns: () => 2 },
+      });
+      const first = key(' ');
+      sm.onKeydown(first);
+      expect(first.prevented).toBe(false);
+      sm.onKeydown(key('s'));
+      vi.setSystemTime(50);
+      const live = key(' ');
+      sm.onKeydown(live);
+      expect(live.prevented).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('typeahead=false ignores printable chars', () => {
     const host = makeHost([{ label: 'Apple' }, { label: 'Banana' }], 0);
     const sm = createKeynavStateMachine(host, { ...baseConfig, typeahead: false });
