@@ -1,5 +1,31 @@
 # @rozie/core
 
+## 0.14.0
+
+### Minor Changes
+
+- 0bbc45b: Solid components can opt into `solid: { styleTarget: 'root' }`, which puts each component's styles in the root node its elements render in. By default a Solid component's CSS goes into `document.head`, so a component mounted inside a shadow root is unstyled and its rules leak onto the host page. In root mode a shadow root gets an adopted stylesheet shared by every shadow root the component appears in (or a `<style>` inside the shadow root where constructable stylesheets are missing), and the light DOM keeps the usual head `<style>`. Components keep the same cascade order between them as in head mode, the styles are attached before the component's own `$onMount`, flat `:root { }` rules still go to `document.head`, and `r-portal` elements and slot content rendered elsewhere are styled where they land. A component whose template renders no HTML element of its own keeps head injection.
+
+  The option is available on `compile()` (`solid: { styleTarget }`), `@rozie/unplugin` and `@rozie/babel-plugin` (`solid: { styleTarget }`), and the CLI (`--solid-style-target head|root` on `build` and `watch`). A malformed value in the plugins fails at construction with `ROZ406`. `@rozie/runtime-solid` gains the `__rozieRegisterStyle` and `__rozieStyleSink` helpers the compiler emits in root mode.
+
+  Output without the option, or with `'head'`, is unchanged.
+
+### Patch Changes
+
+- 60d94f3: On Solid, a `$computed` that reads a top-level `<script>` const, let or class no longer throws `ReferenceError: Cannot access 'x' before initialization` at mount. That holds whether the binding is declared before or after the `$computed`, and whether the `$computed` reads it directly, through a script function it calls, or through another `$computed` declared later. The memo (and any `$inject` binder whose fallback reads a script const) now sits below the bindings it reads; a `$computed` that only reads `<data>`, props or other state stays where it was.
+
+  On Svelte, `$inject('key', FALLBACK)` where `FALLBACK` is a script const no longer throws the same error when no provider is mounted. The binder is emitted after the const it reads and before any statement that reads the binder.
+
+  Components where nothing reads ahead compile exactly as before.
+
+- 576faae: An `r-keynav` group with no `@keynav-commit` bound no longer swallows Enter. Before, the group called `preventDefault()` on Enter as a "commit" even though nothing was listening, so a native `<button>` inside a roving group could not be activated from the keyboard. Now Enter is left to the browser unless a commit handler is bound. That holds on React, Vue, Svelte, Solid, Lit and Angular, for both list and `.grid()` roots. A click on an item in such a group only sets the active item.
+
+  Groups that bind `@keynav-commit` behave exactly as before: Enter is prevented and the handler fires with the active index, and on a grid root a disabled active cell is still prevented and not committed. The emitted output for those groups is unchanged.
+
+  `KeynavHost.commit` in `@rozie/runtime-keynav-core` is now optional, and so is `onCommit` on each runtime's keynav options. Absent means "no commit handler". Hosts that already supply `commit` keep working with no edit.
+
+  Upgrade the runtime packages together with `@rozie/core`: output from this core for a group without `@keynav-commit` omits `onCommit`, which an older runtime would try to call on Enter or click.
+
 ## 0.13.1
 
 ### Patch Changes

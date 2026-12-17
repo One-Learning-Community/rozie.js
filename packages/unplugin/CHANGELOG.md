@@ -1,5 +1,27 @@
 # @rozie/unplugin
 
+## 0.14.0
+
+### Minor Changes
+
+- 0bbc45b: Solid components can opt into `solid: { styleTarget: 'root' }`, which puts each component's styles in the root node its elements render in. By default a Solid component's CSS goes into `document.head`, so a component mounted inside a shadow root is unstyled and its rules leak onto the host page. In root mode a shadow root gets an adopted stylesheet shared by every shadow root the component appears in (or a `<style>` inside the shadow root where constructable stylesheets are missing), and the light DOM keeps the usual head `<style>`. Components keep the same cascade order between them as in head mode, the styles are attached before the component's own `$onMount`, flat `:root { }` rules still go to `document.head`, and `r-portal` elements and slot content rendered elsewhere are styled where they land. A component whose template renders no HTML element of its own keeps head injection.
+
+  The option is available on `compile()` (`solid: { styleTarget }`), `@rozie/unplugin` and `@rozie/babel-plugin` (`solid: { styleTarget }`), and the CLI (`--solid-style-target head|root` on `build` and `watch`). A malformed value in the plugins fails at construction with `ROZ406`. `@rozie/runtime-solid` gains the `__rozieRegisterStyle` and `__rozieStyleSink` helpers the compiler emits in root mode.
+
+  Output without the option, or with `'head'`, is unchanged.
+
+- 27482a6: You can now stop Rozie writing `<Name>.d.rozie.ts` type sidecars next to your `.rozie` files. In the bundler plugin pass `Rozie({ target, sidecar: false })`: nothing is written at build start or on Vite hot updates, for any bundler, and sidecars that already exist are left as they are. In the CLI, `rozie build --no-sidecar` and `rozie watch --no-sidecar` skip the `.d.rozie.ts` file for every target while React's `.d.ts` is still written (`--no-types` still drops both). A `sidecar` value that is not a boolean fails at config load with `ROZ405`.
+
+  Leaving the option or flag out changes nothing. Angular is unaffected: it never writes a sidecar, and it still removes stale ones even with `sidecar: false`. The `--no-types` help text now says it also skips the `.d.rozie.ts` sidecar.
+
+### Patch Changes
+
+- 2967c99: Importing a `.rozie` file from another package, such as `import WordPick from 'some-pkg/WordPick.rozie'` where the package maps the subpath in `exports`, now works. Before, the plugin looked for the file next to the importing file and the build failed with ENOENT. The specifier now goes through your bundler's own resolver on Vite, Rollup (with a resolver plugin such as `@rollup/plugin-node-resolve`), Rolldown, esbuild, webpack and Rspack, for all six targets. On Angular, the package's real directory must be listed in `prebuildExtraRoots` so its `.rozie.ts` files exist on disk; otherwise the build stops with an error that says so. Relative and absolute `.rozie` imports compile exactly as before.
+- Updated dependencies [60d94f3]
+- Updated dependencies [0bbc45b]
+- Updated dependencies [576faae]
+  - @rozie/core@0.14.0
+
 ## 0.13.1
 
 ### Patch Changes

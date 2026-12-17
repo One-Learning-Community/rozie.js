@@ -1,5 +1,30 @@
 # @rozie/babel-plugin
 
+## 0.14.0
+
+### Minor Changes
+
+- 0bbc45b: Solid components can opt into `solid: { styleTarget: 'root' }`, which puts each component's styles in the root node its elements render in. By default a Solid component's CSS goes into `document.head`, so a component mounted inside a shadow root is unstyled and its rules leak onto the host page. In root mode a shadow root gets an adopted stylesheet shared by every shadow root the component appears in (or a `<style>` inside the shadow root where constructable stylesheets are missing), and the light DOM keeps the usual head `<style>`. Components keep the same cascade order between them as in head mode, the styles are attached before the component's own `$onMount`, flat `:root { }` rules still go to `document.head`, and `r-portal` elements and slot content rendered elsewhere are styled where they land. A component whose template renders no HTML element of its own keeps head injection.
+
+  The option is available on `compile()` (`solid: { styleTarget }`), `@rozie/unplugin` and `@rozie/babel-plugin` (`solid: { styleTarget }`), and the CLI (`--solid-style-target head|root` on `build` and `watch`). A malformed value in the plugins fails at construction with `ROZ406`. `@rozie/runtime-solid` gains the `__rozieRegisterStyle` and `__rozieStyleSink` helpers the compiler emits in root mode.
+
+  Output without the option, or with `'head'`, is unchanged.
+
+### Patch Changes
+
+- 9681e87: Importing a `.rozie` file from another package, such as `import WordPick from 'some-pkg/WordPick.rozie'` where the package maps the subpath in `exports`, now works. Before, the plugin looked for the file next to the importing file and the build failed with ENOENT. The specifier now resolves through the package's `exports` (a plain string target, or a `rozie`, `import` or `default` condition), and workspace symlinks, for all six targets. The compiled file is written next to the real `.rozie`, and the import is rewritten to a relative path to it. A real path inside `node_modules` (an installed package, or pnpm's `.pnpm` folder) is refused with ROZ825 rather than written to, and an unresolvable specifier fails with ROZ824. A package that maps the subpath to a non-`.rozie` file is left to your bundler.
+
+  The components a parent declares in `<components>` are now compiled with it, recursively, so the parent's emitted child import points at a file that exists on every target. Published package children still go to their per-framework package, a child inside `node_modules` is refused with ROZ825, and a missing child fails with ROZ824.
+
+  The plugin now rebuilds a generated file when the target or `angular.cva` / `solid.styleTarget` changes, using a hidden marker file (`.<file>.rozie-babel.json`) beside it. Before, React and Solid (both `.tsx`) and Lit and Angular (both `.ts`) reused each other's output in a shared folder, and an option change needed a manual touch of the `.rozie`.
+
+  Relative and absolute `.rozie` imports produce the same files and bytes as before.
+
+- Updated dependencies [60d94f3]
+- Updated dependencies [0bbc45b]
+- Updated dependencies [576faae]
+  - @rozie/core@0.14.0
+
 ## 0.13.1
 
 ### Patch Changes
