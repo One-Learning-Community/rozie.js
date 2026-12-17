@@ -218,14 +218,17 @@ describe('createKeynav (Solid, Plan 71-07 Task 1)', () => {
     dispose();
   });
 
-  it('pointer activation: pointerdown on an item sets active + fires commit (bounds-checked marker parse)', () => {
+  it('pointer activation: pointerdown sets active without committing; the click that follows commits once (261216-qdt)', () => {
     const commit = vi.fn();
     const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
 
     byLabel(items, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-
-    expect(commit).toHaveBeenCalledWith(2);
+    expect(commit).not.toHaveBeenCalled();
     expect(isActive(byLabel(items, 'Charlie'))).toBe(true);
+
+    byLabel(items, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
 
     dispose();
   });
@@ -982,11 +985,21 @@ describe('createKeynav (Solid) — Enter without a @keynav-commit handler (Plan 
     dispose();
   });
 
-  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', () => {
+  it('bound: Enter on a focused native <button> item is NOT prevented and NOT committed — the browser click is the single commit (261216-qdt)', () => {
     const commit = vi.fn();
     const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
     const e = pressEnterOn(byLabel(items, 'Alpha'));
+    expect(e.defaultPrevented).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+    dispose();
+  });
+
+  it('bound (control): Enter dispatched on the root is preventDefault-ed and commits the active index once (261216-qdt)', () => {
+    const commit = vi.fn();
+    const { root, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    const e = pressEnterOn(root);
     expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(0);
     dispose();
   });
@@ -995,6 +1008,50 @@ describe('createKeynav (Solid) — Enter without a @keynav-commit handler (Plan 
     const { items, dispose } = buildMenu({ config: BASE_CONFIG });
     const charlie = byLabel(items, 'Charlie');
     expect(() => charlie.dispatchEvent(new Event('pointerdown', { bubbles: true }))).not.toThrow();
+    expect(isActive(charlie)).toBe(true);
+    dispose();
+  });
+});
+
+// 261216-qdt — `@keynav-commit` fires on an item's click, not pointerdown.
+describe('createKeynav (Solid) — commit on click (261216-qdt)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('a click with no pointer event commits exactly once with the item index', () => {
+    const commit = vi.fn();
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    byLabel(items, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    expect(isActive(byLabel(items, 'Charlie'))).toBe(true);
+    dispose();
+  });
+
+  it('pointerdown then click commits exactly once', () => {
+    const commit = vi.fn();
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    const charlie = byLabel(items, 'Charlie');
+    charlie.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    charlie.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    dispose();
+  });
+
+  it('a click on the root outside any item commits nothing', () => {
+    const commit = vi.fn();
+    const { root, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).not.toHaveBeenCalled();
+    dispose();
+  });
+
+  it('unbound: a click sets active without throwing', () => {
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG });
+    const charlie = byLabel(items, 'Charlie');
+    expect(() => charlie.dispatchEvent(new MouseEvent('click', { bubbles: true }))).not.toThrow();
     expect(isActive(charlie)).toBe(true);
     dispose();
   });

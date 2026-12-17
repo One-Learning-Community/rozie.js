@@ -206,15 +206,20 @@ describe('keynav (Svelte, Plan 71-06 Task 1)', () => {
     menu.unmount();
   });
 
-  it('pointer activation: pointerdown on an item sets active + fires commit (bounds-checked marker parse)', () => {
+  it('pointer activation: pointerdown sets active without committing; the click that follows commits once (261216-qdt)', () => {
     const commit = vi.fn();
     const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
 
     byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     menu.sync();
-
-    expect(commit).toHaveBeenCalledWith(2);
+    expect(commit).not.toHaveBeenCalled();
     expect(isActive(byText(menu.root, 'Charlie'))).toBe(true);
+
+    // The harness re-renders its buttons on every active change, so re-query.
+    byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
 
     menu.unmount();
   });
@@ -834,11 +839,21 @@ describe('keynav (Svelte) — Enter without a @keynav-commit handler (Plan 26121
     menu.unmount();
   });
 
-  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', () => {
+  it('bound: Enter on a focused native <button> item is NOT prevented and NOT committed — the browser click is the single commit (261216-qdt)', () => {
     const commit = vi.fn();
     const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
     const e = pressEnterOn(byText(menu.root, 'Alpha'));
+    expect(e.defaultPrevented).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+    menu.unmount();
+  });
+
+  it('bound (control): Enter dispatched on the root is preventDefault-ed and commits the active index once (261216-qdt)', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const e = pressEnterOn(menu.root);
     expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(0);
     menu.unmount();
   });
@@ -847,6 +862,51 @@ describe('keynav (Svelte) — Enter without a @keynav-commit handler (Plan 26121
     const menu = mountMenu({ config: BASE_CONFIG });
     const charlie = byText(menu.root, 'Charlie');
     expect(() => charlie.dispatchEvent(new Event('pointerdown', { bubbles: true }))).not.toThrow();
+    menu.sync();
+    expect(isActive(byText(menu.root, 'Charlie'))).toBe(true);
+    menu.unmount();
+  });
+});
+
+// 261216-qdt — `@keynav-commit` fires on an item's click, not pointerdown.
+describe('keynav (Svelte) — commit on click (261216-qdt)', () => {
+  it('a click with no pointer event commits exactly once with the item index', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    expect(isActive(byText(menu.root, 'Charlie'))).toBe(true);
+    menu.unmount();
+  });
+
+  it('pointerdown then click commits exactly once', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    menu.sync();
+    byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    menu.unmount();
+  });
+
+  it('a click on the root outside any item commits nothing', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    menu.root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    expect(commit).not.toHaveBeenCalled();
+    menu.unmount();
+  });
+
+  it('unbound: a click sets active without throwing', () => {
+    const menu = mountMenu({ config: BASE_CONFIG });
+    expect(() =>
+      byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true })),
+    ).not.toThrow();
     menu.sync();
     expect(isActive(byText(menu.root, 'Charlie'))).toBe(true);
     menu.unmount();

@@ -242,7 +242,7 @@ describe('KeynavController — runtime-lit', () => {
     expect(focusSpy).not.toHaveBeenCalled();
   });
 
-  it('pointerdown on a marked item sets active AND fires commit (delegated — no per-item listeners)', async () => {
+  it('pointerdown on a marked item sets active but does NOT commit; the click that follows commits once (261216-qdt)', async () => {
     const onCommit = vi.fn();
     const tag = defineMenuEl({ onCommit, initialActive: 0 });
     const el = await mount(tag);
@@ -251,6 +251,9 @@ describe('KeynavController — runtime-lit', () => {
     );
     await el.updateComplete;
     expect(el.active).toBe(2);
+    expect(onCommit).not.toHaveBeenCalled();
+    items(el)[2]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await el.updateComplete;
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(2);
   });
 
@@ -825,7 +828,7 @@ interface MultiRootElInstance extends HTMLElement {
   shadowRoot: ShadowRoot;
 }
 
-function defineMultiRootEl(): string {
+function defineMultiRootEl(log?: string[]): string {
   const tag = `keynav-test-multiroot-${tagCounter++}`;
   const itemsA = ITEMS;
   const itemsB = ITEMS;
@@ -848,7 +851,9 @@ function defineMultiRootEl(): string {
         setActive: (i) => {
           this.activeA = i;
         },
-        onCommit: () => {},
+        onCommit: (i: number) => {
+          log?.push(`A${i}`);
+        },
         rootMarker: '0',
       });
       this.controllerB = new KeynavController(this, {
@@ -858,7 +863,9 @@ function defineMultiRootEl(): string {
         setActive: (i) => {
           this.activeB = i;
         },
-        onCommit: () => {},
+        onCommit: (i: number) => {
+          log?.push(`B${i}`);
+        },
         rootMarker: '1',
       });
     }
@@ -933,6 +940,24 @@ describe('KeynavController — multi-root DOM containment scoping (Plan 77-05 Ta
 
     expect(el.activeA).toBe(2);
     expect(el.activeB).toBe(0);
+  });
+});
+
+describe('KeynavController — multi-root click scoping (261216-qdt)', () => {
+  it('a click inside group A only commits through group A', async () => {
+    const log: string[] = [];
+    const tag = defineMultiRootEl(log);
+    const el = await mount<MultiRootElInstance>(tag);
+
+    const groupAItems = Array.from(el.shadowRoot.querySelectorAll('[data-group="a"]'));
+    (groupAItems[2] as Element).dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true }),
+    );
+    await el.updateComplete;
+
+    expect(el.activeA).toBe(2);
+    expect(el.activeB).toBe(0);
+    expect(log).toEqual(['A2']);
   });
 });
 
@@ -1210,10 +1235,26 @@ describe('KeynavController — Enter without a @keynav-commit handler (Plan 2612
     expect(e.defaultPrevented).toBe(false);
   });
 
-  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', async () => {
+  it('bound (control): Enter on the active non-native (<li>) item is preventDefault-ed and commits the active index', async () => {
     const onCommit = vi.fn();
     const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
     const e = pressEnterOn(items(el)[0]!);
+    expect(e.defaultPrevented).toBe(true);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it('bound: Enter on a focused native <button> item is NOT prevented and NOT committed — the browser click is the single commit (261216-qdt)', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineButtonMenuEl({ onCommit }));
+    const e = pressEnterOn(buttonItems(el)[0]!);
+    expect(e.defaultPrevented).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('bound (control): Enter dispatched on the shadow root content of a button menu (the <ul>) is prevented and commits once (261216-qdt)', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineButtonMenuEl({ onCommit }));
+    const e = pressEnterOn(el.shadowRoot.querySelector('ul')!);
     expect(e.defaultPrevented).toBe(true);
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(0);
   });
@@ -1222,6 +1263,107 @@ describe('KeynavController — Enter without a @keynav-commit handler (Plan 2612
     const el = await mount(defineMenuEl({ initialActive: 0 }));
     expect(() =>
       items(el)[2]!.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })),
+    ).not.toThrow();
+    await el.updateComplete;
+    expect(el.active).toBe(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 261216-qdt — `@keynav-commit` fires on an item's click, not pointerdown.
+// The default `MenuEl` items are `<li>`; this fixture uses native `<button>`
+// items so the native-Enter rule can be exercised against a real button.
+// ---------------------------------------------------------------------------
+
+interface ButtonMenuElInstance extends HTMLElement {
+  active: number;
+  updateComplete: Promise<boolean>;
+  shadowRoot: ShadowRoot;
+}
+
+function defineButtonMenuEl(opts: { onCommit?: (i: number) => void }): string {
+  const tag = `keynav-test-button-menu-${tagCounter++}`;
+  class ButtonMenuEl extends LitElement {
+    static override properties = { active: { type: Number } };
+    declare active: number;
+    controller: KeynavController;
+
+    constructor() {
+      super();
+      this.active = 0;
+      const controllerOpts: KeynavControllerOpts = {
+        config: BASE_CONFIG,
+        getSource: () => ITEMS,
+        getActive: () => this.active,
+        setActive: (i) => {
+          this.active = i;
+        },
+      };
+      if (opts.onCommit !== undefined) controllerOpts.onCommit = opts.onCommit;
+      this.controller = new KeynavController(this, controllerOpts);
+    }
+
+    override render() {
+      return html`
+        <ul>
+          ${ITEMS.map(
+            (item, i) => html`
+              <li>
+                <button
+                  type="button"
+                  data-rozie-keynav-item=${i}
+                  ?data-rozie-keynav-active=${this.active === i}
+                  tabindex=${this.active === i ? 0 : -1}
+                >${item.label}</button>
+              </li>
+            `,
+          )}
+        </ul>
+      `;
+    }
+  }
+  customElements.define(tag, ButtonMenuEl);
+  return tag;
+}
+
+function buttonItems(el: ButtonMenuElInstance): HTMLElement[] {
+  return Array.from(el.shadowRoot.querySelectorAll('button'));
+}
+
+describe('KeynavController — commit on click (261216-qdt)', () => {
+  it('a click with no pointer event commits exactly once with the item index', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    items(el)[2]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.active).toBe(2);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it('pointerdown then click commits exactly once', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    const target = items(el)[2]!;
+    target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it('a click on the <ul> outside any item commits nothing', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    el.shadowRoot
+      .querySelector('ul')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('unbound: a click sets active without throwing', async () => {
+    const el = await mount(defineMenuEl({ initialActive: 0 }));
+    expect(() =>
+      items(el)[2]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })),
     ).not.toThrow();
     await el.updateComplete;
     expect(el.active).toBe(2);

@@ -175,15 +175,19 @@ describe('useKeynav (Vue, Plan 71-05 Task 1)', () => {
     wrapper.unmount();
   });
 
-  it('pointer activation: pointerdown on an item sets active + fires commit (bounds-checked marker parse)', async () => {
+  it('pointer activation: pointerdown sets active without committing; the click that follows commits once (261216-qdt)', async () => {
     const commit = vi.fn();
     const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
 
     byText(wrapper, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     await nextTick();
-
-    expect(commit).toHaveBeenCalledWith(2);
+    expect(commit).not.toHaveBeenCalled();
     expect(isActive(byText(wrapper, 'Charlie'))).toBe(true);
+
+    byText(wrapper, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
 
     wrapper.unmount();
   });
@@ -726,11 +730,21 @@ describe('useKeynav (Vue) — Enter without a @keynav-commit handler (Plan 26121
     wrapper.unmount();
   });
 
-  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', () => {
+  it('bound: Enter on a focused native <button> item is NOT prevented and NOT committed — the browser click is the single commit (261216-qdt)', () => {
     const commit = vi.fn();
     const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
     const e = pressEnterOn(byText(wrapper, 'Alpha'));
+    expect(e.defaultPrevented).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('bound (control): Enter dispatched on the root is preventDefault-ed and commits the active index once (261216-qdt)', () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const e = pressEnterOn(wrapper.get('[data-testid="root"]').element as HTMLElement);
     expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(0);
     wrapper.unmount();
   });
@@ -739,6 +753,53 @@ describe('useKeynav (Vue) — Enter without a @keynav-commit handler (Plan 26121
     const wrapper = mountMenu({ config: BASE_CONFIG });
     const charlie = byText(wrapper, 'Charlie');
     expect(() => charlie.dispatchEvent(new Event('pointerdown', { bubbles: true }))).not.toThrow();
+    await nextTick();
+    expect(isActive(byText(wrapper, 'Charlie'))).toBe(true);
+    wrapper.unmount();
+  });
+});
+
+// 261216-qdt — `@keynav-commit` fires on an item's click, not pointerdown.
+describe('useKeynav (Vue) — commit on click (261216-qdt)', () => {
+  it('a click with no pointer event commits exactly once with the item index', async () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    byText(wrapper, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    expect(isActive(byText(wrapper, 'Charlie'))).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('pointerdown then click commits exactly once', async () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const charlie = byText(wrapper, 'Charlie');
+    charlie.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    charlie.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    wrapper.unmount();
+  });
+
+  it('a click on the root outside any item commits nothing', async () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    (wrapper.get('[data-testid="root"]').element as HTMLElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    await nextTick();
+    expect(commit).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('unbound: a click sets active without throwing', async () => {
+    const wrapper = mountMenu({ config: BASE_CONFIG });
+    expect(() =>
+      byText(wrapper, 'Charlie').dispatchEvent(new MouseEvent('click', { bubbles: true })),
+    ).not.toThrow();
     await nextTick();
     expect(isActive(byText(wrapper, 'Charlie'))).toBe(true);
     wrapper.unmount();

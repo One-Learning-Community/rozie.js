@@ -661,7 +661,7 @@ describe('Angular r-keynav emitter — conditional-root re-attach (Plan 77-10)',
     expect(code).toContain('private __rozieKeynavDetach: (() => void) | null = null;');
   });
 
-  it('emits the three Renderer2.listen(...) delegation calls inside an arrow-field attach method, BEFORE the ngAfterViewInit boundary', () => {
+  it('emits the four Renderer2.listen(...) delegation calls inside an arrow-field attach method, BEFORE the ngAfterViewInit boundary', () => {
     const { code } = emitConditionalRoot();
     const attachMethodIndex = code.indexOf('private __rozieKeynavAttachRoot = () => {');
     expect(attachMethodIndex).toBeGreaterThan(-1);
@@ -671,7 +671,7 @@ describe('Angular r-keynav emitter — conditional-root re-attach (Plan 77-10)',
     const preBoundarySlice = code.slice(0, afterViewInitBoundary);
     const postBoundarySlice = code.slice(afterViewInitBoundary);
 
-    for (const eventName of ['keydown', 'pointerdown', 'focusin']) {
+    for (const eventName of ['keydown', 'pointerdown', 'click', 'focusin']) {
       const listenSubstr = `this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, '${eventName}',`;
       expect(preBoundarySlice).toContain(listenSubstr);
       expect(postBoundarySlice).not.toContain(listenSubstr);
@@ -730,14 +730,14 @@ describe('Angular r-keynav emitter — conditional-root re-attach (Plan 77-10)',
     expect(code).toMatch(/effect\(\(\) => \{\n\s*this\.__rozieKeynavAttachRoot1\(\);\n\s*\}\);/);
   });
 
-  it('the T-71-09-01 marker-validation guards survive verbatim in the new attach method (both pointerdown and focusin paths)', () => {
+  it('the T-71-09-01 marker-validation guards survive verbatim in the new attach method (pointerdown, click and focusin paths)', () => {
     const { code } = emitConditionalRoot();
     const guardOccurrences = (
       code.match(
         /if \(!Number\.isInteger\(__rozieKeynavIdx\) \|\| __rozieKeynavIdx < 0\) return;/g,
       ) ?? []
     ).length;
-    expect(guardOccurrences).toBe(2);
+    expect(guardOccurrences).toBe(3);
   });
 });
 
@@ -813,14 +813,70 @@ describe('Angular r-keynav emitter — strict-containment focus guard (Plan 2608
     const ir = compile(MENU_SRC, 'KeynavMenu.rozie');
     const { code } = emitAngular(ir, { filename: 'KeynavMenu.rozie', source: MENU_SRC });
     expect(code).toContain(
-      'const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted = true; this.__rozieKeynavController?.onKeydown($event); };',
+      'const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted = true; this.__rozieKeynavController?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };',
     );
     expect(code).toMatch(
       /const __rozieKeynavHandlePointer = \(\$event: PointerEvent\) => \{\n\s*this\.__rozieKeynavHasInteracted = true;/,
     );
     expect(code).toMatch(
+      /const __rozieKeynavHandleClick = \(\$event: MouseEvent\) => \{\n\s*this\.__rozieKeynavHasInteracted = true;/,
+    );
+    expect(code).toMatch(
       /const __rozieKeynavHandleFocusIn = \(\$event: FocusEvent\) => \{\n\s*this\.__rozieKeynavHasInteracted = true;/,
     );
+  });
+
+  // 261216-qdt — `@keynav-commit` fires on click, not pointerdown.
+  describe('commit on click (261216-qdt)', () => {
+    const emit = () => {
+      const ir = compile(MENU_SRC, 'KeynavMenu.rozie');
+      return emitAngular(ir, { filename: 'KeynavMenu.rozie', source: MENU_SRC }).code;
+    };
+
+    it('the pointer handler only moves active (moveTo) and never calls the deprecated pointer-activate method', () => {
+      const code = emit();
+      const pointer = code.slice(
+        code.indexOf('const __rozieKeynavHandlePointer ='),
+        code.indexOf('const __rozieKeynavHandleClick ='),
+      );
+      expect(pointer).toContain('?.moveTo(__rozieKeynavIdx);');
+      expect(code).not.toContain('onPointerActivate');
+    });
+
+    it('the click handler skips label-forwarding clicks, keeps the marker guards, and calls onClickActivate', () => {
+      const code = emit();
+      const click = code.slice(
+        code.indexOf('const __rozieKeynavHandleClick ='),
+        code.indexOf('const __rozieKeynavHandleFocusIn ='),
+      );
+      expect(click).toContain('if (isLabelForwardingClick($event.target)) return;');
+      expect(click).toContain(
+        'if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;',
+      );
+      expect(click).toContain('?.onClickActivate(__rozieKeynavIdx);');
+    });
+
+    it('listens for click between the pointer and focusin listens, and tears it down in the detach closure', () => {
+      const code = emit();
+      const pointerListen = code.indexOf("'pointerdown', __rozieKeynavHandlePointer);");
+      const clickListen = code.indexOf("'click', __rozieKeynavHandleClick);");
+      const focusListen = code.indexOf("'focusin', __rozieKeynavHandleFocusIn);");
+      expect(pointerListen).toBeGreaterThan(-1);
+      expect(clickListen).toBeGreaterThan(pointerListen);
+      expect(focusListen).toBeGreaterThan(clickListen);
+      expect(code).toMatch(/__rozieKeynavUnlistenClick = this\.__rozieKeynavRenderer\.listen/);
+      expect(code).toMatch(/__rozieKeynavUnlistenPointer\(\);\n\s*__rozieKeynavUnlistenClick\(\);\n\s*__rozieKeynavUnlistenFocusIn\(\);/);
+    });
+
+    it('imports isNativeEnterActivation and isLabelForwardingClick from @rozie/runtime-keynav-core', () => {
+      const code = emit();
+      expect(code).toMatch(
+        /import \{[^}]*\bisNativeEnterActivation\b[^}]*\} from '@rozie\/runtime-keynav-core';/,
+      );
+      expect(code).toMatch(
+        /import \{[^}]*\bisLabelForwardingClick\b[^}]*\} from '@rozie\/runtime-keynav-core';/,
+      );
+    });
   });
 
   it('NO-REGRESS: a component with no r-keynav directive never emits the host-anchor field or focusIsWithinScope', () => {
