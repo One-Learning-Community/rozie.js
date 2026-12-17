@@ -901,3 +901,102 @@ describe('useKeynav — commit on click (261216-qdt)', () => {
     expect(seen).toEqual([{ i: 2, activeAtCommit: 2 }]);
   });
 });
+
+// 261216-qdt follow-up — nested controls, author-cancelled Enter, replaced nodes.
+describe('useKeynav — nested controls, cancelled Enter, replaced node (261216-qdt follow-up)', () => {
+  function replaceNode(el: HTMLElement): HTMLElement {
+    const c = el.cloneNode(true) as HTMLElement;
+    el.replaceWith(c);
+    return c;
+  }
+  const cancelable = (type: string, init: KeyboardEventInit = {}) =>
+    new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+
+  it('a click on a control nested inside an item commits nothing', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    const charlie = screen.getByText('Charlie');
+    charlie.insertAdjacentHTML('beforeend', '<button type="button" id="del">x</button>');
+    act(() => {
+      charlie.querySelector('#del')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('Enter on a nested control is left to the browser: not prevented, not committed', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    const alpha = screen.getByText('Alpha');
+    alpha.insertAdjacentHTML('beforeend', '<button type="button" id="del">x</button>');
+    const e = cancelable('keydown', { key: 'Enter' });
+    act(() => {
+      alpha.querySelector('#del')!.dispatchEvent(e);
+    });
+    expect(e.defaultPrevented).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('label text inside an item commits once; the forwarded checkbox click adds nothing', async () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    const charlie = screen.getByText('Charlie');
+    charlie.insertAdjacentHTML(
+      'beforeend',
+      '<label><input type="checkbox" id="cb"><span id="lt">t</span></label>',
+    );
+    act(() => {
+      charlie.querySelector('#lt')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      charlie.querySelector('#cb')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+  });
+
+  it('Enter on a native item whose own keydown handler cancelled it still commits once', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    const alpha = screen.getByText('Alpha');
+    alpha.addEventListener('keydown', (ev) => ev.preventDefault());
+    const e = cancelable('keydown', { key: 'Enter' });
+    act(() => {
+      alpha.dispatchEvent(e);
+    });
+    expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(0);
+  });
+
+  it('pressed node replaced after pointerdown: release on the new node + click on the root commits once', async () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    const root = screen.getByTestId('root');
+    act(() => {
+      screen.getByText('Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    });
+    const fresh = replaceNode(screen.getByText('Charlie'));
+    act(() => {
+      fresh.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+      root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+  });
+
+  it('pressed node replaced, released on a DIFFERENT item: nothing commits (drag-off)', async () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    const root = screen.getByTestId('root');
+    act(() => {
+      screen.getByText('Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    });
+    replaceNode(screen.getByText('Charlie'));
+    act(() => {
+      screen.getByText('Alpha').dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+      root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(commit).not.toHaveBeenCalled();
+  });
+});

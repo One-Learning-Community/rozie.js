@@ -1369,3 +1369,80 @@ describe('KeynavController — commit on click (261216-qdt)', () => {
     expect(el.active).toBe(2);
   });
 });
+
+// 261216-qdt follow-up — nested controls, author-cancelled Enter, replaced nodes.
+describe('KeynavController — nested controls, cancelled Enter, replaced node (261216-qdt follow-up)', () => {
+  const click = () => new MouseEvent('click', { bubbles: true, composed: true });
+  const cancelable = (type: string, init: KeyboardEventInit = {}) =>
+    new KeyboardEvent(type, { bubbles: true, composed: true, cancelable: true, ...init });
+
+  it('a click on a control nested inside an item commits nothing', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    const li = items(el)[2]!;
+    li.insertAdjacentHTML('beforeend', '<button type="button" id="del">x</button>');
+    li.querySelector('#del')!.dispatchEvent(click());
+    await el.updateComplete;
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('Enter on a nested control is left to the browser: not prevented, not committed', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    const li = items(el)[0]!;
+    li.insertAdjacentHTML('beforeend', '<button type="button" id="del">x</button>');
+    const e = cancelable('keydown', { key: 'Enter' });
+    li.querySelector('#del')!.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('label text inside an item commits once; the forwarded checkbox click adds nothing', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    const li = items(el)[2]!;
+    li.insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="cb"><span id="lt">t</span></label>');
+    li.querySelector('#lt')!.dispatchEvent(click());
+    li.querySelector('#cb')!.dispatchEvent(click());
+    await el.updateComplete;
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it('Enter on a native item whose own keydown handler cancelled it still commits once', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineButtonMenuEl({ onCommit }));
+    const btn = buttonItems(el as ButtonMenuElInstance)[0]!;
+    btn.addEventListener('keydown', (ev) => ev.preventDefault());
+    const e = cancelable('keydown', { key: 'Enter' });
+    btn.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it('pressed node replaced after pointerdown: release on the new node + click on the list commits once', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    const ul = el.shadowRoot.querySelector('ul')!;
+    items(el)[2]!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    const old = items(el)[2]!;
+    const fresh = old.cloneNode(true) as HTMLElement;
+    old.replaceWith(fresh);
+    fresh.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
+    ul.dispatchEvent(click());
+    await el.updateComplete;
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it('pressed node replaced, released on a DIFFERENT item: nothing commits (drag-off)', async () => {
+    const onCommit = vi.fn();
+    const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
+    const ul = el.shadowRoot.querySelector('ul')!;
+    items(el)[2]!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    const old = items(el)[2]!;
+    old.replaceWith(old.cloneNode(true));
+    items(el)[0]!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
+    ul.dispatchEvent(click());
+    await el.updateComplete;
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+});

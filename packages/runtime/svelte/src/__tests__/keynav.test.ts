@@ -912,3 +912,86 @@ describe('keynav (Svelte) — commit on click (261216-qdt)', () => {
     menu.unmount();
   });
 });
+
+// 261216-qdt follow-up — nested controls, author-cancelled Enter, replaced nodes.
+// The Svelte harness re-renders (replaces) every item node on setActive, so the
+// replaced-node case below is the REAL flow, not a simulation.
+describe('keynav (Svelte) — nested controls, cancelled Enter, replaced node (261216-qdt follow-up)', () => {
+  const cancelable = (type: string, init: KeyboardEventInit = {}) =>
+    new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+
+  it('a click on a control nested inside an item commits nothing', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const charlie = byText(menu.root, 'Charlie');
+    charlie.insertAdjacentHTML('beforeend', '<button type="button" id="del">x</button>');
+    charlie.querySelector('#del')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    expect(commit).not.toHaveBeenCalled();
+    menu.unmount();
+  });
+
+  it('Enter on a nested control is left to the browser: not prevented, not committed', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const alpha = byText(menu.root, 'Alpha');
+    alpha.insertAdjacentHTML('beforeend', '<button type="button" id="del">x</button>');
+    const e = cancelable('keydown', { key: 'Enter' });
+    alpha.querySelector('#del')!.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+    menu.unmount();
+  });
+
+  it('label text inside an item commits once; the forwarded checkbox click adds nothing', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const charlie = byText(menu.root, 'Charlie');
+    charlie.insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="cb"><span id="lt">t</span></label>');
+    charlie.querySelector('#lt')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    charlie.querySelector('#cb')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    menu.unmount();
+  });
+
+  it('Enter on a native item whose own keydown handler cancelled it still commits once', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const alpha = byText(menu.root, 'Alpha');
+    alpha.addEventListener('keydown', (ev) => ev.preventDefault());
+    const e = cancelable('keydown', { key: 'Enter' });
+    alpha.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(0);
+    menu.unmount();
+  });
+
+  it('pressed node replaced after pointerdown: release on the new node + click on the root commits once', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    menu.sync();
+    byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    menu.root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    menu.unmount();
+  });
+
+  it('pressed node replaced, released on a DIFFERENT item: nothing commits (drag-off)', () => {
+    const commit = vi.fn();
+    const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    menu.sync();
+    byText(menu.root, 'Alpha').dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    menu.root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    menu.sync();
+    expect(commit).not.toHaveBeenCalled();
+    menu.unmount();
+  });
+});

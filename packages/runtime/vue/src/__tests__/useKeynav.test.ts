@@ -805,3 +805,96 @@ describe('useKeynav (Vue) — commit on click (261216-qdt)', () => {
     wrapper.unmount();
   });
 });
+
+// 261216-qdt follow-up — nested controls, author-cancelled Enter, replaced nodes.
+describe('useKeynav (Vue) — nested controls, cancelled Enter, replaced node (261216-qdt follow-up)', () => {
+  function replaceNode(el: HTMLElement): HTMLElement {
+    const c = el.cloneNode(true) as HTMLElement;
+    el.replaceWith(c);
+    return c;
+  }
+  function addNested(item: HTMLElement, html: string): void {
+    item.insertAdjacentHTML('beforeend', html);
+  }
+  const cancelable = (type: string, init: KeyboardEventInit = {}) =>
+    new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+
+  it('a click on a control nested inside an item commits nothing', async () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const charlie = byText(wrapper, 'Charlie');
+    addNested(charlie, '<span data-del class="d"><button type="button" id="del">x</button></span>');
+    charlie.querySelector('#del')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(commit).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('Enter on a nested control is left to the browser: not prevented, not committed', async () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const alpha = byText(wrapper, 'Alpha');
+    addNested(alpha, '<button type="button" id="del">x</button>');
+    const e = cancelable('keydown', { key: 'Enter' });
+    alpha.querySelector('#del')!.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('label text inside an item commits once; the forwarded checkbox click adds nothing', async () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const charlie = byText(wrapper, 'Charlie');
+    addNested(charlie, '<label><input type="checkbox" id="cb"><span id="lt">t</span></label>');
+    charlie.querySelector('#lt')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    charlie.querySelector('#cb')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    wrapper.unmount();
+  });
+
+  it('Enter on a native item whose own keydown handler cancelled it still commits once', () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const alpha = byText(wrapper, 'Alpha');
+    alpha.addEventListener('keydown', (ev) => ev.preventDefault());
+    const e = cancelable('keydown', { key: 'Enter' });
+    alpha.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(0);
+    wrapper.unmount();
+  });
+
+  it('pressed node replaced after pointerdown: release on the new node + click on the root commits once', async () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const root = wrapper.get('[data-testid="root"]').element as HTMLElement;
+    const charlie = byText(wrapper, 'Charlie');
+    charlie.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    await nextTick();
+    const fresh = replaceNode(byText(wrapper, 'Charlie'));
+    fresh.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    wrapper.unmount();
+  });
+
+  it('pressed node replaced, released on a DIFFERENT item: nothing commits (drag-off)', async () => {
+    const commit = vi.fn();
+    const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
+    const root = wrapper.get('[data-testid="root"]').element as HTMLElement;
+    byText(wrapper, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    await nextTick();
+    replaceNode(byText(wrapper, 'Charlie'));
+    byText(wrapper, 'Alpha').dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(commit).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+});

@@ -734,7 +734,7 @@ describe('Angular r-keynav emitter — conditional-root re-attach (Plan 77-10)',
     const { code } = emitConditionalRoot();
     const guardOccurrences = (
       code.match(
-        /if \(!Number\.isInteger\(__rozieKeynavIdx\) \|\| __rozieKeynavIdx < 0\) return;/g,
+        /if \(!Number\.isInteger\(__rozieKeynavIdx\) \|\| __rozieKeynavIdx < 0\) return(?: null)?;/g,
       ) ?? []
     ).length;
     expect(guardOccurrences).toBe(3);
@@ -813,7 +813,7 @@ describe('Angular r-keynav emitter — strict-containment focus guard (Plan 2608
     const ir = compile(MENU_SRC, 'KeynavMenu.rozie');
     const { code } = emitAngular(ir, { filename: 'KeynavMenu.rozie', source: MENU_SRC });
     expect(code).toContain(
-      'const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted = true; this.__rozieKeynavController?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };',
+      'const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted = true; this.__rozieKeynavController?.onKeydown($event, { nativeActivation: leaveEnterToBrowser($event) }); };',
     );
     expect(code).toMatch(
       /const __rozieKeynavHandlePointer = \(\$event: PointerEvent\) => \{\n\s*this\.__rozieKeynavHasInteracted = true;/,
@@ -843,17 +843,39 @@ describe('Angular r-keynav emitter — strict-containment focus guard (Plan 2608
       expect(code).not.toContain('onPointerActivate');
     });
 
-    it('the click handler skips label-forwarding clicks, keeps the marker guards, and calls onClickActivate', () => {
+    it('the click handler resolves through the click tracker (nested/label/replaced-node rules) and calls onClickActivate', () => {
       const code = emit();
       const click = code.slice(
         code.indexOf('const __rozieKeynavHandleClick ='),
         code.indexOf('const __rozieKeynavHandleFocusIn ='),
       );
-      expect(click).toContain('if (isLabelForwardingClick($event.target)) return;');
-      expect(click).toContain(
-        'if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;',
+      expect(click).toContain('__rozieKeynavTracker.resolveClick($event)');
+      expect(click).toContain('?.onClickActivate(__rozieKeynavClickIdx);');
+      // The old label-forwarding skip is gone: the label text click commits,
+      // the forwarded checkbox click is a nested-control click.
+      expect(code).not.toContain('isLabelForwardingClick');
+    });
+
+    it('the tracker is built from one bounds-checked marker resolver and fed pointerdown, pointerup and pointercancel', () => {
+      const code = emit();
+      expect(code).toContain('const __rozieKeynavTracker = createClickTracker(__rozieKeynavResolveIdx);');
+      const resolver = code.slice(
+        code.indexOf('const __rozieKeynavResolveIdx ='),
+        code.indexOf('const __rozieKeynavTracker ='),
       );
-      expect(click).toContain('?.onClickActivate(__rozieKeynavIdx);');
+      expect(resolver).toContain(
+        'if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return null;',
+      );
+      const pointer = code.slice(
+        code.indexOf('const __rozieKeynavHandlePointer ='),
+        code.indexOf('const __rozieKeynavHandleClick ='),
+      );
+      expect(pointer).toContain('__rozieKeynavTracker.pointerDown($event);');
+      expect(code).toContain('__rozieKeynavTracker.pointerUp($event);');
+      expect(code).toContain('__rozieKeynavTracker.pointerCancel();');
+      expect(code).toMatch(/\.listen\(__rozieKeynavRootEl, 'pointerup', __rozieKeynavHandlePointerUp\)/);
+      expect(code).toMatch(/\.listen\(__rozieKeynavRootEl, 'pointercancel', __rozieKeynavHandlePointerCancel\)/);
+      expect(code).toMatch(/__rozieKeynavUnlistenPointerUp\(\);\n\s*__rozieKeynavUnlistenPointerCancel\(\);/);
     });
 
     it('listens for click between the pointer and focusin listens, and tears it down in the detach closure', () => {
@@ -868,13 +890,13 @@ describe('Angular r-keynav emitter — strict-containment focus guard (Plan 2608
       expect(code).toMatch(/__rozieKeynavUnlistenPointer\(\);\n\s*__rozieKeynavUnlistenClick\(\);\n\s*__rozieKeynavUnlistenFocusIn\(\);/);
     });
 
-    it('imports isNativeEnterActivation and isLabelForwardingClick from @rozie/runtime-keynav-core', () => {
+    it('imports leaveEnterToBrowser and createClickTracker from @rozie/runtime-keynav-core', () => {
       const code = emit();
       expect(code).toMatch(
-        /import \{[^}]*\bisNativeEnterActivation\b[^}]*\} from '@rozie\/runtime-keynav-core';/,
+        /import \{[^}]*\bleaveEnterToBrowser\b[^}]*\} from '@rozie\/runtime-keynav-core';/,
       );
       expect(code).toMatch(
-        /import \{[^}]*\bisLabelForwardingClick\b[^}]*\} from '@rozie\/runtime-keynav-core';/,
+        /import \{[^}]*\bcreateClickTracker\b[^}]*\} from '@rozie\/runtime-keynav-core';/,
       );
     });
   });

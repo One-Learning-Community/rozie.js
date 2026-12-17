@@ -1056,3 +1056,87 @@ describe('createKeynav (Solid) — commit on click (261216-qdt)', () => {
     dispose();
   });
 });
+
+// 261216-qdt follow-up — nested controls, author-cancelled Enter, replaced nodes.
+describe('createKeynav (Solid) — nested controls, cancelled Enter, replaced node (261216-qdt follow-up)', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+  function replaceNode(el: HTMLElement): HTMLElement {
+    const c = el.cloneNode(true) as HTMLElement;
+    el.replaceWith(c);
+    return c;
+  }
+  const cancelable = (type: string, init: KeyboardEventInit = {}) =>
+    new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+
+  it('a click on a control nested inside an item commits nothing', () => {
+    const commit = vi.fn();
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    const charlie = byLabel(items, 'Charlie');
+    charlie.insertAdjacentHTML('beforeend', '<button type="button" id="del">x</button>');
+    charlie.querySelector('#del')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).not.toHaveBeenCalled();
+    dispose();
+  });
+
+  it('Enter on a nested control is left to the browser: not prevented, not committed', () => {
+    const commit = vi.fn();
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    const alpha = byLabel(items, 'Alpha');
+    alpha.insertAdjacentHTML('beforeend', '<button type="button" id="del">x</button>');
+    const e = cancelable('keydown', { key: 'Enter' });
+    alpha.querySelector('#del')!.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+    dispose();
+  });
+
+  it('label text inside an item commits once; the forwarded checkbox click adds nothing', () => {
+    const commit = vi.fn();
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    const charlie = byLabel(items, 'Charlie');
+    charlie.insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="cb"><span id="lt">t</span></label>');
+    charlie.querySelector('#lt')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    charlie.querySelector('#cb')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    dispose();
+  });
+
+  it('Enter on a native item whose own keydown handler cancelled it still commits once', () => {
+    const commit = vi.fn();
+    const { items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    const alpha = byLabel(items, 'Alpha');
+    alpha.addEventListener('keydown', (ev) => ev.preventDefault());
+    const e = cancelable('keydown', { key: 'Enter' });
+    alpha.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(0);
+    dispose();
+  });
+
+  it('pressed node replaced after pointerdown: release on the new node + click on the root commits once', () => {
+    const commit = vi.fn();
+    const { root, items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    byLabel(items, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    const fresh = replaceNode(byLabel(items, 'Charlie'));
+    fresh.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    dispose();
+  });
+
+  it('pressed node replaced, released on a DIFFERENT item: nothing commits (drag-off)', () => {
+    const commit = vi.fn();
+    const { root, items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
+    byLabel(items, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    replaceNode(byLabel(items, 'Charlie'));
+    byLabel(items, 'Alpha').dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).not.toHaveBeenCalled();
+    dispose();
+  });
+});
