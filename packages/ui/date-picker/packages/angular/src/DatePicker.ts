@@ -2,7 +2,7 @@ import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, Tem
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
-import { createKeynavStateMachine, type KeynavStateMachine, focusIsWithinScope, isNativeEnterActivation, isLabelForwardingClick } from '@rozie/runtime-keynav-core';
+import { createKeynavStateMachine, type KeynavStateMachine, focusIsWithinScope, leaveEnterToBrowser, createClickTracker } from '@rozie/runtime-keynav-core';
 
 import { addMonths, buildMonthGrid, buildMonthList, buildYearGrid, dayLabel, isDayDisabled, isInRange, isIsoDate, monthLabel, normalizeRange, rangeFromPreset, rangeSpansDisabled, resolveLabel, resolveRovingDayIndex, resolveRovingDrillIndex, resolveViewIso, ROVING_DAY_NONE, toIso, weekdayLabels } from './internal/buildMonthGrid';
 
@@ -601,9 +601,21 @@ export class DatePicker {
     this.__rozieKeynavHasInteracted = false;
     this.__rozieKeynavAttachedRoot = __rozieKeynavRootEl;
     if (!__rozieKeynavRootEl) return;
-    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted = true; this.__rozieKeynavController?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };
+    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted = true; this.__rozieKeynavController?.onKeydown($event, { nativeActivation: leaveEnterToBrowser($event) }); };
+    const __rozieKeynavResolveIdx = (__rozieKeynavT: EventTarget | null): number | null => {
+      if (!(__rozieKeynavT instanceof Element)) return null;
+      const __rozieKeynavMarker = __rozieKeynavT.closest('[data-rozie-keynav-item]');
+      if (!__rozieKeynavMarker) return null;
+      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
+      if (__rozieKeynavRaw === null) return null;
+      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
+      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return null;
+      return __rozieKeynavIdx;
+    };
+    const __rozieKeynavTracker = createClickTracker(__rozieKeynavResolveIdx);
     const __rozieKeynavHandlePointer = ($event: PointerEvent) => {
       this.__rozieKeynavHasInteracted = true;
+      __rozieKeynavTracker.pointerDown($event);
       const __rozieKeynavTarget = $event.target;
       if (!(__rozieKeynavTarget instanceof Element)) return;
       const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
@@ -614,18 +626,16 @@ export class DatePicker {
       if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
       this.__rozieKeynavController?.moveTo(__rozieKeynavIdx);
     };
+    const __rozieKeynavHandlePointerUp = ($event: PointerEvent) => {
+      const __rozieKeynavUpIdx = __rozieKeynavTracker.pointerUp($event);
+      if (__rozieKeynavUpIdx !== null) this.__rozieKeynavController?.onClickActivate(__rozieKeynavUpIdx);
+    };
+    const __rozieKeynavHandlePointerCancel = () => { __rozieKeynavTracker.pointerCancel(); };
     const __rozieKeynavHandleClick = ($event: MouseEvent) => {
       this.__rozieKeynavHasInteracted = true;
-      if (isLabelForwardingClick($event.target)) return;
-      const __rozieKeynavTarget = $event.target;
-      if (!(__rozieKeynavTarget instanceof Element)) return;
-      const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
-      if (!__rozieKeynavMarker) return;
-      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
-      if (__rozieKeynavRaw === null) return;
-      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
-      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
-      this.__rozieKeynavController?.onClickActivate(__rozieKeynavIdx);
+      const __rozieKeynavClickIdx = __rozieKeynavTracker.resolveClick($event);
+      if (__rozieKeynavClickIdx === null) return;
+      this.__rozieKeynavController?.onClickActivate(__rozieKeynavClickIdx);
     };
     const __rozieKeynavHandleFocusIn = ($event: FocusEvent) => {
       this.__rozieKeynavHasInteracted = true;
@@ -643,11 +653,15 @@ export class DatePicker {
     const __rozieKeynavUnlistenPointer = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerdown', __rozieKeynavHandlePointer);
     const __rozieKeynavUnlistenClick = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'click', __rozieKeynavHandleClick);
     const __rozieKeynavUnlistenFocusIn = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'focusin', __rozieKeynavHandleFocusIn);
+    const __rozieKeynavUnlistenPointerUp = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerup', __rozieKeynavHandlePointerUp);
+    const __rozieKeynavUnlistenPointerCancel = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointercancel', __rozieKeynavHandlePointerCancel);
     this.__rozieKeynavDetach = () => {
       __rozieKeynavUnlistenKeydown();
       __rozieKeynavUnlistenPointer();
       __rozieKeynavUnlistenClick();
       __rozieKeynavUnlistenFocusIn();
+      __rozieKeynavUnlistenPointerUp();
+      __rozieKeynavUnlistenPointerCancel();
     };
   };
   private __rozieKeynavGroupId1 = 'rozie-keynav-' + Math.random().toString(36).slice(2);
@@ -690,9 +704,21 @@ export class DatePicker {
     this.__rozieKeynavHasInteracted1 = false;
     this.__rozieKeynavAttachedRoot1 = __rozieKeynavRootEl;
     if (!__rozieKeynavRootEl) return;
-    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted1 = true; this.__rozieKeynavController1?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };
+    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted1 = true; this.__rozieKeynavController1?.onKeydown($event, { nativeActivation: leaveEnterToBrowser($event) }); };
+    const __rozieKeynavResolveIdx = (__rozieKeynavT: EventTarget | null): number | null => {
+      if (!(__rozieKeynavT instanceof Element)) return null;
+      const __rozieKeynavMarker = __rozieKeynavT.closest('[data-rozie-keynav-item]');
+      if (!__rozieKeynavMarker) return null;
+      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
+      if (__rozieKeynavRaw === null) return null;
+      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
+      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return null;
+      return __rozieKeynavIdx;
+    };
+    const __rozieKeynavTracker = createClickTracker(__rozieKeynavResolveIdx);
     const __rozieKeynavHandlePointer = ($event: PointerEvent) => {
       this.__rozieKeynavHasInteracted1 = true;
+      __rozieKeynavTracker.pointerDown($event);
       const __rozieKeynavTarget = $event.target;
       if (!(__rozieKeynavTarget instanceof Element)) return;
       const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
@@ -703,18 +729,16 @@ export class DatePicker {
       if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
       this.__rozieKeynavController1?.moveTo(__rozieKeynavIdx);
     };
+    const __rozieKeynavHandlePointerUp = ($event: PointerEvent) => {
+      const __rozieKeynavUpIdx = __rozieKeynavTracker.pointerUp($event);
+      if (__rozieKeynavUpIdx !== null) this.__rozieKeynavController1?.onClickActivate(__rozieKeynavUpIdx);
+    };
+    const __rozieKeynavHandlePointerCancel = () => { __rozieKeynavTracker.pointerCancel(); };
     const __rozieKeynavHandleClick = ($event: MouseEvent) => {
       this.__rozieKeynavHasInteracted1 = true;
-      if (isLabelForwardingClick($event.target)) return;
-      const __rozieKeynavTarget = $event.target;
-      if (!(__rozieKeynavTarget instanceof Element)) return;
-      const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
-      if (!__rozieKeynavMarker) return;
-      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
-      if (__rozieKeynavRaw === null) return;
-      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
-      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
-      this.__rozieKeynavController1?.onClickActivate(__rozieKeynavIdx);
+      const __rozieKeynavClickIdx = __rozieKeynavTracker.resolveClick($event);
+      if (__rozieKeynavClickIdx === null) return;
+      this.__rozieKeynavController1?.onClickActivate(__rozieKeynavClickIdx);
     };
     const __rozieKeynavHandleFocusIn = ($event: FocusEvent) => {
       this.__rozieKeynavHasInteracted1 = true;
@@ -732,11 +756,15 @@ export class DatePicker {
     const __rozieKeynavUnlistenPointer = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerdown', __rozieKeynavHandlePointer);
     const __rozieKeynavUnlistenClick = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'click', __rozieKeynavHandleClick);
     const __rozieKeynavUnlistenFocusIn = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'focusin', __rozieKeynavHandleFocusIn);
+    const __rozieKeynavUnlistenPointerUp = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerup', __rozieKeynavHandlePointerUp);
+    const __rozieKeynavUnlistenPointerCancel = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointercancel', __rozieKeynavHandlePointerCancel);
     this.__rozieKeynavDetach1 = () => {
       __rozieKeynavUnlistenKeydown();
       __rozieKeynavUnlistenPointer();
       __rozieKeynavUnlistenClick();
       __rozieKeynavUnlistenFocusIn();
+      __rozieKeynavUnlistenPointerUp();
+      __rozieKeynavUnlistenPointerCancel();
     };
   };
   private __rozieKeynavGroupId2 = 'rozie-keynav-' + Math.random().toString(36).slice(2);
@@ -779,9 +807,21 @@ export class DatePicker {
     this.__rozieKeynavHasInteracted2 = false;
     this.__rozieKeynavAttachedRoot2 = __rozieKeynavRootEl;
     if (!__rozieKeynavRootEl) return;
-    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted2 = true; this.__rozieKeynavController2?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };
+    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted2 = true; this.__rozieKeynavController2?.onKeydown($event, { nativeActivation: leaveEnterToBrowser($event) }); };
+    const __rozieKeynavResolveIdx = (__rozieKeynavT: EventTarget | null): number | null => {
+      if (!(__rozieKeynavT instanceof Element)) return null;
+      const __rozieKeynavMarker = __rozieKeynavT.closest('[data-rozie-keynav-item]');
+      if (!__rozieKeynavMarker) return null;
+      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
+      if (__rozieKeynavRaw === null) return null;
+      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
+      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return null;
+      return __rozieKeynavIdx;
+    };
+    const __rozieKeynavTracker = createClickTracker(__rozieKeynavResolveIdx);
     const __rozieKeynavHandlePointer = ($event: PointerEvent) => {
       this.__rozieKeynavHasInteracted2 = true;
+      __rozieKeynavTracker.pointerDown($event);
       const __rozieKeynavTarget = $event.target;
       if (!(__rozieKeynavTarget instanceof Element)) return;
       const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
@@ -792,18 +832,16 @@ export class DatePicker {
       if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
       this.__rozieKeynavController2?.moveTo(__rozieKeynavIdx);
     };
+    const __rozieKeynavHandlePointerUp = ($event: PointerEvent) => {
+      const __rozieKeynavUpIdx = __rozieKeynavTracker.pointerUp($event);
+      if (__rozieKeynavUpIdx !== null) this.__rozieKeynavController2?.onClickActivate(__rozieKeynavUpIdx);
+    };
+    const __rozieKeynavHandlePointerCancel = () => { __rozieKeynavTracker.pointerCancel(); };
     const __rozieKeynavHandleClick = ($event: MouseEvent) => {
       this.__rozieKeynavHasInteracted2 = true;
-      if (isLabelForwardingClick($event.target)) return;
-      const __rozieKeynavTarget = $event.target;
-      if (!(__rozieKeynavTarget instanceof Element)) return;
-      const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
-      if (!__rozieKeynavMarker) return;
-      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
-      if (__rozieKeynavRaw === null) return;
-      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
-      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
-      this.__rozieKeynavController2?.onClickActivate(__rozieKeynavIdx);
+      const __rozieKeynavClickIdx = __rozieKeynavTracker.resolveClick($event);
+      if (__rozieKeynavClickIdx === null) return;
+      this.__rozieKeynavController2?.onClickActivate(__rozieKeynavClickIdx);
     };
     const __rozieKeynavHandleFocusIn = ($event: FocusEvent) => {
       this.__rozieKeynavHasInteracted2 = true;
@@ -821,11 +859,15 @@ export class DatePicker {
     const __rozieKeynavUnlistenPointer = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerdown', __rozieKeynavHandlePointer);
     const __rozieKeynavUnlistenClick = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'click', __rozieKeynavHandleClick);
     const __rozieKeynavUnlistenFocusIn = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'focusin', __rozieKeynavHandleFocusIn);
+    const __rozieKeynavUnlistenPointerUp = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerup', __rozieKeynavHandlePointerUp);
+    const __rozieKeynavUnlistenPointerCancel = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointercancel', __rozieKeynavHandlePointerCancel);
     this.__rozieKeynavDetach2 = () => {
       __rozieKeynavUnlistenKeydown();
       __rozieKeynavUnlistenPointer();
       __rozieKeynavUnlistenClick();
       __rozieKeynavUnlistenFocusIn();
+      __rozieKeynavUnlistenPointerUp();
+      __rozieKeynavUnlistenPointerCancel();
     };
   };
   private __rozieDestroyRef = inject(DestroyRef);
