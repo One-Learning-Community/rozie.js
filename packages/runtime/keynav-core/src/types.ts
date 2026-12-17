@@ -80,15 +80,17 @@ export interface KeynavKeyboardEvent {
 /**
  * Per-keydown context a controller computes from the real DOM event and hands
  * to `onKeydown`. Kept separate from `KeynavKeyboardEvent` so the machine
- * stays DOM-free: the DOM decision lives in `isNativeEnterActivation`
+ * stays DOM-free: the DOM decision lives in `leaveEnterToBrowser`
  * (`nativeActivation.ts`), the machine only honors the verdict (QD-2).
  */
 export interface KeynavKeydownContext {
   /**
-   * True when Enter landed on a native activatable element (a non-disabled
-   * `<button>` or `<a href>`) inside an item. The machine then leaves Enter
-   * to the browser: no `preventDefault()` and no commit, so the click the
-   * browser synthesizes is the single `@keynav-commit`.
+   * True when Enter belongs to the browser: it landed on a native
+   * activatable item (a non-disabled `<button>` or `<a href>` whose own
+   * keydown did not cancel it) or on a control nested inside an item. The
+   * machine then neither calls `preventDefault()` nor commits, so the click
+   * the browser synthesizes (or the nested control's own action) is the
+   * single outcome.
    */
   nativeActivation?: boolean;
 }

@@ -460,9 +460,10 @@ export const ANGULAR_KEYNAV_CORE_IMPORTS = [
   'createKeynavStateMachine',
   'KeynavStateMachine',
   'focusIsWithinScope',
-  // 261216-qdt — commit on click: native-Enter and label-forwarding predicates.
-  'isNativeEnterActivation',
-  'isLabelForwardingClick',
+  // 261216-qdt — commit on click: the Enter verdict (native item / nested
+  // control) and the click tracker that attributes a click to an item.
+  'leaveEnterToBrowser',
+  'createClickTracker',
   'normalizeClassTokens',
 ] as const;
 

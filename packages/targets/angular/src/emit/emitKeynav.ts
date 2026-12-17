@@ -578,10 +578,10 @@ export function buildKeynavClassEmission(
     'type KeynavStateMachine',
     // Plan 260806-lz7 — the shared strict-containment predicate.
     'focusIsWithinScope',
-    // 261216-qdt — commit on click: the native-Enter and label-forwarding
-    // DOM predicates the emitted handlers call.
-    'isNativeEnterActivation',
-    'isLabelForwardingClick',
+    // 261216-qdt — commit on click: the Enter verdict (native item / nested
+    // control) and the click tracker the emitted handlers call.
+    'leaveEnterToBrowser',
+    'createClickTracker',
   ]);
 
   for (const plan of plans) {
@@ -741,9 +741,25 @@ export function buildKeynavClassEmission(
         `  this.${hasInteractedField} = false;`,
         `  this.${attachedRootField} = __rozieKeynavRootEl;`,
         `  if (!__rozieKeynavRootEl) return;`,
-        `  const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.${hasInteractedField} = true; this.${controllerVar}?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };`,
+        `  const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.${hasInteractedField} = true; this.${controllerVar}?.onKeydown($event, { nativeActivation: leaveEnterToBrowser($event) }); };`,
+        // 261216-qdt — ONE bounds-checked marker resolver (T-71-09-01) feeds
+        // the click tracker, which attributes a click to an item: a nested
+        // control's click is the control's own, and a click that lost its node
+        // to a re-render is still attributed to the item pressed and released.
+        `  const __rozieKeynavResolveIdx = (__rozieKeynavT: EventTarget | null): number | null => {`,
+        `    if (!(__rozieKeynavT instanceof Element)) return null;`,
+        `    const __rozieKeynavMarker = __rozieKeynavT.closest('[data-rozie-keynav-item]');`,
+        `    if (!__rozieKeynavMarker) return null;`,
+        `    const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');`,
+        `    if (__rozieKeynavRaw === null) return null;`,
+        `    const __rozieKeynavIdx = Number(__rozieKeynavRaw);`,
+        `    if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return null;`,
+        `    return __rozieKeynavIdx;`,
+        `  };`,
+        `  const __rozieKeynavTracker = createClickTracker(__rozieKeynavResolveIdx);`,
         `  const __rozieKeynavHandlePointer = ($event: PointerEvent) => {`,
         `    this.${hasInteractedField} = true;`,
+        `    __rozieKeynavTracker.pointerDown($event);`,
         `    const __rozieKeynavTarget = $event.target;`,
         `    if (!(__rozieKeynavTarget instanceof Element)) return;`,
         `    const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');`,
@@ -761,24 +777,17 @@ export function buildKeynavClassEmission(
         // waits for the click (a press dragged off the item commits nothing).
         `    this.${controllerVar}?.moveTo(__rozieKeynavIdx);`,
         `  };`,
+        `  const __rozieKeynavHandlePointerUp = ($event: PointerEvent) => { __rozieKeynavTracker.pointerUp($event); };`,
+        `  const __rozieKeynavHandlePointerCancel = () => { __rozieKeynavTracker.pointerCancel(); };`,
         // 261216-qdt — `@keynav-commit` fires on click. A click can arrive
         // with no pointerdown (assistive tech, `element.click()`, Space on a
-        // native button). The marker guards repeat the pointer handler's
-        // character-for-character (T-71-09-01).
+        // native button); the tracker resolves it (nested control: none,
+        // label text: the item, replaced node: the pressed item).
         `  const __rozieKeynavHandleClick = ($event: MouseEvent) => {`,
         `    this.${hasInteractedField} = true;`,
-        // A click on label text is followed by a forwarded click on its
-        // control inside the same item; that second click is the commit.
-        `    if (isLabelForwardingClick($event.target)) return;`,
-        `    const __rozieKeynavTarget = $event.target;`,
-        `    if (!(__rozieKeynavTarget instanceof Element)) return;`,
-        `    const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');`,
-        `    if (!__rozieKeynavMarker) return;`,
-        `    const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');`,
-        `    if (__rozieKeynavRaw === null) return;`,
-        `    const __rozieKeynavIdx = Number(__rozieKeynavRaw);`,
-        `    if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;`,
-        `    this.${controllerVar}?.onClickActivate(__rozieKeynavIdx);`,
+        `    const __rozieKeynavClickIdx = __rozieKeynavTracker.resolveClick($event);`,
+        `    if (__rozieKeynavClickIdx === null) return;`,
+        `    this.${controllerVar}?.onClickActivate(__rozieKeynavClickIdx);`,
         `  };`,
         // DOM focus can land on an item WITHOUT a keydown or pointerdown
         // ever firing on the root — a programmatic `.focus()` call
@@ -810,11 +819,15 @@ export function buildKeynavClassEmission(
         `  const __rozieKeynavUnlistenPointer = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'pointerdown', __rozieKeynavHandlePointer);`,
         `  const __rozieKeynavUnlistenClick = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'click', __rozieKeynavHandleClick);`,
         `  const __rozieKeynavUnlistenFocusIn = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'focusin', __rozieKeynavHandleFocusIn);`,
+        `  const __rozieKeynavUnlistenPointerUp = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'pointerup', __rozieKeynavHandlePointerUp);`,
+        `  const __rozieKeynavUnlistenPointerCancel = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'pointercancel', __rozieKeynavHandlePointerCancel);`,
         `  this.${detachField} = () => {`,
         `    __rozieKeynavUnlistenKeydown();`,
         `    __rozieKeynavUnlistenPointer();`,
         `    __rozieKeynavUnlistenClick();`,
         `    __rozieKeynavUnlistenFocusIn();`,
+        `    __rozieKeynavUnlistenPointerUp();`,
+        `    __rozieKeynavUnlistenPointerCancel();`,
         `  };`,
         `};`,
       ].join('\n'),

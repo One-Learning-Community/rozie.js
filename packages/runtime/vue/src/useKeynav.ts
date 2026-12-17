@@ -105,10 +105,10 @@
  */
 import { onMounted, watch, type Ref } from 'vue';
 import {
+  createClickTracker,
   createKeynavStateMachine,
   focusIsWithinScope,
-  isLabelForwardingClick,
-  isNativeEnterActivation,
+  leaveEnterToBrowser,
   normalizeClassTokens,
   type ClassValue,
   type KeynavConfig,
@@ -279,25 +279,30 @@ export function useKeynav(
         // the flag already set when it runs.
         const onKeyDown = (e: KeyboardEvent): void => {
           hasInteracted = true;
-          // 261216-qdt — Enter on a native <button>/<a href> item is left to
-          // the browser: its own click is the single commit.
-          machine.onKeydown(e, { nativeActivation: isNativeEnterActivation(e) });
+          // 261216-qdt — Enter on a native <button>/<a href> item (its own
+          // keydown not cancelled) or on a control nested inside an item is
+          // left to the browser: the click it generates is the single commit.
+          machine.onKeydown(e, { nativeActivation: leaveEnterToBrowser(e) });
         };
+        // Resolves which item a click commits: a nested control's click is
+        // the control's own, and a click that lost its node to a re-render is
+        // still attributed to the item pressed and released on.
+        const clickTracker = createClickTracker(resolveItemIndex);
         // Pressing down only MOVES the active item; the commit waits for the
         // click (a press dragged off the item must commit nothing).
         const onPointerDown = (e: PointerEvent): void => {
           hasInteracted = true;
           const idx = resolveItemIndex(e.target);
           if (idx !== null) machine.moveTo(idx);
+          clickTracker.pointerDown(e);
         };
+        const onPointerUp = (e: PointerEvent): void => clickTracker.pointerUp(e);
+        const onPointerCancel = (): void => clickTracker.pointerCancel();
         // `@keynav-commit` fires here. A click can arrive with no pointerdown
         // (assistive tech, `element.click()`, Space on a native button).
         const onClick = (e: MouseEvent): void => {
           hasInteracted = true;
-          // A click on label text is followed by a forwarded click on its
-          // control inside the same item; that second click is the commit.
-          if (isLabelForwardingClick(e.target)) return;
-          const idx = resolveItemIndex(e.target);
+          const idx = clickTracker.resolveClick(e);
           if (idx !== null) machine.onClickActivate(idx);
         };
         // DOM focus can land on an item WITHOUT a keydown or pointerdown ever
@@ -322,6 +327,8 @@ export function useKeynav(
 
         root.addEventListener('keydown', onKeyDown);
         root.addEventListener('pointerdown', onPointerDown);
+        root.addEventListener('pointerup', onPointerUp);
+        root.addEventListener('pointercancel', onPointerCancel);
         root.addEventListener('click', onClick);
         root.addEventListener('focusin', onFocusIn);
 
@@ -475,6 +482,8 @@ export function useKeynav(
           }
           root.removeEventListener('keydown', onKeyDown);
           root.removeEventListener('pointerdown', onPointerDown);
+          root.removeEventListener('pointerup', onPointerUp);
+          root.removeEventListener('pointercancel', onPointerCancel);
           root.removeEventListener('click', onClick);
           root.removeEventListener('focusin', onFocusIn);
           machine.dispose();

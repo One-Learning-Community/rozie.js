@@ -36,4 +36,7 @@ export {
   focusIsWithinScope,
 } from './focusGuard.js';
 
-export { isNativeEnterActivation, isLabelForwardingClick } from './nativeActivation.js';
+export { isNativeEnterActivation, isNestedControlTarget, leaveEnterToBrowser } from './nativeActivation.js';
+
+export type { KeynavClickTracker } from './clickTracker.js';
+export { createClickTracker } from './clickTracker.js';

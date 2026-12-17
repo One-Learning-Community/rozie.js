@@ -76,10 +76,10 @@
  */
 import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit';
 import {
+  createClickTracker,
   createKeynavStateMachine,
   focusIsWithinScope,
-  isLabelForwardingClick,
-  isNativeEnterActivation,
+  leaveEnterToBrowser,
   normalizeClassTokens,
   type ClassValue,
   type KeynavConfig,
@@ -223,10 +223,16 @@ export class KeynavController implements ReactiveController {
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (!this.matchesRootScope(e.target)) return;
     this.hasInteracted = true;
-    // 261216-qdt — Enter on a native <button>/<a href> item is left to the
-    // browser: its own click is the single commit.
-    this.machine?.onKeydown(e, { nativeActivation: isNativeEnterActivation(e) });
+    // 261216-qdt — Enter on a native <button>/<a href> item (its own keydown
+    // not cancelled) or on a control nested inside an item is left to the
+    // browser: the click it generates is the single commit.
+    this.machine?.onKeydown(e, { nativeActivation: leaveEnterToBrowser(e) });
   };
+
+  // Resolves which item a click commits: a nested control's click is the
+  // control's own, and a click that lost its node to a re-render is still
+  // attributed to the item pressed and released on.
+  private readonly clickTracker = createClickTracker((t) => this.resolveItemIndex(t));
 
   // Pressing down only MOVES the active item; the commit waits for the click
   // (a press dragged off the item must commit nothing).
@@ -235,6 +241,16 @@ export class KeynavController implements ReactiveController {
     this.hasInteracted = true;
     const idx = this.resolveItemIndex(e.target);
     if (idx !== null) this.machine?.moveTo(idx);
+    this.clickTracker.pointerDown(e);
+  };
+
+  private readonly onPointerUp = (e: PointerEvent): void => {
+    if (!this.matchesRootScope(e.target)) return;
+    this.clickTracker.pointerUp(e);
+  };
+
+  private readonly onPointerCancel = (): void => {
+    this.clickTracker.pointerCancel();
   };
 
   // `@keynav-commit` fires here. A click can arrive with no pointerdown
@@ -242,10 +258,7 @@ export class KeynavController implements ReactiveController {
   private readonly onClick = (e: MouseEvent): void => {
     if (!this.matchesRootScope(e.target)) return;
     this.hasInteracted = true;
-    // A click on label text is followed by a forwarded click on its control
-    // inside the same item; that second click is the commit.
-    if (isLabelForwardingClick(e.target)) return;
-    const idx = this.resolveItemIndex(e.target);
+    const idx = this.clickTracker.resolveClick(e);
     if (idx !== null) this.machine?.onClickActivate(idx);
   };
 
@@ -405,6 +418,8 @@ export class KeynavController implements ReactiveController {
     const root = this.host.renderRoot;
     root.addEventListener('keydown', this.onKeyDown as EventListener);
     root.addEventListener('pointerdown', this.onPointerDown as EventListener);
+    root.addEventListener('pointerup', this.onPointerUp as EventListener);
+    root.addEventListener('pointercancel', this.onPointerCancel as EventListener);
     root.addEventListener('click', this.onClick as EventListener);
     root.addEventListener('focusin', this.onFocusIn as EventListener);
 
@@ -426,6 +441,8 @@ export class KeynavController implements ReactiveController {
       'pointerdown',
       this.onPointerDown as EventListener,
     );
+    root.removeEventListener('pointerup', this.onPointerUp as EventListener);
+    root.removeEventListener('pointercancel', this.onPointerCancel as EventListener);
     root.removeEventListener('click', this.onClick as EventListener);
     root.removeEventListener('focusin', this.onFocusIn as EventListener);
     this.cancelPendingRetry();

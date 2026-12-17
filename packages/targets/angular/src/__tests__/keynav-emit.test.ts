@@ -258,7 +258,7 @@ describe('Angular r-keynav emitter (Plan 71-09 Task 2)', () => {
     const ir = compile(MENU_SRC, 'KeynavMenu.rozie');
     const { code } = emitAngular(ir, { filename: 'KeynavMenu.rozie', source: MENU_SRC });
     expect(code).toMatch(
-      /import \{ createKeynavStateMachine, type KeynavStateMachine, focusIsWithinScope, isNativeEnterActivation, isLabelForwardingClick, normalizeClassTokens \} from '@rozie\/runtime-keynav-core';/,
+      /import \{ createKeynavStateMachine, type KeynavStateMachine, focusIsWithinScope, leaveEnterToBrowser, createClickTracker, normalizeClassTokens \} from '@rozie\/runtime-keynav-core';/,
     );
     expect(code).toContain("const __rozieKeynavTokens = normalizeClassTokens('is-active');");
     expect(code).toContain('effect(() => {');

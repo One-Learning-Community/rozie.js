@@ -115,10 +115,10 @@
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import {
+  createClickTracker,
   createKeynavStateMachine,
   focusIsWithinScope,
-  isLabelForwardingClick,
-  isNativeEnterActivation,
+  leaveEnterToBrowser,
   normalizeClassTokens,
   type ClassValue,
   type KeynavConfig,
@@ -242,6 +242,8 @@ export function useKeynav(
     machine: KeynavStateMachine | null;
     onKeyDown: ((e: KeyboardEvent) => void) | null;
     onPointerDown: ((e: PointerEvent) => void) | null;
+    onPointerUp: ((e: PointerEvent) => void) | null;
+    onPointerCancel: (() => void) | null;
     onClick: ((e: MouseEvent) => void) | null;
     onFocusIn: ((e: FocusEvent) => void) | null;
     /**
@@ -267,6 +269,8 @@ export function useKeynav(
     machine: null,
     onKeyDown: null,
     onPointerDown: null,
+    onPointerUp: null,
+    onPointerCancel: null,
     onClick: null,
     onFocusIn: null,
     hasInteracted: false,
@@ -311,9 +315,11 @@ export function useKeynav(
 
     // Tear down whatever was attached to the PREVIOUS root (a different
     // element, or none) before (re)attaching to the current one.
-    if (attach.root && attach.onKeyDown && attach.onPointerDown && attach.onClick && attach.onFocusIn) {
+    if (attach.root && attach.onKeyDown && attach.onPointerDown && attach.onPointerUp && attach.onPointerCancel && attach.onClick && attach.onFocusIn) {
       attach.root.removeEventListener('keydown', attach.onKeyDown);
       attach.root.removeEventListener('pointerdown', attach.onPointerDown);
+      attach.root.removeEventListener('pointerup', attach.onPointerUp);
+      attach.root.removeEventListener('pointercancel', attach.onPointerCancel);
       attach.root.removeEventListener('click', attach.onClick);
       attach.root.removeEventListener('focusin', attach.onFocusIn);
     }
@@ -324,6 +330,8 @@ export function useKeynav(
     attach.machine = null;
     attach.onKeyDown = null;
     attach.onPointerDown = null;
+    attach.onPointerUp = null;
+    attach.onPointerCancel = null;
     attach.onClick = null;
     attach.onFocusIn = null;
     // Plan 260806-lz7 — a fresh attachment starts with no interaction history.
@@ -414,25 +422,30 @@ export function useKeynav(
     // already set when it runs.
     const onKeyDown = (e: KeyboardEvent): void => {
       attach.hasInteracted = true;
-      // 261216-qdt — Enter on a native <button>/<a href> item is left to the
-      // browser: its own click is the single commit.
-      machine.onKeydown(e, { nativeActivation: isNativeEnterActivation(e) });
+      // 261216-qdt — Enter on a native <button>/<a href> item (its own
+      // keydown not cancelled) or on a control nested inside an item is left
+      // to the browser: the click it generates is the single commit.
+      machine.onKeydown(e, { nativeActivation: leaveEnterToBrowser(e) });
     };
+    // Resolves which item a click commits: a nested control's click is the
+    // control's own, and a click that lost its node to a re-render is still
+    // attributed to the item pressed and released on.
+    const clickTracker = createClickTracker(resolveItemIndex);
     // Pressing down only MOVES the active item; the commit waits for the
     // click (a press dragged off the item must commit nothing).
     const onPointerDown = (e: PointerEvent): void => {
       attach.hasInteracted = true;
       const idx = resolveItemIndex(e.target);
       if (idx !== null) machine.moveTo(idx);
+      clickTracker.pointerDown(e);
     };
+    const onPointerUp = (e: PointerEvent): void => clickTracker.pointerUp(e);
+    const onPointerCancel = (): void => clickTracker.pointerCancel();
     // `@keynav-commit` fires here. A click can arrive with no pointerdown
     // (assistive tech, `element.click()`, Space on a native button).
     const onClick = (e: MouseEvent): void => {
       attach.hasInteracted = true;
-      // A click on label text is followed by a forwarded click on its
-      // control inside the same item; that second click is the commit.
-      if (isLabelForwardingClick(e.target)) return;
-      const idx = resolveItemIndex(e.target);
+      const idx = clickTracker.resolveClick(e);
       if (idx === null) return;
       // QD-8 — defer the commit past the re-render only when this click
       // changes the active item (otherwise the handler already sees it).
@@ -464,6 +477,8 @@ export function useKeynav(
 
     root.addEventListener('keydown', onKeyDown);
     root.addEventListener('pointerdown', onPointerDown);
+    root.addEventListener('pointerup', onPointerUp);
+    root.addEventListener('pointercancel', onPointerCancel);
     root.addEventListener('click', onClick);
     root.addEventListener('focusin', onFocusIn);
 
@@ -471,6 +486,8 @@ export function useKeynav(
     attach.machine = machine;
     attach.onKeyDown = onKeyDown;
     attach.onPointerDown = onPointerDown;
+    attach.onPointerUp = onPointerUp;
+    attach.onPointerCancel = onPointerCancel;
     attach.onClick = onClick;
     attach.onFocusIn = onFocusIn;
     // No dependency array — see the module doc comment (77-07): this must run
@@ -492,9 +509,11 @@ export function useKeynav(
   useEffect(() => {
     return () => {
       const attach = attachRef.current;
-      if (attach.root && attach.onKeyDown && attach.onPointerDown && attach.onClick && attach.onFocusIn) {
+      if (attach.root && attach.onKeyDown && attach.onPointerDown && attach.onPointerUp && attach.onPointerCancel && attach.onClick && attach.onFocusIn) {
         attach.root.removeEventListener('keydown', attach.onKeyDown);
         attach.root.removeEventListener('pointerdown', attach.onPointerDown);
+        attach.root.removeEventListener('pointerup', attach.onPointerUp);
+        attach.root.removeEventListener('pointercancel', attach.onPointerCancel);
         attach.root.removeEventListener('click', attach.onClick);
         attach.root.removeEventListener('focusin', attach.onFocusIn);
       }
