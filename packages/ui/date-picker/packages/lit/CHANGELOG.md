@@ -1,5 +1,13 @@
 # @rozie-ui/date-picker-lit
 
+## 0.1.21
+
+### Patch Changes
+
+- 5ae2447: Regenerated for `r-keynav`'s commit-on-click change. Days, months and years commit when the cell is clicked, including Space on a focused cell and a click from assistive technology. The month and year drill cells no longer run their selection twice per click, and Space or Enter on a day button in range mode sets the anchor once instead of completing a zero-width range. No API change.
+- Updated dependencies [5ae2447]
+  - @rozie/runtime-lit@0.11.5
+
 ## 0.1.20
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @rozie/unplugin
 
+## 0.14.1
+
+### Patch Changes
+
+- Updated dependencies [5ae2447]
+  - @rozie/core@0.14.1
+
 ## 0.14.0
 
 ### Minor Changes

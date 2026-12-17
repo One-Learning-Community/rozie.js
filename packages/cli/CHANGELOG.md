@@ -1,5 +1,17 @@
 # @rozie/cli
 
+## 0.14.1
+
+### Patch Changes
+
+- Updated dependencies [5ae2447]
+  - @rozie/core@0.14.1
+  - @rozie/runtime-react@0.11.5
+  - @rozie/runtime-vue@0.11.4
+  - @rozie/runtime-svelte@0.11.5
+  - @rozie/runtime-solid@0.11.4
+  - @rozie/runtime-lit@0.11.5
+
 ## 0.14.0
 
 ### Minor Changes
