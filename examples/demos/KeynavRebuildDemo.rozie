@@ -1,0 +1,80 @@
+<!--
+  KeynavRebuildDemo — VR-only behavior fixture for r-keynav's click commit
+  when the active change REPLACES the pressed item's DOM node (quick task
+  261216-qdt follow-up, F4). Each item's `:key` includes whether it is the
+  active one, so pointerdown (which moves active) makes the keyed reconciler
+  throw away the pressed node and mount a new one at the same index. The
+  browser then fires the click on the common ancestor (the menu), not on an
+  item; the click tracker must still attribute it to the item pressed and
+  released on, and commit exactly once.
+
+  Not in matrix.spec.ts (no screenshot) and not a documentation example: it
+  exists only for keynav-behavior.spec.ts.
+-->
+<rozie name="KeynavRebuildDemo">
+
+<data>
+{
+  active: 0,
+  committed: '',
+  commits: 0,
+  commitIndex: -1,
+}
+</data>
+
+<script>
+const ITEMS = [
+  { id: 'one', label: 'One' },
+  { id: 'two', label: 'Two' },
+  { id: 'three', label: 'Three' },
+]
+
+const run = (item, i) => {
+  $data.committed = item ? item.label : ''
+  $data.commits += 1
+  $data.commitIndex = i
+}
+</script>
+
+<template>
+<div class="keynav-rebuild-demo" data-keynav-rebuild-demo>
+  <span class="readout" data-testid="readout-committed"
+        :data-commit-count="$data.commits" :data-commit-index="$data.commitIndex">{{ $data.committed }}</span>
+
+  <div role="menu" class="menu"
+       r-keynav:tabindex.vertical="$data.active"
+       @keynav-commit="run(ITEMS[$data.active], i)">
+    <button type="button" role="menuitem" r-for="(it, ri) in ITEMS"
+            :key="it.id + ($data.active === ri ? ':on' : ':off')"
+            r-keynav-item="{ label: it.label }"
+            class="menu-item">
+      {{ it.label }}
+    </button>
+  </div>
+</div>
+</template>
+
+<style>
+.keynav-rebuild-demo {
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 1rem;
+  width: 200px;
+}
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 0.5rem;
+}
+.menu-item {
+  appearance: none;
+  border: 1px solid #d0d0d0;
+  background: transparent;
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  cursor: pointer;
+}
+</style>
+
+</rozie>

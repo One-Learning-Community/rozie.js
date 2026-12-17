@@ -222,6 +222,105 @@ for (const target of TARGETS) {
     await expect.soft(activeItem(), 'step 5: pointerdown sets active').toHaveAttribute('data-rozie-keynav-item', '1');
     expect.soft(await count(), 'step 5: press-and-drag-off commits nothing').toBe(before);
 
+    // 6. Space typed while a typeahead search is live is swallowed: focus
+    // 'New', type 'p' (typeahead jumps to 'Print' and focuses it), then Space
+    // inside the 500 ms window. The Space belongs to the search (as in
+    // "save as"), so it must not click the focused button and commit.
+    await items.nth(0).focus();
+    await expect(items.nth(0)).toBeFocused();
+    before = await count();
+    await page.keyboard.press('p');
+    await expect.soft(activeItem(), 'step 6: typeahead moved to Print').toHaveAttribute('data-rozie-keynav-item', '3');
+    await expect(items.nth(3)).toBeFocused();
+    await page.keyboard.press('Space');
+    expect.soft(await count(), 'step 6: Space mid-typeahead commits nothing').toBe(before);
+    // Once the search window has expired Space is the browser's again: it
+    // clicks the focused button, which commits once.
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Space');
+    expect.soft(await count(), 'step 6: Space after the window commits once').toBe(before + 1);
+    await expect.soft(readout, 'step 6: commit index').toHaveAttribute('data-commit-index', '3');
+
+    expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
+    expect(consoleErrors, `console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+  });
+
+  // 261216-qdt follow-up (F4) — pointerdown moves active, the re-render
+  // REPLACES the pressed item's node, and the browser fires the click on the
+  // common ancestor. The click must still commit exactly once, and a press
+  // released on a different item must still commit nothing.
+  runner(`keynav-behavior [${target}]: rebuilt items commit-once (real press and release while the pressed node is replaced)`, async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+
+    await page.goto(`/?example=KeynavRebuild&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const items = mount.locator('[data-rozie-keynav-item]');
+    await expect(items).toHaveCount(3, { timeout: 10_000 });
+    const readout = mount.getByTestId('readout-committed');
+    const activeItem = () => mount.locator('[data-rozie-keynav-active]');
+    await expect(activeItem()).toHaveAttribute('data-rozie-keynav-item', '0', { timeout: 10_000 });
+
+    const count = async (): Promise<number> => {
+      await page.waitForTimeout(120);
+      return Number((await readout.getAttribute('data-commit-count')) ?? '0');
+    };
+    const centre = async (i: number) => {
+      const box = await items.nth(i).boundingBox();
+      if (!box) throw new Error(`missing bounding box for item ${i}`);
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+
+    // A. Press item 2, let the re-render run, release on the same item.
+    // Whether this target actually replaced the node is recorded as an
+    // annotation (a keyed reconciler that keeps the node still must commit
+    // once, it just does not exercise the replaced-node path).
+    let before = await count();
+    const p2 = await centre(2);
+    await items.nth(2).evaluate((el) => {
+      (el as HTMLElement & { __pressedNode?: boolean }).__pressedNode = true;
+    });
+    await page.mouse.move(p2.x, p2.y);
+    await page.mouse.down();
+    await expect.soft(activeItem(), 'A: pointerdown sets active').toHaveAttribute('data-rozie-keynav-item', '2');
+    await page.waitForTimeout(150);
+    const replaced = await items.nth(2).evaluate(
+      (el) => (el as HTMLElement & { __pressedNode?: boolean }).__pressedNode !== true,
+    );
+    test.info().annotations.push({ type: 'pressed-node-replaced', description: String(replaced) });
+    await page.mouse.up();
+    expect.soft(await count(), 'A: press + release on a replaced node commits once').toBe(before + 1);
+    await expect.soft(readout, 'A: commit index').toHaveAttribute('data-commit-index', '2');
+
+    // B. Press item 0, let the re-render run, release on item 1: drag-off.
+    before = await count();
+    const p0 = await centre(0);
+    await page.mouse.move(p0.x, p0.y);
+    await page.mouse.down();
+    await expect.soft(activeItem(), 'B: pointerdown sets active').toHaveAttribute('data-rozie-keynav-item', '0');
+    await page.waitForTimeout(150);
+    const p1 = await centre(1);
+    await page.mouse.move(p1.x, p1.y, { steps: 4 });
+    await page.mouse.up();
+    expect.soft(await count(), 'B: release on a different item commits nothing').toBe(before);
+
+    // C. A plain real click on item 1 still commits once.
+    before = await count();
+    await items.nth(1).click();
+    expect.soft(await count(), 'C: real click commits once').toBe(before + 1);
+    await expect.soft(readout, 'C: commit index').toHaveAttribute('data-commit-index', '1');
+
     expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
     expect(consoleErrors, `console errors: ${consoleErrors.join('; ')}`).toEqual([]);
   });

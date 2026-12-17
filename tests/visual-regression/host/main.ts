@@ -1524,6 +1524,13 @@ export const EXAMPLES = [
   // (keynav-grid-behavior.spec.ts) AND a VR pixel-baseline cell
   // (matrix.spec.ts), same precedent as KeynavGrid immediately above.
   'KeynavMultiGroup',
+  // Quick task 261216-qdt follow-up (F4) — KeynavRebuild (loader →
+  // examples/demos/KeynavRebuildDemo.rozie): VR-only behavior fixture whose
+  // item `:key` flips on the active change, so pointerdown REPLACES the
+  // pressed item's node and the click lands on the common ancestor. Used only
+  // by keynav-behavior.spec.ts; NOT in matrix.spec.ts EXAMPLES (no pixel
+  // baseline). Self-contained, same registration shape as KeynavMenu above.
+  'KeynavRebuild',
   // Phase 76 (@rozie-ui/lexical, D-09) — the cross-framework Lexical rich-text
   // editor family. SIX-target family (react/vue/svelte/angular/solid/lit — Lit
   // graduated from v1.1 staging into the shipped family in 76-09, D-10), so these
@@ -2104,6 +2111,9 @@ export const LIT_TAGS: Record<Example, string> = {
   // Phase 77 Plan 06 (r-keynav multi-group) — the Lit entry appends '-demo'
   // → tag 'rozie-keynav-multi-group-demo' = kebab of KeynavMultiGroupDemo.
   KeynavMultiGroup: 'rozie-keynav-multi-group',
+  // Quick task 261216-qdt follow-up — the Lit entry appends '-demo' → tag
+  // 'rozie-keynav-rebuild-demo' = kebab of KeynavRebuildDemo.
+  KeynavRebuild: 'rozie-keynav-rebuild',
   // Phase 76 (@rozie-ui/lexical) — 6-target family incl. Lit (graduated in 76-09,
   // D-10). The lit entry IS routed for these cells; lexical.spec.ts iterates all six
   // (react/vue/svelte/angular/solid/lit) and the lit build resolves the real
@@ -2693,6 +2703,8 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   // Phase 77 Plan 06 (r-keynav multi-group) — self-contained (LIST_A/GRID_B
   // live in <script>, active indices in <data>); no parent-supplied props.
   KeynavMultiGroup: {},
+  // Quick task 261216-qdt follow-up — self-contained; no parent-supplied props.
+  KeynavRebuild: {},
   // Phase 76 (@rozie-ui/lexical) — both are demo cells (isDemo → mounted with `{}`,
   // DEFAULT_PROPS skipped); these entries exist only to satisfy the Record<Example>
   // type. State is composed inside the demo (seed / controls props on the driver).
