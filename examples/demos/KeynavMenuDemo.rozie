@@ -23,6 +23,8 @@
 {
   active: 0,
   committed: '',
+  commits: 0,
+  commitIndex: -1,
 }
 </data>
 
@@ -35,8 +37,10 @@ const ITEMS = [
   { id: 'export', label: 'Export' },
 ]
 
-const run = (item) => {
+const run = (item, i) => {
   $data.committed = item ? item.label : ''
+  $data.commits += 1
+  $data.commitIndex = i
 }
 </script>
 
@@ -45,13 +49,14 @@ const run = (item) => {
   <h3>Menu — r-keynav:tabindex</h3>
 
   <div class="controls">
-    <span class="readout" data-testid="readout-committed">{{ $data.committed }}</span>
+    <span class="readout" data-testid="readout-committed"
+          :data-commit-count="$data.commits" :data-commit-index="$data.commitIndex">{{ $data.committed }}</span>
   </div>
 
   <div role="menu" class="menu"
        r-keynav:tabindex.vertical.loop.typeahead="$data.active"
        r-keynav-active-class="'is-active'"
-       @keynav-commit="run(ITEMS[$data.active])">
+       @keynav-commit="run(ITEMS[$data.active], i)">
     <button type="button" role="menuitem" r-for="it in ITEMS" :key="it.id"
             r-keynav-item="{ label: it.label, disabled: it.disabled }"
             class="menu-item"

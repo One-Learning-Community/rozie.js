@@ -133,6 +133,99 @@ for (const target of TARGETS) {
     );
   });
 
+  // 261216-qdt — `@keynav-commit` fires on an item's CLICK, never on
+  // pointerdown. The readout's `data-commit-count` / `data-commit-index`
+  // attributes (attribute-only: the matrix.spec.ts pixel baselines do not
+  // change) let this test assert "exactly once" per gesture instead of just
+  // "the label changed". Every step reads the count FIRST and uses
+  // `expect.soft`, so one red run reports every step.
+  runner(`keynav-behavior [${target}]: menu commit-once (mouse click, element.click(), Space, Enter, press-and-drag-off)`, async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+
+    await page.goto(`/?example=KeynavMenu&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+
+    const items = mount.locator('[data-rozie-keynav-item]');
+    await expect(items).toHaveCount(5, { timeout: 10_000 });
+    const readout = mount.getByTestId('readout-committed');
+    const activeItem = () => mount.locator('[data-rozie-keynav-active]');
+    await expect(activeItem()).toHaveAttribute('data-rozie-keynav-item', '0', {
+      timeout: 10_000,
+    });
+
+    // A short settle before every read: a commit deferred by one render (the
+    // React path) or a stray second commit must both have landed by then.
+    const count = async (): Promise<number> => {
+      await page.waitForTimeout(120);
+      return Number((await readout.getAttribute('data-commit-count')) ?? '0');
+    };
+
+    // 1. A REAL mouse click on a non-active item ('Print', index 3): one
+    // commit, with that item's index, reading the NEW active value.
+    let before = await count();
+    await items.nth(3).click();
+    await expect.soft(activeItem(), 'step 1: active is 3').toHaveAttribute('data-rozie-keynav-item', '3');
+    expect.soft(await count(), 'step 1: real click commits once').toBe(before + 1);
+    await expect.soft(readout, 'step 1: commit index').toHaveAttribute('data-commit-index', '3');
+    await expect.soft(readout, 'step 1: handler saw the new active item').toHaveText('Print');
+
+    // 2. A programmatic click with NO pointer events on a non-active item
+    // ('Export', index 4) — the screen-reader / element.click() case. On
+    // React the handler must still observe the NEW active value (the commit
+    // is deferred until after the re-render).
+    before = await count();
+    await items.nth(4).evaluate((el) => (el as HTMLElement).click());
+    await expect.soft(activeItem(), 'step 2: element.click() sets active').toHaveAttribute('data-rozie-keynav-item', '4');
+    expect.soft(await count(), 'step 2: element.click() commits once').toBe(before + 1);
+    await expect.soft(readout, 'step 2: commit index').toHaveAttribute('data-commit-index', '4');
+    await expect.soft(readout, 'step 2: handler saw the new active item').toHaveText('Export');
+
+    // 3. Space on a focused native button: the browser turns it into a click.
+    await items.nth(0).focus();
+    await expect(items.nth(0)).toBeFocused();
+    before = await count();
+    await page.keyboard.press('Space');
+    await expect.soft(activeItem(), 'step 3: active is 0').toHaveAttribute('data-rozie-keynav-item', '0');
+    expect.soft(await count(), 'step 3: Space commits once').toBe(before + 1);
+    await expect.soft(readout, 'step 3: commit index').toHaveAttribute('data-commit-index', '0');
+
+    // 4. Enter on the same focused native button: the browser's own click is
+    // the single commit (Enter is NOT also committed on keydown).
+    before = await count();
+    await page.keyboard.press('Enter');
+    expect.soft(await count(), 'step 4: Enter commits exactly once').toBe(before + 1);
+    await expect.soft(readout, 'step 4: commit index').toHaveAttribute('data-commit-index', '0');
+
+    // 5. Press on item 1, drag to item 4, release: pressing down only moves
+    // the active item; the click lands on the common ancestor, not an item.
+    const box1 = await items.nth(1).boundingBox();
+    const box4 = await items.nth(4).boundingBox();
+    if (!box1 || !box4) throw new Error('missing item bounding boxes');
+    before = await count();
+    await page.mouse.move(box1.x + box1.width / 2, box1.y + box1.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box4.x + box4.width / 2, box4.y + box4.height / 2, { steps: 5 });
+    await page.mouse.up();
+    // The active marker flipping to 1 forces a render before the count read.
+    await expect.soft(activeItem(), 'step 5: pointerdown sets active').toHaveAttribute('data-rozie-keynav-item', '1');
+    expect.soft(await count(), 'step 5: press-and-drag-off commits nothing').toBe(before);
+
+    expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
+    expect(consoleErrors, `console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+  });
+
   runner(`keynav-behavior [${target}]: combobox — activedescendant model (move, skip-disabled, aria-activedescendant tracking, commit, focus stays on input)`, async ({
     page,
   }) => {
