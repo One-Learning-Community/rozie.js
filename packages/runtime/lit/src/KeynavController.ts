@@ -18,7 +18,7 @@
  *     Lit class instance's `opts` closures already read live `this.<field>`
  *     state on every call, exactly like `createLitControllableProperty`'s
  *     opts), instantiates `createKeynavStateMachine`, and attaches a SINGLE
- *     delegated `keydown`/`pointerdown` listener pair on `host.renderRoot`
+ *     delegated `keydown`/`pointerdown`/`click`/`focusin` listeners on `host.renderRoot`
  *     (the shadow root) — no per-item listeners (SPEC §8). Delegation and
  *     marker queries operate INSIDE the shadow root (Landmine 6): Lit
  *     elements' `r-keynav-item`-marked children live behind the shadow
@@ -78,6 +78,8 @@ import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit
 import {
   createKeynavStateMachine,
   focusIsWithinScope,
+  isLabelForwardingClick,
+  isNativeEnterActivation,
   normalizeClassTokens,
   type ClassValue,
   type KeynavConfig,
@@ -97,7 +99,7 @@ export interface KeynavControllerOpts {
   /** Writes the active index — the SAME binding's setter (two-way, mirrors `r-model`). */
   setActive: (i: number) => void;
   /**
-   * `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never
+   * `@keynav-commit` — Enter or a click on an item (SPEC §6: active only, never
    * selection). OPTIONAL: absent means the author bound no commit handler, so
    * Enter is left to the browser (not `preventDefault`-ed — a native `<button>`
    * inside the group activates) and a click only sets active. Presence is
@@ -221,14 +223,30 @@ export class KeynavController implements ReactiveController {
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (!this.matchesRootScope(e.target)) return;
     this.hasInteracted = true;
-    this.machine?.onKeydown(e);
+    // 261216-qdt — Enter on a native <button>/<a href> item is left to the
+    // browser: its own click is the single commit.
+    this.machine?.onKeydown(e, { nativeActivation: isNativeEnterActivation(e) });
   };
 
+  // Pressing down only MOVES the active item; the commit waits for the click
+  // (a press dragged off the item must commit nothing).
   private readonly onPointerDown = (e: PointerEvent): void => {
     if (!this.matchesRootScope(e.target)) return;
     this.hasInteracted = true;
     const idx = this.resolveItemIndex(e.target);
-    if (idx !== null) this.machine?.onPointerActivate(idx);
+    if (idx !== null) this.machine?.moveTo(idx);
+  };
+
+  // `@keynav-commit` fires here. A click can arrive with no pointerdown
+  // (assistive tech, `element.click()`, Space on a native button).
+  private readonly onClick = (e: MouseEvent): void => {
+    if (!this.matchesRootScope(e.target)) return;
+    this.hasInteracted = true;
+    // A click on label text is followed by a forwarded click on its control
+    // inside the same item; that second click is the commit.
+    if (isLabelForwardingClick(e.target)) return;
+    const idx = this.resolveItemIndex(e.target);
+    if (idx !== null) this.machine?.onClickActivate(idx);
   };
 
   // DOM focus can land on an item WITHOUT a keydown or pointerdown ever
@@ -313,7 +331,7 @@ export class KeynavController implements ReactiveController {
    * T-71-08-01 (threat register) — `data-rozie-keynav-item` is an UNTRUSTED
    * DOM marker. Parse with `Number()` and bounds-check against the current
    * item count BEFORE it ever reaches the reducer; the reducer also clamps
-   * as a second line of defense (71-03's `onPointerActivate`), but a
+   * as a second line of defense (71-03's `onClickActivate` clamp), but a
    * malformed/out-of-range index is REJECTED here first, never silently
    * coerced. `closest()` (not a direct attribute read off `e.target`) so a
    * pointerdown on a descendant of the marked item element still resolves.
@@ -387,6 +405,7 @@ export class KeynavController implements ReactiveController {
     const root = this.host.renderRoot;
     root.addEventListener('keydown', this.onKeyDown as EventListener);
     root.addEventListener('pointerdown', this.onPointerDown as EventListener);
+    root.addEventListener('click', this.onClick as EventListener);
     root.addEventListener('focusin', this.onFocusIn as EventListener);
 
     // Force the next hostUpdated() to apply the active-change side effects
@@ -407,6 +426,7 @@ export class KeynavController implements ReactiveController {
       'pointerdown',
       this.onPointerDown as EventListener,
     );
+    root.removeEventListener('click', this.onClick as EventListener);
     root.removeEventListener('focusin', this.onFocusIn as EventListener);
     this.cancelPendingRetry();
     this.machine?.dispose();

@@ -578,6 +578,10 @@ export function buildKeynavClassEmission(
     'type KeynavStateMachine',
     // Plan 260806-lz7 — the shared strict-containment predicate.
     'focusIsWithinScope',
+    // 261216-qdt — commit on click: the native-Enter and label-forwarding
+    // DOM predicates the emitted handlers call.
+    'isNativeEnterActivation',
+    'isLabelForwardingClick',
   ]);
 
   for (const plan of plans) {
@@ -737,7 +741,7 @@ export function buildKeynavClassEmission(
         `  this.${hasInteractedField} = false;`,
         `  this.${attachedRootField} = __rozieKeynavRootEl;`,
         `  if (!__rozieKeynavRootEl) return;`,
-        `  const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.${hasInteractedField} = true; this.${controllerVar}?.onKeydown($event); };`,
+        `  const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.${hasInteractedField} = true; this.${controllerVar}?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };`,
         `  const __rozieKeynavHandlePointer = ($event: PointerEvent) => {`,
         `    this.${hasInteractedField} = true;`,
         `    const __rozieKeynavTarget = $event.target;`,
@@ -749,11 +753,32 @@ export function buildKeynavClassEmission(
         // T-71-09-01 (threat register) — Number() + bounds-check on the
         // untrusted DOM marker BEFORE it reaches the reducer. The reducer
         // also clamps as a second line of defense (71-03's
-        // onPointerActivate), but a malformed/negative index is rejected
+        // onClickActivate), but a malformed/negative index is rejected
         // here first, never coerced.
         `    const __rozieKeynavIdx = Number(__rozieKeynavRaw);`,
         `    if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;`,
-        `    this.${controllerVar}?.onPointerActivate(__rozieKeynavIdx);`,
+        // 261216-qdt — pressing down only MOVES the active item; the commit
+        // waits for the click (a press dragged off the item commits nothing).
+        `    this.${controllerVar}?.moveTo(__rozieKeynavIdx);`,
+        `  };`,
+        // 261216-qdt — `@keynav-commit` fires on click. A click can arrive
+        // with no pointerdown (assistive tech, `element.click()`, Space on a
+        // native button). The marker guards repeat the pointer handler's
+        // character-for-character (T-71-09-01).
+        `  const __rozieKeynavHandleClick = ($event: MouseEvent) => {`,
+        `    this.${hasInteractedField} = true;`,
+        // A click on label text is followed by a forwarded click on its
+        // control inside the same item; that second click is the commit.
+        `    if (isLabelForwardingClick($event.target)) return;`,
+        `    const __rozieKeynavTarget = $event.target;`,
+        `    if (!(__rozieKeynavTarget instanceof Element)) return;`,
+        `    const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');`,
+        `    if (!__rozieKeynavMarker) return;`,
+        `    const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');`,
+        `    if (__rozieKeynavRaw === null) return;`,
+        `    const __rozieKeynavIdx = Number(__rozieKeynavRaw);`,
+        `    if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;`,
+        `    this.${controllerVar}?.onClickActivate(__rozieKeynavIdx);`,
         `  };`,
         // DOM focus can land on an item WITHOUT a keydown or pointerdown
         // ever firing on the root — a programmatic `.focus()` call
@@ -783,10 +808,12 @@ export function buildKeynavClassEmission(
         `  };`,
         `  const __rozieKeynavUnlistenKeydown = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'keydown', __rozieKeynavHandleKeydown);`,
         `  const __rozieKeynavUnlistenPointer = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'pointerdown', __rozieKeynavHandlePointer);`,
+        `  const __rozieKeynavUnlistenClick = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'click', __rozieKeynavHandleClick);`,
         `  const __rozieKeynavUnlistenFocusIn = this.${RENDERER_FIELD}.listen(__rozieKeynavRootEl, 'focusin', __rozieKeynavHandleFocusIn);`,
         `  this.${detachField} = () => {`,
         `    __rozieKeynavUnlistenKeydown();`,
         `    __rozieKeynavUnlistenPointer();`,
+        `    __rozieKeynavUnlistenClick();`,
         `    __rozieKeynavUnlistenFocusIn();`,
         `  };`,
         `};`,

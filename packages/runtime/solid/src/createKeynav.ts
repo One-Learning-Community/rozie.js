@@ -9,7 +9,7 @@
  *
  * Wraps `@rozie/runtime-keynav-core`'s framework-neutral
  * `createKeynavStateMachine` (Plan 71-03, grid branch Plan 77-01) with an
- * `onMount` root `keydown`/`pointerdown` delegation (no per-item listeners,
+ * `onMount` root `keydown`/`pointerdown`/`click`/`focusin` delegation (no per-item listeners,
  * SPEC §8) plus a `createEffect` tracking the live active index for the
  * imperative-only concerns a declarative JSX binding genuinely cannot
  * express: DOM `.focus()` for the tabindex model, the SPEC §9 active-class
@@ -129,6 +129,8 @@ import { onCleanup, createEffect } from 'solid-js';
 import {
   createKeynavStateMachine,
   focusIsWithinScope,
+  isLabelForwardingClick,
+  isNativeEnterActivation,
   normalizeClassTokens,
   type ClassValue,
   type KeynavConfig,
@@ -147,7 +149,7 @@ export interface CreateKeynavOpts {
   /** Writes the active index — the SAME binding's setter (two-way, mirrors `r-model`). */
   setActive: (i: number) => void;
   /**
-   * `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never
+   * `@keynav-commit` — Enter or a click on an item (SPEC §6: active only, never
    * selection). OPTIONAL: absent means the author bound no commit handler, so
    * Enter is left to the browser (not `preventDefault`-ed — a native `<button>`
    * inside the group activates) and a click only sets active. Presence is
@@ -268,7 +270,7 @@ export function createKeynav(
     // T-71-07-01 (threat register) — `data-rozie-keynav-item` is an
     // UNTRUSTED DOM marker. Parse with `Number()` and bounds-check against
     // the current item count BEFORE it ever reaches the reducer; the reducer
-    // also clamps as a second line of defense (71-03's `onPointerActivate`),
+    // also clamps as a second line of defense (71-03's `onClickActivate` clamp),
     // but a malformed/out-of-range index is REJECTED here first, never
     // silently coerced.
     const resolveItemIndex = (target: EventTarget | null): number | null => {
@@ -290,12 +292,26 @@ export function createKeynav(
     // already set when it runs.
     const onKeyDown = (e: KeyboardEvent): void => {
       hasInteracted = true;
-      machine.onKeydown(e);
+      // 261216-qdt — Enter on a native <button>/<a href> item is left to the
+      // browser: its own click is the single commit.
+      machine.onKeydown(e, { nativeActivation: isNativeEnterActivation(e) });
     };
+    // Pressing down only MOVES the active item; the commit waits for the
+    // click (a press dragged off the item must commit nothing).
     const onPointerDown = (e: Event): void => {
       hasInteracted = true;
       const idx = resolveItemIndex(e.target);
-      if (idx !== null) machine.onPointerActivate(idx);
+      if (idx !== null) machine.moveTo(idx);
+    };
+    // `@keynav-commit` fires here. A click can arrive with no pointerdown
+    // (assistive tech, `element.click()`, Space on a native button).
+    const onClick = (e: Event): void => {
+      hasInteracted = true;
+      // A click on label text is followed by a forwarded click on its
+      // control inside the same item; that second click is the commit.
+      if (isLabelForwardingClick(e.target)) return;
+      const idx = resolveItemIndex(e.target);
+      if (idx !== null) machine.onClickActivate(idx);
     };
     // DOM focus can land on an item WITHOUT a keydown or pointerdown ever
     // firing on the root — a programmatic `.focus()` call (assistive tech,
@@ -318,10 +334,12 @@ export function createKeynav(
 
     root.addEventListener('keydown', onKeyDown);
     root.addEventListener('pointerdown', onPointerDown);
+    root.addEventListener('click', onClick);
     root.addEventListener('focusin', onFocusIn);
     onCleanup(() => {
       root.removeEventListener('keydown', onKeyDown);
       root.removeEventListener('pointerdown', onPointerDown);
+      root.removeEventListener('click', onClick);
       root.removeEventListener('focusin', onFocusIn);
       machine.dispose();
     });

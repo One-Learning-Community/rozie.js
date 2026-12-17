@@ -460,6 +460,9 @@ export const ANGULAR_KEYNAV_CORE_IMPORTS = [
   'createKeynavStateMachine',
   'KeynavStateMachine',
   'focusIsWithinScope',
+  // 261216-qdt — commit on click: native-Enter and label-forwarding predicates.
+  'isNativeEnterActivation',
+  'isLabelForwardingClick',
   'normalizeClassTokens',
 ] as const;
 
