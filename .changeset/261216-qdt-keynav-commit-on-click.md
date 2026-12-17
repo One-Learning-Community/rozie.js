@@ -18,6 +18,14 @@ Enter on a native `<button>` or `<a href>` item is now left to the browser. `r-k
 
 Do not bind `@click` to the same action as `@keynav-commit`.
 
-New exports from `@rozie/runtime-keynav-core`: `isNativeEnterActivation`, `isLabelForwardingClick`, the `KeynavKeydownContext` type, and `onClickActivate` on the state machine. `onPointerActivate` is kept, unchanged and marked deprecated, because Angular leaves already published inline a controller that calls it on pointerdown.
+A click or Enter on a control nested inside an item (a row's delete `<button>`, a link, an `<input>`) belongs to that control and never commits the item, on all six targets. You do not need `@click.stop` on it, and `@click.stop` does not behave the same across targets (React, Svelte and Solid delegate their handlers). Clicking text inside a `<label>` in an item still commits the item once. If an item's own `keydown` handler cancels Enter with `preventDefault` on a native item, `r-keynav` commits it itself, because the browser then sends no click.
 
-Upgrade the runtimes together with `@rozie/core`: regenerated Angular leaves import the two new helpers from `@rozie/runtime-keynav-core`.
+Space typed in the middle of a `.typeahead` search (a label like "Save as") is now taken by the search and prevented, so it no longer clicks a native `<button>` item and commits. Space with no search in progress still clicks the focused button, which commits.
+
+If a re-render replaces the pressed item's node between pointerdown and click (for example an index-keyed list rebuilt from the active index), the click is still attributed to the item that was pressed and released on. A press that is released on a different item commits nothing.
+
+On touch, cancelling `touchstart` on items stops the browser from generating a click, so a tap only moves the active item. Use `-webkit-touch-callout: none; user-select: none` in CSS instead. The guide says so.
+
+New exports from `@rozie/runtime-keynav-core`: `isNativeEnterActivation`, `isNestedControlTarget`, `leaveEnterToBrowser`, `createClickTracker` (and its `KeynavClickTracker` type), the `KeynavKeydownContext` type, and `onClickActivate` on the state machine. `onPointerActivate` is kept, unchanged and marked deprecated, because Angular leaves already published inline a controller that calls it on pointerdown.
+
+Upgrade the runtimes together with `@rozie/core`: regenerated Angular leaves import the new helpers (`leaveEnterToBrowser`, `createClickTracker`) from `@rozie/runtime-keynav-core`.
