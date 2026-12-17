@@ -242,6 +242,47 @@ describe('createKeynavStateMachine — grid branch', () => {
     expect(host.committed).toEqual([9]);
   });
 
+  it('click on a disabled cell sets active and does not commit; click on an enabled cell commits (261216-qdt)', () => {
+    const host = makeGridHost(makeRaggedItems([8]), 0);
+    const sm = createKeynavStateMachine(host, makeGridConfig(RAGGED_COLUMNS));
+    sm.onClickActivate(8);
+    expect(host.active).toBe(8);
+    expect(host.committed).toEqual([]);
+    sm.onClickActivate(9);
+    expect(host.active).toBe(9);
+    expect(host.committed).toEqual([9]);
+  });
+
+  it('click with no commit handler sets active on a grid root without throwing (261216-qdt)', () => {
+    const host = makeGridHost(makeRaggedItems([8]), 0, { withCommit: false });
+    const sm = createKeynavStateMachine(host, makeGridConfig(RAGGED_COLUMNS));
+    expect(() => sm.onClickActivate(9)).not.toThrow();
+    expect(host.active).toBe(9);
+  });
+
+  it('native-activation Enter on an enabled grid cell is not prevented and not committed; without the context it is (261216-qdt)', () => {
+    const items = makeRaggedItems([8]);
+    const host = makeGridHost(items, 7);
+    const sm = createKeynavStateMachine(host, makeGridConfig(RAGGED_COLUMNS));
+    const native = key('Enter');
+    sm.onKeydown(native, { nativeActivation: true });
+    expect(native.prevented).toBe(false);
+    expect(host.committed).toEqual([]);
+    const plain = key('Enter');
+    sm.onKeydown(plain, { nativeActivation: false });
+    expect(plain.prevented).toBe(true);
+    expect(host.committed).toEqual([7]);
+  });
+
+  it('native-activation Enter on a disabled grid cell commits nothing (261216-qdt)', () => {
+    const host = makeGridHost(makeRaggedItems([8]), 8);
+    const sm = createKeynavStateMachine(host, makeGridConfig(RAGGED_COLUMNS));
+    const native = key('Enter');
+    sm.onKeydown(native, { nativeActivation: true });
+    expect(native.prevented).toBe(false);
+    expect(host.committed).toEqual([]);
+  });
+
   it('skipDisabled walks by the stride past disabled cells (horizontal)', () => {
     const items: FakeItem[] = Array.from({ length: 10 }, (_, i) => ({ disabled: i === 2 }));
     const host = makeGridHost(items, 1);

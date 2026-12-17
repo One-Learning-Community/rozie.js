@@ -151,14 +151,17 @@ describe('useKeynav (Plan 71-04 Task 1)', () => {
     expect(document.activeElement).toBe(activeEl);
   });
 
-  it('pointer activation: pointerdown on an item sets active + fires commit (bounds-checked marker parse)', () => {
+  it('pointer activation: pointerdown sets active without committing; the click that follows commits once (261216-qdt)', () => {
     const commit = vi.fn();
     render(<Menu config={BASE_CONFIG} onCommit={commit} />);
 
     fireEvent.pointerDown(screen.getByText('Charlie'));
-
-    expect(commit).toHaveBeenCalledWith(2);
+    expect(commit).not.toHaveBeenCalled();
     expect(isActive(screen.getByText('Charlie'))).toBe(true);
+
+    fireEvent.click(screen.getByText('Charlie'));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
   });
 
   it('activedescendant model: no DOM focus movement (focus stays where the author put it)', () => {
@@ -792,11 +795,20 @@ describe('useKeynav — Enter without a @keynav-commit handler (Plan 261216-51h)
     expect(e.defaultPrevented).toBe(false);
   });
 
-  it('bound (control): Enter on the active item is preventDefault-ed and commits the active index', () => {
+  it('bound: Enter on a focused native <button> item is NOT prevented and NOT committed — the browser click is the single commit (261216-qdt)', () => {
     const commit = vi.fn();
     render(<Menu config={BASE_CONFIG} onCommit={commit} />);
     const e = pressEnterOn(screen.getByText('Alpha'));
+    expect(e.defaultPrevented).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('bound (control): Enter dispatched on the root is preventDefault-ed and commits the active index once (261216-qdt)', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    const e = pressEnterOn(screen.getByTestId('root'));
     expect(e.defaultPrevented).toBe(true);
+    expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(0);
   });
 
@@ -804,5 +816,88 @@ describe('useKeynav — Enter without a @keynav-commit handler (Plan 261216-51h)
     render(<Menu config={BASE_CONFIG} />);
     expect(() => fireEvent.pointerDown(screen.getByText('Charlie'))).not.toThrow();
     expect(isActive(screen.getByText('Charlie'))).toBe(true);
+  });
+});
+
+// 261216-qdt — `@keynav-commit` fires on an item's click, not pointerdown.
+describe('useKeynav — commit on click (261216-qdt)', () => {
+  it('a click with no pointer event commits exactly once with the item index', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    fireEvent.click(screen.getByText('Charlie'));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    expect(isActive(screen.getByText('Charlie'))).toBe(true);
+  });
+
+  it('pointerdown then click commits exactly once', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    fireEvent.pointerDown(screen.getByText('Charlie'));
+    fireEvent.click(screen.getByText('Charlie'));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+  });
+
+  it('a click on the root outside any item commits nothing', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    fireEvent.click(screen.getByTestId('root'));
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('unbound: a click sets active without throwing', () => {
+    render(<Menu config={BASE_CONFIG} />);
+    expect(() => fireEvent.click(screen.getByText('Charlie'))).not.toThrow();
+    expect(isActive(screen.getByText('Charlie'))).toBe(true);
+  });
+
+  it('click on the already-active item commits synchronously, once', () => {
+    const commit = vi.fn();
+    render(<Menu config={BASE_CONFIG} onCommit={commit} />);
+    // Alpha (index 0) is active on mount. Dispatch outside act() so the
+    // assertion proves the commit did not wait for a render.
+    screen.getByText('Alpha').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(0);
+  });
+
+  it('QD-8: element.click() on a NON-active item — the commit handler observes the NEW active value, exactly once', async () => {
+    const seen: Array<{ i: number; activeAtCommit: number }> = [];
+    function ReadingMenu() {
+      const rootRef = useRef<HTMLDivElement | null>(null);
+      const [active, setActive] = useState(0);
+      useKeynav(rootRef, {
+        config: BASE_CONFIG,
+        getSource: () => ITEMS,
+        getActive: () => active,
+        setActive,
+        // Reads the hook-owner's active state — the post-render closure.
+        onCommit: (i) => seen.push({ i, activeAtCommit: active }),
+      });
+      return (
+        <div role="menu" ref={rootRef} tabIndex={-1} data-testid="root">
+          {ITEMS.map((it, k) => (
+            <button
+              type="button"
+              key={it.id}
+              data-rozie-keynav-item={k}
+              data-rozie-keynav-active={active === k ? '' : undefined}
+              tabIndex={active === k ? 0 : -1}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      );
+    }
+    render(<ReadingMenu />);
+    act(() => {
+      screen.getByText('Charlie').click();
+    });
+    await waitFor(() => expect(seen.length).toBeGreaterThan(0));
+    // Let any stray second commit land.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(seen).toEqual([{ i: 2, activeAtCommit: 2 }]);
   });
 });

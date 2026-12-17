@@ -256,4 +256,88 @@ describe('createKeynavStateMachine', () => {
     expect(() => sm.onKeydown(key('Home'))).not.toThrow();
     expect(() => sm.onPointerActivate(0)).not.toThrow();
   });
+
+  // ---- 261216-qdt: commit on click, native Enter left to the browser ----
+
+  it('onClickActivate(i): sets active to i and commits once with i', () => {
+    const host = makeHost([{}, {}, {}], 0);
+    const sm = createKeynavStateMachine(host, baseConfig);
+    sm.onClickActivate(2);
+    expect(host.active).toBe(2);
+    expect(host.committed).toEqual([2]);
+  });
+
+  it('onClickActivate(i) on the already-active item does not call setActive again, still commits', () => {
+    const host = makeHost([{}, {}, {}], 1);
+    const setActive = vi.spyOn(host, 'setActive');
+    const sm = createKeynavStateMachine(host, baseConfig);
+    sm.onClickActivate(1);
+    expect(setActive).not.toHaveBeenCalled();
+    expect(host.committed).toEqual([1]);
+  });
+
+  it('onClickActivate(i): 1D commits a disabled-flagged item too (only grid mode is inert)', () => {
+    const host = makeHost([{}, { disabled: true }, {}], 0);
+    const sm = createKeynavStateMachine(host, baseConfig);
+    sm.onClickActivate(1);
+    expect(host.committed).toEqual([1]);
+  });
+
+  it('onClickActivate(i): no commit handler sets active and does not throw', () => {
+    const host = makeHost([{}, {}, {}], 0, { withCommit: false });
+    const sm = createKeynavStateMachine(host, baseConfig);
+    expect(() => sm.onClickActivate(2)).not.toThrow();
+    expect(host.active).toBe(2);
+  });
+
+  it('onClickActivate(i): clamps an out-of-range index and is a no-op on an empty source', () => {
+    const host = makeHost([{}, {}, {}], 0);
+    const sm = createKeynavStateMachine(host, baseConfig);
+    sm.onClickActivate(99);
+    expect(host.active).toBe(2);
+    expect(host.committed).toEqual([2]);
+    const empty = makeHost([], 0);
+    const smEmpty = createKeynavStateMachine(empty, baseConfig);
+    expect(() => smEmpty.onClickActivate(0)).not.toThrow();
+    expect(empty.committed).toEqual([]);
+  });
+
+  it('native-activation Enter (ctx.nativeActivation): bound commit is neither prevented nor committed', () => {
+    const host = makeHost([{}, {}, {}], 1);
+    const sm = createKeynavStateMachine(host, baseConfig);
+    const enter = key('Enter');
+    sm.onKeydown(enter, { nativeActivation: true });
+    expect(enter.prevented).toBe(false);
+    expect(host.committed).toEqual([]);
+    expect(host.active).toBe(1);
+  });
+
+  it('Enter without the native-activation context (or with false) still prevents and commits once', () => {
+    const host = makeHost([{}, {}, {}], 1);
+    const sm = createKeynavStateMachine(host, baseConfig);
+    const plain = key('Enter');
+    sm.onKeydown(plain);
+    const falsy = key('Enter');
+    sm.onKeydown(falsy, { nativeActivation: false });
+    expect(plain.prevented).toBe(true);
+    expect(falsy.prevented).toBe(true);
+    expect(host.committed).toEqual([1, 1]);
+  });
+
+  it('native-activation Enter with no commit handler stays unprevented (unchanged)', () => {
+    const host = makeHost([{}, {}, {}], 1, { withCommit: false });
+    const sm = createKeynavStateMachine(host, baseConfig);
+    const enter = key('Enter');
+    sm.onKeydown(enter, { nativeActivation: true });
+    expect(enter.prevented).toBe(false);
+    expect(host.committed).toEqual([]);
+  });
+
+  it('onPointerActivate is unchanged (deprecated): sets active and commits in one call', () => {
+    const host = makeHost([{}, {}, {}], 0);
+    const sm = createKeynavStateMachine(host, baseConfig);
+    sm.onPointerActivate(1);
+    expect(host.active).toBe(1);
+    expect(host.committed).toEqual([1]);
+  });
 });
