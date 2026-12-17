@@ -2,7 +2,7 @@ import { Component, ContentChild, DestroyRef, ElementRef, NgZone, Renderer2, Tem
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { RozieSlot, createRozieAttrApplier, createRozieHostAttrsReader, rozieAttr as __rozieAttr, rozieDisplay as __rozieDisplay, rozieModel } from '@rozie/runtime-angular';
-import { createKeynavStateMachine, type KeynavStateMachine, focusIsWithinScope } from '@rozie/runtime-keynav-core';
+import { createKeynavStateMachine, type KeynavStateMachine, focusIsWithinScope, isNativeEnterActivation, isLabelForwardingClick } from '@rozie/runtime-keynav-core';
 
 import { addMonths, buildMonthGrid, buildMonthList, buildYearGrid, dayLabel, isDayDisabled, isInRange, isIsoDate, monthLabel, normalizeRange, rangeFromPreset, rangeSpansDisabled, resolveLabel, resolveRovingDayIndex, resolveRovingDrillIndex, resolveViewIso, ROVING_DAY_NONE, toIso, weekdayLabels } from './internal/buildMonthGrid';
 
@@ -101,7 +101,7 @@ interface PresetsCtx {
         </div>
         <div class="rozie-datepicker-drill-grid" role="grid" [attr.aria-label]="rozieAttr(labelFor('chooseMonth'))" #__rozieKeynavRootRef1>
           @for (cell of monthList().months; track cell.iso) {
-    <button type="button" class="rozie-datepicker-month" [ngClass]="{ 'is-selected': cell.selected, 'is-current': cell.current }" role="gridcell" [attr.data-month]="rozieAttr(cell.iso)" [attr.aria-disabled]="!!cell.disabled" [attr.aria-selected]="!!cell.selected" (click)="selectMonth(cell.iso)" (keydown)="onMonthCellKeydown(cell.iso, $event)" [id]="\`\${__rozieKeynavGroupId1}-item-\${$index}\`" [attr.data-rozie-keynav-item]="$index" [attr.data-rozie-keynav-active]="activeMonth() === $index ? '' : undefined" [tabIndex]="activeMonth() === $index ? 0 : -1">{{ rozieDisplay(cell.label) }}</button>
+    <button type="button" class="rozie-datepicker-month" [ngClass]="{ 'is-selected': cell.selected, 'is-current': cell.current }" role="gridcell" [attr.data-month]="rozieAttr(cell.iso)" [attr.aria-disabled]="!!cell.disabled" [attr.aria-selected]="!!cell.selected" (keydown)="onMonthCellKeydown(cell.iso, $event)" [id]="\`\${__rozieKeynavGroupId1}-item-\${$index}\`" [attr.data-rozie-keynav-item]="$index" [attr.data-rozie-keynav-active]="activeMonth() === $index ? '' : undefined" [tabIndex]="activeMonth() === $index ? 0 : -1">{{ rozieDisplay(cell.label) }}</button>
     }
         </div>
       </div>
@@ -115,7 +115,7 @@ interface PresetsCtx {
         </div>
         <div class="rozie-datepicker-drill-grid" role="grid" [attr.aria-label]="rozieAttr(labelFor('chooseYear'))" #__rozieKeynavRootRef2>
           @for (cell of yearGrid().years; track cell.iso) {
-    <button type="button" class="rozie-datepicker-year" [ngClass]="{ 'is-selected': cell.selected, 'is-current': cell.current }" role="gridcell" [attr.data-year]="rozieAttr(cell.iso)" [attr.aria-disabled]="!!cell.disabled" [attr.aria-selected]="!!cell.selected" (click)="selectYear(cell.iso)" (keydown)="onYearCellKeydown(cell.iso, $event)" [id]="\`\${__rozieKeynavGroupId2}-item-\${$index}\`" [attr.data-rozie-keynav-item]="$index" [attr.data-rozie-keynav-active]="activeYear() === $index ? '' : undefined" [tabIndex]="activeYear() === $index ? 0 : -1">{{ rozieDisplay(cell.year) }}</button>
+    <button type="button" class="rozie-datepicker-year" [ngClass]="{ 'is-selected': cell.selected, 'is-current': cell.current }" role="gridcell" [attr.data-year]="rozieAttr(cell.iso)" [attr.aria-disabled]="!!cell.disabled" [attr.aria-selected]="!!cell.selected" (keydown)="onYearCellKeydown(cell.iso, $event)" [id]="\`\${__rozieKeynavGroupId2}-item-\${$index}\`" [attr.data-rozie-keynav-item]="$index" [attr.data-rozie-keynav-active]="activeYear() === $index ? '' : undefined" [tabIndex]="activeYear() === $index ? 0 : -1">{{ rozieDisplay(cell.year) }}</button>
     }
         </div>
       </div>
@@ -601,7 +601,7 @@ export class DatePicker {
     this.__rozieKeynavHasInteracted = false;
     this.__rozieKeynavAttachedRoot = __rozieKeynavRootEl;
     if (!__rozieKeynavRootEl) return;
-    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted = true; this.__rozieKeynavController?.onKeydown($event); };
+    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted = true; this.__rozieKeynavController?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };
     const __rozieKeynavHandlePointer = ($event: PointerEvent) => {
       this.__rozieKeynavHasInteracted = true;
       const __rozieKeynavTarget = $event.target;
@@ -612,7 +612,20 @@ export class DatePicker {
       if (__rozieKeynavRaw === null) return;
       const __rozieKeynavIdx = Number(__rozieKeynavRaw);
       if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
-      this.__rozieKeynavController?.onPointerActivate(__rozieKeynavIdx);
+      this.__rozieKeynavController?.moveTo(__rozieKeynavIdx);
+    };
+    const __rozieKeynavHandleClick = ($event: MouseEvent) => {
+      this.__rozieKeynavHasInteracted = true;
+      if (isLabelForwardingClick($event.target)) return;
+      const __rozieKeynavTarget = $event.target;
+      if (!(__rozieKeynavTarget instanceof Element)) return;
+      const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
+      if (!__rozieKeynavMarker) return;
+      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
+      if (__rozieKeynavRaw === null) return;
+      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
+      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
+      this.__rozieKeynavController?.onClickActivate(__rozieKeynavIdx);
     };
     const __rozieKeynavHandleFocusIn = ($event: FocusEvent) => {
       this.__rozieKeynavHasInteracted = true;
@@ -628,10 +641,12 @@ export class DatePicker {
     };
     const __rozieKeynavUnlistenKeydown = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'keydown', __rozieKeynavHandleKeydown);
     const __rozieKeynavUnlistenPointer = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerdown', __rozieKeynavHandlePointer);
+    const __rozieKeynavUnlistenClick = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'click', __rozieKeynavHandleClick);
     const __rozieKeynavUnlistenFocusIn = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'focusin', __rozieKeynavHandleFocusIn);
     this.__rozieKeynavDetach = () => {
       __rozieKeynavUnlistenKeydown();
       __rozieKeynavUnlistenPointer();
+      __rozieKeynavUnlistenClick();
       __rozieKeynavUnlistenFocusIn();
     };
   };
@@ -675,7 +690,7 @@ export class DatePicker {
     this.__rozieKeynavHasInteracted1 = false;
     this.__rozieKeynavAttachedRoot1 = __rozieKeynavRootEl;
     if (!__rozieKeynavRootEl) return;
-    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted1 = true; this.__rozieKeynavController1?.onKeydown($event); };
+    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted1 = true; this.__rozieKeynavController1?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };
     const __rozieKeynavHandlePointer = ($event: PointerEvent) => {
       this.__rozieKeynavHasInteracted1 = true;
       const __rozieKeynavTarget = $event.target;
@@ -686,7 +701,20 @@ export class DatePicker {
       if (__rozieKeynavRaw === null) return;
       const __rozieKeynavIdx = Number(__rozieKeynavRaw);
       if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
-      this.__rozieKeynavController1?.onPointerActivate(__rozieKeynavIdx);
+      this.__rozieKeynavController1?.moveTo(__rozieKeynavIdx);
+    };
+    const __rozieKeynavHandleClick = ($event: MouseEvent) => {
+      this.__rozieKeynavHasInteracted1 = true;
+      if (isLabelForwardingClick($event.target)) return;
+      const __rozieKeynavTarget = $event.target;
+      if (!(__rozieKeynavTarget instanceof Element)) return;
+      const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
+      if (!__rozieKeynavMarker) return;
+      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
+      if (__rozieKeynavRaw === null) return;
+      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
+      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
+      this.__rozieKeynavController1?.onClickActivate(__rozieKeynavIdx);
     };
     const __rozieKeynavHandleFocusIn = ($event: FocusEvent) => {
       this.__rozieKeynavHasInteracted1 = true;
@@ -702,10 +730,12 @@ export class DatePicker {
     };
     const __rozieKeynavUnlistenKeydown = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'keydown', __rozieKeynavHandleKeydown);
     const __rozieKeynavUnlistenPointer = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerdown', __rozieKeynavHandlePointer);
+    const __rozieKeynavUnlistenClick = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'click', __rozieKeynavHandleClick);
     const __rozieKeynavUnlistenFocusIn = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'focusin', __rozieKeynavHandleFocusIn);
     this.__rozieKeynavDetach1 = () => {
       __rozieKeynavUnlistenKeydown();
       __rozieKeynavUnlistenPointer();
+      __rozieKeynavUnlistenClick();
       __rozieKeynavUnlistenFocusIn();
     };
   };
@@ -749,7 +779,7 @@ export class DatePicker {
     this.__rozieKeynavHasInteracted2 = false;
     this.__rozieKeynavAttachedRoot2 = __rozieKeynavRootEl;
     if (!__rozieKeynavRootEl) return;
-    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted2 = true; this.__rozieKeynavController2?.onKeydown($event); };
+    const __rozieKeynavHandleKeydown = ($event: KeyboardEvent) => { this.__rozieKeynavHasInteracted2 = true; this.__rozieKeynavController2?.onKeydown($event, { nativeActivation: isNativeEnterActivation($event) }); };
     const __rozieKeynavHandlePointer = ($event: PointerEvent) => {
       this.__rozieKeynavHasInteracted2 = true;
       const __rozieKeynavTarget = $event.target;
@@ -760,7 +790,20 @@ export class DatePicker {
       if (__rozieKeynavRaw === null) return;
       const __rozieKeynavIdx = Number(__rozieKeynavRaw);
       if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
-      this.__rozieKeynavController2?.onPointerActivate(__rozieKeynavIdx);
+      this.__rozieKeynavController2?.moveTo(__rozieKeynavIdx);
+    };
+    const __rozieKeynavHandleClick = ($event: MouseEvent) => {
+      this.__rozieKeynavHasInteracted2 = true;
+      if (isLabelForwardingClick($event.target)) return;
+      const __rozieKeynavTarget = $event.target;
+      if (!(__rozieKeynavTarget instanceof Element)) return;
+      const __rozieKeynavMarker = __rozieKeynavTarget.closest('[data-rozie-keynav-item]');
+      if (!__rozieKeynavMarker) return;
+      const __rozieKeynavRaw = __rozieKeynavMarker.getAttribute('data-rozie-keynav-item');
+      if (__rozieKeynavRaw === null) return;
+      const __rozieKeynavIdx = Number(__rozieKeynavRaw);
+      if (!Number.isInteger(__rozieKeynavIdx) || __rozieKeynavIdx < 0) return;
+      this.__rozieKeynavController2?.onClickActivate(__rozieKeynavIdx);
     };
     const __rozieKeynavHandleFocusIn = ($event: FocusEvent) => {
       this.__rozieKeynavHasInteracted2 = true;
@@ -776,10 +819,12 @@ export class DatePicker {
     };
     const __rozieKeynavUnlistenKeydown = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'keydown', __rozieKeynavHandleKeydown);
     const __rozieKeynavUnlistenPointer = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'pointerdown', __rozieKeynavHandlePointer);
+    const __rozieKeynavUnlistenClick = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'click', __rozieKeynavHandleClick);
     const __rozieKeynavUnlistenFocusIn = this.__rozieKeynavRenderer.listen(__rozieKeynavRootEl, 'focusin', __rozieKeynavHandleFocusIn);
     this.__rozieKeynavDetach2 = () => {
       __rozieKeynavUnlistenKeydown();
       __rozieKeynavUnlistenPointer();
+      __rozieKeynavUnlistenClick();
       __rozieKeynavUnlistenFocusIn();
     };
   };
@@ -1544,18 +1589,20 @@ export class DatePicker {
     const cell = this.yearGrid().years.find((y: any) => y.iso === iso);
     return !cell || !cell.disabled;
   };
-  // ---- keyboard (77-08: author-owned Space/Escape only, F5) --------------
+  // ---- keyboard (77-08: author-owned Escape only; 261216-qdt) ------------
   // Every other key (arrows, Home/End, PageUp/PageDown, Ctrl+Home/End, Enter)
   // falls through untouched to the primitive's own root-level grid delegation
   // (the day grid's r-keynav wrapper, template below) — the hand-rolled day
   // keydown switch and its moveFocus helper are DELETED (77-08's whole point).
+  // Space is NOT handled here any more (261216-qdt): the day cell is a native
+  // <button>, so the browser turns Space (and Enter) into a click, and the
+  // primitive commits on that click through @keynav-commit. An author-owned
+  // Space branch would double-fire in engines where preventDefault on keydown
+  // does not cancel the keyup click.
   onDayCellKeydown = (iso: any, e: any) => {
     if ((this.disabled() || this.__rozieCvaDisabled())) return;
     const key = e ? e.key : '';
-    if (key === ' ' || key === 'Spacebar') {
-      e.preventDefault();
-      this.onDaySelect(iso);
-    } else if (key === 'Escape') {
+    if (key === 'Escape') {
       // In range mode, cancel an in-progress (anchor-set) selection.
       if (this.selectionMode() === 'range') {
         const r = this.readRange();
@@ -1581,20 +1628,21 @@ export class DatePicker {
   // rolled constant AND the CSS custom property default were both already 3;
   // see the drill-grid CSS comment below for the CSS-custom-property caveat).
   // The primitive's key map (arrows, Home/End, Ctrl+Home/End, Enter) replaces
-  // the two deleted hand-rolled per-cell keydown switches entirely; only Space
-  // and Escape stay author-owned (P71 §4 boundary — the primitive
-  // does not cover either).
+  // the two deleted hand-rolled per-cell keydown switches entirely. Selection
+  // commits through @keynav-commit on the cell's click (261216-qdt) — Space on
+  // the native <button> produces that click — so only Escape stays
+  // author-owned (P71 §4 boundary — the primitive does not cover it).
   // @keynav-commit fires with the panel's own active index already resolved by
   // the primitive — read via the handler's OWN `i` parameter (the SAME index
   // the primitive just wrote through `r-keynav:tabindex`'s setter), NOT via
-  // $data.activeMonth/$data.activeYear: on a POINTER commit (click on a
-  // non-active cell) the primitive calls setActive(i) THEN commit(i) in the
+  // $data.activeMonth/$data.activeYear: a click with no preceding pointerdown
+  // (assistive tech, element.click()) calls setActive(i) THEN commit(i) in the
   // same synchronous pass, and on React specifically `setState` is
-  // async — a handler that re-reads $data.activeMonth here would see the
+  // async — a handler that re-reads $data.activeMonth here could see the
   // PRE-click value, committing the WRONG cell (found via 77-07 Task 3's
   // real-DOM run). `i` is always correct regardless of target/timing.
   // selectMonth/selectYear already gate on the cell's own `disabled` flag (the
-  // pointer-path guard), so committing a disabled cell is a safe no-op even
+  // click-path guard), so committing a disabled cell is a safe no-op even
   // though the primitive itself never commits one to begin with (grid mode's
   // inert-by-default contract, SPEC §5).
   onMonthCommit = (i: any) => {
@@ -1610,15 +1658,14 @@ export class DatePicker {
   // no-ops" clamp-equivalent default. Written explicitly (not omitted) so a
   // reader sees this is deliberate, not a missing handler.
   onDrillPage = () => {};
-  // Author-owned Space/Escape only — every other key falls through untouched
-  // to the primitive's own root-level grid delegation (the markup below).
+  // Author-owned Escape only — every other key falls through untouched to the
+  // primitive's own root-level grid delegation (the markup below). Space needs
+  // no branch (261216-qdt): the native <button> turns it into a click, which
+  // the primitive commits through @keynav-commit.
   onMonthCellKeydown = (iso: any, e: any) => {
     if ((this.disabled() || this.__rozieCvaDisabled())) return;
     const key = e ? e.key : '';
-    if (key === ' ' || key === 'Spacebar') {
-      e.preventDefault();
-      this.selectMonth(iso);
-    } else if (key === 'Escape') {
+    if (key === 'Escape') {
       e.preventDefault();
       this.exitToDaysView();
     }
@@ -1626,10 +1673,7 @@ export class DatePicker {
   onYearCellKeydown = (iso: any, e: any) => {
     if ((this.disabled() || this.__rozieCvaDisabled())) return;
     const key = e ? e.key : '';
-    if (key === ' ' || key === 'Spacebar') {
-      e.preventDefault();
-      this.selectYear(iso);
-    } else if (key === 'Escape') {
+    if (key === 'Escape') {
       e.preventDefault();
       this.exitToDaysView();
     }

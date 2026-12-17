@@ -1202,18 +1202,20 @@ export default function DatePicker(_props: DatePickerProps): JSX.Element {
     return !cell || !cell.disabled;
   }
 
-  // ---- keyboard (77-08: author-owned Space/Escape only, F5) --------------
+  // ---- keyboard (77-08: author-owned Escape only; 261216-qdt) ------------
   // Every other key (arrows, Home/End, PageUp/PageDown, Ctrl+Home/End, Enter)
   // falls through untouched to the primitive's own root-level grid delegation
   // (the day grid's r-keynav wrapper, template below) — the hand-rolled day
   // keydown switch and its moveFocus helper are DELETED (77-08's whole point).
+  // Space is NOT handled here any more (261216-qdt): the day cell is a native
+  // <button>, so the browser turns Space (and Enter) into a click, and the
+  // primitive commits on that click through @keynav-commit. An author-owned
+  // Space branch would double-fire in engines where preventDefault on keydown
+  // does not cancel the keyup click.
   function onDayCellKeydown(iso: any, e: any) {
     if (local.disabled) return;
     const key = e ? e.key : '';
-    if (key === ' ' || key === 'Spacebar') {
-      e.preventDefault();
-      onDaySelect(iso);
-    } else if (key === 'Escape') {
+    if (key === 'Escape') {
       // In range mode, cancel an in-progress (anchor-set) selection.
       if (local.selectionMode === 'range') {
         const r = readRange();
@@ -1240,21 +1242,22 @@ export default function DatePicker(_props: DatePickerProps): JSX.Element {
   // rolled constant AND the CSS custom property default were both already 3;
   // see the drill-grid CSS comment below for the CSS-custom-property caveat).
   // The primitive's key map (arrows, Home/End, Ctrl+Home/End, Enter) replaces
-  // the two deleted hand-rolled per-cell keydown switches entirely; only Space
-  // and Escape stay author-owned (P71 §4 boundary — the primitive
-  // does not cover either).
+  // the two deleted hand-rolled per-cell keydown switches entirely. Selection
+  // commits through @keynav-commit on the cell's click (261216-qdt) — Space on
+  // the native <button> produces that click — so only Escape stays
+  // author-owned (P71 §4 boundary — the primitive does not cover it).
 
   // @keynav-commit fires with the panel's own active index already resolved by
   // the primitive — read via the handler's OWN `i` parameter (the SAME index
   // the primitive just wrote through `r-keynav:tabindex`'s setter), NOT via
-  // $data.activeMonth/$data.activeYear: on a POINTER commit (click on a
-  // non-active cell) the primitive calls setActive(i) THEN commit(i) in the
+  // $data.activeMonth/$data.activeYear: a click with no preceding pointerdown
+  // (assistive tech, element.click()) calls setActive(i) THEN commit(i) in the
   // same synchronous pass, and on React specifically `setState` is
-  // async — a handler that re-reads $data.activeMonth here would see the
+  // async — a handler that re-reads $data.activeMonth here could see the
   // PRE-click value, committing the WRONG cell (found via 77-07 Task 3's
   // real-DOM run). `i` is always correct regardless of target/timing.
   // selectMonth/selectYear already gate on the cell's own `disabled` flag (the
-  // pointer-path guard), so committing a disabled cell is a safe no-op even
+  // click-path guard), so committing a disabled cell is a safe no-op even
   // though the primitive itself never commits one to begin with (grid mode's
   // inert-by-default contract, SPEC §5).
   function onMonthCommit(i: any) {
@@ -1272,15 +1275,14 @@ export default function DatePicker(_props: DatePickerProps): JSX.Element {
   // reader sees this is deliberate, not a missing handler.
   function onDrillPage() {}
 
-  // Author-owned Space/Escape only — every other key falls through untouched
-  // to the primitive's own root-level grid delegation (the markup below).
+  // Author-owned Escape only — every other key falls through untouched to the
+  // primitive's own root-level grid delegation (the markup below). Space needs
+  // no branch (261216-qdt): the native <button> turns it into a click, which
+  // the primitive commits through @keynav-commit.
   function onMonthCellKeydown(iso: any, e: any) {
     if (local.disabled) return;
     const key = e ? e.key : '';
-    if (key === ' ' || key === 'Spacebar') {
-      e.preventDefault();
-      selectMonth(iso);
-    } else if (key === 'Escape') {
+    if (key === 'Escape') {
       e.preventDefault();
       exitToDaysView();
     }
@@ -1288,10 +1290,7 @@ export default function DatePicker(_props: DatePickerProps): JSX.Element {
   function onYearCellKeydown(iso: any, e: any) {
     if (local.disabled) return;
     const key = e ? e.key : '';
-    if (key === ' ' || key === 'Spacebar') {
-      e.preventDefault();
-      selectYear(iso);
-    } else if (key === 'Escape') {
+    if (key === 'Escape') {
       e.preventDefault();
       exitToDaysView();
     }
@@ -1512,7 +1511,7 @@ export default function DatePicker(_props: DatePickerProps): JSX.Element {
           <button type="button" aria-disabled={!!local.disabled} aria-label={rozieAttr(labelFor('changeYear'))} class={"rozie-datepicker-drill-label"} disabled={!!local.disabled} onClick={enterYearsView} data-rozie-s-6800c7a2="">{rozieDisplay(monthList().year)}</button>
         </div>
         <div class={"rozie-datepicker-drill-grid"} role="grid" aria-label={rozieAttr(labelFor('chooseMonth'))} ref={(el) => { __setRozieKeynavRootRef1(el as HTMLElement | null); }} data-rozie-s-6800c7a2="">
-          <Key each={monthList().months as readonly any[]} by={(cell) => cell.iso}>{(cell, __rozieKeynavIndex) => <button type="button" role="gridcell" data-month={rozieAttr(cell().iso)} aria-disabled={!!cell().disabled} aria-selected={!!cell().selected} class={"rozie-datepicker-month" + " " + rozieClass({ 'is-selected': cell().selected, 'is-current': cell().current })} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { selectMonth(cell().iso); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onMonthCellKeydown(cell().iso, $event); }} id={`${__rozieKeynavGroupId1}-item-${__rozieKeynavIndex()}`} data-rozie-keynav-item={__rozieKeynavIndex()} data-rozie-keynav-active={activeMonth() === __rozieKeynavIndex() ? '' : undefined} tabIndex={activeMonth() === __rozieKeynavIndex() ? 0 : -1} data-rozie-s-6800c7a2="">{rozieDisplay(cell().label)}</button>}</Key>
+          <Key each={monthList().months as readonly any[]} by={(cell) => cell.iso}>{(cell, __rozieKeynavIndex) => <button type="button" role="gridcell" data-month={rozieAttr(cell().iso)} aria-disabled={!!cell().disabled} aria-selected={!!cell().selected} class={"rozie-datepicker-month" + " " + rozieClass({ 'is-selected': cell().selected, 'is-current': cell().current })} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onMonthCellKeydown(cell().iso, $event); }} id={`${__rozieKeynavGroupId1}-item-${__rozieKeynavIndex()}`} data-rozie-keynav-item={__rozieKeynavIndex()} data-rozie-keynav-active={activeMonth() === __rozieKeynavIndex() ? '' : undefined} tabIndex={activeMonth() === __rozieKeynavIndex() ? 0 : -1} data-rozie-s-6800c7a2="">{rozieDisplay(cell().label)}</button>}</Key>
         </div>
       </div></Show>}
 
@@ -1522,7 +1521,7 @@ export default function DatePicker(_props: DatePickerProps): JSX.Element {
           <span class={"rozie-datepicker-drill-label"} aria-live="polite" data-rozie-s-6800c7a2="">{rozieDisplay(yearRangeLabel())}</span>
         </div>
         <div class={"rozie-datepicker-drill-grid"} role="grid" aria-label={rozieAttr(labelFor('chooseYear'))} ref={(el) => { __setRozieKeynavRootRef2(el as HTMLElement | null); }} data-rozie-s-6800c7a2="">
-          <Key each={yearGrid().years as readonly any[]} by={(cell) => cell.iso}>{(cell, __rozieKeynavIndex) => <button type="button" role="gridcell" data-year={rozieAttr(cell().iso)} aria-disabled={!!cell().disabled} aria-selected={!!cell().selected} class={"rozie-datepicker-year" + " " + rozieClass({ 'is-selected': cell().selected, 'is-current': cell().current })} onClick={($event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => { selectYear(cell().iso); }} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onYearCellKeydown(cell().iso, $event); }} id={`${__rozieKeynavGroupId2}-item-${__rozieKeynavIndex()}`} data-rozie-keynav-item={__rozieKeynavIndex()} data-rozie-keynav-active={activeYear() === __rozieKeynavIndex() ? '' : undefined} tabIndex={activeYear() === __rozieKeynavIndex() ? 0 : -1} data-rozie-s-6800c7a2="">{rozieDisplay(cell().year)}</button>}</Key>
+          <Key each={yearGrid().years as readonly any[]} by={(cell) => cell.iso}>{(cell, __rozieKeynavIndex) => <button type="button" role="gridcell" data-year={rozieAttr(cell().iso)} aria-disabled={!!cell().disabled} aria-selected={!!cell().selected} class={"rozie-datepicker-year" + " " + rozieClass({ 'is-selected': cell().selected, 'is-current': cell().current })} onKeyDown={($event: KeyboardEvent & { currentTarget: HTMLButtonElement; target: Element }) => { onYearCellKeydown(cell().iso, $event); }} id={`${__rozieKeynavGroupId2}-item-${__rozieKeynavIndex()}`} data-rozie-keynav-item={__rozieKeynavIndex()} data-rozie-keynav-active={activeYear() === __rozieKeynavIndex() ? '' : undefined} tabIndex={activeYear() === __rozieKeynavIndex() ? 0 : -1} data-rozie-s-6800c7a2="">{rozieDisplay(cell().year)}</button>}</Key>
         </div>
       </div></Show>}
 
