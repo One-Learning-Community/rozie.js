@@ -439,15 +439,10 @@ export function useKeynav(
       if (idx !== null) machine.moveTo(idx);
       clickTracker.pointerDown(e);
     };
-    const onPointerUp = (e: PointerEvent): void => clickTracker.pointerUp(e);
     const onPointerCancel = (): void => clickTracker.pointerCancel();
-    // `@keynav-commit` fires here. A click can arrive with no pointerdown
-    // (assistive tech, `element.click()`, Space on a native button).
-    const onClick = (e: MouseEvent): void => {
-      attach.hasInteracted = true;
-      const idx = clickTracker.resolveClick(e);
-      if (idx === null) return;
-      // QD-8 — defer the commit past the re-render only when this click
+    // Shared commit path for a click and for the release-commit below.
+    const activate = (idx: number): void => {
+      // QD-8 — defer the commit past the re-render only when this activation
       // changes the active item (otherwise the handler already sees it).
       deferCommitRef.current = idx !== optsRef.current.getActive();
       try {
@@ -455,6 +450,19 @@ export function useKeynav(
       } finally {
         deferCommitRef.current = false;
       }
+    };
+    // Pressed item's node replaced by the re-render the pointerdown
+    // triggered: the browser sends no click, so the release commits.
+    const onPointerUp = (e: PointerEvent): void => {
+      const idx = clickTracker.pointerUp(e);
+      if (idx !== null) activate(idx);
+    };
+    // `@keynav-commit` fires here. A click can arrive with no pointerdown
+    // (assistive tech, `element.click()`, Space on a native button).
+    const onClick = (e: MouseEvent): void => {
+      attach.hasInteracted = true;
+      const idx = clickTracker.resolveClick(e);
+      if (idx !== null) activate(idx);
     };
     // DOM focus can land on an item WITHOUT a keydown or pointerdown ever
     // firing on the root — a programmatic `.focus()` call (assistive tech,

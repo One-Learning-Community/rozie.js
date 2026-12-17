@@ -1,11 +1,12 @@
 // Behavior tests for `createClickTracker` — 261216-qdt follow-up (F3/F4).
-// The tracker decides which item (if any) a root click commits. The case it
+// The tracker decides which item (if any) a gesture commits. The case it
 // exists for: pointerdown moves `active`, the re-render REPLACES the pressed
-// item's node, and the browser then fires the click on the common ancestor,
-// which resolves to no item. Press and release on the same logical item must
-// still commit; a drag-off must never commit.
+// item's node, and the browser (measured in Chromium) then fires NO click.
+// Press and release on the same logical item must still commit, from the
+// release; a drag-off must never commit; a click the browser DOES send for the
+// same gesture must not commit a second time.
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClickTracker } from '../clickTracker.js';
 
 function mount(html: string): HTMLElement {
@@ -48,7 +49,7 @@ describe('createClickTracker', () => {
     const { li } = list();
     const t = createClickTracker(resolveIndex);
     t.pointerDown({ target: li(2) });
-    t.pointerUp({ target: li(2) });
+    expect(t.pointerUp({ target: li(2) })).toBeNull();
     expect(t.resolveClick({ target: li(2) })).toBe(2);
   });
 
@@ -64,21 +65,56 @@ describe('createClickTracker', () => {
     expect(t.resolveClick({ target: ul })).toBeNull();
   });
 
-  it('REPLACED node: press item 0, node swapped, release on the new node, click on the list -> 0', () => {
+  it('REPLACED node: press item 0, node swapped, release on the new node -> pointerUp returns 0', () => {
     const { ul, li } = list();
     const t = createClickTracker(resolveIndex);
     t.pointerDown({ target: li(0) });
     const fresh = replace(ul, 0);
-    t.pointerUp({ target: fresh });
-    expect(t.resolveClick({ target: ul })).toBe(0);
+    expect(t.pointerUp({ target: fresh })).toBe(0);
   });
 
-  it('drag-off with a REPLACED node: released on a different item -> null', () => {
+  it('after a release commit the click the browser still sends is swallowed (exactly once), even when it resolves to the new item', () => {
+    const { ul, li } = list();
+    const t = createClickTracker(resolveIndex);
+    t.pointerDown({ target: li(0) });
+    const fresh = replace(ul, 0);
+    expect(t.pointerUp({ target: fresh })).toBe(0);
+    expect(t.resolveClick({ target: fresh })).toBeNull();
+    // The swallow is consumed by that one click.
+    expect(t.resolveClick({ target: li(2) })).toBe(2);
+  });
+
+  it('the swallow ends at the next task: a later element.click() is never eaten', () => {
+    vi.useFakeTimers();
+    try {
+      const { ul, li } = list();
+      const t = createClickTracker(resolveIndex);
+      t.pointerDown({ target: li(0) });
+      const fresh = replace(ul, 0);
+      expect(t.pointerUp({ target: fresh })).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(t.resolveClick({ target: li(2) })).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the swallow ends at the next pointerdown', () => {
+    const { ul, li } = list();
+    const t = createClickTracker(resolveIndex);
+    t.pointerDown({ target: li(0) });
+    const fresh = replace(ul, 0);
+    expect(t.pointerUp({ target: fresh })).toBe(0);
+    t.pointerDown({ target: li(2) });
+    expect(t.resolveClick({ target: li(2) })).toBe(2);
+  });
+
+  it('drag-off with a REPLACED node: released on a different item -> null, and the click commits nothing', () => {
     const { ul, li } = list();
     const t = createClickTracker(resolveIndex);
     t.pointerDown({ target: li(0) });
     replace(ul, 0);
-    t.pointerUp({ target: li(2) });
+    expect(t.pointerUp({ target: li(2) })).toBeNull();
     expect(t.resolveClick({ target: ul })).toBeNull();
   });
 
@@ -87,23 +123,23 @@ describe('createClickTracker', () => {
     const t = createClickTracker(resolveIndex);
     t.pointerDown({ target: li(0) });
     replace(ul, 0);
-    t.pointerUp({ target: ul });
+    expect(t.pointerUp({ target: ul })).toBeNull();
     expect(t.resolveClick({ target: ul })).toBeNull();
   });
 
-  it('drag-off with the pressed node still connected: null (the old behavior must not return)', () => {
+  it('drag-off with the pressed node still connected: null from both (the old behavior must not return)', () => {
     const { ul, li } = list();
     const t = createClickTracker(resolveIndex);
     t.pointerDown({ target: li(0) });
-    t.pointerUp({ target: li(2) });
+    expect(t.pointerUp({ target: li(2) })).toBeNull();
     expect(t.resolveClick({ target: ul })).toBeNull();
   });
 
-  it('press and release on the SAME connected item whose click lands on the list -> null (nothing was replaced)', () => {
+  it('press and release on the SAME connected item whose click lands on the list -> null (nothing was replaced, nothing to commit)', () => {
     const { ul, li } = list();
     const t = createClickTracker(resolveIndex);
     t.pointerDown({ target: li(0) });
-    t.pointerUp({ target: li(0) });
+    expect(t.pointerUp({ target: li(0) })).toBeNull();
     expect(t.resolveClick({ target: ul })).toBeNull();
   });
 
@@ -112,17 +148,17 @@ describe('createClickTracker', () => {
     const t = createClickTracker(resolveIndex);
     const btn = ul.querySelector('#btn');
     t.pointerDown({ target: btn });
-    t.pointerUp({ target: btn });
+    expect(t.pointerUp({ target: btn })).toBeNull();
     expect(t.resolveClick({ target: btn })).toBeNull();
   });
 
-  it('nested control pressed, then its row node replaced: the click on the list is null, not the row', () => {
+  it('nested control pressed, then its row node replaced: the release commits nothing', () => {
     const { ul } = list();
     const t = createClickTracker(resolveIndex);
     const btn = ul.querySelector('#btn');
     t.pointerDown({ target: btn });
     const fresh = replace(ul, 1);
-    t.pointerUp({ target: fresh.querySelector('#btn') });
+    expect(t.pointerUp({ target: fresh.querySelector('#btn') })).toBeNull();
     expect(t.resolveClick({ target: ul })).toBeNull();
   });
 
@@ -135,24 +171,13 @@ describe('createClickTracker', () => {
     expect(t.resolveClick({ target: host.querySelector('#c') })).toBeNull();
   });
 
-  it('state resets after each click: a second click on the list does not reuse the press', () => {
-    const { ul, li } = list();
-    const t = createClickTracker(resolveIndex);
-    t.pointerDown({ target: li(0) });
-    const fresh = replace(ul, 0);
-    t.pointerUp({ target: fresh });
-    expect(t.resolveClick({ target: ul })).toBe(0);
-    expect(t.resolveClick({ target: ul })).toBeNull();
-  });
-
   it('pointerCancel clears the recorded press', () => {
     const { ul, li } = list();
     const t = createClickTracker(resolveIndex);
     t.pointerDown({ target: li(0) });
     const fresh = replace(ul, 0);
-    t.pointerUp({ target: fresh });
     t.pointerCancel();
-    expect(t.resolveClick({ target: ul })).toBeNull();
+    expect(t.pointerUp({ target: fresh })).toBeNull();
   });
 
   it('a pointerdown that lands on no item clears an older press', () => {
@@ -161,7 +186,12 @@ describe('createClickTracker', () => {
     t.pointerDown({ target: li(0) });
     replace(ul, 0);
     t.pointerDown({ target: ul });
-    t.pointerUp({ target: replace(ul, 0) });
-    expect(t.resolveClick({ target: ul })).toBeNull();
+    expect(t.pointerUp({ target: replace(ul, 0) })).toBeNull();
+  });
+
+  it('a release with no recorded press is null', () => {
+    const { li } = list();
+    const t = createClickTracker(resolveIndex);
+    expect(t.pointerUp({ target: li(0) })).toBeNull();
   });
 });

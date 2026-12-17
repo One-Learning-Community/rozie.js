@@ -246,7 +246,10 @@ export class KeynavController implements ReactiveController {
 
   private readonly onPointerUp = (e: PointerEvent): void => {
     if (!this.matchesRootScope(e.target)) return;
-    this.clickTracker.pointerUp(e);
+    // Pressed item's node replaced by the re-render the pointerdown
+    // triggered: the browser sends no click, so the release commits.
+    const idx = this.clickTracker.pointerUp(e);
+    if (idx !== null) this.machine?.onClickActivate(idx);
   };
 
   private readonly onPointerCancel = (): void => {

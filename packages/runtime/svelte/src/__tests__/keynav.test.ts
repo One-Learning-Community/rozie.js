@@ -970,16 +970,20 @@ describe('keynav (Svelte) — nested controls, cancelled Enter, replaced node (2
     menu.unmount();
   });
 
-  it('pressed node replaced after pointerdown: release on the new node + click on the root commits once', () => {
+  it('pressed node replaced after pointerdown: the release commits once and a following click adds nothing', () => {
     const commit = vi.fn();
     const menu = mountMenu({ config: BASE_CONFIG, onCommit: commit });
     byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     menu.sync();
     byText(menu.root, 'Charlie').dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    // The browser sends no click when the pressed node was replaced: the
+    // release itself commits, once.
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    // A click that does arrive for the same gesture adds nothing.
     menu.root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     menu.sync();
     expect(commit).toHaveBeenCalledTimes(1);
-    expect(commit).toHaveBeenCalledWith(2);
     menu.unmount();
   });
 

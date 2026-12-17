@@ -22,7 +22,7 @@ A click or Enter on a control nested inside an item (a row's delete `<button>`, 
 
 Space typed in the middle of a `.typeahead` search (a label like "Save as") is now taken by the search and prevented, so it no longer clicks a native `<button>` item and commits. Space with no search in progress still clicks the focused button, which commits.
 
-If a re-render replaces the pressed item's node between pointerdown and click (for example an index-keyed list rebuilt from the active index), the click is still attributed to the item that was pressed and released on. A press that is released on a different item commits nothing.
+If a re-render replaces the pressed item's node between pointerdown and the release (for example a keyed list whose key depends on the active index), the browser sends no click at all, because the node the press began on is gone. `r-keynav` then commits on the release, as long as the pointer is released on the item now rendered at the same index, and ignores any click the browser still sends for that gesture, so the commit fires exactly once. A press released on a different item commits nothing.
 
 On touch, cancelling `touchstart` on items stops the browser from generating a click, so a tap only moves the active item. Use `-webkit-touch-callout: none; user-select: none` in CSS instead. The guide says so.
 

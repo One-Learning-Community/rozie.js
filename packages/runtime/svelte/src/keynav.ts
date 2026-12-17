@@ -375,7 +375,12 @@ export function keynav(
     if (idx !== null) machine.moveTo(idx);
     clickTracker.pointerDown(e);
   };
-  const onPointerUp = (e: PointerEvent): void => clickTracker.pointerUp(e);
+  // Pressed item's node replaced by the re-render the pointerdown triggered:
+  // the browser sends no click, so the release commits.
+  const onPointerUp = (e: PointerEvent): void => {
+    const idx = clickTracker.pointerUp(e);
+    if (idx !== null) machine.onClickActivate(idx);
+  };
   const onPointerCancel = (): void => clickTracker.pointerCancel();
   // `@keynav-commit` fires here. A click can arrive with no pointerdown
   // (assistive tech, `element.click()`, Space on a native button).

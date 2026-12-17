@@ -967,7 +967,7 @@ describe('useKeynav — nested controls, cancelled Enter, replaced node (261216-
     expect(commit).toHaveBeenCalledWith(0);
   });
 
-  it('pressed node replaced after pointerdown: release on the new node + click on the root commits once', async () => {
+  it('pressed node replaced after pointerdown: the release commits once and a following click adds nothing', async () => {
     const commit = vi.fn();
     render(<Menu config={BASE_CONFIG} onCommit={commit} />);
     const root = screen.getByTestId('root');
@@ -975,13 +975,20 @@ describe('useKeynav — nested controls, cancelled Enter, replaced node (261216-
       screen.getByText('Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     });
     const fresh = replaceNode(screen.getByText('Charlie'));
+    // The browser sends no click when the pressed node was replaced: the
+    // release itself commits, once.
     act(() => {
       fresh.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-      root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     await new Promise((r) => setTimeout(r, 30));
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(2);
+    // A click that does arrive for the same gesture adds nothing.
+    act(() => {
+      root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(commit).toHaveBeenCalledTimes(1);
   });
 
   it('pressed node replaced, released on a DIFFERENT item: nothing commits (drag-off)', async () => {

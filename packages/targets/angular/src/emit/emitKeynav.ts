@@ -777,7 +777,13 @@ export function buildKeynavClassEmission(
         // waits for the click (a press dragged off the item commits nothing).
         `    this.${controllerVar}?.moveTo(__rozieKeynavIdx);`,
         `  };`,
-        `  const __rozieKeynavHandlePointerUp = ($event: PointerEvent) => { __rozieKeynavTracker.pointerUp($event); };`,
+        // The pressed item's node was replaced by the re-render the
+        // pointerdown triggered: the browser sends no click, so the release
+        // commits.
+        `  const __rozieKeynavHandlePointerUp = ($event: PointerEvent) => {`,
+        `    const __rozieKeynavUpIdx = __rozieKeynavTracker.pointerUp($event);`,
+        `    if (__rozieKeynavUpIdx !== null) this.${controllerVar}?.onClickActivate(__rozieKeynavUpIdx);`,
+        `  };`,
         `  const __rozieKeynavHandlePointerCancel = () => { __rozieKeynavTracker.pointerCancel(); };`,
         // 261216-qdt — `@keynav-commit` fires on click. A click can arrive
         // with no pointerdown (assistive tech, `element.click()`, Space on a

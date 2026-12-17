@@ -1,14 +1,25 @@
 // Click resolution — 261216-qdt follow-up (F3/F4).
 //
-// A root `click` listener commits the item the click belongs to. Resolving
-// that from `e.target` alone breaks when pointerdown moves `active` and the
-// resulting re-render REPLACES the pressed item's node (index-keyed lists over
-// a recomputed array): the browser then fires the click on the nearest common
-// ancestor, which resolves to no item, and nothing commits. This tracker
-// remembers the press and the release so a click that lost its node can still
-// be attributed to the item the pointer pressed AND released on, while a press
-// dragged off the item (a different item, or outside every item) commits
-// nothing.
+// A root `click` listener commits the item the click belongs to. Two things
+// make `e.target` alone the wrong answer:
+//
+//  1. A control NESTED inside an item (a row's delete button, a link, an
+//     input) owns its click: the item must not commit for it (F3).
+//  2. pointerdown moves `active`, and the resulting re-render can REPLACE the
+//     pressed item's node (a keyed list whose key or source objects depend on
+//     the active index). Measured in Chromium: the browser then fires NO click
+//     at all, because the node the press began on is gone. The press and the
+//     release both happened on the same logical item, so the commit has to
+//     happen on the release (`pointerUp` returns the index to commit). A press
+//     that is released on a DIFFERENT item, or outside every item, still
+//     commits nothing (F4).
+//
+// A browser that does fire a click for the replaced-node gesture (or a late
+// click on the item that replaced it) must not commit a second time: after a
+// release commit the next click is swallowed. The swallow window ends at the
+// next task (the click is dispatched in the same task as the release), at the
+// next pointerdown, and on pointercancel, so a later `element.click()` or a
+// screen-reader click is never eaten.
 //
 // DOM-aware like `nativeActivation.ts` (it reads `isConnected` and the item
 // marker); the controller still supplies the marker parsing and bounds check
@@ -21,13 +32,17 @@ const ITEM_SELECTOR = '[data-rozie-keynav-item]';
 export interface KeynavClickTracker {
   /** Record the pressed item (call from `pointerdown`, after any active move). */
   pointerDown(e: { target: EventTarget | null }): void;
-  /** Record the item under the release (call from `pointerup`). */
-  pointerUp(e: { target: EventTarget | null }): void;
+  /**
+   * Call from `pointerup`. Returns the index to commit NOW when the pressed
+   * item's node was replaced and the pointer was released on the item now
+   * rendered at the same index (the browser will send no click), else `null`.
+   */
+  pointerUp(e: { target: EventTarget | null }): number | null;
   /** Forget the press (call from `pointercancel`). */
   pointerCancel(): void;
   /**
    * The item index this click should commit, or `null` for none. Consumes the
-   * recorded press/release, so one click is attributed at most once.
+   * recorded press, so one click is attributed at most once.
    */
   resolveClick(e: { target: EventTarget | null }): number | null;
 }
@@ -42,40 +57,54 @@ export function createClickTracker(
   resolveIndex: (target: EventTarget | null) => number | null,
 ): KeynavClickTracker {
   let press: Press | null = null;
-  let upIdx: number | null = null;
+  let swallowClick = false;
+  let swallowTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const reset = (): void => {
-    press = null;
-    upIdx = null;
+  const endSwallow = (): void => {
+    swallowClick = false;
+    if (swallowTimer !== null) {
+      clearTimeout(swallowTimer);
+      swallowTimer = null;
+    }
   };
 
   return {
     pointerDown(e) {
-      upIdx = null;
+      endSwallow();
       const idx = resolveIndex(e.target);
       const el = e.target instanceof Element ? e.target.closest(ITEM_SELECTOR) : null;
       press = idx !== null && el !== null ? { idx, el, nested: isNestedControlTarget(e.target) } : null;
     },
     pointerUp(e) {
-      upIdx = resolveIndex(e.target);
-    },
-    pointerCancel: reset,
-    resolveClick(e) {
       const pd = press;
-      const up = upIdx;
-      reset();
+      press = null;
+      if (pd === null || pd.nested || pd.el.isConnected) return null;
+      const up = resolveIndex(e.target);
+      if (up === null || up !== pd.idx) return null;
+      // Replaced node, released on the same logical item: commit here and
+      // swallow any click the browser still sends for this gesture.
+      endSwallow();
+      swallowClick = true;
+      swallowTimer = setTimeout(endSwallow, 0);
+      return pd.idx;
+    },
+    pointerCancel() {
+      press = null;
+      endSwallow();
+    },
+    resolveClick(e) {
+      press = null;
+      if (swallowClick) {
+        endSwallow();
+        return null;
+      }
       // A control nested inside an item owns its click: never commit the row.
       if (isNestedControlTarget(e.target)) return null;
       // The click resolved to an item node: that is the item. (A label-text
       // click commits here; the click the browser forwards to the label's
       // checkbox is a nested-control click and returns null above, so one
       // gesture is exactly one commit.)
-      const direct = resolveIndex(e.target);
-      if (direct !== null) return direct;
-      // The pressed node is gone (re-render replaced it) and the pointer was
-      // released on the item now rendered at the same index: same logical item.
-      if (pd !== null && !pd.nested && !pd.el.isConnected && up === pd.idx) return pd.idx;
-      return null;
+      return resolveIndex(e.target);
     },
   };
 }

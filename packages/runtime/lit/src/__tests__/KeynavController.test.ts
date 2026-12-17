@@ -1419,7 +1419,7 @@ describe('KeynavController — nested controls, cancelled Enter, replaced node (
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(0);
   });
 
-  it('pressed node replaced after pointerdown: release on the new node + click on the list commits once', async () => {
+  it('pressed node replaced after pointerdown: the release commits once and a following click adds nothing', async () => {
     const onCommit = vi.fn();
     const el = await mount(defineMenuEl({ onCommit, initialActive: 0 }));
     const ul = el.shadowRoot.querySelector('ul')!;
@@ -1428,6 +1428,10 @@ describe('KeynavController — nested controls, cancelled Enter, replaced node (
     const fresh = old.cloneNode(true) as HTMLElement;
     old.replaceWith(fresh);
     fresh.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
+    // The browser sends no click when the pressed node was replaced: the
+    // release itself commits, once.
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(2);
+    // A click that does arrive for the same gesture adds nothing.
     ul.dispatchEvent(click());
     await el.updateComplete;
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(2);

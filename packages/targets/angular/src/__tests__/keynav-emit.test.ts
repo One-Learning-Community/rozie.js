@@ -871,7 +871,8 @@ describe('Angular r-keynav emitter — strict-containment focus guard (Plan 2608
         code.indexOf('const __rozieKeynavHandleClick ='),
       );
       expect(pointer).toContain('__rozieKeynavTracker.pointerDown($event);');
-      expect(code).toContain('__rozieKeynavTracker.pointerUp($event);');
+      expect(code).toContain('const __rozieKeynavUpIdx = __rozieKeynavTracker.pointerUp($event);');
+      expect(code).toContain('?.onClickActivate(__rozieKeynavUpIdx);');
       expect(code).toContain('__rozieKeynavTracker.pointerCancel();');
       expect(code).toMatch(/\.listen\(__rozieKeynavRootEl, 'pointerup', __rozieKeynavHandlePointerUp\)/);
       expect(code).toMatch(/\.listen\(__rozieKeynavRootEl, 'pointercancel', __rozieKeynavHandlePointerCancel\)/);

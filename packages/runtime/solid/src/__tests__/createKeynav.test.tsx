@@ -1117,15 +1117,19 @@ describe('createKeynav (Solid) — nested controls, cancelled Enter, replaced no
     dispose();
   });
 
-  it('pressed node replaced after pointerdown: release on the new node + click on the root commits once', () => {
+  it('pressed node replaced after pointerdown: the release commits once and a following click adds nothing', () => {
     const commit = vi.fn();
     const { root, items, dispose } = buildMenu({ config: BASE_CONFIG, onCommit: commit });
     byLabel(items, 'Charlie').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     const fresh = replaceNode(byLabel(items, 'Charlie'));
     fresh.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-    root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    // The browser sends no click when the pressed node was replaced: the
+    // release itself commits, once.
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(2);
+    // A click that does arrive for the same gesture adds nothing.
+    root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(commit).toHaveBeenCalledTimes(1);
     dispose();
   });
 

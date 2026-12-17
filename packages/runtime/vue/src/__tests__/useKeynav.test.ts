@@ -868,7 +868,7 @@ describe('useKeynav (Vue) — nested controls, cancelled Enter, replaced node (2
     wrapper.unmount();
   });
 
-  it('pressed node replaced after pointerdown: release on the new node + click on the root commits once', async () => {
+  it('pressed node replaced after pointerdown: the release commits once and a following click adds nothing', async () => {
     const commit = vi.fn();
     const wrapper = mountMenu({ config: BASE_CONFIG, onCommit: commit });
     const root = wrapper.get('[data-testid="root"]').element as HTMLElement;
@@ -877,10 +877,14 @@ describe('useKeynav (Vue) — nested controls, cancelled Enter, replaced node (2
     await nextTick();
     const fresh = replaceNode(byText(wrapper, 'Charlie'));
     fresh.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    // The browser sends no click when the pressed node was replaced: the
+    // release itself commits, once.
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(2);
+    // A click that does arrive for the same gesture adds nothing.
     root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await nextTick();
     expect(commit).toHaveBeenCalledTimes(1);
-    expect(commit).toHaveBeenCalledWith(2);
     wrapper.unmount();
   });
 
