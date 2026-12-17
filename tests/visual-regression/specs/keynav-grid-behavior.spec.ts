@@ -165,6 +165,81 @@ for (const target of TARGETS) {
   });
 
   // ---------------------------------------------------------------------
+  // 261216-qdt — commit on CLICK: a click on an enabled cell commits once, a
+  // click on a disabled cell sets active and never commits, Enter on a
+  // focused native-button cell is the browser's click (one commit, not two),
+  // and a programmatic click with no pointer events still commits.
+  // ---------------------------------------------------------------------
+  runner(`keynav-grid-behavior [${target}]: click and Enter commit enabled cells once, never disabled cells`, async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto(`/?example=KeynavGrid&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+
+    const items = mount.locator('[data-rozie-keynav-item]');
+    await expect(items).toHaveCount(35, { timeout: 10_000 });
+    const activeItem = () => mount.locator('[data-rozie-keynav-active]');
+    const readout = mount.getByTestId('readout-committed');
+    // A short settle before every read so a deferred (React) or stray second
+    // commit has landed.
+    const count = async (): Promise<number> => {
+      await page.waitForTimeout(120);
+      return Number((await readout.getAttribute('data-commit-count')) ?? '0');
+    };
+
+    // Weekend-column pattern: item 6 (col 6) is disabled, 8 and 9 are enabled.
+    await expect(items.nth(6)).toHaveAttribute('aria-disabled', 'true');
+    await expect(items.nth(8)).toHaveAttribute('aria-disabled', 'false');
+    await expect(items.nth(9)).toHaveAttribute('aria-disabled', 'false');
+    expect(await count()).toBe(0);
+
+    // A real click on the disabled item 6: active moves, nothing commits.
+    // `force`: Playwright's actionability check treats aria-disabled="true" as
+    // not-enabled and would wait forever; the real mouse events still fire.
+    await items.nth(6).click({ force: true });
+    await expect.soft(activeItem(), 'click on a disabled cell sets active').toHaveAttribute('data-rozie-keynav-item', '6');
+    expect.soft(await count(), 'click on a disabled cell commits nothing').toBe(0);
+    await expect.soft(readout, 'disabled click leaves the readout empty').toHaveText('');
+
+    // A real click on the enabled item 8: one commit, reading the new active.
+    const label8 = ((await items.nth(8).textContent()) ?? '').trim();
+    await items.nth(8).click();
+    await expect.soft(activeItem(), 'click on an enabled cell sets active').toHaveAttribute('data-rozie-keynav-item', '8');
+    expect.soft(await count(), 'click on an enabled cell commits once').toBe(1);
+    await expect.soft(readout, 'readout is the clicked cell').toHaveText(label8);
+
+    // Enter on the focused native-button cell: the browser's click is the
+    // single commit (2, not 3).
+    await expect(items.nth(8)).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect.soft(await count(), 'Enter commits exactly once').toBe(2);
+
+    // Enter on a focused DISABLED native-button cell commits nothing.
+    await items.nth(6).focus();
+    await expect.soft(activeItem(), 'focus moves active to the disabled cell').toHaveAttribute('data-rozie-keynav-item', '6');
+    await page.keyboard.press('Enter');
+    expect.soft(await count(), 'Enter on a disabled cell commits nothing').toBe(2);
+
+    // A programmatic click (no pointer events) on a non-active enabled cell.
+    const label9 = ((await items.nth(9).textContent()) ?? '').trim();
+    await items.nth(9).evaluate((el) => (el as HTMLElement).click());
+    await expect.soft(activeItem(), 'element.click() sets active').toHaveAttribute('data-rozie-keynav-item', '9');
+    expect.soft(await count(), 'element.click() commits once').toBe(3);
+    await expect.soft(readout, 'handler saw the new active cell').toHaveText(label9);
+
+    expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
+    expect(consoleErrors, `console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+  });
+
+  // ---------------------------------------------------------------------
   // Ragged last row (SPEC §4.3): End on the last (partial) row resolves to
   // the last EXISTING cell; an arrow past a ragged row's missing trailing
   // cell pages instead of moving.

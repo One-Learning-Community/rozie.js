@@ -246,4 +246,54 @@ for (const target of TARGETS) {
     expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
     expect(consoleErrors, `console errors: ${consoleErrors.join('; ')}`).toEqual([]);
   });
+
+  // 261216-qdt — Space and Enter on a native day <button> each COMMIT EXACTLY
+  // ONCE. The primitive commits on the click the browser synthesizes (the
+  // author-owned Space branch is gone); a double fire would complete a
+  // zero-width range on the very first commit.
+  runner(`date-picker-range-behavior [${target}]: Space and Enter on a day button each commit exactly once`, async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto(`/?example=DatePickerRangeBehavior&target=${target}`);
+    const mount = page.getByTestId('rozie-mount');
+    await expect(mount).toBeVisible();
+    const cell = (n: number) => mount.locator(`[data-day="${day(n)}"]`);
+    const rangeStartCells = mount.locator('.is-range-start');
+    const rangeEndCells = mount.locator('.is-range-end');
+    await expect(cell(12)).toBeVisible({ timeout: 10_000 });
+
+    // The demo seeds a COMPLETE range, so the first commit re-anchors. Space
+    // on the focused day → anchor only (a double fire would complete a
+    // zero-width Jun12..Jun12 range, leaving an .is-range-end cell).
+    await cell(12).focus();
+    await expect(cell(12)).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(cell(12)).toHaveClass(/is-range-start/, { timeout: 10_000 });
+    await page.waitForTimeout(120);
+    await expect(rangeEndCells, 'Space commits once: no zero-width range').toHaveCount(0);
+
+    // Escape cancels the in-progress anchor.
+    await page.keyboard.press('Escape');
+    await expect(rangeStartCells).toHaveCount(0, { timeout: 10_000 });
+
+    // Enter on another focused day → anchor only, again exactly one commit.
+    await cell(14).focus();
+    await expect(cell(14)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(cell(14)).toHaveClass(/is-range-start/, { timeout: 10_000 });
+    await page.waitForTimeout(120);
+    await expect(rangeEndCells, 'Enter commits once: no zero-width range').toHaveCount(0);
+
+    expect(pageErrors, `uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
+    expect(consoleErrors, `console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+  });
 }

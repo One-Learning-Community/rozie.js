@@ -49,6 +49,7 @@
   active: 0,
   cols: 7,
   committed: '',
+  commits: 0,
   pageReason: '',
   cells: [],
 }
@@ -98,6 +99,7 @@ function clampPage(i) {
 
 function commit(cell) {
   $data.committed = cell ? cell.label : ''
+  $data.commits += 1
 }
 
 // The paging/focus-after-render seam (SPEC §4.1) — the demo's own dataset-
@@ -155,7 +157,8 @@ function toggleCols() {
   <h3>Grid — r-keynav:tabindex.grid()</h3>
 
   <div class="controls">
-    <span class="readout" data-testid="readout-committed">{{ $data.committed }}</span>
+    <span class="readout" data-testid="readout-committed"
+          :data-commit-count="$data.commits">{{ $data.committed }}</span>
     <span class="readout" data-testid="readout-page">{{ $data.pageIndex }}</span>
     <span class="readout" data-testid="readout-reason">{{ $data.pageReason }}</span>
     <span class="readout" data-testid="readout-cols">{{ $data.cols }}</span>
