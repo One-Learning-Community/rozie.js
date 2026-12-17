@@ -185,7 +185,7 @@ The combobox example is the proof that association is **shared reactive state** 
 | Arrow (per orientation) | move active ±1 (wrap if `.loop`, skip disabled if `.skipdisabled`) |
 | Home / End | move to first / last enabled |
 | Enter | fires `@keynav-commit` with the active index and prevents the browser default, only when a `@keynav-commit` handler is bound; otherwise Enter is left to the browser. On a focused native `<button>` or `<a href>` item Enter is always left to the browser, and the click it generates is the single commit |
-| Space | not handled by `r-keynav`; on a native `<button>` item the browser turns Space into a click, which commits |
+| Space | taken into the typeahead buffer (and prevented, so it never clicks a native `<button>`) while a `.typeahead` search is in progress, i.e. you typed a character in the last ~500ms; otherwise left to the browser, which turns Space on a native `<button>` item into a click that commits |
 | printable characters | typeahead to a matching `label` (if `.typeahead`) — case-insensitive prefix match, ~500ms buffer reset |
 | click on an item | a pointer press released on the same item, a keyboard-generated click, or an assistive-technology click: sets active to it and fires `@keynav-commit` when one is bound. Pressing down only sets active |
 

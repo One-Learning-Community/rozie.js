@@ -199,7 +199,28 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
     return -1;
   }
 
-  function handleTypeahead(char: string): void {
+  /**
+   * Space is a typeahead character ONLY while a search is in progress: the
+   * buffer is non-empty and the last keystroke is inside the reset window.
+   * Typed mid-label ("save as") it is taken (the caller prevents it, which on
+   * a native `<button>` item cancels the click the browser would fire and
+   * commit). With an empty or expired buffer there is no search to extend, so
+   * Space is left to the browser and a native item's click commits as usual.
+   */
+  function typeaheadWantsKey(e: KeynavKeyboardEvent): boolean {
+    if (!isPrintable(e)) return false;
+    if (e.key !== ' ') return true;
+    return typeaheadBuffer !== '' && Date.now() - typeaheadTimestamp <= TYPEAHEAD_RESET_MS;
+  }
+
+  function handleTypeahead(e: KeynavKeyboardEvent): void {
+    // Only Space is prevented: it would otherwise scroll or click. Letters
+    // keep today's behavior (no preventDefault).
+    if (e.key === ' ') e.preventDefault();
+    handleTypeaheadChar(e.key);
+  }
+
+  function handleTypeaheadChar(char: string): void {
     const total = count();
     if (total === 0) return;
     const now = Date.now();
@@ -339,8 +360,8 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
       }
     }
 
-    if (config.typeahead && isPrintable(e)) {
-      handleTypeahead(e.key);
+    if (config.typeahead && typeaheadWantsKey(e)) {
+      handleTypeahead(e);
     }
   }
 
@@ -384,8 +405,8 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
       move(direction);
       return;
     }
-    if (config.typeahead && isPrintable(e)) {
-      handleTypeahead(e.key);
+    if (config.typeahead && typeaheadWantsKey(e)) {
+      handleTypeahead(e);
     }
   }
 
