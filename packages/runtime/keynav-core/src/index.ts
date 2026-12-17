@@ -14,6 +14,7 @@ export type {
   KeynavConfig,
   KeynavItemMeta,
   KeynavKeyboardEvent,
+  KeynavKeydownContext,
   KeynavHost,
   KeynavPageDetail,
 } from './types.js';
@@ -34,3 +35,5 @@ export {
   documentHasRealFocus,
   focusIsWithinScope,
 } from './focusGuard.js';
+
+export { isNativeEnterActivation, isLabelForwardingClick } from './nativeActivation.js';

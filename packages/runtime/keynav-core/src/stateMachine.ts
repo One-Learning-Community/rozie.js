@@ -25,6 +25,7 @@ import type {
   KeynavHost,
   KeynavItemMeta,
   KeynavKeyboardEvent,
+  KeynavKeydownContext,
   KeynavOrientation,
   KeynavPageDetail,
 } from './types.js';
@@ -32,7 +33,20 @@ import type {
 const TYPEAHEAD_RESET_MS = 500;
 
 export interface KeynavStateMachine {
-  onKeydown(e: KeynavKeyboardEvent): void;
+  onKeydown(e: KeynavKeyboardEvent, ctx?: KeynavKeydownContext): void;
+  /**
+   * An item was clicked (a real mouse/touch release, a keyboard-generated
+   * click, or an assistive-technology click). Sets active, then commits.
+   */
+  onClickActivate(i: number): void;
+  /**
+   * @deprecated Sets active AND commits in one call, so a controller that
+   * calls it on `pointerdown` commits on press. Kept byte-for-byte unchanged
+   * ONLY because controllers inlined into already-published Angular leaves
+   * (date-picker-angular) still call it and depend on this package with a
+   * caret range. New controllers must use `moveTo` on pointerdown and
+   * `onClickActivate` on click.
+   */
   onPointerActivate(i: number): void;
   moveTo(i: number): void;
   dispose(): void;
@@ -221,10 +235,17 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
    * paths in `onKeydown` stay literally unchanged and reachable when
    * `config.grid` is absent.
    */
-  function onKeydownGrid(e: KeynavKeyboardEvent): void {
+  function onKeydownGrid(e: KeynavKeyboardEvent, ctx?: KeynavKeydownContext): void {
     if (e.key === 'Enter') {
       // No `@keynav-commit` bound: Enter is not ours, leave it to the browser.
       if (host.commit === undefined) return;
+      // EXACTLY-ONCE INVARIANT (261216-qdt, QD-3): Enter commits only
+      // TOGETHER with `preventDefault()`, which cancels the browser's native
+      // click synthesis. When Enter targets a native button/link the browser
+      // will click, so we neither prevent nor commit and let that click be
+      // the one commit. Enter and click can therefore never both commit for
+      // one keypress.
+      if (ctx?.nativeActivation === true) return;
       e.preventDefault();
       const active = host.getActive();
       // Grid mode is inert-by-default (SPEC §5): a disabled active cell
@@ -323,15 +344,20 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
     }
   }
 
-  function onKeydown(e: KeynavKeyboardEvent): void {
+  function onKeydown(e: KeynavKeyboardEvent, ctx?: KeynavKeydownContext): void {
     if (config.grid) {
-      onKeydownGrid(e);
+      onKeydownGrid(e, ctx);
       return;
     }
     if (e.key === 'Enter') {
       // No `@keynav-commit` bound: Enter is not ours, leave it to the browser
       // (a native <button> inside the group activates).
       if (host.commit === undefined) return;
+      // EXACTLY-ONCE INVARIANT (261216-qdt, QD-3): commit only together with
+      // `preventDefault()` (which cancels native click synthesis); when the
+      // target is a native button/link the browser will click, do neither and
+      // let that click be the single commit.
+      if (ctx?.nativeActivation === true) return;
       e.preventDefault();
       host.commit(host.getActive());
       return;
@@ -363,6 +389,21 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
     }
   }
 
+  function onClickActivate(i: number): void {
+    const total = count();
+    if (total === 0) return;
+    const idx = clamp(i, total);
+    // Same reentrancy guard as `moveTo`: skip the write when active already
+    // holds this index (a real mouse click moved it on pointerdown).
+    if (idx !== host.getActive()) host.setActive(idx);
+    // Grid mode is inert-by-default (SPEC §5): a click on a disabled cell
+    // sets active but never commits. The 1D path commits whenever a handler
+    // is bound.
+    if (config.grid && isDisabled(idx)) return;
+    host.commit?.(idx);
+  }
+
+  /** @deprecated see `KeynavStateMachine.onPointerActivate` — unchanged. */
   function onPointerActivate(i: number): void {
     const total = count();
     if (total === 0) return;
@@ -402,5 +443,5 @@ export function createKeynavStateMachine(host: KeynavHost, config: KeynavConfig)
     typeaheadTimestamp = 0;
   }
 
-  return { onKeydown, onPointerActivate, moveTo, dispose };
+  return { onKeydown, onClickActivate, onPointerActivate, moveTo, dispose };
 }

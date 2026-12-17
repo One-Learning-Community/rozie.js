@@ -10,8 +10,12 @@
  * behavior -> per-target runtime controller"):
  *
  *   1. **Root-identity-tracked setup** — instantiates the state machine and
- *      attaches a single root `keydown`/`pointerdown` delegation (no
- *      per-item listeners, SPEC §8). Uses the SAME latest-ref pattern as
+ *      attaches a single root `keydown`/`pointerdown`/`click`/`focusin`
+ *      delegation (no per-item listeners, SPEC §8). `pointerdown` and
+ *      `focusin` only MOVE the active item; `@keynav-commit` fires on the
+ *      item's `click` (261216-qdt), so a screen-reader click, Space on a
+ *      native `<button>`, and a real mouse release each commit once and a
+ *      press dragged off the item commits nothing. Uses the SAME latest-ref pattern as
  *      `useOutsideClick` (stash every callback/config in a ref, updated
  *      every render) so this effect never TEARS DOWN AND REBUILDS merely
  *      because `opts`'s callbacks/config change identity across renders.
@@ -109,10 +113,12 @@
  *
  * @public — runtime API consumed by emitted .tsx files with an `r-keynav` root.
  */
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import {
   createKeynavStateMachine,
   focusIsWithinScope,
+  isLabelForwardingClick,
+  isNativeEnterActivation,
   normalizeClassTokens,
   type ClassValue,
   type KeynavConfig,
@@ -132,11 +138,13 @@ export interface UseKeynavOpts {
   /** Writes the active index — the SAME binding's setter (two-way, mirrors `r-model`). */
   setActive: (i: number) => void;
   /**
-   * `@keynav-commit` — Enter / click-on-active (SPEC §6: active only, never
-   * selection). OPTIONAL: absent means the author bound no commit handler, so
-   * Enter is left to the browser (not `preventDefault`-ed — a native `<button>`
-   * inside the group activates) and a click only sets active. Presence is
-   * snapshotted at (re)attachment, like `onPage`.
+   * `@keynav-commit` — Enter or a click on an item (SPEC §6: active only,
+   * never selection). A click that also CHANGES the active item defers this
+   * call until after the re-render (261216-qdt, QD-8) so the handler reads the
+   * new active value. OPTIONAL: absent means the author bound no commit
+   * handler, so Enter is left to the browser (not `preventDefault`-ed — a
+   * native `<button>` inside the group activates) and a click only sets
+   * active. Presence is snapshotted at (re)attachment, like `onPage`.
    */
   onCommit?: (i: number) => void;
   /**
@@ -200,6 +208,11 @@ function resolveFocusScope(
   return list;
 }
 
+// `useLayoutEffect` warns when rendered on the server (React 18); fall back to
+// `useEffect` there. The deferred click commit below only ever matters in a
+// browser, where a layout effect gives "after the re-render, before paint".
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export function useKeynav(
   rootRef: RefObject<HTMLElement | null>,
   opts: UseKeynavOpts,
@@ -229,6 +242,7 @@ export function useKeynav(
     machine: KeynavStateMachine | null;
     onKeyDown: ((e: KeyboardEvent) => void) | null;
     onPointerDown: ((e: PointerEvent) => void) | null;
+    onClick: ((e: MouseEvent) => void) | null;
     onFocusIn: ((e: FocusEvent) => void) | null;
     /**
      * Plan 260806-lz7 — true once a REAL DOM interaction (keydown,
@@ -253,9 +267,41 @@ export function useKeynav(
     machine: null,
     onKeyDown: null,
     onPointerDown: null,
+    onClick: null,
     onFocusIn: null,
     hasInteracted: false,
   });
+
+  // QD-8 (261216-qdt) — a click that CHANGES the active item sets active and
+  // records the commit here instead of firing it synchronously: the author's
+  // `@keynav-commit` handler (a closure over the render that created it)
+  // would otherwise read the PRE-click `$data.active`. The layout effect
+  // below fires it after the re-render, through the latest `opts`. A click on
+  // the already-active item commits synchronously as before.
+  // `deferCommitRef` is true only for the duration of one `onClickActivate`
+  // call; `pendingCommitRef` holds the deferred index; `pendingTimerRef` is
+  // the fallback for an author whose `setActive` never changes the rendered
+  // active value (the layout effect then never fires).
+  const deferCommitRef = useRef(false);
+  const pendingCommitRef = useRef<number | null>(null);
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dropPendingCommit = (): void => {
+    pendingCommitRef.current = null;
+    if (pendingTimerRef.current !== null) {
+      clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = null;
+    }
+  };
+  const flushPendingCommit = (): void => {
+    const i = pendingCommitRef.current;
+    dropPendingCommit();
+    if (i !== null) optsRef.current.onCommit?.(i);
+  };
+  // Runs after the re-render that carries the click's new active value.
+  useIsoLayoutEffect(() => {
+    if (pendingCommitRef.current !== null) flushPendingCommit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs only
+  }, [active]);
 
   // ---- Effect 1 (root-identity-tracked): state machine + root keydown/pointer delegation ----
   useEffect(() => {
@@ -265,16 +311,20 @@ export function useKeynav(
 
     // Tear down whatever was attached to the PREVIOUS root (a different
     // element, or none) before (re)attaching to the current one.
-    if (attach.root && attach.onKeyDown && attach.onPointerDown && attach.onFocusIn) {
+    if (attach.root && attach.onKeyDown && attach.onPointerDown && attach.onClick && attach.onFocusIn) {
       attach.root.removeEventListener('keydown', attach.onKeyDown);
       attach.root.removeEventListener('pointerdown', attach.onPointerDown);
+      attach.root.removeEventListener('click', attach.onClick);
       attach.root.removeEventListener('focusin', attach.onFocusIn);
     }
     attach.machine?.dispose();
+    // QD-8 — a pending deferred commit belongs to the previous root.
+    dropPendingCommit();
     attach.root = null;
     attach.machine = null;
     attach.onKeyDown = null;
     attach.onPointerDown = null;
+    attach.onClick = null;
     attach.onFocusIn = null;
     // Plan 260806-lz7 — a fresh attachment starts with no interaction history.
     attach.hasInteracted = false;
@@ -295,7 +345,16 @@ export function useKeynav(
     // convention as `onPage` below). Absent => `host.commit` stays unset and
     // the machine leaves Enter to the browser.
     if (optsRef.current.onCommit !== undefined) {
-      host.commit = (i) => optsRef.current.onCommit?.(i);
+      host.commit = (i) => {
+        if (deferCommitRef.current) {
+          // QD-8 — see `pendingCommitRef`: fire after the re-render.
+          pendingCommitRef.current = i;
+          if (pendingTimerRef.current !== null) clearTimeout(pendingTimerRef.current);
+          pendingTimerRef.current = setTimeout(flushPendingCommit, 0);
+          return;
+        }
+        optsRef.current.onCommit?.(i);
+      };
     }
     // Snapshot at (re)attachment — no v1 fixture swaps a windower's identity
     // mid-lifecycle (SPEC §10 wiring lands with a future virtualized-list
@@ -331,7 +390,7 @@ export function useKeynav(
     // T-71-04-01 (threat register) — `data-rozie-keynav-item` is an
     // UNTRUSTED DOM marker. Parse with `Number()` and bounds-check against
     // the current item count BEFORE it ever reaches the reducer; the reducer
-    // also clamps as a second line of defense (71-03's `onPointerActivate`),
+    // also clamps as a second line of defense (71-03's `onClickActivate` clamp),
     // but a malformed/out-of-range index is REJECTED here first, never
     // silently coerced.
     const resolveItemIndex = (target: EventTarget | null): number | null => {
@@ -355,12 +414,34 @@ export function useKeynav(
     // already set when it runs.
     const onKeyDown = (e: KeyboardEvent): void => {
       attach.hasInteracted = true;
-      machine.onKeydown(e);
+      // 261216-qdt — Enter on a native <button>/<a href> item is left to the
+      // browser: its own click is the single commit.
+      machine.onKeydown(e, { nativeActivation: isNativeEnterActivation(e) });
     };
+    // Pressing down only MOVES the active item; the commit waits for the
+    // click (a press dragged off the item must commit nothing).
     const onPointerDown = (e: PointerEvent): void => {
       attach.hasInteracted = true;
       const idx = resolveItemIndex(e.target);
-      if (idx !== null) machine.onPointerActivate(idx);
+      if (idx !== null) machine.moveTo(idx);
+    };
+    // `@keynav-commit` fires here. A click can arrive with no pointerdown
+    // (assistive tech, `element.click()`, Space on a native button).
+    const onClick = (e: MouseEvent): void => {
+      attach.hasInteracted = true;
+      // A click on label text is followed by a forwarded click on its
+      // control inside the same item; that second click is the commit.
+      if (isLabelForwardingClick(e.target)) return;
+      const idx = resolveItemIndex(e.target);
+      if (idx === null) return;
+      // QD-8 — defer the commit past the re-render only when this click
+      // changes the active item (otherwise the handler already sees it).
+      deferCommitRef.current = idx !== optsRef.current.getActive();
+      try {
+        machine.onClickActivate(idx);
+      } finally {
+        deferCommitRef.current = false;
+      }
     };
     // DOM focus can land on an item WITHOUT a keydown or pointerdown ever
     // firing on the root — a programmatic `.focus()` call (assistive tech,
@@ -383,12 +464,14 @@ export function useKeynav(
 
     root.addEventListener('keydown', onKeyDown);
     root.addEventListener('pointerdown', onPointerDown);
+    root.addEventListener('click', onClick);
     root.addEventListener('focusin', onFocusIn);
 
     attach.root = root;
     attach.machine = machine;
     attach.onKeyDown = onKeyDown;
     attach.onPointerDown = onPointerDown;
+    attach.onClick = onClick;
     attach.onFocusIn = onFocusIn;
     // No dependency array — see the module doc comment (77-07): this must run
     // after EVERY commit so a conditionally-mounted root is correctly
@@ -409,14 +492,17 @@ export function useKeynav(
   useEffect(() => {
     return () => {
       const attach = attachRef.current;
-      if (attach.root && attach.onKeyDown && attach.onPointerDown && attach.onFocusIn) {
+      if (attach.root && attach.onKeyDown && attach.onPointerDown && attach.onClick && attach.onFocusIn) {
         attach.root.removeEventListener('keydown', attach.onKeyDown);
         attach.root.removeEventListener('pointerdown', attach.onPointerDown);
+        attach.root.removeEventListener('click', attach.onClick);
         attach.root.removeEventListener('focusin', attach.onFocusIn);
       }
       attach.machine?.dispose();
       attach.root = null;
       attach.machine = null;
+      // QD-8 — drop a pending deferred commit on unmount.
+      dropPendingCommit();
       if (focusRafIdRef.current !== null) {
         cancelAnimationFrame(focusRafIdRef.current);
         focusRafIdRef.current = null;

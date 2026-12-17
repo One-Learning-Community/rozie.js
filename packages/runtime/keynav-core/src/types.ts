@@ -78,6 +78,22 @@ export interface KeynavKeyboardEvent {
 }
 
 /**
+ * Per-keydown context a controller computes from the real DOM event and hands
+ * to `onKeydown`. Kept separate from `KeynavKeyboardEvent` so the machine
+ * stays DOM-free: the DOM decision lives in `isNativeEnterActivation`
+ * (`nativeActivation.ts`), the machine only honors the verdict (QD-2).
+ */
+export interface KeynavKeydownContext {
+  /**
+   * True when Enter landed on a native activatable element (a non-disabled
+   * `<button>` or `<a href>`) inside an item. The machine then leaves Enter
+   * to the browser: no `preventDefault()` and no commit, so the click the
+   * browser synthesizes is the single `@keynav-commit`.
+   */
+  nativeActivation?: boolean;
+}
+
+/**
  * The host adapter surface a per-target controller implements to drive
  * `createKeynavStateMachine`. `getSource()` returns the `:source` array (or
  * an equivalent), `getActive()`/`setActive()` bridge to the controller's
@@ -92,8 +108,8 @@ export interface KeynavHost {
    * Optional `@keynav-commit` hook. ABSENT means the author bound no commit
    * handler: Enter is then not a keynav key at all (the machine returns
    * without `preventDefault()`, so the browser's own Enter behavior runs and a
-   * native `<button>` inside the group activates), and pointer activation only
-   * sets active. Additive in the same way as `page?`: every host literal that
+   * native `<button>` inside the group activates), and a click only sets
+   * active. Additive in the same way as `page?`: every host literal that
    * already supplies `commit` keeps satisfying `KeynavHost` and behaves exactly
    * as before.
    */
