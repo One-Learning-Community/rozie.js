@@ -249,6 +249,21 @@ const probeApi = () => {
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
+/* Each readout owns one constant-height line. The panes sit above the
+   calendars and their text changes on every hover and click; if a longer
+   readout wrapped the row, the calendar would slide out from under the pointer
+   and the browser would fire a real mouseleave (FullCalendar then reports
+   eventMouseLeave right after the click). `nowrap` keeps a line one line tall
+   whatever it says; the spec reads textContent, so an ellipsis hides nothing
+   from it. */
+.fc-contract-demo .controls code {
+  flex-basis: 100%;
+  min-height: 1.4em;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .fc-contract-demo .calendar-wrap {
   width: 900px;
   margin-bottom: 1rem;

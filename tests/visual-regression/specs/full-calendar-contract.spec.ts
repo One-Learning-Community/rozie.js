@@ -49,6 +49,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  *     `locale="de"` alone gets German day names but still starts on Sunday:
  *     FullCalendar 7 reads week rules from the registered locale object, not
  *     from Intl (documented on the `firstDay` prop);
+ *   - the demo's readout panes never reflow: a longer readout above the
+ *     calendar would slide the event out from under the pointer and
+ *     FullCalendar would report a spurious `eventMouseLeave` after the click;
  *   - no uncaught page errors throughout.
  *
  * Per `feedback_vr_linux_baselines`: DOM/behavioral assertions only — no
@@ -71,6 +74,13 @@ async function expectHeight(locator: Locator, expected: number) {
   await expect
     .poll(async () => Math.round(await heightOf(locator)), { timeout: 10_000 })
     .toBeLessThanOrEqual(expected + TOLERANCE);
+}
+
+// The element's top edge in document coordinates, so a scroll between two
+// reads (Playwright scrolls a target into view before clicking) is not mistaken
+// for the layout moving.
+async function documentTop(locator: Locator): Promise<number> {
+  return locator.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
 }
 
 async function centerOf(page: Page, locator: Locator) {
@@ -150,7 +160,17 @@ for (const target of TARGETS) {
 
     // ---- FC-C7 + C3a: pointer eventClick carries el + jsEvent; wrapped handler wins ----
     const dragEvent = main.getByRole('button', { name: 'Drag me', exact: true }).first();
+    // The readout panes (log, enter-log, set-log) sit above the calendar, so a
+    // longer readout must never reflow that row: a calendar that slides out
+    // from under the stationary pointer makes the browser fire a real
+    // mouseleave, FullCalendar reports eventMouseLeave, and (when the demo
+    // re-renders after Playwright's hit-target check, as React does) that
+    // overwrites the click's log. Hovering the event updates enter-log, and
+    // the click updates log, so this is checked at exactly that moment.
+    const calendarTop = await documentTop(main);
     await dragEvent.click();
+    await expect(page.getByTestId('enter-log')).toHaveText('eventMouseEnter:drag:url=[]:kind=meeting');
+    expect(await documentTop(main), 'readout updates must not move the calendar').toBe(calendarTop);
     await expect(log).toHaveText(/^eventClick:[A-Z]+:click:drag:url=\[\]:kind=meeting$/);
 
     // ---- FC-C7: keyboard activation → jsEvent is the keydown ----
