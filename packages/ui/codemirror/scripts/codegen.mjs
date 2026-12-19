@@ -47,6 +47,7 @@ import { resolve } from 'node:path';
 import { compile, createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
 import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
 import { withSolidCondition } from '../../solid-leaf-build.mjs';
+import { VUE_LEAF_SIDE_EFFECTS, withVueLeafStyleExport } from '../../vue-leaf-packaging.mjs';
 import { buildCustomElementsManifest } from './cem.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { renderReadme, validateDocsPropsTable } from './readme.mjs';
@@ -302,7 +303,11 @@ function patchLeafLangPackaging(dir, cfg) {
       import: './src/languages.ts',
       default: './src/languages.ts',
     };
-    pkg.sideEffects = false;
+    // The Vue leaf's dist/index.mjs starts with `import "./style.css"` (extracted CSS, quick
+    // 261217-4fe), so its sideEffects must keep CSS: `false` would let a bundler drop it. The
+    // other two source leaves have no CSS import and keep plain `false`.
+    pkg.sideEffects = dir === 'vue' ? VUE_LEAF_SIDE_EFFECTS : false;
+    if (dir === 'vue') pkg.exports = withVueLeafStyleExport(pkg.exports);
   }
   writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 

@@ -31,6 +31,13 @@ import { buildCustomElementsManifest } from './cem.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { renderReadme, validateDocsPropsTable } from './readme.mjs';
 import { buildWebTypes } from './web-types.mjs';
+import {
+  VUE_LEAF_BUILD_SCRIPT,
+  VUE_LEAF_DROPPED_DEV_DEPS,
+  VUE_LEAF_SIDE_EFFECTS,
+  renderVueLeafViteConfig,
+  withVueLeafStyleExport,
+} from '../../vue-leaf-packaging.mjs';
 
 // JetBrains web-types (Vue leaf) + Custom Elements Manifest (Lit leaf) sidecar
 // prose (D-05, ported from the codemirror/rete precedent). PhpStorm/WebStorm
@@ -77,54 +84,23 @@ function leafPkgName(dir) {
 const COMMON_VUE_BUILD_DEV_DEPS = {
   '@vitejs/plugin-vue': '^6',
   vite: '^8',
-  'vite-plugin-css-injected-by-js': '^5',
   vue: '^3.5',
   'vue-tsc': '^3',
 };
 
 /**
  * Vue dual-packaging emitter (generalized from the cropper-vue spike): the Vue
- * leaf ships BOTH a compiled drop-in (`.` → dist/index.mjs CSS-inlined +
+ * leaf ships BOTH a compiled drop-in (`.` → dist/index.mjs + dist/style.css +
  * dist/index.d.ts) AND the raw SFC (`./source`). Vue cannot use tsdown (it does
  * not compile SFCs), so the build is Vite lib mode + @vitejs/plugin-vue +
- * vite-plugin-css-injected-by-js. Writes/patches the four Vue-leaf files
+ * the shared vue-leaf-build.mjs (extracted CSS). Writes/patches the four Vue-leaf files
  * idempotently each codegen run; `version` is PRESERVED (hand-bumped in
  * package.json — codegen must never touch it).
  */
 function emitVueDualPackaging({ leafDir, componentName, externals, engineDevDeps }) {
-  const renderExternal = (e) => (e instanceof RegExp ? e.toString() : `'${e}'`);
-  const externalsLiteral = `[${externals.map(renderExternal).join(', ')}]`;
 
-  // vite.config.ts — Vite lib build, CSS inlined into JS, runtime peers external.
-  writeFileSync(
-    resolve(leafDir, 'vite.config.ts'),
-    `import { defineConfig } from 'vite';
-import vue from '@vitejs/plugin-vue';
-import cssInjectedByJsPlugin from 'vite-plugin-css-injected-by-js';
-
-// Vue dual-packaging: compile the raw SFC to a drop-in dist/index.mjs. Vue cannot
-// use tsdown (it does not compile SFCs), so we use Vite lib mode +
-// @vitejs/plugin-vue. vite-plugin-css-injected-by-js bundles the SFC
-// \`<style scoped>\` CSS INTO the JS (injected at import time) so consumers need no
-// separate CSS import. The runtime peers (vue + the family engine + its plugin
-// subpaths) are externalized.
-export default defineConfig({
-  plugins: [vue(), cssInjectedByJsPlugin()],
-  build: {
-    outDir: 'dist',
-    emptyOutDir: true,
-    lib: {
-      entry: 'src/index.ts',
-      formats: ['es'],
-      fileName: () => 'index.mjs',
-    },
-    rollupOptions: {
-      external: ${externalsLiteral},
-    },
-  },
-});
-`,
-  );
+  // vite.config.ts — Vite lib build, CSS extracted to dist/style.css, runtime peers external.
+  writeFileSync(resolve(leafDir, 'vite.config.ts'), renderVueLeafViteConfig(externals));
 
   // src/index.ts barrel — re-export the SFC default under the named component.
   writeFileSync(
@@ -185,10 +161,11 @@ export { default } from './${componentName}.vue';
     ...['dist', 'src'],
     ...(Array.isArray(pkg.files) && pkg.files.includes('CHANGELOG.md') ? ['CHANGELOG.md'] : []),
   ];
-  pkg.sideEffects = false;
+  pkg.exports = withVueLeafStyleExport(pkg.exports);
+  pkg.sideEffects = VUE_LEAF_SIDE_EFFECTS;
   pkg.scripts = {
     ...pkg.scripts,
-    build: 'vite build && vue-tsc --declaration --emitDeclarationOnly',
+    build: VUE_LEAF_BUILD_SCRIPT,
     typecheck: 'vue-tsc --noEmit',
   };
   const mergedDevDeps = {
@@ -196,6 +173,7 @@ export { default } from './${componentName}.vue';
     ...COMMON_VUE_BUILD_DEV_DEPS,
     ...engineDevDeps,
   };
+  for (const dep of VUE_LEAF_DROPPED_DEV_DEPS) delete mergedDevDeps[dep];
   pkg.devDependencies = Object.fromEntries(
     Object.keys(mergedDevDeps)
       .sort()

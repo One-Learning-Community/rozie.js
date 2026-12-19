@@ -1,19 +1,23 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import cssInjectedByJsPlugin from 'vite-plugin-css-injected-by-js';
+import { vueLeafConfig } from '../../../vue-leaf-build.mjs';
 
-export default defineConfig({
-  plugins: [vue(), cssInjectedByJsPlugin()],
-  build: {
-    outDir: 'dist',
-    emptyOutDir: true,
-    lib: {
-      entry: 'src/index.ts',
-      formats: ['es'],
-      fileName: () => 'index.mjs',
-    },
-    rollupOptions: {
-      external: ['vue', /^vue\//, 'lexical', '@lexical/rich-text', '@lexical/history', '@lexical/list', '@lexical/link', '@lexical/utils', /^@lexical\//],
-    },
-  },
-});
+// Vue dual-packaging: compile the raw SFC to a drop-in dist/index.mjs. The CSS is extracted
+// to dist/style.css and imported by dist/index.mjs (no runtime <style> injection, so a strict
+// CSP does not refuse it); see ../../../vue-leaf-build.mjs. The runtime peers are externalized.
+export default defineConfig(
+  vueLeafConfig({
+    plugins: [vue()],
+    external: [
+      'vue',
+      /^vue\//,
+      'lexical',
+      '@lexical/rich-text',
+      '@lexical/history',
+      '@lexical/list',
+      '@lexical/link',
+      '@lexical/utils',
+      /^@lexical\//,
+    ],
+  }),
+);

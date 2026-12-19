@@ -140,3 +140,55 @@ describe('VUE-LEAF-STRUCTURE — no @rozie-ui Vue leaf is source-only (Layer 1)'
     expect(true).toBe(true);
   });
 });
+
+// ── Quick 261217-4fe (bugs #2, #3): CSS delivery + declaration packaging ─────────────────
+// Static twin of vue-leaf-dist.test.ts: reads vite.config.ts and package.json only, so it
+// runs without a build and names a leaf the moment its packaging drifts back.
+describe('VUE-LEAF-STRUCTURE — extracted CSS and declaration packaging (261217-4fe)', () => {
+  const vueLeaves = findTargetLeaves('vue');
+
+  it('every leaf builds through vueLeafConfig and uses no CSS-in-JS plugin', () => {
+    const offenders: string[] = [];
+    for (const leaf of vueLeaves) {
+      const cfg = readFileSync(join(dirname(leaf.pkgPath), 'vite.config.ts'), 'utf8');
+      if (!/vueLeafConfig\s*\(/.test(cfg)) offenders.push(`${leaf.name}: vite.config.ts does not call vueLeafConfig`);
+      if (!/from\s+['"]\.\.\/\.\.\/\.\.\/vue-leaf-build\.mjs['"]/.test(cfg)) offenders.push(`${leaf.name}: vite.config.ts does not import ../../../vue-leaf-build.mjs`);
+      if (/cssInjectedByJs/.test(cfg)) offenders.push(`${leaf.name}: vite.config.ts still uses the CSS-injection plugin`);
+    }
+    expect(offenders, offenders.join('\n')).toEqual([]);
+  });
+
+  it('the build script runs vue-leaf-dts.mjs after vue-tsc', () => {
+    const offenders: string[] = [];
+    for (const leaf of vueLeaves) {
+      const build = (leaf.pkg.scripts as Record<string, string> | undefined)?.build ?? '';
+      const tsc = build.indexOf('vue-tsc');
+      const fix = build.indexOf('vue-leaf-dts.mjs');
+      if (tsc < 0 || fix < 0 || fix < tsc) offenders.push(`${leaf.name}: build is "${build}"`);
+    }
+    expect(offenders, offenders.join('\n')).toEqual([]);
+  });
+
+  it('no leaf keeps the CSS-injection devDependency', () => {
+    const offenders = vueLeaves
+      .filter((l) => 'vite-plugin-css-injected-by-js' in ((l.pkg.devDependencies as Record<string, string> | undefined) ?? {}))
+      .map((l) => l.name);
+    expect(offenders, `still depend on vite-plugin-css-injected-by-js: ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('sideEffects is never false (an array must cover CSS) and ./style.css is exported', () => {
+    const offenders: string[] = [];
+    for (const leaf of vueLeaves) {
+      const se = leaf.pkg.sideEffects;
+      if (se === false) offenders.push(`${leaf.name}: sideEffects is false`);
+      else if (Array.isArray(se) && !(se.includes('*.css') && se.includes('**/*.css'))) offenders.push(`${leaf.name}: sideEffects ${JSON.stringify(se)} does not cover *.css`);
+      const exp = leaf.pkg.exports as Record<string, unknown> | undefined;
+      if (exp?.['./style.css'] !== './dist/style.css') offenders.push(`${leaf.name}: exports["./style.css"] is ${JSON.stringify(exp?.['./style.css'])}`);
+    }
+    expect(offenders, offenders.join('\n')).toEqual([]);
+  });
+
+  it('there are exactly 30 Vue leaves (the scan covers all of them)', () => {
+    expect(vueLeaves.length).toBe(30);
+  });
+});

@@ -38,6 +38,13 @@ import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
 import { typedSurfaceBarrelLines } from '../../typed-surface-barrel.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { renderReadme, validateDocsPropsTable } from './readme.mjs';
+import {
+  VUE_LEAF_BUILD_SCRIPT,
+  VUE_LEAF_DROPPED_DEV_DEPS,
+  VUE_LEAF_SIDE_EFFECTS,
+  renderVueLeafViteConfig,
+  withVueLeafStyleExport,
+} from '../../vue-leaf-packaging.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..'); // packages/ui/popover
 const REPO_ROOT = resolve(ROOT, '..', '..', '..'); // monorepo root
@@ -105,51 +112,21 @@ function copyThemes(leafSrc, pkgName) {
 const COMMON_VUE_BUILD_DEV_DEPS = {
   '@vitejs/plugin-vue': '^6',
   vite: '^8',
-  'vite-plugin-css-injected-by-js': '^5',
   vue: '^3.5',
   'vue-tsc': '^3',
 };
 
 /**
  * Vue dual-packaging emitter (generalized from the cropper-vue spike): the Vue
- * leaf ships BOTH a compiled drop-in (`.` → dist/index.mjs CSS-inlined +
+ * leaf ships BOTH a compiled drop-in (`.` → dist/index.mjs + dist/style.css +
  * dist/index.d.ts) AND the raw SFC (`./source`). Vue cannot use tsdown (it does
  * not compile SFCs), so the build is Vite lib mode + @vitejs/plugin-vue +
- * vite-plugin-css-injected-by-js. Writes/patches the four Vue-leaf files
+ * the shared vue-leaf-build.mjs (extracted CSS). Writes/patches the four Vue-leaf files
  * idempotently each codegen run; `version` is PRESERVED.
  */
 function emitVueDualPackaging({ leafDir, componentName, externals, engineDevDeps, typesBarrel = '' }) {
-  const renderExternal = (e) => (e instanceof RegExp ? e.toString() : `'${e}'`);
-  const externalsLiteral = `[${externals.map(renderExternal).join(', ')}]`;
 
-  writeFileSync(
-    resolve(leafDir, 'vite.config.ts'),
-    `import { defineConfig } from 'vite';
-import vue from '@vitejs/plugin-vue';
-import cssInjectedByJsPlugin from 'vite-plugin-css-injected-by-js';
-
-// Vue dual-packaging: compile the raw SFC to a drop-in dist/index.mjs. Vue cannot
-// use tsdown (it does not compile SFCs), so we use Vite lib mode +
-// @vitejs/plugin-vue. vite-plugin-css-injected-by-js bundles the SFC
-// \`<style scoped>\` CSS INTO the JS (injected at import time) so consumers need no
-// separate CSS import. The runtime peers (vue + the family engine) are externalized.
-export default defineConfig({
-  plugins: [vue(), cssInjectedByJsPlugin()],
-  build: {
-    outDir: 'dist',
-    emptyOutDir: true,
-    lib: {
-      entry: 'src/index.ts',
-      formats: ['es'],
-      fileName: () => 'index.mjs',
-    },
-    rollupOptions: {
-      external: ${externalsLiteral},
-    },
-  },
-});
-`,
-  );
+  writeFileSync(resolve(leafDir, 'vite.config.ts'), renderVueLeafViteConfig(externals));
 
   writeFileSync(
     resolve(leafDir, 'src', 'index.ts'),
@@ -212,10 +189,11 @@ ${typesBarrel}`,
   // in via `import '@rozie-ui/popover-vue/themes/bootstrap.css'`. Match the React
   // leaf's glob so the CSS is exempted from tree-shaking instead of the whole
   // package pretending to be side-effect-free.
-  pkg.sideEffects = ['*.css', '**/*.css'];
+  pkg.exports = withVueLeafStyleExport(pkg.exports);
+  pkg.sideEffects = VUE_LEAF_SIDE_EFFECTS;
   pkg.scripts = {
     ...pkg.scripts,
-    build: 'vite build && vue-tsc --declaration --emitDeclarationOnly',
+    build: VUE_LEAF_BUILD_SCRIPT,
     typecheck: 'vue-tsc --noEmit',
   };
   const mergedDevDeps = {
@@ -223,6 +201,7 @@ ${typesBarrel}`,
     ...COMMON_VUE_BUILD_DEV_DEPS,
     ...engineDevDeps,
   };
+  for (const dep of VUE_LEAF_DROPPED_DEV_DEPS) delete mergedDevDeps[dep];
   pkg.devDependencies = Object.fromEntries(
     Object.keys(mergedDevDeps)
       .sort()

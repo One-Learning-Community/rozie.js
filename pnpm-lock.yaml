@@ -1888,9 +1888,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -2042,9 +2039,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -2514,9 +2508,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -2751,9 +2742,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -2964,9 +2952,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -3121,9 +3106,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -3351,9 +3333,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -3497,9 +3476,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -3637,9 +3613,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -3818,9 +3791,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -3975,9 +3945,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -4153,9 +4120,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -4456,9 +4420,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -4616,9 +4577,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -4756,9 +4714,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -4899,9 +4854,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -5039,9 +4991,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -5196,9 +5145,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -5367,9 +5313,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -5507,9 +5450,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -5794,9 +5734,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -6003,9 +5940,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -6143,9 +6077,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -6312,9 +6243,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -6452,9 +6380,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -6604,9 +6529,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -6753,9 +6675,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -7045,9 +6964,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -7197,9 +7113,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -7351,9 +7264,6 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
-      vite-plugin-css-injected-by-js:
-        specifier: ^5
-        version: 5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2))
       vue:
         specifier: ^3.5
         version: 3.5.33(typescript@5.9.3)
@@ -8659,15 +8569,96 @@ importers:
         specifier: workspace:*
         version: link:../../packages/targets/vue
     devDependencies:
+      '@rozie-ui/captcha-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/captcha/packages/vue
+      '@rozie-ui/chartjs-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/chartjs/packages/vue
+      '@rozie-ui/codemirror-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/codemirror/packages/vue
+      '@rozie-ui/combobox-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/combobox/packages/vue
+      '@rozie-ui/command-palette-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/command-palette/packages/vue
+      '@rozie-ui/cropper-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/cropper/packages/vue
       '@rozie-ui/data-table-vue':
         specifier: workspace:*
         version: link:../../packages/ui/data-table/packages/vue
+      '@rozie-ui/date-picker-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/date-picker/packages/vue
+      '@rozie-ui/dialog-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/dialog/packages/vue
+      '@rozie-ui/embla-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/embla/packages/vue
+      '@rozie-ui/flatpickr-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/flatpickr/packages/vue
+      '@rozie-ui/fullcalendar-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/fullcalendar/packages/vue
+      '@rozie-ui/lexical-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/lexical/packages/vue
+      '@rozie-ui/maplibre-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/maplibre/packages/vue
+      '@rozie-ui/number-field-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/number-field/packages/vue
+      '@rozie-ui/otp-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/otp/packages/vue
+      '@rozie-ui/pagination-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/pagination/packages/vue
+      '@rozie-ui/pdf-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/pdf/packages/vue
+      '@rozie-ui/popover-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/popover/packages/vue
+      '@rozie-ui/resizable-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/resizable/packages/vue
+      '@rozie-ui/rete-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/rete/packages/vue
       '@rozie-ui/select-vue':
         specifier: workspace:*
         version: link:../../packages/ui/select/packages/vue
+      '@rozie-ui/slider-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/slider/packages/vue
       '@rozie-ui/sortable-list-vue':
         specifier: workspace:*
         version: link:../../packages/ui/sortable-list/packages/vue
+      '@rozie-ui/switch-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/switch/packages/vue
+      '@rozie-ui/tags-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/tags/packages/vue
+      '@rozie-ui/text-field-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/text-field/packages/vue
+      '@rozie-ui/tiptap-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/tiptap/packages/vue
+      '@rozie-ui/toast-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/toast/packages/vue
+      '@rozie-ui/wavesurfer-vue':
+        specifier: workspace:*
+        version: link:../../packages/ui/wavesurfer/packages/vue
       '@tanstack/table-core':
         specifier: ^9.3
         version: 9.3.1
@@ -17722,10 +17713,6 @@ packages:
     peerDependencies:
       vite: 8.1.0
 
-  vite-plugin-css-injected-by-js@5.0.1:
-    resolution: {integrity: sha512-JSB0jjN4VCKqG7XTUdrwiIl5gA+z2yi/tAl9WHo0X4sdyJ1yrmbLOEjf95TDoDIIuKr4GJIc7lMJG0CT88eEUQ==}
-    peerDependencies:
-      vite: 8.1.0
 
   vite-plugin-inspect@0.8.9:
     resolution: {integrity: sha512-22/8qn+LYonzibb1VeFZmISdVao5kC22jmEKm24vfFE8siEn47EpVcCLYMv6iKOYMJfjSvSJfueOwcFCkUnV3A==}
@@ -29448,9 +29435,6 @@ snapshots:
     dependencies:
       vite: 6.4.2(@types/node@22.19.17)(jiti@2.7.0)(less@4.4.2)(lightningcss@1.32.0)(sass@1.97.3)(terser@5.46.2)
 
-  vite-plugin-css-injected-by-js@5.0.1(vite@8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)):
-    dependencies:
-      vite: 8.1.0(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.7.0)(less@4.4.2)(sass@1.97.3)(terser@5.46.2)
 
   vite-plugin-inspect@0.8.9(rollup@4.60.2)(vite@6.4.2(@types/node@22.19.17)(jiti@2.7.0)(less@4.4.2)(lightningcss@1.32.0)(sass@1.97.3)(terser@5.46.2)):
     dependencies:

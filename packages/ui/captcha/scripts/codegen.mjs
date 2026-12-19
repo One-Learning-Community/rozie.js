@@ -24,6 +24,13 @@ import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
 import { eventManifest } from './event-manifest.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { renderReadme, validateDocsPropsTable } from './readme.mjs';
+import {
+  VUE_LEAF_BUILD_SCRIPT,
+  VUE_LEAF_DROPPED_DEV_DEPS,
+  VUE_LEAF_SIDE_EFFECTS,
+  renderVueLeafViteConfig,
+  withVueLeafStyleExport,
+} from '../../vue-leaf-packaging.mjs';
 
 const BT = String.fromCharCode(96);
 // The family slug (docs path, lit element prefix). The PRIMARY component owns it.
@@ -87,48 +94,20 @@ function leafPkgName(dir) {
 const COMMON_VUE_BUILD_DEV_DEPS = {
   '@vitejs/plugin-vue': '^6',
   vite: '^8',
-  'vite-plugin-css-injected-by-js': '^5',
   vue: '^3.5',
   'vue-tsc': '^3',
 };
 
-// Vue dual-packaging: ship BOTH a compiled drop-in (dist/index.mjs, CSS-inlined +
+// Vue dual-packaging: ship BOTH a compiled drop-in (dist/index.mjs + dist/style.css +
 // dist/index.d.ts) AND the raw SFC (./source). Vue cannot use tsdown, so the build
-// is Vite lib mode + @vitejs/plugin-vue + vite-plugin-css-injected-by-js. Patches
+// is Vite lib mode + @vitejs/plugin-vue + the shared vue-leaf-build.mjs (extracted CSS). Patches
 // the Vue-leaf files idempotently each run; version is PRESERVED. Called ONCE per
 // Vue leaf with the full `components` array — it writes the COMBINED src/index.ts
 // (primary = default + named; subsequent = named-only) in this single call.
 function emitVueDualPackaging({ leafDir, components, externals, engineDevDeps }) {
-  const renderExternal = (e) => (e instanceof RegExp ? e.toString() : "'" + e + "'");
-  const externalsLiteral = '[' + externals.map(renderExternal).join(', ') + ']';
   const primary = components[0].name;
 
-  const viteConfig = [
-    "import { defineConfig } from 'vite';",
-    "import vue from '@vitejs/plugin-vue';",
-    "import cssInjectedByJsPlugin from 'vite-plugin-css-injected-by-js';",
-    '',
-    '// Vue dual-packaging: compile the raw SFC to a drop-in dist/index.mjs via Vite',
-    '// lib mode + @vitejs/plugin-vue. vite-plugin-css-injected-by-js inlines any SFC',
-    '// scoped style into the JS. The runtime peers are externalized.',
-    'export default defineConfig({',
-    '  plugins: [vue(), cssInjectedByJsPlugin()],',
-    '  build: {',
-    "    outDir: 'dist',",
-    '    emptyOutDir: true,',
-    '    lib: {',
-    "      entry: 'src/index.ts',",
-    "      formats: ['es'],",
-    "      fileName: () => 'index.mjs',",
-    '    },',
-    '    rollupOptions: {',
-    '      external: ' + externalsLiteral + ',',
-    '    },',
-    '  },',
-    '});',
-    '',
-  ].join('\n');
-  writeFileSync(resolve(leafDir, 'vite.config.ts'), viteConfig);
+  writeFileSync(resolve(leafDir, 'vite.config.ts'), renderVueLeafViteConfig(externals));
 
   // Combined barrel: the PRIMARY component is the package default (+ a named
   // alias); every subsequent component is named-only (one default per package).
@@ -176,10 +155,11 @@ function emitVueDualPackaging({ leafDir, components, externals, engineDevDeps })
     ...['dist', 'src'],
     ...(Array.isArray(pkg.files) && pkg.files.includes('CHANGELOG.md') ? ['CHANGELOG.md'] : []),
   ];
-  pkg.sideEffects = false;
+  pkg.exports = withVueLeafStyleExport(pkg.exports);
+  pkg.sideEffects = VUE_LEAF_SIDE_EFFECTS;
   pkg.scripts = {
     ...pkg.scripts,
-    build: 'vite build && vue-tsc --declaration --emitDeclarationOnly',
+    build: VUE_LEAF_BUILD_SCRIPT,
     typecheck: 'vue-tsc --noEmit',
   };
   const mergedDevDeps = {
@@ -187,6 +167,7 @@ function emitVueDualPackaging({ leafDir, components, externals, engineDevDeps })
     ...COMMON_VUE_BUILD_DEV_DEPS,
     ...engineDevDeps,
   };
+  for (const dep of VUE_LEAF_DROPPED_DEV_DEPS) delete mergedDevDeps[dep];
   pkg.devDependencies = Object.fromEntries(
     Object.keys(mergedDevDeps)
       .sort()

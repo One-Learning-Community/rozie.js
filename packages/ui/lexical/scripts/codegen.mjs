@@ -43,6 +43,13 @@ import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
 import { eventManifest } from './event-manifest.mjs';
 import { handleManifest } from './handle-manifest.mjs';
 import { renderReadme, validateDocsPropsTable } from './readme.mjs';
+import {
+  VUE_LEAF_BUILD_SCRIPT,
+  VUE_LEAF_DROPPED_DEV_DEPS,
+  VUE_LEAF_SIDE_EFFECTS,
+  renderVueLeafViteConfig,
+  withVueLeafStyleExport,
+} from '../../vue-leaf-packaging.mjs';
 
 const BT = String.fromCharCode(96);
 // The family slug (docs path). The PRIMARY component owns it.
@@ -189,7 +196,6 @@ function leafPkgName(dir) {
 const COMMON_VUE_BUILD_DEV_DEPS = {
   '@vitejs/plugin-vue': '^6',
   vite: '^8',
-  'vite-plugin-css-injected-by-js': '^5',
   vue: '^3.5',
   'vue-tsc': '^3',
 };
@@ -199,33 +205,9 @@ const COMMON_VUE_BUILD_DEV_DEPS = {
 // named; subsequent = named-only). Only invoked when the leaf package.json exists
 // (distribution wave); until then Vue just gets its emitted SFC + a barrel.
 function emitVueDualPackaging({ leafDir, components, externals }) {
-  const renderExternal = (e) => (e instanceof RegExp ? e.toString() : "'" + e + "'");
-  const externalsLiteral = '[' + externals.map(renderExternal).join(', ') + ']';
   const primary = components[0].name;
 
-  const viteConfig = [
-    "import { defineConfig } from 'vite';",
-    "import vue from '@vitejs/plugin-vue';",
-    "import cssInjectedByJsPlugin from 'vite-plugin-css-injected-by-js';",
-    '',
-    'export default defineConfig({',
-    '  plugins: [vue(), cssInjectedByJsPlugin()],',
-    '  build: {',
-    "    outDir: 'dist',",
-    '    emptyOutDir: true,',
-    '    lib: {',
-    "      entry: 'src/index.ts',",
-    "      formats: ['es'],",
-    "      fileName: () => 'index.mjs',",
-    '    },',
-    '    rollupOptions: {',
-    '      external: ' + externalsLiteral + ',',
-    '    },',
-    '  },',
-    '});',
-    '',
-  ].join('\n');
-  writeFileSync(resolve(leafDir, 'vite.config.ts'), viteConfig);
+  writeFileSync(resolve(leafDir, 'vite.config.ts'), renderVueLeafViteConfig(externals));
 
   const vueTsconfig = {
     extends: '../../../../../tsconfig.base.json',
@@ -263,13 +245,15 @@ function emitVueDualPackaging({ leafDir, components, externals }) {
     ...['dist', 'src'],
     ...(Array.isArray(pkg.files) && pkg.files.includes('CHANGELOG.md') ? ['CHANGELOG.md'] : []),
   ];
-  pkg.sideEffects = false;
+  pkg.exports = withVueLeafStyleExport(pkg.exports);
+  pkg.sideEffects = VUE_LEAF_SIDE_EFFECTS;
   pkg.scripts = {
     ...pkg.scripts,
-    build: 'vite build && vue-tsc --declaration --emitDeclarationOnly',
+    build: VUE_LEAF_BUILD_SCRIPT,
     typecheck: 'vue-tsc --noEmit',
   };
   const mergedDevDeps = { ...(pkg.devDependencies ?? {}), ...COMMON_VUE_BUILD_DEV_DEPS };
+  for (const dep of VUE_LEAF_DROPPED_DEV_DEPS) delete mergedDevDeps[dep];
   pkg.devDependencies = Object.fromEntries(
     Object.keys(mergedDevDeps)
       .sort()

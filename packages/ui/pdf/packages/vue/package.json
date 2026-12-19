@@ -36,7 +36,8 @@
     "./source": {
       "vue": "./src/PdfViewer.vue",
       "default": "./src/PdfViewer.vue"
-    }
+    },
+    "./style.css": "./dist/style.css"
   },
   "files": [
     "dist",
@@ -56,18 +57,20 @@
     }
   },
   "scripts": {
-    "build": "vite build && vue-tsc --declaration --emitDeclarationOnly",
+    "build": "vite build && vue-tsc --declaration --emitDeclarationOnly && node ../../../vue-leaf-dts.mjs",
     "typecheck": "vue-tsc --noEmit"
   },
   "publishConfig": {
     "access": "public"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css",
+    "**/*.css"
+  ],
   "devDependencies": {
     "@vitejs/plugin-vue": "^6",
     "pdfjs-dist": "^6",
     "vite": "^8",
-    "vite-plugin-css-injected-by-js": "^5",
     "vue": "^3.5",
     "vue-tsc": "^3"
   }
