@@ -44,7 +44,7 @@ Also installed: `@rozie/runtime-svelte` — Rozie's small, tree-shaken runtime h
 | `disableKeyboard` | `Boolean` | `false` |  |  |
 | `keyboardTrigger` | `SortableKeyboardTrigger` | `"row"` |  |  |
 | `options` | `Object` | `{}` |  |  |
-| `labelFor` | `Function` | `null` |  |  |
+| `labelFor` | `SortableLabelFor` | `null` |  |  |
 | `ghostClass` | `String` | `null` |  |  |
 | `chosenClass` | `String` | `null` |  |  |
 | `dragClass` | `String` | `null` |  |  |

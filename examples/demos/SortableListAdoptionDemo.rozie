@@ -63,7 +63,14 @@ const applyReorder = (ev) => {
   $data.rows = next
 }
 
-const labelFor = (item) => item.label
+// Records what the list passed (bug #6): the item, what the consumer's data holds
+// at currentIndex (not yet moved when the list announces a keyboard move), the
+// destination index and the pre-move index. Returns the label read from item.
+const labelFor = (item, index, currentIndex) => {
+  const held = $data.rows[currentIndex]
+  $data.labelArgs = item.label + '|' + (held ? held.label : '') + '|' + index + '|' + currentIndex
+  return item.label
+}
 
 $onMount(() => {
   $data.rows = SEED_ROWS()

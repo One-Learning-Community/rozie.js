@@ -679,23 +679,26 @@ for (const target of TARGETS) {
   );
 
   runner(
-    `sortable-keyboard-cross-list [${target}]: a click elsewhere keeps keys away from the lift`,
+    `sortable-keyboard-cross-list [${target}]: a click elsewhere drops the lift and keeps keys away from it`,
     async ({ page }) => {
       const { mount } = await open(page);
       await grip(mount, 'Newsletter').focus();
       await page.keyboard.press('Space');
       await expect(mount.locator(LIFTED)).toHaveCount(1);
-      // Click blank page: focus leaves the lifted handle for <body>.
+      // Click blank page: focus leaves the lifted handle for <body>. Quick
+      // 261217-4fe (bug #4): the pointer press outside the lifted row's handle
+      // ends the lift as a drop (it used to stay lifted, keys still routed to it).
       await mount.locator('h4').first().click();
       await expect.poll(() => active(page)).toBe('<body>');
+      await expect(mount.locator(LIFTED)).toHaveCount(0);
+      await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Newsletter at position 2 of 3']);
       await page.keyboard.press('PageDown');
       await page.keyboard.press('Shift+ArrowDown');
       await page.waitForTimeout(100);
       await expect.poll(() => state(mount, 'top')).toEqual(SEED.top);
       await expect.poll(() => state(mount, 'content')).toEqual(SEED.content);
-      // Today's behaviour: the lift itself stays.
-      await expect(mount.locator(LIFTED)).toHaveCount(1);
-      await expect.poll(() => liveTexts(mount)).toEqual(['Lifted Newsletter, position 2 of 3']);
+      await expect(mount.locator(LIFTED)).toHaveCount(0);
+      await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Newsletter at position 2 of 3']);
       await assertNothingDisappeared(mount);
     },
   );
@@ -1006,20 +1009,23 @@ for (const target of TARGETS) {
   );
 
   runner(
-    `sortable-keyboard-cross-list [${target}]: keys on another row of a same-group list leave the lift alone`,
+    `sortable-keyboard-cross-list [${target}]: focus moving to another row of a same-group list drops the lift; keys there move nothing`,
     async ({ page }) => {
       const { mount } = await open(page);
       await grip(mount, 'Search').focus();
       await page.keyboard.press('Space');
       await expect.poll(() => liveTexts(mount)).toEqual(['Lifted Search, position 1 of 3']);
+      // Quick 261217-4fe (bug #4): focus landing on another list's row ends the
+      // lift as a drop (it used to stay lifted, and that row's keys left it alone).
       await grip(mount, 'Hero banner').focus();
+      await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Search at position 1 of 3']);
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Shift+ArrowDown');
       await page.waitForTimeout(100);
       await expect.poll(() => state(mount, 'top')).toEqual(SEED.top);
       await expect.poll(() => state(mount, 'content')).toEqual(SEED.content);
-      await expect.poll(() => liveTexts(mount)).toEqual(['Lifted Search, position 1 of 3']);
-      // Space there drops the Top lift and lifts its own row.
+      await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Search at position 1 of 3']);
+      // Space there lifts its own row (the Top lift already ended).
       await page.keyboard.press('Space');
       await expect.poll(() => liveTexts(mount)).toEqual(['Lifted Hero banner, position 1 of 4']);
       await expect
@@ -1103,10 +1109,13 @@ for (const target of TARGETS) {
       },
     );
 
-    // Two same-group lists whose rows share keys (index keys): a key on the
-    // other list's row with the lifted row's key is that row's own key.
+    // Two same-group lists whose rows share keys (index keys): focus on the
+    // other list's row with the lifted row's key is not the lifted row, so the
+    // lift ends as a drop (quick 261217-4fe, bug #4) and that row's keys move
+    // nothing. (Before that fix the lift survived and its holder had to ignore
+    // keys from a row that merely shared the lifted row's key.)
     runner(
-      `sortable-keyboard-cross-list [${target}]: same key in another list does not hijack keys${tag}`,
+      `sortable-keyboard-cross-list [${target}]: same key in another list is not the lifted row${tag}`,
       async ({ page }) => {
         const { mount, errors } = await open(page);
         await clickKeepingFocus(mount, 'tools-index-keys');
@@ -1123,6 +1132,7 @@ for (const target of TARGETS) {
         await expect.poll(() => liveTexts(mount)).toEqual(['Lifted Bold, position 1 of 3']);
         // Link is Toolbar B's row 0: the same key as the lifted Bold.
         await grip(mount, 'Link').focus();
+        await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Bold at position 1 of 3']);
         if (burst) {
           for (const key of ['ArrowRight', 'ArrowRight']) await page.keyboard.press(key);
         } else {
@@ -1132,9 +1142,9 @@ for (const target of TARGETS) {
         await page.waitForTimeout(100);
         await expect.poll(() => state(mount, 'toola')).toEqual(SEED.toola);
         await expect.poll(() => state(mount, 'toolb')).toEqual(SEED.toolb);
-        await expect.poll(() => liveTexts(mount)).toEqual(['Lifted Bold, position 1 of 3']);
-        await expect(mount.getByTestId('zone-toola').locator(LIFTED)).toHaveCount(1);
-        // Space there drops Bold where it is and lifts Link.
+        await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Bold at position 1 of 3']);
+        await expect(mount.getByTestId('zone-toola').locator(LIFTED)).toHaveCount(0);
+        // Space there lifts Link (Bold's lift already ended where it was).
         if (burst) {
           for (const key of ['Space', 'ArrowRight', 'Space']) await page.keyboard.press(key);
           await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Link at position 2 of 2']);
@@ -1162,7 +1172,8 @@ for (const target of TARGETS) {
     );
 
     // Index keys: after Bold hops out, Toolbar A may reuse Bold's old row
-    // element for Italic. Keys there are Italic's, not the lift's.
+    // element for Italic. Focus there is Italic's, not the lift's: the lift
+    // ends as a drop (quick 261217-4fe, bug #4), and keys there are Italic's.
     runner(
       `sortable-keyboard-cross-list [${target}]: a reused row element after a hop is not the lifted row${tag}`,
       async ({ page }) => {
@@ -1189,12 +1200,13 @@ for (const target of TARGETS) {
         await expect.poll(() => active(page), { timeout: 5000 }).toBe('Reorder Bold');
         // Italic now sits at Toolbar A's row 0 (Bold's old position and key).
         await grip(mount, 'Italic').focus();
+        await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Bold in Toolbar B at position 1 of 3']);
         await page.keyboard.press('ArrowRight');
         await page.waitForTimeout(100);
         await expect.poll(() => state(mount, 'toolb')).toEqual(['Bold', ...SEED.toolb]);
         await expect.poll(() => state(mount, 'toola')).toEqual(['Italic', 'Underline']);
-        await expect.poll(() => liveTexts(mount)).toEqual(['Moved Bold to Toolbar B, position 1 of 3']);
-        // Space there drops Bold and lifts Italic.
+        await expect.poll(() => liveTexts(mount)).toEqual(['Dropped Bold in Toolbar B at position 1 of 3']);
+        // Space there lifts Italic (Bold's lift already ended).
         await page.keyboard.press('Space');
         await expect.poll(() => liveTexts(mount)).toEqual(['Lifted Italic, position 1 of 2']);
         await page.keyboard.press('Escape');

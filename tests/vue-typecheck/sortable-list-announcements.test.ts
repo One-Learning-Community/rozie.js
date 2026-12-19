@@ -108,3 +108,40 @@ describe('VUE-SORTABLE-LIST-ANNOUNCEMENTS — strict consumer of the announcemen
     expect(errs.join('\n')).toMatch(/TS7031: Binding element 'label' implicitly has an 'any' type/);
   });
 });
+
+// Quick 261217-4fe (bug #6): `labelFor` is typed `SortableLabelFor`
+// (item, index, currentIndex), so a callback annotating `index` as a string is
+// a type error. At HEAD the prop was an untyped `Function`.
+const LABEL_OK = (from: string, sfc: boolean) => `<script setup lang="ts">
+import { ref } from 'vue';
+import ${sfc ? 'SortableList, { type SortableLabelFor }' : '{ SortableList, type SortableLabelFor }'} from '${from}';
+const items = ref<Array<{ name: string }>>([]);
+const typedFor: SortableLabelFor = (item, index, currentIndex) => String(item.name) + index.toFixed(0) + currentIndex.toFixed(0);
+</script>
+<template>
+  <SortableList v-model:items="items" :labelFor="(item, index, currentIndex) => item.name + index.toFixed(0) + currentIndex.toFixed(0)" />
+  <SortableList v-model:items="items" :labelFor="typedFor" />
+</template>
+`;
+
+describe('VUE-SORTABLE-LIST-LABELFOR — strict consumer of the labelFor prop', () => {
+  it('an inline (item, index, currentIndex) callback type-checks and SortableLabelFor imports from the SFC', () => {
+    expect(consumerErrors(files(LABEL_OK('./SortableList.vue', true)))).toEqual([]);
+  });
+
+  it('SortableLabelFor is importable from the leaf barrel (src/index.ts)', () => {
+    const barrel = readFileSync(resolve(PKG, 'packages/vue/src/index.ts'), 'utf8');
+    expect(consumerErrors(files(LABEL_OK('./index', false), SRC, { 'index.ts': barrel }))).toEqual([]);
+  });
+
+  it('negative: index is a number, not a string', () => {
+    const errs = consumerErrors(files(NEG(`<SortableList :labelFor="(item, index: string) => item.label + index" />`)));
+    expect(errs.join('\n')).toMatch(/not assignable/);
+  });
+
+  it('premise: with the old `type: Function` prop the negative compiles', () => {
+    const old = SRC.replace('type: SortableLabelFor,', 'type: Function,');
+    expect(old).not.toBe(SRC);
+    expect(consumerErrors(files(NEG(`<SortableList :labelFor="(item, index: string) => item.label + index" />`), old))).toEqual([]);
+  });
+});

@@ -45,9 +45,12 @@ export interface ListEntry {
   keyOf(item: unknown, index: number): string;
   /**
    * The screen-reader label of one of this list's items (its `labelFor`, else
-   * `item.label`, else the text of `row`, the item's row element).
+   * `item.label`, else the text of `row`, the item's row element). `index` is
+   * the row's position after the change being announced (its destination);
+   * `currentIndex` its position before it (default: `index`), passed to
+   * `labelFor` as its third argument.
    */
-  labelOf(item: unknown, index: number, row?: HTMLElement | null): string;
+  labelOf(item: unknown, index: number, row?: HTMLElement | null, currentIndex?: number): string;
   /** The text this list says for announcement `kind` (its `announcements`, else the default). */
   message(kind: AnnouncementKind, ctx: AnnouncementContext): string;
   /**
@@ -56,6 +59,13 @@ export interface ListEntry {
    * when the key was handled (the caller then calls preventDefault).
    */
   onKey(key: string, shift: boolean): boolean;
+  /**
+   * Focus landed on `node` (reported to the list holding the lift by every
+   * list's `focusin` listener). The holder ends the lift as a drop when `node`
+   * is not the lifted row's own focus owner (see `liftOwnsFocus`). Optional:
+   * an older copy of the component sharing this registry has no such method.
+   */
+  focusMoved?(node: Node | null): void;
   write(next: unknown[]): void;
   setLifted(index: number | null): void;
   announce(text: string): void;
@@ -213,6 +223,97 @@ export function composedCompare(a: Node, b: Node): number {
   const bShadow = (childB as any).host === cb[ib];
   if (aShadow !== bShadow) return aShadow ? -1 : 1;
   return 0;
+}
+
+/** True for an element node (not a shadow root, text or document). */
+function isElement(n: any): n is Element {
+  return n != null && n.nodeType === 1;
+}
+
+/** Whether `row` is a direct row of `listEl` carrying data-id `key`. */
+function isLiftedRow(row: any, listEl: HTMLElement, key: string): boolean {
+  return (
+    isElement(row) &&
+    row.classList.contains('rozie-sortable-item') &&
+    row.parentNode === listEl &&
+    row.getAttribute('data-id') === key
+  );
+}
+
+/**
+ * The row a handle belongs to: from the handle, the nearest `.rozie-sortable-item`
+ * up the composed tree (slot assignment, then parent, then shadow host), or null.
+ */
+function rowOfHandle(handle: Element): Element | null {
+  let m: any = composedParent(handle);
+  while (m) {
+    if (isElement(m) && m.classList.contains('rozie-sortable-item')) return m;
+    m = composedParent(m);
+  }
+  return null;
+}
+
+/**
+ * The element at or above `node` (composed tree) that matches the handle
+ * selector, met before any other row: the handle `node` is at or inside, or
+ * null (a press or focus inside a row but outside every handle, or on another
+ * row's content).
+ */
+function handleAt(node: Node, selector: string): Element | null {
+  let n: any = node;
+  while (n) {
+    if (isElement(n)) {
+      if (safeMatches(n, selector)) return n;
+      if (n.classList.contains('rozie-sortable-item')) return null;
+    }
+    n = composedParent(n);
+  }
+  return null;
+}
+
+/**
+ * Whether `node` (where focus just landed) belongs to the lifted row's own
+ * focus: the lift holder's row with data-id `liftKey` in row mode
+ * (`handleSelector` null: the row element itself), or, in handle mode, the
+ * handle in that row (`node` is at or inside an element matching
+ * `handleSelector` whose row is the lifted one, reached without crossing another
+ * row). Anything else — another row, other content of the lifted row, the list
+ * element, a row of a list nested in the lifted row, no node — is focus that
+ * left the lift. Pure DOM; no tag or type checks.
+ */
+export function liftOwnsFocus(
+  node: Node | null,
+  holderListEl: HTMLElement,
+  liftKey: string,
+  handleSelector: string | null,
+): boolean {
+  if (node == null) return false;
+  if (handleSelector == null) return isLiftedRow(node, holderListEl, liftKey);
+  const handle = handleAt(node, handleSelector);
+  if (handle == null) return false;
+  return isLiftedRow(rowOfHandle(handle), holderListEl, liftKey);
+}
+
+/**
+ * Whether a pointer press at `node` is on the lifted row: in row mode on the
+ * row or anything inside it (the row is what a pointer grabs), in handle mode
+ * on the row's handle (as `liftOwnsFocus`). A press anywhere else ends the lift
+ * as a drop.
+ */
+export function pressInsideLift(
+  node: Node | null,
+  holderListEl: HTMLElement,
+  liftKey: string,
+  handleSelector: string | null,
+): boolean {
+  if (node == null) return false;
+  if (handleSelector != null) return liftOwnsFocus(node, holderListEl, liftKey, handleSelector);
+  let n: any = node;
+  while (n) {
+    if (isLiftedRow(n, holderListEl, liftKey)) return true;
+    n = composedParent(n);
+  }
+  return false;
 }
 
 export function isRenderable(el: HTMLElement): boolean {

@@ -45,7 +45,7 @@ const items = ref([
 | `disableKeyboard` | `Boolean` | `false` |  |  |
 | `keyboardTrigger` | `SortableKeyboardTrigger` | `"row"` |  |  |
 | `options` | `Object` | `{}` |  |  |
-| `labelFor` | `Function` | `null` |  |  |
+| `labelFor` | `SortableLabelFor` | `null` |  |  |
 | `ghostClass` | `String` | `null` |  |  |
 | `chosenClass` | `String` | `null` |  |  |
 | `dragClass` | `String` | `null` |  |  |

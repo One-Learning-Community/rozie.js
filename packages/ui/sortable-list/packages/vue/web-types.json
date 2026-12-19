@@ -82,7 +82,7 @@
             },
             {
               "name": "keyboard-trigger",
-              "description": "Which element drives keyboard reordering. `'row'` (default): rows are tab stops and the keys on the focused row drive reordering. `'handle'`: rows are NOT tab stops, and only keys pressed inside the element matched by `handle` (inside that row) drive the same Space/Enter lift-drop, Arrow move, Shift+Arrow hop and Escape cancel flow; handled keys call preventDefault so a handle `<button>`'s click does not fire. The consumer owns the handle markup (recommended: a `<button>` with its own aria-label such as \"Reorder Hero banner\") and the component adds no tabindex or role to slot content. `'handle'` without `handle` turns keyboard reordering off and logs a console warning. `disabled`/`disableKeyboard` still apply. Typed as `SortableKeyboardTrigger` (`'row' | 'handle'`); at runtime any value other than `'handle'` behaves as `'row'`.",
+              "description": "Which element drives keyboard reordering. `'row'` (default): rows are tab stops and the keys on the focused row drive reordering. `'handle'`: rows are NOT tab stops, and only keys pressed inside the element matched by `handle` (inside that row) drive the same Space/Enter lift-drop, Arrow move, Shift+Arrow hop and Escape cancel flow; handled keys call preventDefault so a handle `<button>`'s click does not fire. A click on the handle with `detail === 0` (what a screen reader's browse mode or `element.click()` sends instead of Space/Enter) acts as Space: it lifts the row, and on a lifted row it drops it; a mouse click never lifts. The consumer owns the handle markup (recommended: a `<button>` with its own aria-label such as \"Reorder Hero banner\") and the component adds no tabindex or role to slot content. `'handle'` without `handle` turns keyboard reordering off and logs a console warning. `disabled`/`disableKeyboard` still apply. Typed as `SortableKeyboardTrigger` (`'row' | 'handle'`); at runtime any value other than `'handle'` behaves as `'row'`.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
                 "SortableKeyboardTrigger"
@@ -100,10 +100,10 @@
             },
             {
               "name": "label-for",
-              "description": "Optional `(item, idx) => string` returning the screen-reader label for the aria-live announcer during keyboard drag. Defaults to `item.label`; without a `label` field, the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`.",
+              "description": "Optional `(item, index, currentIndex) => string` returning the screen-reader label for the aria-live announcer during keyboard drag. `index` is the row's position after the change being announced (its destination), `currentIndex` its position before it (for a move between lists, its position in the list it came from; equal to `index` when the row does not move). Read the label from `item`: a consumer that applies moves from the `reorder` event has not moved its data yet when the list announces a move, so `items[index]` is not this row. Defaults to `item.label`; without a `label` field, the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`. Typed as `SortableLabelFor`.",
               "doc-url": "https://github.com/One-Learning-Community/rozie.js#readme",
               "type": [
-                "function"
+                "SortableLabelFor"
               ],
               "default": "null"
             },

@@ -95,3 +95,43 @@ describe('ANGULAR-SORTABLE-LIST-ANNOUNCEMENTS — consumer of the announcements 
     expect(consumerErrors(files(NEG(`export const bad: Input = { moved: ({ label }) => label.toFixed() };`), old))).toEqual([]);
   });
 });
+
+// Quick 261217-4fe (bug #6): the `labelFor` input is typed `SortableLabelFor`
+// (item, index, currentIndex), so a callback annotating `index` as a string is
+// a type error. At HEAD the input was an untyped `Function`.
+const LABEL_PRELUDE = (from: string) => `import { SortableList, type SortableLabelFor } from '${from}';
+/** What the \`labelFor\` input accepts. */
+type LabelInput = NonNullable<ReturnType<SortableList['labelFor']>>;
+`;
+const LABEL_OK = (from: string) => `${LABEL_PRELUDE(from)}
+const typedFor: SortableLabelFor = (item, index, currentIndex) => String(item.name) + index.toFixed(0) + currentIndex.toFixed(0);
+const inline: LabelInput = (item, index, currentIndex) => item.name + index.toFixed(0) + currentIndex.toFixed(0);
+const same: LabelInput = typedFor;
+void inline; void same;
+`;
+const LABEL_NEG = `import { SortableList } from './SortableList';
+type LabelInput = NonNullable<ReturnType<SortableList['labelFor']>>;
+export const bad: LabelInput = (item, index: string) => item.label + index;
+`;
+
+describe('ANGULAR-SORTABLE-LIST-LABELFOR — consumer of the labelFor input', () => {
+  it('an inline (item, index, currentIndex) callback type-checks and SortableLabelFor imports from the component', () => {
+    expect(consumerErrors(files(LABEL_OK('./SortableList')))).toEqual([]);
+  });
+
+  it('SortableLabelFor is importable from the leaf barrel (src/index.ts)', () => {
+    const barrel = readFileSync(resolve(PKG, 'packages/angular/src/index.ts'), 'utf8');
+    expect(consumerErrors(files(LABEL_OK('./index'), SRC, { 'index.ts': barrel }))).toEqual([]);
+  });
+
+  it('negative: index is a number, not a string', () => {
+    const errs = consumerErrors(files(LABEL_NEG));
+    expect(errs.join('\n')).toMatch(/not assignable/);
+  });
+
+  it('premise: with the old `type: Function` prop the negative compiles', () => {
+    const old = SRC.replace('type: SortableLabelFor,', 'type: Function,');
+    expect(old).not.toBe(SRC);
+    expect(consumerErrors(files(LABEL_NEG, old))).toEqual([]);
+  });
+});

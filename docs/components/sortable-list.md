@@ -85,7 +85,7 @@ To see what each target's emitted code looks like, visit the [SortableList examp
 | `swapThreshold` | `Number` | `1` | yes | SortableJS swap-threshold (0..1). Lower = swap earlier. Reapplied live via `instance.option('swapThreshold', v)` — SortableJS reads it on every dragover, so no remount is needed. |
 | `cloneable` | `Boolean` | `false` | yes | High-level prop that replaces a string `group` with SortableJS's `{ name, pull: 'clone', put: false }` object form: the list deposits copies and takes nothing back, by mouse or keyboard. See [Clone mode](#clone-mode). Reapplied live — toggling `cloneable` (or changing `group`) recomputes the clone-mode shape and reapplies it via `instance.option('group', …)`, no remount. |
 | `options` | `Object` | `{}` | yes | Verbatim SortableJS options pass-through for anything not covered by the named props above. The named props win on key conflict, but `options` lands AFTER them in the merge so consumers can override defaults; handler keys (`onStart`, `onEnd`, `onUpdate`, `onAdd`, `onRemove`, `onClone`) are stripped — the helper owns those paths. When `options` changes, each key whose value changed is reapplied via `instance.option(key, v)`, no remount, so mouse and keyboard obey the same values. A key you drop goes back to its named prop (`sort` and `draggable` to the component default); any other dropped key keeps its last value until you set it. `forceFallback` is read only at construction. |
-| `labelFor` | `Function` | `null` | yes | Optional `(item, idx) => string` returning the screen-reader label for the aria-live announcer (keyboard-drag accessibility). Without it the announcer reads `item.label`, else the row's text, else `String(item)` for a primitive, else `item {position}`. |
+| `labelFor` | `SortableLabelFor` | `null` | yes | Optional `(item, index, currentIndex) => string` returning the screen-reader label for the aria-live announcer (keyboard-drag accessibility). `index` is the row's position after the change being announced (its destination), `currentIndex` its position before it. Read the label from `item`, not from your own array at `index`: a consumer that applies moves from the `reorder` event has not moved its data yet when the list announces a move. Without `labelFor` the announcer reads `item.label`, else the row's text, else `String(item)` for a primitive, else `item {position}`. |
 | `listClass` | `String \| Array \| Object` | `""` | yes | Extra class(es) merged onto the list container (the SortableJS root). Accepts a string, an array, or an object (Vue-style class binding), normalized via the cross-target class normalizer. Bridges `.list-group`, a flex/grid parent, or `:nth-child` styling. |
 | `itemClass` | `String \| Array \| Object \| Function` | `""` | yes | Extra class(es) merged onto every item row. Accepts a string, an array, an object (Vue-style class binding), or a `(item, index) => class` function for per-row classes, normalized via the cross-target class normalizer. Bridges `.list-group-item` and per-row layout/styling. |
 | `listLabel` | `String` | `null` | yes | The list's human name, such as `"Top sidebar"`. Sets `aria-label` on the list container (`role="list"`) and names the list in keyboard announcements. Pass the same words as the zone's visible heading. |
@@ -313,6 +313,8 @@ The canonical example is [`SortableListNestedDemo`](https://github.com/One-Learn
 - Space (or Enter) drops it.
 - Escape cancels: the row goes back to the list and position it was lifted from. A clone copy is removed.
 
+A lift ends as a drop when focus moves to another element (Tab away, a click on an input elsewhere) or the pointer is pressed outside the lifted row's handle (in row mode, outside the row): the list says "Dropped ..." and moves no focus, so a later arrow key on another row moves nothing. The library's own refocus after each move never ends it, and switching windows doesn't either.
+
 These keys act only while a row is lifted, so they never take keys away from fields inside a row. The aria-live announcer reads, for example, "Lifted Apple, position 1 of 5", "Moved Apple to position 2 of 5", "Dropped Apple at position 2 of 5" and "Cancelled. Apple returned to position 1 of 5". A key that would not move the row says why: "Apple is already first" or "Apple is already last". Every message can be reworded or translated; see [Announcements](#announcements).
 
 The keyboard follows the same SortableJS rules as the mouse:
@@ -334,7 +336,19 @@ After every keyboard move, focus returns to the moved row (or its handle in hand
 
 A focused row shows a 2px ring only for keyboard focus (`:focus-visible`), and the lifted row a 3px inset ring with a light tint. The ring is `#1a73e8` in every color scheme, so it has at least 3:1 contrast on light and dark rows alike (4.5:1 on white, 4.2:1 on `#121212`, 3.7:1 on `#1e1e1e`). If your rows use a background it doesn't contrast with (a mid-blue, say), set `--rozie-sortable-list-ring` to a color with 3:1 contrast against it. In handle mode the handle is your own element, so give it its own focus style.
 
-To customize the aria-live label per row, pass `:labelFor="(item) => item.title"`. By default the announcer reads `item.label`; without a `label` field it reads the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`. Pass `labelFor` when the row's text is not a good name (a row full of controls, say).
+To customize the aria-live label per row, define a function in your script block and bind it, reading the label from `item`:
+
+```rozie
+<script>
+const labelFor = (item) => item.title
+</script>
+
+<SortableList r-model:items="$data.items" :labelFor="labelFor" />
+```
+
+`labelFor` is called as `labelFor(item, index, currentIndex)`. `index` is the row's position after the change being announced (its destination), and `currentIndex` its position before it (for a move between lists, its position in the list it came from; equal to `index` when the row doesn't move). Don't read `items[index]` to get the label when you apply moves from the `reorder` event yourself: the list announces a move before your data has moved, so that index still holds a neighbour. The result is spoken through `String()`; the type is `SortableLabelFor`.
+
+By default the announcer reads `item.label`; without a `label` field it reads the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`. Pass `labelFor` when the row's text is not a good name (a row full of controls, say).
 
 #### Moving between lists by keyboard
 
@@ -470,6 +484,7 @@ The rules:
 - The handle is the selector SortableJS runs with: the `handle` prop, or `options.handle` / `option('handle', v)`, which win over it.
 - Only keys pressed inside the handle count. They are the same keys as row mode (Space/Enter lift and drop, the arrow keys, Home/End, Page Up/Page Down, Shift+arrow hop, Escape cancel), with the same aria-live announcements. Typing into the row's input is left alone.
 - Handled keys call `preventDefault`, so the handle button's own click does not fire.
+- A click on the handle with `detail === 0` acts as Space: it lifts the row, and on a lifted row it drops it. Screen readers in browse mode (NVDA, JAWS) turn Space and Enter into such a click and keep the arrow keys, and `element.click()` sends one too. A mouse click (`detail` 1 or more) never lifts: a press on the handle starts a pointer drag.
 - Focus returns to the moved row's handle after each move, on every framework.
 - You own the handle markup and its accessible name. The component adds no `tabindex` or `role` to slot content.
 - The default slot receives `instructionsId`, the id of the hidden instructions element. Bind it as the handle's `aria-describedby` so screen readers read the keys on focus. It is `null` until the list has mounted (the id is assigned then, so server-rendered markup and the first browser render agree); `aria-describedby` bound to `null` renders no attribute. On Lit this works for rows rendered through `rozieSlots.default` (the Lit quick start) and for Rozie consumers, whose rows live inside the list's shadow root; markup placed in the element's light DOM can't reference an id across the shadow boundary.

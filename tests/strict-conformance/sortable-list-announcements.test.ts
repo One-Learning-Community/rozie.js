@@ -151,3 +151,71 @@ describe('SORTABLE-LIST-ANNOUNCEMENTS — strict consumer of the announcements p
     });
   }
 });
+
+// Quick 261217-4fe (bug #6): `labelFor` is typed `SortableLabelFor`, so a
+// consumer callback's parameters are typed `(item, index, currentIndex)`: a
+// callback annotating `index` as a string is a type error. At HEAD the prop was
+// an untyped function (`Function` / `(...args: any[]) => any`), so the negative
+// compiled and `SortableLabelFor` did not exist.
+const LABEL_JSX_OK = (from: string) => `import { default as SortableList, type SortableLabelFor } from '${from}';
+const typedFor: SortableLabelFor = (item, index, currentIndex) => String(item.name) + index.toFixed(0) + currentIndex.toFixed(0);
+export const inline = (
+  <SortableList items={[]} labelFor={(item, index, currentIndex) => item.name + index.toFixed(0) + currentIndex.toFixed(0)} />
+);
+export const viaConst = <SortableList items={[]} labelFor={typedFor} />;
+`;
+const LABEL_LIT_OK = (from: string) => `import { default as SortableList, type SortableLabelFor } from '${from}';
+declare const el: SortableList;
+const typedFor: SortableLabelFor = (item, index, currentIndex) => String(item.name) + index.toFixed(0) + currentIndex.toFixed(0);
+el.labelFor = (item, index, currentIndex) => item.name + index.toFixed(0) + currentIndex.toFixed(0);
+el.labelFor = typedFor;
+el.labelFor = null;
+`;
+const LABEL_NEG: Record<Case, string> = {
+  react: `export const bad = <SortableList labelFor={(item, index: string) => item.label + index} />;`,
+  'react-dts': `export const bad = <SortableList labelFor={(item, index: string) => item.label + index} />;`,
+  solid: `export const bad = <SortableList labelFor={(item, index: string) => item.label + index} />;`,
+  lit: `el.labelFor = (item, index: string) => item.label + index;`,
+};
+
+describe('SORTABLE-LIST-LABELFOR — strict consumer of the labelFor prop (react/solid/lit)', () => {
+  for (const c of CASES) {
+    describe(c.kind, () => {
+      const ok = c.target === 'lit' ? LABEL_LIT_OK('./SortableList') : LABEL_JSX_OK('./SortableList');
+      const run = (consumer: string, source?: string, extra: Record<string, string> = {}) =>
+        typecheckCompiled({ target: c.target, files: { ...files(c.kind, source), ...extra, [c.consumer]: consumer }, nodeModulesFrom: c.nm });
+
+      it('an inline (item, index, currentIndex) callback type-checks and SortableLabelFor is importable', () => {
+        const { raw, inventory } = run(ok);
+        expect(consumerErrors(inventory, c.consumer), raw).toBe(0);
+      });
+
+      (c.kind === 'react-dts' ? it.skip : it)('SortableLabelFor is importable from the leaf barrel (src/index.ts)', () => {
+        const index = readFileSync(resolve(ROOT, c.nm, 'src/index.ts'), 'utf8');
+        const consumer = c.target === 'lit' ? LABEL_LIT_OK('./index') : LABEL_JSX_OK('./index');
+        const { raw, inventory } = run(consumer, undefined, { 'index.ts': index });
+        expect(consumerErrors(inventory, c.consumer), raw).toBe(0);
+      });
+
+      const head = c.target === 'lit'
+        ? `import SortableList from './SortableList';\ndeclare const el: SortableList;\n`
+        : `import SortableList from './SortableList';\n`;
+
+      it('negative fails for the right reason: index is a number, not a string', () => {
+        const { raw, inventory } = run(`${head}${LABEL_NEG[c.kind]}\n`);
+        expect(consumerErrors(inventory, c.consumer)).toBeGreaterThan(0);
+        expect(raw).toMatch(/Type 'number' is not assignable to type 'string'|Types of parameters 'index' and 'index' are incompatible|not assignable to/);
+        expect(raw).not.toMatch(/TS2304|TS2305|TS2614|Cannot find name/);
+      });
+
+      // Premise (the gate is not vacuous): with the old untyped function prop
+      // the same negative compiles.
+      it('premise: with the old `type: Function` prop the negative compiles', () => {
+        const old = SRC.replace('type: SortableLabelFor,', 'type: Function,');
+        expect(old).not.toBe(SRC);
+        const { raw, inventory } = run(`${head}${LABEL_NEG[c.kind]}\n`, old);
+        expect(consumerErrors(inventory, c.consumer), raw).toBe(0);
+      });
+    });
+  }
+});

@@ -41,6 +41,16 @@ export interface SortablePayload {
 export type SortableKeyboardTrigger = 'row' | 'handle';
 /** Which arrow keys move a lifted row within the list (the `orientation` prop). */
 export type SortableOrientation = 'vertical' | 'horizontal';
+/**
+ * The `labelFor` prop: the screen-reader label of one row. `index` is the row's
+ * position AFTER the change being announced (its destination), `currentIndex` its
+ * position BEFORE it (for a move between lists, its position in the list it came
+ * from; equal to `index` when the row does not move). The result is spoken through
+ * `String()`. Read the label from `item`: a consumer that applies moves from the
+ * `reorder` event has not moved its data yet when the list announces a move, so
+ * `items[index]` is not this row.
+ */
+export type SortableLabelFor = (item: any, index: number, currentIndex: number) => unknown;
 </script>
 <script lang="ts">
 import { applyListeners, rozieAttr, rozieClass, rozieDisplay, rozieStyle } from '@rozie/runtime-svelte';
@@ -80,7 +90,7 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
    */
   disableKeyboard?: boolean;
   /**
-   * Which element drives keyboard reordering. `'row'` (default): rows are tab stops and the keys on the focused row drive reordering. `'handle'`: rows are NOT tab stops, and only keys pressed inside the element matched by `handle` (inside that row) drive the same Space/Enter lift-drop, Arrow move, Shift+Arrow hop and Escape cancel flow; handled keys call preventDefault so a handle `<button>`'s click does not fire. The consumer owns the handle markup (recommended: a `<button>` with its own aria-label such as "Reorder Hero banner") and the component adds no tabindex or role to slot content. `'handle'` without `handle` turns keyboard reordering off and logs a console warning. `disabled`/`disableKeyboard` still apply. Typed as `SortableKeyboardTrigger` (`'row' | 'handle'`); at runtime any value other than `'handle'` behaves as `'row'`.
+   * Which element drives keyboard reordering. `'row'` (default): rows are tab stops and the keys on the focused row drive reordering. `'handle'`: rows are NOT tab stops, and only keys pressed inside the element matched by `handle` (inside that row) drive the same Space/Enter lift-drop, Arrow move, Shift+Arrow hop and Escape cancel flow; handled keys call preventDefault so a handle `<button>`'s click does not fire. A click on the handle with `detail === 0` (what a screen reader's browse mode or `element.click()` sends instead of Space/Enter) acts as Space: it lifts the row, and on a lifted row it drops it; a mouse click never lifts. The consumer owns the handle markup (recommended: a `<button>` with its own aria-label such as "Reorder Hero banner") and the component adds no tabindex or role to slot content. `'handle'` without `handle` turns keyboard reordering off and logs a console warning. `disabled`/`disableKeyboard` still apply. Typed as `SortableKeyboardTrigger` (`'row' | 'handle'`); at runtime any value other than `'handle'` behaves as `'row'`.
    */
   keyboardTrigger?: SortableKeyboardTrigger;
   /**
@@ -88,9 +98,9 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
    */
   options?: any;
   /**
-   * Optional `(item, idx) => string` returning the screen-reader label for the aria-live announcer during keyboard drag. Defaults to `item.label`; without a `label` field, the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`.
+   * Optional `(item, index, currentIndex) => string` returning the screen-reader label for the aria-live announcer during keyboard drag. `index` is the row's position after the change being announced (its destination), `currentIndex` its position before it (for a move between lists, its position in the list it came from; equal to `index` when the row does not move). Read the label from `item`: a consumer that applies moves from the `reorder` event has not moved its data yet when the list announces a move, so `items[index]` is not this row. Defaults to `item.label`; without a `label` field, the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`. Typed as `SortableLabelFor`.
    */
-  labelFor?: ((...args: any[]) => any) | null;
+  labelFor?: (SortableLabelFor) | null;
   /**
    * Class name applied to the drop-placeholder (ghost) element while dragging. Forwarded live via `instance.option`, so toggling it at runtime takes effect without a remount.
    */
@@ -222,7 +232,7 @@ let hasHopPeer = $state(false);
 let listEl = $state<HTMLElement | undefined>(undefined);
 
 import { ROW_DRAGGABLE, orderByKeys, reapplyOptions, useSortableJS } from './internal/useSortableJS';
-import { afterFlush, canHop, getKeyboardRegistry, isRenderable, nextInstructionsId, rowLiftable } from './internal/keyboardRegistry';
+import { afterFlush, canHop, getKeyboardRegistry, isRenderable, liftOwnsFocus, nextInstructionsId, pressInsideLift, rowLiftable } from './internal/keyboardRegistry';
 import { announcementText, defaultInstructions, fallbackLabel } from './internal/announcements';
 let instance: any = null;
 // The `options` object SortableJS was last given (see the `options` watcher).
@@ -339,14 +349,18 @@ const itemStyleFor = (item: any, index: any) => {
 // a plain null compare — NO runtime callable-type coercion. Without
 // `labelFor` or a `label` field, the row's text (`row`), else `String(item)`
 // for a primitive, else `item {position}`.
-const labelOf = (item: any, idx: any, row: HTMLElement | null = null) => {
-  if (labelFor !== null) return labelFor(item, idx);
+const labelOf = (item: any, idx: any, row: HTMLElement | null = null, currentIdx = idx) => {
+  if (labelFor !== null) return labelFor(item, idx, currentIdx);
   if (item !== null && typeof item === 'object' && item.label != null) return item.label;
   return fallbackLabel(item, idx, row);
 };
 // The text this list's live region showed last (see the registry entry's
 // `announce`).
 let lastSpoken = '';
+// True while this list's own refocus (`refocusRow`) is calling `.focus()`, so
+// the `focusin` listeners that end a lift when focus leaves
+// (`liftFocusMoved`) never take the library's own refocus for focus leaving.
+let ownFocus = false;
 // Keyboard handler (Phase 16 R7): Space/Enter lift and drop; while lifted,
 // ArrowUp/ArrowDown (ArrowLeft/ArrowRight when horizontal), Home/End and
 // PageUp/PageDown move the row, and Escape returns it to where it was lifted
@@ -481,7 +495,12 @@ const refocusRow = (item: any, idx: any) => {
       if (row.getAttribute('data-id') === key) {
         const target = useHandle ? row.querySelector(sel) : row;
         if (target && typeof target.focus === 'function') {
-          target.focus();
+          ownFocus = true;
+          try {
+            target.focus();
+          } finally {
+            ownFocus = false;
+          }
           const l = registry.lift;
           if (l != null && l === pending && l.key === key) {
             l.focusPending = false;
@@ -533,7 +552,15 @@ const focusNearRow = (index: number, key: string | null = null) => {
     }
     const row = rows.find((r: any) => key != null && r.getAttribute('data-id') === key) ?? rows[Math.max(0, Math.min(rows.length - 1, index))];
     const target = useHandle ? row.querySelector(sel) : row;
-    if (target && typeof target.focus === 'function') target.focus();
+    if (target && typeof target.focus === 'function') {
+      // The library's own focus: see `ownFocus`.
+      ownFocus = true;
+      try {
+        target.focus();
+      } finally {
+        ownFocus = false;
+      }
+    }
   };
   queueMicrotask(focusIt);
   setTimeout(focusIt, 0);
@@ -551,11 +578,14 @@ const speak = (target: any, text: any) => {
 // Say announcement `kind` from `target`, in `target`'s words: its
 // `announcements` function for that kind, else the default text (see
 // ./internal/announcements). `index` is the row's 0-based position in
-// `target`, `row` the row element its label is read from (when there is no
+// `target` after the change being said (its destination), `currentIndex` its
+// position before it (what `labelFor` gets as its third argument: the same as
+// `index` when the row does not move, its position in the list it left for a
+// move between lists), `row` the row element its label is read from (when there is no
 // `labelFor` or `label` field), and `total` how many rows `target` holds after
 // the change (null for the kinds without a position). A function returning
 // null or '' clears the region, so nothing is said.
-const say = (target: any, kind: AnnouncementKind, item: unknown, index: number, row: HTMLElement | null, total: number | null = null, fromList: any = null) => {
+const say = (target: any, kind: AnnouncementKind, item: unknown, index: number, currentIndex: number, row: HTMLElement | null, total: number | null = null, fromList: any = null) => {
   const ctx: any = {
     item,
     list: registry.listName(target)
@@ -567,7 +597,7 @@ const say = (target: any, kind: AnnouncementKind, item: unknown, index: number, 
   Object.defineProperty(ctx, 'label', {
     enumerable: true,
     get: () => {
-      if (label === null) label = target.labelOf(item, index, row);
+      if (label === null) label = target.labelOf(item, index, row, currentIndex);
       return label;
     }
   });
@@ -592,7 +622,7 @@ const loseLift = (unmounting = false) => {
   registry.lift = null;
   h.setLifted(null);
   if (!unmounting) {
-    say(h, 'liftEnded', lift.item, lift.index ?? lift.origin.index, lift.liftedRowEl);
+    say(h, 'liftEnded', lift.item, lift.index ?? lift.origin.index, lift.index ?? lift.origin.index, lift.liftedRowEl);
     h.focusNear(lift.index ?? lift.origin.index);
   }
   const payload = {
@@ -654,7 +684,7 @@ const moveLiftTo = (toIndex: any, dir: any) => {
   const el = h.rowEl(from);
   if (to === from) {
     // Nowhere to go: say so (the row is already at that end).
-    say(h, dir < 0 ? 'atStart' : 'atEnd', items[from], from, el ?? lift.liftedRowEl, items.length);
+    say(h, dir < 0 ? 'atStart' : 'atEnd', items[from], from, from, el ?? lift.liftedRowEl, items.length);
     return;
   }
   const next = [...items];
@@ -670,7 +700,7 @@ const moveLiftTo = (toIndex: any, dir: any) => {
   // Name the row that MOVED from the local `moved` item: on React/Vue/Lit the
   // items prop still holds the pre-write array here. Labels come from the
   // holder's own `labelFor`.
-  say(h, 'moved', moved, to, el, items.length);
+  say(h, 'moved', moved, to, from, el, items.length);
   h.focusRow(moved, to);
   h.emit('reorder', {
     interaction: 'keyboard',
@@ -706,7 +736,7 @@ const hop = (dir: any) => {
   lift.liftedRowEl = el ?? lift.liftedRowEl;
   const to = registry.findHopTarget(from, dir);
   if (to == null) {
-    say(from, dir === 1 ? 'noListAfter' : 'noListBefore', data, i, el ?? lift.liftedRowEl);
+    say(from, dir === 1 ? 'noListAfter' : 'noListBefore', data, i, i, el ?? lift.liftedRowEl);
     return;
   }
   const origin = lift.origin;
@@ -736,7 +766,7 @@ const hop = (dir: any) => {
     });
     from.setLifted(null);
     to.setLifted(home);
-    say(to, 'movedToList', data, home, el, toItems.length, from);
+    say(to, 'movedToList', data, home, i, el, toItems.length, from);
     to.focusRow(toItems[home], home);
     return;
   }
@@ -784,7 +814,7 @@ const hop = (dir: any) => {
   });
   from.setLifted(null);
   to.setLifted(at);
-  say(to, 'movedToList', data, at, el, toItems.length + 1, from);
+  say(to, 'movedToList', data, at, i, el, toItems.length + 1, from);
   to.focusRow(data, at);
 };
 // End the active keyboard lift. 'drop' leaves the row where it is ('off' too,
@@ -812,7 +842,7 @@ const endLift = (kind: any) => {
   if (kind === 'drop' || kind === 'off') {
     // A row that hopped always names its list, even back in its origin. The
     // keyboard turned off mid-lift ('off') ends it where it is, too.
-    if (kind === 'off') say(h, 'liftEnded', item, at, row);else say(h, lift.hopped ? 'droppedInList' : 'dropped', item, at, row, items.length);
+    if (kind === 'off') say(h, 'liftEnded', item, at, at, row);else say(h, lift.hopped ? 'droppedInList' : 'dropped', item, at, at, row, items.length);
     h.setLifted(null);
     registry.lift = null;
     keyboardStartEnd('end', lift, origin.list, h, origin.index, at, el);
@@ -838,7 +868,7 @@ const endLift = (kind: any) => {
       newIndex: -1
     });
     h.setLifted(null);
-    say(h, 'cancelledRemoved', item, at, row);
+    say(h, 'cancelledRemoved', item, at, at, row);
     if (rest.length > 0) {
       const k = Math.min(at, rest.length - 1);
       h.focusRow(rest[k], k);
@@ -860,7 +890,7 @@ const endLift = (kind: any) => {
     // The origin list has unmounted, is hidden, or has its keyboard off:
     // there is nowhere to return to (focus would be stranded), so the row
     // stays where it is (the lift ends as a drop at its position).
-    say(h, 'cancelledStays', item, at, row, items.length);
+    say(h, 'cancelledStays', item, at, at, row, items.length);
     h.setLifted(null);
     registry.lift = null;
     keyboardStartEnd('end', lift, origin.list, h, origin.index, at, el);
@@ -885,7 +915,7 @@ const endLift = (kind: any) => {
         newIndex: to
       });
     }
-    say(h, lift.hopped ? 'cancelledReturnedToList' : 'cancelledReturned', item, to, row, items.length);
+    say(h, lift.hopped ? 'cancelledReturnedToList' : 'cancelledReturned', item, to, at, row, items.length);
     h.setLifted(null);
     registry.lift = null;
     keyboardStartEnd('end', lift, origin.list, h, origin.index, to, el);
@@ -936,7 +966,7 @@ const endLift = (kind: any) => {
   // `home` holds the lift during its write, so a target whose items watcher
   // runs synchronously on the write (Solid) highlighted the row there: clear it.
   home.setLifted(null);
-  say(home, 'cancelledReturnedToList', item, back, row, homeItems.length + (lift.copy ? 0 : 1));
+  say(home, 'cancelledReturnedToList', item, back, at, row, homeItems.length + (lift.copy ? 0 : 1));
   home.focusRow(lift.copy ? homeItems[back] : item, back);
   registry.lift = null;
   keyboardStartEnd('end', lift, home, home, origin.index, back, lift.copy ? home.rowEl(back) : el);
@@ -988,10 +1018,13 @@ const startLift = (index: any) => {
     index
   };
   liftedIndex = index;
-  say(entry, 'lifted', item, index, registry.lift.liftedRowEl, items.length);
+  say(entry, 'lifted', item, index, index, registry.lift.liftedRowEl, items.length);
   keyboardStartEnd('start', registry.lift, entry, entry, index, index);
 };
-const onRowKeyDown = ($event: any, index: any) => {
+// The shared body of a row's key handling, fed by a keydown (`onRowKeyDown`)
+// and, in handle mode, by a detail-0 click on the handle (`onRowClick`, which
+// passes Space): `key` is the key and `shift` whether Shift is held.
+const rowKey = ($event: any, index: any, key: any, shift: any) => {
   // Origin guard — must run FIRST, before the keyboardEnabled() check.
   //  - handle mode (keyboardTrigger='handle'): reorder keys apply ONLY when the
   //    keydown came from inside this row's `handle` element. A missing `handle`
@@ -1020,13 +1053,12 @@ const onRowKeyDown = ($event: any, index: any) => {
   // list (another group, or none) — keeps single-list behaviour: Space/Enter
   // there drops the foreign lift and lifts its own row, other keys do nothing.
   const lift = registry.lift;
-  const key = $event.key;
   if (lift != null) {
     const mine = groupNameOf(effectiveGroup());
     const sameGroup = mine != null && mine === groupNameOf(lift.holder.group());
     const fromLiftedRow = lift.liftedRowEl != null && $event.currentTarget === lift.liftedRowEl;
     if (lift.holder === entry || sameGroup && (fromLiftedRow || lift.focusPending === true)) {
-      if (lift.holder.onKey(key, !!$event.shiftKey)) $event.preventDefault();
+      if (lift.holder.onKey(key, shift)) $event.preventDefault();
       return;
     }
   }
@@ -1044,6 +1076,18 @@ const onRowKeyDown = ($event: any, index: any) => {
     if (lift != null) endLift('drop');
     startLift(index);
   }
+};
+const onRowKeyDown = ($event: any, index: any) => rowKey($event, index, $event.key, !!$event.shiftKey);
+// Handle mode only: a click on the handle with `detail === 0` (what a screen
+// reader's browse mode sends in place of Space/Enter, and what `element.click()`
+// sends) acts as Space: it lifts the row, and on a lifted row it drops it. A
+// mouse click has detail >= 1 and never lifts (a press on the handle starts a
+// pointer drag). Real Space/Enter never get here: their handled keydown cancels
+// the click; a keydown that was not handled (keyboard off, row not liftable)
+// leaves a detail-0 click that rowKey rejects the same way. Row mode: unchanged.
+const onRowClick = ($event: any, index: any) => {
+  if (!handleMode() || $event.detail !== 0) return;
+  rowKey($event, index, ' ', false);
 };
 // The group NAME of a SortableJS group option (string or object form).
 const groupNameOf = (g: any) => g == null ? null : typeof g === 'string' ? g : g.name ?? null;
@@ -1085,7 +1129,7 @@ const holderKey = (key: any, shift: any) => {
   // taken, so it does not scroll the page while a row is lifted, and says why
   // nothing moved.
   if (liveOption('sort', true) === false) {
-    say(entry, 'notSortable', entry.items()[from], from, entry.rowEl(from) ?? lift.liftedRowEl);
+    say(entry, 'notSortable', entry.items()[from], from, from, entry.rowEl(from) ?? lift.liftedRowEl);
     return true;
   }
   moveLiftTo(to, key === prevKey || key === 'Home' || key === 'PageUp' ? -1 : 1);
@@ -1113,6 +1157,56 @@ const onStrayKey = (ev: any) => {
   ev.preventDefault();
   const now = registry.lift;
   if (now != null) now.holder.focusRow(now.item, registry.indexOfLift());else if (at >= 0) entry.focusRow(item, at);
+};
+// The node an event came from, looking through open shadow roots.
+const eventNode = (ev: any) => {
+  const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [];
+  return path.length > 0 ? path[0] : ev.target;
+};
+// A `focusin` reached one of the roots this list listens on (see $onMount).
+// Any list's listener passes it to the list HOLDING the lift (a lift held by
+// another list is ended by the list the focus moved into too, which is why
+// every list listens), and the holder decides (liftFocusMoved).
+const onFocusMoved = (ev: any) => {
+  const lift = registry.lift;
+  if (lift == null) return;
+  lift.holder.focusMoved?.(eventNode(ev));
+};
+// Focus landed on `node`, for the lift THIS list holds. A keyboard lift ends
+// as a DROP (announces `Dropped ...`, moves no focus) when focus lands anywhere
+// but the lifted row's own focus owner: the row (row mode) or its handle
+// (handle mode), see liftOwnsFocus. Otherwise the lift would outlive the
+// user's attention and the next Arrow press on some other handle would move a
+// row they have left. Does NOT act for:
+//  - the list's own element (keepFocusOffBody, rowBlurred and focusNearRow
+//    park focus there),
+//  - the library's own refocus (`ownFocus`: a burst of keys moves the row
+//    faster than the refocus passes land),
+//  - a keyboard that is off (that path ends the lift as `Lift ended`).
+// A `focusout` with a null relatedTarget is NOT read as leaving: frameworks
+// blur the focused row when a re-render moves or re-creates it (Angular
+// commits after the key handler) and the refocus passes bring it back.
+// Switching windows ends nothing (no `focusin` fires).
+const liftFocusMoved = (node: any) => {
+  const lift = registry.lift;
+  if (lift == null || lift.holder !== entry || ownFocus) return;
+  if (!keyboardEnabled()) return;
+  if (node === entry.el) return;
+  if (liftOwnsFocus(node, entry.el, lift.key, handleMode() ? handleSelector() : null)) return;
+  endLift('drop');
+};
+// A pointer press anywhere. It always means the user moved on: keys lost to
+// <body> after it are not routed to the lift (`focusPending`). A press outside
+// the lifted row (row mode: not on the row; handle mode: not on the row's
+// handle) ends the lift as a drop, like focus leaving: a press on text or
+// another non-focusable element moves no focus, so `focusin` never sees it.
+const onPointerPress = (ev: any) => {
+  const lift = registry.lift;
+  if (lift == null) return;
+  lift.focusPending = false;
+  if (lift.holder !== entry || !keyboardEnabled()) return;
+  if (pressInsideLift(eventNode(ev), entry.el, lift.key, handleMode() ? handleSelector() : null)) return;
+  endLift('drop');
 };
 
 // SortableJS wiring lives in `useSortableJS()` (./internal/useSortableJS).
@@ -1406,9 +1500,10 @@ onMount(() => {
     keyboardEnabled: () => keyboardEnabled() && !(handleMode() && handleSelector() == null),
     items: () => items,
     keyOf: (item: any, i: any) => String(keyFor(item, i)),
-    labelOf: (item: any, i: any, row: HTMLElement | null = null) => String(labelOf(item, i, row)),
+    labelOf: (item: any, i: any, row: HTMLElement | null = null, currentIndex = i) => String(labelOf(item, i, row, currentIndex)),
     message: (kind: any, ctx: any) => announcementText(announcements, kind, ctx),
     onKey: (key: any, shift: any) => holderKey(key, shift),
+    focusMoved: (node: any) => liftFocusMoved(node),
     write: (next: any) => {
       items = next;
     },
@@ -1442,16 +1537,32 @@ onMount(() => {
   };
   unregisterEntry = registry.register(entry);
   const strayKey = (ev: any) => onStrayKey(ev);
-  // A pointer press means the user moved on: keys lost to <body> after it
-  // are not routed to the lift.
-  const pointerPress = () => {
-    if (registry.lift != null) registry.lift.focusPending = false;
-  };
+  // A pointer press means the user moved on (see onPointerPress); focus
+  // landing outside the lifted row's focus owner ends the lift (onFocusMoved).
+  const pointerPress = (ev: any) => onPointerPress(ev);
+  const focusMoved = (ev: any) => onFocusMoved(ev);
   document.addEventListener('keydown', strayKey);
   document.addEventListener('pointerdown', pointerPress, true);
+  // `focusin` goes on every root this list sits in (its own shadow root, the
+  // root of its host, ... up to the document), not just the document: when
+  // focus moves between two elements of the SAME shadow tree (Lit: a
+  // consumer's handles are slotted into the list, but live in the consumer's
+  // shadow root; Tab from one handle to the next input there), the event is
+  // not dispatched beyond that tree, so a document listener never sees it.
+  // Several roots see the same move: the first ends the lift, the rest find
+  // none.
+  const focusRoots: any[] = [];
+  let scope: any = listEl$local;
+  while (scope) {
+    const root = scope.getRootNode();
+    focusRoots.push(root);
+    scope = root.host;
+  }
+  for (const root of focusRoots as any) root.addEventListener('focusin', focusMoved, true);
   unhookStrayKeys = () => {
     document.removeEventListener('keydown', strayKey);
     document.removeEventListener('pointerdown', pointerPress, true);
+    for (const root of focusRoots as any) root.removeEventListener('focusin', focusMoved, true);
   };
   // $onMount's cleanup-return: closing over a setup-local (`sortable`) does
   // not survive the Solid emitter's setup/cleanup split — it scopes cleanup
@@ -1472,7 +1583,7 @@ onMount(() => {
 });
 </script>
 
-<div {...__rozieAttrs} class={["rozie-sortable-wrap", (__rozieAttrs)?.class]} use:applyListeners={__rozieAttrs} data-rozie-s-0af24eae><div class={rozieClass(['rozie-sortable-list', listClass])} bind:this={listEl} part="list" role="list" aria-label={listLabel} data-rozie-s-0af24eae>{#if header}{#if header}{@render header()}{/if}{/if}{#each items as item, index (keyFor(item, index))}<div class={rozieClass(['rozie-sortable-item', itemClassFor(item, index), liftedIndex === index ? 'rozie-sortable-item-lifted' : ''])} style={rozieStyle(itemStyleFor(item, index))} data-id={rozieAttr(keyFor(item, index))} role="listitem" tabindex={rozieAttr(rowTabbable() ? 0 : null)} aria-describedby={rozieAttr(rowTabbable() ? instructionsId : null)} onkeydown={($event) => { onRowKeyDown($event, index); }} data-rozie-s-0af24eae>{@render children?.({ item, index, instructionsId })}</div>{/each}{#if footer}{#if footer}{@render footer()}{/if}{/if}</div><div class="rozie-sortable-aria-live" data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae>{ariaLiveText}</div><span hidden id={rozieAttr(instructionsId)} data-rozie-s-0af24eae>{rozieDisplay(instructionsText())}</span></div>
+<div {...__rozieAttrs} class={["rozie-sortable-wrap", (__rozieAttrs)?.class]} use:applyListeners={__rozieAttrs} data-rozie-s-0af24eae><div class={rozieClass(['rozie-sortable-list', listClass])} bind:this={listEl} part="list" role="list" aria-label={listLabel} data-rozie-s-0af24eae>{#if header}{#if header}{@render header()}{/if}{/if}{#each items as item, index (keyFor(item, index))}<div class={rozieClass(['rozie-sortable-item', itemClassFor(item, index), liftedIndex === index ? 'rozie-sortable-item-lifted' : ''])} style={rozieStyle(itemStyleFor(item, index))} data-id={rozieAttr(keyFor(item, index))} role="listitem" tabindex={rozieAttr(rowTabbable() ? 0 : null)} aria-describedby={rozieAttr(rowTabbable() ? instructionsId : null)} onkeydown={($event) => { onRowKeyDown($event, index); }} onclick={($event) => { onRowClick($event, index); }} data-rozie-s-0af24eae>{@render children?.({ item, index, instructionsId })}</div>{/each}{#if footer}{#if footer}{@render footer()}{/if}{/if}</div><div class="rozie-sortable-aria-live" data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae>{ariaLiveText}</div><span hidden id={rozieAttr(instructionsId)} data-rozie-s-0af24eae>{rozieDisplay(instructionsText())}</span></div>
 
 <style>
 :global {

@@ -5,7 +5,9 @@ import {
   composedCompare,
   getKeyboardRegistry,
   isRenderable,
+  liftOwnsFocus,
   nextInstructionsId,
+  pressInsideLift,
   rowLiftable,
   type GroupOption,
   type ListEntry,
@@ -666,5 +668,156 @@ describe('rowLiftable (keyboard honours filter / draggable like SortableJS)', ()
     const l = list('<div class="rozie-sortable-item">a</div>');
     const row = l.children[0] as HTMLElement;
     expect(rowLiftable(row, { filter: '[[bad', draggable: '[[bad', sortable: null })).toBe(true);
+  });
+});
+
+// Quick 261217-4fe (bug #4). A keyboard lift ends as a drop when focus lands
+// somewhere that is not the lifted row's focus owner. liftOwnsFocus says who
+// owns focus during a lift; pressInsideLift says whether a pointer press is on
+// the lifted row (row mode) or its handle (handle mode).
+describe('liftOwnsFocus / pressInsideLift', () => {
+  /** A list of rows a, b, c; each row has a non-handle <span.label> and a <button.grip>. */
+  function build(parent: Node = document.body): { listEl: HTMLElement; rows: HTMLElement[] } {
+    const listEl = document.createElement('div');
+    listEl.className = 'rozie-sortable-list';
+    parent.appendChild(listEl);
+    const rows: HTMLElement[] = [];
+    for (const id of ['a', 'b', 'c']) {
+      const row = document.createElement('div');
+      row.className = 'rozie-sortable-item';
+      row.setAttribute('data-id', id);
+      row.innerHTML = '<span class="label">x</span><button class="grip"><i class="glyph"></i></button>';
+      listEl.appendChild(row);
+      rows.push(row);
+    }
+    return { listEl, rows };
+  }
+  const q = (root: Element, sel: string) => root.querySelector(sel) as HTMLElement;
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  describe('row mode (selector null)', () => {
+    it('true only for the lifted row element itself', () => {
+      const { listEl, rows } = build();
+      expect(liftOwnsFocus(rows[1]!, listEl, 'b', null)).toBe(true);
+    });
+
+    it('false for another row, a child of the lifted row, the list element and null', () => {
+      const { listEl, rows } = build();
+      expect(liftOwnsFocus(rows[0]!, listEl, 'b', null)).toBe(false);
+      expect(liftOwnsFocus(q(rows[1]!, '.grip'), listEl, 'b', null)).toBe(false);
+      expect(liftOwnsFocus(q(rows[1]!, '.label'), listEl, 'b', null)).toBe(false);
+      expect(liftOwnsFocus(listEl, listEl, 'b', null)).toBe(false);
+      expect(liftOwnsFocus(null, listEl, 'b', null)).toBe(false);
+    });
+
+    it('false for a nested list row inside the lifted row, even when its key matches', () => {
+      const { listEl, rows } = build();
+      const inner = document.createElement('div');
+      inner.className = 'rozie-sortable-list';
+      const innerRow = document.createElement('div');
+      innerRow.className = 'rozie-sortable-item';
+      innerRow.setAttribute('data-id', 'b');
+      inner.appendChild(innerRow);
+      rows[1]!.appendChild(inner);
+      expect(liftOwnsFocus(innerRow, listEl, 'b', null)).toBe(false);
+    });
+
+    it('false for a row of another list with the same key', () => {
+      const one = build();
+      const two = build();
+      expect(liftOwnsFocus(two.rows[1]!, one.listEl, 'b', null)).toBe(false);
+    });
+  });
+
+  describe('handle mode', () => {
+    it('true for the handle of the lifted row and for an element inside it', () => {
+      const { listEl, rows } = build();
+      expect(liftOwnsFocus(q(rows[1]!, '.grip'), listEl, 'b', '.grip')).toBe(true);
+      expect(liftOwnsFocus(q(rows[1]!, '.glyph'), listEl, 'b', '.grip')).toBe(true);
+    });
+
+    it('false for another row\'s handle, a non-handle child of the lifted row, the row, the list and null', () => {
+      const { listEl, rows } = build();
+      expect(liftOwnsFocus(q(rows[0]!, '.grip'), listEl, 'b', '.grip')).toBe(false);
+      expect(liftOwnsFocus(q(rows[1]!, '.label'), listEl, 'b', '.grip')).toBe(false);
+      expect(liftOwnsFocus(rows[1]!, listEl, 'b', '.grip')).toBe(false);
+      expect(liftOwnsFocus(listEl, listEl, 'b', '.grip')).toBe(false);
+      expect(liftOwnsFocus(null, listEl, 'b', '.grip')).toBe(false);
+    });
+
+    it('false for a handle inside a nested list row within the lifted row', () => {
+      const { listEl, rows } = build();
+      const inner = document.createElement('div');
+      inner.className = 'rozie-sortable-list';
+      const innerRow = document.createElement('div');
+      innerRow.className = 'rozie-sortable-item';
+      innerRow.setAttribute('data-id', 'z');
+      innerRow.innerHTML = '<button class="grip"></button>';
+      inner.appendChild(innerRow);
+      rows[1]!.appendChild(inner);
+      expect(liftOwnsFocus(q(innerRow, '.grip'), listEl, 'b', '.grip')).toBe(false);
+    });
+
+    it('true for a light-DOM handle projected through a slot into the lifted row', () => {
+      // <host><button class="grip"></button></host>, host shadow: list > row > <slot>.
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const grip = document.createElement('button');
+      grip.className = 'grip';
+      host.appendChild(grip);
+      const root = host.attachShadow({ mode: 'open' });
+      const listEl = document.createElement('div');
+      root.appendChild(listEl);
+      const row = document.createElement('div');
+      row.className = 'rozie-sortable-item';
+      row.setAttribute('data-id', 'b');
+      const slot = document.createElement('slot');
+      row.appendChild(slot);
+      listEl.appendChild(row);
+      // happy-dom may not implement slot assignment: pin the composed link.
+      if (grip.assignedSlot == null) Object.defineProperty(grip, 'assignedSlot', { value: slot, configurable: true });
+      expect(liftOwnsFocus(grip, listEl, 'b', '.grip')).toBe(true);
+      // The same projection into another row is not the lifted row's handle.
+      expect(liftOwnsFocus(grip, listEl, 'a', '.grip')).toBe(false);
+    });
+
+    it('true for a handle inside an open shadow root of an element in the lifted row', () => {
+      const { listEl, rows } = build();
+      const widget = document.createElement('div');
+      rows[1]!.appendChild(widget);
+      const root = widget.attachShadow({ mode: 'open' });
+      const inner = document.createElement('button');
+      inner.className = 'grip';
+      root.appendChild(inner);
+      expect(liftOwnsFocus(inner, listEl, 'b', '.grip')).toBe(true);
+      expect(liftOwnsFocus(inner, listEl, 'a', '.grip')).toBe(false);
+    });
+  });
+
+  describe('pressInsideLift', () => {
+    it('row mode: true for the lifted row and anything inside it, false elsewhere', () => {
+      const { listEl, rows } = build();
+      expect(pressInsideLift(rows[1]!, listEl, 'b', null)).toBe(true);
+      expect(pressInsideLift(q(rows[1]!, '.label'), listEl, 'b', null)).toBe(true);
+      expect(pressInsideLift(q(rows[1]!, '.glyph'), listEl, 'b', null)).toBe(true);
+      expect(pressInsideLift(rows[0]!, listEl, 'b', null)).toBe(false);
+      expect(pressInsideLift(q(rows[0]!, '.label'), listEl, 'b', null)).toBe(false);
+      expect(pressInsideLift(listEl, listEl, 'b', null)).toBe(false);
+      expect(pressInsideLift(document.body, listEl, 'b', null)).toBe(false);
+      expect(pressInsideLift(null, listEl, 'b', null)).toBe(false);
+    });
+
+    it('handle mode: true only on the lifted row\'s handle', () => {
+      const { listEl, rows } = build();
+      expect(pressInsideLift(q(rows[1]!, '.grip'), listEl, 'b', '.grip')).toBe(true);
+      expect(pressInsideLift(q(rows[1]!, '.glyph'), listEl, 'b', '.grip')).toBe(true);
+      expect(pressInsideLift(q(rows[1]!, '.label'), listEl, 'b', '.grip')).toBe(false);
+      expect(pressInsideLift(rows[1]!, listEl, 'b', '.grip')).toBe(false);
+      expect(pressInsideLift(q(rows[0]!, '.grip'), listEl, 'b', '.grip')).toBe(false);
+      expect(pressInsideLift(document.body, listEl, 'b', '.grip')).toBe(false);
+    });
   });
 });

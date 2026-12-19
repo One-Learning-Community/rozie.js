@@ -86,7 +86,7 @@ The accessor contract: only real user interaction dirties the control — progra
 | `disableKeyboard` | `Boolean` | `false` |  |  |
 | `keyboardTrigger` | `SortableKeyboardTrigger` | `"row"` |  |  |
 | `options` | `Object` | `{}` |  |  |
-| `labelFor` | `Function` | `null` |  |  |
+| `labelFor` | `SortableLabelFor` | `null` |  |  |
 | `ghostClass` | `String` | `null` |  |  |
 | `chosenClass` | `String` | `null` |  |  |
 | `dragClass` | `String` | `null` |  |  |

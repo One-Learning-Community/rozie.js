@@ -91,3 +91,33 @@ describe('SVELTE-SORTABLE-LIST-ANNOUNCEMENTS — consumer of the announcements p
     expect(consumerErrors(files(NEG(`<SortableList announcements={{ moved: ({ label }) => label.toFixed() }} />`), old))).toEqual([]);
   });
 });
+
+// Quick 261217-4fe (bug #6): `labelFor` is typed `SortableLabelFor`
+// (item, index, currentIndex), so a callback annotating `index` as a string is
+// a type error. At HEAD the prop was an untyped `Function`.
+const LABEL_OK = `<script lang="ts">
+  import SortableList, { type SortableLabelFor } from './SortableList.svelte';
+  let items: Array<{ name: string }> = $state([]);
+  const typedFor: SortableLabelFor = (item, index, currentIndex) => String(item.name) + index.toFixed(0) + currentIndex.toFixed(0);
+</script>
+
+<SortableList bind:items labelFor={(item, index, currentIndex) => item.name + index.toFixed(0) + currentIndex.toFixed(0)} />
+<SortableList bind:items labelFor={typedFor} />
+`;
+
+describe('SVELTE-SORTABLE-LIST-LABELFOR — consumer of the labelFor prop', () => {
+  it('an inline (item, index, currentIndex) callback type-checks and SortableLabelFor imports from the component', () => {
+    expect(consumerErrors(files(LABEL_OK))).toEqual([]);
+  });
+
+  it('negative: index is a number, not a string', () => {
+    const errs = consumerErrors(files(NEG(`<SortableList labelFor={(item, index: string) => item.label + index} />`)));
+    expect(errs.join('\n')).toMatch(/not assignable/);
+  });
+
+  it('premise: with the old `type: Function` prop the negative compiles', () => {
+    const old = SRC.replace('type: SortableLabelFor,', 'type: Function,');
+    expect(old).not.toBe(SRC);
+    expect(consumerErrors(files(NEG(`<SortableList labelFor={(item, index: string) => item.label + index} />`), old))).toEqual([]);
+  });
+});

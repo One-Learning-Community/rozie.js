@@ -44,6 +44,16 @@ export interface SortablePayload {
 export type SortableKeyboardTrigger = 'row' | 'handle';
 /** Which arrow keys move a lifted row within the list (the `orientation` prop). */
 export type SortableOrientation = 'vertical' | 'horizontal';
+/**
+ * The `labelFor` prop: the screen-reader label of one row. `index` is the row's
+ * position AFTER the change being announced (its destination), `currentIndex` its
+ * position BEFORE it (for a move between lists, its position in the list it came
+ * from; equal to `index` when the row does not move). The result is spoken through
+ * `String()`. Read the label from `item`: a consumer that applies moves from the
+ * `reorder` event has not moved its data yet when the list announces a move, so
+ * `items[index]` is not this row.
+ */
+export type SortableLabelFor = (item: any, index: number, currentIndex: number) => unknown;
 
 export interface SortableListProps extends Omit<import('react').ComponentPropsWithoutRef<'div'>, 'items' | 'defaultItems' | 'onItemsChange' | 'itemKey' | 'handle' | 'group' | 'animation' | 'disabled' | 'disableKeyboard' | 'keyboardTrigger' | 'options' | 'labelFor' | 'ghostClass' | 'chosenClass' | 'dragClass' | 'filter' | 'easing' | 'forceFallback' | 'swapThreshold' | 'cloneable' | 'listClass' | 'itemClass' | 'listLabel' | 'orientation' | 'pageStep' | 'keyboardInstructions' | 'announcements' | 'itemStyle' | 'onReorder' | 'onAdd' | 'onRemove' | 'onStart' | 'onEnd' | 'renderHeader' | 'children' | 'renderFooter' | 'slots' | 'dangerouslySetInnerHTML'> {
   /**
@@ -79,7 +89,7 @@ export interface SortableListProps extends Omit<import('react').ComponentPropsWi
    */
   disableKeyboard?: boolean;
   /**
-   * Which element drives keyboard reordering. `'row'` (default): rows are tab stops and the keys on the focused row drive reordering. `'handle'`: rows are NOT tab stops, and only keys pressed inside the element matched by `handle` (inside that row) drive the same Space/Enter lift-drop, Arrow move, Shift+Arrow hop and Escape cancel flow; handled keys call preventDefault so a handle `<button>`'s click does not fire. The consumer owns the handle markup (recommended: a `<button>` with its own aria-label such as "Reorder Hero banner") and the component adds no tabindex or role to slot content. `'handle'` without `handle` turns keyboard reordering off and logs a console warning. `disabled`/`disableKeyboard` still apply. Typed as `SortableKeyboardTrigger` (`'row' | 'handle'`); at runtime any value other than `'handle'` behaves as `'row'`.
+   * Which element drives keyboard reordering. `'row'` (default): rows are tab stops and the keys on the focused row drive reordering. `'handle'`: rows are NOT tab stops, and only keys pressed inside the element matched by `handle` (inside that row) drive the same Space/Enter lift-drop, Arrow move, Shift+Arrow hop and Escape cancel flow; handled keys call preventDefault so a handle `<button>`'s click does not fire. A click on the handle with `detail === 0` (what a screen reader's browse mode or `element.click()` sends instead of Space/Enter) acts as Space: it lifts the row, and on a lifted row it drops it; a mouse click never lifts. The consumer owns the handle markup (recommended: a `<button>` with its own aria-label such as "Reorder Hero banner") and the component adds no tabindex or role to slot content. `'handle'` without `handle` turns keyboard reordering off and logs a console warning. `disabled`/`disableKeyboard` still apply. Typed as `SortableKeyboardTrigger` (`'row' | 'handle'`); at runtime any value other than `'handle'` behaves as `'row'`.
    */
   keyboardTrigger?: SortableKeyboardTrigger;
   /**
@@ -87,9 +97,9 @@ export interface SortableListProps extends Omit<import('react').ComponentPropsWi
    */
   options?: Record<string, any>;
   /**
-   * Optional `(item, idx) => string` returning the screen-reader label for the aria-live announcer during keyboard drag. Defaults to `item.label`; without a `label` field, the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`.
+   * Optional `(item, index, currentIndex) => string` returning the screen-reader label for the aria-live announcer during keyboard drag. `index` is the row's position after the change being announced (its destination), `currentIndex` its position before it (for a move between lists, its position in the list it came from; equal to `index` when the row does not move). Read the label from `item`: a consumer that applies moves from the `reorder` event has not moved its data yet when the list announces a move, so `items[index]` is not this row. Defaults to `item.label`; without a `label` field, the row's text (whitespace collapsed, without nested lists or hidden content), else `String(item)` for a primitive, else `item {position}`. Typed as `SortableLabelFor`.
    */
-  labelFor?: ((...args: any[]) => any) | null;
+  labelFor?: (SortableLabelFor) | null;
   /**
    * Class name applied to the drop-placeholder (ghost) element while dragging. Forwarded live via `instance.option`, so toggling it at runtime takes effect without a remount.
    */
