@@ -527,11 +527,33 @@ export function useSortableJS<T>(
         // framework reconciler sees a clean model-vs-DOM shift. If the
         // restore throws (fragile event), proceed to the model writeback —
         // the re-render off the new model will reconcile.
+        //
+        // SortableJS has ALREADY moved `e.item`, so the DOM is post-drag and
+        // `itemChildAt(movedFromIdx)` is the wrong reference for an UPWARD
+        // move: drag b above a (DOM b,a,c,d, movedFromIdx 1) and
+        // itemChildAt(1) is `a`, so insertBefore(b, a) is a no-op and b stays
+        // where the pointer dropped it. The reference that is right in both
+        // directions is the row that originally FOLLOWED the dragged row: with
+        // the dragged row left out, that is the row now at `movedFromIdx`.
+        // When there is none the dragged row was last, so it goes right after
+        // the row at movedFromIdx - 1 (never a plain append: #footer content
+        // renders after the rows). The dragged row's original next sibling is
+        // not recorded at onStart because, with fallbackOnBody off, SortableJS
+        // appends its fallback ghost into the list, and that ghost can be the
+        // next sibling (it is gone by onEnd).
         safeDom(() => {
           // Item-scoped: listEl may hold non-row children (see itemChildAt),
           // so index against the .rozie-sortable-item rows only.
-          const ref = itemChildAt(movedFromIdx);
-          listEl.insertBefore(e.item, ref);
+          const rows = Array.from(listEl.children).filter(
+            (c) => c !== e.item && c.classList.contains('rozie-sortable-item'),
+          );
+          const ref = rows[movedFromIdx];
+          if (ref !== undefined) {
+            listEl.insertBefore(e.item, ref);
+          } else {
+            const prev = rows[movedFromIdx - 1];
+            listEl.insertBefore(e.item, prev ? prev.nextSibling : null);
+          }
         });
         next = [...current];
         next.splice(movedFromIdx, 1);
@@ -560,6 +582,8 @@ export function useSortableJS<T>(
             listEl.replaceChild(node, clone);
             return;
           }
+          // The row has left this list, so itemChildAt(at) is already the right
+          // reference (unlike the same-list restore above).
           listEl.insertBefore(node, at >= 0 ? itemChildAt(at) : null);
         });
         return;
@@ -598,6 +622,8 @@ export function useSortableJS<T>(
         // (fragile event — common path here when destination's onAdd
         // already detached e.item), proceed to writeback anyway.
         safeDom(() => {
+          // The row has left this list (it is in the destination), so
+          // itemChildAt(movedFromIdx) is already the right reference here.
           // Item-scoped: listEl may hold non-row children (see itemChildAt),
           // so index against the .rozie-sortable-item rows only.
           const ref = itemChildAt(movedFromIdx);

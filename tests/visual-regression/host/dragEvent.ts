@@ -70,6 +70,12 @@ export interface SyntheticDragArgs {
   sourceHandle: Locator;
   /** Playwright locator for the row the dragged row is dropped onto. */
   target: Locator;
+  /**
+   * Which half of `target` the pointer is released in. SortableJS inserts the
+   * dragged row AFTER the target for the lower half (the default, so every
+   * existing caller is unchanged) and BEFORE it for the upper half.
+   */
+  half?: 'upper' | 'lower';
 }
 
 /**
@@ -119,15 +125,15 @@ function pressAndStart(handle: HTMLElement): void {
 
 /**
  * Fire one `DragEvent` of `opts.type` on the target row, with `clientY` pinned
- * to the lower half of the target's rect. When `opts.withEnter` is set, a
- * `dragenter` is dispatched first.
+ * to the `opts.half` of the target's rect ('lower' unless told otherwise). When
+ * `opts.withEnter` is set, a `dragenter` is dispatched first.
  *
  * `Locator.evaluate` marshals exactly one `arg`, so the parameters travel as a
  * single object literal rather than a positional list.
  */
 function fireDragEventLowerHalf(
   target: HTMLElement,
-  opts: { type: string; withEnter: boolean },
+  opts: { type: string; withEnter: boolean; half: 'upper' | 'lower' },
 ): void {
   const dt = (window as unknown as { __rozieDragDT?: DataTransfer }).__rozieDragDT;
   // The shared DataTransfer is stashed by `pressAndStart`; if it is missing the
@@ -140,8 +146,9 @@ function fireDragEventLowerHalf(
   }
   const r = target.getBoundingClientRect();
   const x = r.left + r.width / 2;
-  // Lower half → SortableJS inserts the dragged row AFTER the target.
-  const y = r.bottom - 3;
+  // Lower half → SortableJS inserts the dragged row AFTER the target; upper
+  // half → BEFORE it.
+  const y = opts.half === 'upper' ? r.top + 3 : r.bottom - 3;
   const mk = (t: string): DragEvent =>
     new DragEvent(t, {
       bubbles: true,
@@ -157,7 +164,8 @@ function fireDragEventLowerHalf(
 
 /**
  * Drive one synthetic native-HTML5 drag — drag the row owning `sourceHandle`
- * onto `target` (inserting it AFTER `target`), via a real SortableJS reorder.
+ * onto `target` (inserting it AFTER `target`, or BEFORE it with `half: 'upper'`),
+ * via a real SortableJS reorder.
  *
  * The inter-step macrotask waits matter: SortableJS defers `_dragStarted` (and
  * the `document` `dragover` binding it installs) by `setTimeout(fn, 0)`, so the
@@ -168,6 +176,7 @@ export async function synthesizeDrag(
   args: SyntheticDragArgs,
 ): Promise<void> {
   const { sourceHandle, target } = args;
+  const half = args.half ?? 'lower';
 
   // 1+2. pointerdown / mousedown / dragstart on the source handle.
   await sourceHandle.evaluate(pressAndStart);
@@ -180,6 +189,7 @@ export async function synthesizeDrag(
     await target.evaluate(fireDragEventLowerHalf, {
       type: 'dragover',
       withEnter: i === 0,
+      half,
     });
     await page.waitForTimeout(25);
   }
@@ -187,8 +197,8 @@ export async function synthesizeDrag(
   // 5+6. drop then dragend, both on the target row (composed events retarget
   // out of shadow DOM; a `document`-targeted dragend would miss the Lit cell's
   // shadow-bound SortableJS listener).
-  await target.evaluate(fireDragEventLowerHalf, { type: 'drop', withEnter: false });
-  await target.evaluate(fireDragEventLowerHalf, { type: 'dragend', withEnter: false });
+  await target.evaluate(fireDragEventLowerHalf, { type: 'drop', withEnter: false, half });
+  await target.evaluate(fireDragEventLowerHalf, { type: 'dragend', withEnter: false, half });
 
   // Let the target framework flush the reorder back through `r-model:items`.
   await page.waitForTimeout(200);
@@ -207,17 +217,19 @@ export async function nativeDrag(page: Page, args: SyntheticDragArgs): Promise<v
   const { sourceHandle, target } = args;
   const b = await target.boundingBox();
   if (!b) throw new Error('nativeDrag: target has no bounding box');
+  // Release 2px inside the lower edge (insert after) or the upper edge (insert before).
+  const releaseY = args.half === 'upper' ? b.y + 2 : b.y + Math.max(1, b.height - 2);
   await sourceHandle.hover();
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
-  await page.mouse.move(b.x + b.width / 2, b.y + Math.max(1, b.height - 2), { steps: 10 });
+  await page.mouse.move(b.x + b.width / 2, releaseY, { steps: 10 });
   // Rest on the target, then move once more before releasing, as a hand does.
   // A row swap on the way (the path crossed another row of the source list)
   // makes SortableJS ignore dragover for 30ms, and a stationary Playwright
   // mouse fires no more dragover: released at once, an empty destination list
   // never sees the drag (a real browser keeps firing dragover while held).
   await page.waitForTimeout(50);
-  await page.mouse.move(b.x + b.width / 2 + 1, b.y + Math.max(1, b.height - 2));
+  await page.mouse.move(b.x + b.width / 2 + 1, releaseY);
   await page.mouse.up();
   await page.waitForTimeout(200);
 }

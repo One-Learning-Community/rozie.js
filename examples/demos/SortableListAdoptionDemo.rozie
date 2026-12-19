@@ -1,0 +1,164 @@
+<!--
+  SortableListAdoptionDemo.rozie — VR-only behavior fixture for quick 261217-4fe
+  (six @rozie-ui/sortable-list adoption bugs). NOT a screenshot cell: deliberately
+  absent from matrix.spec.ts EXAMPLES, so it has no pixel baseline.
+
+  It reproduces the setup of the editor that reported the bugs:
+    - INDEX keys: `itemKey` is `(item, index) => index`, so a row's key is its
+      position and the framework reconciler never moves a keyed row itself
+      (identity keys hide the upward-drag restore bug),
+    - `keyboardTrigger="handle"` with a grip <button> per row,
+    - `:items` bound ONE-WAY (no r-model): the consumer applies every move
+      itself from the `reorder` event, so its data has not moved yet when the
+      list announces a keyboard move (labelFor's index is the destination).
+
+  Section `adoption-handle` is that setup; section `adoption-row` is row mode
+  with r-model and index keys. Outside the sections: an <input>, a
+  non-focusable <p>, and `label-args`, which records the arguments labelFor
+  was last called with (bug #6).
+
+  Every handler lives in the script block (Angular templates reject inline
+  arrows). No helper is named set<X> (ROZ524 on React/Solid).
+-->
+
+<rozie name="SortableListAdoptionDemo">
+
+<components>
+{
+  SortableList: '../../packages/ui/sortable-list/src/SortableList.rozie',
+}
+</components>
+
+<data>
+{
+  rows: [],
+  rowModeItems: [],
+  labelArgs: '',
+}
+</data>
+
+<script>
+const SEED_ROWS = () => [
+  { label: 'Alpha' },
+  { label: 'Bravo' },
+  { label: 'Charlie' },
+  { label: 'Delta' },
+]
+
+const SEED_ROW_MODE = () => [
+  { label: 'One' },
+  { label: 'Two' },
+  { label: 'Three' },
+  { label: 'Four' },
+]
+
+// Index keys: a row's key is its position.
+const indexKey = (item, index) => index
+
+// The consumer applies the move itself from the reorder event.
+const applyReorder = (ev) => {
+  const next = $data.rows.slice()
+  const moved = next.splice(ev.oldIndex, 1)[0]
+  next.splice(ev.newIndex, 0, moved)
+  $data.rows = next
+}
+
+const labelFor = (item) => item.label
+
+$onMount(() => {
+  $data.rows = SEED_ROWS()
+  $data.rowModeItems = SEED_ROW_MODE()
+})
+</script>
+
+<template>
+<div class="adoption-demo">
+  <h4>Handle mode, index keys, one-way items + @reorder</h4>
+  <section data-testid="adoption-handle">
+    <SortableList
+      :items="$data.rows"
+      :itemKey="indexKey"
+      keyboardTrigger="handle"
+      :handle="$classSelector('grip')"
+      :labelFor="labelFor"
+      @reorder="applyReorder"
+    >
+      <template #default="{ item, instructionsId }">
+        <span class="row">
+          <button type="button" class="grip" :aria-label="'Reorder ' + item.label" :aria-describedby="instructionsId">⋮⋮</button>
+          <span class="label">{{ item.label }}</span>
+        </span>
+      </template>
+    </SortableList>
+
+    <ol class="state-list">
+      <li r-for="item, index in $data.rows" :key="index">
+        <span class="state-index">{{ index + 1 }}.</span>
+        <span>{{ item.label }}</span>
+      </li>
+    </ol>
+  </section>
+
+  <h4>Row mode, index keys, r-model</h4>
+  <section data-testid="adoption-row">
+    <SortableList r-model:items="$data.rowModeItems" :itemKey="indexKey">
+      <template #default="{ item }">
+        <span class="row">
+          <span class="label">{{ item.label }}</span>
+        </span>
+      </template>
+    </SortableList>
+
+    <ol class="row-state">
+      <li r-for="item, index in $data.rowModeItems" :key="index">
+        <span class="state-index">{{ index + 1 }}.</span>
+        <span>{{ item.label }}</span>
+      </li>
+    </ol>
+  </section>
+
+  <input data-testid="outside-input" placeholder="outside" />
+  <p data-testid="outside-text">Some plain text outside the lists.</p>
+  <output data-testid="label-args">{{ $data.labelArgs }}</output>
+</div>
+</template>
+
+<style>
+.adoption-demo {
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #1a1a1a;
+  padding: 1rem;
+  max-width: 480px;
+}
+.adoption-demo h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(0, 0, 0, 0.55);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 6px;
+  margin: 0.25rem 0;
+}
+.grip {
+  color: rgba(0, 0, 0, 0.45);
+  cursor: grab;
+  user-select: none;
+  font-family: monospace;
+  background: transparent;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+}
+.label { flex: 1; }
+.state-list, .row-state { margin: 0.5rem 0 1rem; padding-left: 1.25rem; font-size: 0.8rem; }
+</style>
+
+</rozie>

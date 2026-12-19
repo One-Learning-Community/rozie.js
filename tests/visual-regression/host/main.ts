@@ -134,6 +134,12 @@ export const EXAMPLES = [
   // keyboardTrigger="handle" fixture (loader → examples/demos/
   // SortableListHandleDemo.rozie). NOT a screenshot cell.
   'SortableListHandle',
+  // Quick 261217-4fe — SortableListAdoption (loader → examples/demos/
+  // SortableListAdoptionDemo.rozie): VR-only behavior fixture reproducing the
+  // setup of the adopter who reported six sortable-list bugs (index keys, handle
+  // mode, one-way :items + @reorder). NOT in matrix.spec.ts EXAMPLES (no pixel
+  // baseline).
+  'SortableListAdoption',
   // SortableListKeys is the BEHAVIORAL-only within-list keyboard keys fixture
   // (loader → examples/demos/SortableListKeysDemo.rozie). NOT a screenshot cell.
   'SortableListKeys',
@@ -1648,6 +1654,7 @@ export const LIT_TAGS: Record<Example, string> = {
   SortableListKeying: 'rozie-sortable-list-keying',
   SortableListInteractive: 'rozie-sortable-list-interactive',
   SortableListHandle: 'rozie-sortable-list-handle',
+  SortableListAdoption: 'rozie-sortable-list-adoption',
   SortableListKeys: 'rozie-sortable-list-keys',
   SortableListZones: 'rozie-sortable-list-zones',
   Flatpickr: 'rozie-flatpickr',
@@ -2223,6 +2230,8 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   // Quick 261107-s4a — SortableListHandle is self-contained: both lists are
   // seeded in the demo's $onMount.
   SortableListHandle: {},
+  // Quick 261217-4fe — SortableListAdoption is self-contained (seeded in $onMount).
+  SortableListAdoption: {},
   // SortableListKeys is self-contained: the list is seeded in its $onMount.
   SortableListKeys: {},
   // SortableListZones is self-contained: every list is seeded in its $onMount.

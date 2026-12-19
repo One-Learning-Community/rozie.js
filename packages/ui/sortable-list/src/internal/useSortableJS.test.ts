@@ -1239,3 +1239,115 @@ describe('orderByKeys: the imperative sort() order', () => {
     expect(orderByKeys(items, [], keyOf)).toEqual(items);
   });
 });
+
+// Quick 261217-4fe (bug #1). SortableJS has already moved the dragged row by
+// the time onEnd fires; the helper puts it back synchronously so the
+// framework reconciler sees a clean model-vs-DOM shift. The old restore
+// inserted before `itemChildAt(movedFromIdx)` read off the POST-drag DOM,
+// which for an UPWARD move is the row that was pushed down (drag b above a:
+// DOM b,a,c,d; itemChildAt(1) is `a`; insertBefore(b, a) is a no-op), so the
+// row stayed where the pointer dropped it. Hidden by identity keys (the
+// framework moves the keyed row itself), exposed by index keys.
+describe('same-list restore', () => {
+  /** header + rows + footer: the list element holds non-row children. */
+  function buildWithChrome(ids: string[]): { listEl: HTMLElement; header: HTMLElement; footer: HTMLElement } {
+    const listEl = buildList(ids.map((id) => ({ id })));
+    const header = document.createElement('div');
+    header.className = 'list-header';
+    const footer = document.createElement('div');
+    footer.className = 'list-footer';
+    listEl.insertBefore(header, listEl.firstChild);
+    listEl.appendChild(footer);
+    return { listEl, header, footer };
+  }
+
+  const rowIds = (listEl: HTMLElement): string =>
+    Array.from(listEl.children)
+      .filter((c) => c.classList.contains('rozie-sortable-item'))
+      .map((c) => c.getAttribute('data-id'))
+      .join(',');
+
+  /** Drive one drag: onStart, SortableJS's DOM move (the callback), onEnd.
+   * Returns the commit array and the row ids read synchronously after onEnd. */
+  async function drag(
+    ids: string[],
+    fromIdx: number,
+    move: (listEl: HTMLElement, dragged: HTMLElement) => void,
+    newIdx: number,
+  ): Promise<{ commits: Item[][]; domAfterEnd: string; listEl: HTMLElement; header: HTMLElement; footer: HTMLElement }> {
+    const items: Item[] = ids.map((id) => ({ id }));
+    const { listEl, header, footer } = buildWithChrome(ids);
+    const commits: Item[][] = [];
+    const handle = useSortableJS<Item>(listEl, {
+      items: () => items,
+      onCommit: (next) => {
+        commits.push(next);
+      },
+    });
+    const rec = getLastConstructed();
+    const dragged = listEl.querySelectorAll('.rozie-sortable-item')[fromIdx] as HTMLElement;
+    // SortableJS's plain indices count every element child (header included).
+    rec.options.onStart?.({ item: dragged, oldIndex: fromIdx + 1, from: listEl, to: listEl });
+    move(listEl, dragged);
+    rec.options.onEnd?.({ item: dragged, oldIndex: fromIdx + 1, newIndex: newIdx + 1, from: listEl, to: listEl });
+    const domAfterEnd = rowIds(listEl);
+    await flushMicrotasks();
+    handle.destroy();
+    return { commits, domAfterEnd, listEl, header, footer };
+  }
+
+  it('upward mid: b dropped above a is put back at a,b,c,d (header and footer stay put)', async () => {
+    const r = await drag(
+      ['a', 'b', 'c', 'd'],
+      1,
+      (listEl, dragged) => listEl.insertBefore(dragged, listEl.querySelectorAll('.rozie-sortable-item')[0]!),
+      0,
+    );
+    expect(r.domAfterEnd).toBe('a,b,c,d');
+    expect(r.listEl.firstElementChild).toBe(r.header);
+    expect(r.listEl.lastElementChild).toBe(r.footer);
+    expect(r.commits[0]!.map((x) => x.id)).toEqual(['b', 'a', 'c', 'd']);
+  });
+
+  it('upward from the last row with a footer: d dropped at index 1 is put back before the footer', async () => {
+    const r = await drag(
+      ['a', 'b', 'c', 'd'],
+      3,
+      (listEl, dragged) => listEl.insertBefore(dragged, listEl.querySelectorAll('.rozie-sortable-item')[1]!),
+      1,
+    );
+    expect(r.domAfterEnd).toBe('a,b,c,d');
+    expect(r.listEl.firstElementChild).toBe(r.header);
+    expect(r.listEl.lastElementChild).toBe(r.footer);
+    expect(r.commits[0]!.map((x) => x.id)).toEqual(['a', 'd', 'b', 'c']);
+  });
+
+  it('downward control: a dropped at the end is put back; the commit is the reordered data', async () => {
+    const r = await drag(
+      ['a', 'b', 'c', 'd'],
+      0,
+      (listEl, dragged) => listEl.insertBefore(dragged, r0Footer(listEl)),
+      3,
+    );
+    expect(r.domAfterEnd).toBe('a,b,c,d');
+    expect(r.listEl.firstElementChild).toBe(r.header);
+    expect(r.listEl.lastElementChild).toBe(r.footer);
+    expect(r.commits[0]!.map((x) => x.id)).toEqual(['b', 'c', 'd', 'a']);
+  });
+
+  it('downward mid: b dropped after c is put back before c', async () => {
+    const r = await drag(
+      ['a', 'b', 'c', 'd'],
+      1,
+      (listEl, dragged) => listEl.insertBefore(dragged, listEl.querySelectorAll('.rozie-sortable-item')[3]!),
+      2,
+    );
+    expect(r.domAfterEnd).toBe('a,b,c,d');
+    expect(r.commits[0]!.map((x) => x.id)).toEqual(['a', 'c', 'b', 'd']);
+  });
+});
+
+/** The footer of a built list (the last child). */
+function r0Footer(listEl: HTMLElement): Element {
+  return listEl.lastElementChild as Element;
+}
