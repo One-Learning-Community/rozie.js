@@ -9,7 +9,7 @@
     </div>
     <template v-if="$slots.footer"><slot name="footer"></slot></template>
   </div>
-  <div class="rozie-sortable-aria-live" data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true">{{ ariaLiveText }}</div>
+  <div ref="liveRegionRef" class="rozie-sortable-aria-live" data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true">{{ ariaLiveText }}</div>
   <span hidden :id="instructionsId">{{ instructionsText() }}</span>
 </div>
 
@@ -225,6 +225,7 @@ const optionOverrides = ref<Record<string, any>>({});
 const hasHopPeer = ref(false);
 
 const listElRef = ref<HTMLElement>();
+const liveRegionRef = ref<HTMLElement>();
 
 let instance: any = null;
 // The `options` object SortableJS was last given (see the `options` watcher).
@@ -1365,6 +1366,20 @@ onMounted(() => {
   const remembered: any = optionOverrides.value;
   if (remembered != null) {
     for (const name of Object.keys(remembered) as any) instance.option(name, remembered[name]);
+  }
+
+  // The aria-live announcer must stay visually hidden whatever the page's Content Security Policy
+  // says: with `style-src` lacking 'unsafe-inline' the browser refuses the component stylesheet
+  // when a runtime puts it in a <style> element, and then every announcement would print on the
+  // page. So the visually-hidden declarations are ALSO written here through the CSSOM
+  // (`style.setProperty`), which `style-src` does not govern (a `style="..."` attribute in
+  // markup, or `setAttribute('style')`, would be refused, and a template `:style` binding lowers
+  // to an attribute on Lit and to markup on a server render). The `.rozie-sortable-aria-live` rule
+  // below stays as the stylesheet source of truth; these are the same declarations.
+  const liveRegion = liveRegionRef.value;
+  if (liveRegion != null) {
+    const hidden = [['position', 'absolute'], ['width', '1px'], ['height', '1px'], ['padding', '0'], ['margin', '-1px'], ['overflow', 'hidden'], ['clip', 'rect(0, 0, 0, 0)'], ['white-space', 'nowrap'], ['border', '0']];
+    for (const [prop, value] of hidden as any) liveRegion.style.setProperty(prop, value);
   }
   const listEl = listElRef.value;
   const stopNative = (ev: any) => {

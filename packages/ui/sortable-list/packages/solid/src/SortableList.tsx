@@ -401,6 +401,20 @@ export default function SortableList(_props: SortableListProps): JSX.Element {
     if (remembered != null) {
       for (const name of Object.keys(remembered) as any) instance.option(name, remembered[name]);
     }
+
+    // The aria-live announcer must stay visually hidden whatever the page's Content Security Policy
+    // says: with `style-src` lacking 'unsafe-inline' the browser refuses the component stylesheet
+    // when a runtime puts it in a <style> element, and then every announcement would print on the
+    // page. So the visually-hidden declarations are ALSO written here through the CSSOM
+    // (`style.setProperty`), which `style-src` does not govern (a `style="..."` attribute in
+    // markup, or `setAttribute('style')`, would be refused, and a template `:style` binding lowers
+    // to an attribute on Lit and to markup on a server render). The `.rozie-sortable-aria-live` rule
+    // below stays as the stylesheet source of truth; these are the same declarations.
+    const liveRegion = liveRegionRef;
+    if (liveRegion != null) {
+      const hidden = [['position', 'absolute'], ['width', '1px'], ['height', '1px'], ['padding', '0'], ['margin', '-1px'], ['overflow', 'hidden'], ['clip', 'rect(0, 0, 0, 0)'], ['white-space', 'nowrap'], ['border', '0']];
+      for (const [prop, value] of hidden as any) liveRegion.style.setProperty(prop, value);
+    }
     const listEl = listElRef;
     const stopNative = (ev: any) => {
       if (ev.target === listEl) ev.stopPropagation();
@@ -518,6 +532,7 @@ export default function SortableList(_props: SortableListProps): JSX.Element {
   });
   });
   let listElRef: HTMLElement | null = null;
+  let liveRegionRef: HTMLElement | null = null;
 
   let instance: any = null;
   // The `options` object SortableJS was last given (see the `options` watcher).
@@ -1626,7 +1641,7 @@ export default function SortableList(_props: SortableListProps): JSX.Element {
         </div>}</For>
         {<Show when={(_props.footerSlot ?? _props.slots?.['footer'])}>{(_props.footerSlot ?? _props.slots?.['footer']?.({}))}</Show>}
       </div>
-      <div class={"rozie-sortable-aria-live"} data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae="">{ariaLiveText()}</div>
+      <div ref={(el) => { liveRegionRef = el as HTMLElement; }} class={"rozie-sortable-aria-live"} data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae="">{ariaLiveText()}</div>
       <span hidden={true} id={rozieAttr(instructionsId())} data-rozie-s-0af24eae="">{rozieDisplay(instructionsText())}</span>
     </div>
     </>

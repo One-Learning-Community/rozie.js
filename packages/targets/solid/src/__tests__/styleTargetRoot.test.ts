@@ -12,8 +12,13 @@
  * cover `r-portal` and slot-fill anchors. Each case uses its own component name because the
  * runtime registry is module state shared by this whole file.
  *
- * R2 / R5 / R7b / R9 are green-at-HEAD pins (light-DOM parity, omission is byte-identical, cascade
- * order in the light DOM, a component with no anchor stays in head mode).
+ * R2 / R5 / R7b / R9 pin light-DOM parity, that omission is byte-identical, cascade order in the
+ * light DOM, and that a component with no anchor stays in head mode.
+ *
+ * Quick 261217-4fe (strict CSP): every document-level sheet (the light-DOM sink, the :global part
+ * of a shadow-root mount, head mode) is a constructable stylesheet adopted into
+ * `document.adoptedStyleSheets`, not a `<style>` in document.head (a page with `style-src 'self'`
+ * refuses runtime style elements). R2, R7b, R8 and E1 read the document's adopted sheets.
  */
 import { transformSync } from '@babel/core';
 import { createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
@@ -224,6 +229,15 @@ function headStyles(prefix: string): HTMLStyleElement[] {
 const headStyle = (key: string): HTMLStyleElement | undefined =>
   headStyles(key).find((e) => e.getAttribute('data-rozie-style') === key);
 
+/** Sheets adopted by the document, in cascade order, as rule text. */
+const docTexts = (): string[] =>
+  [...((document as any).adoptedStyleSheets as CSSStyleSheet[])].map((sh) =>
+    Array.from(sh.cssRules)
+      .map((r) => r.cssText)
+      .join('\n'),
+  );
+const docIndex = (needle: string): number => docTexts().findIndex((t) => t.includes(needle));
+
 function sheets(root: ShadowRoot): CSSStyleSheet[] {
   return [...((root as any).adoptedStyleSheets as CSSStyleSheet[])];
 }
@@ -278,12 +292,14 @@ describe('R: styleTarget root puts a Solid component styles in the root it rende
     expect(color(lit)).toBe('');
   });
 
-  it('R2 LightProbe: a light-DOM mount keeps the head style', () => {
+  it('R2 LightProbe: a light-DOM mount adopts the style into the document', () => {
     const { Comp, code } = load('LightProbe', shadowProbe('LightProbe'));
     const host = mountLight(Comp);
     expect(color(host.querySelector('.probe')!)).toBe('red');
     const key = /__rozie(?:Register|Inject)Style\('([^']+)'/.exec(code)![1]!;
-    expect(headStyle(key)).toBeDefined();
+    // adopted by the document, not a <style> in head
+    expect(docIndex(`.probe[data-rozie-s-${scopeHash(code)}]`)).toBeGreaterThanOrEqual(0);
+    expect(headStyle(key)).toBeUndefined();
   });
 
   it('R3 MountProbe: a component $onMount already sees its styles applied', () => {
@@ -404,21 +420,17 @@ describe('R: styleTarget root puts a Solid component styles in the root it rende
     expect(ic).toBeGreaterThan(iw);
   });
 
-  it('R7b the same pair in the light DOM: consumer wins, wrapper head style first', () => {
+  it('R7b the same pair in the light DOM: consumer wins, wrapper document sheet first', () => {
     const { registry, codes } = compileGraph([
       ['OrderWrapper', ORDER_WRAPPER],
       ['OrderConsumer', ORDER_CONSUMER],
     ]);
     const host = mountLight(registry.OrderConsumer);
     expect(color(host.querySelector('button')!)).toBe('red');
-    const keyOf = (code: string): string => /__rozie(?:Register|Inject)Style\('([^']+)'/.exec(code)![1]!;
-    const all = [...document.head.querySelectorAll('style[data-rozie-style]')].map((e) =>
-      e.getAttribute('data-rozie-style'),
-    );
-    expect(all.indexOf(keyOf(codes.OrderWrapper!))).toBeGreaterThanOrEqual(0);
-    expect(all.indexOf(keyOf(codes.OrderConsumer!))).toBeGreaterThan(
-      all.indexOf(keyOf(codes.OrderWrapper!)),
-    );
+    const iw = docIndex(`.btn[data-rozie-s-${scopeHash(codes.OrderWrapper!)}]`);
+    const ic = docIndex(`.extra[data-rozie-s-${scopeHash(codes.OrderConsumer!)}]`);
+    expect(iw).toBeGreaterThanOrEqual(0);
+    expect(ic).toBeGreaterThan(iw);
   });
 
   it('R8 EngineDomEscape: :root custom props to head, scoped + engine rules in the shadow root', () => {
@@ -433,10 +445,10 @@ describe('R: styleTarget root puts a Solid component styles in the root it rende
     const Comp = loadComponent(code, 'EngineDomEscape');
     const { root } = mountShadow(Comp);
     const key = registerKey(code);
-    const global = headStyle(`${key}:global`);
-    expect(global).toBeDefined();
-    expect(global!.textContent).toContain('--rozie-engine-accent');
-    expect(global!.textContent).toContain('.cm-editor');
+    const globalAt = docIndex('--rozie-engine-accent');
+    expect(globalAt).toBeGreaterThanOrEqual(0);
+    expect(docTexts()[globalAt]).toContain('.cm-editor');
+    expect(headStyle(`${key}:global`)).toBeUndefined();
     expect(headStyle(key)).toBeUndefined();
     const adopted = sheets(root);
     expect(adopted).toHaveLength(1);
@@ -555,7 +567,9 @@ describe('E: portaled and slot-filled elements resolve their own root', () => {
     expect(root.querySelector('.fill')).toBeNull();
     expect(color(fill!)).toBe('red');
     const key = /__rozieRegisterStyle\('([^']+)'/.exec(codes.FillConsumer!)![1]!;
-    expect(headStyle(key)).toBeDefined();
+    // the light-DOM sink: adopted by the document (the slot content lands in document.body)
+    expect(docIndex(`.fill[data-rozie-s-${scopeHash(codes.FillConsumer!)}]`)).toBeGreaterThanOrEqual(0);
+    expect(headStyle(key)).toBeUndefined();
   });
 
   it('E2 an r-portal element is styled where it lands, its host in the shadow root', () => {

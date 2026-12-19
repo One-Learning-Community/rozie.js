@@ -9,6 +9,7 @@
 import { LitElement, css, html } from 'lit';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { __adoptDocumentStylesState, adoptDocumentStyles } from '../adoptDocumentStyles.js';
+import { injectGlobalStyles } from '../injectGlobalStyles.js';
 
 // happy-dom 15 holds each MutationObserver's delivery callback only through a
 // `WeakRef` (MutationObserverListener), so a long-lived observer silently stops
@@ -76,7 +77,19 @@ const adopted = (el: AdoptingHost): string =>
 afterEach(() => {
   document.body.innerHTML = '';
   for (const n of added.splice(0)) n.remove();
+  setDocSheets([]);
 });
+
+/** `document.adoptedStyleSheets`, the constructable sheets the document itself adopts. */
+const docSheets = (): CSSStyleSheet[] => [...(document as unknown as { adoptedStyleSheets: CSSStyleSheet[] }).adoptedStyleSheets];
+function setDocSheets(sheets: CSSStyleSheet[]): void {
+  (document as unknown as { adoptedStyleSheets: CSSStyleSheet[] }).adoptedStyleSheets = sheets;
+}
+const sheetOf = (css: string): CSSStyleSheet => {
+  const sh = new CSSStyleSheet();
+  sh.replaceSync(css);
+  return sh;
+};
 
 describe('adoptDocumentStyles', () => {
   it('adopts the stylesheets present at mount', async () => {
@@ -188,5 +201,75 @@ describe('adoptDocumentStyles', () => {
 
     link.removeAttribute('disabled');
     await vi.waitFor(() => expect(adopted(el)).toContain('rgb(21, 22, 23)'));
+  });
+
+  // Quick 261217-4fe (strict CSP, D-5): the rules injectGlobalStyles / Solid / any script adopt
+  // into the document are NOT in document.styleSheets, so the bridge mirrors
+  // document.adoptedStyleSheets as well (by reference: they are already constructable).
+  describe('document.adoptedStyleSheets', () => {
+    it('a host mounted AFTER injectGlobalStyles carries the adopted global sheet, after the document sheet clones and the host styles', async () => {
+      addStyle('.engine { color: rgb(1, 2, 3); }');
+      injectGlobalStyles('adopt-doc-after', '.engine-global { color: rgb(31, 32, 33); }');
+      const global = docSheets().find((sh) => Array.from(sh.cssRules).some((r) => r.cssText.includes('rgb(31, 32, 33)')));
+      expect(global).toBeDefined();
+      const el = await mount();
+      const own = (AdoptingHost.styles as { styleSheet: CSSStyleSheet }).styleSheet;
+      const list = el.shadowRoot!.adoptedStyleSheets;
+      // the host's own sheet keeps slot 0; the global sheet is bridged by reference, after the clones
+      expect(list[0]).toBe(own);
+      expect(list).toContain(global);
+      expect(list.indexOf(global!)).toBe(list.length - 1);
+      expect(adopted(el)).toContain('rgb(1, 2, 3)');
+      expect(adopted(el)).toContain('rgb(31, 32, 33)');
+    });
+
+    it('a host mounted BEFORE injectGlobalStyles gets the sheet at once (adopting fires no mutation record)', async () => {
+      const el = await mount();
+      const own = (AdoptingHost.styles as { styleSheet: CSSStyleSheet }).styleSheet;
+      expect(adopted(el)).not.toContain('rgb(41, 42, 43)');
+      injectGlobalStyles('adopt-doc-before', '.engine-global { color: rgb(41, 42, 43); }');
+      // synchronous: no waiting for an observer that will never fire
+      expect(adopted(el)).toContain('rgb(41, 42, 43)');
+      const list = el.shadowRoot!.adoptedStyleSheets;
+      expect(list[0]).toBe(own);
+      expect(list).toContain(docSheets()[0]);
+    });
+
+    it('a re-sync replaces exactly the bridged block: no duplicates, the host\'s own sheets keep their positions', async () => {
+      const el = await mount();
+      const own = (AdoptingHost.styles as { styleSheet: CSSStyleSheet }).styleSheet;
+      // a sheet the host adopts itself AFTER mount, behind the bridged block
+      const mine = sheetOf('.mine { color: rgb(51, 52, 53); }');
+      el.shadowRoot!.adoptedStyleSheets = [...el.shadowRoot!.adoptedStyleSheets, mine];
+      injectGlobalStyles('adopt-doc-block-1', '.g1 { color: rgb(61, 62, 63); }');
+      const afterFirst = [...el.shadowRoot!.adoptedStyleSheets];
+      expect(afterFirst[0]).toBe(own);
+      expect(afterFirst).toContain(mine);
+      injectGlobalStyles('adopt-doc-block-2', '.g2 { color: rgb(71, 72, 73); }');
+      const list = [...el.shadowRoot!.adoptedStyleSheets];
+      expect(list[0]).toBe(own);
+      expect(list.filter((s) => s === mine)).toHaveLength(1);
+      expect(new Set(list).size).toBe(list.length);
+      expect(adopted(el)).toContain('rgb(61, 62, 63)');
+      expect(adopted(el)).toContain('rgb(71, 72, 73)');
+      // idempotent: a repeat id changes nothing
+      injectGlobalStyles('adopt-doc-block-2', '.g2 { color: rgb(1, 1, 1); }');
+      expect([...el.shadowRoot!.adoptedStyleSheets]).toEqual(list);
+    });
+
+    it('a foreign sheet the document adopted is bridged when the host registers', async () => {
+      setDocSheets([sheetOf('.engine { color: rgb(81, 82, 83); }')]);
+      const el = await mount();
+      expect(adopted(el)).toContain('rgb(81, 82, 83)');
+    });
+
+    it('an unregistered host (disconnected) is not touched by a later injectGlobalStyles', async () => {
+      const el = await mount();
+      el.remove();
+      expect(__adoptDocumentStylesState().hosts).toBe(0);
+      const before = [...el.shadowRoot!.adoptedStyleSheets];
+      injectGlobalStyles('adopt-doc-disconnected', '.g { color: rgb(91, 92, 93); }');
+      expect([...el.shadowRoot!.adoptedStyleSheets]).toEqual(before);
+    });
   });
 });

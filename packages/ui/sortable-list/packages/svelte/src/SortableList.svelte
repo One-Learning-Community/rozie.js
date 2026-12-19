@@ -230,6 +230,7 @@ let optionOverrides: Record<string, any> = $state({});
 let hasHopPeer = $state(false);
 
 let listEl = $state<HTMLElement | undefined>(undefined);
+let liveRegion = $state<HTMLElement | undefined>(undefined);
 
 import { ROW_DRAGGABLE, orderByKeys, reapplyOptions, useSortableJS } from './internal/useSortableJS';
 import { afterFlush, canHop, getKeyboardRegistry, isRenderable, liftOwnsFocus, nextInstructionsId, pressInsideLift, rowLiftable } from './internal/keyboardRegistry';
@@ -1467,6 +1468,20 @@ onMount(() => {
   if (remembered != null) {
     for (const name of Object.keys(remembered) as any) instance.option(name, remembered[name]);
   }
+
+  // The aria-live announcer must stay visually hidden whatever the page's Content Security Policy
+  // says: with `style-src` lacking 'unsafe-inline' the browser refuses the component stylesheet
+  // when a runtime puts it in a <style> element, and then every announcement would print on the
+  // page. So the visually-hidden declarations are ALSO written here through the CSSOM
+  // (`style.setProperty`), which `style-src` does not govern (a `style="..."` attribute in
+  // markup, or `setAttribute('style')`, would be refused, and a template `:style` binding lowers
+  // to an attribute on Lit and to markup on a server render). The `.rozie-sortable-aria-live` rule
+  // below stays as the stylesheet source of truth; these are the same declarations.
+  const liveRegion$local = liveRegion;
+  if (liveRegion$local != null) {
+    const hidden = [['position', 'absolute'], ['width', '1px'], ['height', '1px'], ['padding', '0'], ['margin', '-1px'], ['overflow', 'hidden'], ['clip', 'rect(0, 0, 0, 0)'], ['white-space', 'nowrap'], ['border', '0']];
+    for (const [prop, value] of hidden as any) liveRegion$local.style.setProperty(prop, value);
+  }
   const listEl$local = listEl;
   const stopNative = (ev: any) => {
     if (ev.target === listEl$local) ev.stopPropagation();
@@ -1583,7 +1598,7 @@ onMount(() => {
 });
 </script>
 
-<div {...__rozieAttrs} class={["rozie-sortable-wrap", (__rozieAttrs)?.class]} use:applyListeners={__rozieAttrs} data-rozie-s-0af24eae><div class={rozieClass(['rozie-sortable-list', listClass])} bind:this={listEl} part="list" role="list" aria-label={listLabel} data-rozie-s-0af24eae>{#if header}{#if header}{@render header()}{/if}{/if}{#each items as item, index (keyFor(item, index))}<div class={rozieClass(['rozie-sortable-item', itemClassFor(item, index), liftedIndex === index ? 'rozie-sortable-item-lifted' : ''])} style={rozieStyle(itemStyleFor(item, index))} data-id={rozieAttr(keyFor(item, index))} role="listitem" tabindex={rozieAttr(rowTabbable() ? 0 : null)} aria-describedby={rozieAttr(rowTabbable() ? instructionsId : null)} onkeydown={($event) => { onRowKeyDown($event, index); }} onclick={($event) => { onRowClick($event, index); }} data-rozie-s-0af24eae>{@render children?.({ item, index, instructionsId })}</div>{/each}{#if footer}{#if footer}{@render footer()}{/if}{/if}</div><div class="rozie-sortable-aria-live" data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae>{ariaLiveText}</div><span hidden id={rozieAttr(instructionsId)} data-rozie-s-0af24eae>{rozieDisplay(instructionsText())}</span></div>
+<div {...__rozieAttrs} class={["rozie-sortable-wrap", (__rozieAttrs)?.class]} use:applyListeners={__rozieAttrs} data-rozie-s-0af24eae><div class={rozieClass(['rozie-sortable-list', listClass])} bind:this={listEl} part="list" role="list" aria-label={listLabel} data-rozie-s-0af24eae>{#if header}{#if header}{@render header()}{/if}{/if}{#each items as item, index (keyFor(item, index))}<div class={rozieClass(['rozie-sortable-item', itemClassFor(item, index), liftedIndex === index ? 'rozie-sortable-item-lifted' : ''])} style={rozieStyle(itemStyleFor(item, index))} data-id={rozieAttr(keyFor(item, index))} role="listitem" tabindex={rozieAttr(rowTabbable() ? 0 : null)} aria-describedby={rozieAttr(rowTabbable() ? instructionsId : null)} onkeydown={($event) => { onRowKeyDown($event, index); }} onclick={($event) => { onRowClick($event, index); }} data-rozie-s-0af24eae>{@render children?.({ item, index, instructionsId })}</div>{/each}{#if footer}{#if footer}{@render footer()}{/if}{/if}</div><div bind:this={liveRegion} class="rozie-sortable-aria-live" data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae>{ariaLiveText}</div><span hidden id={rozieAttr(instructionsId)} data-rozie-s-0af24eae>{rozieDisplay(instructionsText())}</span></div>
 
 <style>
 :global {

@@ -36,19 +36,31 @@
  * by any number of shadow roots); when the source's rules change the clone is
  * updated in place, so every host sees it at once.
  *
+ * Adopted document sheets too (strict CSP). A page whose CSP has `style-src` without
+ * `'unsafe-inline'` refuses runtime `<style>` elements, so rozie's runtimes
+ * (`injectGlobalStyles`, runtime-solid) deliver their document-level CSS as constructable
+ * sheets adopted into `document.adoptedStyleSheets`. Those are NOT listed in
+ * `document.styleSheets`, so each sync also mirrors `document.adoptedStyleSheets`, adopted
+ * into the shadow root BY REFERENCE (they are already constructable, no clone), after the
+ * clones (the document's own cascade order: its own stylesheets, then its adopted ones).
+ * Adopting into the document fires no mutation record, so `injectGlobalStyles` signals
+ * through documentSheetsChanged.ts and a live registry re-syncs at once.
+ *
  * Cross-origin stylesheets (e.g. a CDN `<link>`) throw on `.cssRules` access
  * (CORS) — they are skipped silently. The consumer's bundled engine CSS is
  * same-origin, so it is reachable. The clones sit AFTER the component's own
  * `static styles` (first adoption appends them), so document rules win on a
  * selector tie, matching the `adoptConsumerStyles` precedence convention; a
- * re-sync replaces the clone block where it already sits, so sheets adopted
- * after it keep their precedence too.
+ * re-sync replaces the bridged block (clones, then the adopted document sheets)
+ * where it already sits, so sheets adopted after it keep their precedence too.
  *
  * Idempotent: a reconnect / re-render re-syncs rather than piling up
  * duplicate sheets.
  *
  * @public — runtime API consumed by emitted Lit `.ts` files.
  */
+
+import { onDocumentSheetsChanged } from './documentSheetsChanged.js';
 
 interface AdoptDocumentStylesHost {
   shadowRoot: ShadowRoot | null;
@@ -61,8 +73,8 @@ interface AdoptDocumentStylesHost {
   }) => void;
 }
 
-/** Every clone this module made — so a re-sync can tell ours from the host's own sheets. */
-const OUR_CLONES = new WeakSet<CSSStyleSheet>();
+/** The block of sheets (clones, then adopted document sheets) last placed in each shadow root, so a re-sync can tell it from the host's own sheets. */
+const BLOCKS = new WeakMap<ShadowRoot, CSSStyleSheet[]>();
 /** Document sheet → its shared constructable clone and the rule text it was built from. */
 const CLONES = new WeakMap<CSSStyleSheet, { clone: CSSStyleSheet; text: string }>();
 /** Hosts that already carry the registering controller. */
@@ -71,6 +83,8 @@ const CONTROLLED = new WeakSet<object>();
 const LIVE_HOSTS = new Set<AdoptDocumentStylesHost>();
 
 let observer: MutationObserver | null = null;
+/** Unsubscribes from documentSheetsChanged while at least one host is registered. */
+let offDocumentSheets: (() => void) | null = null;
 /** `<link>` elements whose load we're waiting on, with the listener to remove. */
 const pendingLinks = new Map<HTMLLinkElement, () => void>();
 
@@ -111,7 +125,8 @@ export function adoptDocumentStyles(host: AdoptDocumentStylesHost): void {
 
 function register(host: AdoptDocumentStylesHost): void {
   LIVE_HOSTS.add(host);
-  syncHost(host, documentClones());
+  syncHost(host, bridgedSheets());
+  if (offDocumentSheets === null) offDocumentSheets = onDocumentSheetsChanged(syncAll);
   if (observer === null && typeof MutationObserver !== 'undefined') {
     observer = new MutationObserver(onMutations);
     observer.observe(document.documentElement, {
@@ -130,6 +145,8 @@ function unregister(host: AdoptDocumentStylesHost): void {
   if (LIVE_HOSTS.size > 0) return;
   observer?.disconnect();
   observer = null;
+  offDocumentSheets?.();
+  offDocumentSheets = null;
   for (const off of pendingLinks.values()) off();
   pendingLinks.clear();
 }
@@ -190,8 +207,21 @@ function linkSheetLoaded(link: HTMLLinkElement): boolean {
 }
 
 function syncAll(): void {
-  const clones = documentClones();
-  for (const host of LIVE_HOSTS) syncHost(host, clones);
+  const block = bridgedSheets();
+  for (const host of LIVE_HOSTS) syncHost(host, block);
+}
+
+/**
+ * What every adopting host's bridged block holds: one shared clone per readable document sheet,
+ * in document order, then the sheets the document itself adopted (by reference).
+ */
+function bridgedSheets(): CSSStyleSheet[] {
+  const out = documentClones();
+  const adoptedByDocument = (document as unknown as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets;
+  if (adoptedByDocument !== undefined) {
+    for (const sheet of adoptedByDocument) if (!out.includes(sheet)) out.push(sheet);
+  }
+  return out;
 }
 
 /** One shared constructable clone per readable document sheet, in document order. */
@@ -242,7 +272,6 @@ function documentClones(): CSSStyleSheet[] {
     try {
       const clone = new CSSStyleSheet();
       clone.replaceSync(cssText);
-      OUR_CLONES.add(clone);
       CLONES.set(sheet, { clone, text: cssText });
       out.push(clone);
     } catch {
@@ -255,17 +284,20 @@ function documentClones(): CSSStyleSheet[] {
 }
 
 /**
- * Make the host's clone block equal `clones`: replace it where it sits, or
- * append it after the host's own sheets on first adoption.
+ * Make the host's bridged block equal `block`: replace it where it sits, or append it after the
+ * host's own sheets on first adoption. The block is tracked per shadow root, so a re-sync
+ * replaces exactly the sheets this module placed and the host's own sheets keep their positions.
  */
-function syncHost(host: AdoptDocumentStylesHost, clones: CSSStyleSheet[]): void {
+function syncHost(host: AdoptDocumentStylesHost, block: CSSStyleSheet[]): void {
   const root = host.shadowRoot;
   if (!root) return;
   const current = root.adoptedStyleSheets;
-  const at = current.findIndex((s) => OUR_CLONES.has(s));
-  const others = current.filter((s) => !OUR_CLONES.has(s));
-  const insertAt = at === -1 ? others.length : current.slice(0, at).filter((s) => !OUR_CLONES.has(s)).length;
-  const next = [...others.slice(0, insertAt), ...clones, ...others.slice(insertAt)];
+  const previous = new Set(BLOCKS.get(root) ?? []);
+  const at = current.findIndex((s) => previous.has(s));
+  const others = current.filter((s) => !previous.has(s));
+  const insertAt = at === -1 ? others.length : current.slice(0, at).filter((s) => !previous.has(s)).length;
+  const next = [...others.slice(0, insertAt), ...block, ...others.slice(insertAt)];
+  BLOCKS.set(root, block);
   if (next.length === current.length && next.every((s, i) => s === current[i])) return;
   root.adoptedStyleSheets = next;
 }

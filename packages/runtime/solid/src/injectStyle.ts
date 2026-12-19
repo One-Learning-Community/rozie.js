@@ -18,21 +18,37 @@
  * `ThemedButtonConsumer · solid` matrix VR cell (a `.btn { font: inherit }`
  * shorthand from the wrapper reset font-weight back to "normal").
  *
- * Fix. Hoist each component's `<style>` content to `document.head` ONCE per
- * component (via this helper), called as a module-top side effect when the
- * emitted Solid component module is first imported. Wrapper modules are
- * imported BEFORE consumer modules (consumer's `import X from '...'`
- * resolves wrapper first), so wrapper styles land in `<head>` first and
- * consumer styles second — restoring the source-order cascade the other
- * five targets achieve via their respective per-framework style pipelines
- * (Vue `<style scoped>`, React CSS Modules, Svelte `:global { }`,
- * Angular `ViewEncapsulation.Emulated`, Lit `static styles = css\`\``).
+ * Fix. Hoist each component's CSS to the document ONCE per component (via
+ * this helper), called as a module-top side effect when the emitted Solid
+ * component module is first imported. Wrapper modules are imported BEFORE
+ * consumer modules (consumer's `import X from '...'` resolves wrapper first),
+ * so wrapper styles land first and consumer styles second — restoring the
+ * source-order cascade the other five targets achieve via their respective
+ * per-framework style pipelines (Vue `<style scoped>`, React CSS Modules,
+ * Svelte `:global { }`, Angular `ViewEncapsulation.Emulated`, Lit
+ * `static styles = css\`\``).
  *
- * Cache. A module-scoped `Map<key, HTMLStyleElement>` deduplicates by the
- * caller-supplied key (typically the per-component scope hash). HMR-safe:
- * when an already-injected key receives different CSS text, the existing
- * `<style>` element's `textContent` is updated in place rather than a new
- * element being appended — so Vite HMR style edits propagate immediately.
+ * Document sheets, not `<style>` elements (strict CSP). A page whose CSP has
+ * `style-src` without `'unsafe-inline'` refuses every `<style>` element a script
+ * creates, which used to leave every Solid component unstyled. Every
+ * document-level stylesheet this module delivers (head mode, root mode's
+ * light-DOM sink and its `:global` sink) is therefore a constructable
+ * `CSSStyleSheet` adopted into `document.adoptedStyleSheets`; constructable
+ * sheets and the CSSOM are not governed by `style-src`, so no nonce is needed.
+ * A `<style data-rozie-style="<key>">` in document.head is only the FALLBACK,
+ * where constructable stylesheets are unavailable on the document or adoption
+ * throws (then CSP is whatever the page allows, as before).
+ *
+ * Cascade note. Adopted sheets apply after the document's own stylesheets
+ * (`<link>`/`<style>` in document order), which matches the production order
+ * the head elements had: they were appended after the page's own links. Among
+ * the rozie sheets the order is the registration order below.
+ *
+ * Cache. A module-scoped `Map<key, sheet>` deduplicates by the caller-supplied
+ * key (typically the per-component scope hash). HMR-safe: when an
+ * already-injected key receives different CSS text, the existing sheet is
+ * rewritten in place (`replaceSync`) rather than a second one being adopted —
+ * so Vite HMR style edits propagate immediately.
  *
  * Head mode styles nothing inside a shadow root (the page's stylesheets do not
  * reach into it) and leaks every rule onto the host page.
@@ -57,17 +73,19 @@
  *     constructable stylesheets, or when adoption throws, a deduped
  *     `<style data-rozie-style="<key>">` inside the shadow root takes its place.
  *     A flat `:root { }` rule can never match inside a shadow tree, but custom
- *     properties inherit into it, so `document + engine` goes to document.head
- *     as `<style data-rozie-style="<key>:global">`. Engine rules therefore land
- *     in BOTH sinks (the dual sink Lit ships). Scoped and `@portal` rules never
- *     reach document.head from a shadow-root mount.
- *   - Light DOM or a detached tree: the same `<style data-rozie-style="<key>">`
- *     in document.head as head mode, holding the full text.
+ *     properties inherit into it, so `document + engine` goes to the document
+ *     as its own sheet (`<key>:global`). Engine rules therefore land in BOTH
+ *     sinks (the dual sink Lit ships). Scoped and `@portal` rules never reach
+ *     the document from a shadow-root mount.
+ *   - Light DOM or a detached tree: one document sheet holding the full text, as
+ *     head mode does.
  *
  * Ordering. Registration order is module-load order, and wrapper modules load
- * before their consumers, so it is the cascade order head mode gets. Both sinks
- * position by it: an adopted sheet is inserted before the first sheet with a
- * greater registration order (foreign sheets carry none and never move), a head
+ * before their consumers, so it is the cascade order head mode gets. Head-mode
+ * keys take their slot from the same counter at their first call, so head and root
+ * mode share one cascade order. Every sink positions by it: an adopted sheet
+ * (document or shadow root) is inserted before the first sheet with a greater
+ * registration order (foreign sheets carry none and never move), a fallback
  * `<style>` before the first rozie `<style>` with a greater order. A wrapper
  * therefore stays ahead of its consumer however mounting interleaves.
  *
@@ -78,7 +96,8 @@
  * registered under the branch's owner, which runs after Solid inserted the branch.
  *
  * HMR. Re-running `__rozieRegisterStyle` for a known key keeps its order and
- * rewrites the shared sheet (`replaceSync`) and any head element in place.
+ * rewrites the shared sheet, the document sheets and any fallback element in place
+ * (`replaceSync` / `textContent`).
  *
  * SSR. `typeof document === 'undefined'` is a no-op in `__rozieInjectStyle` and
  * `__rozieStyleSink`; `__rozieRegisterStyle` touches no DOM at all. Rozie's v1
@@ -92,22 +111,22 @@
  */
 import { onMount } from 'solid-js';
 
+/** Fallback `<style>` elements in document.head, by id (only where document adoption is unavailable). */
 const __ROZIE_INJECTED = new Map<string, HTMLStyleElement>();
+/** Document-adopted sheets by id, with the CSS text each was last written with. */
+const __ROZIE_DOC_SHEETS = new Map<string, { sheet: CSSStyleSheet; css: string }>();
+/** Registration order of every head-mode key, from the shared counter, taken at its first call. */
+const __ROZIE_HEAD_ORDER = new Map<string, number>();
 
 export function __rozieInjectStyle(key: string, css: string): void {
   if (typeof document === 'undefined') return;
-  const existing = __ROZIE_INJECTED.get(key);
-  if (existing) {
-    // HMR / re-injection path: refresh the textContent if the css string
-    // changed (don't append a duplicate `<style>` element).
-    if (existing.textContent !== css) existing.textContent = css;
-    return;
+  let order = __ROZIE_HEAD_ORDER.get(key);
+  if (order === undefined) {
+    // A root-mode key keeps the slot its registration gave it; a head-mode key takes the next one.
+    order = __ROZIE_REGISTRY.get(key)?.order ?? ++__rozieNextOrder;
+    __ROZIE_HEAD_ORDER.set(key, order);
   }
-  const el = document.createElement('style');
-  el.setAttribute('data-rozie-style', key);
-  el.textContent = css;
-  document.head.appendChild(el);
-  __ROZIE_INJECTED.set(key, el);
+  ensureDocumentStyle(key, css, order);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -155,19 +174,91 @@ export function __rozieRegisterStyle(
     __ROZIE_REGISTRY.set(key, entry);
   }
   if (entry.sheet) entry.sheet.replaceSync(sheetCss(entry));
-  const full = __ROZIE_INJECTED.get(key);
-  if (full) {
-    const css = fullCss(entry);
-    if (full.textContent !== css) full.textContent = css;
-  }
-  const global = __ROZIE_INJECTED.get(`${key}:global`);
-  if (global) {
-    const css = globalCss(entry);
-    if (global.textContent !== css) global.textContent = css;
-  }
+  refreshDocumentStyle(key, fullCss(entry));
+  refreshDocumentStyle(`${key}:global`, globalCss(entry));
 }
 
-/** Create or refresh the `<style data-rozie-style=id>` in document.head, at its registration-order slot. */
+/**
+ * Constructable stylesheets are usable on `target` (a shadow root or the document): the
+ * constructor and `replaceSync` exist and the target has an `adoptedStyleSheets` property
+ * (older engines and some DOM shims lack them).
+ */
+function canAdopt(target: ShadowRoot | Document): boolean {
+  return (
+    typeof CSSStyleSheet === 'function' &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function' &&
+    'adoptedStyleSheets' in target
+  );
+}
+
+/** Put `sheet` into `target.adoptedStyleSheets` at its registration-order slot (a no-op if present). */
+function placeSheet(target: ShadowRoot | Document, sheet: CSSStyleSheet, order: number): void {
+  const current = target.adoptedStyleSheets;
+  if (current.includes(sheet)) return;
+  const next = [...current];
+  const at = next.findIndex((s) => {
+    const o = __ROZIE_SHEET_ORDER.get(s);
+    return o !== undefined && o > order;
+  });
+  if (at < 0) next.push(sheet);
+  else next.splice(at, 0, sheet);
+  target.adoptedStyleSheets = next;
+}
+
+/**
+ * Deliver `css` to the document under `id`, at its registration-order slot: a constructable sheet
+ * adopted into `document.adoptedStyleSheets` (strict-CSP safe), or, where that is unavailable or
+ * throws, a `<style data-rozie-style=id>` in document.head. Repeat calls rewrite in place.
+ */
+function ensureDocumentStyle(id: string, css: string, order: number): void {
+  const known = __ROZIE_DOC_SHEETS.get(id);
+  if (known) {
+    try {
+      if (known.css !== css) {
+        known.sheet.replaceSync(css);
+        known.css = css;
+      }
+      placeSheet(document, known.sheet, order); // heals a sheet something removed
+      return;
+    } catch {
+      // fall through to the element path below
+    }
+  }
+  const cached = __ROZIE_INJECTED.get(id);
+  if (!cached && canAdopt(document)) {
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      __ROZIE_SHEET_ORDER.set(sheet, order);
+      placeSheet(document, sheet, order);
+      __ROZIE_DOC_SHEETS.set(id, { sheet, css });
+      return;
+    } catch {
+      // adoption refused: use a <style> element instead
+    }
+  }
+  ensureHeadStyle(id, css, order);
+}
+
+/** HMR: rewrite the sheet or fallback element an id already has; nothing is created. */
+function refreshDocumentStyle(id: string, css: string): void {
+  const known = __ROZIE_DOC_SHEETS.get(id);
+  if (known) {
+    if (known.css !== css) {
+      try {
+        known.sheet.replaceSync(css);
+        known.css = css;
+      } catch {
+        // keep the last good sheet
+      }
+    }
+    return;
+  }
+  const el = __ROZIE_INJECTED.get(id);
+  if (el && el.textContent !== css) el.textContent = css;
+}
+
+/** Fallback: create or refresh the `<style data-rozie-style=id>` in document.head, at its registration-order slot. */
 function ensureHeadStyle(id: string, css: string, order: number): void {
   const cached = __ROZIE_INJECTED.get(id);
   if (cached && cached.isConnected) {
@@ -203,28 +294,7 @@ function adoptSheet(entry: RegisteredStyle, root: ShadowRoot): void {
     entry.sheet = sheet;
     __ROZIE_SHEET_ORDER.set(sheet, entry.order);
   }
-  const current = root.adoptedStyleSheets;
-  if (current.includes(sheet)) return;
-  const next = [...current];
-  const at = next.findIndex((s) => {
-    const o = __ROZIE_SHEET_ORDER.get(s);
-    return o !== undefined && o > entry.order;
-  });
-  if (at < 0) next.push(sheet);
-  else next.splice(at, 0, sheet);
-  root.adoptedStyleSheets = next;
-}
-
-/**
- * Constructable stylesheets are usable: the constructor and `replaceSync` exist and the root
- * has an `adoptedStyleSheets` property (older engines and some DOM shims lack them).
- */
-function canAdopt(root: ShadowRoot): boolean {
-  return (
-    typeof CSSStyleSheet === 'function' &&
-    typeof CSSStyleSheet.prototype.replaceSync === 'function' &&
-    'adoptedStyleSheets' in root
-  );
+  placeSheet(root, sheet, entry.order);
 }
 
 /** Adopt, reporting failure instead of throwing (a sheet built in another document is refused). */
@@ -270,9 +340,9 @@ function attachStyle(key: string, el: Element): void {
   if (isShadowRoot(root)) {
     if (!canAdopt(root) || !tryAdopt(entry, root)) fallbackStyle(entry, key, root);
     const global = globalCss(entry);
-    if (global.length > 0) ensureHeadStyle(`${key}:global`, global, entry.order);
+    if (global.length > 0) ensureDocumentStyle(`${key}:global`, global, entry.order);
   } else {
-    ensureHeadStyle(key, fullCss(entry), entry.order);
+    ensureDocumentStyle(key, fullCss(entry), entry.order);
   }
 }
 

@@ -288,6 +288,7 @@ const SortableList = forwardRef<SortableListHandle, SortableListProps>(function 
   const _optionOverridesRef = useRef(optionOverrides);
   _optionOverridesRef.current = optionOverrides;
   const listEl = useRef<HTMLDivElement | null>(null);
+  const liveRegion = useRef<HTMLDivElement | null>(null);
   const _watch0Seen = useRef<unknown[] | null>(null);
   const _watch1Seen = useRef<unknown[] | null>(null);
   const _watch2Seen = useRef<unknown[] | null>(null);
@@ -1488,6 +1489,20 @@ const SortableList = forwardRef<SortableListHandle, SortableListProps>(function 
     if (remembered != null) {
       for (const name of Object.keys(remembered) as any) instance.current.option(name, remembered[name]);
     }
+
+    // The aria-live announcer must stay visually hidden whatever the page's Content Security Policy
+    // says: with `style-src` lacking 'unsafe-inline' the browser refuses the component stylesheet
+    // when a runtime puts it in a <style> element, and then every announcement would print on the
+    // page. So the visually-hidden declarations are ALSO written here through the CSSOM
+    // (`style.setProperty`), which `style-src` does not govern (a `style="..."` attribute in
+    // markup, or `setAttribute('style')`, would be refused, and a template `:style` binding lowers
+    // to an attribute on Lit and to markup on a server render). The `.rozie-sortable-aria-live` rule
+    // below stays as the stylesheet source of truth; these are the same declarations.
+    const liveRegion$local = liveRegion.current;
+    if (liveRegion$local != null) {
+      const hidden = [['position', 'absolute'], ['width', '1px'], ['height', '1px'], ['padding', '0'], ['margin', '-1px'], ['overflow', 'hidden'], ['clip', 'rect(0, 0, 0, 0)'], ['white-space', 'nowrap'], ['border', '0']];
+      for (const [prop, value] of hidden as any) liveRegion$local.style.setProperty(prop, value);
+    }
     const listEl$local = listEl.current;
     const stopNative = (ev: any) => {
       if (ev.target === listEl$local) ev.stopPropagation();
@@ -1783,7 +1798,7 @@ const SortableList = forwardRef<SortableListHandle, SortableListProps>(function 
         </div>)}
         {!!((props.renderFooter ?? props.slots?.['footer'])) && ((props.renderFooter ?? props.slots?.['footer'])?.())}
       </div>
-      <div className={"rozie-sortable-aria-live"} data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae="">{ariaLiveText}</div>
+      <div ref={liveRegion} className={"rozie-sortable-aria-live"} data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae="">{ariaLiveText}</div>
       <span hidden={true} id={rozieAttr(instructionsId)} data-rozie-s-0af24eae="">{rozieDisplay(instructionsText())}</span>
     </div>
     </>

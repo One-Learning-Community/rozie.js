@@ -1,6 +1,6 @@
 # @rozie/target-solid
 
-Solid 1.x component emitter for Rozie.js. Turns a framework-neutral `RozieIR` from `@rozie/core` into a `.tsx` Solid component using `createSignal`, `createMemo`, the `<For>` control-flow component, and `createControllableSignal` for `model: true` props. Styles are emitted as a scoped string and applied at runtime via a `__rozieInjectStyle` style-injection helper rather than CSS Modules or class-name hashing.
+Solid 1.x component emitter for Rozie.js. Turns a framework-neutral `RozieIR` from `@rozie/core` into a `.tsx` Solid component using `createSignal`, `createMemo`, the `<For>` control-flow component, and `createControllableSignal` for `model: true` props. Styles are emitted as a scoped string and applied at runtime via a `__rozieInjectStyle` helper (a constructable stylesheet adopted by the document, so a strict CSP needs no nonce; a `<style>` element only as the fallback) rather than CSS Modules or class-name hashing.
 
 ## Status
 

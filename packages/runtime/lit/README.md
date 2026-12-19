@@ -39,7 +39,7 @@ import {
 - **Reactive properties / lifecycle:** `createLitControllableProperty`, `observeRozieSlotCtx`, `attachOutsideClickListener`, `__rozieReconcileAfterDomMutation`
 - **Spread / listeners:** `rozieSpread`, `rozieListeners`
 - **Timing:** `debounce`, `throttle`
-- **Style bridging:** `injectGlobalStyles`, `adoptConsumerStyles`
+- **Style bridging:** `injectGlobalStyles` (adopts the `:root { }` engine rules as constructable stylesheets into `document.adoptedStyleSheets`, so a strict CSP with `style-src` lacking `'unsafe-inline'` does not refuse them; a `<style data-rozie-global-id>` only as the fallback), `adoptConsumerStyles`, `adoptDocumentStyles` (mirrors the document's stylesheets, adopted ones included, into a host's shadow root)
 - **Interpolation:** `rozieDisplay` (Phase 26 safe non-primitive interpolation — `toDisplayString` semantics, crash-safe)
 - **Key filters:** `isEnter`, `isEscape`, `isTab`, `isSpace`, `isUp`, `isDown`, `isLeft`, `isRight`, `isCtrl`, `isAlt`, `isShift`, `isMeta`
 - **Types:** `LitControllableProperty`, `DebouncedFn`, `ReconcilableHost`

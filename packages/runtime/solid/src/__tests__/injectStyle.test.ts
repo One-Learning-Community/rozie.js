@@ -4,8 +4,13 @@
  * `__rozieRegisterStyle(key, local, document, engine)` records a component's CSS at module load
  * (no DOM access). `__rozieStyleSink(key)` returns a per-instance closure the compiled component
  * calls from a `ref` on each anchor element; the sink attaches the CSS to the anchor's root node
- * once the component has mounted: a shared constructable sheet in a shadow root, a
- * `<style data-rozie-style>` in document.head for the light DOM.
+ * once the component has mounted: a shared constructable sheet in a shadow root, a constructable
+ * sheet adopted into `document.adoptedStyleSheets` for the light DOM.
+ *
+ * Quick 261217-4fe (strict CSP): every document-level sheet (head mode, root mode's light-DOM sink
+ * and its :global sink) is a constructable stylesheet adopted by the document, so a page with
+ * `style-src 'self'` does not refuse it. A `<style data-rozie-style>` element in document.head is
+ * only the fallback, where constructable stylesheets are missing or adoption throws.
  *
  * Each attach runs inside `createRoot` with the anchor appended inside the same callback, so the
  * sink's `onMount` flushes when `createRoot` returns. Every case uses unique keys because the
@@ -43,6 +48,13 @@ const sheetText = (sheet: CSSStyleSheet): string =>
   Array.from(sheet.cssRules)
     .map((r) => r.cssText)
     .join('\n');
+/** Sheets adopted by the document, in cascade order. */
+const docSheets = (): CSSStyleSheet[] => [...((document as any).adoptedStyleSheets as CSSStyleSheet[])];
+const docTexts = (): string[] => docSheets().map(sheetText);
+const docSheetFor = (needle: string): CSSStyleSheet | undefined =>
+  docSheets().find((sh) => sheetText(sh).includes(needle));
+/** Index, in cascade order, of the document sheet that holds `needle`. */
+const docIndex = (needle: string): number => docTexts().findIndex((t) => t.includes(needle));
 const headEl = (id: string): HTMLStyleElement | undefined =>
   [...document.head.querySelectorAll<HTMLStyleElement>('style[data-rozie-style]')].find(
     (e) => e.getAttribute('data-rozie-style') === id,
@@ -63,24 +75,39 @@ describe('__rozieRegisterStyle + __rozieStyleSink', () => {
     expect(text.indexOf('.a')).toBeLessThan(text.indexOf('.e'));
     expect(text).not.toContain('--k1');
     expect(headEl('K1')).toBeUndefined();
-    const global = headEl('K1:global');
+    // the :root part and the engine rules go to the document as ONE adopted sheet, no <style>
+    expect(headEl('K1:global')).toBeUndefined();
+    const global = docSheetFor('--k1');
     expect(global).toBeDefined();
-    expect(global!.textContent).toBe(':root{--k1:1}\n.e{color:blue}');
+    const globalText = sheetText(global!);
+    expect(globalText).toContain('.e');
+    expect(globalText.indexOf('--k1')).toBeLessThan(globalText.indexOf('.e'));
+    expect(globalText).not.toContain('.a');
 
     __rozieRegisterStyle('K1b', '.b{color:red}', '', '');
     const root2 = mkRoot();
+    const before = docSheets().length;
     attach('K1b', root2);
     expect(sheets(root2)).toHaveLength(1);
-    expect(headEl('K1b:global')).toBeUndefined();
+    expect(docSheets()).toHaveLength(before);
   });
 
-  it('U2 light DOM: one head style with local, document and engine joined by newlines', () => {
-    __rozieRegisterStyle('K2', '.a{color:red}', ':root{--k2:1}', '.e{color:blue}');
+  it('U2 light DOM: one adopted document sheet with local, document and engine in that order, no <style>', () => {
+    __rozieRegisterStyle('K2', '.k2a{color:red}', ':root{--k2:1}', '.k2e{color:blue}');
+    const before = docSheets().length;
     attach('K2', document.body);
-    expect(headEl('K2')!.textContent).toBe('.a{color:red}\n:root{--k2:1}\n.e{color:blue}');
-    __rozieRegisterStyle('K2b', '.a{color:red}', '', '');
+    expect(headEl('K2')).toBeUndefined();
+    expect(docSheets()).toHaveLength(before + 1);
+    const text = sheetText(docSheetFor('.k2a')!);
+    expect(text.indexOf('.k2a')).toBeLessThan(text.indexOf('--k2'));
+    expect(text.indexOf('--k2')).toBeLessThan(text.indexOf('.k2e'));
+    __rozieRegisterStyle('K2b', '.k2b{color:red}', '', '');
     attach('K2b', document.body);
-    expect(headEl('K2b')!.textContent).toBe('.a{color:red}');
+    expect(headEl('K2b')).toBeUndefined();
+    expect(sheetText(docSheetFor('.k2b')!)).not.toContain('--');
+    // a second anchor of the same component adds nothing
+    attach('K2b', document.body);
+    expect(docSheets().filter((sh) => sheetText(sh).includes('.k2b'))).toHaveLength(1);
   });
 
   it('U3 ordering follows registration order, in a shadow root and in the light DOM', () => {
@@ -98,13 +125,23 @@ describe('__rozieRegisterStyle + __rozieStyleSink', () => {
     expect(sheetText(adopted[1]!)).toContain('.k3a');
     expect(sheetText(adopted[2]!)).toContain('.k3b');
 
-    __rozieInjectStyle('K3Head', '.head{color:red}');
+    // Head mode takes its registration order from the same counter as root mode: K3Head is
+    // first called AFTER K3A and K3B were registered, so it sorts after both. A foreign sheet
+    // adopted by the document never moves.
+    const docForeign = new CSSStyleSheet();
+    docForeign.replaceSync('.docforeign{color:green}');
+    (document as any).adoptedStyleSheets = [...docSheets(), docForeign];
+    const foreignAt = docSheets().indexOf(docForeign);
+    __rozieInjectStyle('K3Head', '.k3head{color:red}');
     attach('K3B', document.body);
     attach('K3A', document.body);
-    const ids = headIds();
-    expect(ids.indexOf('K3A')).toBeGreaterThanOrEqual(0);
-    expect(ids.indexOf('K3A')).toBeLessThan(ids.indexOf('K3B'));
-    expect(ids.indexOf('K3Head')).toBeLessThan(ids.indexOf('K3A'));
+    expect(docIndex('.k3a')).toBeGreaterThanOrEqual(0);
+    expect(docIndex('.k3a')).toBeLessThan(docIndex('.k3b'));
+    expect(docIndex('.k3b')).toBeLessThan(docIndex('.k3head'));
+    // the foreign sheet kept its slot relative to the sheets that were already there
+    expect(docSheets().indexOf(docForeign)).toBe(foreignAt);
+    expect(headIds()).not.toContain('K3A');
+    expect(headIds()).not.toContain('K3Head');
   });
 
   it('U4 dedupe within a root, share the sheet across roots', () => {
@@ -159,12 +196,16 @@ describe('__rozieRegisterStyle + __rozieStyleSink', () => {
     attach('K7A', root);
     attach('K7A', document.body);
     const sheet = sheets(root)[0]!;
-    const el = headEl('K7A')!;
+    const docSheet = docSheetFor('.k7a')!;
+    const docCount = docSheets().length;
     __rozieRegisterStyle('K7A', '.k7a{color:blue}', ':root{--k7:1}', '');
     expect(sheets(root)[0]).toBe(sheet);
     expect(sheetText(sheet)).toContain('blue');
-    expect(headEl('K7A')).toBe(el);
-    expect(el.textContent).toBe('.k7a{color:blue}\n:root{--k7:1}');
+    // the document sheet is rewritten in place (same object, same slot), nothing is added
+    expect(docSheets()).toHaveLength(docCount);
+    expect(docSheetFor('.k7a')).toBe(docSheet);
+    expect(sheetText(docSheet)).toContain('blue');
+    expect(sheetText(docSheet)).toContain('--k7');
     // order slot unchanged: K7A still sorts before K7B
     const root2 = mkRoot();
     attach('K7B', root2);
@@ -176,18 +217,78 @@ describe('__rozieRegisterStyle + __rozieStyleSink', () => {
   it('U8 a sink for a never-registered key attaches nothing and does not throw', () => {
     const root = mkRoot();
     const before = headIds().length;
+    const docBefore = docSheets().length;
     expect(() => attach('K8-never-registered', root)).not.toThrow();
     expect(sheets(root)).toHaveLength(0);
     expect(headIds()).toHaveLength(before);
+    expect(docSheets()).toHaveLength(docBefore);
   });
 
-  it('U9 pin: __rozieInjectStyle appends one element and updates it in place', () => {
+  it('U9 head mode: one adopted document sheet, no <style>, updated in place by a repeat call', () => {
+    const before = docSheets().length;
     __rozieInjectStyle('K9', '.k9{color:red}');
-    expect(document.head.querySelectorAll('style[data-rozie-style="K9"]')).toHaveLength(1);
+    expect(document.head.querySelectorAll('style[data-rozie-style="K9"]')).toHaveLength(0);
+    expect(docSheets()).toHaveLength(before + 1);
+    const sheet = docSheetFor('.k9')!;
+    expect(sheetText(sheet)).toContain('red');
     __rozieInjectStyle('K9', '.k9{color:blue}');
-    const all = document.head.querySelectorAll('style[data-rozie-style="K9"]');
+    expect(docSheets()).toHaveLength(before + 1);
+    expect(docSheetFor('.k9')).toBe(sheet);
+    expect(sheetText(sheet)).toContain('blue');
+    expect(sheetText(sheet)).not.toContain('red');
+  });
+
+  it('U9b head mode: two keys keep their first-call order, whichever updates later', () => {
+    __rozieInjectStyle('K9first', '.k9first{color:red}');
+    __rozieInjectStyle('K9second', '.k9second{color:red}');
+    __rozieInjectStyle('K9first', '.k9first{color:blue}');
+    expect(docIndex('.k9first')).toBeGreaterThanOrEqual(0);
+    expect(docIndex('.k9first')).toBeLessThan(docIndex('.k9second'));
+  });
+
+  it('U9c a head-mode wrapper registered before a root-mode consumer sorts before it (one shared order)', () => {
+    __rozieInjectStyle('K9wrap', '.k9wrap{color:red}');
+    __rozieRegisterStyle('K9cons', '.k9cons{color:red}', '', '');
+    attach('K9cons', document.body);
+    expect(docIndex('.k9wrap')).toBeLessThan(docIndex('.k9cons'));
+  });
+});
+
+describe('document fallback without constructable stylesheets', () => {
+  it('U13 head mode: a <style data-rozie-style> in head, updated in place', () => {
+    vi.stubGlobal('CSSStyleSheet', undefined);
+    const before = docSheets().length;
+    __rozieInjectStyle('K13', '.k13{color:red}');
+    __rozieInjectStyle('K13', '.k13{color:blue}');
+    const all = document.head.querySelectorAll('style[data-rozie-style="K13"]');
     expect(all).toHaveLength(1);
-    expect(all[0]!.textContent).toBe('.k9{color:blue}');
+    expect(all[0]!.textContent).toBe('.k13{color:blue}');
+    expect(docSheets()).toHaveLength(before);
+  });
+
+  it('U14 document adoption that throws falls back to a <style> and nothing propagates', () => {
+    const real = Object.getOwnPropertyDescriptor(document, 'adoptedStyleSheets');
+    const proto = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(document), 'adoptedStyleSheets');
+    Object.defineProperty(document, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new Error('adoption refused');
+      },
+    });
+    try {
+      expect(() => __rozieInjectStyle('K14', '.k14{color:red}')).not.toThrow();
+      const el = headEl('K14');
+      expect(el).toBeDefined();
+      expect(el!.textContent).toBe('.k14{color:red}');
+      __rozieRegisterStyle('K14r', '.k14r{color:red}', ':root{--k14:1}', '');
+      expect(() => attach('K14r', document.body)).not.toThrow();
+      expect(headEl('K14r')!.textContent).toBe('.k14r{color:red}\n:root{--k14:1}');
+    } finally {
+      delete (document as any).adoptedStyleSheets;
+      if (real) Object.defineProperty(document, 'adoptedStyleSheets', real);
+      void proto;
+    }
   });
 });
 
@@ -207,7 +308,7 @@ describe('shadow-root fallback without constructable stylesheets', () => {
     expect(own).toHaveLength(1);
     expect(own[0]!.textContent).toBe('.k10{color:red}\n.e10{color:blue}');
     expect(sheets(root)).toHaveLength(0);
-    // the :global head path is unchanged
+    // no constructable stylesheets: the :global document part falls back to a head <style>
     expect(headEl('K10:global')!.textContent).toBe(':root{--k10:1}\n.e10{color:blue}');
     expect(headEl('K10')).toBeUndefined();
 

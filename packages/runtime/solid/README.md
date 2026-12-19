@@ -1,6 +1,6 @@
 # @rozie/runtime-solid
 
-Tree-shakable runtime helpers consumed by Solid components emitted by `@rozie/target-solid`. Implements the modifier and binding behaviors that don't have a 1:1 Solid equivalent — controllable (`model: true`) signals, outside-click detection, debounce/throttle wrappers, key filters, attribute/listener normalization, runtime style injection, and crash-safe interpolation — so the emitter can stay declarative and the runtime cost stays minimal.
+Tree-shakable runtime helpers consumed by Solid components emitted by `@rozie/target-solid`. Implements the modifier and binding behaviors that don't have a 1:1 Solid equivalent — controllable (`model: true`) signals, outside-click detection, debounce/throttle wrappers, key filters, attribute/listener normalization, runtime style delivery, and crash-safe interpolation — so the emitter can stay declarative and the runtime cost stays minimal.
 
 ## Status
 
@@ -40,7 +40,7 @@ const [value, setValue] = createControllableSignal({ prop, defaultValue, onChang
 - **Reactive primitives:** `createControllableSignal`, `createOutsideClick`, `createDebouncedHandler`, `createThrottledHandler`
 - **Interpolation:** `rozieDisplay` (Phase 26 safe non-primitive interpolation — `toDisplayString` semantics, crash-safe)
 - **Style/attr/listener normalization:** `parseInlineStyle`, `toStyleObjectKey`, `normalizeAttrs`, `normalizeComponentAttrs`, `SOLID_ATTR_KEY_MAP`, `normalizeListeners`, `SOLID_LISTENER_KEY_MAP`, `mergeListeners`, `__rozieInjectStyle`, `__rozieRegisterStyle`, `__rozieStyleSink`
-- **Style injection:** `__rozieInjectStyle` is the default: one `<style>` per component in `document.head`. With `solid: { styleTarget: 'root' }` the compiler emits `__rozieRegisterStyle` (records the CSS at module load) and `__rozieStyleSink` (a per-instance closure the template's top elements call from their `ref`), which attach the CSS to the root node the component renders in: an adopted stylesheet in a shadow root, the head `<style>` in the light DOM.
+- **Style delivery:** `__rozieInjectStyle` is the default: one constructable stylesheet per component, adopted into `document.adoptedStyleSheets` in registration order (a page with a strict CSP, `style-src` without `'unsafe-inline'`, refuses runtime `<style>` elements; adopted sheets need no nonce). With `solid: { styleTarget: 'root' }` the compiler emits `__rozieRegisterStyle` (records the CSS at module load) and `__rozieStyleSink` (a per-instance closure the template's top elements call from their `ref`), which attach the CSS to the root node the component renders in: an adopted stylesheet in a shadow root, a document-adopted stylesheet in the light DOM. A `<style data-rozie-style>` element is only the fallback where constructable stylesheets are missing or adoption throws.
 - **Key filters:** `isEnter`, `isEscape`, `isTab`, `isSpace`, `isUp`, `isDown`, `isLeft`, `isRight`, `isCtrl`, `isAlt`, `isShift`, `isMeta`
 
 ## Links

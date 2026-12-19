@@ -74,15 +74,15 @@ A malformed `angular` option (non-object, or non-boolean `cva`) fails fast at pl
 
 ### Per-target options: `solid: { styleTarget }`
 
-By default a Solid component's CSS goes into one `<style>` element in `document.head`, added when the component's module loads (`styleTarget: 'head'`). That is fine for an app, but a Solid component mounted inside a shadow root (a web component, an embeddable widget) ends up unstyled, because the page's stylesheets do not reach into the shadow tree, and its rules leak onto the host page.
+By default a Solid component's CSS goes into one stylesheet adopted by the document (`document.adoptedStyleSheets`), added when the component's module loads (`styleTarget: 'head'`). Adopted constructable stylesheets need no CSP nonce; a `<style>` element in `document.head` is used only where constructable stylesheets are unavailable. That is fine for an app, but a Solid component mounted inside a shadow root (a web component, an embeddable widget) ends up unstyled, because the page's stylesheets do not reach into the shadow tree, and its rules leak onto the host page.
 
 Set `styleTarget: 'root'` and each component puts its styles into the root node its elements actually render in:
 
 - In a **shadow root**, the component's scoped rules go into one stylesheet that every shadow root the component appears in adopts. Where constructable stylesheets are missing, or adoption fails, you get a `<style>` inside the shadow root instead. Scoped rules never reach `document.head` from a shadow-root mount.
-- In the **light DOM**, you get the usual `<style>` in `document.head`.
+- In the **light DOM**, you get the usual document-adopted stylesheet.
 - Components keep the same order between them as in head mode, so a wrapper's rules still come before the consumer's overrides.
 - The styles are attached before the component's own `$onMount` runs, so `getComputedStyle` there already sees them.
-- A flat `:root { }` rule never matches inside a shadow root, but custom properties inherit into it. So flat `:root { }` rules always go to `document.head`. Nested `:root { .selector { } }` engine rules go to both places.
+- A flat `:root { }` rule never matches inside a shadow root, but custom properties inherit into it. So flat `:root { }` rules always go to the document. Nested `:root { .selector { } }` engine rules go to both places.
 - An `r-portal` element, and slot content that a child component renders somewhere else, is styled in whichever root it lands in.
 - A component whose template renders no HTML element of its own (only slots or child components) has no element to resolve a root from, so it keeps head injection.
 

@@ -65,7 +65,7 @@ A real example from the TipTap wrapper styles the Placeholder extension's ghost 
 </style>
 ```
 
-Per-target emission of the nested rules mirrors the flat case but for selector rules rather than custom properties: React emits a `.global.css` sidecar, Vue an unscoped second `<style>` block, Svelte a `:global { … }` wrapper, Angular bare `::ng-deep`, Solid a `__rozieInjectStyle` head-inject, and Lit a **dual-sink** — the rules land in both `static styles` (for the shadow root) and `injectGlobalStyles` (for engine DOM that escapes the shadow boundary, e.g. a body-appended calendar).
+Per-target emission of the nested rules mirrors the flat case but for selector rules rather than custom properties: React emits a `.global.css` sidecar, Vue an unscoped second `<style>` block, Svelte a `:global { … }` wrapper, Angular bare `::ng-deep`, Solid a constructable stylesheet adopted by the document (`__rozieInjectStyle`), and Lit a **dual-sink** — the rules land in both `static styles` (for the shadow root) and `injectGlobalStyles`, which adopts them into the document (for engine DOM that escapes the shadow boundary, e.g. a body-appended calendar).
 
 On Solid, `solid: { styleTarget: 'root' }` changes where these land: scoped rules go to the component's own shadow root, flat `:root { }` rules go to the document, and nested engine rules go to both (see [Per-target options: `solid`](/guide/install#per-target-options-solid-styletarget)).
 
@@ -86,6 +86,23 @@ You might reach for `:global(.cm-editor)` out of Vue/Svelte habit. **Don't** —
 }
 </style>
 ```
+
+## Strict Content Security Policy
+
+A page whose CSP has `style-src` without `'unsafe-inline'` refuses every `<style>` element a script creates at runtime, and every `style="..."` attribute written through markup or `setAttribute`. Constructable stylesheets (`document.adoptedStyleSheets`) and CSSOM writes (`el.style.setProperty(...)`) are not governed by `style-src`. Rozie components are built to need neither a nonce nor `'unsafe-inline'`:
+
+- **React:** the leaf ships a CSS file that your bundler extracts.
+- **Vue:** how the `@rozie-ui/*-vue` leaves deliver their CSS is completed in the Vue leaf packaging change of this series (extracted CSS imported by the bundle).
+- **Svelte:** your Svelte compiler extracts the component CSS.
+- **Solid:** every component's CSS goes through a constructable stylesheet adopted by the document (`document.adoptedStyleSheets`), in registration order, so no nonce is needed. A `<style data-rozie-style>` element is used only where constructable stylesheets are missing or adoption throws.
+- **Lit:** `static styles` are adopted by the shadow root, and the `:root { }` engine rules that `injectGlobalStyles` delivers are adopted by the document the same way (a portalled Lit component stays styled). `adoptDocumentStyles` still bridges them into shadow roots that adopt the document's styles.
+- **Angular:** Angular injects its own component styles as `<style>` elements and has its own nonce support (`CSP_NONCE` / `ngCspNonce`); use it.
+- **SortableList:** the aria-live region keeps its visually-hidden rules inline through the CSSOM, so announcements never print on the page even if a stylesheet is refused.
+- **TipTap:** the wrapper builds the editor with `injectCSS: false` and ships TipTap's base rules in its own CSS, so the editor does not need TipTap's runtime `<style data-tiptap-style>`.
+
+Engines that inject their own styles at runtime (CodeMirror's `style-mod`, wavesurfer.js) are not covered by this: use the engine's own nonce option (`EditorView.cspNonce`, `cspNonce`).
+
+The repository guards this with a visual-regression sweep (`tests/visual-regression/specs/csp-all-components.spec.ts`) that loads every example on all six targets under `style-src 'self'` and fails on any refused rozie stylesheet.
 
 ## `:deep()` — reaching into child components from scoped styles
 

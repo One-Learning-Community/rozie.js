@@ -218,6 +218,7 @@ export default class SortableList extends SignalWatcher(LitElement) {
   private _optionOverrides = signal<any>({});
   private _hasHopPeer = signal(false);
   @query('[data-rozie-ref="listEl"]') private _refListEl!: HTMLElement;
+  @query('[data-rozie-ref="liveRegion"]') private _refLiveRegion!: HTMLElement;
 private __rozieWatchPrev_3: unknown;
 private __rozieWatchInitial_3 = true;
 private __rozieWatchInitial_14 = true;
@@ -447,6 +448,20 @@ private __rozieFirstUpdateDone = false;
     if (remembered != null) {
       for (const name of Object.keys(remembered) as any) this.instance.option(name, remembered[name]);
     }
+
+    // The aria-live announcer must stay visually hidden whatever the page's Content Security Policy
+    // says: with `style-src` lacking 'unsafe-inline' the browser refuses the component stylesheet
+    // when a runtime puts it in a <style> element, and then every announcement would print on the
+    // page. So the visually-hidden declarations are ALSO written here through the CSSOM
+    // (`style.setProperty`), which `style-src` does not govern (a `style="..."` attribute in
+    // markup, or `setAttribute('style')`, would be refused, and a template `:style` binding lowers
+    // to an attribute on Lit and to markup on a server render). The `.rozie-sortable-aria-live` rule
+    // below stays as the stylesheet source of truth; these are the same declarations.
+    const liveRegion = this._refLiveRegion;
+    if (liveRegion != null) {
+      const hidden = [['position', 'absolute'], ['width', '1px'], ['height', '1px'], ['padding', '0'], ['margin', '-1px'], ['overflow', 'hidden'], ['clip', 'rect(0, 0, 0, 0)'], ['white-space', 'nowrap'], ['border', '0']];
+      for (const [prop, value] of hidden as any) liveRegion.style.setProperty(prop, value);
+    }
     const listEl = this._refListEl;
     const stopNative = (ev: any) => {
       if (ev.target === listEl) ev.stopPropagation();
@@ -654,7 +669,7 @@ private __rozieFirstUpdateDone = false;
   }
 
   render() {
-    return html`<div class="rozie-sortable-wrap" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-0af24eae><div class="${(rozieClass(['rozie-sortable-list', this.listClass]))}" part="list" role="list" aria-label=${rozieAttr(this.listLabel)} data-rozie-ref="listEl" data-rozie-s-0af24eae>${keyed(this._rozieReconcileSeq ?? 0, html`${this._hasSlotHeader ? html`<slot name="header"></slot>` : nothing}${repeat<any>(this.items, (item, index) => this.keyFor(item, index), (item, index) => html`<div class="${(rozieClass(['rozie-sortable-item', this.itemClassFor(item, index), this._liftedIndex.value === index ? 'rozie-sortable-item-lifted' : '']))}" style=${rozieStyle(this.itemStyleFor(item, index))} data-id=${rozieAttr(this.keyFor(item, index))} role="listitem" tabindex=${rozieAttr(this.rowTabbable() ? 0 : null)} aria-describedby=${rozieAttr(this.rowTabbable() ? this._instructionsId.value : null)} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onRowKeyDown($event, index); }} @click=${($event: MouseEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onRowClick($event, index); }} data-rozie-s-0af24eae>${this.rozieSlots?.['default'] !== undefined ? this.rozieSlots?.['default']!({item: item, index: index, instructionsId: this._instructionsId.value}) : this.__rozieDefaultSlot__ !== undefined ? this.__rozieDefaultSlot__({item: item, index: index, instructionsId: this._instructionsId.value}) : html`<slot data-rozie-params=${(() => { try { return JSON.stringify({item: item, index: index, instructionsId: this._instructionsId.value}); } catch { return '{}'; } })()}></slot>`}</div>`)}${this._hasSlotFooter ? html`<slot name="footer"></slot>` : nothing}`)}</div><div class="rozie-sortable-aria-live" data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-s-0af24eae>${this._ariaLiveText.value}</div><span hidden="" id=${rozieAttr(this._instructionsId.value)} data-rozie-s-0af24eae>${rozieDisplay(this.instructionsText())}</span></div>`;
+    return html`<div class="rozie-sortable-wrap" ${rozieSpread(this.$attrs)} ${rozieListeners(this.$listeners)} data-rozie-s-0af24eae><div class="${(rozieClass(['rozie-sortable-list', this.listClass]))}" part="list" role="list" aria-label=${rozieAttr(this.listLabel)} data-rozie-ref="listEl" data-rozie-s-0af24eae>${keyed(this._rozieReconcileSeq ?? 0, html`${this._hasSlotHeader ? html`<slot name="header"></slot>` : nothing}${repeat<any>(this.items, (item, index) => this.keyFor(item, index), (item, index) => html`<div class="${(rozieClass(['rozie-sortable-item', this.itemClassFor(item, index), this._liftedIndex.value === index ? 'rozie-sortable-item-lifted' : '']))}" style=${rozieStyle(this.itemStyleFor(item, index))} data-id=${rozieAttr(this.keyFor(item, index))} role="listitem" tabindex=${rozieAttr(this.rowTabbable() ? 0 : null)} aria-describedby=${rozieAttr(this.rowTabbable() ? this._instructionsId.value : null)} @keydown=${($event: KeyboardEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onRowKeyDown($event, index); }} @click=${($event: MouseEvent & { currentTarget: HTMLDivElement; target: HTMLDivElement }) => { this.onRowClick($event, index); }} data-rozie-s-0af24eae>${this.rozieSlots?.['default'] !== undefined ? this.rozieSlots?.['default']!({item: item, index: index, instructionsId: this._instructionsId.value}) : this.__rozieDefaultSlot__ !== undefined ? this.__rozieDefaultSlot__({item: item, index: index, instructionsId: this._instructionsId.value}) : html`<slot data-rozie-params=${(() => { try { return JSON.stringify({item: item, index: index, instructionsId: this._instructionsId.value}); } catch { return '{}'; } })()}></slot>`}</div>`)}${this._hasSlotFooter ? html`<slot name="footer"></slot>` : nothing}`)}</div><div class="rozie-sortable-aria-live" data-rozie-sortable-aria-live="" aria-live="polite" aria-atomic="true" data-rozie-ref="liveRegion" data-rozie-s-0af24eae>${this._ariaLiveText.value}</div><span hidden="" id=${rozieAttr(this._instructionsId.value)} data-rozie-s-0af24eae>${rozieDisplay(this.instructionsText())}</span></div>`;
   }
 
   instance: any = null;
