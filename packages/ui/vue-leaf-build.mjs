@@ -59,6 +59,18 @@
 //     files (`./dist/index.mjs`, `./dist/index.bundler.mjs`), so a bundler keeps the entry's CSS
 //     import and the module-top prelude. A leaf with no `sideEffects` field keeps none (absent
 //     means every file is side-effectful).
+//   - Engine stylesheets (D-C, plan 03). A leaf that imports a third-party stylesheet by a bare
+//     specifier (fullcalendar-vue: `fullcalendar/skeleton.css`, theme.css, palette.css) keeps
+//     that import external, so the entry chunk starts with `import "fullcalendar/skeleton.css";`
+//     lines. takeCssStatements removes them from the core, and the bundler entry imports them
+//     after `./style.css`, in source order. Node, Vite's externalized SSR and Vitest then load
+//     the leaf with no setting, and bundlers still ship the engine CSS from the consumer's own
+//     install. They are NOT embedded in the Node entry or style.css: MIT licence and ~24 KB
+//     would allow it, but FullCalendar 7's class names are build-hashed and differ between 7.1.5
+//     and 7.2.0 (both inside the `^7.1` peer range), so only the consumer's install can match
+//     its JavaScript. Without a bundler a page links the three stylesheets itself (documented).
+//     A relative `.css` statement in the chunk would be a build error: Vite lib mode never
+//     writes one (the leaf's own CSS is the extracted style.css asset).
 //   - This build assumes ONE JS chunk (measured on all 30 leaves); the plugin errors if the
 //     bundle has more, so a future split cannot silently skip the entry split.
 //
@@ -76,7 +88,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bundlerEntry, coreFileName, leafCssPrelude, nodeEsmEntry } from './leaf-css-prelude.mjs';
+import { bundlerEntry, coreFileName, leafCssPrelude, nodeEsmEntry, takeCssStatements } from './leaf-css-prelude.mjs';
 
 /**
  * The source text prepended to a leaf's entry chunk: the shared adopter
@@ -103,9 +115,11 @@ export function vueLeafCssPrelude(key, css) {
  * Makes the CSS contract uniform and splits the entry (D-A). Runs after Vite's own CSS plugins
  * (post-enforced `generateBundle`), when the extracted asset exists:
  *
- *   - the entry chunk's code moves to `core.mjs` (an emitted asset, byte for byte);
+ *   - the entry chunk's code moves to `core.mjs` (an emitted asset, byte for byte, except that
+ *     bare engine-stylesheet imports are taken out of it);
  *   - `index.mjs` becomes the Node entry: the CSS prelude, then the core re-exports;
- *   - `index.bundler.mjs` is emitted: `import "./style.css"`, then the same core re-exports.
+ *   - `index.bundler.mjs` is emitted: `import "./style.css"`, any engine stylesheets, then the
+ *     same core re-exports.
  *
  * A leaf whose components carry no CSS at all (captcha) gets a comment-only `style.css`, no
  * prelude and no CSS import, so the `./style.css` export is never dangling and a consumer never
@@ -154,12 +168,21 @@ function vueLeafDualEntry() {
         preludes = [vueLeafCssPrelude(key, css)];
       }
 
-      this.emitFile({ type: 'asset', fileName: core, source: entry.code });
+      const taken = takeCssStatements(entry.code, 'es');
+      const relative = taken.specs.filter((x) => x.startsWith('.'));
+      if (relative.length > 0) {
+        this.error(
+          `vue-leaf-dual-entry: the entry chunk imports ${relative.join(', ')}, a relative stylesheet. Vite library mode writes the leaf's own CSS as style.css and never a relative CSS import; ` +
+            'update packages/ui/vue-leaf-build.mjs before shipping this.',
+        );
+      }
+      const engineCss = taken.specs; // bare engine stylesheets, in source order
+      this.emitFile({ type: 'asset', fileName: core, source: taken.code });
       entry.code = nodeEsmEntry({ preludes, core, hasDefault });
       this.emitFile({
         type: 'asset',
         fileName: entry.fileName.replace(/\.mjs$/, '.bundler.mjs'),
-        source: bundlerEntry({ cssSpecifiers: hasCss ? ['./style.css'] : [], core, hasDefault }),
+        source: bundlerEntry({ cssSpecifiers: [...(hasCss ? ['./style.css'] : []), ...engineCss], core, hasDefault }),
       });
     },
   };

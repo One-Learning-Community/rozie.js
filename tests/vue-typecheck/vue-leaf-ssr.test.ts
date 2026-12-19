@@ -16,11 +16,11 @@
  * imported by its package name from its own directory (package self-reference, which uses the
  * exports map exactly as an installed copy would), resolves to dist/index.mjs and loads.
  *
- * Pinned exception. fullcalendar-vue's dist/core.mjs also imports the three FullCalendar
- * ENGINE stylesheets (fullcalendar/skeleton.css, .../theme.css, .../palette.css). That is the
- * engine's CSS, not the leaf's, documented in docs/components/fullcalendar.md (as for the
- * React/Svelte/Solid/Lit leaves). The test pins it: it must still fail, and only on the
- * engine stylesheet, never on the leaf's own dist/style.css.
+ * FullCalendar (D-C, plan 03). fullcalendar-vue's core used to import the three FullCalendar
+ * ENGINE stylesheets (fullcalendar/skeleton.css, .../theme.css, .../palette.css), which pinned a
+ * failure here. They now live only in dist/index.bundler.mjs (the `module` condition), so
+ * fullcalendar-vue loads like every other leaf, in plain Node and under an externalized Vite
+ * SSR. Bundlers still ship the engine CSS from the consumer's own install.
  *
  * Why the Vite probe forces `ssr.external`. A workspace-linked package is processed as
  * source by Vite (measured), which hides the bug. An installed package from npm is
@@ -73,19 +73,6 @@ describe('VUE-LEAF-SSR — Vue leaves load without a bundler', () => {
       });
       const resolved = r.stdout.split('\n')[0] ?? '';
       if (!resolved.endsWith('/dist/index.mjs')) failures.push(`${family}: resolved ${resolved || '(nothing)'}, expected .../dist/index.mjs; ${firstErrorLine(r.stderr)}`);
-      if (family === 'fullcalendar') {
-        const ok =
-          r.status !== 0 &&
-          r.stderr.includes('ERR_UNKNOWN_FILE_EXTENSION') &&
-          r.stderr.includes('fullcalendar/skeleton.css') &&
-          !r.stderr.includes('dist/style.css');
-        if (!ok) {
-          failures.push(
-            `fullcalendar: expected to fail ONLY on fullcalendar/skeleton.css (engine CSS, documented); update this pin if that changed. status=${r.status} ${firstErrorLine(r.stderr)}`,
-          );
-        }
-        continue;
-      }
       if (r.status !== 0) failures.push(`${family}: ${firstErrorLine(r.stderr)}`);
     }
     expect(failures, `leaves that do not load in plain Node (${failures.length}):\n${failures.join('\n')}`).toEqual([]);
@@ -108,38 +95,45 @@ describe('VUE-LEAF-SSR — Vue leaves load without a bundler', () => {
     expect(r.stdout).toContain('rozie-sortable-list');
   });
 
-  it('SortableList: Vite SSR loads the leaf when externalized like an installed package', async () => {
-    const leafRequire = createRequire(join(SORTABLE_DIR, 'package.json'));
-    const { createServer } = (await import(pathToFileURL(leafRequire.resolve('vite')).href)) as typeof import('vite');
-    const VIRTUAL = 'virtual:rozie-ssr-probe';
-    const server = await createServer({
-      root: HERE,
-      configFile: false,
-      logLevel: 'silent',
-      appType: 'custom',
-      server: { middlewareMode: true, hmr: false, ws: false },
-      ssr: { external: ['@rozie-ui/sortable-list-vue'] },
-      plugins: [
-        {
-          name: 'rozie-ssr-probe',
-          resolveId(id: string) {
-            return id === VIRTUAL ? `\0${VIRTUAL}` : null;
+  // Measured 2026-12-18 (D-C): both components are option objects, typeof "object".
+  const viteRows: Array<{ pkg: string; exportName: string; kinds: string[] }> = [
+    { pkg: '@rozie-ui/sortable-list-vue', exportName: 'SortableList', kinds: ['object'] },
+    { pkg: '@rozie-ui/fullcalendar-vue', exportName: 'FullCalendar', kinds: ['object'] },
+  ];
+  for (const row of viteRows) {
+    it(`${row.exportName}: Vite SSR loads the leaf when externalized like an installed package`, async () => {
+      const leafRequire = createRequire(join(SORTABLE_DIR, 'package.json'));
+      const { createServer } = (await import(pathToFileURL(leafRequire.resolve('vite')).href)) as typeof import('vite');
+      const VIRTUAL = 'virtual:rozie-ssr-probe';
+      const server = await createServer({
+        root: HERE,
+        configFile: false,
+        logLevel: 'silent',
+        appType: 'custom',
+        server: { middlewareMode: true, hmr: false, ws: false },
+        ssr: { external: [row.pkg] },
+        plugins: [
+          {
+            name: 'rozie-ssr-probe',
+            resolveId(id: string) {
+              return id === VIRTUAL ? `\0${VIRTUAL}` : null;
+            },
+            load(id: string) {
+              if (id !== `\0${VIRTUAL}`) return null;
+              return [
+                `import { ${row.exportName} } from '${row.pkg}';`,
+                `export const kind = typeof ${row.exportName};`,
+              ].join('\n');
+            },
           },
-          load(id: string) {
-            if (id !== `\0${VIRTUAL}`) return null;
-            return [
-              "import { SortableList } from '@rozie-ui/sortable-list-vue';",
-              'export const kind = typeof SortableList;',
-            ].join('\n');
-          },
-        },
-      ],
-    });
-    try {
-      const mod = (await server.ssrLoadModule(VIRTUAL)) as { kind: string };
-      expect(mod.kind).toBe('object');
-    } finally {
-      await server.close();
-    }
-  }, 120000);
+        ],
+      });
+      try {
+        const mod = (await server.ssrLoadModule(VIRTUAL)) as { kind: string };
+        expect(row.kinds, `${row.exportName} is a ${mod.kind}`).toContain(mod.kind);
+      } finally {
+        await server.close();
+      }
+    }, 120000);
+  }
 });

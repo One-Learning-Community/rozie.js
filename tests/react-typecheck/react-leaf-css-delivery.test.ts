@@ -17,7 +17,11 @@
  *     CSS is not delivered twice;
  *   - popover-react, whose `sideEffects` is an allowlist, still keeps the bundler entry's CSS
  *     import (the allowlist names the entry files and `*.css`);
- *   - an explicit `import '@rozie-ui/sortable-list-react/style.css'` emits a CSS asset.
+ *   - an explicit `import '@rozie-ui/sortable-list-react/style.css'` emits a CSS asset;
+ *   - fullcalendar-react (D-C, plan 03): the bundler entry also imports the three FullCalendar
+ *     engine stylesheets from the consumer's own install, so the CSS output carries both the
+ *     leaf rules and the engine's classic-theme rules (`.fc-classic-`), which is what keeps
+ *     first-paint styles in server-rendered Next.js pages.
  *
  * vite comes from createRequire on the sortable-list Vue leaf's package.json (as in
  * tests/vue-typecheck).
@@ -114,6 +118,13 @@ describe('REACT-LEAF-CSS-DELIVERY — a consumer build and the leaf CSS', () => 
   it('Popover: an allowlist sideEffects keeps the bundler entry\'s CSS', async () => {
     const built = await buildConsumer('@rozie-ui/popover-react', 'Popover');
     expectBundlerEntryAndCss(built, '@rozie-ui/popover-react', '.rozie-popover-floating[data-rozie-s-');
+  }, 180000);
+
+  it('FullCalendar: a Vite client build takes the bundler entry and carries the engine CSS', async () => {
+    const built = await buildConsumer('@rozie-ui/fullcalendar-react', 'FullCalendar');
+    expectBundlerEntryAndCss(built, '@rozie-ui/fullcalendar-react', '[data-rozie-s-');
+    const css = built.files.filter((f) => f.path.endsWith('.css')).map((f) => f.text).join('\n');
+    expect(css, 'no CSS asset holds the engine classic-theme rules').toContain('.fc-classic-');
   }, 180000);
 
   it('SortableList: an explicit ./style.css import emits a CSS asset', async () => {

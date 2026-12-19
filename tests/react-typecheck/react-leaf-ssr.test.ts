@@ -18,11 +18,11 @@
  * constructable stylesheet when a document exists. All three re-export one core file, so there
  * is a single copy of the component.
  *
- * Pinned exception (L-6). fullcalendar-react's core also imports the three FullCalendar ENGINE
- * stylesheets (fullcalendar/skeleton.css, .../theme.css, .../palette.css). That is the
- * engine's CSS, not the leaf's, documented in docs/components/fullcalendar.md. The test pins
- * it: fullcalendar-react must still fail in both formats, and only on the engine stylesheet,
- * never on its own FullCalendar.css.
+ * FullCalendar (D-C, plan 03). fullcalendar-react's core used to import the three FullCalendar
+ * ENGINE stylesheets (fullcalendar/skeleton.css, .../theme.css, .../palette.css), which pinned a
+ * failure here. They now live only in the bundler entry (the `module` condition), so
+ * fullcalendar-react loads like every other leaf, through import and require and under an
+ * externalized Vite SSR. Bundlers still ship the engine CSS from the consumer's own install.
  *
  * Why the Vite probe forces `ssr.external`. A workspace-linked package is processed as source
  * by Vite (measured), which hides the bug. An installed package from npm is externalized, so
@@ -118,16 +118,6 @@ describe('REACT-LEAF-SSR — React leaves load without a bundler', () => {
       ];
       for (const { format, ext, r } of runs) {
         const stderr = String(r.stderr);
-        if (l.family === 'fullcalendar') {
-          const ok =
-            r.status !== 0 && stderr.includes('fullcalendar/skeleton.css') && !stderr.includes('FullCalendar.css');
-          if (!ok) {
-            failures.push(
-              `fullcalendar (${format}): expected to fail ONLY on fullcalendar/skeleton.css (engine CSS, documented, L-6); update this pin if that changed. status=${r.status} ${firstErrorLine(stderr)}`,
-            );
-          }
-          continue;
-        }
         if (r.status !== 0) {
           failures.push(`${l.family} (${format}): ${firstErrorLine(stderr)}`);
           continue;
@@ -184,40 +174,47 @@ describe('REACT-LEAF-SSR — React leaves load without a bundler', () => {
     expect(r.stdout).toContain('rozie-sortable-list');
   });
 
-  it('SortableList: Vite SSR loads the Node entry when the leaf is externalized', async () => {
-    const leafRequire = createRequire(join(UI_DIR, 'sortable-list/packages/vue/package.json'));
-    const { createServer } = (await import(pathToFileURL(leafRequire.resolve('vite')).href)) as typeof import('vite');
-    const VIRTUAL = 'virtual:rozie-react-ssr-probe';
-    const server = await createServer({
-      root: HERE,
-      configFile: false,
-      logLevel: 'silent',
-      appType: 'custom',
-      server: { middlewareMode: true, hmr: false, ws: false },
-      // The bundler entry would crash on its CSS import here (Node cannot load .css), so
-      // success proves Vite handed the Node entry to Node.
-      ssr: { external: ['@rozie-ui/sortable-list-react'] },
-      plugins: [
-        {
-          name: 'rozie-react-ssr-probe',
-          resolveId(id: string) {
-            return id === VIRTUAL ? `\0${VIRTUAL}` : null;
+  // Measured 2026-12-18 (D-C): both components are forwardRef/memo wrappers, typeof "object".
+  const viteRows: Array<{ pkg: string; exportName: string; kinds: string[] }> = [
+    { pkg: '@rozie-ui/sortable-list-react', exportName: 'SortableList', kinds: ['object'] },
+    { pkg: '@rozie-ui/fullcalendar-react', exportName: 'FullCalendar', kinds: ['object'] },
+  ];
+  for (const row of viteRows) {
+    it(`${row.exportName}: Vite SSR loads the Node entry when the leaf is externalized`, async () => {
+      const leafRequire = createRequire(join(UI_DIR, 'sortable-list/packages/vue/package.json'));
+      const { createServer } = (await import(pathToFileURL(leafRequire.resolve('vite')).href)) as typeof import('vite');
+      const VIRTUAL = 'virtual:rozie-react-ssr-probe';
+      const server = await createServer({
+        root: HERE,
+        configFile: false,
+        logLevel: 'silent',
+        appType: 'custom',
+        server: { middlewareMode: true, hmr: false, ws: false },
+        // The bundler entry would crash on its CSS import here (Node cannot load .css), so
+        // success proves Vite handed the Node entry to Node.
+        ssr: { external: [row.pkg] },
+        plugins: [
+          {
+            name: 'rozie-react-ssr-probe',
+            resolveId(id: string) {
+              return id === VIRTUAL ? `\0${VIRTUAL}` : null;
+            },
+            load(id: string) {
+              if (id !== `\0${VIRTUAL}`) return null;
+              return [
+                `import { ${row.exportName} } from '${row.pkg}';`,
+                `export const kind = typeof ${row.exportName};`,
+              ].join('\n');
+            },
           },
-          load(id: string) {
-            if (id !== `\0${VIRTUAL}`) return null;
-            return [
-              "import { SortableList } from '@rozie-ui/sortable-list-react';",
-              'export const kind = typeof SortableList;',
-            ].join('\n');
-          },
-        },
-      ],
-    });
-    try {
-      const mod = (await server.ssrLoadModule(VIRTUAL)) as { kind: string };
-      expect(mod.kind).toBe('object');
-    } finally {
-      await server.close();
-    }
-  }, 120000);
+        ],
+      });
+      try {
+        const mod = (await server.ssrLoadModule(VIRTUAL)) as { kind: string };
+        expect(row.kinds, `${row.exportName} is a ${mod.kind}`).toContain(mod.kind);
+      } finally {
+        await server.close();
+      }
+    }, 120000);
+  }
 });

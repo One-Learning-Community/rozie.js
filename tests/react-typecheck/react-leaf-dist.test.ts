@@ -17,8 +17,13 @@
  * packages/ui/react-leaf-build.mjs; this test recomputes them from the leaf's src CSS and
  * compares text exactly, so any drift in the generator or in a leaf is caught.
  *
- * Pinned exception (L-6): fullcalendar's core files keep the three FullCalendar ENGINE
- * stylesheet imports; nothing else under dist may reference a `.css` specifier.
+ * FullCalendar (D-C, plan 03). fullcalendar's three ENGINE stylesheets (bare specifiers
+ * `fullcalendar/skeleton.css`, `.../theme.css`, `.../palette.css`) are imported by the bundler
+ * entry only, after the leaf's own `./FullCalendar.css`, in source order. No core, chunk or
+ * Node entry carries a `.css` specifier, so nothing under dist except a bundler entry may
+ * reference one. They are NOT embedded in the Node entry or in style.css: FullCalendar 7's
+ * class names are build-hashed and differ between 7.1.5 and 7.2.0 (inside the `^7.1` peer
+ * range), so only the consumer's own install can match its JavaScript.
  */
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -39,10 +44,11 @@ const { reactLeafCssPrelude } = (await import(pathToFileURL(join(UI_DIR, 'react-
   reactLeafCssPrelude(key: string, css: string): string;
 };
 
+/** The three FullCalendar ENGINE stylesheets, in the order the bundler entry imports them (source order). */
 const FULLCALENDAR_ENGINE_CSS = [
   'fullcalendar/skeleton.css',
-  'fullcalendar/themes/classic/palette.css',
   'fullcalendar/themes/classic/theme.css',
+  'fullcalendar/themes/classic/palette.css',
 ];
 
 interface Leaf {
@@ -118,7 +124,19 @@ describe('REACT-LEAF-DIST — published dist shape of the React leaves', () => {
       for (const n of stems) {
         const bundlerPath = join(l.dist, `${n}.bundler.mjs`);
         const bundler = read(bundlerPath);
-        const cssList = [...bundler.matchAll(/^import "\.\/([^"]+\.css)";$/gm)].map((m) => m[1]!);
+        // Every `import "<spec>";` line of the bundler entry: relative specs (./X.css) are the
+        // leaf's own CSS and drive the adopter preludes; bare specs are engine stylesheets.
+        const importSpecs = [...bundler.matchAll(/^import "([^"]+\.css)";$/gm)].map((m) => m[1]!);
+        const cssList = importSpecs.filter((x) => x.startsWith('./')).map((x) => x.slice(2));
+        const bareList = importSpecs.filter((x) => !x.startsWith('./'));
+        const wantBare = l.family === 'fullcalendar' ? FULLCALENDAR_ENGINE_CSS : [];
+        if (JSON.stringify(bareList) !== JSON.stringify(wantBare)) {
+          failures.push(`${l.family} ${n}.bundler.mjs: bare CSS specifiers ${JSON.stringify(bareList)}, expected ${JSON.stringify(wantBare)}`);
+        }
+        // Own CSS first, then the engine's, so the cascade is what the original bundle had.
+        if (JSON.stringify(importSpecs) !== JSON.stringify([...cssList.map((x) => `./${x}`), ...bareList])) {
+          failures.push(`${l.family} ${n}.bundler.mjs: a bare engine stylesheet comes before the leaf's own CSS`);
+        }
         for (const x of cssList) {
           reached.add(x);
           const distCss = join(l.dist, x);
@@ -130,7 +148,7 @@ describe('REACT-LEAF-DIST — published dist shape of the React leaves', () => {
         const coreCjs = prelude.coreFileName(`${n}.cjs`);
         const hasDefault = bundler.includes(`export { default } from "./${coreMjs}";`);
         const preludes = cssList.map((x) => reactLeafCssPrelude(`${l.name}@${l.version}/${x}`, read(join(l.src, x))));
-        const wantBundler = prelude.bundlerEntry({ cssSpecifiers: cssList.map((x) => `./${x}`), core: coreMjs, hasDefault });
+        const wantBundler = prelude.bundlerEntry({ cssSpecifiers: [...cssList.map((x) => `./${x}`), ...bareList], core: coreMjs, hasDefault });
         const wantEsm = prelude.nodeEsmEntry({ preludes, core: coreMjs, hasDefault });
         if (bundler !== wantBundler) failures.push(`${l.family} ${n}.bundler.mjs differs from bundlerEntry()`);
         const esm = existsSync(join(l.dist, `${n}.mjs`)) ? read(join(l.dist, `${n}.mjs`)) : '(missing)';
@@ -166,7 +184,7 @@ describe('REACT-LEAF-DIST — published dist shape of the React leaves', () => {
     expect(failures, `entry wrapper failures (${failures.length}):\n${failures.join('\n')}`).toEqual([]);
   });
 
-  it('the shared cores and chunks carry no CSS import, adopter or style element (fullcalendar engine CSS pinned)', () => {
+  it('the shared cores and chunks carry no CSS import, adopter or style element (fullcalendar included)', () => {
     const failures: string[] = [];
     for (const l of all) {
       if (!existsSync(l.dist)) {
@@ -183,21 +201,27 @@ describe('REACT-LEAF-DIST — published dist shape of the React leaves', () => {
         if (!/\.(mjs|cjs)$/.test(f) || /\.d\.[cm]ts$/.test(f) || isWrapper(f)) continue;
         const text = read(join(l.dist, f));
         const specs = [...text.matchAll(/["']([^"']+\.css)["']/g)].map((m) => m[1]!);
-        const relative = specs.filter((s) => s.startsWith('./') || s.startsWith('../'));
-        if (relative.length > 0) failures.push(`${l.family} ${f}: relative CSS specifier ${relative.join(', ')}`);
-        if (l.family === 'fullcalendar') {
-          const engine = specs.filter((s) => !s.startsWith('./')).sort();
-          if (/core\.|\.core\./.test(f) && JSON.stringify([...new Set(engine)]) !== JSON.stringify(FULLCALENDAR_ENGINE_CSS)) {
-            failures.push(`fullcalendar ${f}: engine CSS specifiers ${JSON.stringify([...new Set(engine)])}`);
-          }
-        } else if (specs.length > 0) {
-          failures.push(`${l.family} ${f}: CSS specifier ${specs.join(', ')}`);
-        }
+        if (specs.length > 0) failures.push(`${l.family} ${f}: CSS specifier ${specs.join(', ')}`);
         if (text.includes('rozie.react-leaf-css')) failures.push(`${l.family} ${f}: contains the adopter registry`);
         if (/createElement\(["']style["']\)/.test(text)) failures.push(`${l.family} ${f}: creates a style element`);
       }
     }
     expect(failures, `core/chunk failures (${failures.length}):\n${failures.join('\n')}`).toEqual([]);
+  });
+
+  it('fullcalendar: the engine CSS is not embedded in the Node entries or style.css', () => {
+    const l = all.find((x) => x.family === 'fullcalendar')!;
+    const failures: string[] = [];
+    // FullCalendar 7 build-hashes its class names (`.fc-classic-n5m`), and they differ between
+    // 7.1.5 and 7.2.0 inside the ^7.1 peer range: a copy embedded at build time would silently
+    // mis-style a consumer on another release, so only the bundler entry imports them.
+    for (const f of ['index.mjs', 'index.cjs']) {
+      const text = read(join(l.dist, f));
+      if (/fullcalendar\/[^"']*\.css/.test(text)) failures.push(`${f}: names a fullcalendar/ stylesheet specifier`);
+      if (text.includes('.fc-classic-')) failures.push(`${f}: embeds engine theme rules (.fc-classic-)`);
+    }
+    if (read(join(l.dist, 'style.css')).includes('.fc-classic-')) failures.push('style.css embeds engine theme rules (.fc-classic-)');
+    expect(failures, failures.join('\n')).toEqual([]);
   });
 
   it('no dist file contains the absolute repo root', () => {

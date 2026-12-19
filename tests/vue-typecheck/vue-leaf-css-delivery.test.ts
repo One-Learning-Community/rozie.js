@@ -17,7 +17,10 @@
  *   - a CSS asset holds the leaf's rules, and no JS output carries the adopter registry
  *     (so the CSS is not delivered twice);
  *   - also importing `@rozie-ui/sortable-list-vue/style.css`: the bundler emits a CSS asset
- *     (a consumer that prefers a `<link>` or its own extraction still gets one).
+ *     (a consumer that prefers a `<link>` or its own extraction still gets one);
+ *   - fullcalendar-vue (D-C, plan 03): the bundler entry also imports the three FullCalendar
+ *     engine stylesheets from the consumer's own install, so the CSS output carries both the
+ *     leaf rules and the engine's classic-theme rules (`.fc-classic-`).
  *
  * vite comes from createRequire on the sortable-list Vue leaf's package.json.
  */
@@ -46,7 +49,12 @@ interface Built {
 }
 
 /** Builds a scratch consumer with the given extra imports; returns every emitted file and what `@rozie-ui/*` resolved to. */
-async function buildConsumer(extraImports: string[]): Promise<Built> {
+async function buildConsumer(
+  extraImports: string[],
+  pkg = '@rozie-ui/sortable-list-vue',
+  component = 'SortableList',
+  props = '{ items: [] }',
+): Promise<Built> {
   const { build } = (await import(pathToFileURL(leafRequire.resolve('vite')).href)) as typeof import('vite');
   // Inside this package so node resolution finds node_modules/@rozie-ui/sortable-list-vue.
   const root = mkdtempSync(join(HERE, '.css-delivery-'));
@@ -57,9 +65,9 @@ async function buildConsumer(extraImports: string[]): Promise<Built> {
       join(root, 'main.ts'),
       [
         "import { createApp, h } from 'vue';",
-        "import { SortableList } from '@rozie-ui/sortable-list-vue';",
+        `import { ${component} } from '${pkg}';`,
         ...extraImports,
-        'createApp({ render: () => h(SortableList, { items: [] }) }).mount(document.body);',
+        `createApp({ render: () => h(${component}, ${props}) }).mount(document.body);`,
         '',
       ].join('\n'),
       'utf8',
@@ -101,6 +109,17 @@ describe('VUE-LEAF-CSS-DELIVERY — a consumer build and the leaf CSS', () => {
     expect(id, `Vite resolved @rozie-ui/sortable-list-vue to ${String(id)}`).toMatch(/\/dist\/index\.bundler\.mjs$/);
     const css = files.filter((f) => f.path.endsWith('.css'));
     expect(css.map((f) => f.text).join('\n'), 'no CSS asset holds the leaf rules').toContain('.rozie-sortable-aria-live[data-v-');
+    const js = files.filter((f) => /\.(js|mjs)$/.test(f.path)).map((f) => f.text).join('\n');
+    expect(js, 'the adopter registry is in the JS although a bundler entry was resolved').not.toContain('rozie.vue-leaf-css');
+  }, 120000);
+
+  it('FullCalendar: a Vite client build takes the bundler entry and carries the engine CSS', async () => {
+    const { files, resolved } = await buildConsumer([], '@rozie-ui/fullcalendar-vue', 'FullCalendar', '{}');
+    const id = resolved.get('@rozie-ui/fullcalendar-vue');
+    expect(id, `Vite resolved @rozie-ui/fullcalendar-vue to ${String(id)}`).toMatch(/\/dist\/index\.bundler\.mjs$/);
+    const css = files.filter((f) => f.path.endsWith('.css')).map((f) => f.text).join('\n');
+    expect(css, 'no CSS asset holds the leaf rules').toContain('[data-v-');
+    expect(css, 'no CSS asset holds the engine classic-theme rules').toContain('.fc-classic-');
     const js = files.filter((f) => /\.(js|mjs)$/.test(f.path)).map((f) => f.text).join('\n');
     expect(js, 'the adopter registry is in the JS although a bundler entry was resolved').not.toContain('rozie.vue-leaf-css');
   }, 120000);

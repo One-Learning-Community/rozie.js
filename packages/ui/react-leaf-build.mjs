@@ -23,16 +23,18 @@
 //                                    ESM/CJS, Vite SSR externalization and Vitest.
 //   dist/<N>.cjs          `require`  the same preludes, then `module.exports = require(core)`.
 //   dist/core.{mjs,cjs}, dist/<N>.core.{mjs,cjs}
-//                                    the component code with every relative CSS statement removed.
+//                                    the component code with every CSS statement removed.
 //
 // All three entries re-export the same core, so there is one copy of the component (no
 // dual-package hazard) and a bundler build never carries an adopter (no duplicate CSS).
 //
 // What generateBundle does, in each format build:
-//   1. strips the exact relative CSS statements rolldown writes at line start (ESM
-//      `import "./X.css";`, CJS `require("./X.css");`) from every JS chunk and records them per
-//      chunk; any relative `.css` specifier left over (another quote style, a dynamic import)
-//      is a build error, because the format drifted and the leaf would crash Node again;
+//   1. strips the exact CSS statements rolldown writes at line start (ESM `import "<spec>";`,
+//      CJS `require("<spec>");`; relative `./X.css` and bare `pkg/X.css` alike, via
+//      takeCssStatements) from every JS chunk and records them per chunk; any `.css` specifier
+//      left over in an import, export-from, dynamic import or require (another quote style, a
+//      dynamic import) is a build error, because the format drifted and the leaf would crash
+//      Node again;
 //   2. writes each entry chunk's stripped code to its core file (index -> core.mjs / core.cjs,
 //      any other entry N -> N.core.mjs / N.core.cjs) and rewrites every `"./<entry file>"`
 //      reference in all JS chunks to the core. This matters for chartjs: its entries import each
@@ -50,9 +52,16 @@
 // index entry, for a `<link>` or an explicit `import '@rozie-ui/<leaf>-react/style.css'`; a leaf
 // with no CSS (captcha) gets a comment-only file so the export never dangles.
 //
-// Exception (L-6). fullcalendar's ENGINE stylesheets (`import "fullcalendar/skeleton.css"`,
-// theme.css, palette.css) are bare package specifiers, not relative ones: they stay in the core,
-// untouched, and fullcalendar-react (like -vue) still cannot load in plain Node. The tests pin it.
+// Bare engine stylesheets (D-C, plan 03). fullcalendar's ENGINE stylesheets (`import
+// "fullcalendar/skeleton.css"`, theme.css, palette.css) are bare package specifiers, not
+// relative ones. They are removed from the core like every other CSS statement and imported by
+// the bundler entry only, after the leaf's own CSS and in source order, so bundlers keep
+// shipping them from the consumer's own `fullcalendar` install while plain Node, Vite's
+// externalized SSR and Vitest load the package with no setup. They are NOT embedded in the Node
+// entry or in style.css: license (MIT) and size (about 24 KB) would allow it, but FullCalendar 7's
+// class names are build-hashed and differ between 7.1.5 and 7.2.0, both inside the `^7.1` peer
+// range, so only the consumer's install can match its own JavaScript. Without a bundler a page
+// links the three stylesheets from the same fullcalendar version itself (documented).
 //
 // What stays as it was. Each leaf's `external: [/\.css$/]` and `copy` keep working: the bundler
 // entry needs the CSS files in dist. `sideEffects` must never be `false`; withReactLeafDualEntry
@@ -68,7 +77,7 @@
 // Node built-ins only, like solid-leaf-build.mjs.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bundlerEntry, coreFileName, leafCssPrelude, nodeCjsEntry, nodeEsmEntry } from './leaf-css-prelude.mjs';
+import { bundlerEntry, coreFileName, leafCssPrelude, nodeCjsEntry, nodeEsmEntry, takeCssStatements } from './leaf-css-prelude.mjs';
 
 /**
  * The adopter prelude of one React leaf CSS file: `leafCssPrelude` with the React registry
@@ -94,10 +103,9 @@ const JS_FILE = /\.(mjs|cjs)$/;
 const DTS_FILE = /\.d\.[cm]?ts$/;
 const NO_CSS_STYLE = '/* This package ships no component CSS; the file exists so ./style.css always resolves. */\n';
 
-const stripPatterns = {
-  es: /^import "\.\/([^"/]+\.css)";\r?\n/gm,
-  cjs: /^require\("\.\/([^"/]+\.css)"\);\r?\n/gm,
-};
+// A `.css` specifier still in a module reference after takeCssStatements: static import,
+// export-from, dynamic import, side-effect import or require, in either quote style.
+const LEFTOVER_CSS = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(["'])[^"'\r\n]+\.css\1/;
 
 function reactLeafDualEntry() {
   return {
@@ -114,25 +122,22 @@ function reactLeafDualEntry() {
 
       const leafDir = process.cwd();
       const pkg = JSON.parse(readFileSync(join(leafDir, 'package.json'), 'utf8'));
-      const pattern = isEsm ? stripPatterns.es : stripPatterns.cjs;
+      const format = isEsm ? 'es' : 'cjs';
 
-      // 1. Strip the relative CSS statements, recording them per chunk.
+      // 1. Strip the CSS statements (relative and bare), recording them per chunk.
       /** @type {Map<string, string[]>} */
       const stripped = new Map();
       for (const chunk of jsChunks) {
-        const list = [];
-        chunk.code = chunk.code.replace(pattern, (_m, file) => {
-          list.push(file);
-          return '';
-        });
-        const left = /["']\.{1,2}\/[^"']*\.css["']/.exec(chunk.code);
+        const taken = takeCssStatements(chunk.code, format);
+        chunk.code = taken.code;
+        const left = LEFTOVER_CSS.exec(chunk.code);
         if (left) {
           this.error(
             `react-leaf-dual-entry: ${chunk.fileName} still references ${left[0]} after the CSS statements were stripped. ` +
-              'rolldown changed how it writes an external CSS import; update stripPatterns in packages/ui/react-leaf-build.mjs.',
+              'rolldown changed how it writes an external CSS import; update takeCssStatements in packages/ui/leaf-css-prelude.mjs.',
           );
         }
-        stripped.set(chunk.fileName, list);
+        stripped.set(chunk.fileName, taken.specs);
       }
 
       // 2. Core file names and references.
@@ -178,6 +183,10 @@ function reactLeafDualEntry() {
         return list;
       };
 
+      // The leaf's own stylesheets (relative specifiers) as bare file names; bare specifiers are
+      // engine stylesheets that only the bundler entry imports.
+      const ownFiles = (specs) => specs.filter((x) => x.startsWith('./')).map((x) => x.slice(2));
+
       const cssText = (file) => {
         const p = join(leafDir, 'src', file);
         if (!existsSync(p)) this.error(`react-leaf-dual-entry: src/${file} is missing (the component imports ./${file}).`);
@@ -204,7 +213,7 @@ function reactLeafDualEntry() {
       // 3. Cores and Node wrappers.
       for (const { entry, css, core, hasDefault, strippedCode } of plans) {
         this.emitFile({ type: 'asset', fileName: core, source: strippedCode });
-        const preludes = css.map((x) => reactLeafCssPrelude(`${pkg.name}@${pkg.version}/${x}`, cssText(x)));
+        const preludes = ownFiles(css).map((x) => reactLeafCssPrelude(`${pkg.name}@${pkg.version}/${x}`, cssText(x)));
         entry.code = isEsm
           ? nodeEsmEntry({ preludes, core, hasDefault })
           : nodeCjsEntry({ preludes, core });
@@ -216,13 +225,13 @@ function reactLeafDualEntry() {
           this.emitFile({
             type: 'asset',
             fileName: entry.fileName.replace(/\.mjs$/, '.bundler.mjs'),
-            source: bundlerEntry({ cssSpecifiers: css.map((x) => `./${x}`), core, hasDefault }),
+            source: bundlerEntry({ cssSpecifiers: css, core, hasDefault }),
           });
         }
         const ordered = [];
         const rank = (p) => (p.entry.fileName === 'index.mjs' ? 0 : 1);
         for (const { css } of [...plans].sort((a, b) => rank(a) - rank(b))) {
-          for (const x of css) if (!ordered.includes(x)) ordered.push(x);
+          for (const x of ownFiles(css)) if (!ordered.includes(x)) ordered.push(x);
         }
         this.emitFile({
           type: 'asset',

@@ -34,11 +34,13 @@ const events = ref([{ id: '1', title: 'Kickoff', start: '2026-06-04' }]);
 
 ## Styles
 
-FullCalendar 7 injects no CSS of its own. The component imports `fullcalendar/skeleton.css` and the classic theme's `theme.css` and `palette.css` as bare side-effect imports, and registers the classic theme plugin. The imports are left external in the published package, so your bundler resolves them from your own `fullcalendar` install and the CSS always matches it. Vite and webpack client builds ship them with no setup: there is no stylesheet import to add.
+FullCalendar 7 injects no CSS of its own. The package's bundler entry (the `module` export condition, which Next.js, Nuxt, Vite, webpack, esbuild and Rollup use) imports `fullcalendar/skeleton.css` and the classic theme's `theme.css` and `palette.css` from your own `fullcalendar` install, so your bundler ships them with no setup and they always match your FullCalendar version. Plain Node and SSR loaders that do not bundle `node_modules` take the Node entry, which imports no CSS.
 
-**Server-side rendering.** Node cannot import `.css` files, so a server build that loads `@rozie-ui/fullcalendar-vue` from `node_modules` without bundling it fails on the CSS imports (`ERR_UNKNOWN_FILE_EXTENSION`), even if the calendar only renders on the client. With Vite SSR (SvelteKit, SolidStart, Vite-based Vue and React setups), add `@rozie-ui/fullcalendar-vue` to `ssr.noExternal` so Vite bundles it and handles the CSS; in Nuxt, add it to `build.transpile`. Or import the component dynamically on the client only, so the server never loads it.
+Without a bundler, link the three stylesheets from the same `fullcalendar` version as the JavaScript. FullCalendar 7's class names are generated per release, which is why the package does not embed them.
 
-**Tests.** In Vitest, add the package to `test.server.deps.inline` so Vite handles the CSS (the simplest route). Jest needs two things: a `moduleNameMapper` that maps `.css` to a stub, and, because `fullcalendar` 7 and its dependencies ship only ES modules, a `transformIgnorePatterns` that lets Babel transform them:
+**Server-side rendering.** Nothing to configure. A server that loads the package from `node_modules` unbundled (Vite's default SSR externalization, plain Node) takes the Node entry, and your client bundle takes the bundler entry with the stylesheets. Next.js and Nuxt bundle the package, so the server-rendered page links the stylesheets.
+
+**Tests.** Vitest loads the Node entry, so it needs no setting (the engine stylesheets are not loaded there). Jest needs two things: a `moduleNameMapper` that maps `.css` to a stub, and, because `fullcalendar` 7 and its dependencies ship only ES modules, a `transformIgnorePatterns` that lets Babel transform them:
 
 ```js
 // jest.config.js (with babel-jest and @babel/preset-env)

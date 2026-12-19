@@ -1,4 +1,4 @@
-// Shared CSS-adoption generator and entry-wrapper builders for the @rozie-ui Vue and React
+// Shared CSS-adoption generator, CSS-statement splitter and entry-wrapper builders for the @rozie-ui Vue and React
 // leaves (quick tasks 261218-8gr and 261218-9ox, L-2: one implementation, node built-ins only).
 //
 // Why this exists. A leaf that imports its stylesheet from JavaScript (`import "./X.css"`) cannot
@@ -96,6 +96,33 @@ export function coreFileName(entryFile) {
 }
 
 /**
+ * Removes every line-start CSS statement from a chunk's code and returns them in source order.
+ * Relative (`./X.css`) and bare (`fullcalendar/skeleton.css`) specifiers are both taken: these
+ * are the only two statement shapes rolldown and Vite write for an external CSS import (ESM
+ * `import "<spec>";`, CommonJS `require("<spec>");`, LF or CRLF). A relative specifier names one
+ * of the leaf's own stylesheets (adopted in the Node entry, imported by the bundler entry); a
+ * bare specifier is a third-party engine stylesheet that belongs to the consumer's install, so
+ * it goes to the bundler entry only and is never embedded (its class names can differ between
+ * releases of the engine).
+ *
+ * @param {string} code a chunk's JavaScript
+ * @param {'es' | 'cjs'} format
+ * @returns {{ code: string, specs: string[] }} the code without the statements; the specifiers
+ *   exactly as written, in source order
+ */
+export function takeCssStatements(code, format) {
+  const pattern =
+    format === 'cjs' ? /^require\("([^"\r\n]+\.css)"\);\r?\n/gm : /^import "([^"\r\n]+\.css)";\r?\n/gm;
+  /** @type {string[]} */
+  const specs = [];
+  const out = code.replace(pattern, (_m, spec) => {
+    specs.push(spec);
+    return '';
+  });
+  return { code: out, specs };
+}
+
+/**
  * Node ESM entry (`import` condition): adopter preludes, then the core re-exports.
  *
  * @param {{ preludes: string[], core: string, hasDefault: boolean }} o `preludes`: the
@@ -132,7 +159,8 @@ export function nodeCjsEntry({ preludes, core }) {
  * server-rendered pages keep their first-paint styles.
  *
  * @param {{ cssSpecifiers: string[], core: string, hasDefault: boolean }} o `cssSpecifiers`:
- *   relative CSS specifiers (`./X.css`), in import order
+ *   CSS specifiers as written, in import order: the leaf's relative ones (`./X.css`) first, then
+ *   any bare third-party engine stylesheets (`fullcalendar/skeleton.css`)
  * @returns {string}
  */
 export function bundlerEntry({ cssSpecifiers, core, hasDefault }) {

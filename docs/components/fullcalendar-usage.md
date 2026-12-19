@@ -183,7 +183,11 @@ const api = el.getApi();
 
 FullCalendar 7 injects no CSS of its own. The component registers the classic theme plugin, and its stylesheets are `fullcalendar/skeleton.css` plus the classic theme's `theme.css` and `palette.css`.
 
-**React, Vue, Svelte, Solid and Lit:** the component imports the three sheets itself, as bare side-effect imports. They are left external in the published package, so your bundler resolves them from your own `fullcalendar` install and the CSS always matches it. Vite and webpack client builds ship them with no setup: there is no stylesheet import to add.
+**React and Vue:** the package's bundler entry (the `module` export condition, which Next.js, Nuxt, Vite, webpack, esbuild and Rollup use) imports `fullcalendar/skeleton.css` and the classic theme's `theme.css` and `palette.css` from your own `fullcalendar` install, so your bundler ships them with no setup and they always match your FullCalendar version. Plain Node and SSR loaders that do not bundle `node_modules` take the Node entry, which imports no CSS.
+
+Without a bundler, link the three stylesheets from the same `fullcalendar` version as the JavaScript. FullCalendar 7's class names are generated per release, which is why the package does not embed them.
+
+**Svelte, Solid and Lit:** the component imports the three sheets itself, as bare side-effect imports. They are left external in the published package, so your bundler resolves them from your own `fullcalendar` install and the CSS always matches it. Vite and webpack client builds ship them with no setup: there is no stylesheet import to add.
 
 **Angular:** the Angular package carries no CSS imports. Every Angular app adds FullCalendar's three stylesheets (`skeleton.css` and the classic theme's `theme.css` and `palette.css`) to its global styles; the component registers the classic theme plugin. Without this step the calendar renders unstyled. (Angular's webpack builders, which Karma uses, can't compile a `.css` imported from a library, and the application builder doesn't link one, so the package leaves the sheets to your app.) With the Angular CLI, list them in `angular.json`:
 
@@ -208,9 +212,11 @@ If you swap the theme (see Themes and dark mode), add that theme's CSS the same 
 
 **Lit:** the custom element renders in a shadow root and adopts the page's stylesheets, so the bundled CSS reaches it. A stylesheet added after the element mounts (a lazily loaded chunk's CSS, a theme loaded on demand) is adopted too, without a remount.
 
-**Server-side rendering.** Node cannot import `.css` files, so a server build that loads the package from `node_modules` without bundling it fails on the CSS imports (`ERR_UNKNOWN_FILE_EXTENSION`), even if the calendar only renders on the client. With Vite SSR (SvelteKit, SolidStart, Vite-based Vue and React setups), add the package to `ssr.noExternal` so Vite bundles it and handles the CSS; in Nuxt, add it to `build.transpile`. Or import the component dynamically on the client only, so the server never loads it.
+**Server-side rendering.** On React and Vue there is nothing to configure. A server that loads the package from `node_modules` unbundled (Vite's default SSR externalization, plain Node) takes the Node entry, and your client bundle takes the bundler entry with the stylesheets. Next.js and Nuxt bundle the package, so the server-rendered page links the stylesheets.
 
-**Tests.** In Vitest, add the package to `test.server.deps.inline` so Vite handles the CSS (the simplest route). Jest needs two things: a `moduleNameMapper` that maps `.css` to a stub, and, because `fullcalendar` 7 and its dependencies ship only ES modules, a `transformIgnorePatterns` that lets Babel transform them:
+On Svelte, Solid and Lit, Node cannot import `.css` files, so a server build that loads the package from `node_modules` without bundling it fails on the CSS imports (`ERR_UNKNOWN_FILE_EXTENSION`), even if the calendar only renders on the client. With Vite SSR (SvelteKit, SolidStart), add the package to `ssr.noExternal` so Vite bundles it and handles the CSS; in Nuxt, add it to `build.transpile`. Or import the component dynamically on the client only, so the server never loads it.
+
+**Tests.** On React and Vue, Vitest loads the Node entry, so it needs no setting. On Svelte, Solid and Lit, add the package to `test.server.deps.inline` in Vitest so Vite handles the CSS (the simplest route). Jest needs two things: a `moduleNameMapper` that maps `.css` to a stub, and, because `fullcalendar` 7 and its dependencies ship only ES modules, a `transformIgnorePatterns` that lets Babel transform them:
 
 ```js
 // jest.config.js (with babel-jest and @babel/preset-env)

@@ -22,6 +22,13 @@
  * when an array, names the CSS globs and both entry files. Only dist/index.mjs may create a
  * style element (the prelude's fallback where constructable sheets are missing).
  *
+ * FullCalendar (D-C, plan 03). fullcalendar-vue's three ENGINE stylesheets (bare specifiers
+ * `fullcalendar/skeleton.css`, `.../theme.css`, `.../palette.css`) are imported by
+ * dist/index.bundler.mjs only, after `./style.css`, in source order; the core and the Node
+ * entry carry no `.css` import. They are NOT embedded: FullCalendar 7's class names are
+ * build-hashed and differ between 7.1.5 and 7.2.0 (inside the `^7.1` peer range), so only the
+ * consumer's own install can match its JavaScript.
+ *
  * Bug #3: dist/index.d.ts re-exported './X.vue' while dist only held X.vue.d.ts.
  * Now the declarations are X.d.ts and the barrel re-exports './X.js'.
  */
@@ -40,7 +47,7 @@ const { bundlerEntry, nodeEsmEntry } = (await import(pathToFileURL(join(UI_DIR, 
   nodeEsmEntry(o: { preludes: string[]; core: string; hasDefault: boolean }): string;
 };
 
-/** The three FullCalendar ENGINE stylesheets fullcalendar-vue imports (documented SSR note; not the leaf's CSS). */
+/** The three FullCalendar ENGINE stylesheets, in the order the bundler entry imports them (source order). */
 const FULLCALENDAR_ENGINE_CSS = [
   'fullcalendar/skeleton.css',
   'fullcalendar/themes/classic/theme.css',
@@ -128,7 +135,8 @@ describe('VUE-LEAF-DIST — all 30 @rozie-ui Vue leaves', () => {
       const bundler = readFileSync(bundlerPath, 'utf8');
       const hasDefault = bundler.includes('export { default } from "./core.mjs";');
       const key = `${l.pkg.name as string}@${l.pkg.version as string}`;
-      const wantBundler = bundlerEntry({ cssSpecifiers: commentOnly ? [] : ['./style.css'], core: 'core.mjs', hasDefault });
+      const engine = l.family === 'fullcalendar' ? FULLCALENDAR_ENGINE_CSS : [];
+      const wantBundler = bundlerEntry({ cssSpecifiers: [...(commentOnly ? [] : ['./style.css']), ...engine], core: 'core.mjs', hasDefault });
       const wantNode = nodeEsmEntry({ preludes: commentOnly ? [] : [vueLeafCssPrelude(key, css)], core: 'core.mjs', hasDefault });
       if (bundler !== wantBundler) bad.push(`${l.family}: dist/index.bundler.mjs differs from bundlerEntry()`);
       const node = readFileSync(join(l.dist, 'index.mjs'), 'utf8');
@@ -137,7 +145,7 @@ describe('VUE-LEAF-DIST — all 30 @rozie-ui Vue leaves', () => {
     expect(bad, bad.join('\n')).toEqual([]);
   });
 
-  it('only dist/index.bundler.mjs imports a .css file; fullcalendar core keeps its engine stylesheets', () => {
+  it('only dist/index.bundler.mjs imports a .css file (fullcalendar included)', () => {
     const bad: string[] = [];
     for (const l of all) {
       for (const f of walk(l.dist, (p) => /\.(mjs|js|cjs)$/.test(p))) {
@@ -148,16 +156,21 @@ describe('VUE-LEAF-DIST — all 30 @rozie-ui Vue leaves', () => {
         const re = /\bimport\s*(?:\(\s*)?(?:[\w*${},\s]+?\s+from\s*)?(['"])([^'"]+\.css)\1/g;
         for (let m = re.exec(body); m; m = re.exec(body)) specs.push(m[2]!);
         if (rel === 'index.bundler.mjs') continue; // covered by the exact-text test above
-        if (l.family === 'fullcalendar' && rel === 'core.mjs') {
-          const sorted = [...new Set(specs)].sort();
-          if (JSON.stringify(sorted) !== JSON.stringify([...FULLCALENDAR_ENGINE_CSS].sort())) {
-            bad.push(`${l.family}: core.mjs CSS imports are ${JSON.stringify(sorted)}, expected exactly ${JSON.stringify(FULLCALENDAR_ENGINE_CSS)}`);
-          }
-          continue;
-        }
         if (specs.length) bad.push(`${l.family}: ${rel} imports ${specs.join(', ')}`);
       }
     }
+    expect(bad, bad.join('\n')).toEqual([]);
+  });
+
+  it('fullcalendar: the engine CSS is not embedded in dist/index.mjs or style.css', () => {
+    const l = all.find((x) => x.family === 'fullcalendar')!;
+    const bad: string[] = [];
+    // FullCalendar 7 build-hashes its class names (`.fc-classic-n5m`), and they differ between
+    // 7.1.5 and 7.2.0 inside the ^7.1 peer range: only the bundler entry imports the engine CSS.
+    const node = readFileSync(join(l.dist, 'index.mjs'), 'utf8');
+    if (/fullcalendar\/[^"']*\.css/.test(node)) bad.push('index.mjs names a fullcalendar/ stylesheet specifier');
+    if (node.includes('.fc-classic-')) bad.push('index.mjs embeds engine theme rules (.fc-classic-)');
+    if (readFileSync(join(l.dist, 'style.css'), 'utf8').includes('.fc-classic-')) bad.push('style.css embeds engine theme rules (.fc-classic-)');
     expect(bad, bad.join('\n')).toEqual([]);
   });
 
