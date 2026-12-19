@@ -26,59 +26,70 @@
     "url": "https://github.com/One-Learning-Community/rozie.js/issues"
   },
   "main": "./dist/index.cjs",
-  "module": "./dist/index.mjs",
+  "module": "./dist/index.bundler.mjs",
   "types": "./dist/index.d.mts",
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
+      "module": "./dist/index.bundler.mjs",
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
     "./auto": {
       "types": "./dist/auto.d.mts",
+      "module": "./dist/auto.bundler.mjs",
       "import": "./dist/auto.mjs",
       "require": "./dist/auto.cjs"
     },
     "./line": {
       "types": "./dist/Line.d.mts",
+      "module": "./dist/Line.bundler.mjs",
       "import": "./dist/Line.mjs",
       "require": "./dist/Line.cjs"
     },
     "./bar": {
       "types": "./dist/Bar.d.mts",
+      "module": "./dist/Bar.bundler.mjs",
       "import": "./dist/Bar.mjs",
       "require": "./dist/Bar.cjs"
     },
     "./pie": {
       "types": "./dist/Pie.d.mts",
+      "module": "./dist/Pie.bundler.mjs",
       "import": "./dist/Pie.mjs",
       "require": "./dist/Pie.cjs"
     },
     "./doughnut": {
       "types": "./dist/Doughnut.d.mts",
+      "module": "./dist/Doughnut.bundler.mjs",
       "import": "./dist/Doughnut.mjs",
       "require": "./dist/Doughnut.cjs"
     },
     "./polar-area": {
       "types": "./dist/PolarArea.d.mts",
+      "module": "./dist/PolarArea.bundler.mjs",
       "import": "./dist/PolarArea.mjs",
       "require": "./dist/PolarArea.cjs"
     },
     "./radar": {
       "types": "./dist/Radar.d.mts",
+      "module": "./dist/Radar.bundler.mjs",
       "import": "./dist/Radar.mjs",
       "require": "./dist/Radar.cjs"
     },
     "./scatter": {
       "types": "./dist/Scatter.d.mts",
+      "module": "./dist/Scatter.bundler.mjs",
       "import": "./dist/Scatter.mjs",
       "require": "./dist/Scatter.cjs"
     },
     "./bubble": {
       "types": "./dist/Bubble.d.mts",
+      "module": "./dist/Bubble.bundler.mjs",
       "import": "./dist/Bubble.mjs",
       "require": "./dist/Bubble.cjs"
-    }
+    },
+    "./style.css": "./dist/style.css"
   },
   "files": [
     "dist",

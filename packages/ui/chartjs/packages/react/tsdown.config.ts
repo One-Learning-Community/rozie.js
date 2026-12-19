@@ -1,6 +1,8 @@
 import { defineConfig } from 'tsdown';
+import { reactLeafConfig } from '../../../react-leaf-build.mjs';
 
-export default defineConfig({
+// reactLeafConfig splits the output into a bundler entry that keeps the CSS import and Node entries that adopt it, see ../../../react-leaf-build.mjs.
+export default defineConfig(reactLeafConfig({
   entry: ['src/index.ts', 'src/auto.ts', 'src/Chart.tsx', 'src/Line.tsx', 'src/Bar.tsx', 'src/Pie.tsx', 'src/Doughnut.tsx', 'src/PolarArea.tsx', 'src/Radar.tsx', 'src/Scatter.tsx', 'src/Bubble.tsx'],
   format: ['esm', 'cjs'],
   dts: true,
@@ -31,4 +33,4 @@ export default defineConfig({
     { from: 'src/Chart.css', to: 'dist', flatten: true },
     { from: 'src/Chart.global.css', to: 'dist', flatten: true },
   ],
-});
+}));

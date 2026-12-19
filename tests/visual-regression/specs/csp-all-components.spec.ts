@@ -189,3 +189,78 @@ for (const target of TARGETS) {
     expect(position).toBe('fixed');
   });
 }
+
+// Leaf CSS proof (261218-9ox, D-A). Vue and React targets.
+//
+// The Vue and React leaves have a dual entry: bundlers resolve the `module` export condition to
+// the bundler entry (dist/index.bundler.mjs), which imports the leaf's CSS file, so the CSS is
+// extracted into a same-origin stylesheet that `style-src 'self'` allows and that server-
+// rendered pages include. The adopter entry (constructable stylesheet, dist/index.mjs) is for
+// Node-side tools (plain Node, Vite's externalized SSR, Vitest) and is covered by the adopter
+// unit tests. The CommandPaletteClipped cell of each target bundles the published combobox
+// leaf dist, so this is the real-browser check of the bundler path: under `style-src 'self'`
+// the combobox CSS must sit in a document stylesheet that is not an adopted sheet, match live
+// elements, and leave no adopter registry key, no rozie fallback element and no refusal behind.
+// The Vue row replaces the 261218-8gr proof, which asserted the opposite (an adopted sheet).
+// The React row guards the pre-change behavior: the React leaf CSS was always an extracted
+// stylesheet, and the dual entry must keep it so.
+{
+  const rows = [
+    { target: 'vue', registry: 'rozie.vue-leaf-css', keyPrefix: '@rozie-ui/combobox-vue@', scope: '[data-v-' },
+    { target: 'react', registry: 'rozie.react-leaf-css', keyPrefix: '@rozie-ui/combobox-react@', scope: '[data-rozie-s-' },
+  ] as const;
+  for (const { target, registry, keyPrefix, scope } of rows) {
+    const built = existsSync(resolve(__dirname, `../dist/${target}/host/entry.${target}.html`));
+    const runner = built ? test : test.fixme;
+    runner(`csp-all-components [${target}] leaf CSS proof: combobox-${target} CSS arrives through the bundler entry as a same-origin stylesheet (261218-9ox)`, async ({ page }) => {
+      await withStrictCsp(page);
+      await page.goto(`/?example=CommandPaletteClipped&target=${target}`);
+      await expect(page.getByTestId('rozie-mount')).toBeVisible();
+      await page.getByTestId('clipped-open-palette').click();
+      await expect(page.getByTestId('command-palette-frame')).toBeVisible({ timeout: 15_000 });
+
+      const proof = await page.evaluate(
+        ({ registry, scope }) => {
+          const reg = (globalThis as Record<symbol, unknown>)[Symbol.for(registry)] as Map<string, unknown> | undefined;
+          const keys = reg ? Array.from(reg.keys()) : [];
+          const adopted = new Set<CSSStyleSheet>(Array.from(document.adoptedStyleSheets));
+          const selectors: string[] = [];
+          for (const sheet of Array.from(document.styleSheets)) {
+            if (adopted.has(sheet)) continue;
+            let rules: CSSRuleList;
+            try {
+              rules = sheet.cssRules;
+            } catch {
+              continue; // cross-origin sheet: not ours
+            }
+            for (const rule of Array.from(rules)) {
+              const sel = (rule as CSSStyleRule).selectorText;
+              if (typeof sel === 'string' && sel.startsWith('.rozie-combobox') && sel.includes(scope)) selectors.push(sel);
+            }
+          }
+          const matching = selectors.filter((sel) => {
+            try {
+              return document.querySelector(sel) !== null;
+            } catch {
+              return false;
+            }
+          });
+          const fallbackEls = Array.from(document.querySelectorAll('style[data-rozie-style]'))
+            .map((el) => el.getAttribute('data-rozie-style') ?? '')
+            .filter((k) => k.startsWith('@rozie-ui/'));
+          return { keys, selectors: selectors.length, matching: matching.length, fallbackEls };
+        },
+        { registry, scope },
+      );
+      expect(
+        proof.keys.filter((k) => k.startsWith(keyPrefix)),
+        `the adopter ran although a bundler entry should have been resolved; registry keys: ${proof.keys.join(', ')}`,
+      ).toEqual([]);
+      expect(proof.selectors, `no non-adopted document stylesheet has a rule starting .rozie-combobox and containing ${scope}`).toBeGreaterThan(0);
+      expect(proof.matching, 'no live element matches a stylesheet combobox rule').toBeGreaterThan(0);
+      expect(proof.fallbackEls, 'a <style data-rozie-style="@rozie-ui/..."> fallback element exists').toEqual([]);
+      const seen = await takeViolations(page);
+      expect(seen.filter((v) => failing(target, v, 'CommandPaletteClipped')).map(describeViolation)).toEqual([]);
+    });
+  }
+}

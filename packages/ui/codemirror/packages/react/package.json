@@ -25,19 +25,22 @@
     "url": "https://github.com/One-Learning-Community/rozie.js/issues"
   },
   "main": "./dist/index.cjs",
-  "module": "./dist/index.mjs",
+  "module": "./dist/index.bundler.mjs",
   "types": "./dist/index.d.mts",
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
+      "module": "./dist/index.bundler.mjs",
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
     "./languages": {
       "types": "./dist/languages.d.mts",
+      "module": "./dist/languages.bundler.mjs",
       "import": "./dist/languages.mjs",
       "require": "./dist/languages.cjs"
-    }
+    },
+    "./style.css": "./dist/style.css"
   },
   "files": [
     "dist",
@@ -136,6 +139,12 @@
   },
   "sideEffects": [
     "*.css",
-    "**/*.css"
+    "**/*.css",
+    "./dist/index.bundler.mjs",
+    "./dist/index.mjs",
+    "./dist/index.cjs",
+    "./dist/languages.bundler.mjs",
+    "./dist/languages.mjs",
+    "./dist/languages.cjs"
   ]
 }

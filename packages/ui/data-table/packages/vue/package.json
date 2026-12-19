@@ -32,6 +32,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "module": "./dist/index.bundler.mjs",
       "import": "./dist/index.mjs",
       "default": "./dist/index.mjs"
     },
@@ -80,7 +81,9 @@
   },
   "sideEffects": [
     "*.css",
-    "**/*.css"
+    "**/*.css",
+    "./dist/index.mjs",
+    "./dist/index.bundler.mjs"
   ],
   "devDependencies": {
     "@tanstack/table-core": "^9.3",

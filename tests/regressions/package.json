@@ -17,6 +17,10 @@
     "@rozie/target-lit": "workspace:*"
   },
   "devDependencies": {
+    "@rozie/runtime-keynav-core": "workspace:*",
+    "@rozie/runtime-lit": "workspace:*",
+    "@rozie/runtime-solid": "workspace:*",
+    "@rozie/runtime-vue": "workspace:*",
     "@testing-library/react": "^16",
     "@types/react": "^18",
     "@types/react-dom": "^18",

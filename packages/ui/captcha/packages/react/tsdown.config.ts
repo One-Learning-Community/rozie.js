@@ -1,6 +1,8 @@
 import { defineConfig } from 'tsdown';
+import { reactLeafConfig } from '../../../react-leaf-build.mjs';
 
-export default defineConfig({
+// reactLeafConfig splits the output into a bundler entry that keeps the CSS import and Node entries that adopt it, see ../../../react-leaf-build.mjs.
+export default defineConfig(reactLeafConfig({
   entry: ['src/index.ts'],
   format: ['esm', 'cjs'],
   dts: true,
@@ -15,4 +17,4 @@ export default defineConfig({
     'react-dom',
     '@rozie/runtime-react',
   ],
-});
+}));

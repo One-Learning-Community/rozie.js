@@ -31,6 +31,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { resolve } from 'node:path';
 import { compile, createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
 import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
+import { withReactLeafDualEntry } from '../../react-leaf-build.mjs';
 import { withSolidCondition } from '../../solid-leaf-build.mjs';
 import { buildCustomElementsManifest } from './cem.mjs';
 import { handleManifest } from './handle-manifest.mjs';
@@ -290,10 +291,15 @@ function applyBuildConfigTypeAid(code, target) {
  * the per-leaf `external`/deps stay author-owned.
  *
  * `sideEffects` is deliberately left UNDEFINED (status quo). Each variant
- * module has a real side effect (`ChartJS.register(...)`) and the react/solid
- * variants also `import './Chart.css'` / `'./Chart.global.css'`; the robust,
+ * module has a real side effect (`ChartJS.register(...)`); the robust,
  * bundler-agnostic isolation guarantee is the per-variant SUBPATH (a consumer
  * importing `/line` only ever loads Line's chunk), not tree-shaking heuristics.
+ * The react/solid variants still `import './Chart.css'` / `'./Chart.global.css'`
+ * in source; the React build keeps those imports in the BUNDLER entries only
+ * (`<Name>.bundler.mjs`) while the Node entries adopt the CSS instead, so the
+ * React `exports` map is passed through `withReactLeafDualEntry`
+ * (packages/ui/react-leaf-build.mjs) to restore the types/module/import/require
+ * shape and `./style.css` after every regen (quick 261218-9ox).
  */
 function patchBundledLeafPackaging(dir) {
   const variantNames = VARIANTS.map((v) => v.name);
@@ -343,7 +349,10 @@ function patchBundledLeafPackaging(dir) {
   }
   // The Solid leaf also ships a JSX build under the `solid` condition (solid-leaf-build.mjs).
   pkg.exports = dir === 'solid' ? withSolidCondition(exp) : exp;
-  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+  // The React leaf ships the dual entry (bundler entry + Node entries); the rebuilt map above
+  // has the plain import/require shape, so restore it (idempotent; sideEffects stays undefined).
+  const out = dir === 'react' ? withReactLeafDualEntry(pkg) : pkg;
+  writeFileSync(pkgPath, JSON.stringify(out, null, 2) + '\n');
 }
 
 /** One barrel line re-exporting a component (generic Chart or a variant). */
@@ -462,7 +471,9 @@ function main() {
       let code = applyBuildConfigTypeAid(vr.code, target);
       // React: every variant emits `import "./<Name>.css"`; rewrite to the single
       // shared `Chart.css` (the styles are identical) so we ship one stylesheet,
-      // not nine. The tsdown css-external + copy handles `Chart.css` already.
+      // not nine. The tsdown css-external + copy handles `Chart.css` already; the
+      // React build then keeps these imports in the bundler entries only and the
+      // Node entries adopt the CSS (react-leaf-build.mjs, quick 261218-9ox).
       if (target === 'react') {
         // Rewrite both the scoped `<Name>.css` and the engine-DOM
         // `<Name>.global.css` (Phase 34 escape hatch) sidecar imports to the

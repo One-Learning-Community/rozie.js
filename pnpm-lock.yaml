@@ -7882,6 +7882,96 @@ importers:
         specifier: workspace:*
         version: link:../../packages/targets/react
     devDependencies:
+      '@rozie-ui/captcha-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/captcha/packages/react
+      '@rozie-ui/chartjs-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/chartjs/packages/react
+      '@rozie-ui/codemirror-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/codemirror/packages/react
+      '@rozie-ui/combobox-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/combobox/packages/react
+      '@rozie-ui/command-palette-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/command-palette/packages/react
+      '@rozie-ui/cropper-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/cropper/packages/react
+      '@rozie-ui/data-table-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/data-table/packages/react
+      '@rozie-ui/date-picker-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/date-picker/packages/react
+      '@rozie-ui/dialog-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/dialog/packages/react
+      '@rozie-ui/embla-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/embla/packages/react
+      '@rozie-ui/flatpickr-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/flatpickr/packages/react
+      '@rozie-ui/fullcalendar-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/fullcalendar/packages/react
+      '@rozie-ui/lexical-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/lexical/packages/react
+      '@rozie-ui/maplibre-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/maplibre/packages/react
+      '@rozie-ui/number-field-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/number-field/packages/react
+      '@rozie-ui/otp-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/otp/packages/react
+      '@rozie-ui/pagination-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/pagination/packages/react
+      '@rozie-ui/pdf-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/pdf/packages/react
+      '@rozie-ui/popover-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/popover/packages/react
+      '@rozie-ui/resizable-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/resizable/packages/react
+      '@rozie-ui/rete-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/rete/packages/react
+      '@rozie-ui/select-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/select/packages/react
+      '@rozie-ui/slider-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/slider/packages/react
+      '@rozie-ui/sortable-list-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/sortable-list/packages/react
+      '@rozie-ui/switch-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/switch/packages/react
+      '@rozie-ui/tags-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/tags/packages/react
+      '@rozie-ui/text-field-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/text-field/packages/react
+      '@rozie-ui/tiptap-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/tiptap/packages/react
+      '@rozie-ui/toast-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/toast/packages/react
+      '@rozie-ui/wavesurfer-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/wavesurfer/packages/react
       '@types/react':
         specifier: ^18
         version: 18.3.28
@@ -7928,6 +8018,18 @@ importers:
         specifier: workspace:*
         version: link:../../packages/targets/vue
     devDependencies:
+      '@rozie/runtime-keynav-core':
+        specifier: workspace:*
+        version: link:../../packages/runtime/keynav-core
+      '@rozie/runtime-lit':
+        specifier: workspace:*
+        version: link:../../packages/runtime/lit
+      '@rozie/runtime-solid':
+        specifier: workspace:*
+        version: link:../../packages/runtime/solid
+      '@rozie/runtime-vue':
+        specifier: workspace:*
+        version: link:../../packages/runtime/vue
       '@testing-library/react':
         specifier: ^16
         version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@18.3.7(@types/react@18.3.28))(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)

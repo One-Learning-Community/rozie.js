@@ -46,6 +46,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { resolve } from 'node:path';
 import { compile, createDefaultRegistry, lowerToIR, parse } from '@rozie/core';
 import { validateDocsSurfaceNames } from '../../docs-surface-guard.mjs';
+import { withReactLeafDualEntry } from '../../react-leaf-build.mjs';
 import { withSolidCondition } from '../../solid-leaf-build.mjs';
 import { VUE_LEAF_SIDE_EFFECTS, withVueLeafStyleExport } from '../../vue-leaf-packaging.mjs';
 import { buildCustomElementsManifest } from './cem.mjs';
@@ -251,8 +252,10 @@ const LANG_EXTERNALS = [
  *     source-shipped (vue/svelte/angular) → `src/languages.ts`.
  *   - `sideEffects`: scope so the languages module (and component code) stay
  *     tree-shakable WHILE genuine side-effect CSS imports survive. The React
- *     leaf has `import './CodeMirror.css'` + `'./CodeMirror.global.css'` side
- *     effects → ALLOWLIST form `["*.css", "**\/*.css"]`. The Lit leaf registers
+ *     leaf's BUNDLER entries (`dist/<N>.bundler.mjs`) carry
+ *     `import './CodeMirror.css'` + `'./CodeMirror.global.css'` side effects →
+ *     ALLOWLIST form `["*.css", "**\/*.css"]` plus every entry file, which
+ *     `withReactLeafDualEntry` appends (quick 261218-9ox). The Lit leaf registers
  *     a custom element as a load-time side effect → scoped array form
  *     `["./dist/index.mjs", "./dist/index.cjs"]` so bare side-effect imports
  *     survive prod tree-shaking. Solid and the three source leaves have NO
@@ -263,7 +266,7 @@ const LANG_EXTERNALS = [
 function patchLeafLangPackaging(dir, cfg) {
   // ── package.json ──────────────────────────────────────────────────────────
   const pkgPath = resolve(ROOT, 'packages', dir, 'package.json');
-  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  let pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 
   if (!pkg.exports || !pkg.exports['.']) {
     throw new Error(
@@ -293,6 +296,9 @@ function patchLeafLangPackaging(dir, cfg) {
           : false;
     // The Solid leaf also ships a JSX build under the `solid` condition (solid-leaf-build.mjs).
     if (dir === 'solid') pkg.exports = withSolidCondition(pkg.exports);
+    // The React leaf's exports keep the dual-entry shape (types/module/import/require, ./style.css)
+    // and its sideEffects allowlist gains the entry files (react-leaf-build.mjs).
+    if (dir === 'react') pkg = withReactLeafDualEntry(pkg);
   } else {
     // Source-shipped leaves (vue/svelte/angular): the subpath resolves straight
     // to the committed source module. The three source leaves carry no
@@ -303,9 +309,10 @@ function patchLeafLangPackaging(dir, cfg) {
       import: './src/languages.ts',
       default: './src/languages.ts',
     };
-    // The Vue leaf's dist/index.mjs starts with `import "./style.css"` (extracted CSS, quick
-    // 261217-4fe), so its sideEffects must keep CSS: `false` would let a bundler drop it. The
-    // other two source leaves have no CSS import and keep plain `false`.
+    // The Vue leaf's bundler entry (dist/index.bundler.mjs) imports `./style.css` (extracted CSS,
+    // quick 261217-4fe) and its Node entry (dist/index.mjs) adopts the same CSS (261218-9ox), so
+    // its sideEffects must keep CSS and both entry files: `false` would let a bundler drop them.
+    // The other two source leaves have no CSS import and keep plain `false`.
     pkg.sideEffects = dir === 'vue' ? VUE_LEAF_SIDE_EFFECTS : false;
     if (dir === 'vue') pkg.exports = withVueLeafStyleExport(pkg.exports);
   }

@@ -19,6 +19,14 @@ on:
       - 'packages/core/**'
       - 'examples/consumers/react-vite/**'
       - 'tests/plugins/swipe/**'
+      # Quick 261218-9ox: the React-leaf gate below covers the leaves, the
+      # shared leaf build helpers and runtimes, both test packages, and the
+      # turbo inputs that decide whether a cached leaf build is reused.
+      - 'packages/ui/**'
+      - 'packages/runtime/**'
+      - 'tests/react-typecheck/**'
+      - 'tests/regressions/**'
+      - 'turbo.json'
       - '.github/workflows/react-matrix.yml'
   push:
     branches: [main]
@@ -95,8 +103,16 @@ jobs:
       # rebuild the difference and break the producer/consumer contract.
       # `preact-compat` carries this filter for that cache-contract reason —
       # it does not itself run the swipe suite.
+      #
+      # Quick 261218-9ox (D-B): the last two filter terms,
+      # `@rozie/react-typecheck...` and `@rozie/regressions...`, build what the
+      # "React-leaf gate" step below runs: the 30 `@rozie-ui/*-react` leaves
+      # and the runtimes they use. Both packages only reach those builds
+      # through turbo's `^build`, so without the terms the gate would run
+      # against missing dists. The cells carry the terms too, only so all three
+      # invocations stay identical; they never run the gate.
       - name: Build all packages
-        run: pnpm turbo run build --filter='{./examples/consumers/*}...' --filter='!angular-analogjs-demo' --filter='rozie-plugin-swipe-test...'
+        run: pnpm turbo run build --filter='{./examples/consumers/*}...' --filter='!angular-analogjs-demo' --filter='rozie-plugin-swipe-test...' --filter='@rozie/react-typecheck...' --filter='@rozie/regressions...'
 
       # Hoisted out of the matrix cells (quick 260825-n4y). These two suites are
       # framework-agnostic — nothing in either varies with this workflow's matrix
@@ -122,6 +138,29 @@ jobs:
         with:
           path: .turbo
           key: ${{ runner.os }}-turbo-react-${{ github.sha }}
+
+      # Quick 261218-9ox (D-B): the React-leaf gate. Neither package ran in any
+      # workflow before, so their suites gated nothing. `@rozie/react-typecheck`
+      # covers the 30 `@rozie-ui/*-react` leaves: the dual entry (a bundler
+      # resolves the `module` entry and extracts the CSS; plain Node, Vite's
+      # externalized SSR and Vitest load the adopter entry), server rendering,
+      # the exports map and the packaging shape. `@rozie/regressions` covers
+      # the leaf packaging rules and the runtimes' CommonJS interop (the
+      # `clsx` export that threw under `require`).
+      #
+      # Why after "Save turbo cache": a red gate must never cost the cache, and
+      # a red step before the save would skip it (the core + unplugin suites
+      # above already work that way).
+      # Why `!cancelled()`: a red earlier step must not hide this one, and a
+      # real cancellation should still stop it.
+      # Why once, here, and not per cell: nothing in these suites varies with
+      # the React version or the plugin axis, the same reason the core and
+      # unplugin suites were hoisted into this job.
+      - name: React-leaf gate — dual entry, SSR loads, packaging, runtime CJS
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm --filter @rozie/react-typecheck test
+          pnpm --filter @rozie/regressions test
 
   react-matrix:
     runs-on: ubuntu-24.04  # pinned: Playwright (host install) does not support ubuntu-26.04 yet
@@ -194,7 +233,7 @@ jobs:
       # identical to the `build` job's, which is the turbo-cache producer this
       # one restores from.
       - name: Build all packages (generates .d.rozie.ts sidecars before typecheck — REQ-6)
-        run: pnpm turbo run build --filter='{./examples/consumers/*}...' --filter='!angular-analogjs-demo' --filter='rozie-plugin-swipe-test...'
+        run: pnpm turbo run build --filter='{./examples/consumers/*}...' --filter='!angular-analogjs-demo' --filter='rozie-plugin-swipe-test...' --filter='@rozie/react-typecheck...' --filter='@rozie/regressions...'
 
       # 260825-n4y Tier 2: the Vue target/runtime suites used to run here too.
       # They were inherited when this workflow was created (e304d30b4), not
@@ -323,7 +362,7 @@ jobs:
       # subset, this step would rebuild the difference instead of replaying
       # from cache.
       - name: Build all packages (generates .d.rozie.ts sidecars before typecheck — REQ-6)
-        run: pnpm turbo run build --filter='{./examples/consumers/*}...' --filter='!angular-analogjs-demo' --filter='rozie-plugin-swipe-test...'
+        run: pnpm turbo run build --filter='{./examples/consumers/*}...' --filter='!angular-analogjs-demo' --filter='rozie-plugin-swipe-test...' --filter='@rozie/react-typecheck...' --filter='@rozie/regressions...'
 
       # WR-03: a .rozie with no fresh sidecar after the build means buildStart
       # silently failed to emit it — a hard CI failure with --require-complete.

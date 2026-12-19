@@ -7,6 +7,7 @@
     },
     "build": {
       "dependsOn": ["^build", "sync"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/ui/*.mjs"],
       "outputs": ["dist/**", "src/**/*.d.rozie.ts", "app/**/*.d.rozie.ts"]
     },
     "@rozie/visual-regression#build": {
@@ -33,6 +34,7 @@
     },
     "@rozie-ui/sortable-list#build": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/ui/*.mjs"],
       "outputs": []
     },
     "@rozie-ui/sortable-list-svelte#build": {

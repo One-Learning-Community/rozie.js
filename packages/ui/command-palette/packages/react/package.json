@@ -31,16 +31,18 @@
     "url": "https://github.com/One-Learning-Community/rozie.js/issues"
   },
   "main": "./dist/index.cjs",
-  "module": "./dist/index.mjs",
+  "module": "./dist/index.bundler.mjs",
   "types": "./dist/index.d.mts",
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
+      "module": "./dist/index.bundler.mjs",
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
     "./source": "./src/CommandPalette.tsx",
-    "./themes/*": "./src/themes/*"
+    "./themes/*": "./src/themes/*",
+    "./style.css": "./dist/style.css"
   },
   "files": [
     "dist",

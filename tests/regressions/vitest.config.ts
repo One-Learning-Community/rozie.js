@@ -70,6 +70,9 @@ export default defineConfig({
       'listener-handler-shapes.test.ts',
       // quick 260929-ua4 — template/listeners-only $emit collection matrix.
       'template-emit-collection.test.ts',
+      // quick 261218-9ox — runtime CJS builds work under plain require
+      // (the clsx `.default` interop bug). Allowlist: list new tests here.
+      'runtime-cjs-interop.test.ts',
       '**/*.test.tsx',
     ],
     testTimeout: 30000,

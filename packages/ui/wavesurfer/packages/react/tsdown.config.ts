@@ -1,6 +1,8 @@
 import { defineConfig } from 'tsdown';
+import { reactLeafConfig } from '../../../react-leaf-build.mjs';
 
-export default defineConfig({
+// reactLeafConfig splits the output into a bundler entry that keeps the CSS import and Node entries that adopt it, see ../../../react-leaf-build.mjs.
+export default defineConfig(reactLeafConfig({
   entry: ['src/index.ts'],
   format: ['esm', 'cjs'],
   dts: true,
@@ -21,4 +23,4 @@ export default defineConfig({
   // escape-hatch rules, so there is no `Waveform.global.css` — unlike maplibre.)
   external: ['react', 'react-dom', '@rozie/runtime-react', /^wavesurfer\.js/, /\.css$/],
   copy: [{ from: 'src/Waveform.css', to: 'dist', flatten: true }],
-});
+}));

@@ -1,12 +1,26 @@
 /**
  * VUE-LEAF-DIST — the published shape of every @rozie-ui Vue leaf's dist
- * (quick task 261217-4fe, bugs #2 and #3). Scans all 30 leaves; needs them built
- * (turbo builds them before this package's tests: they are devDependencies).
+ * (quick tasks 261217-4fe bugs #2 and #3, revised by 261218-8gr and 261218-9ox). Scans all
+ * 30 leaves; needs them built (turbo builds them before this package's tests: they are
+ * devDependencies).
  *
- * Bug #2 (strict CSP): a leaf used to inline its component CSS into the JS and
- * inject a `<style>` element at import time, which a `style-src` policy without
- * 'unsafe-inline' refuses. Now dist/style.css is a real file that dist/index.mjs
- * imports, so the consumer's bundler extracts it, and no JS creates a style element.
+ * CSS delivery: the dual entry (261218-9ox, D-A). A leaf ships three JS files:
+ *
+ *   dist/core.mjs          the component code, no CSS import of the leaf's own, no adopter.
+ *   dist/index.bundler.mjs `module` condition: `import "./style.css"`, then re-exports the core.
+ *                          Bundlers (Vite, Nuxt, webpack, esbuild, Rollup) take it, so the CSS is
+ *                          extracted into a stylesheet and server-rendered pages include it.
+ *   dist/index.mjs         `import` / `default` condition: the vueLeafCssPrelude (adopted
+ *                          constructable stylesheet, a no-op without a document), then
+ *                          re-exports the core. Plain Node, Vite's externalized SSR and Vitest
+ *                          take it; it has no `.css` import, which Node cannot load
+ *                          (vue-leaf-ssr.test.ts).
+ *
+ * The two entries are produced by the shared builders in packages/ui/leaf-css-prelude.mjs;
+ * this test recomputes them and compares text exactly. exports["."] key order matters: `module`
+ * must precede `import` or bundlers would pick the adopter. `sideEffects` is never false and,
+ * when an array, names the CSS globs and both entry files. Only dist/index.mjs may create a
+ * style element (the prelude's fallback where constructable sheets are missing).
  *
  * Bug #3: dist/index.d.ts re-exported './X.vue' while dist only held X.vue.d.ts.
  * Now the declarations are X.d.ts and the barrel re-exports './X.js'.
@@ -14,10 +28,24 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_DIR = resolve(HERE, '../../packages/ui');
+const { vueLeafCssPrelude } = (await import(pathToFileURL(join(UI_DIR, 'vue-leaf-build.mjs')).href)) as {
+  vueLeafCssPrelude: (key: string, css: string) => string;
+};
+const { bundlerEntry, nodeEsmEntry } = (await import(pathToFileURL(join(UI_DIR, 'leaf-css-prelude.mjs')).href)) as {
+  bundlerEntry(o: { cssSpecifiers: string[]; core: string; hasDefault: boolean }): string;
+  nodeEsmEntry(o: { preludes: string[]; core: string; hasDefault: boolean }): string;
+};
+
+/** The three FullCalendar ENGINE stylesheets fullcalendar-vue imports (documented SSR note; not the leaf's CSS). */
+const FULLCALENDAR_ENGINE_CSS = [
+  'fullcalendar/skeleton.css',
+  'fullcalendar/themes/classic/theme.css',
+  'fullcalendar/themes/classic/palette.css',
+];
 
 interface Leaf {
   family: string;
@@ -83,26 +111,69 @@ describe('VUE-LEAF-DIST — all 30 @rozie-ui Vue leaves', () => {
     expect(bad, `leaves without a non-empty dist/style.css: ${bad.join(', ')}`).toEqual([]);
   });
 
-  it('the first statement of dist/index.mjs imports ./style.css', () => {
-    const bad = all
-      .filter((l) => {
-        const js = readFileSync(join(l.dist, 'index.mjs'), 'utf8');
-        // Skip leading whitespace and comments; the first statement must be the CSS import.
-        const head = js.replace(/^(?:\s+|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)+/, '');
-        return !/^import\s*(?:\(\s*)?["']\.\/style\.css["']/.test(head);
-      })
-      .map((l) => l.family);
-    expect(bad, `leaves whose dist/index.mjs does not start with import "./style.css": ${bad.join(', ')}`).toEqual([]);
+  const isCommentOnly = (css: string): boolean => css.replace(/\/\*[\s\S]*?\*\//g, '').trim() === '';
+
+  it('dist/core.mjs, dist/index.mjs (Node) and dist/index.bundler.mjs equal the shared builders', () => {
+    const bad: string[] = [];
+    for (const l of all) {
+      const corePath = join(l.dist, 'core.mjs');
+      const bundlerPath = join(l.dist, 'index.bundler.mjs');
+      if (!existsSync(corePath)) bad.push(`${l.family}: dist/core.mjs missing`);
+      if (!existsSync(bundlerPath)) {
+        bad.push(`${l.family}: dist/index.bundler.mjs missing`);
+        continue;
+      }
+      const css = readFileSync(join(l.dist, 'style.css'), 'utf8');
+      const commentOnly = isCommentOnly(css);
+      const bundler = readFileSync(bundlerPath, 'utf8');
+      const hasDefault = bundler.includes('export { default } from "./core.mjs";');
+      const key = `${l.pkg.name as string}@${l.pkg.version as string}`;
+      const wantBundler = bundlerEntry({ cssSpecifiers: commentOnly ? [] : ['./style.css'], core: 'core.mjs', hasDefault });
+      const wantNode = nodeEsmEntry({ preludes: commentOnly ? [] : [vueLeafCssPrelude(key, css)], core: 'core.mjs', hasDefault });
+      if (bundler !== wantBundler) bad.push(`${l.family}: dist/index.bundler.mjs differs from bundlerEntry()`);
+      const node = readFileSync(join(l.dist, 'index.mjs'), 'utf8');
+      if (node !== wantNode) bad.push(`${l.family}: dist/index.mjs differs from nodeEsmEntry() for ${key}`);
+    }
+    expect(bad, bad.join('\n')).toEqual([]);
   });
 
-  it('no dist script creates a style element at runtime', () => {
+  it('only dist/index.bundler.mjs imports a .css file; fullcalendar core keeps its engine stylesheets', () => {
     const bad: string[] = [];
     for (const l of all) {
       for (const f of walk(l.dist, (p) => /\.(mjs|js|cjs)$/.test(p))) {
-        if (/createElement\(\s*["'`]style["'`]\s*\)/.test(readFileSync(f, 'utf8'))) bad.push(`${l.family}: ${f.slice(l.dist.length + 1)}`);
+        const rel = f.slice(l.dist.length + 1);
+        const body = readFileSync(f, 'utf8');
+        // The adopter's embedded CSS string can never match: only import statements are scanned.
+        const specs: string[] = [];
+        const re = /\bimport\s*(?:\(\s*)?(?:[\w*${},\s]+?\s+from\s*)?(['"])([^'"]+\.css)\1/g;
+        for (let m = re.exec(body); m; m = re.exec(body)) specs.push(m[2]!);
+        if (rel === 'index.bundler.mjs') continue; // covered by the exact-text test above
+        if (l.family === 'fullcalendar' && rel === 'core.mjs') {
+          const sorted = [...new Set(specs)].sort();
+          if (JSON.stringify(sorted) !== JSON.stringify([...FULLCALENDAR_ENGINE_CSS].sort())) {
+            bad.push(`${l.family}: core.mjs CSS imports are ${JSON.stringify(sorted)}, expected exactly ${JSON.stringify(FULLCALENDAR_ENGINE_CSS)}`);
+          }
+          continue;
+        }
+        if (specs.length) bad.push(`${l.family}: ${rel} imports ${specs.join(', ')}`);
       }
     }
-    expect(bad, `dist scripts that create a <style> element:\n${bad.join('\n')}`).toEqual([]);
+    expect(bad, bad.join('\n')).toEqual([]);
+  });
+
+  it('only dist/index.mjs creates a style element, once per prelude', () => {
+    const bad: string[] = [];
+    for (const l of all) {
+      const css = readFileSync(join(l.dist, 'style.css'), 'utf8');
+      const expected = isCommentOnly(css) ? 0 : 1;
+      for (const f of walk(l.dist, (p) => /\.(mjs|js|cjs)$/.test(p))) {
+        const src = readFileSync(f, 'utf8');
+        const n = (src.match(/createElement\(\s*["'`]style["'`]\s*\)/g) ?? []).length;
+        const want = f === join(l.dist, 'index.mjs') ? expected : 0;
+        if (n !== want) bad.push(`${l.family}: ${f.slice(l.dist.length + 1)} creates ${n} style element(s), expected ${want}`);
+      }
+    }
+    expect(bad, `dist scripts that create a <style> element unexpectedly:\n${bad.join('\n')}`).toEqual([]);
   });
 
   it('no dist file name ends in .vue.d.ts', () => {
@@ -125,15 +196,27 @@ describe('VUE-LEAF-DIST — all 30 @rozie-ui Vue leaves', () => {
     expect(bad, `unresolvable relative specifiers in declarations (${bad.length}):\n${bad.slice(0, 40).join('\n')}`).toEqual([]);
   });
 
-  it('package.json sideEffects is never false and, when an array, covers *.css; ./style.css is exported', () => {
+  it('exports["."] is types, module, import, default in that order; sideEffects keeps the CSS and both entry files', () => {
     const bad: string[] = [];
     for (const l of all) {
-      const se = l.pkg.sideEffects;
-      if (se === false) bad.push(`${l.family}: sideEffects is false (a bundler would drop the CSS import)`);
-      else if (Array.isArray(se) && !(se.includes('*.css') && se.includes('**/*.css'))) {
-        bad.push(`${l.family}: sideEffects array does not cover *.css and **/*.css (${JSON.stringify(se)})`);
-      }
       const exp = l.pkg.exports as Record<string, unknown> | undefined;
+      const dot = exp?.['.'] as Record<string, unknown> | undefined;
+      const keys = Object.keys(dot ?? {});
+      if (JSON.stringify(keys) !== JSON.stringify(['types', 'module', 'import', 'default'])) {
+        bad.push(`${l.family}: exports["."] keys are ${JSON.stringify(keys)}`);
+      } else {
+        if (dot!.module !== './dist/index.bundler.mjs') bad.push(`${l.family}: module is ${String(dot!.module)}`);
+        if (dot!.import !== './dist/index.mjs' || dot!.default !== './dist/index.mjs') {
+          bad.push(`${l.family}: import/default are ${String(dot!.import)} / ${String(dot!.default)}`);
+        }
+      }
+      const se = l.pkg.sideEffects;
+      if (se === false) bad.push(`${l.family}: sideEffects is false (a bundler would drop an explicit ./style.css import and the bundler entry's CSS import)`);
+      else if (Array.isArray(se)) {
+        for (const want of ['*.css', '**/*.css', './dist/index.mjs', './dist/index.bundler.mjs']) {
+          if (!se.includes(want)) bad.push(`${l.family}: sideEffects array lacks ${want} (${JSON.stringify(se)})`);
+        }
+      }
       if (exp?.['./style.css'] !== './dist/style.css') bad.push(`${l.family}: exports["./style.css"] is ${JSON.stringify(exp?.['./style.css'])}`);
     }
     expect(bad, bad.join('\n')).toEqual([]);
