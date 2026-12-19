@@ -140,6 +140,13 @@ export const EXAMPLES = [
   // mode, one-way :items + @reorder). NOT in matrix.spec.ts EXAMPLES (no pixel
   // baseline).
   'SortableListAdoption',
+  // Quick 261217-4fe (D-9) — CodeMirrorCspNonce / WaveformCspNonce (loader →
+  // examples/demos/CodeMirrorCspNonceDemo.rozie / WaveformCspNonceDemo.rozie): VR-only
+  // fixtures for specs/csp-nonce.spec.ts. They read a CSP nonce from
+  // window.__rozieCspNonce and pass it to the wrapper's `cspNonce` prop. NOT in
+  // matrix.spec.ts EXAMPLES (no pixel baseline).
+  'CodeMirrorCspNonce',
+  'WaveformCspNonce',
   // SortableListKeys is the BEHAVIORAL-only within-list keyboard keys fixture
   // (loader → examples/demos/SortableListKeysDemo.rozie). NOT a screenshot cell.
   'SortableListKeys',
@@ -1655,6 +1662,8 @@ export const LIT_TAGS: Record<Example, string> = {
   SortableListInteractive: 'rozie-sortable-list-interactive',
   SortableListHandle: 'rozie-sortable-list-handle',
   SortableListAdoption: 'rozie-sortable-list-adoption',
+  CodeMirrorCspNonce: 'rozie-code-mirror-csp-nonce',
+  WaveformCspNonce: 'rozie-waveform-csp-nonce',
   SortableListKeys: 'rozie-sortable-list-keys',
   SortableListZones: 'rozie-sortable-list-zones',
   Flatpickr: 'rozie-flatpickr',
@@ -2232,6 +2241,9 @@ export const DEFAULT_PROPS: Record<Example, Record<string, unknown>> = {
   SortableListHandle: {},
   // Quick 261217-4fe — SortableListAdoption is self-contained (seeded in $onMount).
   SortableListAdoption: {},
+  // Quick 261217-4fe (D-9) — the two CSP-nonce fixtures are self-contained.
+  CodeMirrorCspNonce: {},
+  WaveformCspNonce: {},
   // SortableListKeys is self-contained: the list is seeded in its $onMount.
   SortableListKeys: {},
   // SortableListZones is self-contained: every list is seeded in its $onMount.

@@ -47,6 +47,10 @@ export interface CodeMirrorProps {
    * An array of `{ from, to? }` **0-based document offsets** that each get an inline widget rendered by the `decoration` reactive multi-instance portal slot (one portal handle per visible widget). A point widget is placed at `from`; `to` is passed through in scope for the consumer's awareness. Compute an offset from a line via `view.state.doc.line(n).from`. Runtime-updatable via a `decorationCompartment` reconfigure. Only meaningful when the `decoration` slot is filled.
    */
   decorations?: any[];
+  /**
+   * The page's CSP nonce, passed to CodeMirror's `EditorView.cspNonce` facet so the style element CodeMirror builds at runtime (its theme and base CSS) carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the editor is unstyled. Empty (the default) adds no nonce. Read once when the editor is created; changing it later has no effect.
+   */
+  cspNonce?: string;
   renderPanel?: (params: { view: unknown }) => ReactNode;
   renderTopPanel?: (params: { view: unknown }) => ReactNode;
   renderTooltip?: (params: { view: unknown; pos: unknown }) => ReactNode;

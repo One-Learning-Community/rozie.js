@@ -3,7 +3,7 @@ import { applyListeners } from '@rozie/runtime-svelte';
 
 import { onMount, untrack } from 'svelte';
 
-interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div'], 'src' | 'peaks' | 'duration' | 'height' | 'waveColor' | 'progressColor' | 'cursorColor' | 'cursorWidth' | 'barWidth' | 'barGap' | 'barRadius' | 'minPxPerSec' | 'volume' | 'playbackRate' | 'autoplay' | 'normalizeAmplitude' | 'hideScrollbar' | 'disableInteraction' | 'disableDragToSeek' | 'timeline' | 'hover' | 'hoverColor' | 'regions' | 'dragToCreateRegions' | 'regionColor' | 'options' | 'currentTime' | 'onregioncreated' | 'onregionupdated' | 'onregionremoved' | 'onregionclicked' | 'onregionin' | 'onregionout' | 'onready' | 'onplaying' | 'onpaused' | 'onfinished' | 'ontimeupdate' | 'onseeking' | 'oninteraction' | 'onloading' | 'onerror' | 'children'> {
+interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div'], 'src' | 'peaks' | 'duration' | 'height' | 'waveColor' | 'progressColor' | 'cursorColor' | 'cursorWidth' | 'barWidth' | 'barGap' | 'barRadius' | 'minPxPerSec' | 'volume' | 'playbackRate' | 'autoplay' | 'normalizeAmplitude' | 'hideScrollbar' | 'disableInteraction' | 'disableDragToSeek' | 'timeline' | 'hover' | 'hoverColor' | 'regions' | 'dragToCreateRegions' | 'regionColor' | 'options' | 'currentTime' | 'cspNonce' | 'onregioncreated' | 'onregionupdated' | 'onregionremoved' | 'onregionclicked' | 'onregionin' | 'onregionout' | 'onready' | 'onplaying' | 'onpaused' | 'onfinished' | 'ontimeupdate' | 'onseeking' | 'oninteraction' | 'onloading' | 'onerror' | 'children'> {
   /**
    * The audio URL the waveform loads. Bound at construction and reconciled at runtime — changing it calls the engine `load(url)`.
    * @example
@@ -114,6 +114,10 @@ interface Props extends Omit<import('svelte/elements').SvelteHTMLElements['div']
    * The current playback position in seconds. The lone two-way `model: true` prop: playback writes the live position back on every `timeupdate` (round-trip-guarded so a programmatic write does not ping-pong), and a consumer write seeks the engine via `setTime`.
    */
   currentTime?: unknown;
+  /**
+   * The page's CSP nonce, passed to wavesurfer's `cspNonce` option so the style element wavesurfer injects into its shadow root at runtime carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the waveform is unstyled. Empty (the default) adds no nonce. Read once when the player is created; changing it later has no effect.
+   */
+  cspNonce?: string;
   onregioncreated?: (...args: any[]) => void;
   onregionupdated?: (...args: any[]) => void;
   onregionremoved?: (...args: any[]) => void;
@@ -161,6 +165,7 @@ let {
   regionColor = null,
   options = __defaultOptions,
   currentTime = $bindable(undefined),
+  cspNonce = '',
   onregioncreated,
   onregionupdated,
   onregionremoved,
@@ -385,6 +390,9 @@ const buildWaveSurfer = () => {
   };
   // peaks/duration override the `options` bag ONLY when actually provided —
   // assigning `undefined` unconditionally would clobber a caller's options.peaks.
+  // CSP nonce for wavesurfer's injected shadow-root style element (D-9); only when provided so a
+  // nonce given through the `options` bag is not clobbered.
+  if (cspNonce) cfg.cspNonce = cspNonce;
   if (peaks != null) cfg.peaks = $state.snapshot(peaks);
   if (duration != null) cfg.duration = duration;
   ws = WaveSurfer.create(cfg);

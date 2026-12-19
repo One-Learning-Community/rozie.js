@@ -269,6 +269,15 @@ export interface PropDecl {
    * @experimental — shape may change before v1.0
    */
   tsType?: TSType;
+  /**
+   * `false` iff the `<props>` entry declared `reflect: false` (literal boolean): the prop opts
+   * out of attribute reflection. ABSENT otherwise (never `true`), so every component without
+   * the key keeps a byte-identical IR. Only the Lit target acts on it (Lit mirrors primitive
+   * props to host attributes by default; an opted-out prop is still OBSERVED from its
+   * attribute, only the property to attribute echo stops). Used for values that must not be
+   * readable from the DOM, such as a CSP nonce. Other targets ignore it.
+   */
+  reflect?: false;
   sourceLoc: SourceLoc;
 }
 

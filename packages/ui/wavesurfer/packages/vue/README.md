@@ -62,6 +62,7 @@ const time = ref(0);
 | `regionColor` | `String` | `null` |  |  |
 | `options` | `Object` | `{}` |  |  |
 | `currentTime` | `unknown` | `undefined` | ✓ |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Events
 

@@ -99,6 +99,30 @@ function findRequiredFlag(entry: PropDeclEntry): boolean {
 }
 
 /**
+ * Read the `reflect:` opt-out off a prop's options ObjectExpression (quick 261217-4fe, D-10).
+ *
+ * Returns `true` (opted out) ONLY for a literal boolean `false`. Absent, `reflect: true` and any
+ * non-boolean value yield `false` (no opt-out: the prop keeps its target's default). Only the Lit
+ * target acts on it: Lit mirrors primitive props to host attributes, and a prop that must
+ * not be readable from the DOM (a CSP nonce) opts out.
+ */
+function findReflectOptOut(entry: PropDeclEntry): boolean {
+  const decl = entry.decl;
+  if (!t.isObjectExpression(decl.value)) return false;
+  for (const prop of decl.value.properties) {
+    if (!t.isObjectProperty(prop)) continue;
+    const key = prop.key;
+    const keyName =
+      t.isIdentifier(key) ? key.name :
+      t.isStringLiteral(key) ? key.value :
+      null;
+    if (keyName !== 'reflect') continue;
+    return t.isBooleanLiteral(prop.value) && prop.value.value === false;
+  }
+  return false;
+}
+
+/**
  * Typed props — read and parse the `tsType:` key off a prop's options
  * ObjectExpression (spec §3.5). Modeled on `findRequiredFlag`. Returns the
  * parsed TSType, or null when absent / malformed. A non-string value or an
@@ -287,6 +311,7 @@ export function lowerProps(
     const docs = findPropDocs(entry, diagnostics);
     // Typed props — the authored static type (ROZ022 on a malformed value).
     const tsType = findTsTypeExpression(entry, diagnostics);
+    const noReflect = findReflectOptOut(entry);
     out.push({
       type: 'PropDecl',
       name: entry.name,
@@ -296,6 +321,7 @@ export function lowerProps(
       required,
       ...(docs !== null ? { docs } : {}),
       ...(tsType ? { tsType } : {}),
+      ...(noReflect ? { reflect: false as const } : {}),
       sourceLoc: entry.sourceLoc,
     });
   }

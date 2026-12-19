@@ -245,6 +245,7 @@ There are two **two-way** model props — `currentTime` and `regions` (bind eith
 | `regionColor` | `String` | `null` | | | Default fill color for drag-created regions (only when `dragToCreateRegions` is on). Read/applied when the Regions plugin is (re-)created — not live on an already-registered instance. |
 | `options` | `Object` | `{}` | | | Raw [wavesurfer `WaveSurferOptions`](https://wavesurfer.xyz/docs/types/wavesurfer.WaveSurferOptions) passthrough — spread into `WaveSurfer.create()` **before** the curated keys (explicit props win). Use for `peaks`, `duration`, `sampleRate`, `mediaControls`, `splitChannels`, … |
 | `currentTime` | `unknown` | `undefined` | ✓ | ✓ | The current playback position in seconds. Two-way: playback writes it back on every `timeupdate` (round-trip-guarded); a consumer write seeks via `setTime`. |
+| `cspNonce` | `String` | `""` | | | The page's CSP nonce, passed to wavesurfer's `cspNonce` option so the style element wavesurfer injects into its shadow root at runtime carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the waveform is unstyled. Empty (the default) adds no nonce. Read once when the player is created; changing it later has no effect. |
 
 ### Events
 
@@ -311,6 +312,17 @@ wavesurfer.js's core drag-to-seek and the Regions plugin's drag-to-create both l
 ### Give controlled regions stable ids
 
 When you drive `regions` as a controlled list, include a stable `id` on each descriptor so reconciliation can match update-vs-add. Regions you add without an id get one assigned by the engine, and — because the binding is two-way — that id is written back into your bound array. If you hold an id-less array and never consume the writeback, a changing array reference can re-add the same region.
+
+### Strict Content Security Policy needs a nonce
+
+wavesurfer.js injects a `<style>` element into its own shadow root at runtime; there is no static CSS file to extract. A page whose CSP has `style-src` without `'unsafe-inline'` refuses that element, and the waveform renders unstyled. **Under a strict CSP you must pass your CSP nonce** through the `cspNonce` prop, which becomes wavesurfer's `cspNonce` option:
+
+```html
+<!-- response header: Content-Security-Policy: style-src 'self' 'nonce-r4nd0m' -->
+<Waveform src="/audio/take-1.mp3" cspNonce="r4nd0m" />
+```
+
+The nonce is read once when the player is created. The wrapper's own CSS needs no nonce (see [Strict Content Security Policy](/guide/styling#strict-content-security-policy)); only the engine's runtime style does. On Lit, `cspNonce` is not mirrored to a host attribute (the prop declares [`reflect: false`](/guide/props-and-two-way#reflect-false-→-keep-a-prop-out-of-the-dom-lit)), so the nonce is not readable from the page by CSS attribute selectors.
 
 ### Offline / deterministic rendering
 

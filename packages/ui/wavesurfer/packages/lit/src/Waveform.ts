@@ -137,6 +137,10 @@ export default class Waveform extends SignalWatcher(LitElement) {
    */
   @property({ type: Object, attribute: 'current-time' }) _currentTime_attr?: unknown;
   private _currentTimeControllable = createLitControllableProperty<unknown>({ host: this, eventName: 'current-time-change', defaultValue: undefined, initialControlledValue: undefined });
+  /**
+   * The page's CSP nonce, passed to wavesurfer's `cspNonce` option so the style element wavesurfer injects into its shadow root at runtime carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the waveform is unstyled. Empty (the default) adds no nonce. Read once when the player is created; changing it later has no effect.
+   */
+  @property({ type: String, attribute: 'csp-nonce' }) cspNonce: string = '';
   @query('[data-rozie-ref="container"]') private _refContainer!: HTMLElement;
 private __rozieWatchInitial_13 = true;
 private __rozieWatchInitial_16 = true;
@@ -521,6 +525,9 @@ private __rozieFirstUpdateDone = false;
   };
   // peaks/duration override the `options` bag ONLY when actually provided —
   // assigning `undefined` unconditionally would clobber a caller's options.peaks.
+  // CSP nonce for wavesurfer's injected shadow-root style element (D-9); only when provided so a
+  // nonce given through the `options` bag is not clobbered.
+  if (this.cspNonce) cfg.cspNonce = this.cspNonce;
   if (this.peaks != null) cfg.peaks = this.peaks;
   if (this.duration != null) cfg.duration = this.duration;
   this.ws = WaveSurfer.create(cfg);
@@ -704,7 +711,7 @@ private __rozieFirstUpdateDone = false;
    * internal `data-rozie-ref` ref markers via fallthrough re-application.
    */
   private get $attrs(): Record<string, string> {
-    const __skip = new Set<string>(['data-rozie-ref', 'src', 'peaks', 'duration', 'height', 'wave-color', 'wavecolor', 'progress-color', 'progresscolor', 'cursor-color', 'cursorcolor', 'cursor-width', 'cursorwidth', 'bar-width', 'barwidth', 'bar-gap', 'bargap', 'bar-radius', 'barradius', 'min-px-per-sec', 'minpxpersec', 'volume', 'playback-rate', 'playbackrate', 'autoplay', 'normalize-amplitude', 'normalizeamplitude', 'hide-scrollbar', 'hidescrollbar', 'disable-interaction', 'disableinteraction', 'disable-drag-to-seek', 'disabledragtoseek', 'timeline', 'hover', 'hover-color', 'hovercolor', 'regions', 'drag-to-create-regions', 'dragtocreateregions', 'region-color', 'regioncolor', 'options', 'current-time', 'currenttime']);
+    const __skip = new Set<string>(['data-rozie-ref', 'src', 'peaks', 'duration', 'height', 'wave-color', 'wavecolor', 'progress-color', 'progresscolor', 'cursor-color', 'cursorcolor', 'cursor-width', 'cursorwidth', 'bar-width', 'barwidth', 'bar-gap', 'bargap', 'bar-radius', 'barradius', 'min-px-per-sec', 'minpxpersec', 'volume', 'playback-rate', 'playbackrate', 'autoplay', 'normalize-amplitude', 'normalizeamplitude', 'hide-scrollbar', 'hidescrollbar', 'disable-interaction', 'disableinteraction', 'disable-drag-to-seek', 'disabledragtoseek', 'timeline', 'hover', 'hover-color', 'hovercolor', 'regions', 'drag-to-create-regions', 'dragtocreateregions', 'region-color', 'regioncolor', 'options', 'current-time', 'currenttime', 'csp-nonce', 'cspnonce']);
     const out: Record<string, string> = {};
     for (const a of Array.from(this.attributes)) {
       if (__skip.has(a.name)) continue;

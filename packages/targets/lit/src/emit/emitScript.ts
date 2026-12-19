@@ -640,7 +640,9 @@ function emitNonModelProp(prop: PropDecl, aliases: Map<string, 'String' | 'Numbe
   // A literal-union alias converts like the constructor it stands for.
   const attrAnn = attrAnnotation(prop, aliases);
   const litType = renderType(attrAnn);
-  const reflect = isPrimitiveType(attrAnn);
+  // `reflect: false` in <props> opts a primitive prop out of the property-to-attribute echo (D-10:
+  // a CSP nonce mirrored to `csp-nonce="..."` is readable by CSS attribute selectors).
+  const reflect = isPrimitiveType(attrAnn) && prop.reflect !== false;
   const reflectField = reflect ? ', reflect: true' : '';
   // `fieldSuffix` is either `: <type> = <default>` (real/zero-value default)
   // or `!: <type>` (required custom-typed prop with no synthesizable default).

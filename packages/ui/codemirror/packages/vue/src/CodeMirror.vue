@@ -59,8 +59,12 @@ const props = withDefaults(
      * An array of `{ from, to? }` **0-based document offsets** that each get an inline widget rendered by the `decoration` reactive multi-instance portal slot (one portal handle per visible widget). A point widget is placed at `from`; `to` is passed through in scope for the consumer's awareness. Compute an offset from a line via `view.state.doc.line(n).from`. Runtime-updatable via a `decorationCompartment` reconfigure. Only meaningful when the `decoration` slot is filled.
      */
     decorations?: any[];
+    /**
+     * The page's CSP nonce, passed to CodeMirror's `EditorView.cspNonce` facet so the style element CodeMirror builds at runtime (its theme and base CSS) carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the editor is unstyled. Empty (the default) adds no nonce. Read once when the editor is created; changing it later has no effect.
+     */
+    cspNonce?: string;
   }>(),
-  { language: 'javascript', theme: 'light' as any, readOnly: false, height: 240, placeholder: '', extensions: () => [], basicSetup: false, gutterLines: () => [], decorations: () => [] }
+  { language: 'javascript', theme: 'light' as any, readOnly: false, height: 240, placeholder: '', extensions: () => [], basicSetup: false, gutterLines: () => [], decorations: () => [], cspNonce: '' }
 );
 
 const __rozieVm = getCurrentInstance()!;
@@ -618,7 +622,10 @@ const buildState = (doc: any) => EditorState.create({
   gutterCompartment.of(rebuildGutterExt()), decorationCompartment.of(rebuildDecorationExt()),
   // tooltipField() returns a StateField extension (or [] when the slot is
   // unfilled); no compartment — it is a one-shot mount-time decision.
-  tooltipField(), EditorView.updateListener.of((update: any) => {
+  tooltipField(),
+  // CSP nonce for style-mod's runtime style element (D-9). Mount-time only: the facet is read
+  // when the view mounts its styles. Before the consumer extensions so a prop wins.
+  props.cspNonce ? EditorView.cspNonce.of(props.cspNonce) : [], EditorView.updateListener.of((update: any) => {
     if (!update.docChanged) return;
     if (suppressEmit) return;
     // Push the new doc out through the model:true emit path. Consumers

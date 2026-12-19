@@ -84,6 +84,10 @@ interface CodeMirrorProps {
    * An array of `{ from, to? }` **0-based document offsets** that each get an inline widget rendered by the `decoration` reactive multi-instance portal slot (one portal handle per visible widget). A point widget is placed at `from`; `to` is passed through in scope for the consumer's awareness. Compute an offset from a line via `view.state.doc.line(n).from`. Runtime-updatable via a `decorationCompartment` reconfigure. Only meaningful when the `decoration` slot is filled.
    */
   decorations?: any[];
+  /**
+   * The page's CSP nonce, passed to CodeMirror's `EditorView.cspNonce` facet so the style element CodeMirror builds at runtime (its theme and base CSS) carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the editor is unstyled. Empty (the default) adds no nonce. Read once when the editor is created; changing it later has no effect.
+   */
+  cspNonce?: string;
   renderPanel?: (ctx: PanelCtx) => ReactNode;
   renderTopPanel?: (ctx: TopPanelCtx) => ReactNode;
   renderTooltip?: (ctx: TooltipCtx) => ReactNode;
@@ -185,7 +189,7 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
   const __defaultExtensions = useState(() => (() => [])())[0];
   const __defaultGutterLines = useState(() => (() => [])())[0];
   const __defaultDecorations = useState(() => (() => [])())[0];
-  const props: Omit<CodeMirrorProps, 'language' | 'theme' | 'readOnly' | 'height' | 'placeholder' | 'extensions' | 'basicSetup' | 'gutterLines' | 'decorations'> & { language: string; theme: unknown; readOnly: boolean; height: number; placeholder: string; extensions: any[]; basicSetup: boolean; gutterLines: any[]; decorations: any[] } = {
+  const props: Omit<CodeMirrorProps, 'language' | 'theme' | 'readOnly' | 'height' | 'placeholder' | 'extensions' | 'basicSetup' | 'gutterLines' | 'decorations' | 'cspNonce'> & { language: string; theme: unknown; readOnly: boolean; height: number; placeholder: string; extensions: any[]; basicSetup: boolean; gutterLines: any[]; decorations: any[]; cspNonce: string } = {
     ..._props,
     language: _props.language ?? 'javascript',
     theme: _props.theme ?? 'light',
@@ -196,6 +200,7 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
     basicSetup: _props.basicSetup ?? false,
     gutterLines: _props.gutterLines ?? __defaultGutterLines,
     decorations: _props.decorations ?? __defaultDecorations,
+    cspNonce: _props.cspNonce ?? '',
   };
   const _renderPanelRef = useRef(props.renderPanel);
   _renderPanelRef.current = props.renderPanel;
@@ -698,7 +703,10 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
     gutterCompartment.of(rebuildGutterExt()), decorationCompartment.of(rebuildDecorationExt()),
     // tooltipField() returns a StateField extension (or [] when the slot is
     // unfilled); no compartment — it is a one-shot mount-time decision.
-    tooltipField(), EditorView.updateListener.of((update: any) => {
+    tooltipField(),
+    // CSP nonce for style-mod's runtime style element (D-9). Mount-time only: the facet is read
+    // when the view mounts its styles. Before the consumer extensions so a prop wins.
+    props.cspNonce ? EditorView.cspNonce.of(props.cspNonce) : [], EditorView.updateListener.of((update: any) => {
       if (!update.docChanged) return;
       if (suppressEmit.current) return;
       // Push the new doc out through the model:true emit path. Consumers
@@ -707,7 +715,7 @@ const CodeMirror = forwardRef<CodeMirrorHandle, CodeMirrorProps>(function CodeMi
     }),
     // Consumer extensions LAST so they win CM6's last-registered-wins facets.
     extensionsCompartment.of(props.extensions)]
-  }), [baselineExt, langExt, panelExt, phExt, props.extensions, props.readOnly, rebuildDecorationExt, rebuildGutterExt, setValue, themeExt, tooltipField, topPanelExt]);
+  }), [baselineExt, langExt, panelExt, phExt, props.cspNonce, props.extensions, props.readOnly, rebuildDecorationExt, rebuildGutterExt, setValue, themeExt, tooltipField, topPanelExt]);
   // Shared suppress-echo write helper. Both the $watch(value) consumer-driven
   // reflect AND the $expose setValue verb route through this so a programmatic
   // or prop-driven set doesn't ping-pong back through the model path. When the

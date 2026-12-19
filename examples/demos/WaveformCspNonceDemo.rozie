@@ -1,0 +1,37 @@
+<!--
+  WaveformCspNonceDemo.rozie — VR-only fixture for quick 261217-4fe (D-9).
+
+  wavesurfer.js injects a <style> into its own shadow root at runtime. A page whose CSP
+  is `style-src 'self' 'nonce-X'` only accepts it when the element carries that nonce,
+  which the wrapper's `cspNonce` prop passes through wavesurfer's `cspNonce` option.
+
+  specs/csp-nonce.spec.ts serves the page under such a policy and puts the nonce on
+  `window.__rozieCspNonce` before the bundle runs; this demo reads it and hands it to
+  the wrapper. Offline: fixed `peaks` + `duration`, so wavesurfer renders without any
+  media. NOT a screenshot cell: absent from matrix.spec.ts EXAMPLES, no baseline.
+-->
+
+<rozie name="WaveformCspNonceDemo">
+
+<components>
+{
+  Waveform: '../../packages/ui/wavesurfer/src/Waveform.rozie',
+}
+</components>
+
+<script>
+const PEAKS = Array.from({ length: 120 }, (_, i) => Math.sin(i * 0.2) * 0.6)
+const OPTS = { peaks: [PEAKS], duration: 6 }
+// Set by the spec's init script; '' when the page has no nonce (the sweep).
+// Not named `nonce`: the Lit emitter renames a script const that collides with
+// HTMLElement.nonce to `nonce$local` but leaves the template reference as `this.nonce`.
+const pageNonce = window.__rozieCspNonce ?? ''
+</script>
+
+<template>
+<div class="wf-csp-nonce" data-testid="wf-csp-nonce">
+  <Waveform style="width: 360px;" :height="64" :options="OPTS" :cspNonce="pageNonce" />
+</div>
+</template>
+
+</rozie>

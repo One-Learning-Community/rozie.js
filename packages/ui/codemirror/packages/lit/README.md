@@ -42,6 +42,7 @@ el.addEventListener('value-change', (e) => {
 | `basicSetup` | `Boolean` | `false` |  |  |
 | `gutterLines` | `Array` | `[]` |  |  |
 | `decorations` | `Array` | `[]` |  |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Imperative handle
 

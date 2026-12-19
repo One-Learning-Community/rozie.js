@@ -30,7 +30,7 @@ const EXPECT = {
     'barWidth', 'barGap', 'barRadius', 'minPxPerSec', 'volume', 'playbackRate',
     'autoplay', 'normalizeAmplitude', 'hideScrollbar', 'disableInteraction', 'disableDragToSeek',
     'timeline', 'hover', 'hoverColor', 'regions', 'dragToCreateRegions', 'regionColor',
-    'options', 'currentTime',
+    'options', 'currentTime', 'cspNonce',
   ],
   models: ['currentTime', 'regions'],
   emits: [

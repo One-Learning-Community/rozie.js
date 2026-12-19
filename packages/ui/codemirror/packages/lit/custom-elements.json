@@ -118,6 +118,16 @@
               "default": "[]"
             },
             {
+              "kind": "field",
+              "name": "cspNonce",
+              "description": "The page's CSP nonce, passed to CodeMirror's `EditorView.cspNonce` facet so the style element CodeMirror builds at runtime (its theme and base CSS) carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the editor is unstyled. Empty (the default) adds no nonce. Read once when the editor is created; changing it later has no effect.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "csp-nonce",
+              "default": "\"\""
+            },
+            {
               "kind": "method",
               "name": "getView",
               "description": "Return the underlying CodeMirror `EditorView` for direct API access."
@@ -268,6 +278,15 @@
               },
               "fieldName": "decorations",
               "default": "[]"
+            },
+            {
+              "name": "csp-nonce",
+              "description": "The page's CSP nonce, passed to CodeMirror's `EditorView.cspNonce` facet so the style element CodeMirror builds at runtime (its theme and base CSS) carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the editor is unstyled. Empty (the default) adds no nonce. Read once when the editor is created; changing it later has no effect.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "cspNonce",
+              "default": "\"\""
             }
           ],
           "events": [

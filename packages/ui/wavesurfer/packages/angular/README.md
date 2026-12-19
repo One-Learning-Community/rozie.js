@@ -69,6 +69,7 @@ export class DemoComponent {
 | `regionColor` | `String` | `null` |  |  |
 | `options` | `Object` | `{}` |  |  |
 | `currentTime` | `unknown` | `undefined` | ✓ |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Events
 

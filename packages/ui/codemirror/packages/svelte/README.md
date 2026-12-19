@@ -38,6 +38,7 @@ Also installed: `@rozie/runtime-svelte` — Rozie's small, tree-shaken runtime h
 | `basicSetup` | `Boolean` | `false` |  |  |
 | `gutterLines` | `Array` | `[]` |  |  |
 | `decorations` | `Array` | `[]` |  |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Imperative handle
 

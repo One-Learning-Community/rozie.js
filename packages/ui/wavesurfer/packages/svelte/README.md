@@ -61,6 +61,7 @@ Also installed: `@rozie/runtime-svelte` — Rozie's small, tree-shaken runtime h
 | `regionColor` | `String` | `null` |  |  |
 | `options` | `Object` | `{}` |  |  |
 | `currentTime` | `unknown` | `undefined` | ✓ |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Events
 

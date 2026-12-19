@@ -1471,7 +1471,7 @@ onMount(() => {
 
   // The aria-live announcer must stay visually hidden whatever the page's Content Security Policy
   // says: with `style-src` lacking 'unsafe-inline' the browser refuses the component stylesheet
-  // when a runtime puts it in a <style> element, and then every announcement would print on the
+  // when a runtime puts it in a style element, and then every announcement would print on the
   // page. So the visually-hidden declarations are ALSO written here through the CSSOM
   // (`style.setProperty`), which `style-src` does not govern (a `style="..."` attribute in
   // markup, or `setAttribute('style')`, would be refused, and a template `:style` binding lowers

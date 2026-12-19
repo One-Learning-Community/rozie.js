@@ -57,6 +57,7 @@ el.addEventListener('ready', (e) => console.log('duration', e.detail));
 | `regionColor` | `String` | `null` |  |  |
 | `options` | `Object` | `{}` |  |  |
 | `currentTime` | `unknown` | `undefined` | ✓ |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Events
 

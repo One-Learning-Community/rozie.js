@@ -65,11 +65,11 @@ describe('vue leaf — web-types.json sidecar', () => {
     expect(vuePkg.files.filter((f: string) => f === 'web-types.json')).toHaveLength(1);
   });
 
-  it('covers the CodeMirror component with all 10 props', () => {
+  it('covers the CodeMirror component with all 11 props', () => {
     const comps = webTypes.contributions.html['vue-components'];
     expect(comps).toHaveLength(1);
     expect(comps[0].name).toBe('CodeMirror');
-    expect(comps[0].props.map((p: { name: string }) => p.name)).toHaveLength(10);
+    expect(comps[0].props.map((p: { name: string }) => p.name)).toHaveLength(11);
   });
 
   it('lists the value prop\'s update:value model event', () => {

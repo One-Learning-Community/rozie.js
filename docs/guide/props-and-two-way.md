@@ -107,6 +107,22 @@ One documented edge case: a Lit `model: true` + `required: true` prop. Lit model
 
 See `examples/typed/PropsRequired.rozie` for a worked reference: a required interface-typed prop dereferenced in-template (a member access that only type-checks if `required` genuinely threads through to a non-optional contract) plus a required two-way (`model: true`) prop, proven across all six per-target type-check / lint gates.
 
+## `reflect: false` → keep a prop out of the DOM (Lit)
+
+On Lit, every primitive prop is mirrored back to a host attribute (`label="..."` shows up in the markup, and CSS attribute selectors can read it). That is usually what you want. For a value that must not be readable from the page, declare `reflect: false`:
+
+```rozie
+<props>
+{
+  cspNonce: { type: String, default: '', reflect: false },
+}
+</props>
+```
+
+The attribute is still **observed**: a consumer can set `csp-nonce="..."` in markup and the property updates. Only the echo from property to attribute stops. The reason this exists is nonces: browsers hide the value of a real `nonce` attribute from CSS selectors, so a stylesheet injected into the page cannot read it back, but a copy under another attribute name is readable. The `cspNonce` prop of the CodeMirror and Waveform wrappers uses it.
+
+Only the literal `false` counts. The key has no effect on React, Vue, Svelte, Angular or Solid, which never mirror props to attributes, so the same source compiles everywhere. It also has no effect on a `model: true` prop (those never reflect on Lit).
+
 ## `model: true` → idiomatic two-way binding everywhere
 
 One flag in `<props>`. Six different two-way-binding expansions, each one the target's native pattern:

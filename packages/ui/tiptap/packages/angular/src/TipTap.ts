@@ -788,10 +788,10 @@ export class TipTap {
         this.editor = new Editor({
           element: this.editorEl()!.nativeElement,
           // TipTap's own base rules are NOT injected: by default @tiptap/core appends a
-          // `<style data-tiptap-style>` to document.head, which a page with a strict Content
+          // style element (data-tiptap-style) to document.head, which a page with a strict Content
           // Security Policy (`style-src` without 'unsafe-inline') refuses, dropping the editor's base
           // styling. The same rules ship in this component's own CSS instead (the `:root { }`
-          // engine block at the bottom of the `<style>`), delivered like every other rule here.
+          // engine block at the bottom of the style block), delivered like every other rule here.
           injectCSS: false,
           content: this.html(),
           editable: this.editable(),

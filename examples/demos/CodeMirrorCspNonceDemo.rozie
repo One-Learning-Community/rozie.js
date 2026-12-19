@@ -1,0 +1,34 @@
+<!--
+  CodeMirrorCspNonceDemo.rozie — VR-only fixture for quick 261217-4fe (D-9).
+
+  CodeMirror's style-mod creates a document-level <style> at runtime. A page whose CSP
+  is `style-src 'self' 'nonce-X'` only accepts it when the element carries that nonce,
+  which the wrapper's `cspNonce` prop passes through `EditorView.cspNonce`.
+
+  specs/csp-nonce.spec.ts serves the page under such a policy and puts the nonce on
+  `window.__rozieCspNonce` before the bundle runs; this demo reads it and hands it to
+  the wrapper. NOT a screenshot cell: absent from matrix.spec.ts EXAMPLES, no baseline.
+-->
+
+<rozie name="CodeMirrorCspNonceDemo">
+
+<components>
+{
+  CodeMirror: '../../packages/ui/codemirror/src/CodeMirror.rozie',
+}
+</components>
+
+<script>
+// Set by the spec's init script; '' when the page has no nonce (the sweep).
+// Not named `nonce`: the Lit emitter renames a script const that collides with
+// HTMLElement.nonce to `nonce$local` but leaves the template reference as `this.nonce`.
+const pageNonce = window.__rozieCspNonce ?? ''
+</script>
+
+<template>
+<div class="cm-csp-nonce" data-testid="cm-csp-nonce">
+  <CodeMirror value="const answer = 42" :cspNonce="pageNonce" />
+</div>
+</template>
+
+</rozie>

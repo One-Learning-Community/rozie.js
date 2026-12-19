@@ -45,6 +45,7 @@ export function Demo() {
 | `basicSetup` | `Boolean` | `false` |  |  |
 | `gutterLines` | `Array` | `[]` |  |  |
 | `decorations` | `Array` | `[]` |  |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Imperative handle
 

@@ -73,6 +73,7 @@ The accessor contract: only real user interaction dirties the control — progra
 | `basicSetup` | `Boolean` | `false` |  |  |
 | `gutterLines` | `Array` | `[]` |  |  |
 | `decorations` | `Array` | `[]` |  |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Imperative handle
 

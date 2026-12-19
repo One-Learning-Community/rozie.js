@@ -7,7 +7,7 @@
  * Re-asserts the SAME contract a standalone compile-check would:
  *   1. lowerToIR() emits ZERO error-severity diagnostics.
  *   2. The IR surface (name / props / model props / emits / slots + portal-
- *      reactive flags / expose) matches the SPEC contract exactly — 10 props,
+ *      reactive flags / expose) matches the SPEC contract exactly — 11 props,
  *      ZERO emits (D-08: the model:value path is the only change channel), 5
  *      slots (panel/topPanel mount-once, tooltip reactive, gutter/decoration
  *      reactive multi-instance), 12 expose verbs.
@@ -40,7 +40,7 @@ const EXPECT = {
   name: 'CodeMirror',
   props: [
     'value', 'language', 'theme', 'readOnly', 'height', 'placeholder',
-    'extensions', 'basicSetup', 'gutterLines', 'decorations',
+    'extensions', 'basicSetup', 'gutterLines', 'decorations', 'cspNonce',
   ],
   // `value` is the ONLY model:true prop (D-08 — the sole change channel).
   models: ['value'],
@@ -71,7 +71,7 @@ describe('CodeMirror.rozie surface gate', () => {
     expect(ir.name).toBe(EXPECT.name);
   });
 
-  it('props surface matches (10 props)', () => {
+  it('props surface matches (11 props)', () => {
     const propNames = ir.props.map((p: { name: string }) => p.name);
     expect(sorted(propNames)).toEqual(sorted(EXPECT.props));
   });

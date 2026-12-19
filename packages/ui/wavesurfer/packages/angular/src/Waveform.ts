@@ -146,6 +146,10 @@ export class Waveform {
   readonly __rozieModelIn_currentTime: import('@angular/core').InputSignal<unknown | undefined> = input<unknown | undefined>(undefined, { alias: 'currentTime' });
   currentTimeChange: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   currentTime: import('@angular/core').ModelSignal<unknown | undefined> = rozieModel<unknown | undefined, import('@angular/core').ModelSignal<unknown | undefined>>(this.__rozieModelIn_currentTime, this.currentTimeChange, undefined, { signal, computed, untracked });
+  /**
+   * The page's CSP nonce, passed to wavesurfer's `cspNonce` option so the style element wavesurfer injects into its shadow root at runtime carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the waveform is unstyled. Empty (the default) adds no nonce. Read once when the player is created; changing it later has no effect.
+   */
+  cspNonce: import('@angular/core').InputSignal<string> = input<string>('');
   container = viewChild<ElementRef<HTMLDivElement>>('container');
   regionCreated: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
   regionUpdated: import('@angular/core').OutputEmitterRef<unknown> = output<unknown>();
@@ -446,6 +450,7 @@ export class Waveform {
   // constructor's options + event-callback params are unchecked against wavesurfer's
   // strict types (the Cropper buildCropper idiom).
   buildWaveSurfer = () => {
+    const __cspNonce = this.cspNonce();
     const __peaks = this.peaks();
     const __duration = this.duration();
     let plugins = [];
@@ -489,6 +494,9 @@ export class Waveform {
     };
     // peaks/duration override the `options` bag ONLY when actually provided —
     // assigning `undefined` unconditionally would clobber a caller's options.peaks.
+    // CSP nonce for wavesurfer's injected shadow-root style element (D-9); only when provided so a
+    // nonce given through the `options` bag is not clobbered.
+    if (__cspNonce) cfg.cspNonce = __cspNonce;
     if (__peaks != null) cfg.peaks = __peaks;
     if (__duration != null) cfg.duration = __duration;
     this.ws = WaveSurfer.create(cfg);

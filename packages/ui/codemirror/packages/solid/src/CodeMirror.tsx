@@ -133,6 +133,10 @@ interface CodeMirrorProps {
    * An array of `{ from, to? }` **0-based document offsets** that each get an inline widget rendered by the `decoration` reactive multi-instance portal slot (one portal handle per visible widget). A point widget is placed at `from`; `to` is passed through in scope for the consumer's awareness. Compute an offset from a line via `view.state.doc.line(n).from`. Runtime-updatable via a `decorationCompartment` reconfigure. Only meaningful when the `decoration` slot is filled.
    */
   decorations?: any[];
+  /**
+   * The page's CSP nonce, passed to CodeMirror's `EditorView.cspNonce` facet so the style element CodeMirror builds at runtime (its theme and base CSS) carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the editor is unstyled. Empty (the default) adds no nonce. Read once when the editor is created; changing it later has no effect.
+   */
+  cspNonce?: string;
   panelSlot?: (ctx: PanelSlotCtx) => JSX.Element;
   topPanelSlot?: (ctx: TopPanelSlotCtx) => JSX.Element;
   tooltipSlot?: (ctx: () => TooltipSlotCtx) => JSX.Element;
@@ -158,8 +162,8 @@ export interface CodeMirrorHandle {
 }
 
 export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
-  const _merged = mergeProps({ language: 'javascript', theme: 'light', readOnly: false, height: 240, placeholder: '', extensions: (() => [])() as any[], basicSetup: false, gutterLines: (() => [])() as any[], decorations: (() => [])() as any[] }, _props);
-  const [local, attrs] = splitProps(_merged, ['value', 'language', 'theme', 'readOnly', 'height', 'placeholder', 'extensions', 'basicSetup', 'gutterLines', 'decorations', 'ref', 'panelSlot', 'topPanelSlot', 'tooltipSlot', 'gutterSlot', 'decorationSlot', 'slots']);
+  const _merged = mergeProps({ language: 'javascript', theme: 'light', readOnly: false, height: 240, placeholder: '', extensions: (() => [])() as any[], basicSetup: false, gutterLines: (() => [])() as any[], decorations: (() => [])() as any[], cspNonce: '' }, _props);
+  const [local, attrs] = splitProps(_merged, ['value', 'language', 'theme', 'readOnly', 'height', 'placeholder', 'extensions', 'basicSetup', 'gutterLines', 'decorations', 'cspNonce', 'ref', 'panelSlot', 'topPanelSlot', 'tooltipSlot', 'gutterSlot', 'decorationSlot', 'slots']);
   onMount(() => { local.ref?.({ getView, focus, getValue, replaceValue, dispatch, insertText, getSelection, setSelection, undo, redo, selectAll, scrollToPos }); });
 
   const [value, setValue] = createControllableSignal<string>(_props as unknown as Record<string, unknown>, 'value', '');
@@ -706,7 +710,10 @@ export default function CodeMirror(_props: CodeMirrorProps): JSX.Element {
       gutterCompartment.of(rebuildGutterExt()), decorationCompartment.of(rebuildDecorationExt()),
       // tooltipField() returns a StateField extension (or [] when the slot is
       // unfilled); no compartment — it is a one-shot mount-time decision.
-      tooltipField(), EditorView.updateListener.of((update: any) => {
+      tooltipField(),
+      // CSP nonce for style-mod's runtime style element (D-9). Mount-time only: the facet is read
+      // when the view mounts its styles. Before the consumer extensions so a prop wins.
+      local.cspNonce ? EditorView.cspNonce.of(local.cspNonce) : [], EditorView.updateListener.of((update: any) => {
         if (!update.docChanged) return;
         if (suppressEmit) return;
         // Push the new doc out through the model:true emit path. Consumers

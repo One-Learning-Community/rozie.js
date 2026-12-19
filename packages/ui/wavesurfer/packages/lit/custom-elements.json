@@ -288,6 +288,16 @@
               "default": "undefined"
             },
             {
+              "kind": "field",
+              "name": "cspNonce",
+              "description": "The page's CSP nonce, passed to wavesurfer's `cspNonce` option so the style element wavesurfer injects into its shadow root at runtime carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the waveform is unstyled. Empty (the default) adds no nonce. Read once when the player is created; changing it later has no effect.",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "csp-nonce",
+              "default": "\"\""
+            },
+            {
               "kind": "method",
               "name": "play",
               "description": "Start playback."
@@ -616,6 +626,15 @@
               },
               "fieldName": "currentTime",
               "default": "undefined"
+            },
+            {
+              "name": "csp-nonce",
+              "description": "The page's CSP nonce, passed to wavesurfer's `cspNonce` option so the style element wavesurfer injects into its shadow root at runtime carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the waveform is unstyled. Empty (the default) adds no nonce. Read once when the player is created; changing it later has no effect.",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "cspNonce",
+              "default": "\"\""
             }
           ],
           "events": [

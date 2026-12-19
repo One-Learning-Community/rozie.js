@@ -183,6 +183,7 @@ el.addEventListener('value-change', (e) => {
 | `basicSetup` | `Boolean` | `false` | | When `true`, swap the thin manual baseline (line numbers + history + default/history keymaps) for CodeMirror 6's batteries-included [`basicSetup`](https://codemirror.net/docs/ref/#codemirror.basicSetup) bundle — autocomplete, search, bracket matching, code folding, lint gutter, and richer keymaps. The curated `language` / `theme` / `readOnly` / `placeholder` / `extensions` props and the consumer `:extensions` still compose **after** it, so they continue to win. Runtime-updatable via a `baselineCompartment` reconfigure — toggling it swaps the bundle live, no remount required. |
 | `gutterLines` | `Array` | `[]` | | The 1-based line numbers that each get a custom gutter marker rendered by the `gutter` slot. One portal handle mounts per visible marker (see [Slots](#slots)). Out-of-range lines are ignored. Runtime-updatable via a `gutterCompartment` reconfigure — changing the array re-marks the lines with no remount. Only meaningful when the `gutter` slot is filled. |
 | `decorations` | `Array` | `[]` | | An array of `{ from, to? }` **0-based document offsets** that each get an inline widget rendered by the `decoration` slot. A point widget is placed at `from`; `to` is passed through in scope for the consumer's awareness. Compute an offset from a line via `view.state.doc.line(n).from`. One portal handle mounts per visible widget. Runtime-updatable via a `decorationCompartment` reconfigure. Only meaningful when the `decoration` slot is filled. |
+| `cspNonce` | `String` | `""` | | The page's CSP nonce, passed to CodeMirror's `EditorView.cspNonce` facet so the style element CodeMirror builds at runtime (its theme and base CSS) carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the editor is unstyled. Empty (the default) adds no nonce. Read once when the editor is created; changing it later has no effect. |
 
 There is **no Emits section.** CodeMirror's `updateListener` → two-way `value` path is the only change channel (consumers bind `r-model:value`). See [Why there is no `@change` event](#why-there-is-no-change-event).
 
@@ -467,6 +468,17 @@ A model two-way binding can ping-pong: the consumer's state signals back into th
 ### Injection-surface coverage
 
 CodeMirror 6 has many extension-mounted injection points. The wrapper ships five portal slots: the panels (`panel` / `topPanel`, via `showPanel`), the cursor tooltip (`tooltip`, via `showTooltip` — the first **reactive** slot), per-line gutter markers (`gutter`, via a custom `gutter()`), and inline widget decorations (`decoration`, via `Decoration.widget`). The `gutter` and `decoration` slots are **reactive multi-instance** — one portal handle per visible marker / widget. Other CM6 injection points (block widgets, replace/line decorations, atomic ranges) remain a future parity expansion; until then, reach them through a custom extension passed via `:extensions`.
+
+### Strict Content Security Policy needs a nonce
+
+CodeMirror cannot ship its CSS as a static file: its `style-mod` builds the theme and base styles at runtime into a document-level `<style>` element. A page whose CSP has `style-src` without `'unsafe-inline'` refuses that element, and the editor renders unstyled. **Under a strict CSP you must pass your CSP nonce** through the `cspNonce` prop, which sets CodeMirror's `EditorView.cspNonce` facet so the element carries it:
+
+```html
+<!-- response header: Content-Security-Policy: style-src 'self' 'nonce-r4nd0m' -->
+<CodeMirror :value="code" cspNonce="r4nd0m" />
+```
+
+The nonce is read once when the editor is created. The wrapper's own CSS needs no nonce (see [Strict Content Security Policy](/guide/styling#strict-content-security-policy)); only the engine's runtime style does. On Lit the editor lives in a shadow root, where `style-mod` adopts a constructable stylesheet instead of creating a `<style>`, so no nonce is needed there; passing one is harmless. On Lit, `cspNonce` is not mirrored to a host attribute (the prop declares [`reflect: false`](/guide/props-and-two-way#reflect-false-→-keep-a-prop-out-of-the-dom-lit)), so the nonce is not readable from the page by CSS attribute selectors.
 
 ## Cross-references
 

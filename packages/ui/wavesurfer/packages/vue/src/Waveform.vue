@@ -111,8 +111,12 @@ const props = withDefaults(
      * Raw wavesurfer `WaveSurferOptions` passthrough — spread into `WaveSurfer.create()` before the curated keys (explicit props win). Use it for any v7 option not surfaced as a first-class prop (`sampleRate`, `mediaControls`, `splitChannels`, `barHeight`, …).
      */
     options?: Record<string, any>;
+    /**
+     * The page's CSP nonce, passed to wavesurfer's `cspNonce` option so the style element wavesurfer injects into its shadow root at runtime carries it. **Required under a strict Content Security Policy** (`style-src` without `'unsafe-inline'`): without a nonce the browser refuses that element and the waveform is unstyled. Empty (the default) adds no nonce. Read once when the player is created; changing it later has no effect.
+     */
+    cspNonce?: string;
   }>(),
-  { src: null, peaks: undefined, duration: null, height: 128, waveColor: '#8a2be2', progressColor: '#5a189a', cursorColor: '#333333', cursorWidth: 1, barWidth: null, barGap: null, barRadius: null, minPxPerSec: 1, volume: 1, playbackRate: 1, autoplay: false, normalizeAmplitude: false, hideScrollbar: false, disableInteraction: false, disableDragToSeek: false, timeline: false, hover: false, hoverColor: null, dragToCreateRegions: false, regionColor: null, options: () => ({}) }
+  { src: null, peaks: undefined, duration: null, height: 128, waveColor: '#8a2be2', progressColor: '#5a189a', cursorColor: '#333333', cursorWidth: 1, barWidth: null, barGap: null, barRadius: null, minPxPerSec: 1, volume: 1, playbackRate: 1, autoplay: false, normalizeAmplitude: false, hideScrollbar: false, disableInteraction: false, disableDragToSeek: false, timeline: false, hover: false, hoverColor: null, dragToCreateRegions: false, regionColor: null, options: () => ({}), cspNonce: '' }
 );
 
 const __rozieVm = getCurrentInstance()!;
@@ -364,6 +368,9 @@ const buildWaveSurfer = () => {
   };
   // peaks/duration override the `options` bag ONLY when actually provided —
   // assigning `undefined` unconditionally would clobber a caller's options.peaks.
+  // CSP nonce for wavesurfer's injected shadow-root style element (D-9); only when provided so a
+  // nonce given through the `options` bag is not clobbered.
+  if (props.cspNonce) cfg.cspNonce = props.cspNonce;
   if (props.peaks != null) cfg.peaks = props.peaks;
   if (props.duration != null) cfg.duration = props.duration;
   ws = WaveSurfer.create(cfg);

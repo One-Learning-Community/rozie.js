@@ -39,6 +39,7 @@ const value = ref('const greeting = "hello";\n');
 | `basicSetup` | `Boolean` | `false` |  |  |
 | `gutterLines` | `Array` | `[]` |  |  |
 | `decorations` | `Array` | `[]` |  |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Imperative handle
 

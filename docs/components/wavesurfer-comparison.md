@@ -1,6 +1,6 @@
 ---
 title: Waveform — comparison
-surface_hash: c094ffccb048
+surface_hash: 9376a62ffe01
 ---
 
 # wavesurfer libraries — comparison

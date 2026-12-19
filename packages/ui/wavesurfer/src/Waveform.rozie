@@ -255,6 +255,20 @@
         'The current playback position in seconds. The lone two-way `model: true` prop: playback writes the live position back on every `timeupdate` (round-trip-guarded so a programmatic write does not ping-pong), and a consumer write seeks the engine via `setTime`.',
     },
   },
+  // cspNonce (quick 261217-4fe, D-9) — wavesurfer.js injects a style element into its own shadow
+  // root at runtime; it cannot be extracted to a static file. Under a strict CSP the page must
+  // hand the engine a nonce, which wavesurfer accepts as its `cspNonce` option.
+  cspNonce: {
+    type: String,
+    default: '',
+    // Not mirrored to a host attribute on Lit: a `csp-nonce` attribute would be readable by CSS
+    // attribute selectors, which the browser prevents for a real `nonce` attribute (D-10).
+    reflect: false,
+    docs: {
+      description:
+        'The page\'s CSP nonce, passed to wavesurfer\'s `cspNonce` option so the style element wavesurfer injects into its shadow root at runtime carries it. **Required under a strict Content Security Policy** (`style-src` without `\'unsafe-inline\'`): without a nonce the browser refuses that element and the waveform is unstyled. Empty (the default) adds no nonce. Read once when the player is created; changing it later has no effect.',
+    },
+  },
 }
 </props>
 
@@ -468,6 +482,9 @@ const buildWaveSurfer = () => {
   }
   // peaks/duration override the `options` bag ONLY when actually provided —
   // assigning `undefined` unconditionally would clobber a caller's options.peaks.
+  // CSP nonce for wavesurfer's injected shadow-root style element (D-9); only when provided so a
+  // nonce given through the `options` bag is not clobbered.
+  if ($props.cspNonce) cfg.cspNonce = $props.cspNonce
   if ($props.peaks != null) cfg.peaks = $snapshot($props.peaks)
   if ($props.duration != null) cfg.duration = $props.duration
   ws = WaveSurfer.create(cfg)

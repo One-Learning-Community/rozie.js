@@ -15,6 +15,15 @@ import type { Page } from '@playwright/test';
 /** The policy every strict-CSP spec runs under. `'report-sample'` fills `sample`. */
 export const STRICT_CSP = "style-src 'self' 'report-sample'";
 
+/**
+ * The nonce-based variant (quick 261217-4fe, D-9): the page allows exactly the style elements
+ * that carry this nonce. A consumer that cannot extract an engine's runtime `<style>` (CodeMirror's
+ * style-mod, wavesurfer.js) must hand the engine a nonce; the wrappers' `cspNonce` prop does.
+ */
+export function nonceCsp(nonce: string): string {
+  return `style-src 'self' 'nonce-${nonce}' 'report-sample'`;
+}
+
 /** One recorded `securitypolicyviolation`. */
 export interface CspViolation {
   effectiveDirective: string;
@@ -45,9 +54,10 @@ declare global {
  * Route every document response through the browser-side fetch so the page loads
  * with the strict CSP header, and record every violation into
  * `window.__cspViolations`. Call BEFORE `page.goto`. Non-document requests pass
- * through untouched.
+ * through untouched. `opts.nonce` switches the policy to `nonceCsp(nonce)`.
  */
-export async function withStrictCsp(page: Page): Promise<void> {
+export async function withStrictCsp(page: Page, opts: { nonce?: string } = {}): Promise<void> {
+  const policy = opts.nonce != null ? nonceCsp(opts.nonce) : STRICT_CSP;
   await page.route('**/*', async (route) => {
     if (route.request().resourceType() !== 'document') {
       await route.fallback();
@@ -62,7 +72,7 @@ export async function withStrictCsp(page: Page): Promise<void> {
     for (const k of Object.keys(headers)) {
       if (k.toLowerCase() === 'content-security-policy') delete headers[k];
     }
-    headers['content-security-policy'] = STRICT_CSP;
+    headers['content-security-policy'] = policy;
     await route.fulfill({ response, headers });
   });
 
@@ -113,40 +123,55 @@ export async function takeViolations(page: Page): Promise<CspViolation[]> {
  * `examples` scopes an entry to host examples whose name matches; omitted = any example.
  */
 const ALLOWLIST: ReadonlyArray<{
+  id: string;
   examples?: RegExp;
   test: (v: CspViolation) => boolean;
   reason: string;
 }> = [
   {
+    id: 'fixture-theme',
     examples: /^DataTableSuper$/,
     test: (v) => v.elementId != null && v.elementId.startsWith('rdt-theme-'),
     reason:
       "DataTableSuperDemo's fixture theme switch writes a <style id=\"rdt-theme-...\"> from test code; it is fixture code that never ships in any package.",
   },
   {
+    id: 'lit-harness-reset',
     test: (v) => v.sample.startsWith('.dropdown-panel, .modal-backdrop { position: static') || v.sample.startsWith('.dropdown-panel, .modal-backdrop { posit'),
     reason:
       "host/entry.lit.ts applyShadowReset() prepends a <style> position-static override into every Lit shadow root so screenshots can clip; VR harness code that never ships.",
   },
   {
+    id: 'rawtext-fixture',
     examples: /^RawTextParity$/,
     test: (v) => v.sample.startsWith('.rt-probe'),
     reason:
       "RawTextParityDemo carries a literal <style> element in its own template raw text (a parser parity fixture); it is the demo's markup, not component CSS delivery.",
   },
   {
+    id: 'codemirror',
     examples: /^CodeMirror/,
     test: (v) => v.sample === '' || v.sample.includes('.\u037c'),
     reason:
-      "CodeMirror's own style-mod creates a document-level <style> (an empty tag it fills through the CSSOM, whose rules are the .\u037c-prefixed theme and base styles) unless given a CSP nonce; engine-owned, not rozie code. NOT fixed in this pass: recorded as a follow-up.",
+      "CodeMirror's own style-mod creates a document-level <style> (an empty tag it fills through the CSSOM, whose rules are the .\u037c-prefixed theme and base styles). Under a strict CSP it is refused unless the page passes a CSP NONCE: set the wrapper's `cspNonce` prop (CodeMirror's `EditorView.cspNonce` facet). Engine-owned, not rozie code; specs/csp-nonce.spec.ts proves the prop reaches the element.",
   },
   {
+    id: 'wavesurfer',
     examples: /^Waveform/,
     test: (v) => /^:host\s*\{\s*user-select:\s*none/.test(v.sample),
     reason:
-      "wavesurfer.js injects a <style> into its own shadow root (nonce only through its cspNonce option); engine-owned, not rozie code. NOT fixed in this pass: recorded as a follow-up.",
+      "wavesurfer.js injects a <style> into its own shadow root. Under a strict CSP it is refused unless the page passes a CSP NONCE: set the wrapper's `cspNonce` prop (wavesurfer's `cspNonce` option). Engine-owned, not rozie code; specs/csp-nonce.spec.ts proves the prop reaches the element.",
   },
 ];
+
+/**
+ * The id of the allowlist entry a violation matches for `example` (or null). specs/csp-nonce.spec.ts
+ * uses it to assert that, with a nonce, NO refusal matches the CodeMirror / wavesurfer entries.
+ */
+export function allowlistId(v: CspViolation, example?: string): string | null {
+  const hit = ALLOWLIST.find((a) => (a.examples == null || (example != null && a.examples.test(example))) && a.test(v));
+  return hit ? hit.id : null;
+}
 
 /** The allowlist reasons, for the SUMMARY and for anyone reading a failure. */
 export function allowlistReasons(): string[] {

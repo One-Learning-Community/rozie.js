@@ -100,7 +100,7 @@ A page whose CSP has `style-src` without `'unsafe-inline'` refuses every `<style
 - **SortableList:** the aria-live region keeps its visually-hidden rules inline through the CSSOM, so announcements never print on the page even if a stylesheet is refused.
 - **TipTap:** the wrapper builds the editor with `injectCSS: false` and ships TipTap's base rules in its own CSS, so the editor does not need TipTap's runtime `<style data-tiptap-style>`.
 
-Engines that inject their own styles at runtime (CodeMirror's `style-mod`, wavesurfer.js) are not covered by this: use the engine's own nonce option (`EditorView.cspNonce`, `cspNonce`).
+Two engines build a `<style>` at runtime that no component can turn into a static file: CodeMirror's `style-mod` (its theme and base CSS, in the document) and wavesurfer.js (into its own shadow root). **Under a strict CSP those two need a nonce.** The `@rozie-ui/codemirror` and `@rozie-ui/wavesurfer` components take it as the `cspNonce` prop and hand it to the engine (`EditorView.cspNonce`, wavesurfer's `cspNonce` option); see each component's page. Everything else above needs no nonce.
 
 The repository guards this with a visual-regression sweep (`tests/visual-regression/specs/csp-all-components.spec.ts`) that loads every example on all six targets under `style-src 'self'` and fails on any refused rozie stylesheet.
 

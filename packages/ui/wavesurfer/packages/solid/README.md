@@ -64,6 +64,7 @@ export function Demo() {
 | `regionColor` | `String` | `null` |  |  |
 | `options` | `Object` | `{}` |  |  |
 | `currentTime` | `unknown` | `undefined` | ✓ |  |
+| `cspNonce` | `String` | `""` |  |  |
 
 ## Events
 
